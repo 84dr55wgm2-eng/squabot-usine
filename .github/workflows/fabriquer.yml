@@ -81,8 +81,9 @@ jobs:
           pip install -r requirements.txt
       - uses: actions/setup-node@v4
         with: {node-version: "22", cache: npm, cache-dependency-path: habillage/package-lock.json}
-      - name: Habillage HTML (HyperFrames)
+      - name: Habillage HTML (Kinetograph, HyperFrames en secours)
         run: |
+          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1 >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1)
           npm ci --prefix habillage --no-audit --no-fund
           echo "SQUABOT_HYPERFRAMES=$PWD/habillage" >> "$GITHUB_ENV"
           habillage/node_modules/.bin/hyperframes telemetry disable || true

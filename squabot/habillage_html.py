@@ -119,7 +119,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
 def outil():
     """Le dossier où hyperframes et gsap sont installés (npm), sinon None."""
     for d in [os.environ.get("SQUABOT_HYPERFRAMES"), str(ICI.parent / "habillage"), "/tmp/hf"]:
-        if d and (Path(d) / "node_modules/.bin/hyperframes").exists(): return Path(d)
+        if d and ((Path(d) / "node_modules/.bin/kinetograph").exists() or (Path(d) / "node_modules/.bin/hyperframes").exists()):
+            return Path(d)
     return None
 
 
@@ -137,10 +138,23 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
     duree = _duree(fond_mp4)
     (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, sources=sources))
     sortie = dossier / "video.mp4"
-    r = subprocess.run([str(outils / "node_modules/.bin/hyperframes"), "render", str(projet), "-o", str(sortie), "-q", "standard"],
-                       capture_output=True, text=True, cwd=outils)
-    if r.returncode != 0 or not sortie.exists():
-        raise RuntimeError(f"rendu HyperFrames (code {r.returncode}) : " + ((r.stdout or "") + (r.stderr or ""))[-1500:])
+    # Kinetograph (MIT, sans navigateur, ~1,6× plus rapide ici), sinon HyperFrames en secours
+    kino = outils / "node_modules/.bin/kinetograph"
+    erreurs = ""
+    if kino.exists():
+        r = subprocess.run([str(kino), "render", str(projet / "index.html"), "-o", str(sortie), "--crf", "20",
+                            "--concurrency", str(min(4, os.cpu_count() or 2)), "--x264-preset", "superfast"],
+                           capture_output=True, text=True, cwd=outils)
+        if r.returncode != 0 or not sortie.exists():
+            erreurs = f"kinetograph (code {r.returncode}) : " + ((r.stdout or "") + (r.stderr or ""))[-1200:]
+            print("  " + erreurs + " → HyperFrames", flush=True)
+    if not sortie.exists() and (outils / "node_modules/.bin/hyperframes").exists():
+        r = subprocess.run([str(outils / "node_modules/.bin/hyperframes"), "render", str(projet), "-o", str(sortie), "-q", "standard"],
+                           capture_output=True, text=True, cwd=outils)
+        if r.returncode != 0: erreurs += f"\nHyperFrames (code {r.returncode}) : " + ((r.stdout or "") + (r.stderr or ""))[-1200:]
+    if not sortie.exists():
+        raise RuntimeError("rendu de l'habillage : " + erreurs)
+    shutil.rmtree(projet, ignore_errors=True)        # copie du fond (lourde) : inutile dans le dépôt
     return sortie
 
 

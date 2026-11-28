@@ -334,6 +334,7 @@ def fabriquer(dossier, planche_seule=False):
         sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, th["style_visuel"].get("habillage_style", "jeu"),
                                        (c or {}).get("nom", v["compte"]), srcs)
         planche_video(sortie, dossier / "planche.jpg")
+        (dossier / "fond.mp4").unlink(missing_ok=True)    # fond sans habillage : lourd, plus utile
     faire_miniature(v, dossier, fichiers, th)
     depot = os.environ.get("SQUABOT_DEPOT_DONNEES") or os.environ.get("GITHUB_REPOSITORY")
     if depot:                                    # la vidéo est rangée dans une release du dépôt des données
