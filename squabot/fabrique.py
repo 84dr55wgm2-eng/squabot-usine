@@ -258,8 +258,10 @@ def decouper(plans, densite=2.2):
 
 def planche_video(mp4, chemin, pas=1.0):
     """Planche-contact d'après la vidéo finale : une image par seconde, 8 par ligne."""
+    from . import habillage_html
+    rangs = max(1, -(-int(habillage_html._duree(mp4) / pas) // 8))
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-vf",
-                    f"fps={1 / pas},scale=216:384,tile=8x12", "-frames:v", "1", "-q:v", "3", str(chemin)], check=True)
+                    f"fps={1 / pas},scale=216:384,tile=8x{rangs}", "-frames:v", "1", "-q:v", "3", str(chemin)], check=True)
 
 
 def faire_miniature(v, dossier, fichiers, th):
