@@ -1,6 +1,6 @@
 """Fabrication d'une vidéo à partir de son fichier video.json : voix, calage, images, rendu, son, miniature."""
 import os
-import hashlib, json, subprocess, time
+import hashlib, json, re, subprocess, time
 from pathlib import Path
 from . import config, voix, images, son, miniature
 from .rendu import Rendu, W, H, FPS
@@ -121,9 +121,24 @@ def preparer_clip(vis, cache, duree):
     if not medias: print(f"  rien à télécharger sur {vis['x']}", flush=True); return None
     f = medias[min(len(medias), int(vis.get("media", 1))) - 1]
     if f.suffix.lower() != ".mp4": return {"photo": str(f)}
+    return {"clip": vertical(f, d, vis, duree)}
+
+
+VIDES = set("a an the of in on at with to and his her their its into from by for is are while very huge giant big small".split())
+
+
+def mots_stock(texte, n=4):
+    """« a worker in a huge warehouse with a smartphone… » → « worker warehouse smartphone taped » : les banques
+    d'images cherchent par mots-clés, une phrase entière ne renvoie rien."""
+    mots = [m for m in re.findall(r"[a-zA-Z'-]+", texte.split(",")[0].lower()) if m not in VIDES and len(m) > 2]
+    return " ".join(mots[:n]) or texte[:40]
+
+
+def vertical(f, d, vis, duree):
+    """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
     debut = vis.get("debut", "auto")
     debut = moment_fort(str(f), duree) if debut == "auto" else float(debut)
-    sortie = d / f"vertical_{f.stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
+    sortie = Path(d) / f"vertical_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
     if not sortie.exists():
         if vis.get("remplir"):
             filtre = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS}"
@@ -135,7 +150,7 @@ def preparer_clip(vis, cache, duree):
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-stream_loop", "-1", "-ss", f"{debut:g}", "-i", str(f),
                         "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "17",
                         "-preset", "veryfast", "-pix_fmt", "yuv420p", str(sortie)], check=True)
-    return {"clip": str(sortie)}
+    return str(sortie)
 
 
 def moment_fort(mp4, duree):
@@ -179,6 +194,7 @@ def preparer_images(v, theme, dossier):
     assets, sources, fichiers, deja = {}, {}, {}, set()
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
+    pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
     prets, attente = {}, {}                  # (plan, k) -> (fichier, générée, crédit) ; futur -> (plan, k, vis)
     file = ThreadPoolExecutor(max_workers=1)
     for p in v["_plans"]:
@@ -196,6 +212,22 @@ def preparer_images(v, theme, dossier):
                     continue
                 if r and r.get("photo"):
                     fichier, credit = r["photo"], f"𝕏 @{auteur} : {vis['x']}"
+            requete = vis.get("stock") or (vis.get("prompt") if sans_ia and not vis.get("photo") and not vis.get("recherche") else None)
+            if fichier is None and requete:
+                # banques libres : vraie vidéo d'abord (Pexels), sinon vraie photo (Pexels, Openverse)
+                requete = mots_stock(requete)
+                mp4, info = images.stock_video(requete, cache, pris_stock, min(8, p["_fin"] - p["_debut"]))
+                if mp4:
+                    import numpy as np
+                    pris_stock.add(info[0]); cle = f"{p['_id']}.{k}"
+                    clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True)}, p["_fin"] - p["_debut"])
+                    img, jpg = premiere_image(clip)
+                    clips[cle] = (clip, info[1])
+                    assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
+                    sources[cle] = f"{info[1]} (vidéo libre)"; fichiers.setdefault(p["_id"], jpg)
+                    continue
+                fichier, info = images.stock_photo(requete, cache, pris_stock)
+                if fichier: pris_stock.add(info[0]); credit = info[1]
             if fichier is None and vis.get("photo"):
                 fichier = images.photo_commons(vis["photo"], cache)
                 if fichier: credit = f"Wikimedia Commons : {vis['photo']}"; deja.add(vis["photo"])

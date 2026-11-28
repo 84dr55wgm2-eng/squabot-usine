@@ -63,7 +63,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
     corps, js = [], ["const tl=gsap.timeline({paused:true});", f'tl.to("#xp",{{scaleX:1,duration:{duree:.2f},ease:"none"}},0);']
     # badges de source
     for k, (a, b, nom) in enumerate(sources or []):
-        corps.append(f'<div class="source" id="s{k}">{_e(nom)} sur X</div>')
+        corps.append(f'<div class="source" id="s{k}">{_e(nom)}{" sur X" if nom.startswith("@") else ""}</div>')
         js.append(f'tl.set("#s{k}",{{opacity:1}},{a:.2f}).set("#s{k}",{{opacity:0}},{b:.2f});')
     # cartons « numéro N », titres de plan, tampons
     total = sum(1 for p in plans if re.match(r"(?:et )?num[ée]ro \w+", p.get("a", ""), re.I))

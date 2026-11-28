@@ -119,3 +119,14 @@ Voir `data/videos/2026-11-25-vol-joconde/video.json`.
      `"texte"` de 1 à 3 mots (« LE CRASH ») qui s'affiche en grand.
    - Un autre plan avec `"texte"` affiche un titre en haut ; `"tampon"` frappe un mot à l'écran au mot prononcé.
    - Les sous-titres mot à mot et la source (« @compte sur X ») sont automatiques ; `mots_cles` colore les mots forts.
+
+## Vidéos en vraies images libres (thèmes `images_ia: false` sans clip X, ex. Story2fou)
+
+Chaque visuel porte `"stock": "2 à 4 mots-clés en anglais"` : ce qu'on voit, concret et filmable
+(`"warehouse worker parcels"`, `"security guard supermarket"`, `"hands phone night"`). Le moteur prend une vraie
+vidéo Pexels (plein cadre, à son moment fort), sinon une vraie photo (Pexels, Openverse). Une même image ne sert
+qu'une fois par vidéo.
+- Lieux, objets, mains, foules, silhouettes, ambiances : oui. Pas de gros plan d'un visage présenté comme la vraie
+  personne de l'histoire : ce sont des figurants, l'image illustre, elle ne prétend pas montrer les vrais gens.
+- Une idée par plan, des mots que les banques connaissent (pas de noms propres, pas de phrases).
+- Sans `stock`, l'ancien `prompt` sert de requête (réduit à ses mots-clés) : ça marche, mais moins bien.

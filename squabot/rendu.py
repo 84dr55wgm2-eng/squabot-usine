@@ -119,7 +119,7 @@ class Rendu:
         if sp is not None and sp["cle"] in self.clips:      # vraie vidéo : lue telle quelle, source affichée
             im.paste(Image.fromarray(self.image_clip(sp["cle"], t - p["_debut"])))
             if self.nu: return True
-            d = ImageDraw.Draw(im); f = police("noir", 40); s = self.clips[sp["cle"]][1] + " sur X"
+            d = ImageDraw.Draw(im); f = police("noir", 40); s = self.clips[sp["cle"]][1]; s += " sur X" if s.startswith("@") else ""
             x1 = 60 + f.getlength(s) + 44
             d.rounded_rectangle((60, 120, x1, 186), radius=33, fill=(0, 0, 0))
             texte(d, (82, 153), s, f, (255, 255, 255), 0, ancre="lm")

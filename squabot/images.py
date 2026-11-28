@@ -74,6 +74,74 @@ def chercher_photos(requete, n=6):
     return []
 
 
+# ---------- banques libres (vraies photos et vidéos) ----------
+def _json(url, entetes=None):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={**UA, **(entetes or {})}), timeout=60) as r:
+        return json.load(r)
+
+
+def _telecharger(url, sortie):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180) as r:
+        Path(sortie).write_bytes(r.read())
+    return str(sortie)
+
+
+def stock_video(requete, cache, deja=(), duree_min=4):
+    """Vidéo libre Pexels (licence Pexels : usage commercial, sans attribution obligatoire), verticale si possible.
+    Clé gratuite dans PEXELS_KEY. Renvoie (mp4, crédit) ou (None, None)."""
+    import os
+    cle = os.environ.get("PEXELS_KEY")
+    if not cle: return None, None
+    try:
+        d = _json("https://api.pexels.com/videos/search?" + urllib.parse.urlencode(
+            {"query": requete, "per_page": 12, "orientation": "portrait", "size": "medium"}), {"Authorization": cle})
+        vids = d.get("videos") or _json("https://api.pexels.com/videos/search?" + urllib.parse.urlencode(
+            {"query": requete, "per_page": 12}), {"Authorization": cle}).get("videos", [])
+    except Exception as e:
+        print("  pexels :", e, flush=True); return None, None
+    for v in vids:
+        if v["id"] in deja or v.get("duration", 0) < duree_min: continue
+        fichiers = [f for f in v.get("video_files", []) if f.get("file_type") == "video/mp4" and (f.get("height") or 0) >= 720]
+        if not fichiers: continue
+        f = min(fichiers, key=lambda f: abs((f.get("height") or 0) - 1920) + abs((f.get("width") or 0) - 1080))
+        sortie = Path(cache) / f"pexels-{v['id']}.mp4"
+        try:
+            if not sortie.exists(): _telecharger(f["link"], sortie)
+        except Exception as e:
+            print("  pexels :", e, flush=True); continue
+        return str(sortie), (v["id"], f"Pexels · {v.get('user', {}).get('name', '')}".strip(" ·"))
+    return None, None
+
+
+def stock_photo(requete, cache, deja=()):
+    """Photo libre : Pexels si une clé existe, sinon Openverse (licences CC commerciales, sans clé).
+    Renvoie (fichier, (identifiant, crédit)) ou (None, None)."""
+    import os
+    cle = os.environ.get("PEXELS_KEY")
+    if cle:
+        try:
+            d = _json("https://api.pexels.com/v1/search?" + urllib.parse.urlencode(
+                {"query": requete, "per_page": 10, "orientation": "portrait"}), {"Authorization": cle})
+            for ph in d.get("photos", []):
+                if ph["id"] in deja: continue
+                f = Path(cache) / f"pexels-ph-{ph['id']}.jpg"
+                if not f.exists(): _telecharger(ph["src"]["large2x"], f)
+                return str(f), (ph["id"], f"Pexels · {ph.get('photographer', '')}".strip(" ·"))
+        except Exception as e:
+            print("  pexels photos :", e, flush=True)
+    try:
+        d = _json("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(
+            {"q": requete, "page_size": 20, "license_type": "commercial,modification", "mature": "false"}))
+        for r in sorted(d.get("results", []), key=lambda r: -(r.get("height") or 0) / max(1, r.get("width") or 1)):
+            if r["id"] in deja or min(r.get("width") or 0, r.get("height") or 0) < 700: continue
+            f = Path(cache) / f"ov-{r['id'][:12]}.jpg"
+            if not f.exists() and not _get(r["url"], f, 2): continue
+            return str(f), (r["id"], f"{r.get('creator') or 'Openverse'} · CC {r.get('license', '').upper()}")
+    except Exception as e:
+        print("  openverse :", e, flush=True)
+    return None, None
+
+
 # ---------- traitement ----------
 _sess = []
 
