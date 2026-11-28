@@ -126,7 +126,8 @@ def outil():
 def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=None):
     outils = outil()
     if outils is None: raise RuntimeError("hyperframes absent (npm ci dans habillage/)")
-    projet = Path(dossier) / "habillage"
+    dossier = Path(dossier).resolve()          # hyperframes tourne depuis son propre dossier : chemins absolus
+    projet = dossier / "habillage"
     if projet.exists(): shutil.rmtree(projet)
     projet.mkdir(parents=True)
     shutil.copy(fond_mp4, projet / "fond.mp4")
@@ -135,11 +136,11 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
     shutil.copy(ICI / "polices/JetBrainsMono-Bold.ttf", projet / "Mono.ttf")
     duree = _duree(fond_mp4)
     (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, sources=sources))
-    sortie = Path(dossier) / "video.mp4"
+    sortie = dossier / "video.mp4"
     r = subprocess.run([str(outils / "node_modules/.bin/hyperframes"), "render", str(projet), "-o", str(sortie), "-q", "standard"],
                        capture_output=True, text=True, cwd=outils)
     if r.returncode != 0 or not sortie.exists():
-        raise RuntimeError("rendu HyperFrames : " + (r.stderr or r.stdout)[-600:])
+        raise RuntimeError(f"rendu HyperFrames (code {r.returncode}) : " + ((r.stdout or "") + (r.stderr or ""))[-1500:])
     return sortie
 
 
