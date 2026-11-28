@@ -119,6 +119,7 @@ jobs:
           GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
           GH_REPO: 84dr55wgm2-eng/squabot
           X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+          PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
           X_CT0: ${{ secrets.X_CT0 }}
           ID: ${{ matrix.id }}
         run: |
