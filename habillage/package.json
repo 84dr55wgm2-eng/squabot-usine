@@ -1,0 +1,9 @@
+{
+  "name": "squabot-habillage",
+  "private": true,
+  "description": "Habillage HTML des vidéos (HyperFrames, Apache-2.0 ; GSAP)",
+  "dependencies": {
+    "hyperframes": "0.9.80",
+    "gsap": "3.13.0"
+  }
+}

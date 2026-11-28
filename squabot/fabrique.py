@@ -256,6 +256,12 @@ def decouper(plans, densite=2.2):
     return plans
 
 
+def planche_video(mp4, chemin, pas=1.0):
+    """Planche-contact d'après la vidéo finale : une image par seconde, 8 par ligne."""
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-vf",
+                    f"fps={1 / pas},scale=216:384,tile=8x12", "-frames:v", "1", "-q:v", "3", str(chemin)], check=True)
+
+
 def faire_miniature(v, dossier, fichiers, th):
     """Miniature : les plans choisis dans « miniature.plans » (numéros à partir de 1), sinon les deux premiers illustrés."""
     m = v.get("miniature", {})
@@ -294,15 +300,16 @@ def fabriquer(dossier, planche_seule=False):
     print("Images…", flush=True)
     assets, sources, fichiers, clips = preparer_images(v, th, dossier)
     decouper(v["_plans"], th.get("densite", 2.2))
-    r = Rendu(v, mots, assets, th, duree, clips)
-    r.planche(dossier / "planche.jpg")
+    html = (th.get("style_visuel") or {}).get("habillage") == "html"   # textes posés ensuite en HTML (HyperFrames)
+    r = Rendu(v, mots, assets, th, duree, clips, nu=html)
+    if not html: r.planche(dossier / "planche.jpg")
     if planche_seule: return
     print("Son…", flush=True)
     dernier = v["_plans"][-1]["_debut"]
     fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"])
     son.mixer(wav, dossier / "mix.wav", duree, r.impacts, "nappe-sombre", dernier, fichier_musique)
     print("Rendu…", flush=True)
-    sortie = dossier / "video.mp4"
+    sortie = dossier / ("fond.mp4" if html else "video.mp4")
     p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                           "-r", str(FPS), "-i", "-", "-i", str(dossier / "mix.wav"), "-c:v", "libx264", "-preset", "medium",
                           "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest",
@@ -312,6 +319,19 @@ def fabriquer(dossier, planche_seule=False):
         p.stdin.write(r.image(i / FPS).tobytes())
         if i % 300 == 0: print(f"  {i}/{n}", flush=True)
     p.stdin.close(); p.wait()
+    if html:
+        print("Habillage HTML (HyperFrames)…", flush=True)
+        from . import habillage_html
+        srcs = []                                # badges de source : qui a posté le clip à l'écran
+        for q in v["_plans"]:
+            noms = [clips[c][1] for c in q.get("_cles", []) if c in clips]
+            if not noms: continue
+            if srcs and srcs[-1][2] == noms[0] and abs(srcs[-1][1] - q["_debut"]) < .05: srcs[-1] = (srcs[-1][0], q["_fin"], noms[0])
+            else: srcs.append((q["_debut"], q["_fin"], noms[0]))
+        c = config.compte(v["compte"])
+        sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, th["style_visuel"].get("habillage_style", "jeu"),
+                                       (c or {}).get("nom", v["compte"]), srcs)
+        planche_video(sortie, dossier / "planche.jpg")
     faire_miniature(v, dossier, fichiers, th)
     depot = os.environ.get("SQUABOT_DEPOT_DONNEES") or os.environ.get("GITHUB_REPOSITORY")
     if depot:                                    # la vidéo est rangée dans une release du dépôt des données

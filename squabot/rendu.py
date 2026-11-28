@@ -33,8 +33,9 @@ def ajuste(s, nom, taille, largeur=940):
 
 
 class Rendu:
-    def __init__(self, video, mots, assets, theme, duree, clips=None):
+    def __init__(self, video, mots, assets, theme, duree, clips=None, nu=False):
         self.clips, self.lecteurs = clips or {}, {}
+        self.nu = nu        # image sans aucun texte : l'habillage (HTML) est posé par-dessus ensuite
         self.v, self.mots, self.assets, self.duree = video, mots, assets, duree
         c = theme["style_visuel"]["couleurs"]
         self.FOND, self.PAPIER, self.ACCENT, self.OR = (hexa(c[k]) for k in ("fond", "papier", "accent", "or"))
@@ -117,6 +118,7 @@ class Rendu:
         sp = self.sous_plan(p, t)
         if sp is not None and sp["cle"] in self.clips:      # vraie vidéo : lue telle quelle, source affichée
             im.paste(Image.fromarray(self.image_clip(sp["cle"], t - p["_debut"])))
+            if self.nu: return True
             d = ImageDraw.Draw(im); f = police("noir", 40); s = self.clips[sp["cle"]][1] + " sur X"
             x1 = 60 + f.getlength(s) + 44
             d.rounded_rectangle((60, 120, x1, 186), radius=33, fill=(0, 0, 0))
@@ -165,6 +167,8 @@ class Rendu:
     # ---------- plans ----------
     def plan(self, p, t, im):
         d = ImageDraw.Draw(im); typ = p["type"]; t0 = p["_debut"]
+        if self.nu:                          # titres, fiches, compteurs et textes : dessinés par l'habillage
+            self.fond_image(im, p, t); return
         if typ in ("illustration", "photo"):
             self.fond_image(im, p, t)
         elif typ == "titre":
@@ -265,7 +269,7 @@ class Rendu:
             if s <= t <= s + 0.35:
                 a = 18 * (1 - (t - s) / 0.35); dx += int(a * math.sin(t * 90)); dy += int(a * math.cos(t * 77))
         if dx or dy: im = im.transform((W, H), Image.AFFINE, (1, 0, -dx, 0, 1, -dy), fillcolor=self.FOND)
-        self.sous_titre(t, ImageDraw.Draw(im))
+        if not self.nu: self.sous_titre(t, ImageDraw.Draw(im))
         return im
 
     def transition(self, sorte, a, b, k):

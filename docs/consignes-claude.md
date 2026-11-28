@@ -114,3 +114,8 @@ Voir `data/videos/2026-11-25-vol-joconde/video.json`.
 3. **Un plan par passage.** Pour chaque phrase : `{"x": lien, "debut": secondes}` pris sur la planche, au moment
    où l'action dite commence. Couper en deux plans dès que la phrase raconte deux moments (« … et quand elle revient »).
 4. La source est affichée automatiquement (« @compte sur X ») et citée dans la description.
+5. **Habillage HTML** (thème `habillage: html`, ex. jeux vidéo) : les textes sont posés par HyperFrames.
+   - Un plan qui commence par « Numéro N » / « Et numéro N » devient un carton « CLIP N/total » : donne-lui un
+     `"texte"` de 1 à 3 mots (« LE CRASH ») qui s'affiche en grand.
+   - Un autre plan avec `"texte"` affiche un titre en haut ; `"tampon"` frappe un mot à l'écran au mot prononcé.
+   - Les sous-titres mot à mot et la source (« @compte sur X ») sont automatiques ; `mots_cles` colore les mots forts.

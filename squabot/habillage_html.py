@@ -1,0 +1,148 @@
+"""Habillage en HTML (HyperFrames, Apache-2.0) : titres, cartons, sources, sous-titres mot à mot, barre de progression.
+
+Le moteur Python fabrique l'image « nue » (clips, photos, caméra, son) ; ce module écrit une composition HTML +
+GSAP posée par-dessus, et HyperFrames la rend en MP4. Un style par chaîne (style_visuel.habillage_style).
+
+    rendre(v, mots, plans, fond_mp4, dossier, theme) -> chemin du MP4 final
+"""
+import html, os, re, shutil, subprocess, unicodedata
+from pathlib import Path
+
+ICI = Path(__file__).resolve().parent
+NOMBRES = {"un": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10}
+
+
+def _n(w):
+    return unicodedata.normalize("NFD", w.lower()).encode("ascii", "ignore").decode().strip(".,!?;:…«»\"' ")
+
+
+def _e(t):
+    return html.escape(str(t), quote=True)
+
+
+STYLES = {
+    # Glitch2fou : interface de jeu, néons cyan/rose, cartons de « clip », barre d'XP
+    "jeu": {
+        "css": """
+#root{font-family:Noir,sans-serif}
+.lignes{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 2px,transparent 2px 5px);mix-blend-mode:multiply}
+.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.6))}
+.bande{position:absolute;left:0;right:0;bottom:0;height:640px;background:linear-gradient(180deg,transparent,rgba(5,3,20,.9) 45%)}
+.haut{position:absolute;left:0;right:0;top:0;height:260px;background:linear-gradient(0deg,transparent,rgba(5,3,20,.75))}
+.hud{position:absolute;top:70px;left:56px;right:56px;display:flex;justify-content:space-between;align-items:center;font:30px/1 Mono,monospace;color:#39f5ff;letter-spacing:.06em}
+.rec{display:flex;gap:14px;align-items:center;background:rgba(0,0,0,.55);border:2px solid rgba(57,245,255,.6);padding:12px 18px;border-radius:8px}
+.rec i{width:18px;height:18px;border-radius:50%;background:#ff2e88;box-shadow:0 0 12px #ff2e88}
+.marque{font-size:46px;color:#fff;letter-spacing:.04em;text-shadow:3px 0 #ff2e88,-3px 0 #39f5ff}
+.source{position:absolute;top:150px;left:56px;font:28px Mono,monospace;color:#fff;background:rgba(0,0,0,.6);padding:8px 16px;border-radius:6px;opacity:0}
+.titre{position:absolute;left:50px;right:50px;top:300px;text-align:center;opacity:0;font-size:118px;line-height:1;color:#fff;text-transform:uppercase;
+  text-shadow:5px 0 #ff2e88,-5px 0 #39f5ff,0 10px 30px rgba(0,0,0,.6)}
+.carton{position:absolute;left:0;right:0;top:330px;text-align:center;opacity:0}
+.carton small{display:inline-block;font:34px Mono,monospace;color:#0a0614;background:#39f5ff;padding:8px 20px;letter-spacing:.2em}
+.carton b{display:block;font-size:150px;line-height:1;color:#fff;margin-top:18px;text-transform:uppercase;text-shadow:6px 0 #ff2e88,-6px 0 #39f5ff,0 10px 30px rgba(0,0,0,.6)}
+.tampon{position:absolute;left:50%;top:1000px;transform:translate(-50%,-50%) rotate(-10deg);font-size:130px;color:#ff2e88;border:12px solid #ff2e88;
+  padding:6px 34px;border-radius:18px;text-transform:uppercase;opacity:0;background:rgba(10,6,20,.35)}
+.sous{position:absolute;left:60px;right:60px;bottom:420px;text-align:center;font-size:104px;line-height:1.02;color:#fff;text-transform:uppercase;opacity:0;
+  -webkit-text-stroke:10px #000;paint-order:stroke fill}
+.sous span{display:inline-block;margin:0 .12em}
+.sous span.cle{color:#39f5ff}
+.xp{position:absolute;left:56px;right:56px;bottom:120px;height:22px;border:3px solid rgba(255,255,255,.85);border-radius:4px;background:rgba(0,0,0,.5)}
+.xp i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#39f5ff,#ff2e88)}
+.xp em{position:absolute;right:0;top:-48px;font:30px Mono,monospace;color:#fff;font-style:normal}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}""",
+        "fixe": '<div class="lignes"></div><div class="vignette"></div><div class="haut"></div><div class="bande"></div>'
+                '<div class="hud"><div class="rec"><i></i>{etiquette}</div><div class="marque">{marque}</div></div>'
+                '<div class="xp"><i id="xp"></i><em>XP</em></div><div class="flash" id="flash"></div>',
+    },
+}
+
+
+def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS X · LIVE", sources=None):
+    """Le HTML de l'habillage. sources : [(début, fin, « @compte »)] pour les badges de source."""
+    st = STYLES[style]
+    cles = {_n(m) for m in (v.get("mots_cles") or [])}
+    corps, js = [], ["const tl=gsap.timeline({paused:true});", f'tl.to("#xp",{{scaleX:1,duration:{duree:.2f},ease:"none"}},0);']
+    # badges de source
+    for k, (a, b, nom) in enumerate(sources or []):
+        corps.append(f'<div class="source" id="s{k}">{_e(nom)} sur X</div>')
+        js.append(f'tl.set("#s{k}",{{opacity:1}},{a:.2f}).set("#s{k}",{{opacity:0}},{b:.2f});')
+    # cartons « numéro N », titres de plan, tampons
+    total = sum(1 for p in plans if re.match(r"(?:et )?num[ée]ro \w+", p.get("a", ""), re.I))
+    k = 0
+    for i, p in enumerate(plans):
+        t, fin = p["_debut"], p["_fin"]
+        m = re.match(r"(?:et )?num[ée]ro (\w+)", p.get("a", ""), re.I)
+        if m and total > 1:
+            n = NOMBRES.get(m.group(1).lower(), m.group(1))
+            titre = p.get("texte") or p.get("titre_carton") or ""
+            corps.append(f'<div class="carton" id="c{i}"><small>CLIP {n}/{total}</small>' + (f'<b>{_e(titre)}</b>' if titre else "") + "</div>")
+            js += [f'tl.to("#flash",{{opacity:.8,duration:.06}},{t:.2f}).to("#flash",{{opacity:0,duration:.25}},{t + .06:.2f});',
+                   f'tl.fromTo("#c{i}",{{opacity:0,scale:1.4,x:-40}},{{opacity:1,scale:1,x:0,duration:.25,ease:"back.out(2)"}},{t:.2f});',
+                   f'tl.to("#c{i}",{{x:8,duration:.05,repeat:5,yoyo:true}},{t + .3:.2f});',
+                   f'tl.to("#c{i}",{{opacity:0,y:-40,duration:.25}},{min(fin, t + 2.2) - .25:.2f});']
+            k += 1
+        elif p.get("texte") or p.get("type") == "titre":
+            txt = p.get("texte") or p.get("grand") or ""
+            petit = p.get("petit")
+            corps.append(f'<div class="titre" id="t{i}">' + (f'<div style="font:34px Mono,monospace;color:#39f5ff;letter-spacing:.2em;margin-bottom:14px">{_e(petit)}</div>' if petit else "")
+                         + f"{_e(txt)}</div>")
+            js += [f'tl.fromTo("#t{i}",{{opacity:0,y:30,scale:.9}},{{opacity:1,y:0,scale:1,duration:.3,ease:"back.out(2)"}},{t + .05:.2f});',
+                   f'tl.to("#t{i}",{{opacity:0,duration:.2}},{max(t + .4, fin - .2):.2f});']
+        if p.get("_tampon_t") is not None:
+            corps.append(f'<div class="tampon" id="p{i}">{_e(p["tampon"]["texte"])}</div>')
+            tt = p["_tampon_t"]
+            js += [f'tl.fromTo("#p{i}",{{opacity:0,scale:2}},{{opacity:1,scale:1,duration:.18,ease:"power4.in"}},{tt:.2f});',
+                   f'tl.to("#p{i}",{{opacity:0,duration:.2}},{max(tt + .5, fin - .2):.2f});']
+    # sous-titres mot à mot, par groupes de 1 à 3 mots
+    groupes, cur = [], []
+    for i, m in enumerate(mots):
+        cur.append(i)
+        if m["w"][-1] in ".,!?;:…" or len(cur) == 3: groupes.append(cur); cur = []
+    if cur: groupes.append(cur)
+    for g, idx in enumerate(groupes):
+        spans = "".join(f'<span class="{"cle" if _n(mots[i]["w"]) in cles else ""}" id="w{i}">{_e(mots[i]["w"].strip(".,!?;:…«»"))}</span>' for i in idx)
+        corps.append(f'<div class="sous" id="g{g}">{spans}</div>')
+        a = mots[idx[0]]["s"]; b = mots[groupes[g + 1][0]]["s"] if g + 1 < len(groupes) else duree
+        js.append(f'tl.set("#g{g}",{{opacity:1}},{a:.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')
+        for i in idx:
+            js.append(f'tl.fromTo("#w{i}",{{scale:.6,opacity:0}},{{scale:1,opacity:1,duration:.12,ease:"back.out(3)"}},{mots[i]["s"]:.2f});')
+    js.append('window.__timelines=window.__timelines||{};window.__timelines["root"]=tl;')
+    return ("<!doctype html><html><head><meta charset=\"utf-8\"><style>"
+            "@font-face{font-family:Noir;src:url(Noir.otf)}@font-face{font-family:Mono;src:url(Mono.ttf)}"
+            "html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}"
+            "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}" + st["css"] + "</style></head><body>"
+            '<div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="30">'
+            f'<video id="fond" class="clip" src="fond.mp4" data-start="0" data-duration="{duree:.2f}" data-has-audio="true"></video>'
+            + st["fixe"].format(marque=_e(marque.upper()), etiquette=_e(etiquette)) + "".join(corps)
+            + '</div><script src="gsap.min.js"></script><script>' + "\n".join(js) + "</script></body></html>")
+
+
+def outil():
+    """Le dossier où hyperframes et gsap sont installés (npm), sinon None."""
+    for d in [os.environ.get("SQUABOT_HYPERFRAMES"), str(ICI.parent / "habillage"), "/tmp/hf"]:
+        if d and (Path(d) / "node_modules/.bin/hyperframes").exists(): return Path(d)
+    return None
+
+
+def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=None):
+    outils = outil()
+    if outils is None: raise RuntimeError("hyperframes absent (npm ci dans habillage/)")
+    projet = Path(dossier) / "habillage"
+    if projet.exists(): shutil.rmtree(projet)
+    projet.mkdir(parents=True)
+    shutil.copy(fond_mp4, projet / "fond.mp4")
+    shutil.copy(outils / "node_modules/gsap/dist/gsap.min.js", projet / "gsap.min.js")
+    shutil.copy(ICI / "polices/InterDisplay-Black.otf", projet / "Noir.otf")
+    shutil.copy(ICI / "polices/JetBrainsMono-Bold.ttf", projet / "Mono.ttf")
+    duree = _duree(fond_mp4)
+    (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, sources=sources))
+    sortie = Path(dossier) / "video.mp4"
+    r = subprocess.run([str(outils / "node_modules/.bin/hyperframes"), "render", str(projet), "-o", str(sortie), "-q", "standard"],
+                       capture_output=True, text=True, cwd=outils)
+    if r.returncode != 0 or not sortie.exists():
+        raise RuntimeError("rendu HyperFrames : " + (r.stderr or r.stdout)[-600:])
+    return sortie
+
+
+def _duree(mp4):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True)
+    return float(r.stdout.strip())
