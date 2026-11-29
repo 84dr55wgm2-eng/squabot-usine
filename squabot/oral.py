@@ -126,11 +126,12 @@ def phrases(texte):
     return out
 
 
-def resserrer(wav_entree, wav_sortie, pause_max=0.2):
-    """Raccourcit tout silence à `pause_max` secondes (début, fin et entre les phrases) : plus de blancs inutiles."""
+def resserrer(wav_entree, wav_sortie, pause_max=0.22):
+    """Raccourcit les longs silences à `pause_max` s, sans jamais rogner une syllabe douce : seuil bas (-50 dB),
+    et on garde 80 ms avant la première syllabe et 150 ms après la dernière (les fins de phrase ne sont plus coupées)."""
     import subprocess
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav_entree), "-af",
-                    f"silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05:"
-                    f"stop_periods=-1:stop_duration={pause_max}:stop_threshold=-40dB:stop_silence={pause_max},"
-                    "areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse",
+                    f"silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.08:"
+                    f"stop_periods=-1:stop_duration={pause_max + 0.1}:stop_threshold=-50dB:stop_silence={pause_max},"
+                    "areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.15,areverse",
                     str(wav_sortie)], check=True)

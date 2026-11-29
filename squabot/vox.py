@@ -24,6 +24,41 @@ PROFILS = {
 BLOCS = {"homme-naturel", "femme-naturelle"}
 
 
+class Juge:
+    """Réécoute un bloc (faster-whisper) et dit quelle part des mots du texte on entend vraiment."""
+    def __init__(self):
+        try:
+            from faster_whisper import WhisperModel
+            self.m = WhisperModel("small", device="cpu", compute_type="int8")
+        except Exception as e:
+            print("  contrôle par transcription indisponible :", str(e)[:100], flush=True); self.m = None
+
+    @staticmethod
+    def mots(t):
+        import re, unicodedata
+        t = unicodedata.normalize("NFD", t.lower()); t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+        return [x for x in re.findall(r"[a-z0-9]+", t) if len(x) > 1]
+
+    def noter(self, w, sr, texte):
+        if self.m is None: return 1.0, []
+        import difflib, numpy as np
+        if sr != 16000:
+            n = int(len(w) * 16000 / sr); w = np.interp(np.linspace(0, len(w) - 1, n), np.arange(len(w)), w).astype(np.float32)
+        segs, _ = self.m.transcribe(w, language="fr", beam_size=1, vad_filter=False)
+        entendu = self.mots(" ".join(s.text for s in segs)); attendu = self.mots(texte)
+        if not attendu: return 1.0, []
+        sm = difflib.SequenceMatcher(a=attendu, b=entendu, autojunk=False)
+        vus = set()
+        for b in sm.get_matching_blocks():
+            vus.update(range(b.a, b.a + b.size))
+        manque = [attendu[i] for i in range(len(attendu)) if i not in vus]
+        return len(vus) / len(attendu), manque
+
+    def bords_manquants(self, manque, texte):
+        a = self.mots(texte)
+        return bool(a) and (a[0] in manque[:2] or a[-1] in manque[-2:])
+
+
 def blocs(texte, max_car=230):
     """Regroupe les phrases par 2-3 (≤ max_car) : assez long pour une intonation naturelle, assez court pour rester stable."""
     out = []
@@ -43,11 +78,28 @@ def generer(texte, sortie, profil, registre="jeune"):
     desc = PROFILS.get(profil, PROFILS["jeune-homme-energique"])
     morceaux, t0 = [], time.time()
     if profil in BLOCS and ref:
+        texte_ref = REFS / f"{profil}.txt"
+        prompt = texte_ref.read_text().strip() if texte_ref.exists() else None
+        juge = Juge()
         for i, bl in enumerate(blocs(texte)):
-            torch.manual_seed(7 + i + int(os.environ.get("SQUABOT_VOX_GRAINE", 0)))
-            w = m.generate(text=f"({desc}){bl}", reference_wav_path=ref, cfg_value=2.0, inference_timesteps=12)
-            morceaux += [np.asarray(w, dtype=np.float32), np.zeros(int(sr * 0.12), dtype=np.float32)]
-            print(f"  bloc {i + 1} ({time.time() - t0:.0f} s)", flush=True)
+            meilleur = None
+            for essai in range(4):                     # jusqu'à 4 tentatives si la transcription montre un mot avalé
+                torch.manual_seed(7 + i + 100 * essai + int(os.environ.get("SQUABOT_VOX_GRAINE", 0)))
+                if prompt:                              # « clonage ultime » : la voix continue la référence (moins de mots avalés)
+                    w = m.generate(text=bl, prompt_wav_path=ref, prompt_text=prompt, reference_wav_path=ref,
+                                   cfg_value=2.0, inference_timesteps=12)
+                else:
+                    w = m.generate(text=f"({desc}){bl}", reference_wav_path=ref, cfg_value=2.0, inference_timesteps=12)
+                w = np.asarray(w, dtype=np.float32)
+                note, manque = juge.noter(w, sr, bl)
+                if meilleur is None or note > meilleur[0]: meilleur = (note, w, manque)
+                print(f"  bloc {i + 1} essai {essai + 1} : {note:.0%} des mots entendus" + (f" (manque : {', '.join(manque[:5])})" if manque else ""), flush=True)
+                if note >= 0.93 and not juge.bords_manquants(manque, bl): break
+            w = meilleur[1]
+            fondu = int(sr * 0.015)                     # mini fondus : pas de clic au raccord
+            w[:fondu] *= np.linspace(0, 1, fondu); w[-fondu:] *= np.linspace(1, 0, fondu)
+            morceaux += [w, np.zeros(int(sr * 0.14), dtype=np.float32)]
+            print(f"  bloc {i + 1} gardé ({time.time() - t0:.0f} s)", flush=True)
         sf.write(str(sortie) + ".brut.wav", np.concatenate(morceaux), sr)
         resserrer(str(sortie) + ".brut.wav", sortie)
         Path(str(sortie) + ".brut.wav").unlink()

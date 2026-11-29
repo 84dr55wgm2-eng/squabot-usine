@@ -132,10 +132,12 @@ def voxcpm2_final():
     """La chaîne réelle : texte « à dire » (sigles, nombres) puis VoxCPM2 par blocs sur les voix validées."""
     from .oral import a_dire
     from . import vox
-    t = a_dire(TEXTE2 + " L'astuce à 600 000 $ en 5 minutes, sur PS5 et Xbox.", "fr", "jeune")
+    t = a_dire("Pas de pluie dans ton GTA 6 ? T'es pas le seul.\nNormalement, le ciel change tout : brouillard, forte pluie, mer agitée.\n"
+               "Puis les éclairs, l'orage, et même l'ouragan.\nL'astuce qui tourne : PS5 en mode sans échec, et on reconstruit la base de données.\n"
+               "Abonne-toi pour les prochaines astuces GTA 6, et dis-moi en commentaire si t'as la pluie chez toi.", "fr", "jeune")
     print("texte dit :", t, flush=True)
     for profil in ("homme-naturel", "femme-naturelle"):
-        vox.generer(t, "/tmp/vf.wav", profil); mp3("/tmp/vf.wav", f"final-{profil}")
+        vox.generer(t, "/tmp/vf.wav", profil); mp3("/tmp/vf.wav", f"v2-{profil}")
 
 
 def cloudflare():
