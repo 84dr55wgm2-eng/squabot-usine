@@ -107,10 +107,26 @@ def calage(wav, texte, modele="small", langue="fr"):
     return [dict({"w": o["w"], "s": round(o["s"], 3), "e": round(o["e"], 3)}, **({"x": 1} if o["x"] else {})) for o in out]
 
 
+NOMBRES = set("zero un une deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize vingt "
+              "vingts trente quarante cinquante soixante cent cents mille million millions milliard milliards et".split())
+
+
+def _neutre(w):
+    """Mot qu'on ne peut pas juger : nombre écrit en lettres (Whisper l'écrit en chiffres) ou ponctuation seule."""
+    parts = [x for x in re.split(r"[-\s]+", _norm_garde_tiret(w)) if x]
+    return not parts or all(x in NOMBRES for x in parts)
+
+
+def _norm_garde_tiret(s):
+    return re.sub(r"[^a-z0-9\- ]", "", unicodedata.normalize("NFD", s.lower()))
+
+
 def mal_dit(mots, seuil=5):
-    """Plus longue suite de mots du script introuvables dans la voix (voix qui déraille)."""
+    """Plus longue suite de mots du script introuvables dans la voix (voix qui déraille). Les nombres en lettres ne
+    comptent pas : Whisper écrit « 641 000 » là où le script dit « six cent quarante et un mille »."""
     m = n = 0
     for o in mots:
+        if _neutre(o["w"]): continue
         n = n + 1 if o.get("x") else 0; m = max(m, n)
     return m >= seuil
 
