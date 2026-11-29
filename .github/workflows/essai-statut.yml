@@ -47,7 +47,7 @@ jobs:
                   headers={"Authorization": f"Bearer {j}", "Content-Type": "application/json"}), timeout=30)
               print("REPROGRAMMEE", json.dumps(json.load(u)["status"]), flush=True)
           r = urllib.request.urlopen(urllib.request.Request(
-              f"https://www.googleapis.com/youtube/v3/videos?part=status,processingDetails&id={os.environ['VIDEO']}",
+              f"https://www.googleapis.com/youtube/v3/videos?part=status,processingDetails,statistics,contentDetails&id={os.environ['VIDEO']}",
               headers={"Authorization": f"Bearer {j}"}), timeout=30)
           print("STATUT", json.dumps(json.load(r)["items"], ensure_ascii=False), flush=True)
           PY
