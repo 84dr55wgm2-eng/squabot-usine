@@ -426,7 +426,8 @@ private fun Reglages(e: Etat, oublierCle: () -> Unit) {
 @Composable
 private fun Bienvenue(valider: (String) -> Unit) {
     var t by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center) {
+    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
+    Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
         Logo(64); Spacer(Modifier.height(16.dp))
         Text("Squabot", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Color.White)
         Spacer(Modifier.height(8.dp))
@@ -436,6 +437,7 @@ private fun Bienvenue(valider: (String) -> Unit) {
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
-        Button(onClick = { valider(t) }, enabled = t.length > 20, modifier = Modifier.fillMaxWidth()) { Text("Continuer") }
+        Button(onClick = { valider(t.trim()) }, enabled = t.trim().length > 20, modifier = Modifier.fillMaxWidth()) { Text("Continuer") }
+    }
     }
 }
