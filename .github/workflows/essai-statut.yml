@@ -35,7 +35,7 @@ jobs:
           if os.environ.get("DANS"):
               import datetime
               quand = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=int(os.environ["DANS"]))).strftime("%Y-%m-%dT%H:%M:%SZ")
-              corps = json.dumps({"id": os.environ["VIDEO"], "status": {"privacyStatus": "private", "publishAt": quand, "selfDeclaredMadeForKids": False}}).encode()
+              corps = json.dumps({"id": os.environ["VIDEO"], "status": {"privacyStatus": "private", "publishAt": quand, "selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}}).encode()
               u = urllib.request.urlopen(urllib.request.Request("https://www.googleapis.com/youtube/v3/videos?part=status", data=corps, method="PUT",
                   headers={"Authorization": f"Bearer {j}", "Content-Type": "application/json"}), timeout=30)
               print("REPROGRAMMEE", json.dumps(json.load(u)["status"]), flush=True)

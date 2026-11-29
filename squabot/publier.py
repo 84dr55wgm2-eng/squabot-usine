@@ -1,8 +1,8 @@
 """Publication : chaque vidéo « prete » part sur YouTube à son créneau.
 
-Mode `manuel` (tant que Google n'a pas audité le projet : ses envois par l'API restent verrouillés en privé) :
+Mode `manuel` :
 la vidéo est rangée dans data/A-POSTER.md, avec son lien de téléchargement, son titre et sa description à copier.
-Mode `auto` (après l'audit) : envoi direct sur la chaîne par l'API YouTube, programmé à `date_prevue`.
+Mode `auto` : envoi par l'API YouTube en privé avec passage en public programmé à `date_prevue` (au moins 12 min plus tard).
 Réglage : `publication.mode` dans cerveau.yaml.
 
     python -m squabot publier
@@ -39,10 +39,11 @@ def envoyer_youtube(v, fichier, quand):
     """Envoi « resumable » de l'API YouTube Data v3. Renvoie l'identifiant de la vidéo."""
     jeton = _jeton(v["compte"])
     maintenant = datetime.datetime.now(PARIS)
-    statut = {"privacyStatus": "public", "selfDeclaredMadeForKids": False}
-    if quand and quand > maintenant + datetime.timedelta(minutes=10):
-        statut = {"privacyStatus": "private", "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                  "selfDeclaredMadeForKids": False}
+    # Toujours « privée + passage en public programmé » : un envoi direct en public depuis un projet non audité
+    # est verrouillé en privé par YouTube, une programmation passe (essai du 29/11/2026 : vidéo publique).
+    quand = max(quand or maintenant, maintenant + datetime.timedelta(minutes=12))
+    statut = {"privacyStatus": "private", "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}
     meta = {"snippet": {"title": v["titre"][:100], "description": v.get("description", "")[:4900],
                         "tags": v.get("tags", [])[:30], "categoryId": "20" if v.get("theme") == "jeux-video" else "24",
                         "defaultLanguage": "fr", "defaultAudioLanguage": "fr"},
