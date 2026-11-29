@@ -134,6 +134,17 @@ def mots_stock(texte, n=4):
     return " ".join(mots[:n]) or texte[:40]
 
 
+PERSONNES = re.compile(r"\b(man|men|woman|women|girl|boy|guy|person|people|portrait|face|faces|singer|player|players|"
+                       r"footballer|coach|referee|actor|actress|athlete|celebrity|star|musician|rapper|fan|fans|elderly|"
+                       r"old|young|child|kid|kids|crowd|team|teammates|driver|rider|politician|leader)\b", re.I)
+
+
+def sans_personnes(requete):
+    """Actu vérifiée : une banque d'images ne montrera jamais LA vraie personne de l'histoire. On n'y cherche donc
+    que des lieux, des objets et des ambiances (« football stadium night », « microphone press »)."""
+    return re.sub(r"\s+", " ", PERSONNES.sub(" ", requete)).strip()
+
+
 DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
 SONS = {}         # clé de visuel → volume du son d'origine à garder sous la voix
@@ -212,6 +223,7 @@ def preparer_images(v, theme, dossier):
     assets, sources, fichiers, deja = {}, {}, {}, set()
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
+    verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
     DEJA_VU.clear(); ORIGINE.clear(); SONS.clear()
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
     prets, attente = {}, {}                  # (plan, k) -> (fichier, générée, crédit) ; futur -> (plan, k, vis)
@@ -234,7 +246,13 @@ def preparer_images(v, theme, dossier):
                     continue
                 if r and r.get("photo"):
                     fichier, credit = r["photo"], f"𝕏 @{auteur} : {vis['x']}"
+            if fichier is None and verifiee and vis.get("recherche"):   # la vraie photo d'abord (Wikimedia, par son nom)
+                fichier, nom = choisir_photo(vis, cache, deja)
+                if fichier: credit = f"Wikimedia Commons : {nom}"; deja.add(nom)
             requete = vis.get("stock") or (vis.get("prompt") if sans_ia and not vis.get("photo") and not vis.get("recherche") else None)
+            if requete and verifiee:
+                requete = sans_personnes(requete)
+                if len(requete.split()) < 1: requete = None
             if fichier is None and requete:
                 # banques libres : vraie vidéo d'abord (Pexels), sinon vraie photo (Pexels, Openverse)
                 requete = mots_stock(requete)

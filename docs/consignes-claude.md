@@ -150,6 +150,13 @@ Chaque visuel porte `"stock": "2 à 4 mots-clés en anglais"` : ce qu'on voit, c
 (`"warehouse worker parcels"`, `"security guard supermarket"`, `"hands phone night"`). Le moteur prend une vraie
 vidéo Pexels (plein cadre, à son moment fort), sinon une vraie photo (Pexels, Openverse). Une même image ne sert
 qu'une fois par vidéo.
+- **Une personne réelle nommée (joueur, artiste, arbitre…) : uniquement par `recherche` avec son nom exact (vraie
+  photo Wikimedia), ou par un extrait 𝕏 qui la montre.** Jamais par `stock` : une banque d'images montre un inconnu,
+  et le présenter comme la vraie personne est faux (le moteur retire d'ailleurs toute personne des requêtes `stock`
+  des thèmes d'actu vérifiée). Pas de photo trouvée : un plan `fiche`, `titre` ou `compteur` à la place.
+- `stock` = lieux génériques, objets, ambiances SANS nom propre ni stade/monument identifiable d'un autre club ou pays
+  (« football pitch night », « microphone press room », « concert stage lights »). Jamais d'image historique
+  (guerres, drapeaux, monuments) pour illustrer un chiffre.
 - Lieux, objets, mains, foules, silhouettes, ambiances : oui. Pas de gros plan d'un visage présenté comme la vraie
   personne de l'histoire : ce sont des figurants, l'image illustre, elle ne prétend pas montrer les vrais gens.
 - Une idée par plan, des mots que les banques connaissent (pas de noms propres, pas de phrases).
