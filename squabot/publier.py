@@ -171,3 +171,28 @@ def publier():
                 f"« {v.get('titre')} » sort {quand.strftime('%d/%m à %H:%M') if quand else 'bientôt'}.", 2, "clapper",
                 f"https://youtu.be/{vid}")
     a_poster([x for x in pretes if x[1].get("statut") != "envoyee"])
+
+
+def sans_tags():
+    """Retire les tags des vidéos déjà envoyées (une seule fois par vidéo ; demande du créateur, 29/11)."""
+    for f in sorted(VIDEOS.glob("*/video.json")):
+        v = json.loads(f.read_text())
+        if not v.get("youtube_id") or v.get("tags_retires") or v.get("statut") == "rejete": continue
+        try:
+            jeton = _jeton(v["compte"])
+            h = {"Authorization": f"Bearer {jeton}"}
+            with urllib.request.urlopen(urllib.request.Request(
+                    f"https://www.googleapis.com/youtube/v3/videos?part=snippet&id={v['youtube_id']}", headers=h), timeout=30) as r:
+                items = json.load(r).get("items") or []
+            if not items: continue
+            sn = items[0]["snippet"]
+            corps = {"id": v["youtube_id"], "snippet": {"title": sn["title"], "description": sn.get("description", ""),
+                                                        "categoryId": sn.get("categoryId", "24"), "tags": [],
+                                                        "defaultLanguage": sn.get("defaultLanguage", "fr")}}
+            req = urllib.request.Request("https://www.googleapis.com/youtube/v3/videos?part=snippet", data=json.dumps(corps).encode(),
+                                         method="PUT", headers={**h, "Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=30).read()
+            v["tags_retires"] = True; f.write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
+            print(f"{v['id']} : tags retirés", flush=True)
+        except Exception as e:
+            print(f"{v['id']} : tags non retirés : {e}", flush=True)
