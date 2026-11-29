@@ -16,6 +16,8 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
   interdit par `plateformes.yaml`. Le contenu adulte reste fictif, entre adultes, non explicite, en validation manuelle.
 - Histoires vraies : sources lues et citées. Histoires virales : reformulées, signalées comme non vérifiées.
 - Pas de personne privée nommée, de mineur, de victime identifiable, ni de copie d'un autre créateur.
+- Décision du créateur : reprendre des clips 𝕏 courts (≤ 15 s), filigranes gardés, source citée et commentés par notre
+  voix n'est pas une copie ; c'est le format de WTF Club et de Story2fou (extraits de match ou de média compris).
 
 ## Code
 
