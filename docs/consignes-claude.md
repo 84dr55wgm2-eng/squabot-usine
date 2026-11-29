@@ -77,7 +77,12 @@ français correct, la conversion est automatique, et les sous-titres gardent le 
   rémunérée par TikTok, et elle reste un Short valable sur YouTube (jusqu'à 3 min). Ne descends sous 61 s que si le
   compte ne publie pas sur TikTok.
 - Chiffres en lettres quand ils doivent être prononcés naturellement, sauf les années (« En 1911 »).
-- Dernière ligne : chute ou révélation, pas de « abonne-toi ».
+- Fin, **obligatoire** : après la chute, une ou deux phrases courtes d'appel à l'action, variées d'une vidéo à
+  l'autre et liées au sujet : s'abonner, liker, commenter (avec une question précise), partager / « booster » la
+  vidéo. Ex. : « Abonne-toi pour pas rater la suite, et dis-moi en commentaire lequel t'as préféré. »
+  Jamais dans le premier quart du script (l'accroche doit rester une promesse). Le moteur ajoute en plus un bouton
+  animé « S'abonner · Like · Commente · Partage » sur les 3,6 dernières secondes. Description : finir par la même
+  invitation, et `epingle` = la question du commentaire.
 
 ## Plans
 

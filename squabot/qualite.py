@@ -8,7 +8,7 @@ from . import config
 STRATEGIE = yaml.safe_load((Path(__file__).parent / "strategie.yaml").read_text())
 MOTS_SECONDE = 2.6
 SALUTS = re.compile(r"^(salut|bonjour|hello|hey|coucou|aujourd'hui on|dans cette vid)", re.I)
-APPELS = re.compile(r"abonne[- ]toi|abonnez[- ]vous|mets? un like|laisse un like|pouce bleu|leave a like|subscribe|suscr[ií]bete|dale like", re.I)
+APPELS = re.compile(r"abonne[- ]toi|abonnez[- ]vous|abonne-vous|mets? un like|laisse un like|like la vid|lâche un like|pouce bleu|commente|partage la vid|leave a like|subscribe|suscr[ií]bete|dale like", re.I)
 
 
 def _debut(script, n=3):
@@ -49,7 +49,11 @@ def controler(v, autres=()):
         premiere = lignes[0]
         if len(premiere.split()) > 12: cons.append(f"accroche trop longue ({len(premiere.split())} mots, 12 max) : « {premiere[:60]} »")
         if SALUTS.match(premiere): bloq.append("l'accroche commence par une salutation ou une introduction")
-    if APPELS.search(script): bloq.append("appel à s'abonner ou liker dans le script (interdit : ça fait fuir)")
+    # appel à l'action : obligatoire, mais à la fin (jamais dans l'accroche, ça fait fuir)
+    mots_s = script.split()
+    debut_txt = " ".join(mots_s[:max(1, len(mots_s) // 4)]); fin_txt = " ".join(mots_s[-max(1, len(mots_s) * 3 // 10):])
+    if APPELS.search(debut_txt): bloq.append("appel à s'abonner dans le premier quart du script : le garder pour la fin")
+    if script and not APPELS.search(fin_txt): bloq.append("pas d'appel à l'action à la fin (abonne-toi, like, commente…)")
     titre = v.get("titre", "")
     if not titre: bloq.append("titre manquant")
     elif len(titre) > STRATEGIE["titre_miniature"]["titre_max_car"]: cons.append(f"titre trop long ({len(titre)} car.)")

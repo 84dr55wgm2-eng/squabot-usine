@@ -6,7 +6,7 @@ connectées : la session d'un compte secondaire est lue dans les secrets X_AUTH_
     python -m squabot x suivre            → data/x/<date>.json (posts récents des comptes suivis, notés)
     python -m squabot x telecharger <url> <dossier>   → vidéo ou photos du post dans <dossier>
 """
-import datetime, json, os, subprocess, tempfile
+import datetime, json, os, re, subprocess, tempfile
 from pathlib import Path
 import yaml
 from . import config
@@ -59,6 +59,7 @@ ENRICHI = {
     "cinema-series": "film, série, Netflix, bande-annonce, box-office, acteur, réalisateur, saison",
     "sport": "match, équipe, championnat, NBA, MMA, tennis, Jeux olympiques",
     "tech-ia": "technologie, IA, ChatGPT, Apple, smartphone, startup, application",
+    "actu-mainstream": "buzz du jour, sport, football, NBA, concert, festival, album, rappeur, chanteuse, star, célébrité, cérémonie, record, événement, Coupe du monde, Ballon d'or",
 }
 SEUIL = 0.30
 
@@ -279,7 +280,11 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True):
         bons = []
         for p in posts.values():
             if p["id"] in deja or not any(m["type"] == "video" for m in p["medias"]): continue
-            if p.get("chaine") not in (None, cid) or (p.get("theme") != c.get("theme") and p.get("chaine") != cid): continue
+            th = config.themes().get(c.get("theme"), {})
+            acceptes = {c.get("theme")} | set(th.get("categories_x") or [])   # thème large : plusieurs catégories de veille
+            if p.get("chaine") not in (None, cid) or (p.get("theme") not in acceptes and p.get("chaine") != cid): continue
+            exclus = th.get("exclure") or []
+            if exclus and re.search("|".join(map(re.escape, exclus)), (p.get("texte") or "").lower()): continue
             try:
                 if datetime.datetime.fromisoformat(p["date"][:19]) < limite: continue
             except ValueError: pass
