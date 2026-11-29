@@ -163,4 +163,8 @@ def publier():
                 print(f"  ancienne version {v['remplace']} non retirée : {e}", flush=True)
         (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
         print(f"{v['id']} → https://youtu.be/{vid}", flush=True)
+        from .notif import envoyer
+        envoyer(f"{(config.compte(v['compte']) or {}).get('nom', v['compte'])} : vidéo programmée",
+                f"« {v.get('titre')} » sort {quand.strftime('%d/%m à %H:%M') if quand else 'bientôt'}.", 2, "clapper",
+                f"https://youtu.be/{vid}")
     a_poster([x for x in pretes if x[1].get("statut") != "envoyee"])

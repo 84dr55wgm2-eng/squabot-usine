@@ -331,8 +331,11 @@ def son_des_clips(plans, clips, mix):
             if src: pistes.append((src, deb + sp.get("decalage", 0), sp["debut"], sp["fin"] - sp["debut"], SONS[cle]))
     if not pistes: return
     entrees, filtres = ["-i", str(mix)], []
+    from .surete import voix_seules
     for k, (src, deb, t0, d, vol) in enumerate(pistes, 1):
-        entrees += ["-ss", f"{deb:.2f}", "-t", f"{d:.2f}", "-i", src]
+        propre = voix_seules(src, deb, d, Path(str(mix)).parent / "cache" / "sons")   # Demucs : sans la musique protégée
+        if propre: entrees += ["-t", f"{d:.2f}", "-i", str(propre)]
+        else: entrees += ["-ss", f"{deb:.2f}", "-t", f"{d:.2f}", "-i", src]
         filtres.append(f"[{k}:a]volume={vol},afade=t=in:d=0.3,afade=t=out:st={max(0, d - 0.4):.2f}:d=0.4,"
                        f"adelay={int(t0 * 1000)}|{int(t0 * 1000)}[s{k}]")
     # le son des clips passe SOUS la voix : compressé dès que la voix parle (sidechain), puis mêlé au mix
@@ -437,7 +440,15 @@ def fabriquer(dossier, planche_seule=False):
     v["duree"] = duree
     v["credits_images"] = sorted(set(x for x in sources.values() if x))
     v["credit_musique"] = credit_musique
+    from . import surete                         # filet NudeNet : rien de dénudé ne part seul
+    nu = surete.nudite(sortie)
+    if nu:
+        v["alerte"] = f"nudité possible à {', '.join(f'{t:.0f} s' for t, _, _ in nu[:5])} : à regarder avant de poster"
+        print("  " + v["alerte"], flush=True)
     v["statut"] = "a_verifier" if v.get("alerte") else "prete"     # prête : partira seule à son créneau
+    if v.get("alerte"):
+        from .notif import envoyer
+        envoyer(f"À vérifier : {v.get('titre', v['id'])}", v["alerte"], 4, "warning")
     v["fabriquee_le"] = time.strftime("%Y-%m-%d %H:%M")
     ecrire(dossier, v)
     print(f"Terminé en {time.time() - t0:.0f} s : {sortie}", flush=True)

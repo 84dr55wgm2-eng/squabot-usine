@@ -100,6 +100,7 @@ jobs:
             /tmp/vox/bin/pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
             /tmp/vox/bin/pip install -q "voxcpm @ git+https://github.com/OpenBMB/VoxCPM" soundfile numpy faster-whisper==1.2.1
           fi
+          /tmp/vox/bin/python -c "import demucs" 2>/dev/null || /tmp/vox/bin/pip install -q demucs==4.0.1
           echo "SQUABOT_VOX_PYTHON=/tmp/vox/bin/python" >> "$GITHUB_ENV"
       - name: Modèles en cache
         uses: actions/cache@v4

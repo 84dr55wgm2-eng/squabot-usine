@@ -111,6 +111,11 @@ def main(a):
         pb = config.problemes() + tout_controler()
         print("\n".join(pb) if pb else f"OK : {len(config.comptes())} comptes, {len(config.themes())} thèmes.")
         sys.exit(1 if pb else 0)
+    elif cmd == "bienvenue-ntfy":                  # une seule fois : message d'accueil sur le canal de notifications
+        from .notif import envoyer
+        f = config.RACINE / "data" / "ntfy-ok"
+        if not f.exists() and envoyer("Squabot est connecté ✅", "Tu recevras ici les vidéos programmées et les alertes.", 3, "robot"):
+            f.write_text("ok\n"); print("notification d'accueil envoyée")
     elif cmd == "rediger":
         from .redacteur import rediger
         jours = int(a[a.index("--jours") + 1]) if "--jours" in a else 3
