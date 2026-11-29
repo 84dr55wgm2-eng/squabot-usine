@@ -9,7 +9,7 @@ FR_PRONONCIATION = [                      # pour toutes les voix et tous les reg
     (r"\bmets\b", "met"), (r"\bsais\b", "sai"), (r"\bfais\b", "fai"), (r"\bvais\b", "vai"),
     (r"\bplus\s+(?=jamais|rien|personne|du tout)", "plu "),
     (r"\bmétéos\b", "météo"), (r"\bvidéos\b", "vidéo"), (r"\bpromos\b", "promo"), (r"\bphotos\b", "photo"), (r"\bautos\b", "auto"),
-    (r"\bmotos\b", "moto"), (r"\bradios\b", "radio"), (r"\bcadeaux\b", "cadeau"), (r"\bniveaux\b", "niveau"),
+    (r"\bouragans?\b", "ou-ragan"), (r"\bmotos\b", "moto"), (r"\bradios\b", "radio"), (r"\bcadeaux\b", "cadeau"), (r"\bniveaux\b", "niveau"),
 ]
 
 # Lettres françaises pour épeler les sigles (« GTA » se dit « gé-té-a ») ; sigles qui se lisent comme un mot, à garder
