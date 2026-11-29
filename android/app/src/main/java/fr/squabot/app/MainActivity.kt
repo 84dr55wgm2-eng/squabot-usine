@@ -141,7 +141,8 @@ private fun Appli() {
     val contenu: @Composable (PaddingValues) -> Unit = { pad ->
         PullToRefreshBox(isRefreshing = charge, onRefresh = { portee.launch { recharger() } }, modifier = Modifier.fillMaxSize().padding(pad)) {
             AnimatedContent(section, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "section") { s ->
-                if (e == null || erreur?.contains("401") == true || erreur?.contains("403") == true || erreur?.contains("404") == true) {
+                if (s == Section.Reglages) Reglages(e) { Depot.definirCle(ctx, ""); cle = null }
+                else if (e == null || erreur?.contains("401") == true || erreur?.contains("403") == true || erreur?.contains("404") == true) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             val refus = erreur?.let { it.contains("401") || it.contains("403") || it.contains("404") } == true
@@ -161,7 +162,7 @@ private fun Appli() {
                     Section.Sujets -> Sujets(e)
                     Section.Tendances -> Tendances(e)
                     Section.Chaines -> Chaines(e)
-                    Section.Reglages -> Reglages(e) { Depot.definirCle(ctx, ""); cle = null }
+                    Section.Reglages -> Unit
                 }
             }
         }
@@ -419,17 +420,17 @@ private fun Chaines(e: Etat) {
 }
 
 @Composable
-private fun Reglages(e: Etat, oublierCle: () -> Unit) {
+private fun Reglages(e: Etat?, oublierCle: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { EnTete("Réglages") }
         item { Carte {
             Text("Publication", color = Doux, fontSize = 12.sp)
-            Text(if (e.publication == "auto") "Automatique : les vidéos partent seules à leur créneau" else "En pause : rien ne part tant qu'elle n'est pas réactivée", color = Color.White, fontSize = 15.sp)
+            Text(if (e?.publication == "auto") "Automatique : les vidéos partent seules à leur créneau" else "En pause : rien ne part tant qu'elle n'est pas réactivée", color = Color.White, fontSize = 15.sp)
         } }
         item { Carte {
             Text("Mise à jour", color = Doux, fontSize = 12.sp)
             Text("Toutes les 30 s quand l'appli est ouverte, toutes les 30 min pour les widgets. Tirer vers le bas pour actualiser.", color = Color.White, fontSize = 15.sp)
-            Text("Dernier état : ${e.maj}", color = Doux, fontSize = 12.sp)
+            Text("Dernier état : ${e?.maj ?: "aucun (clé refusée ?)"}", color = Doux, fontSize = 12.sp)
         } }
         item { Carte(onClick = oublierCle) { Text("Changer la clé GitHub", color = Rose, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) } }
     }
