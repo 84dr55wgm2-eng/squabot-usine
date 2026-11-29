@@ -34,7 +34,7 @@ jobs:
           j = publier._jeton(os.environ["COMPTE"])
           if os.environ.get("DANS") == "annuler":
               for vid in os.environ["VIDEO"].split(","):
-                  corps = json.dumps({"id": vid, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}}).encode()
+                  corps = json.dumps({"id": vid, "status": {"privacyStatus": "private", "publishAt": None, "selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}}).encode()
                   u = urllib.request.urlopen(urllib.request.Request("https://www.googleapis.com/youtube/v3/videos?part=status", data=corps, method="PUT",
                       headers={"Authorization": f"Bearer {j}", "Content-Type": "application/json"}), timeout=30)
                   print("ANNULEE", vid, json.dumps(json.load(u)["status"]), flush=True)
