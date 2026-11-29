@@ -206,7 +206,8 @@ def preparer_images(v, theme, dossier):
                 if r and r.get("clip"):
                     import numpy as np
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])
-                    clips[cle] = (r["clip"], f"@{auteur}")
+                    from .x import credit
+                    clips[cle] = (r["clip"], credit(auteur))
                     assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
                     sources[cle] = f"𝕏 @{auteur} : {vis['x']}"; fichiers.setdefault(p["_id"], jpg)
                     continue

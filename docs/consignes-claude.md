@@ -112,6 +112,10 @@ Voir `data/videos/2026-11-25-vol-joconde/video.json`.
 
 ## Vidéos faites de clips réels (posts X)
 
+**Crédits** : on ne nomme un compte (à l'écran et dans la description) que si c'est un gros créateur
+(100 000 abonnés et plus, champ `abonnes` de `data/x/comptes.json`). Sinon : « Source : 𝕏 » / « via 𝕏 », sans pseudo.
+Le moteur applique la même règle aux badges à l'écran.
+
 1. **Regarder avant d'écrire.** Lancer `regarder.yml` avec les liens des posts (ou `python -m squabot x regarder <liens>`),
    puis ouvrir `data/x/vus/<id>/planche_1.jpg` (une image par seconde, minutée) et lire `vu.json` (paroles).
 2. **Le texte décrit ce qu'on voit.** Chaque phrase correspond à un passage précis du clip : jamais de détail

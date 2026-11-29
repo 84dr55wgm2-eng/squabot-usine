@@ -35,11 +35,23 @@ def abonnements(moi, conf=None):
                 u = e[2]; core = u.get("core") or {}
                 ps = core.get("screen_name") or (f"id:{u['rest_id']}" if u.get("rest_id") else "")
                 bio = (u.get("profile_bio") or {}).get("description", "") if isinstance(u.get("profile_bio"), dict) else ""
+                ab = (u.get("legacy") or {}).get("followers_count") or (u.get("relationship_counts") or {}).get("followers")
                 if ps and ps != moi and ps not in [x["pseudo"] for x in pseudos]:
-                    pseudos.append({"pseudo": ps, "nom": core.get("name", ""), "bio": bio})
+                    pseudos.append({"pseudo": ps, "nom": core.get("name", ""), "bio": bio, "abonnes": ab})
     except json.JSONDecodeError: pass
     if not pseudos: print(f"  abonnements de @{moi} illisibles ({(r.stderr.strip().splitlines() or ['?'])[-1][:160]})", flush=True)
     return pseudos
+
+
+GROS_COMPTE = 100_000      # au-delà, on crédite le compte par son nom (gros créateur : il se reconnaîtrait)
+
+
+def credit(pseudo):
+    """Crédit affiché à l'écran pour un clip 𝕏 : « @pseudo sur X » pour les gros comptes, sinon juste « via 𝕏 »."""
+    f = config.RACINE / "data" / "x" / "comptes.json"
+    try: ab = (json.loads(f.read_text()).get(pseudo) or {}).get("abonnes")
+    except (OSError, json.JSONDecodeError): ab = None
+    return f"@{pseudo}" if ab and ab >= GROS_COMPTE else "via 𝕏"
 
 
 # Catégories de veille en plus des thèmes de chaînes (pour ranger tout ce qui passe sur 𝕏 sans tout mélanger).
@@ -126,6 +138,7 @@ def comptes_suivis(conf=None):
     if moi:
         for a in abonnements(moi, conf):
             e = etat.setdefault(a["pseudo"], {}); e.update(nom=a["nom"], bio=a["bio"])
+            if a.get("abonnes") is not None: e["abonnes"] = a["abonnes"]
     chaines = config.comptes()
     for chaine, pseudos in c.items():
         for ps in pseudos or []:
