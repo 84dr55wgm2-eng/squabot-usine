@@ -134,10 +134,15 @@ def mots_stock(texte, n=4):
     return " ".join(mots[:n]) or texte[:40]
 
 
+DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
+
+
 def vertical(f, d, vis, duree):
     """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
     debut = vis.get("debut", "auto")
-    debut = moment_fort(str(f), duree) if debut == "auto" else float(debut)
+    deja = DEJA_VU.setdefault(str(f), [])
+    debut = moment_fort(str(f), duree, deja) if debut == "auto" else float(debut)
+    deja.append((debut, debut + duree))
     sortie = Path(d) / f"vertical_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
     if not sortie.exists():
         if vis.get("remplir"):
@@ -147,14 +152,17 @@ def vertical(f, d, vis, duree):
             filtre = (f"[0:v]split[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
                       f"boxblur=40:2,eq=brightness=-0.18[f];[b]scale='min({int(W * 1.45)},iw*{H}/ih)':-2,"
                       f"crop='min(iw,{W})':'min(ih,{H})'[c];[f][c]overlay=(W-w)/2:(H-h)/2,fps={FPS}")
-        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-stream_loop", "-1", "-ss", f"{debut:g}", "-i", str(f),
-                        "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "17",
-                        "-preset", "veryfast", "-pix_fmt", "yuv420p", str(sortie)], check=True)
+        # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
+        filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
+                        "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "15",
+                        "-preset", "medium", "-pix_fmt", "yuv420p", str(sortie)], check=True)
     return str(sortie)
 
 
-def moment_fort(mp4, duree):
-    """Début du passage le plus agité de la vidéo (mouvement, changements d'image) : là où il se passe quelque chose."""
+def moment_fort(mp4, duree, deja=()):
+    """Début du passage le plus agité de la vidéo (mouvement, changements d'image) : là où il se passe quelque chose.
+    `deja` : intervalles (début, fin) de ce clip déjà montrés dans la vidéo, à ne pas remontrer."""
     import cv2, numpy as np
     cap = cv2.VideoCapture(mp4); fps = cap.get(cv2.CAP_PROP_FPS) or 30
     total = cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps
@@ -172,8 +180,11 @@ def moment_fort(mp4, duree):
     cap.release()
     a = np.array(agit); n = max(1, int(duree * 4))
     if len(a) <= n: return 0
-    somme = np.convolve(a, np.ones(n), "valid")
-    j = int(somme[: len(a) - n].argmax()) if len(a) > n else 0
+    somme = np.convolve(a, np.ones(n), "valid")[: len(a) - n]
+    for d0, d1 in deja:                          # passages déjà vus : interdits
+        lo, hi = max(0, int((d0 - duree) * 4)), min(len(somme), int(d1 * 4) + 1)
+        somme[lo:hi] = -1
+    j = int(somme.argmax()) if len(somme) else 0
     return round(max(0, j / 4 - 0.5), 1)        # un peu avant le pic : on voit arriver l'action
 
 
@@ -194,6 +205,7 @@ def preparer_images(v, theme, dossier):
     assets, sources, fichiers, deja = {}, {}, {}, set()
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
+    DEJA_VU.clear()
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
     prets, attente = {}, {}                  # (plan, k) -> (fichier, générée, crédit) ; futur -> (plan, k, vis)
     file = ThreadPoolExecutor(max_workers=1)
@@ -202,7 +214,8 @@ def preparer_images(v, theme, dossier):
             fichier, credit = None, None
             if vis.get("x"):
                 auteur = vis["x"].split("x.com/")[-1].split("/")[0]
-                r = preparer_clip(vis, cache, p["_fin"] - p["_debut"])
+                n_clips = sum(1 for w in visuels(p) if w.get("x")) or 1
+                r = preparer_clip(vis, cache, (p["_fin"] - p["_debut"]) / n_clips)
                 if r and r.get("clip"):
                     import numpy as np
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])
@@ -262,20 +275,29 @@ def preparer_images(v, theme, dossier):
 CAMS = ["avance", "droite", "recule", "gauche", "monte"]
 
 
-def decouper(plans, densite=2.2):
-    """Chaque plan devient des sous-plans d'environ `densite` secondes : visuels différents, puis gros plans
-    sur le sujet quand un visuel revient. Les plans de texte reçoivent un fond (le dernier visuel, flouté)."""
-    dernier = None
+def decouper(plans, densite=2.2, clips=None):
+    """Chaque plan devient des sous-plans. Images fixes : un visuel toutes les `densite` secondes environ, puis gros plans
+    quand un visuel revient. Vraies vidéos : chaque clip est joué UNE fois, en continu, à la suite (pas de va-et-vient
+    entre clips, pas de boucle). Les plans de texte gardent la vidéo précédente (ou un visuel flouté) en fond."""
+    clips = clips or {}
+    dernier, joue = None, 0.0           # dernier clip montré et combien de secondes en ont déjà été jouées
     tous = [c for p in plans for c in p.get("_cles", [])]
     for i, p in enumerate(plans):
         cles = p.get("_cles", [])
         if p["type"] in ("titre", "fiche", "compteur"):
             p["_fond"] = cles[0] if cles else (dernier or (tous[0] if tous else None))
-            p["_sous"] = []
+            # pendant un carton, la dernière vidéo continue (image tenue si elle est finie) au lieu d'une image figée
+            p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": dernier, "decalage": joue}] if dernier in clips else []
+            joue += p["_fin"] - p["_debut"]
             continue
         if not cles:
             p["_sous"] = []; continue
         d = p["_fin"] - p["_debut"]
+        if all(c in clips for c in cles):
+            pas = d / len(cles)
+            p["_sous"] = [{"debut": p["_debut"] + j * pas, "fin": p["_debut"] + (j + 1) * pas, "cle": c, "decalage": 0,
+                           "camera": "fixe", "zoom": 1.0, "focus": 0.5} for j, c in enumerate(cles)]
+            dernier, joue = cles[-1], pas; continue
         n = max(len(cles), min(int(round(d / densite)), int(d // 1.2) or 1))
         pas = d / n
         p["_sous"] = []
@@ -334,7 +356,7 @@ def fabriquer(dossier, planche_seule=False):
     v["_plans"] = resoudre_plans(v, mots, duree)
     print("Images…", flush=True)
     assets, sources, fichiers, clips = preparer_images(v, th, dossier)
-    decouper(v["_plans"], th.get("densite", 2.2))
+    decouper(v["_plans"], th.get("densite", 2.2), clips)
     html = (th.get("style_visuel") or {}).get("habillage") == "html"   # textes posés ensuite en HTML (HyperFrames)
     r = Rendu(v, mots, assets, th, duree, clips, nu=html)
     if not html: r.planche(dossier / "planche.jpg")

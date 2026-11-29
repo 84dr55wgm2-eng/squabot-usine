@@ -117,7 +117,8 @@ class Rendu:
         """Visuel du sous-plan en cours, caméra 2.5D, ambiance. Renvoie False s'il n'y a rien à montrer."""
         sp = self.sous_plan(p, t)
         if sp is not None and sp["cle"] in self.clips:      # vraie vidéo : lue telle quelle, source affichée
-            im.paste(Image.fromarray(self.image_clip(sp["cle"], t - p["_debut"])))
+            # chaque clip démarre à son propre passage choisi : temps compté depuis le début du SOUS-plan
+            im.paste(Image.fromarray(self.image_clip(sp["cle"], t - sp["debut"] + sp.get("decalage", 0))))
             if self.nu: return True
             d = ImageDraw.Draw(im); f = police("noir", 40); s = self.clips[sp["cle"]][1]; s += " sur X" if s.startswith("@") else ""
             x1 = 60 + f.getlength(s) + 44
