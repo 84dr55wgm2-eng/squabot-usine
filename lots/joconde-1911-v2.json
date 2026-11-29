@@ -1,0 +1,10 @@
+{
+ "style": "full color hand-painted cartoon for 2D animation, clean confident black ink outlines, flat matte gouache colors, soft warm light, funny storybook illustration, no text, no letters, no signature, no watermark",
+ "perso": "single full-body character, entire figure visible from head to shoes with empty space around, isolated on a solid flat pure chroma green background (#00FF00), no shadow on the background, no floor, nothing else",
+ "images": {
+  "mur": {"p": "straight-on frontal view of a museum wall in 1911, rich red damask wallpaper filling the whole frame, carved dark wooden wainscot along the bottom third, a strip of herringbone parquet floor at the very bottom, empty wall with nothing hanging on it, nobody, flat front perspective", "perso": false},
+  "voleur": {"p": "a sneaky thin Italian glazier from 1911, side view facing right, tiptoeing toward the right side of the image, long loose white painter's work smock, flat grey cap, thin black curled mustache, sly greedy smirk, one finger on his lips"},
+  "voleur_course": {"p": "the same thin Italian glazier, side view facing right, running fast toward the right side of the image, long white painter's work smock, flat grey cap, thin black curled mustache, wide panicked eyes, both arms stretched forward with open hands, holding nothing, empty hands"},
+  "gardien": {"p": "a plump French museum guard from 1911 asleep sitting on a wooden chair, front view, dark blue uniform with brass buttons, kepi cap tilted over his eyes, huge bushy grey mustache, mouth open snoring, arms crossed on his belly, the whole chair visible"}
+ }
+}
