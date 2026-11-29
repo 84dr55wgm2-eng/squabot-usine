@@ -52,6 +52,10 @@ def diagnostic(jeton, compte):
     v = get("https://api.cloudflare.com/client/v4/user/tokens/verify")
     print(f"  diagnostic : jeton {'valable' if v.get('success') else 'REFUSÉ par Cloudflare'} "
           f"(longueur {len(jeton)}), Account ID de longueur {len(compte)} {'(32 attendu)' if len(compte) != 32 else ''}", flush=True)
+    va = get(f"https://api.cloudflare.com/client/v4/accounts/{compte}/tokens/verify")
+    print(f"  diagnostic : jeton de compte {'valable' if va.get('success') else 'refusé'} ; forme : "
+          f"espaces={' ' in jeton}, guillemets={chr(34) in jeton or chr(39) in jeton}, 'Bearer'={'bearer' in jeton.lower()}, "
+          f"'curl'={'curl' in jeton.lower()}, 'http'={'http' in jeton.lower()}, retours={chr(10) in jeton}", flush=True)
     c = get("https://api.cloudflare.com/client/v4/accounts")
     ids = [a.get("id", "") for a in c.get("result") or []]
     if ids: print("  diagnostic : le jeton ouvre", len(ids), "compte(s) ; Account ID", "CORRESPOND" if compte in ids else "NE CORRESPOND PAS", flush=True)
