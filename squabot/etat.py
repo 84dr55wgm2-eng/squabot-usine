@@ -103,6 +103,17 @@ def ecrire():
                         "publiees": sum(1 for x in publiees if x["compte"] == cid),
                         "a_venir": sum(1 for x in a_venir if x["compte"] == cid),
                         "par_jour": (c.get("rythme") or {}).get("videos_par_jour")})
+    # photos de profil gardées dans les données (les applis les affichent sans dépendre de YouTube)
+    for ch in chaines:
+        if ch.get("avatar"):
+            f = config.RACINE / "data" / "avatars" / f"{ch['id']}.jpg"
+            if not f.exists():
+                try:
+                    import urllib.request
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_bytes(urllib.request.urlopen(ch["avatar"], timeout=20).read())
+                except Exception as e: print("avatar", ch["id"], e)
+            if f.exists(): ch["avatar_fichier"] = f"data/avatars/{ch['id']}.jpg"
     # sujets : les meilleurs posts 𝕏 retenus pour chaque chaîne (avec leur vignette quand ils ont été regardés)
     sujets = []
     cand = sorted((config.RACINE / "data" / "x" / "candidats").glob("*.json"))
