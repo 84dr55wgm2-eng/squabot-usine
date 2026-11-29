@@ -49,6 +49,15 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    Notre voix réagit à chaque clip (c'est la valeur ajoutée qui évite la démonétisation) : une phrase de mise en
    place, une réaction, une vanne légère. `"son": 0.5` sur un clip dont le son d'origine fait la blague.
    Petits bruitages permis (`tampon`). Filigranes des créateurs gardés.
+4 quater. **Minimum garanti** : chaque compte actif en retard reçoit AU MOINS 1 vidéo à chaque tournée.
+   `videos_par_nuit_max` compte par tournée, pas sur toute la nuit. Si aucun clip 𝕏 ne te convient pour un compte,
+   passe au format de secours de son thème (ci-dessous) au lieu de l'écarter.
+   **Format de secours Story2fou : « l'actu racontée »** — prends le meilleur sujet de `data/veille/<date>/story2fou.json`
+   ou de `data/tendances/<date>.json` (sport, télé, musique, stars ; jamais de politique), vérifie-le dans 2 sources
+   (WebFetch), et illustre-le UNIQUEMENT avec des photos libres (`recherche` : Wikimedia Commons, Pexels) + plans
+   `titre`, `compteur`, `tampon`. Aucun extrait vidéo nécessaire : aucune question de droits.
+   **Format de secours WTF Club** : un seul clip fort (10-20 s) peut faire une vidéo « réaction » si notre voix raconte
+   avant / pendant / après ; sinon une compilation de 3 clips suffit (pas besoin de 5).
 4 ter. **Story2fou (thème `actu-mainstream`)** : l'actu qui fait parler (sport, people, musique, événements, jamais de
    politique). Même méthode que WTF Club : on reprend les clips 𝕏 des médias et comptes d'actu (filigranes gardés,
    crédit à l'écran), on raconte ce qui s'est passé avec notre voix et on vérifie les faits dans 2 sources (WebFetch).
