@@ -138,7 +138,8 @@ jobs:
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
           printf 'data/videos/*/video.mp4\ndata/videos/*/*.wav\ndata/videos/*/cache/\n' >> .git/info/exclude
-          git add -A "data/videos/$ID"
+          (cd .. && python -m squabot etat) || true
+          git add -A "data/videos/$ID" data/etat.json
           git diff --cached --quiet && exit 0
           git commit -m "Vidéo fabriquée : $ID [skip ci]"
           for i in 1 2 3 4 5 6; do git pull --rebase -X theirs origin main && git push && exit 0; sleep $((i * 7)); done
