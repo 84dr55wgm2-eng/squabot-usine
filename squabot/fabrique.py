@@ -227,7 +227,7 @@ def preparer_images(v, theme, dossier):
                     import numpy as np
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])
                     from .x import credit
-                    clips[cle] = (r["clip"], credit(auteur))
+                    clips[cle] = (r["clip"], "via Reddit" if "reddit.com" in vis["x"] or "redd.it" in vis["x"] else credit(auteur))
                     if vis.get("son"): SONS[cle] = float(vis["son"]) if not isinstance(vis["son"], bool) else 0.35
                     assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
                     sources[cle] = f"𝕏 @{auteur} : {vis['x']}"; fichiers.setdefault(p["_id"], jpg)

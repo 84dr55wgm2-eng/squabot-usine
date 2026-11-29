@@ -49,6 +49,17 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    Notre voix réagit à chaque clip (c'est la valeur ajoutée qui évite la démonétisation) : une phrase de mise en
    place, une réaction, une vanne légère. `"son": 0.5` sur un clip dont le son d'origine fait la blague.
    Petits bruitages permis (`tampon`). Filigranes des créateurs gardés.
+4 quinquies. **Objectif absolu : 3 vidéos par jour et par chaîne, à l'heure.** Le calendrier des 3 prochains jours
+   doit être plein (chaque créneau de `rythme.creneaux` a sa vidéo). Écrire passe avant tout le reste. Sources
+   permises, dans l'ordre : clips 𝕏 candidats, puis **Reddit** (`data/veille/<date>/<compte>.json`, champs reddit ;
+   pour une vidéo Reddit, `python -m squabot x regarder <lien reddit>` la télécharge et la planche comme un clip 𝕏 ;
+   dans `visuels`, mettre le lien Reddit dans `"x"`), puis le buzz/les tendances avec photos libres.
+   **WTF Club, règle du créateur** : on prend du contenu viral (𝕏, Reddit, peu importe la langue), on le MODIFIE (notre
+   voix française qui raconte et réagit, sous-titres, tampons, bruitages, zooms, recadrage vertical, montage en
+   compilation) et on le republie : c'est une œuvre transformée, autorisée par le créateur. Ne refuse un clip QUE s'il
+   montre du sang, une mort, une blessure grave, un mineur en danger, de la nudité ou de la politique. « Trop court »,
+   « peu lisible », « en anglais », « d'un autre créateur », « acteurs » ne sont PAS des motifs de refus : combine les
+   clips courts, coupe le passage lisible, raconte en français.
 4 quater. **Minimum garanti** : chaque compte actif en retard reçoit AU MOINS 1 vidéo à chaque tournée.
    `videos_par_nuit_max` compte par tournée, pas sur toute la nuit. Si aucun clip 𝕏 ne te convient pour un compte,
    passe au format de secours de son thème (ci-dessous) au lieu de l'écarter.
