@@ -26,7 +26,7 @@ object Temps {
     }
 }
 
-fun nomChaine(id: String) = when (id) { "glitch2fou" -> "Glitch2fou"; "story2fou" -> "Story2fou"; else -> id }
+fun nomChaine(id: String, e: Etat? = null) = e?.chaine(id)?.nom?.ifBlank { null } ?: id.replaceFirstChar { it.uppercase() }
 fun nombre(n: Int?): String = when {
     n == null -> "—"
     n >= 1_000_000 -> "%.1f M".format(n / 1_000_000.0)

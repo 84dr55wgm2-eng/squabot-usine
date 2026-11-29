@@ -52,7 +52,7 @@ class WidgetDirect : GlanceAppWidget() {
             Spacer(GlanceModifier.height(8.dp))
             val p = e?.prochaine
             if (p != null) {
-                Text(nomChaine(p.compte) + " · " + Temps.dans(p.quand), style = TextStyle(color = ColorProvider(Color(0xFFFFD60A)), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                Text(nomChaine(p.compte, e) + " · " + Temps.dans(p.quand), style = TextStyle(color = ColorProvider(Color(0xFFFFD60A)), fontSize = 13.sp, fontWeight = FontWeight.Medium))
                 Spacer(GlanceModifier.height(2.dp))
                 Text(p.titre, maxLines = 2, style = TextStyle(color = blanc, fontSize = 16.sp, fontWeight = FontWeight.Bold))
             } else {
