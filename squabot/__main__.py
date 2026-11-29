@@ -146,6 +146,9 @@ def main(a):
     elif cmd == "publier":
         from .publier import publier
         publier()
+    elif cmd == "etat":
+        from .etat import main as etat_main
+        etat_main()
     elif cmd == "index":
         index()
     else:
