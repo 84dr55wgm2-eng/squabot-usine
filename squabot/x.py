@@ -242,7 +242,7 @@ def regarder(url):
             vu["medias"].append({"n": k, "type": "photo", "image": f"photo_{k}.jpg"}); continue
         cap = cv2.VideoCapture(f); fps = cap.get(cv2.CAP_PROP_FPS) or 30
         duree = cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps
-        pas = 1.0 if duree <= 90 else 2.0
+        pas = 0.5 if duree <= 40 else (1.0 if duree <= 90 else 2.0)        # plus d'images quand le clip est court
         vignettes = []
         t = 0.0
         while t < duree:
@@ -268,11 +268,81 @@ def regarder(url):
             dit = [{"de": round(s.start, 1), "a": round(s.end, 1), "texte": s.text.strip()} for s in segs]
         except Exception as e:
             dit = [{"erreur": str(e)[:120]}]
+        coupes, textes = coupes_et_textes(f, duree)
         vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "pas": pas,
-                             "planche": f"planche_{k}.jpg", "paroles": dit})
+                             "planche": f"planche_{k}.jpg", "paroles": dit, "coupes": coupes, "textes_ecran": textes})
+    try: vu["post"] = contexte(url)
+    except Exception as e: vu["post"] = {"erreur": str(e)[:160]}
     (d / "vu.json").write_text(json.dumps(vu, ensure_ascii=False, indent=1))
     print(f"{url} : {len(vu['medias'])} média(s) regardé(s) → {d}", flush=True)
     return vu
+
+
+def coupes_et_textes(mp4, duree):
+    """Coupes du clip (changements de plan, PySceneDetect) et texte affiché à l'écran (OCR RapidOCR) : le cerveau sait
+    quelle action commence où, et ce qui est écrit sur l'image à quelle seconde."""
+    coupes, textes = [], []
+    try:
+        from scenedetect import detect, ContentDetector
+        coupes = [round(a.get_seconds(), 2) for a, _ in detect(mp4, ContentDetector(threshold=27))]
+    except Exception as e:
+        print("  coupes :", str(e)[:100], flush=True)
+    try:
+        import cv2
+        from rapidocr import RapidOCR
+        ocr = RapidOCR(); cap = cv2.VideoCapture(mp4); vus = set()
+        moments = sorted(set([round(c + 0.4, 1) for c in coupes] + [round(x * 2.0, 1) for x in range(int(duree / 2) + 1)]))
+        for t in moments:
+            if t >= duree: continue
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+            if not ok: continue
+            res = ocr(fr)
+            for txt, conf in zip(res.txts or [], res.scores or []):
+                txt = txt.strip()
+                if conf > 0.75 and len(txt) > 2 and txt.lower() not in vus:
+                    vus.add(txt.lower()); textes.append({"t": t, "texte": txt})
+        cap.release()
+    except Exception as e:
+        print("  texte à l'écran :", str(e)[:100], flush=True)
+    return coupes, textes[:80]
+
+
+def _cherche(obj, mots):
+    """Valeurs dont la clé contient l'un des mots (ex. note de la communauté), où qu'elles soient dans le JSON."""
+    out = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if any(m in k.lower() for m in mots) and v: out.append(v)
+            out += _cherche(v, mots)
+    elif isinstance(obj, list):
+        for v in obj: out += _cherche(v, mots)
+    return out
+
+
+def contexte(url):
+    """Le post (texte, vues, likes), ses réponses les plus aimées et la note de la communauté s'il y en a une."""
+    base = json.loads(Path(_conf()).read_text())
+    base["extractor"]["twitter"].update({"conversations": True, "replies": True, "videos": False})
+    f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); json.dump(base, f); f.close()
+    r = subprocess.run(["gallery-dl", "--config", f.name, "-j", "--range", "1-60", url], capture_output=True, text=True, timeout=300)
+    tid = url.rstrip("/").split("/")[-1].split("?")[0]
+    vus, post, reponses = set(), {}, []
+    for e in json.loads(r.stdout or "[]"):
+        if not (isinstance(e, list) and len(e) >= 2 and isinstance(e[-1], dict)): continue
+        k = e[-1]; i = str(k.get("tweet_id", ""))
+        if not i or i in vus: continue
+        vus.add(i)
+        info = {"auteur": (k.get("author") or {}).get("name"), "texte": (k.get("content") or "")[:500],
+                "likes": k.get("favorite_count"), "vues": k.get("view_count"), "reposts": k.get("retweet_count")}
+        if i == tid:
+            post = info
+            note = _cherche(k, ("birdwatch", "community_note", "note_tweet_results"))
+            if note: post["note_communaute"] = json.dumps(note[0], ensure_ascii=False)[:800]
+        elif info["texte"]:
+            reponses.append(info)
+    reponses.sort(key=lambda x: -(x.get("likes") or 0))
+    post["reponses"] = [{"texte": x["texte"][:240], "likes": x["likes"]} for x in reponses[:15]]
+    return post
 
 
 def candidats(par_chaine=15, heures=96, regarder_aussi=True):

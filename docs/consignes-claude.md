@@ -116,13 +116,21 @@ Voir `data/videos/2026-11-25-vol-joconde/video.json`.
 (100 000 abonnés et plus, champ `abonnes` de `data/x/comptes.json`). Sinon : « Source : 𝕏 » / « via 𝕏 », sans pseudo.
 Le moteur applique la même règle aux badges à l'écran.
 
-1. **Regarder avant d'écrire.** Lancer `regarder.yml` avec les liens des posts (ou `python -m squabot x regarder <liens>`),
-   puis ouvrir `data/x/vus/<id>/planche_1.jpg` (une image par seconde, minutée) et lire `vu.json` (paroles).
+1. **Regarder avant d'écrire, en entier.** Lancer `regarder.yml` (ou `python -m squabot x regarder <liens>`), puis :
+   - `planche_1.jpg` : une image toutes les 0,5 s (clip ≤ 40 s), 1 s ou 2 s, minutées ;
+   - `vu.json` → `coupes` (secondes où le plan change dans le clip), `textes_ecran` (ce qui est écrit sur l'image et
+     quand), `paroles` (ce qui est dit), `post` (texte, vues, likes, **réponses les plus aimées**, **note de la
+     communauté** si elle existe). Une note de la communauté ou des réponses qui corrigent le post : on le dit.
+   Comprendre le clip **seconde par seconde** : qui fait quoi, quel est le **résultat** (le moment qui paye).
 2. **Le texte décrit ce qu'on voit.** Chaque phrase correspond à un passage précis du clip : jamais de détail
    inventé à partir de la seule légende du post.
-3. **Un plan par passage.** Pour chaque phrase : `{"x": lien, "debut": secondes}` pris sur la planche, au moment
-   où l'action dite commence. Couper en deux plans dès que la phrase raconte deux moments (« … et quand elle revient »).
-4. La source est affichée automatiquement (« @compte sur X ») et citée dans la description.
+3. **Un plan = une action, montrée une seule fois.** Pour chaque phrase : `{"x": lien, "debut": secondes}`, `debut`
+   calé sur une **coupe** (`coupes`) ou au moment où l'action dite commence. Le moteur joue chaque clip en continu,
+   sans boucle : ne pas découper une même action en plusieurs plans, ne pas revenir deux fois sur le même passage,
+   ne pas alterner deux clips pour « dynamiser ». Moins de plans, mais chacun lisible du début à la fin de l'action.
+4. **Le résultat doit se voir.** Le plan de la chute montre le moment décisif (l'argent qui tombe, la voiture qui
+   explose, la réaction) : son `debut` est choisi pour que ce moment soit à l'écran pendant que la voix le dit.
+   Si le clip ne montre pas le résultat, ne pas le promettre.
 5. **Habillage HTML** (thème `habillage: html`, ex. jeux vidéo) : les textes sont posés par HyperFrames.
    - Un plan qui commence par « Numéro N » / « Et numéro N » devient un carton « CLIP N/total » : donne-lui un
      `"texte"` de 1 à 3 mots (« LE CRASH ») qui s'affiche en grand.
