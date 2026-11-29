@@ -20,7 +20,7 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
     if not (compte and jeton):
         manque = [n for n, v in (("CLOUDFLARE_ACCOUNT_ID", compte), ("CLOUDFLARE_API_TOKEN", jeton)) if not v]
         print("  dessin : secret(s) GitHub absent(s) ou vide(s) :", ", ".join(manque), flush=True); return None
-    corps = json.dumps({"prompt": prompt[:2048], "steps": etapes, "seed": int(graine)}).encode()
+    corps = json.dumps({"prompt": prompt[:2048], "steps": etapes}).encode()   # ce modèle refuse le paramètre « seed »
     url = f"https://api.cloudflare.com/client/v4/accounts/{compte}/ai/run/{MODELE}"
     for k in range(4):
         try:
