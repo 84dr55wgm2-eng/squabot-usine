@@ -1,0 +1,47 @@
+# Essai : une vidéo envoyée en privé avec passage en public programmé (publishAt), pour savoir si YouTube
+# laisse passer les projets non audités. Ne touche pas au statut de la vidéo dans les données.
+name: Essai publication
+on:
+  workflow_dispatch:
+    inputs:
+      id: {description: "identifiant de la vidéo", required: true}
+      minutes: {description: "passage en public dans N minutes", default: "20"}
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SQUABOT_DONNEES: donnees
+      SQUABOT_CLE: ${{ secrets.SQUABOT_CLE }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+      ID: ${{ inputs.id }}
+      MINUTES: ${{ inputs.minutes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q PyYAML==6.0.3 cryptography==50.0.1
+      - run: gh release download "$ID" --repo 84dr55wgm2-eng/squabot --pattern video.mp4 --pattern miniature.jpg --dir "donnees/data/videos/$ID" --clobber
+      - name: Envoi
+        run: |
+          python - <<'PY'
+          import datetime, json, os, urllib.request
+          from pathlib import Path
+          from squabot import config, publier
+          d = config.RACINE / "data" / "videos" / os.environ["ID"]
+          v = json.loads((d / "video.json").read_text())
+          quand = datetime.datetime.now(publier.PARIS) + datetime.timedelta(minutes=int(os.environ["MINUTES"]))
+          vid = publier.envoyer_youtube(v, d / "video.mp4", quand)
+          print("ENVOYEE https://youtu.be/" + vid, "publication prévue", quand.isoformat(), flush=True)
+          jeton = publier._jeton(v["compte"])
+          r = urllib.request.urlopen(urllib.request.Request(
+              f"https://www.googleapis.com/youtube/v3/videos?part=status&id={vid}",
+              headers={"Authorization": f"Bearer {jeton}"}), timeout=30)
+          print("STATUT", json.dumps(json.load(r)["items"][0]["status"]), flush=True)
+          PY
