@@ -14,6 +14,9 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
     sortie = Path(sortie)
     if sortie.exists(): return str(sortie)
     compte, jeton = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "").strip(), (os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip()
+    import re
+    m = re.search(r"Bearer\s+([A-Za-z0-9_.\-]+)", jeton)       # secret collé avec la ligne d'exemple « curl … Bearer <jeton> »
+    if m: jeton = m.group(1)
     if not (compte and jeton):
         manque = [n for n, v in (("CLOUDFLARE_ACCOUNT_ID", compte), ("CLOUDFLARE_API_TOKEN", jeton)) if not v]
         print("  dessin : secret(s) GitHub absent(s) ou vide(s) :", ", ".join(manque), flush=True); return None
