@@ -5,8 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       max: {description: "Vidéos max par chaîne pour ce passage", default: "3"}
-  schedule:
-    - cron: "25 * * * *"
+  # schedule: toutes les heures — en pause : qualité des IA gratuites sans clé insuffisante (29/11). À réactiver avec Gemini.
 permissions:
   contents: write
   actions: write
