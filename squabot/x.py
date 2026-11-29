@@ -6,7 +6,7 @@ connectées : la session d'un compte secondaire est lue dans les secrets X_AUTH_
     python -m squabot x suivre            → data/x/<date>.json (posts récents des comptes suivis, notés)
     python -m squabot x telecharger <url> <dossier>   → vidéo ou photos du post dans <dossier>
 """
-import datetime, json, os, re, subprocess, tempfile
+import datetime, json, os, re, shutil, subprocess, tempfile
 from pathlib import Path
 import yaml
 from . import config
@@ -217,12 +217,47 @@ def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 60))):
     return tout
 
 
+def _qualite(mp4):
+    """(hauteur, débit vidéo) d'un fichier : pour garder la meilleure version d'une vidéo."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height,bit_rate:format=bit_rate",
+                        "-of", "json", str(mp4)], capture_output=True, text=True)
+    try:
+        d = json.loads(r.stdout); st = (d.get("streams") or [{}])[0]
+        return int(st.get("height") or 0), int(st.get("bit_rate") or (d.get("format") or {}).get("bit_rate") or 0)
+    except (ValueError, json.JSONDecodeError): return 0, 0
+
+
+def _cookies_netscape():
+    jeton, ct0 = os.environ.get("X_AUTH_TOKEN", "").strip(), os.environ.get("X_CT0", "").strip()
+    f = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
+    f.write("# Netscape HTTP Cookie File\n")
+    for dom in (".x.com", ".twitter.com"):
+        f.write(f"{dom}\tTRUE\t/\tTRUE\t2147483647\tauth_token\t{jeton}\n{dom}\tTRUE\t/\tTRUE\t2147483647\tct0\t{ct0}\n")
+    f.close(); return f.name
+
+
 def telecharger(url, dossier):
-    """Médias d'un post dans <dossier> (vidéos mp4 et photos)."""
+    """Médias d'un post dans <dossier> (vidéos mp4 et photos), vidéos dans la MEILLEURE qualité disponible :
+    gallery-dl, puis yt-dlp (« bv*+ba/b », la variante au plus fort débit) ; on garde la meilleure des deux."""
     dossier = Path(dossier); dossier.mkdir(parents=True, exist_ok=True)
     conf = _conf()
     subprocess.run(["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
                    capture_output=True, text=True, timeout=600)
+    videos = sorted(f for f in dossier.iterdir() if f.suffix.lower() == ".mp4")
+    if videos or "/video/" in url:
+        tmp = Path(tempfile.mkdtemp())
+        r = subprocess.run(["yt-dlp", "--cookies", _cookies_netscape(), "-f", "bv*+ba/b", "--merge-output-format", "mp4",
+                            "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--no-playlist" if "/video/" in url else "--yes-playlist",
+                            "--quiet", "--no-warnings", url], capture_output=True, text=True, timeout=600)
+        meilleures = sorted(tmp.glob("*.mp4"))
+        for k, f in enumerate(meilleures):
+            cible = videos[k] if k < len(videos) else dossier / f"{url.rstrip('/').split('/status/')[-1].split('/')[0].split('?')[0]}_{k + 1}.mp4"
+            if not cible.exists() or _qualite(f) > _qualite(cible):
+                shutil.move(str(f), cible)
+                print(f"  yt-dlp : meilleure version gardée ({_qualite(cible)[0]}p)", flush=True)
+        if r.returncode != 0 and not meilleures: print("  yt-dlp :", (r.stderr or "")[-160:], flush=True)
+    for f in dossier.glob("*.mp4"):
+        h, b = _qualite(f); print(f"  vidéo {f.name} : {h}p, {b // 1000} kb/s", flush=True)
     return sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
 
 

@@ -142,8 +142,8 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
     kino = outils / "node_modules/.bin/kinetograph"
     erreurs = ""
     if kino.exists():
-        r = subprocess.run([str(kino), "render", str(projet / "index.html"), "-o", str(sortie), "--crf", "20",
-                            "--concurrency", str(min(4, os.cpu_count() or 2)), "--x264-preset", "superfast"],
+        r = subprocess.run([str(kino), "render", str(projet / "index.html"), "-o", str(sortie), "--crf", "16",
+                            "--concurrency", str(min(4, os.cpu_count() or 2)), "--x264-preset", "medium"],
                            capture_output=True, text=True, cwd=outils)
         if r.returncode != 0 or not sortie.exists():
             erreurs = f"kinetograph (code {r.returncode}) : " + ((r.stdout or "") + (r.stderr or ""))[-1200:]

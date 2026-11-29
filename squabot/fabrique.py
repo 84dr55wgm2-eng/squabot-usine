@@ -135,6 +135,8 @@ def mots_stock(texte, n=4):
 
 
 DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
+ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
+SONS = {}         # clé de visuel → volume du son d'origine à garder sous la voix
 
 
 def vertical(f, d, vis, duree):
@@ -150,17 +152,18 @@ def vertical(f, d, vis, duree):
     sortie = Path(d) / f"vertical_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
     if not sortie.exists():
         if vis.get("remplir"):
-            filtre = f"[0:v]hqdn3d=1.2:1.2:5:5,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},cas=0.55,fps={FPS}"
+            filtre = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps={FPS}"
         else:
             # image principale agrandie (≈ 1,45× la largeur de l'écran, bords rognés) sur un fond flouté de la vidéo
             filtre = (f"[0:v]split[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-                      f"boxblur=40:2,eq=brightness=-0.18[f];[b]hqdn3d=1.2:1.2:5:5,scale='min({int(W * 1.45)},iw*{H}/ih)':-2:flags=lanczos,"
-                      f"crop='min(iw,{W})':'min(ih,{H})',cas=0.55[c];[f][c]overlay=(W-w)/2:(H-h)/2,fps={FPS}")
+                      f"boxblur=40:2,eq=brightness=-0.18[f];[b]scale='min({int(W * 1.45)},iw*{H}/ih)':-2:flags=lanczos,"
+                      f"crop='min(iw,{W})':'min(ih,{H})'[c];[f][c]overlay=(W-w)/2:(H-h)/2,fps={FPS}")
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
-                        "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "15",
-                        "-preset", "medium", "-pix_fmt", "yuv420p", str(sortie)], check=True)
+                        "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
+                        "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True)   # intermédiaire quasi sans perte
+    ORIGINE[str(sortie)] = (str(f), debut)
     return str(sortie)
 
 
@@ -209,7 +212,7 @@ def preparer_images(v, theme, dossier):
     assets, sources, fichiers, deja = {}, {}, {}, set()
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
-    DEJA_VU.clear()
+    DEJA_VU.clear(); ORIGINE.clear(); SONS.clear()
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
     prets, attente = {}, {}                  # (plan, k) -> (fichier, générée, crédit) ; futur -> (plan, k, vis)
     file = ThreadPoolExecutor(max_workers=1)
@@ -225,6 +228,7 @@ def preparer_images(v, theme, dossier):
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])
                     from .x import credit
                     clips[cle] = (r["clip"], credit(auteur))
+                    if vis.get("son"): SONS[cle] = float(vis["son"]) if not isinstance(vis["son"], bool) else 0.35
                     assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
                     sources[cle] = f"𝕏 @{auteur} : {vis['x']}"; fichiers.setdefault(p["_id"], jpg)
                     continue
@@ -315,6 +319,31 @@ def decouper(plans, densite=2.2, clips=None):
     return plans
 
 
+def son_des_clips(plans, clips, mix):
+    """Le son d'origine d'un clip (une chanson, un cri, une réplique) joué sous la voix pendant son passage,
+    quand le plan le demande (`"son": true` ou un volume 0-1). Sinon les clips restent muets sous la voix."""
+    pistes = []
+    for p in plans:
+        for sp in p.get("_sous", []):
+            cle = sp.get("cle")
+            if cle not in SONS or cle not in clips: continue
+            src, deb = ORIGINE.get(clips[cle][0], (None, 0))
+            if src: pistes.append((src, deb + sp.get("decalage", 0), sp["debut"], sp["fin"] - sp["debut"], SONS[cle]))
+    if not pistes: return
+    entrees, filtres = ["-i", str(mix)], []
+    for k, (src, deb, t0, d, vol) in enumerate(pistes, 1):
+        entrees += ["-ss", f"{deb:.2f}", "-t", f"{d:.2f}", "-i", src]
+        filtres.append(f"[{k}:a]volume={vol},afade=t=in:d=0.3,afade=t=out:st={max(0, d - 0.4):.2f}:d=0.4,"
+                       f"adelay={int(t0 * 1000)}|{int(t0 * 1000)}[s{k}]")
+    filtres.append("[0:a]" + "".join(f"[s{k}]" for k in range(1, len(pistes) + 1)) +
+                   f"amix=inputs={len(pistes) + 1}:normalize=0:duration=first[m]")
+    sortie = Path(str(mix) + ".son.wav")
+    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *entrees, "-filter_complex", ";".join(filtres),
+                        "-map", "[m]", str(sortie)], capture_output=True, text=True)
+    if r.returncode == 0: sortie.replace(mix); print(f"  son d'origine gardé sur {len(pistes)} passage(s)", flush=True)
+    else: print("  son d'origine non mixé :", r.stderr[-200:], flush=True)
+
+
 def planche_video(mp4, chemin, pas=1.0):
     """Planche-contact d'après la vidéo finale : une image par seconde, 8 par ligne."""
     from . import habillage_html
@@ -369,11 +398,12 @@ def fabriquer(dossier, planche_seule=False):
     dernier = v["_plans"][-1]["_debut"]
     fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"])
     son.mixer(wav, dossier / "mix.wav", duree, r.impacts, "nappe-sombre", dernier, fichier_musique)
+    son_des_clips(v["_plans"], clips, dossier / "mix.wav")
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")
     p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                          "-r", str(FPS), "-i", "-", "-i", str(dossier / "mix.wav"), "-c:v", "libx264", "-preset", "medium",
-                          "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest",
+                          "-r", str(FPS), "-i", "-", "-i", str(dossier / "mix.wav"), "-c:v", "libx264", "-preset", "slow" if not html else "fast",
+                          "-crf", "17" if not html else "12", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest",
                           "-movflags", "+faststart", str(sortie)], stdin=subprocess.PIPE)
     n = int(duree * FPS)
     for i in range(n):

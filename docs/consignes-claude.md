@@ -128,10 +128,17 @@ Le moteur applique la même règle aux badges à l'écran.
    calé sur une **coupe** (`coupes`) ou au moment où l'action dite commence. Le moteur joue chaque clip en continu,
    sans boucle : ne pas découper une même action en plusieurs plans, ne pas revenir deux fois sur le même passage,
    ne pas alterner deux clips pour « dynamiser ». Moins de plans, mais chacun lisible du début à la fin de l'action.
-4. **Le résultat doit se voir.** Le plan de la chute montre le moment décisif (l'argent qui tombe, la voiture qui
+4. **La cause avant l'effet.** Le spectateur doit comprendre ce qui se passe : montrer d'abord **où** on est et
+   **pourquoi** ça arrive (il roule sur l'autoroute, une voiture le percute par l'arrière), puis l'action. Un plan
+   d'accident commence 3-4 s avant le choc, jamais sur la chute. Donner le temps de lire l'image : une phrase de
+   mise en place (« Il roule tranquille sur l'autoroute… ») pendant que le clip montre le contexte.
+5. **Le son d'origine quand il fait partie du moment** : `"son": true` (ou un volume 0-1, défaut 0,35) sur le
+   visuel garde le son du clip sous la voix (une chanson qui fait pleurer Lucia, un cri, une réplique). Musique
+   protégée : passage court seulement. Sinon les clips restent muets sous la voix.
+6. **Le résultat doit se voir.** Le plan de la chute montre le moment décisif (l'argent qui tombe, la voiture qui
    explose, la réaction) : son `debut` est choisi pour que ce moment soit à l'écran pendant que la voix le dit.
    Si le clip ne montre pas le résultat, ne pas le promettre.
-5. **Habillage HTML** (thème `habillage: html`, ex. jeux vidéo) : les textes sont posés par HyperFrames.
+7. **Habillage HTML** (thème `habillage: html`, ex. jeux vidéo) : les textes sont posés par HyperFrames.
    - Un plan qui commence par « Numéro N » / « Et numéro N » devient un carton « CLIP N/total » : donne-lui un
      `"texte"` de 1 à 3 mots (« LE CRASH ») qui s'affiche en grand.
    - Un autre plan avec `"texte"` affiche un titre en haut ; `"tampon"` frappe un mot à l'écran au mot prononcé.

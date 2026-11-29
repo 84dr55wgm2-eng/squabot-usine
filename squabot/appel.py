@@ -54,7 +54,7 @@ def ajouter(mp4, duree_fin=3.6, accent=ROUGE):
         sortie = mp4.with_name(mp4.stem + "-appel.mp4")
         r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-loop", "1", "-i", str(png),
                             "-filter_complex", f"[0:v][1:v]overlay=x='{x}':y='{y}':enable='gte(t,{t0})':shortest=1[v]",
-                            "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "19", "-preset", "medium", "-pix_fmt", "yuv420p",
+                            "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p",
                             "-c:a", "copy", "-movflags", "+faststart", str(sortie)], capture_output=True, text=True)
         if r.returncode != 0 or not sortie.exists():
             print("  appel à l'action non posé :", r.stderr[-300:], flush=True); return mp4
