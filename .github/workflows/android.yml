@@ -19,12 +19,24 @@ jobs:
         with: {distribution: temurin, java-version: "17"}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: "8.11.1"}
-      - name: Clé de signature stable (si fournie)
-        env: {KS: "${{ secrets.ANDROID_KEYSTORE }}"}
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - name: Clé de signature stable (chiffrée dans les données privées, créée une seule fois)
+        env: {CLE: "${{ secrets.SQUABOT_CLE }}"}
         run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/squabot.jks"; echo "SQUABOT_KEYSTORE=$RUNNER_TEMP/squabot.jks" >> "$GITHUB_ENV"; fi
+          MDP=$(printf '%s' "$CLE" | sha256sum | cut -c1-32)
+          F=donnees/android/squabot.jks.enc; mkdir -p donnees/android
+          if [ ! -f "$F" ]; then
+            keytool -genkeypair -keystore "$RUNNER_TEMP/squabot.jks" -alias squabot -keyalg RSA -keysize 4096 -validity 36500 \
+              -storepass "$MDP" -keypass "$MDP" -dname "CN=Squabot" -noprompt
+            openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/squabot.jks" -out "$F" -pass env:CLE
+            cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+            git add android && git commit -m "Clé de signature Android (chiffrée) [skip ci]" && git push && cd ..
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$F" -out "$RUNNER_TEMP/squabot.jks" -pass env:CLE
+          echo "SQUABOT_KEYSTORE=$RUNNER_TEMP/squabot.jks" >> "$GITHUB_ENV"
+          echo "::add-mask::$MDP"; echo "SQUABOT_KEYSTORE_MDP=$MDP" >> "$GITHUB_ENV"
       - name: Construire
-        env: {SQUABOT_KEYSTORE_MDP: "${{ secrets.ANDROID_KEYSTORE_MDP }}"}
         run: gradle -p android assembleRelease --no-daemon --stacktrace
       - name: Publier
         env: {GH_TOKEN: "${{ github.token }}"}

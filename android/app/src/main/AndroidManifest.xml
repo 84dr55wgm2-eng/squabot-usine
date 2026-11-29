@@ -18,5 +18,9 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_direct" />
         </receiver>
+        <receiver android:name=".WidgetChainesRecepteur" android:exported="true" android:label="Squabot · Chaînes">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_chaines" />
+        </receiver>
     </application>
 </manifest>

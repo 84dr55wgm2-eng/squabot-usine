@@ -66,7 +66,7 @@ private fun Appli() {
         charge = true
         portee.launch {
             val r = withContext(Dispatchers.IO) { Depot.rafraichir(ctx) }
-            r.onSuccess { etat = it; erreur = null; WidgetDirect().updateAll(ctx) }.onFailure { erreur = it.message }
+            r.onSuccess { etat = it; erreur = null; WidgetDirect().updateAll(ctx); WidgetChaines().updateAll(ctx) }.onFailure { erreur = it.message }
             charge = false
         }
     }

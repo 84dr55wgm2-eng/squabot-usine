@@ -14,6 +14,7 @@ class Rafraichir(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
     override suspend fun doWork(): Result {
         Depot.rafraichir(applicationContext)
         WidgetDirect().updateAll(applicationContext)
+        WidgetChaines().updateAll(applicationContext)
         return Result.success()
     }
 
