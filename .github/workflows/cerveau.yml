@@ -49,6 +49,7 @@ jobs:
         id: reglages
         run: |
           python -c "import yaml;c=yaml.safe_load(open('donnees/cerveau.yaml'));print(f\"modele={c['modele']}\");print(f\"tours={c['tours_max']}\")" >> $GITHUB_OUTPUT
+          echo "date=$(TZ=Europe/Paris date '+%Y-%m-%d %H:%M (heure de Paris)')" >> $GITHUB_OUTPUT
       - name: Tournée de Claude
         if: steps.jeton.outputs.ok == 'oui'
         uses: anthropics/claude-code-action@v1
@@ -58,7 +59,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
-            Nous sommes le ${{ github.run_started_at }}. Les données privées (comptes/, themes/, data/, cerveau.yaml…)
+            Nous sommes le ${{ steps.reglages.outputs.date }}. Les données privées (comptes/, themes/, data/, cerveau.yaml…)
             sont dans le dossier donnees/ ; le moteur est ici. Suis exactement les consignes de docs/tournee.md.
           claude_args: >-
             --model ${{ steps.reglages.outputs.modele }}
