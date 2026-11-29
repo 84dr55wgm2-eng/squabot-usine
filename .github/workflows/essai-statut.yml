@@ -5,6 +5,7 @@ on:
     inputs:
       compte: {description: "compte", default: "glitch2fou"}
       video: {description: "identifiant YouTube", required: true}
+      dans: {description: "reprogrammer le passage en public dans N minutes (vide = lire seulement)", default: ""}
 permissions:
   contents: read
 jobs:
@@ -18,6 +19,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       COMPTE: ${{ inputs.compte }}
       VIDEO: ${{ inputs.video }}
+      DANS: ${{ inputs.dans }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -30,6 +32,13 @@ jobs:
           import json, os, urllib.request
           from squabot import publier
           j = publier._jeton(os.environ["COMPTE"])
+          if os.environ.get("DANS"):
+              import datetime
+              quand = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=int(os.environ["DANS"]))).strftime("%Y-%m-%dT%H:%M:%SZ")
+              corps = json.dumps({"id": os.environ["VIDEO"], "status": {"privacyStatus": "private", "publishAt": quand, "selfDeclaredMadeForKids": False}}).encode()
+              u = urllib.request.urlopen(urllib.request.Request("https://www.googleapis.com/youtube/v3/videos?part=status", data=corps, method="PUT",
+                  headers={"Authorization": f"Bearer {j}", "Content-Type": "application/json"}), timeout=30)
+              print("REPROGRAMMEE", json.dumps(json.load(u)["status"]), flush=True)
           r = urllib.request.urlopen(urllib.request.Request(
               f"https://www.googleapis.com/youtube/v3/videos?part=status,processingDetails&id={os.environ['VIDEO']}",
               headers={"Authorization": f"Bearer {j}"}), timeout=30)
