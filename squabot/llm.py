@@ -1,6 +1,6 @@
 """IA de texte (et d'image) gratuites, plusieurs fournisseurs en relais : si l'un refuse (quota, panne), on passe au suivant.
 
-Ordre : Gemini (clé GEMINI_API_KEY, gratuite) → GitHub Models (GITHUB_TOKEN des Actions, gratuit, rien à créer)
+Ordre : Gemini (clé GEMINI_API_KEY, gratuite) → OVHcloud et Kilo (gratuits, sans clé ni compte)
 → Groq (GROQ_API_KEY) → NVIDIA NIM (NVIDIA_API_KEY) → OpenRouter (:free, OPENROUTER_API_KEY) → Cloudflare Workers AI
 (clé déjà utilisée pour les dessins). Tous parlent le format « OpenAI chat/completions » sauf Cloudflare.
 
@@ -26,10 +26,15 @@ def fournisseurs(vision=False):
     if g:
         for m in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
             l.append(("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", g, m))
-    gh = _env("GITHUB_MODELS_TOKEN", "GITHUB_TOKEN")
-    if gh:
-        for m in ("openai/gpt-4.1", "openai/gpt-4o") + (() if vision else ("deepseek/DeepSeek-V3-0324", "openai/gpt-4.1-mini")):
-            l.append(("github", "https://models.github.ai/inference/chat/completions", gh, m))
+    # Sans clé ni compte : OVHcloud (France/UE, 2 requêtes/min par modèle) et la passerelle gratuite de Kilo.
+    ovh = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
+    kilo = "https://api.kilo.ai/api/gateway/chat/completions"
+    l.append(("ovh", ovh, "", "Qwen3.5-397B-A17B"))
+    l.append(("kilo", kilo, "", "nvidia/nemotron-3.5-super-vl:free"))
+    if not vision:
+        l.append(("kilo", kilo, "", "nvidia/nemotron-3-ultra-550b-a55b:free"))
+        l.append(("ovh", ovh, "", "gpt-oss-120b"))
+    l.append(("ovh", ovh, "", "Qwen3.6-27B"))
     k = _env("GROQ_API_KEY")
     if k and not vision:
         l.append(("groq", "https://api.groq.com/openai/v1/chat/completions", k, "llama-3.3-70b-versatile"))
@@ -67,11 +72,11 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         accepte_image = vision and f"{nom}/{modele}" in {f"{a}/{d}" for a, _, _, d in fournisseurs(True)}
         corps = {"model": modele, "messages": messages if accepte_image else _sans_images(messages),
                  "temperature": temperature, "max_tokens": max_tokens}
-        if json_attendu and nom in ("github", "groq", "gemini", "openrouter"):
+        if json_attendu and nom in ("groq", "gemini", "openrouter", "ovh"):
             corps["response_format"] = {"type": "json_object"}
-        req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST",
-                                     headers={"Authorization": f"Bearer {cle}", "Content-Type": "application/json",
-                                              "Accept": "application/json", "User-Agent": "squabot"})
+        entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
+        if cle: entetes["Authorization"] = f"Bearer {cle}"
+        req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST", headers=entetes)
         try:
             with urllib.request.urlopen(req, timeout=180) as r:
                 brut = r.read().decode("utf-8", "replace")
