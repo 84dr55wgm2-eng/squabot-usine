@@ -15,7 +15,12 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    réponses, la cause avant l'effet, pas de retour en arrière, appel à l'action), puis remise en `a_fabriquer` avec un
    créneau libre. Une vidéo `remplace` publiée : la nouvelle version la remplacera automatiquement (l'ancienne repasse
    en privé à la publication de la nouvelle).
-1. **Relecture** (si `relire_planches`) : pour chaque vidéo `prete` ou `a_verifier` fabriquée depuis ta dernière tournée, regarde
+1. **Relecture obligatoire des thèmes `relecture_obligatoire: true` (Story2fou)** : aucune de leurs vidéos `prete` ne part
+   sans `"relue": true`. Ouvre chaque `planche.jpg` : chaque personne nommée doit être la VRAIE personne (sinon c'est
+   faux), aucune image hors sujet (animal, enfants, autre club, autre époque, image historique), rien de choquant.
+   Tout est juste : ajoute `"relue": true`. Sinon corrige les visuels fautifs dans `video.json` (photo `recherche`
+   du vrai nom, ou plan `fiche`/`titre`/`compteur`) et remets `"statut": "a_fabriquer"`.
+1 bis. **Relecture** (si `relire_planches`) : pour chaque vidéo `prete` ou `a_verifier` fabriquée depuis ta dernière tournée, regarde
    `planche.jpg`. Si une image ne correspond pas au texte, si un plan est vide ou illisible, corrige son `video.json`
    (autre prompt, autre recherche de photo, autre découpage) et remets `"statut": "a_fabriquer"`. Sinon, laisse.
    Note ce que tu as vu dans le journal.

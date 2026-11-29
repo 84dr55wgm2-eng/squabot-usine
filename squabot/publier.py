@@ -134,6 +134,9 @@ def publier():
         v = json.loads(f.read_text())
         if v.get("statut") not in ("prete", "a_valider"): continue
         if v.get("alerte"): continue
+        th = config.themes().get((config.compte(v.get("compte")) or {}).get("theme"), {})
+        if th.get("relecture_obligatoire") and not v.get("relue"):     # actu : la planche doit avoir été relue
+            print(f"{v['id']} : en attente de relecture de la planche", flush=True); continue
         pretes.append((f.parent, v))
     pretes.sort(key=lambda x: x[1].get("date_prevue", ""))
     if mode != "auto":
