@@ -14,7 +14,9 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
     sortie = Path(sortie)
     if sortie.exists(): return str(sortie)
     compte, jeton = os.environ.get("CLOUDFLARE_ACCOUNT_ID"), os.environ.get("CLOUDFLARE_API_TOKEN")
-    if not (compte and jeton): print("  dessin : clés Cloudflare absentes", flush=True); return None
+    if not (compte and jeton):
+        manque = [n for n, v in (("CLOUDFLARE_ACCOUNT_ID", compte), ("CLOUDFLARE_API_TOKEN", jeton)) if not v]
+        print("  dessin : secret(s) GitHub absent(s) ou vide(s) :", ", ".join(manque), flush=True); return None
     corps = json.dumps({"prompt": prompt[:2048], "steps": etapes, "seed": int(graine)}).encode()
     url = f"https://api.cloudflare.com/client/v4/accounts/{compte}/ai/run/{MODELE}"
     for k in range(4):
