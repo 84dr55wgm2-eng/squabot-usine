@@ -146,6 +146,9 @@ def main(a):
     elif cmd == "publier":
         from .publier import publier
         publier()
+    elif cmd == "dessin":
+        from .dessin import lot
+        lot(a[1], a[2])
     elif cmd == "etat":
         from .etat import main as etat_main
         etat_main()
