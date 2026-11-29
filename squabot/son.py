@@ -33,6 +33,10 @@ def lire_audio(chemin, sr):
 def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=None, fichier_musique=None):
     v, sr = sf.read(voix_wav)
     if v.ndim > 1: v = v.mean(1)
+    actif = v[np.abs(v) > 0.01]                                      # la voix d'abord : niveau fixe, quel que soit le moteur
+    rms_voix = float(np.sqrt(np.mean(actif ** 2))) if len(actif) else 0.1
+    v = v * (0.12 / (rms_voix + 1e-9))
+    v = np.clip(v, -0.98, 0.98)
     n = int(duree * sr); t = np.arange(n) / sr
     freqs = NOTES.get(musique, NOTES["nappe-sombre"])
     nappe = sum(np.sin(2 * np.pi * f * t + np.sin(2 * np.pi * 0.13 * t * k)) for k, f in enumerate(freqs)) / len(freqs)
@@ -48,7 +52,7 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
             depart = int(min(len(m) * 0.08, 6 * sr))            # saute l'intro souvent vide
             m = m[depart:]
             while len(m) < n: m = np.concatenate([m, m])
-            m = m[:n] / (np.sqrt(np.mean(m[:n] ** 2)) + 1e-9) * 0.07   # niveau de fond, sous la voix
+            m = m[:n] / (np.sqrt(np.mean(m[:n] ** 2)) + 1e-9) * 0.018  # fond : ~ -16 dB sous la voix (0,12)
             m *= np.clip(t / 1.2, 0, 1) * np.clip((duree - t) / 1.8, 0, 1)
             nappe = nappe * 0.25 + m
     coups = np.zeros(n)
@@ -60,7 +64,9 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
                            + np.random.default_rng(i).standard_normal(L) * np.exp(-k * 45) * 0.5) * 0.55
     vv = np.pad(v, (0, max(0, n - len(v))))[:n]
     enveloppe = np.convolve(np.abs(vv), np.ones(2400) / 2400, "same")
-    mix = vv + nappe * (1 - 0.45 * np.clip(enveloppe * 12, 0, 1)) + coups
+    parle = np.clip(enveloppe / 0.04, 0, 1)                          # 1 quand la voix parle
+    lisse = np.convolve(parle, np.ones(int(0.25 * sr)) / int(0.25 * sr), "same")
+    mix = vv + nappe * (1 - 0.6 * lisse) + coups * 0.6               # la musique s'efface encore sous les phrases
     mix = mix / (np.max(np.abs(mix)) + 1e-9) * 0.89
     tmp = str(sortie) + ".brut.wav"
     sf.write(tmp, np.stack([mix, mix], 1), sr)

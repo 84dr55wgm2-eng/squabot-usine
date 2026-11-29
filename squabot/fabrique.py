@@ -228,7 +228,7 @@ def preparer_images(v, theme, dossier):
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])
                     from .x import credit
                     clips[cle] = (r["clip"], "via Reddit" if "reddit.com" in vis["x"] or "redd.it" in vis["x"] else credit(auteur))
-                    if vis.get("son"): SONS[cle] = float(vis["son"]) if not isinstance(vis["son"], bool) else 0.35
+                    if vis.get("son"): SONS[cle] = min(0.3, float(vis["son"])) if not isinstance(vis["son"], bool) else 0.22
                     assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
                     sources[cle] = f"𝕏 @{auteur} : {vis['x']}"; fichiers.setdefault(p["_id"], jpg)
                     continue
@@ -335,8 +335,11 @@ def son_des_clips(plans, clips, mix):
         entrees += ["-ss", f"{deb:.2f}", "-t", f"{d:.2f}", "-i", src]
         filtres.append(f"[{k}:a]volume={vol},afade=t=in:d=0.3,afade=t=out:st={max(0, d - 0.4):.2f}:d=0.4,"
                        f"adelay={int(t0 * 1000)}|{int(t0 * 1000)}[s{k}]")
-    filtres.append("[0:a]" + "".join(f"[s{k}]" for k in range(1, len(pistes) + 1)) +
-                   f"amix=inputs={len(pistes) + 1}:normalize=0:duration=first[m]")
+    # le son des clips passe SOUS la voix : compressé dès que la voix parle (sidechain), puis mêlé au mix
+    filtres.append("".join(f"[s{k}]" for k in range(1, len(pistes) + 1)) +
+                   (f"amix=inputs={len(pistes)}:normalize=0[clips];" if len(pistes) > 1 else "anull[clips];") +
+                   "[0:a]asplit=2[v1][v2];[clips][v2]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[cd];"
+                   "[v1][cd]amix=inputs=2:normalize=0:duration=first[m]")
     sortie = Path(str(mix) + ".son.wav")
     r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *entrees, "-filter_complex", ";".join(filtres),
                         "-map", "[m]", str(sortie)], capture_output=True, text=True)
