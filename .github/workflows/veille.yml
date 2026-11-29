@@ -3,7 +3,7 @@ name: Veille du monde
 on:
   workflow_dispatch:
   schedule:
-    - cron: "41 */6 * * *"
+    - cron: "11,41 * * * *"     # toutes les 30 min
 permissions:
   contents: write
   actions: write

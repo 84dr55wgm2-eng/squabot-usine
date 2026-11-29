@@ -4,9 +4,10 @@ name: Veille X
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 * * * *"      # toutes les heures (prudence avec le compte 𝕏)
 permissions:
   contents: read
+concurrency: {group: veille-x, cancel-in-progress: false}
 jobs:
   x:
     runs-on: ubuntu-latest

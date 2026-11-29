@@ -2,7 +2,7 @@ name: Tendances du moment
 # Le buzz toutes plateformes, toutes les 3 heures. Sans la clé SQUABOT_TOKEN, le résultat reste visible dans le
 # résumé et en pièce jointe du run, sans être enregistré.
 on:
-  schedule: [{cron: "23 */3 * * *"}]
+  schedule: [{cron: "23,53 * * * *"}]   # toutes les 30 min
   workflow_dispatch:
 permissions: {contents: read}
 concurrency: {group: tendances, cancel-in-progress: false}
