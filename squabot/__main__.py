@@ -111,6 +111,11 @@ def main(a):
         pb = config.problemes() + tout_controler()
         print("\n".join(pb) if pb else f"OK : {len(config.comptes())} comptes, {len(config.themes())} thèmes.")
         sys.exit(1 if pb else 0)
+    elif cmd == "rediger":
+        from .redacteur import rediger
+        jours = int(a[a.index("--jours") + 1]) if "--jours" in a else 3
+        mx = int(a[a.index("--max") + 1]) if "--max" in a else 3
+        print("écrites :", rediger(jours, mx))
     elif cmd in ("fabriquer", "planche"):
         from .fabrique import fabriquer
         fabriquer(a[1], planche_seule=cmd == "planche")

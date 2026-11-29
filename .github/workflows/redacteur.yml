@@ -1,0 +1,55 @@
+# Rédacteur automatique (IA gratuites, sans Claude) : remplit chaque heure les créneaux vides des 3 prochains jours,
+# pour CHAQUE chaîne (3 vidéos/jour/chaîne). Voir squabot/redacteur.py et squabot/llm.py.
+name: Rédacteur (IA gratuites)
+on:
+  workflow_dispatch:
+    inputs:
+      max: {description: "Vidéos max par chaîne pour ce passage", default: "3"}
+  schedule:
+    - cron: "25 * * * *"
+permissions:
+  contents: write
+  actions: write
+  models: read
+concurrency: {group: redaction, cancel-in-progress: false}
+jobs:
+  rediger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SQUABOT_DONNEES: donnees
+      GITHUB_TOKEN: ${{ github.token }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+      X_CT0: ${{ secrets.X_CT0 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot
+          token: ${{ secrets.SQUABOT_TOKEN }}
+          path: donnees
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt
+      - name: Écrire les vidéos manquantes
+        run: python -m squabot rediger --max "${{ inputs.max || '3' }}"
+      - name: État pour les applis
+        run: python -m squabot etat || true
+      - name: Enregistrer et lancer la fabrication
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A data/avatars 2>/dev/null || true
+          git add -A data/videos data/journal data/x/vus data/etat.json
+          git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
+          git commit -m "Rédacteur : vidéos écrites [skip ci]"
+          for i in 1 2 3 4 5; do git pull --rebase -X theirs origin main && git push && break; sleep $((i * 6)); done
+          cd .. && gh workflow run fabriquer.yml

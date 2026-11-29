@@ -1,0 +1,98 @@
+"""IA de texte (et d'image) gratuites, plusieurs fournisseurs en relais : si l'un refuse (quota, panne), on passe au suivant.
+
+Ordre : Gemini (clé GEMINI_API_KEY, gratuite) → GitHub Models (GITHUB_TOKEN des Actions, gratuit, rien à créer)
+→ Groq (GROQ_API_KEY) → NVIDIA NIM (NVIDIA_API_KEY) → OpenRouter (:free, OPENROUTER_API_KEY) → Cloudflare Workers AI
+(clé déjà utilisée pour les dessins). Tous parlent le format « OpenAI chat/completions » sauf Cloudflare.
+
+    from squabot.llm import demander
+    texte, qui = demander([{"role": "system", "content": "…"}, {"role": "user", "content": "…"}], json_attendu=True)
+"""
+import json, os, re, time, urllib.error, urllib.request
+
+ECHECS = {}          # fournisseur:modèle → heure de l'échec (on ne le réessaie pas pendant 10 min)
+
+
+def _env(*noms):
+    for n in noms:
+        v = (os.environ.get(n) or "").strip()
+        if v: return v
+    return ""
+
+
+def fournisseurs(vision=False):
+    """Liste (nom, url, clé, modèle) dans l'ordre d'essai. Les modèles « vision » acceptent une image."""
+    l = []
+    g = _env("GEMINI_API_KEY", "GOOGLE_API_KEY")
+    if g:
+        for m in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
+            l.append(("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", g, m))
+    gh = _env("GITHUB_MODELS_TOKEN", "GITHUB_TOKEN")
+    if gh:
+        for m in ("openai/gpt-4.1", "openai/gpt-4o") + (() if vision else ("deepseek/DeepSeek-V3-0324", "openai/gpt-4.1-mini")):
+            l.append(("github", "https://models.github.ai/inference/chat/completions", gh, m))
+    k = _env("GROQ_API_KEY")
+    if k and not vision:
+        l.append(("groq", "https://api.groq.com/openai/v1/chat/completions", k, "llama-3.3-70b-versatile"))
+    k = _env("NVIDIA_API_KEY")
+    if k and not vision:
+        l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k, "meta/llama-3.3-70b-instruct"))
+    k = _env("OPENROUTER_API_KEY")
+    if k and not vision:
+        l.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", k, "deepseek/deepseek-chat-v3-0324:free"))
+    cf, compte = _env("CLOUDFLARE_API_TOKEN"), _env("CLOUDFLARE_ACCOUNT_ID")
+    m = re.search(r"Bearer\s+([A-Za-z0-9_.\-]+)", cf)
+    if m: cf = m.group(1)
+    if cf and compte and not vision:
+        l.append(("cloudflare", f"https://api.cloudflare.com/client/v4/accounts/{compte}/ai/v1/chat/completions", cf,
+                  "@cf/meta/llama-3.3-70b-instruct-fp8-fast"))
+    return l
+
+
+def _sans_images(messages):
+    out = []
+    for m in messages:
+        c = m["content"]
+        if isinstance(c, list): c = "\n".join(p.get("text", "") for p in c if p.get("type") == "text")
+        out.append({"role": m["role"], "content": c})
+    return out
+
+
+def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False):
+    """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué."""
+    erreurs = []
+    liste = fournisseurs(vision=vision) + ([] if not vision else [f for f in fournisseurs(False) if f not in fournisseurs(True)])
+    for nom, url, cle, modele in liste:
+        ident = f"{nom}/{modele}"
+        if time.time() - ECHECS.get(ident, 0) < 600: continue
+        accepte_image = vision and f"{nom}/{modele}" in {f"{a}/{d}" for a, _, _, d in fournisseurs(True)}
+        corps = {"model": modele, "messages": messages if accepte_image else _sans_images(messages),
+                 "temperature": temperature, "max_tokens": max_tokens}
+        if json_attendu and nom in ("github", "groq", "gemini", "openrouter"):
+            corps["response_format"] = {"type": "json_object"}
+        req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST",
+                                     headers={"Authorization": f"Bearer {cle}", "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                d = json.load(r)
+            texte = (d.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+            if not texte.strip(): raise RuntimeError("réponse vide")
+            return texte, ident
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode(errors="replace")[:200]
+            erreurs.append(f"{ident} : HTTP {e.code} {msg}")
+        except Exception as e:
+            erreurs.append(f"{ident} : {str(e)[:200]}")
+        ECHECS[ident] = time.time()
+        print("  IA indisponible :", erreurs[-1], flush=True)
+    raise RuntimeError("aucune IA n'a répondu : " + " | ".join(erreurs)[:1500])
+
+
+def extraire_json(texte):
+    """Le premier objet JSON d'une réponse (tolère ```json … ``` et du texte autour)."""
+    t = texte.strip()
+    m = re.search(r"```(?:json)?\s*(\{.*\})\s*```", t, re.S)
+    if m: t = m.group(1)
+    else:
+        a, b = t.find("{"), t.rfind("}")
+        if a >= 0 and b > a: t = t[a:b + 1]
+    return json.loads(t)

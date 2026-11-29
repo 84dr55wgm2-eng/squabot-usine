@@ -1,0 +1,365 @@
+"""Rédacteur automatique sans Claude : remplit les créneaux vides de chaque chaîne (3 vidéos/jour/chaîne) avec des IA
+gratuites (voir llm.py). Tourne toutes les heures dans GitHub Actions.
+
+    python -m squabot rediger [--jours 3] [--max 3]     # max = vidéos écrites par chaîne et par passage
+
+Trois façons d'écrire, choisies selon le thème de la chaîne :
+- « clip »  : un post vidéo (𝕏 ou Reddit) déjà regardé (planche + paroles), raconté plan par plan (Glitch2fou) ;
+- « compil » : 3 à 5 clips viraux commentés par notre voix (WTF Club : contenu viral transformé, règle du créateur) ;
+- « actu »  : un sujet chaud vérifié dans 2 articles lus, illustré de vraies photos libres (Story2fou)."""
+import base64, datetime as dt, html, json, re, urllib.parse, urllib.request
+from pathlib import Path
+from zoneinfo import ZoneInfo
+from . import config, qualite
+from .llm import demander, extraire_json
+
+PARIS = ZoneInfo("Europe/Paris")
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"}
+
+
+# ---------------------------------------------------------------- calendrier
+
+def videos():
+    out = []
+    for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json")):
+        try: out.append(json.loads(f.read_text()))
+        except Exception: pass
+    return out
+
+
+def creneaux_libres(cid, compte, vids, jours=3, delai_h=1.5):
+    """Créneaux (heure de Paris) sans vidéo dans les `jours` prochains jours ; les plus proches d'abord."""
+    pris = {v.get("date_prevue") for v in vids if v.get("compte") == cid and v.get("statut") not in ("rejete",)}
+    maintenant = dt.datetime.now(PARIS)
+    out = []
+    for j in range(jours + 1):
+        jour = (maintenant + dt.timedelta(days=j)).date()
+        for h in (compte.get("rythme") or {}).get("creneaux") or ["08:30", "12:30", "19:00"]:
+            t = dt.datetime.combine(jour, dt.time.fromisoformat(h), PARIS)
+            k = t.strftime("%Y-%m-%d %H:%M")
+            if t > maintenant + dt.timedelta(hours=delai_h) and k not in pris: out.append(k)
+    return out
+
+
+def deja_utilises(vids):
+    u = set()
+    for v in vids:
+        for s in v.get("sources") or []: u.add(_cle(s))
+        for p in v.get("plans") or []:
+            for w in p.get("visuels") or []:
+                if w.get("x"): u.add(_cle(w["x"]))
+    return u
+
+
+def _cle(url):
+    url = str(url).split("?")[0].rstrip("/")
+    m = re.search(r"/status/(\d+)", url) or re.search(r"/comments/([a-z0-9]+)", url)
+    return m.group(1) if m else url.lower()
+
+
+# ---------------------------------------------------------------- matière
+
+def _vu(url):
+    tid = url.rstrip("/").split("/")[-1].split("?")[0]
+    f = config.RACINE / "data" / "x" / "vus" / tid / "vu.json"
+    return (json.loads(f.read_text()), f.parent) if f.exists() else (None, f.parent)
+
+
+def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
+    """Posts vidéo déjà regardés pour cette chaîne (𝕏 puis Reddit), pas encore utilisés, du plus viral au moins viral."""
+    out = []
+    cand = sorted((config.RACINE / "data" / "x" / "candidats").glob("*.json"))
+    vus_ids = set()
+    for f in reversed(cand[-3:]):
+        for p in json.loads(f.read_text()).get(cid, []):
+            if p["id"] in vus_ids or _cle(p["url"]) in utilises: continue
+            vu, d = _vu(p["url"])
+            if not vu or not any(m.get("type") == "video" for m in vu.get("medias", [])): continue
+            vus_ids.add(p["id"]); out.append({"url": p["url"], "vu": vu, "dossier": d, "vues": p.get("vues") or 0,
+                                              "texte": p.get("texte") or "", "auteur": p.get("compte")})
+    # Reddit : les posts vidéo de la veille du thème (on en regarde quelques-uns de plus à chaque passage)
+    veille = sorted((config.RACINE / "data" / "veille").glob(f"*/{cid}.json"))
+    if veille:
+        from .x import regarder
+        n = 0
+        for c in json.loads(veille[-1].read_text()).get("candidats", []):
+            lien = c.get("lien") or ""
+            if "reddit.com" not in lien or _cle(lien) in utilises: continue
+            vu, d = _vu(lien)
+            if vu is None and n < regarder_reddit:
+                n += 1
+                try: vu = regarder(lien); d = _vu(lien)[1]
+                except Exception as e: print("  reddit illisible :", lien[:80], e, flush=True); continue
+            if vu and any(m.get("type") == "video" for m in vu.get("medias", [])):
+                out.append({"url": lien, "vu": vu, "dossier": d, "vues": int(c.get("score") or 0) * 1000,
+                            "texte": c.get("titre") or "", "auteur": "reddit"})
+    exclus = theme.get("exclure") or []
+    if exclus:
+        rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I)
+        out = [o for o in out if not rx.search(o["texte"])]
+    return sorted(out, key=lambda o: -o["vues"])
+
+
+def resume_clip(o, n=1):
+    """Ce que l'IA doit savoir d'un clip : durée, coupes, textes à l'écran, paroles, post et meilleures réponses."""
+    vu = o["vu"]; post = vu.get("post") or {}
+    lignes = [f"CLIP {n} — lien : {o['url']}", f"Légende du post : {(post.get('texte') or o['texte'])[:300]}"]
+    if post.get("vues") or post.get("likes"): lignes.append(f"Vues {post.get('vues')}, likes {post.get('likes')}")
+    rep = [r["texte"] for r in (post.get("reponses") or [])[:6] if len(r.get("texte", "")) > 12]
+    if rep: lignes.append("Réponses les plus aimées : " + " | ".join(x[:120] for x in rep))
+    if post.get("note_communaute"): lignes.append(f"Note de la communauté : {str(post['note_communaute'])[:300]}")
+    for m in vu.get("medias", []):
+        if m.get("type") != "video": continue
+        lignes.append(f"Vidéo : {m.get('duree')} s ; coupes (changements de plan) aux secondes : {m.get('coupes') or 'aucune'}")
+        te = [f"{t.get('t', t.get('de', ''))}s « {t.get('texte', '')} »" for t in (m.get("textes_ecran") or [])[:10]]
+        if te: lignes.append("Textes à l'écran : " + " ; ".join(te))
+        pa = [f"{p.get('de')}-{p.get('a')}s « {p.get('texte')} »" for p in (m.get("paroles") or []) if p.get("texte")]
+        if pa: lignes.append("Paroles : " + " ".join(pa)[:900])
+        break
+    return "\n".join(lignes)
+
+
+def planche_b64(o):
+    f = o["dossier"] / "planche_1.jpg"
+    if not f.exists(): return None
+    try:
+        from PIL import Image
+        import io
+        im = Image.open(f).convert("RGB"); im.thumbnail((1536, 1536))
+        b = io.BytesIO(); im.save(b, "JPEG", quality=72)
+        return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+    except Exception:
+        return None
+
+
+def _texte_page(url, n=3500):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
+            h = r.read(800_000).decode("utf-8", "replace")
+    except Exception:
+        return ""
+    ps = re.findall(r"<p[^>]*>(.*?)</p>", h, re.S | re.I)
+    t = " ".join(html.unescape(re.sub(r"<[^>]+>", "", p)).strip() for p in ps)
+    return re.sub(r"\s+", " ", t)[:n]
+
+
+def articles(sujet, n=3):
+    """Articles lisibles sur un sujet (Bing Actualités RSS : de vrais liens, pas des redirections)."""
+    url = "https://www.bing.com/news/search?" + urllib.parse.urlencode({"q": sujet, "format": "rss", "setlang": "fr", "cc": "FR"})
+    try:
+        import xml.etree.ElementTree as ET
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
+            items = list(ET.fromstring(r.read()).iter("item"))
+    except Exception as e:
+        print("  bing :", e, flush=True); return []
+    out = []
+    for it in items[:8]:
+        lien = it.findtext("link") or ""
+        m = re.search(r"[?&]url=([^&]+)", lien)
+        if m: lien = urllib.parse.unquote(m.group(1))
+        t = _texte_page(lien)
+        if len(t) > 600: out.append({"lien": lien, "titre": it.findtext("title"), "texte": t})
+        if len(out) >= n: break
+    return out
+
+
+def sujets_actu(cid, theme, utilises, vids):
+    """Sujets chauds de la veille du thème (Reddit, Google Actus, tendances), sans politique, pas déjà traités."""
+    deja = set(re.findall(r"\w{4,}", _norm_slug(" ".join(v.get("titre") or "" for v in vids if v.get("compte") == cid))))
+    deja -= {"plus", "dans", "avec", "pour", "sans", "apres", "avant", "comme", "tout", "cette", "their", "with", "from", "that", "this"}
+    exclus = theme.get("exclure") or []
+    rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I) if exclus else None
+    out = []
+    veille = sorted((config.RACINE / "data" / "veille").glob(f"*/{cid}.json"))
+    if veille:
+        for c in sorted(json.loads(veille[-1].read_text()).get("candidats", []), key=lambda c: -(c.get("score") or 0)):
+            t = (c.get("titre") or "").split(" - ")[0].strip()
+            if not t or (rx and rx.search(t)) or _cle(c.get("lien", "")) in utilises: continue
+            mots = set(re.findall(r"\w{4,}", _norm_slug(t)))
+            if len(mots & deja) >= 2: continue
+            out.append(t)
+    vus, uniq = set(), []
+    for t in out:
+        k = " ".join(sorted(re.findall(r"\w{5,}", t.lower()))[:3])
+        if k not in vus: vus.add(k); uniq.append(t)
+    return uniq
+
+
+# ---------------------------------------------------------------- écriture
+
+SYSTEME = """Tu écris des Shorts YouTube en français pour la chaîne « {nom} » ({description}).
+Ton : {ton}
+Règles du thème : {regles}
+Public 18-30 ans, tutoiement, phrases très courtes, une phrase par ligne. Écris comme on parle (« du coup », « sauf que »,
+« franchement » une fois max), jamais de tics d'IA (« Et le pire ? », « Accrochez-vous », « Plot twist », « Imaginez »).
+Première ligne = accroche choc de 12 mots max, sans salutation. Puis l'histoire, concrète, la cause avant l'effet.
+Script de {mots_min} à {mots_max} mots. Nombres en lettres sauf les années.
+Fin OBLIGATOIRE : 1-2 phrases d'appel à l'action variées (« Abonne-toi pour … et dis-moi en commentaire … »), jamais avant.
+Si la matière montre du sang, une mort, une blessure grave, un mineur en danger, de la nudité, ou parle de politique,
+réponds seulement {{"refus": "raison"}}. Sinon, écris la vidéo : « en anglais », « court », « d'un autre créateur » ne sont
+pas des raisons de refuser (on transforme le contenu viral avec notre voix, c'est la règle du créateur).
+Réponds UNIQUEMENT par un objet JSON valide."""
+
+SCHEMA = """Format JSON attendu :
+{{"titre": "≤ 60 caractères, accrocheur, sans guillemets", "titres_possibles": ["…", "…"],
+ "forme": "une de : recit, liste, question, actu, avant_apres, comparaison, portrait",
+ "script": "le texte dit, une phrase par ligne (\\n)",
+ "description": "1 phrase qui donne envie + l'appel à l'action + 3 hashtags dont #shorts{source_desc}",
+ "tags": ["5 à 10 mots-clés de recherche"], "epingle": "la question à épingler en commentaire",
+ "mots_cles": ["3 à 6 mots forts du script à colorer"],
+ "miniature": {{"titre": "3-5 mots", "tampon": "1-2 mots"}},
+ "plans": [{plan_exemple}]}}
+Règles des plans : un plan par phrase ou idée (1,5 à 4 s, ~4 à 10 mots), le champ "a" = les 2 à 4 PREMIERS MOTS EXACTS
+de la phrase où le plan commence, recopiés du script, dans l'ordre. Le premier plan commence au premier mot.
+{regles_plans}"""
+
+PLAN_CLIP = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien du clip", "debut": 0}], "texte": "1-3 MOTS (facultatif)", "tampon": {"texte": "WTF", "a": "mot du script"}}'
+PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"recherche": "nom propre ou lieu pour Wikimedia", "decrit": "ce que la photo montre, en anglais", "stock": "2-4 mots-clés anglais concrets"}], "texte": "1-3 MOTS (facultatif)"}'
+
+REGLES_CLIP = """- "visuels": [{{"x": lien exact du clip, "debut": seconde du clip où commence ce qu'on dit}}] ; "debut" sur une coupe ou au
+  début de l'action dite, croissant dans un même clip (le clip joue en continu, jamais deux fois le même passage).
+- Le texte raconte CE QU'ON VOIT dans l'image (planche jointe : une vignette minutée toutes les {pas} s) et ce que disent
+  le post et les réponses. Rien d'inventé.
+- "texte" (gros titre) et "tampon" sur 2 ou 3 plans seulement. {compil}"""
+REGLES_ACTU = """- Chaque plan a un visuel réel : "recherche" (personne, lieu, club, émission : Wikimedia Commons), "decrit" et "stock"
+  (vidéo Pexels de secours : lieux, objets, foules, jamais un visage présenté comme la vraie personne).
+- Types possibles : "titre" (avec "grand" et "petit", pour une date ou un chiffre), "photo", "illustration",
+  "compteur" (avec "de", "a_valeur", "unite", "legende").
+- UNIQUEMENT les faits présents dans les articles fournis. Pas de rumeur présentée comme un fait.
+- Si le sujet n'est pas une vraie actu grand public (simple avis d'internaute, tuto, vidéo sans fait), réponds {{"refus": "pas une actu"}}."""
+
+
+def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
+    registre = compte.get("registre", "jeune")
+    autres = [v for v in vids if v.get("compte") == cid]
+    titres_recents = [v.get("titre") for v in autres[-15:] if v.get("titre")]
+    sysmsg = SYSTEME.format(nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
+                            regles=" ; ".join(theme.get("regles") or []), mots_min=165 if mode != "clip" else 120, mots_max=195)
+    if mode == "actu":
+        schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
+        corps = [{"type": "text", "text": f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(
+            f"[{i + 1}] {a['titre']} ({a['lien']})\n{a['texte']}" for i, a in enumerate(matiere["articles"]))}]
+    else:
+        pas = (matiere["clips"][0]["vu"].get("medias") or [{}])[0].get("pas", 0.5)
+        compil = ("COMPILATION : présente chaque clip (« Numéro un… »), une phrase de mise en place, une réaction, une vanne "
+                  "légère ; notre voix est la valeur ajoutée. Garde les clips dans l'ordre donné.") if mode == "compil" else ""
+        schema = SCHEMA.format(plan_exemple=PLAN_CLIP, regles_plans=REGLES_CLIP.format(pas=pas, compil=compil), source_desc="")
+        corps = [{"type": "text", "text": "\n\n".join(resume_clip(o, i + 1) for i, o in enumerate(matiere["clips"]))}]
+        for o in matiere["clips"][:3]:
+            b = planche_b64(o)
+            if b: corps.append({"type": "image_url", "image_url": {"url": b, "detail": "high"}})
+    corps[0]["text"] += (f"\n\nTitres déjà publiés par la chaîne (ne pas répéter l'angle) : {titres_recents}\n\n{schema}")
+    messages = [{"role": "system", "content": sysmsg}, {"role": "user", "content": corps}]
+    for essai in range(essais + 1):
+        try:
+            rep, qui = demander(messages, json_attendu=True, vision=(mode != "actu"))
+            v = extraire_json(rep)
+        except Exception as e:
+            print(f"  écriture impossible ({e})"[:300], flush=True); return None
+        if v.get("refus"):
+            print(f"  refusé par {qui} : {str(v['refus'])[:150]}", flush=True); return None
+        v = completer(v, cid, theme, mode, matiere, creneau)
+        bloq, cons = qualite.controler(v, autres)
+        print(f"  {qui} : « {v.get('titre')} » {len(v['script'].split())} mots, {len(v['plans'])} plans"
+              + (f" — à corriger : {bloq}" if bloq else " — OK"), flush=True)
+        if not bloq:
+            v["redige_par"] = qui
+            return v
+        messages += [{"role": "assistant", "content": json.dumps({k: v[k] for k in ("titre", "script", "plans") if k in v}, ensure_ascii=False)[:6000]},
+                     {"role": "user", "content": "Corrige ces problèmes et renvoie le JSON complet : " + " ; ".join(bloq)}]
+    return None
+
+
+def completer(v, cid, theme, mode, matiere, creneau):
+    """Champs fixes, nettoyage des plans (mots « a » retrouvés dans le script, débuts des clips dans la durée)."""
+    from .voix import _norm
+    script = "\n".join(l.strip() for l in str(v.get("script") or "").split("\n") if l.strip())
+    v["script"] = script
+    mots = [_norm(m) for m in script.split()]
+    plans, pos = [], 0
+    durees = {o["url"]: (o["vu"].get("medias") or [{}])[0].get("duree") or 60 for o in matiere.get("clips", [])}
+    for k, p in enumerate(v.get("plans") or []):
+        if not isinstance(p, dict): continue
+        cible = [_norm(x) for x in str(p.get("a", "")).split() if _norm(x)][:4]
+        j = next((i for i in range(pos, len(mots)) if cible and mots[i:i + len(cible)] == cible), None)
+        if k == 0 and j is None: j = 0; p["a"] = " ".join(script.split()[:3])
+        if j is None: continue
+        if plans and j == pos and k: continue
+        pos = j
+        for w in p.get("visuels") or []:
+            if w.get("x"):
+                if w["x"] not in durees and durees: w["x"] = list(durees)[0]
+                d = durees.get(w["x"], 60)
+                w["debut"] = round(max(0.0, min(float(w.get("debut") or 0), max(0.0, d - 2.5))), 1)
+        t = p.get("tampon")
+        if t and not isinstance(t, dict): p.pop("tampon")
+        plans.append(p)
+    v["plans"] = plans
+    v.update({"compte": cid, "date_prevue": creneau, "statut": "a_fabriquer", "format": "short",
+              "niveau": theme.get("niveau", "tout-public"),
+              "verite": theme.get("verite", "virale-non-verifiee") if mode == "actu" else "virale-non-verifiee"})
+    if mode == "actu": v["sources"] = [a["lien"] for a in matiere["articles"]]
+    else:
+        v["sources"] = [o["url"] for o in matiere["clips"]]
+        if mode == "clip" and len(script.split()) < 165: v["court"] = True
+    if v.get("forme") not in qualite.STRATEGIE["formats"]: v["forme"] = "actu" if mode == "actu" else "recit"
+    if isinstance(v.get("miniature"), dict): v["miniature"].setdefault("plans", [0, 1])
+    jour = creneau[:10]
+    slug = re.sub(r"[^a-z0-9]+", "-", _norm_slug(v.get("titre") or "video"))[:40].strip("-")
+    v["id"] = f"{jour}-{slug}"
+    return v
+
+
+def _norm_slug(s):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
+
+
+def mode_de(cid, theme):
+    """`redaction:` du thème (clip, compil, actu) ; sinon : clips réels si le thème refuse l'IA, actu sinon."""
+    return theme.get("redaction") or ("clip" if theme.get("images_ia") is False else "actu")
+
+
+def rediger(jours=3, max_par_chaine=3):
+    vids = videos()
+    utilises = deja_utilises(vids)
+    ecrites = []
+    for cid, compte in config.comptes().items():
+        if not compte.get("actif", True): continue
+        theme = config.themes().get(compte.get("theme"), {})
+        libres = creneaux_libres(cid, compte, vids, jours)
+        print(f"{cid} : {len(libres)} créneau(x) libre(s) sur {jours} jours", flush=True)
+        if not libres: continue
+        mode = mode_de(cid, theme)
+        sujets = sujets_actu(cid, theme, utilises, vids) if mode == "actu" else []
+        clips = clips_disponibles(cid, theme, utilises) if mode != "actu" else []
+        print(f"  mode {mode} : {len(clips)} clip(s), {len(sujets)} sujet(s) d'actu", flush=True)
+        n = 0
+        for creneau in libres:
+            if n >= max_par_chaine: break
+            matiere = None
+            if mode == "actu":
+                while sujets and not matiere:
+                    s = sujets.pop(0)
+                    arts = articles(s)
+                    if len(arts) >= 2: matiere = {"sujet": s, "articles": arts}
+                    else: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True)
+            elif mode == "compil" and len(clips) >= 3:
+                matiere = {"clips": [clips.pop(0) for _ in range(min(4, len(clips)))]}
+            elif clips:
+                matiere = {"clips": [clips.pop(0)]}
+            if not matiere: print("  plus de matière pour", cid, flush=True); break
+            v = ecrire(cid, compte, theme, mode, matiere, creneau, vids)
+            if not v: continue
+            d = config.RACINE / "data" / "videos" / v["id"]
+            if d.exists(): v["id"] += "-" + creneau[11:13]; d = config.RACINE / "data" / "videos" / v["id"]
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+            vids.append(v); utilises |= {_cle(s) for s in v.get("sources", [])}
+            ecrites.append(v["id"]); n += 1
+            print(f"  écrite : {v['id']} pour {creneau}", flush=True)
+    j = config.RACINE / "data" / "journal" / f"{dt.date.today()}.md"
+    j.parent.mkdir(parents=True, exist_ok=True)
+    with j.open("a") as f:
+        f.write(f"\nRédacteur {dt.datetime.now(PARIS):%H:%M} — {len(ecrites)} vidéo(s) écrite(s) : {', '.join(ecrites) or 'aucune'}.\n")
+    return ecrites
