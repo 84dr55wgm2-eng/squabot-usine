@@ -13,7 +13,7 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
     """Une image (1024×1024, JPEG). Renvoie le chemin, ou None si refusé / quota atteint."""
     sortie = Path(sortie)
     if sortie.exists(): return str(sortie)
-    compte, jeton = os.environ.get("CLOUDFLARE_ACCOUNT_ID"), os.environ.get("CLOUDFLARE_API_TOKEN")
+    compte, jeton = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "").strip(), (os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip()
     if not (compte and jeton):
         manque = [n for n, v in (("CLOUDFLARE_ACCOUNT_ID", compte), ("CLOUDFLARE_API_TOKEN", jeton)) if not v]
         print("  dessin : secret(s) GitHub absent(s) ou vide(s) :", ", ".join(manque), flush=True); return None
@@ -33,11 +33,28 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:300]
             print(f"  dessin : HTTP {e.code} {msg}", flush=True)
+            if e.code in (401, 403): diagnostic(jeton, compte)
             if e.code in (400, 401, 403): return None
             time.sleep(10 * (k + 1))
         except Exception as e:
             print("  dessin :", e, flush=True); time.sleep(10 * (k + 1))
     return None
+
+
+def diagnostic(jeton, compte):
+    """Dit si le jeton est valable et à quels comptes il donne accès (sans jamais afficher le jeton)."""
+    def get(u):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            return json.loads(e.read().decode(errors="replace") or "{}")
+    v = get("https://api.cloudflare.com/client/v4/user/tokens/verify")
+    print(f"  diagnostic : jeton {'valable' if v.get('success') else 'REFUSÉ par Cloudflare'} "
+          f"(longueur {len(jeton)}), Account ID de longueur {len(compte)} {'(32 attendu)' if len(compte) != 32 else ''}", flush=True)
+    c = get("https://api.cloudflare.com/client/v4/accounts")
+    ids = [a.get("id", "") for a in c.get("result") or []]
+    if ids: print("  diagnostic : le jeton ouvre", len(ids), "compte(s) ; Account ID", "CORRESPOND" if compte in ids else "NE CORRESPOND PAS", flush=True)
 
 
 def lot(fichier, dossier):
