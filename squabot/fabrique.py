@@ -150,12 +150,12 @@ def vertical(f, d, vis, duree):
     sortie = Path(d) / f"vertical_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
     if not sortie.exists():
         if vis.get("remplir"):
-            filtre = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS}"
+            filtre = f"[0:v]hqdn3d=1.2:1.2:5:5,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},cas=0.55,fps={FPS}"
         else:
             # image principale agrandie (≈ 1,45× la largeur de l'écran, bords rognés) sur un fond flouté de la vidéo
             filtre = (f"[0:v]split[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-                      f"boxblur=40:2,eq=brightness=-0.18[f];[b]scale='min({int(W * 1.45)},iw*{H}/ih)':-2,"
-                      f"crop='min(iw,{W})':'min(ih,{H})'[c];[f][c]overlay=(W-w)/2:(H-h)/2,fps={FPS}")
+                      f"boxblur=40:2,eq=brightness=-0.18[f];[b]hqdn3d=1.2:1.2:5:5,scale='min({int(W * 1.45)},iw*{H}/ih)':-2:flags=lanczos,"
+                      f"crop='min(iw,{W})':'min(ih,{H})',cas=0.55[c];[f][c]overlay=(W-w)/2:(H-h)/2,fps={FPS}")
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
