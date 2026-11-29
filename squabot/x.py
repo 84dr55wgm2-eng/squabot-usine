@@ -405,7 +405,7 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True):
             acceptes = {c.get("theme")} | set(th.get("categories_x") or [])   # thème large : plusieurs catégories de veille
             if p.get("chaine") not in (None, cid) or (p.get("theme") not in acceptes and p.get("chaine") != cid): continue
             exclus = th.get("exclure") or []
-            if exclus and re.search("|".join(map(re.escape, exclus)), (p.get("texte") or "").lower()): continue
+            if exclus and re.search(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", (p.get("texte") or "").lower()): continue
             try:
                 if datetime.datetime.fromisoformat(p["date"][:19]) < limite: continue
             except ValueError: pass

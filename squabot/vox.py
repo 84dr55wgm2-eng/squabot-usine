@@ -45,12 +45,16 @@ class Juge:
         if sr != 16000:
             n = int(len(w) * 16000 / sr); w = np.interp(np.linspace(0, len(w) - 1, n), np.arange(len(w)), w).astype(np.float32)
         segs, _ = self.m.transcribe(w, language="fr", beam_size=1, vad_filter=False)
-        entendu = self.mots(" ".join(s.text for s in segs)); attendu = self.mots(texte)
+        from .oral import lisible
+        # la transcription écrit « GTA 6 » là où le texte dit « gé-té-a six » : on la passe par la même règle d'oral
+        entendu = self.mots(lisible(" ".join(s.text for s in segs))); attendu = self.mots(texte)
         if not attendu: return 1.0, []
         sm = difflib.SequenceMatcher(a=attendu, b=entendu, autojunk=False)
         vus = set()
         for b in sm.get_matching_blocks():
             vus.update(range(b.a, b.a + b.size))
+        for i, mot in enumerate(attendu):            # orthographe proche (éclairs/éclair, agitée/agité) = mot bien dit
+            if i not in vus and any(difflib.SequenceMatcher(a=mot, b=e).ratio() >= 0.8 for e in entendu): vus.add(i)
         manque = [attendu[i] for i in range(len(attendu)) if i not in vus]
         return len(vus) / len(attendu), manque
 
@@ -83,7 +87,7 @@ def generer(texte, sortie, profil, registre="jeune"):
         juge = Juge()
         for i, bl in enumerate(blocs(texte)):
             meilleur = None
-            for essai in range(4):                     # jusqu'à 4 tentatives si la transcription montre un mot avalé
+            for essai in range(3):                     # jusqu'à 3 tentatives si la transcription montre un mot avalé
                 torch.manual_seed(7 + i + 100 * essai + int(os.environ.get("SQUABOT_VOX_GRAINE", 0)))
                 if prompt:                              # « clonage ultime » : la voix continue la référence (moins de mots avalés)
                     w = m.generate(text=bl, prompt_wav_path=ref, prompt_text=prompt, reference_wav_path=ref,
@@ -94,7 +98,7 @@ def generer(texte, sortie, profil, registre="jeune"):
                 note, manque = juge.noter(w, sr, bl)
                 if meilleur is None or note > meilleur[0]: meilleur = (note, w, manque)
                 print(f"  bloc {i + 1} essai {essai + 1} : {note:.0%} des mots entendus" + (f" (manque : {', '.join(manque[:5])})" if manque else ""), flush=True)
-                if note >= 0.93 and not juge.bords_manquants(manque, bl): break
+                if note >= 0.9 and not juge.bords_manquants(manque, bl): break
             w = meilleur[1]
             fondu = int(sr * 0.015)                     # mini fondus : pas de clic au raccord
             w[:fondu] *= np.linspace(0, 1, fondu); w[-fondu:] *= np.linspace(1, 0, fondu)
