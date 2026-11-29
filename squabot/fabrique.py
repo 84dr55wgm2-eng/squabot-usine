@@ -141,7 +141,11 @@ def vertical(f, d, vis, duree):
     """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
     debut = vis.get("debut", "auto")
     deja = DEJA_VU.setdefault(str(f), [])
-    debut = moment_fort(str(f), duree, deja) if debut == "auto" else float(debut)
+    if debut == "auto": debut = moment_fort(str(f), duree, deja)
+    else:
+        debut = float(debut)
+        fin_prec = max((b for a, b in deja), default=0)
+        if deja and debut < fin_prec: debut = fin_prec        # jamais de retour en arrière sur un passage déjà montré
     deja.append((debut, debut + duree))
     sortie = Path(d) / f"vertical_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
     if not sortie.exists():

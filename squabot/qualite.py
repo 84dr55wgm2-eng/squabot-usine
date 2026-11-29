@@ -26,6 +26,7 @@ def controler(v, autres=()):
     if v.get("format", "short") == "short":
         lo, hi = fmt["mots"]
         if "tiktok" not in c.get("publier_sur", {}): lo = 110
+        if v.get("court"): lo = 75                     # clip source court : vidéo courte plutôt que des images figées
         if n < lo: bloq.append(f"script trop court : {n} mots (minimum {lo}, soit ~{lo / MOTS_SECONDE:.0f} s)")
         if n > hi + 25: bloq.append(f"script trop long : {n} mots (maximum {hi})")
         elif n > hi: cons.append(f"script un peu long : {n} mots (cible {fmt['mots'][0]}-{hi})")
