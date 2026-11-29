@@ -7,6 +7,8 @@ SORTIE = Path(__file__).resolve().parent.parent / "voix" / "essais"
 TEXTE = ("Attends… tu savais qu'un simple bug a failli détruire l'un des jeux les plus vendus de l'histoire ? "
          "Franchement, c'est complètement dingue. Les développeurs avaient quarante-huit heures pour tout sauver. "
          "Et le pire ? Personne ne l'a jamais remarqué.")
+TEXTE2 = ("Dans GTA 6, les météos changent tout. Brouillard, orage, ouragan : il y en a sept. "
+          "Et la dernière ? Franchement, personne ne l'avait vue venir. Regarde bien jusqu'à la fin.")
 VOXCPM = {
     "jeune-homme-energique": "A young French man in his twenties, energetic, fun and very expressive, fast lively pace, like a popular French YouTuber",
     "jeune-femme-fun": "A young French woman in her twenties, playful, bright and lively voice, telling a crazy story to a friend with a smile",
@@ -118,9 +120,57 @@ def gemini():
 
 def edge():
     import asyncio, edge_tts
-    for v in ("fr-FR-RemyMultilingualNeural", "fr-FR-VivienneMultilingualNeural"):
-        asyncio.run(edge_tts.Communicate(TEXTE, v, rate="+8%").save("/tmp/e.mp3")); mp3("/tmp/e.mp3", f"edge-{v.split('-')[2].replace('MultilingualNeural', '')}")
+    for v in ("fr-FR-RemyMultilingualNeural", "fr-FR-VivienneMultilingualNeural", "fr-FR-HenriNeural", "fr-FR-DeniseNeural",
+              "fr-FR-EloiseNeural", "fr-CA-AntoineNeural", "fr-CA-JeanNeural", "fr-CA-SylvieNeural"):
+        try:
+            asyncio.run(edge_tts.Communicate(TEXTE2, v, rate="+6%").save("/tmp/e.mp3"))
+            mp3("/tmp/e.mp3", "edge2-" + v[3:].replace("MultilingualNeural", "").replace("Neural", ""))
+        except Exception as e: print("échec", v, e, flush=True)
+
+
+def cloudflare():
+    """MeloTTS français, gratuit via Cloudflare Workers AI (même clé que les dessins)."""
+    import re
+    compte = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip(); jeton = os.environ["CLOUDFLARE_API_TOKEN"].strip()
+    m = re.search(r"Bearer\s+([A-Za-z0-9_.\-]+)", jeton); jeton = m.group(1) if m else jeton
+    req = urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{compte}/ai/run/@cf/myshell-ai/melotts",
+                                 json.dumps({"prompt": TEXTE2, "lang": "fr"}).encode(),
+                                 {"Authorization": f"Bearer {jeton}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=120) as r: d = json.load(r)
+    open("/tmp/c.mp3", "wb").write(base64.b64decode(d["result"]["audio"])); mp3("/tmp/c.mp3", "cloudflare-melotts")
+
+
+def kokoro():
+    import soundfile as sf
+    from kokoro import KPipeline
+    p = KPipeline(lang_code="f")
+    import numpy as np
+    for v in ("ff_siwis",):
+        w = np.concatenate([a for _, _, a in p(TEXTE2, voice=v, speed=1.05)])
+        sf.write("/tmp/k.wav", w, 24000); mp3("/tmp/k.wav", f"kokoro-{v}")
+
+
+def chatterbox():
+    import torchaudio
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+    m = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
+    for nom, ex in (("neutre", 0.5), ("expressif", 0.8)):
+        w = m.generate(TEXTE2, language_id="fr", exaggeration=ex, cfg_weight=0.5)
+        torchaudio.save("/tmp/cb.wav", w, m.sr); mp3("/tmp/cb.wav", f"chatterbox-{nom}")
+
+
+def voxcpm2_bloc():
+    """VoxCPM2 sur le texte entier d'un coup (l'intonation suit la phrase, au lieu de phrase par phrase)."""
+    import soundfile as sf, torch
+    from voxcpm import VoxCPM
+    m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False, device="cpu")
+    for nom, desc in (("homme", "A young French man in his twenties, natural relaxed conversational tone, medium-low pitch, telling something to a friend"),
+                      ("femme", "A young French woman in her twenties, medium-low pitch, warm natural conversational tone, telling something to a friend")):
+        torch.manual_seed(7)
+        w = m.generate(text=f"({desc}){TEXTE2}", cfg_value=2.0, inference_timesteps=12)
+        sf.write("/tmp/vb.wav", w, m.tts_model.sample_rate); mp3("/tmp/vb.wav", f"voxcpm2-bloc-{nom}")
 
 
 if __name__ == "__main__":
-    {"voxcpm": voxcpm, "voxcpm2": voxcpm2, "supertonic": supertonic, "gemini": gemini, "edge": edge}[sys.argv[1]]()
+    {"voxcpm": voxcpm, "voxcpm2": voxcpm2, "supertonic": supertonic, "gemini": gemini, "edge": edge,
+     "cloudflare": cloudflare, "kokoro": kokoro, "chatterbox": chatterbox, "voxcpm2-bloc": voxcpm2_bloc}[sys.argv[1]]()

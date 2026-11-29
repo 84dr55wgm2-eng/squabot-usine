@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 120
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,7 +24,10 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
           case "${{ matrix.moteur }}" in
-            voxcpm|voxcpm2) pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install "voxcpm @ git+https://github.com/OpenBMB/VoxCPM" soundfile ;;
+            kokoro) sudo apt-get install -y -q espeak-ng && pip install "kokoro>=0.9.4" soundfile "misaki[fr]" ;;
+            chatterbox) pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install chatterbox-tts ;;
+            cloudflare) true ;;
+            voxcpm|voxcpm2|voxcpm2-bloc) pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install "voxcpm @ git+https://github.com/OpenBMB/VoxCPM" soundfile ;;
             supertonic) pip install supertonic soundfile numpy ;;
             edge) pip install edge-tts==7.3.1 ;;
             gemini) [ -n "$GEMINI_API_KEY" ] || { echo "Pas de clé GEMINI_API_KEY : moteur sauté."; exit 0; } ;;
