@@ -29,12 +29,12 @@ jobs:
         with: {python-version: "3.13", cache: pip}
       - run: pip install -q PyYAML gallery-dl==1.32.21 fastembed==0.9.1
       - name: Lire les comptes
-        run: python -m squabot x suivre
+        run: python -m squabot x suivre && python -m squabot etat
       - name: Enregistrer dans les données privées
         run: |
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add -A data/x && git diff --cached --quiet && exit 0
+          git add -A data/x data/etat.json && git diff --cached --quiet && exit 0
           git commit -m "Veille X [skip ci]"
           for i in 1 2 3 4; do git pull --rebase -X theirs origin main && git push && exit 0; sleep $((i * 5)); done
           exit 1

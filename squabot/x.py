@@ -293,6 +293,8 @@ def regarder(url):
         planche = Image.new("RGB", (240 * col, 266 * max(1, rangs)))
         for i, v in enumerate(vignettes): planche.paste(v, ((i % col) * 240, (i // col) * 266))
         planche.save(d / f"planche_{k}.jpg", quality=80)
+        if k == 1 and vignettes:                       # vignette pour l'appli : l'image du milieu du clip
+            vignettes[len(vignettes) // 2].crop((0, 26, 240, 266)).save(d / "vignette.jpg", quality=82)
         dit = []
         try:
             from faster_whisper import WhisperModel

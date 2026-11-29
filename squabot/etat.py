@@ -26,7 +26,7 @@ def stats_youtube():
         if "youtube" not in branches.get(cid, []): continue
         try:
             j = publier._jeton(cid)
-            ch = (_api("https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true", j).get("items") or [{}])[0]
+            ch = (_api("https://www.googleapis.com/youtube/v3/channels?part=statistics,snippet&mine=true", j).get("items") or [{}])[0]
             ids = [v["youtube_id"] for v in videos if v.get("compte") == cid and v.get("youtube_id")]
             par = {}
             for k in range(0, len(ids), 50):
@@ -41,6 +41,9 @@ def stats_youtube():
         f = config.RACINE / "data" / "stats" / f"{cid}.json"; f.parent.mkdir(parents=True, exist_ok=True)
         old = json.loads(f.read_text()) if f.exists() else {}
         yt = (old.get("reseaux") or {}).get("youtube", {})
+        sn = ch.get("snippet") or {}
+        yt.update(avatar=((sn.get("thumbnails") or {}).get("medium") or (sn.get("thumbnails") or {}).get("default") or {}).get("url"),
+                  titre=sn.get("title"), handle=sn.get("customUrl"))
         yt.update(abonnes=int(s.get("subscriberCount", 0)), vues_total=int(s.get("viewCount", 0)),
                   nb_videos=int(s.get("videoCount", 0)), videos=par, vues_30j=sum(x["vues"] for x in par.values()),
                   maj=datetime.datetime.now(PARIS).strftime("%Y-%m-%d %H:%M"))
@@ -76,16 +79,58 @@ def ecrire():
                      key=lambda x: x["quand"])
     publiees = sorted((x for x in vids if x["etape"] == "publiee"), key=lambda x: x["quand"], reverse=True)
     compte = lambda e: sum(1 for x in vids if x["etape"] == e)
+    try:
+        from .__main__ import argent
+        arg = argent(vids)
+    except Exception:
+        arg = {"comptes": {}}
+    def rev(cid):
+        lignes = (arg.get("comptes", {}).get(cid) or {}).get("reseaux") or (arg.get("comptes", {}).get(cid) or {})
+        lo = hi = 0.0
+        for l in (lignes.values() if isinstance(lignes, dict) else []):
+            if isinstance(l, dict):
+                e = l.get("estime") or l.get("estime_eur") or [0, 0]
+                if isinstance(e, (list, tuple)) and len(e) == 2: lo += e[0]; hi += e[1]
+        return [round(lo, 2), round(hi, 2)]
+    chaines = []
+    for cid, c in comptes.items():
+        if not c.get("actif", True): continue
+        y = st.get(cid, {})
+        chaines.append({"id": cid, "nom": y.get("titre") or c.get("nom", cid), "theme": c.get("theme"),
+                        "handle": y.get("handle") or ((c.get("publier_sur") or {}).get("youtube") or {}).get("compte"),
+                        "avatar": y.get("avatar"), "abonnes": y.get("abonnes"), "vues_total": y.get("vues_total"),
+                        "vues_30j": y.get("vues_30j"), "revenus": rev(cid), "couleur": (config.themes().get(c.get("theme")) or {}).get("couleur"),
+                        "publiees": sum(1 for x in publiees if x["compte"] == cid),
+                        "a_venir": sum(1 for x in a_venir if x["compte"] == cid),
+                        "par_jour": (c.get("rythme") or {}).get("videos_par_jour")})
+    # sujets : les meilleurs posts 𝕏 retenus pour chaque chaîne (avec leur vignette quand ils ont été regardés)
+    sujets = []
+    cand = sorted((config.RACINE / "data" / "x" / "candidats").glob("*.json"))
+    if cand:
+        for cid, posts in json.loads(cand[-1].read_text()).items():
+            for p in posts[:8]:
+                vg = config.RACINE / "data" / "x" / "vus" / str(p["id"]) / "vignette.jpg"
+                sujets.append({"chaine": cid, "texte": (p.get("texte") or "")[:160], "auteur": p.get("compte"),
+                               "url": p.get("url"), "likes": int(float(p.get("likes") or 0)), "vues": int(float(p.get("vues") or 0)),
+                               "vignette": f"data/x/vus/{p['id']}/vignette.jpg" if vg.exists() else None})
+    tendances = []
+    tf = sorted((config.RACINE / "data" / "tendances").glob("*.json"))
+    if tf:
+        for t in ((json.loads(tf[-1].read_text()).get("langues") or {}).get("fr") or {}).get("sujets", [])[:15]:
+            tendances.append({"sujet": t.get("sujet"), "score": t.get("score"), "plateformes": t.get("plateformes", [])})
+    a_poster = sorted((x for x in vids if x["etape"] in ("prete", "programmee")), key=lambda x: x["quand"])
+    a_traiter = [x for x in vids if x["etape"] in ("fabrication", "a_verifier")]
     etat = {
-        "maj": maintenant.strftime("%Y-%m-%d %H:%M"), "fuseau": "Europe/Paris",
+        "maj": maintenant.strftime("%Y-%m-%d %H:%M:%S"), "fuseau": "Europe/Paris",
+        "publication": ((json.loads(json.dumps(__import__("yaml").safe_load((config.RACINE / "cerveau.yaml").read_text()))) or {}).get("publication") or {}).get("mode", "manuel")
+                       if (config.RACINE / "cerveau.yaml").exists() else "manuel",
         "prochaine": a_venir[0] if a_venir else None,
         "usine": {"fabrication": compte("fabrication"), "a_verifier": compte("a_verifier"), "prete": compte("prete"),
                   "programmee": compte("programmee"), "publiee": compte("publiee")},
-        "chaines": [{"id": cid, "nom": c.get("nom", cid), "theme": c.get("theme"),
-                     "abonnes": st[cid].get("abonnes"), "vues_total": st[cid].get("vues_total"),
-                     "publiees": sum(1 for x in publiees if x["compte"] == cid),
-                     "a_venir": sum(1 for x in a_venir if x["compte"] == cid)} for cid, c in comptes.items() if c.get("actif", True)],
-        "a_venir": a_venir[:10], "dernieres": publiees[:12], "alertes": alertes[:10],
+        "revenus": [round(sum(c["revenus"][0] for c in chaines), 2), round(sum(c["revenus"][1] for c in chaines), 2)],
+        "vues": sum(c["vues_total"] or 0 for c in chaines), "abonnes": sum(c["abonnes"] or 0 for c in chaines),
+        "chaines": chaines, "a_venir": a_venir[:20], "dernieres": publiees[:30], "a_poster": a_poster[:30],
+        "a_traiter": a_traiter[:30], "alertes": alertes[:10], "sujets": sujets[:40], "tendances": tendances,
     }
     (config.RACINE / "data" / "etat.json").write_text(json.dumps(etat, ensure_ascii=False, indent=1) + "\n")
     print(f"data/etat.json : {len(a_venir)} à venir, {len(publiees)} publiée(s), {len(alertes)} alerte(s)", flush=True)
