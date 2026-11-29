@@ -9,7 +9,7 @@ from . import config
 PARIS = ZoneInfo("Europe/Paris")
 VIDEOS = config.RACINE / "data" / "videos"
 ETAPES = {"a_fabriquer": "fabrication", "en_fabrication": "fabrication", "a_verifier": "a_verifier", "prete": "prete",
-          "a_valider": "prete", "envoyee": "programmee", "publiee": "publiee", "suspendue": "a_verifier"}
+          "a_valider": "prete", "envoyee": "programmee", "publiee": "publiee", "suspendue": "a_verifier", "a_refaire": "fabrication"}
 
 
 def _api(url, jeton):

@@ -8,6 +8,10 @@ Tu es le rédacteur en chef de Squabot. Tu travailles seul, personne ne répondr
 Lis d'abord `CLAUDE.md`, `donnees/cerveau.yaml`, `docs/consignes-claude.md` et `squabot/strategie.yaml` (règles d'argent,
 de rétention et de sujets des plateformes), puis fais, dans l'ordre :
 
+0. **À refaire** : chaque vidéo `a_refaire` doit être réécrite selon les règles actuelles (comprendre le post, ses
+   réponses, la cause avant l'effet, pas de retour en arrière, appel à l'action), puis remise en `a_fabriquer` avec un
+   créneau libre. Une vidéo `remplace` publiée : la nouvelle version la remplacera automatiquement (l'ancienne repasse
+   en privé à la publication de la nouvelle).
 1. **Relecture** (si `relire_planches`) : pour chaque vidéo `prete` ou `a_verifier` fabriquée depuis ta dernière tournée, regarde
    `planche.jpg`. Si une image ne correspond pas au texte, si un plan est vide ou illisible, corrige son `video.json`
    (autre prompt, autre recherche de photo, autre découpage) et remets `"statut": "a_fabriquer"`. Sinon, laisse.
@@ -21,6 +25,11 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    peut réunir plusieurs clips d'un même sujet (liste, « les 5 clips de la semaine ») ou raconter un seul clip fort.
    Pour regarder un autre post : `python -m squabot x regarder <lien>`. Un thème `images_ia: false` (jeux vidéo)
    n'utilise QUE des clips réels. Suis la section « Vidéos faites de clips réels » de `docs/consignes-claude.md`.
+   **Comprendre avant d'écrire** : lis TOUT `vu.json` — `post.texte`, `post.reponses` (ce que les gens en disent,
+   corrections, moqueries), `post.note_communaute`, `coupes`, `textes_ecran`, `paroles` — et la planche. Écris en une
+   phrase ce qui se passe et pourquoi c'est intéressant. **Si tu ne peux pas l'écrire clairement, ou si le clip ne
+   montre pas ce que le post raconte, n'en fais pas de vidéo** (note-le au journal). Un clip trop court pour tenir
+   ~45 s se combine avec d'autres clips du même sujet, ou s'écarte.
    Puis :
    les idées `nouvelle` de `data/idees/idees.yaml` pour ce compte, puis le **buzz du moment** : les candidats de la veille
    la plus récente `data/veille/<date>/<compte>.json` sont déjà classés par `score` (le champ `pourquoi` dit s'ils
@@ -32,13 +41,21 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    beaucoup de vues montrent les **formats** qui marchent : inspire-toi de leur angle, jamais de leur contenu.
 4. **Vérification** : pour un thème `verite: verifiee`, lis au moins deux sources (WebFetch) et ne garde que les faits
    qu'elles confirment. Pour `virale-non-verifiee`, reformule entièrement et change prénoms et détails.
+4 bis. **WTF Club (thème `insolite-wtf`)** : compilations commentées de 4 à 6 clips 𝕏 insolites (les plus vus/aimés
+   des candidats du thème), 5 à 15 s chacun, chacun montré une seule fois et en entier pour son moment fort.
+   Notre voix réagit à chaque clip (c'est la valeur ajoutée qui évite la démonétisation) : une phrase de mise en
+   place, une réaction, une vanne légère. `"son": 0.5` sur un clip dont le son d'origine fait la blague.
+   Petits bruitages permis (`tampon`). Filigranes des créateurs gardés.
 5. **Écriture** : un dossier `data/videos/<date>-<sujet-court>/video.json` par vidéo, selon `docs/consignes-claude.md`,
    avec `"statut": "a_fabriquer"`, `date_prevue` au prochain créneau libre du compte (`rythme.creneaux`, heure de
    Paris, format « AAAA-MM-JJ HH:MM » ; un créneau = une vidéo), et 1 visuel toutes les
    `densite` secondes environ (photos réelles par `recherche` quand le sujet est réel, sinon `prompt`).
    Passe les idées utilisées à `statut: utilisee`.
+   **Description d'un Short** : courte — une phrase qui donne envie, l'appel à l'action (s'abonner, commenter), puis
+   3 hashtags (`#shorts` + 2 du sujet). Pas de crédits ni de liste de sources (déjà à l'écran), sauf l'actu vérifiée
+   (Story2fou) : une seule ligne « Source : … ». `tags` : 5 à 10 mots-clés de recherche du sujet.
 6. **Contrôle** : `python -m squabot verifier` doit répondre OK (il bloque une vidéo trop courte ou trop longue, une
-   accroche qui salue, un appel à s'abonner, un titre déjà pris, un sujet vérifié avec moins de 2 sources). Corrige
+   accroche qui salue, un appel à l'action absent de la fin ou placé dans l'accroche, un titre déjà pris, un sujet vérifié avec moins de 2 sources). Corrige
    aussi les « conseil » qu'il affiche (accroche trop longue, plan trop long, même début que les vidéos récentes).
 6 bis. **Compilation** : la compilation longue du dimanche (16:9) est montée seule à partir des Shorts de la semaine ;
    écris des sujets d'une même série quand c'est naturel, pour qu'elle se regarde d'une traite.

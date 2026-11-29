@@ -73,6 +73,17 @@ def envoyer_youtube(v, fichier, quand):
     return vid
 
 
+def retirer_youtube(compte, video_id):
+    """Repasse une vidéo en privé (sans programmation)."""
+    jeton = _jeton(compte)
+    corps = json.dumps({"id": video_id, "status": {"privacyStatus": "private", "publishAt": None,
+                                                   "selfDeclaredMadeForKids": False}}).encode()
+    req = urllib.request.Request("https://www.googleapis.com/youtube/v3/videos?part=status", data=corps, method="PUT",
+                                 headers={"Authorization": f"Bearer {jeton}", "Content-Type": "application/json"})
+    urllib.request.urlopen(req, timeout=60).read()
+    print(f"  {video_id} repassée en privée (remplacée)", flush=True)
+
+
 def a_poster(videos):
     """data/A-POSTER.md : la liste à publier à la main, la plus proche en premier."""
     depot = os.environ.get("SQUABOT_DEPOT_DONNEES", "84dr55wgm2-eng/squabot")
@@ -145,6 +156,11 @@ def publier():
         except Exception as e:
             print(f"{v['id']} : envoi refusé : {e}", flush=True); continue
         v.update(statut="envoyee", youtube_id=vid, envoyee_le=maintenant.strftime("%Y-%m-%d %H:%M"))
+        if v.get("remplace"):                      # ancienne version publiée : repasse en privé (la nouvelle la remplace)
+            try:
+                retirer_youtube(v["compte"], v["remplace"]); v["remplacee"] = v.pop("remplace")
+            except Exception as e:
+                print(f"  ancienne version {v['remplace']} non retirée : {e}", flush=True)
         (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
         print(f"{v['id']} → https://youtu.be/{vid}", flush=True)
     a_poster([x for x in pretes if x[1].get("statut") != "envoyee"])
