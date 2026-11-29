@@ -234,7 +234,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
     autres = [v for v in vids if v.get("compte") == cid]
     titres_recents = [v.get("titre") for v in autres[-15:] if v.get("titre")]
     sysmsg = SYSTEME.format(nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
-                            regles=" ; ".join(theme.get("regles") or []), mots_min=165 if mode != "clip" else 120, mots_max=195)
+                            regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []), mots_min=165 if mode != "clip" else 120, mots_max=195)
     if mode == "actu":
         schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
         corps = [{"type": "text", "text": f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(
@@ -301,7 +301,7 @@ def completer(v, cid, theme, mode, matiere, creneau):
     if mode == "actu": v["sources"] = [a["lien"] for a in matiere["articles"]]
     else:
         v["sources"] = [o["url"] for o in matiere["clips"]]
-        if mode == "clip" and len(script.split()) < 165: v["court"] = True
+        if mode == "clip" and len(script.split()) < 165 and max(durees.values() or [60]) < 25: v["court"] = True
     if v.get("forme") not in qualite.STRATEGIE["formats"]: v["forme"] = "actu" if mode == "actu" else "recit"
     if isinstance(v.get("miniature"), dict): v["miniature"].setdefault("plans", [0, 1])
     jour = creneau[:10]

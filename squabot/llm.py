@@ -70,10 +70,13 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         if json_attendu and nom in ("github", "groq", "gemini", "openrouter"):
             corps["response_format"] = {"type": "json_object"}
         req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST",
-                                     headers={"Authorization": f"Bearer {cle}", "Content-Type": "application/json"})
+                                     headers={"Authorization": f"Bearer {cle}", "Content-Type": "application/json",
+                                              "Accept": "application/json", "User-Agent": "squabot"})
         try:
             with urllib.request.urlopen(req, timeout=180) as r:
-                d = json.load(r)
+                brut = r.read().decode("utf-8", "replace")
+            try: d = json.loads(brut)
+            except json.JSONDecodeError: raise RuntimeError(f"réponse illisible ({len(brut)} car.) : {brut[:200]!r}")
             texte = (d.get("choices") or [{}])[0].get("message", {}).get("content") or ""
             if not texte.strip(): raise RuntimeError("réponse vide")
             return texte, ident
