@@ -12,7 +12,7 @@ object Depot {
     const val URL_FICHIER = "https://api.github.com/repos/84dr55wgm2-eng/squabot/contents/"
     private const val PREFS = "squabot"
 
-    fun cle(ctx: Context): String? = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cle", null)
+    fun cle(ctx: Context): String? = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cle", null)?.takeIf { it.isNotBlank() }
     fun definirCle(ctx: Context, cle: String) =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("cle", cle.trim()).apply()
 

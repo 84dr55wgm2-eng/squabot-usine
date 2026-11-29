@@ -141,7 +141,19 @@ private fun Appli() {
     val contenu: @Composable (PaddingValues) -> Unit = { pad ->
         PullToRefreshBox(isRefreshing = charge, onRefresh = { portee.launch { recharger() } }, modifier = Modifier.fillMaxSize().padding(pad)) {
             AnimatedContent(section, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "section") { s ->
-                if (e == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(erreur ?: "Chargement…", color = Doux) }
+                if (e == null || erreur?.contains("401") == true || erreur?.contains("403") == true || erreur?.contains("404") == true) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val refus = erreur?.let { it.contains("401") || it.contains("403") || it.contains("404") } == true
+                            Text(if (refus) "GitHub refuse cette clé (supprimée, mal copiée ou sans accès au dépôt squabot)." else erreur ?: "Chargement…",
+                                color = if (refus) Color.White else Doux, fontSize = 16.sp)
+                            if (refus) {
+                                Spacer(Modifier.height(16.dp))
+                                Button(onClick = { Depot.definirCle(ctx, ""); cle = null }) { Text("Changer la clé") }
+                            }
+                        }
+                    }
+                }
                 else when (s) {
                     Section.Accueil -> Accueil(e, erreur) { section = it }
                     Section.APoster -> ListeVideos("À poster", e.aPoster + e.aVenir.filter { v -> e.aPoster.none { it.id == v.id } }, e)
