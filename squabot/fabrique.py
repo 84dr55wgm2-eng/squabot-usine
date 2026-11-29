@@ -136,7 +136,8 @@ def mots_stock(texte, n=4):
 
 PERSONNES = re.compile(r"\b(man|men|woman|women|girl|boy|guy|person|people|portrait|face|faces|singer|player|players|"
                        r"footballer|coach|referee|actor|actress|athlete|celebrity|star|musician|rapper|fan|fans|elderly|"
-                       r"old|young|child|kid|kids|crowd|team|teammates|driver|rider|politician|leader)\b", re.I)
+                       r"old|young|child|children|kid|kids|family|families|couple|wife|husband|mother|father|son|daughter|"
+                       r"crowd|team|teammates|driver|rider|politician|leader)\b", re.I)
 
 
 def sans_personnes(requete):
