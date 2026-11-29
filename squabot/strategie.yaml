@@ -25,7 +25,10 @@ politiques:
     (16 chaînes supprimées en janvier 2026). Pour rester monétisable, chaque vidéo doit apporter quelque chose :
     angle propre, recherche réelle, faits sourcés, structure et accroche différentes d'une vidéo à l'autre.
   ia: "indiquer « contenu modifié ou synthétique » quand une image réaliste est générée"
-  droits: "jamais d'extrait de film, de match, de stream ou de clip d'un autre créateur ; illustrations, photos libres, texte"
+  droits: >
+    Validé par le créateur : clips 𝕏 repris COURTS (≤ 15 s, le meilleur passage seulement), filigranes gardés, source
+    créditée, et toujours commentés par notre voix (récit, réaction) : c'est notre valeur ajoutée. Jamais de film ou
+    d'épisode entier, jamais une vidéo complète d'un créateur ; un extrait de match ≤ 10 s raconté par nous est permis.
 
 durees:
   short:
