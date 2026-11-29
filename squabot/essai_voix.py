@@ -128,6 +128,16 @@ def edge():
         except Exception as e: print("échec", v, e, flush=True)
 
 
+def voxcpm2_final():
+    """La chaîne réelle : texte « à dire » (sigles, nombres) puis VoxCPM2 par blocs sur les voix validées."""
+    from .oral import a_dire
+    from . import vox
+    t = a_dire(TEXTE2 + " L'astuce à 600 000 $ en 5 minutes, sur PS5 et Xbox.", "fr", "jeune")
+    print("texte dit :", t, flush=True)
+    for profil in ("homme-naturel", "femme-naturelle"):
+        vox.generer(t, "/tmp/vf.wav", profil); mp3("/tmp/vf.wav", f"final-{profil}")
+
+
 def cloudflare():
     """MeloTTS français, gratuit via Cloudflare Workers AI (même clé que les dessins)."""
     import re
@@ -173,4 +183,4 @@ def voxcpm2_bloc():
 
 if __name__ == "__main__":
     {"voxcpm": voxcpm, "voxcpm2": voxcpm2, "supertonic": supertonic, "gemini": gemini, "edge": edge,
-     "cloudflare": cloudflare, "kokoro": kokoro, "chatterbox": chatterbox, "voxcpm2-bloc": voxcpm2_bloc}[sys.argv[1]]()
+     "cloudflare": cloudflare, "kokoro": kokoro, "chatterbox": chatterbox, "voxcpm2-bloc": voxcpm2_bloc, "voxcpm2-final": voxcpm2_final}[sys.argv[1]]()

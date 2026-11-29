@@ -8,7 +8,57 @@ FR_PRONONCIATION = [                      # pour toutes les voix et tous les reg
     (r"\bvends\b", "vend"), (r"\bréponds\b", "répond"), (r"\bdescends\b", "descend"), (r"\bdéfends\b", "défend"),
     (r"\bmets\b", "met"), (r"\bsais\b", "sai"), (r"\bfais\b", "fai"), (r"\bvais\b", "vai"),
     (r"\bplus\s+(?=jamais|rien|personne|du tout)", "plu "),
+    (r"\bmétéos\b", "météo"), (r"\bvidéos\b", "vidéo"), (r"\bpromos\b", "promo"), (r"\bphotos\b", "photo"), (r"\bautos\b", "auto"),
+    (r"\bmotos\b", "moto"), (r"\bradios\b", "radio"), (r"\bcadeaux\b", "cadeau"), (r"\bniveaux\b", "niveau"),
 ]
+
+# Lettres françaises pour épeler les sigles (« GTA » se dit « gé-té-a ») ; sigles qui se lisent comme un mot, à garder
+LETTRES = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ["a", "bé", "cé", "dé", "e", "èf", "gé", "ache", "i", "ji", "ka", "èl", "èm",
+                                                   "èn", "o", "pé", "ku", "èr", "èss", "té", "u", "vé", "double-vé", "ix", "i grec", "zèd"]))
+SIGLES_MOTS = {"NASA", "OTAN", "ONU", "UNESCO", "OVNI", "SIDA", "COVID", "FIFA", "UEFA", "NATO", "RAM", "LOL", "GIF", "PIN", "OK"}
+UNITES = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize",
+          "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf"]
+DIZAINES = {2: "vingt", 3: "trente", 4: "quarante", 5: "cinquante", 6: "soixante", 8: "quatre-vingt"}
+
+
+def nombre_fr(n):
+    """Entier en lettres (français de France), jusqu'aux milliards."""
+    if n < 20: return UNITES[n]
+    if n < 100:
+        d, u = divmod(n, 10)
+        if d in (7, 9): return DIZAINES[d - 1] + ("-et-" if n == 71 else "-") + UNITES[10 + u]
+        base = DIZAINES[d]
+        if u == 0: return base + ("s" if d == 8 else "")
+        return base + ("-et-" if u == 1 and d != 8 else "-") + UNITES[u]
+    for taille, nom in ((10**9, "milliard"), (10**6, "million"), (1000, "mille"), (100, "cent")):
+        if n >= taille:
+            q, r = divmod(n, taille)
+            if nom in ("mille", "cent"):
+                tq = nombre_fr(q)
+                if nom == "mille" and tq.endswith("cents"): tq = tq[:-1]          # « six cent mille », pas « six cents mille »
+                tete = "" if q == 1 else tq + " "
+                mot = tete + nom + ("s" if nom == "cent" and q > 1 and r == 0 else "")
+            else:
+                mot = nombre_fr(q) + " " + nom + ("s" if q > 1 else "")
+            return mot + ("" if r == 0 else " " + nombre_fr(r))
+    return str(n)
+
+
+def lisible(texte):
+    """Ce qu'une voix de synthèse lit mal : sigles épelés, nombres en lettres (sauf années), « 600 000 $ », « 3e »."""
+    def sigle(m):
+        s = m.group(0)
+        return s if s in SIGLES_MOTS else "-".join(LETTRES[c] for c in s)
+    t = re.sub(r"\b([A-Z]{1,4})(\d+)\b", lambda m: "-".join(LETTRES[c] for c in m.group(1)) + " " + m.group(2), texte)  # PS5
+    t = re.sub(r"\b[A-Z]{2,5}\b", sigle, t)
+    t = re.sub(r"(\d)[  ](?=\d{3}\b)", r"\1", t)                      # 600 000 -> 600000
+    t = re.sub(r"(\d+)\s*\$", lambda m: m.group(1) + " dollars", t)
+    t = re.sub(r"(\d+)\s*€", lambda m: m.group(1) + " euros", t)
+    t = re.sub(r"\b(\d+)(?:e|ème)\b", lambda m: ("premier" if m.group(1) == "1" else nombre_fr(int(m.group(1))).rstrip("e") + "ième"), t)
+    def nb(m):
+        n = int(m.group(0))
+        return m.group(0) if 1000 <= n <= 2099 else nombre_fr(n)               # années : la voix les lit bien
+    return re.sub(r"\b\d+\b", nb, t)
 FR_JEUNE = [
     (r"\bje ne sais pas\b", "j'sais pas"), (r"\bje ne\b", "j'"), (r"\bne\s+(?=\w+\s+(pas|plus|jamais|rien|personne)\b)", ""),
     (r"\bn'(?=\w+\s+(pas|plus|jamais|rien|personne)\b)", ""),
@@ -45,7 +95,8 @@ def _appliquer(texte, regles):
 def a_dire(texte, langue="fr", registre="jeune", accent=None):
     prononciation, jeune = REGLES.get(langue, ([], []))
     if langue == "es" and accent == "es-AR": jeune = ES_JEUNE_AR
-    t = _appliquer(texte, prononciation)
+    t = lisible(texte) if langue == "fr" else texte
+    t = _appliquer(t, prononciation)
     if registre == "jeune": t = _appliquer(t, jeune)
     return t
 

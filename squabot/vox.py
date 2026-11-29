@@ -17,7 +17,20 @@ PROFILS = {
     "jeune-femme-fun": "A young French woman in her twenties, playful, bright and lively voice, telling a crazy story to a friend with a smile",
     "femme-chaleureuse": "A young French woman in her twenties, medium-low pitch, warm and slightly husky voice, playful, natural conversational French",
     "femme-complice": "A young French woman, low-medium pitch, confident and fun, casually telling a crazy story to close friends",
+    # voix validées par le créateur (29/11) : lues par blocs de 2-3 phrases, l'intonation suit la phrase
+    "homme-naturel": "A young French man in his twenties, natural relaxed conversational tone, medium-low pitch, telling something to a friend",
+    "femme-naturelle": "A young French woman in her twenties, medium-low pitch, warm natural conversational tone, telling something to a friend",
 }
+BLOCS = {"homme-naturel", "femme-naturelle"}
+
+
+def blocs(texte, max_car=230):
+    """Regroupe les phrases par 2-3 (≤ max_car) : assez long pour une intonation naturelle, assez court pour rester stable."""
+    out = []
+    for ph in phrases(texte):
+        if out and len(out[-1]) + len(ph) + 1 <= max_car: out[-1] += " " + ph
+        else: out.append(ph)
+    return out
 
 
 def generer(texte, sortie, profil, registre="jeune"):
@@ -29,6 +42,16 @@ def generer(texte, sortie, profil, registre="jeune"):
     ref = str(ref) if ref.exists() else None
     desc = PROFILS.get(profil, PROFILS["jeune-homme-energique"])
     morceaux, t0 = [], time.time()
+    if profil in BLOCS and ref:
+        for i, bl in enumerate(blocs(texte)):
+            torch.manual_seed(7 + i + int(os.environ.get("SQUABOT_VOX_GRAINE", 0)))
+            w = m.generate(text=f"({desc}){bl}", reference_wav_path=ref, cfg_value=2.0, inference_timesteps=12)
+            morceaux += [np.asarray(w, dtype=np.float32), np.zeros(int(sr * 0.12), dtype=np.float32)]
+            print(f"  bloc {i + 1} ({time.time() - t0:.0f} s)", flush=True)
+        sf.write(str(sortie) + ".brut.wav", np.concatenate(morceaux), sr)
+        resserrer(str(sortie) + ".brut.wav", sortie)
+        Path(str(sortie) + ".brut.wav").unlink()
+        return
     for i, ph in enumerate(phrases(texte)):
         torch.manual_seed(7 + i + int(os.environ.get("SQUABOT_VOX_GRAINE", 0)))
         style = emotion(ph, registre)
