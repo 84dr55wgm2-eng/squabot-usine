@@ -417,6 +417,13 @@ def fabriquer(dossier, planche_seule=False):
     import soundfile as sf
     duree = round(sf.info(str(wav)).duration + 0.4, 2)
     v["_plans"] = resoudre_plans(v, mots, duree)
+    # vidéos de clips : un plan sans image (carton « MAGIE ? »…) garde le clip en cours au lieu d'un écran noir
+    dernier_clip = None
+    for p in v["_plans"]:
+        vs = visuels(p)
+        if any(w.get("x") for w in vs): dernier_clip = next(w["x"] for w in vs if w.get("x"))
+        elif not vs and dernier_clip and th.get("images_ia") is False and not th.get("photos"):
+            p["visuels"] = [{"x": dernier_clip}]
     print("Images…", flush=True)
     assets, sources, fichiers, clips = preparer_images(v, th, dossier)
     decouper(v["_plans"], th.get("densite", 2.2), clips)

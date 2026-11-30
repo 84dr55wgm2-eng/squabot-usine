@@ -25,23 +25,23 @@ STYLES = {
     "jeu": {
         "css": """
 #root{font-family:Noir,sans-serif}
-.lignes{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 2px,transparent 2px 5px);mix-blend-mode:multiply}
-.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.6))}
-.bande{position:absolute;left:0;right:0;bottom:0;height:640px;background:linear-gradient(180deg,transparent,rgba(5,3,20,.9) 45%)}
-.haut{position:absolute;left:0;right:0;top:0;height:260px;background:linear-gradient(0deg,transparent,rgba(5,3,20,.75))}
+.lignes{display:none}
+.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 72%,rgba(0,0,0,.22))}
+.bande{position:absolute;left:0;right:0;bottom:0;height:420px;background:linear-gradient(180deg,transparent,rgba(5,3,20,.62) 60%)}
+.haut{position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(0deg,transparent,rgba(5,3,20,.45))}
 .hud{position:absolute;top:70px;left:56px;right:56px;display:flex;justify-content:space-between;align-items:center;font:30px/1 Mono,monospace;color:#39f5ff;letter-spacing:.06em}
 .rec{display:flex;gap:14px;align-items:center;background:rgba(0,0,0,.55);border:2px solid rgba(57,245,255,.6);padding:12px 18px;border-radius:8px}
 .rec i{width:18px;height:18px;border-radius:50%;background:#ff2e88;box-shadow:0 0 12px #ff2e88}
 .marque{font-size:46px;color:#fff;letter-spacing:.04em;text-shadow:3px 0 #ff2e88,-3px 0 #39f5ff}
 .source{position:absolute;top:150px;left:56px;font:28px Mono,monospace;color:#fff;background:rgba(0,0,0,.6);padding:8px 16px;border-radius:6px;opacity:0}
-.titre{position:absolute;left:50px;right:50px;top:300px;text-align:center;opacity:0;font-size:118px;line-height:1;color:#fff;text-transform:uppercase;
+.titre{position:absolute;left:50px;right:50px;top:230px;text-align:center;opacity:0;font-size:84px;line-height:1;color:#fff;text-transform:uppercase;
   text-shadow:5px 0 #ff2e88,-5px 0 #39f5ff,0 10px 30px rgba(0,0,0,.6)}
 .carton{position:absolute;left:0;right:0;top:330px;text-align:center;opacity:0}
 .carton small{display:inline-block;font:34px Mono,monospace;color:#0a0614;background:#39f5ff;padding:8px 20px;letter-spacing:.2em}
-.carton b{display:block;font-size:150px;line-height:1;color:#fff;margin-top:18px;text-transform:uppercase;text-shadow:6px 0 #ff2e88,-6px 0 #39f5ff,0 10px 30px rgba(0,0,0,.6)}
-.tampon{position:absolute;left:50%;top:1000px;transform:translate(-50%,-50%) rotate(-10deg);font-size:130px;color:#ff2e88;border:12px solid #ff2e88;
+.carton b{display:block;font-size:108px;line-height:1;color:#fff;margin-top:18px;text-transform:uppercase;text-shadow:6px 0 #ff2e88,-6px 0 #39f5ff,0 10px 30px rgba(0,0,0,.6)}
+.tampon{position:absolute;left:50%;top:1000px;transform:translate(-50%,-50%) rotate(-10deg);font-size:92px;color:#ff2e88;border:9px solid #ff2e88;
   padding:6px 34px;border-radius:18px;text-transform:uppercase;opacity:0;background:rgba(10,6,20,.35)}
-.sous{position:absolute;left:60px;right:60px;bottom:420px;text-align:center;font-size:104px;line-height:1.02;color:#fff;text-transform:uppercase;opacity:0;
+.sous{position:absolute;left:60px;right:60px;bottom:300px;text-align:center;font-size:76px;line-height:1.02;color:#fff;text-transform:uppercase;opacity:0;
   -webkit-text-stroke:10px #000;paint-order:stroke fill}
 .sous span{display:inline-block;margin:0 .12em}
 .sous span.cle{color:#39f5ff}
@@ -75,7 +75,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             n = NOMBRES.get(m.group(1).lower(), m.group(1))
             titre = p.get("texte") or p.get("titre_carton") or ""
             corps.append(f'<div class="carton" id="c{i}"><small>CLIP {n}/{total}</small>' + (f'<b>{_e(titre)}</b>' if titre else "") + "</div>")
-            js += [f'tl.to("#flash",{{opacity:.8,duration:.06}},{t:.2f}).to("#flash",{{opacity:0,duration:.25}},{t + .06:.2f});',
+            js += [f'tl.to("#flash",{{opacity:.3,duration:.06}},{t:.2f}).to("#flash",{{opacity:0,duration:.25}},{t + .06:.2f});',
                    f'tl.fromTo("#c{i}",{{opacity:0,scale:1.4,x:-40}},{{opacity:1,scale:1,x:0,duration:.25,ease:"back.out(2)"}},{t:.2f});',
                    f'tl.to("#c{i}",{{x:8,duration:.05,repeat:5,yoyo:true}},{t + .3:.2f});',
                    f'tl.to("#c{i}",{{opacity:0,y:-40,duration:.25}},{min(fin, t + 2.2) - .25:.2f});']
