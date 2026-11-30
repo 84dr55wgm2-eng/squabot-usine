@@ -119,6 +119,7 @@ class Rendu:
         if sp is not None and sp["cle"] in self.clips:      # vraie vidéo : lue telle quelle, source affichée
             # chaque clip démarre à son propre passage choisi : temps compté depuis le début du SOUS-plan
             im.paste(Image.fromarray(self.image_clip(sp["cle"], t - sp["debut"] + sp.get("decalage", 0))))
+            self.clip_vu = True       # vraie vidéo : ni vignette ni grain par-dessus
             if self.nu: return True
             d = ImageDraw.Draw(im); f = police("noir", 40); s = self.clips[sp["cle"]][1]; s += " sur X" if s.startswith("@") else ""
             x1 = 60 + f.getlength(s) + 44
@@ -250,7 +251,7 @@ class Rendu:
 
     def image(self, t):
         im = Image.new("RGB", (W, H), self.FOND)
-        idx = 0
+        idx = 0; self.clip_vu = False
         for i, p in enumerate(self.plans):
             if p["_debut"] <= t < p["_fin"] or p is self.plans[-1] and t >= p["_debut"]:
                 idx = i; self.plan(p, t, im); break
@@ -263,8 +264,9 @@ class Rendu:
                 avant = Image.new("RGB", (W, H), self.FOND)
                 self.plan(self.plans[idx - 1], p["_debut"] - 0.001, avant)
                 im = self.transition(sorte, avant, im, k)
-        im = Image.composite(im, Image.new("RGB", (W, H), (0, 0, 0)), self.vignette)
-        im = Image.blend(im, self.grain[int(t * FPS) % 6], self.habillage["grain"])
+        if not self.clip_vu:
+            im = Image.composite(im, Image.new("RGB", (W, H), (0, 0, 0)), self.vignette)
+            im = Image.blend(im, self.grain[int(t * FPS) % 6], self.habillage["grain"])
         dx = dy = 0
         for s in self.impacts:
             if s <= t <= s + 0.35:

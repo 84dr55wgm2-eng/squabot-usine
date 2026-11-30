@@ -110,8 +110,8 @@ def choisir_photo(vis, cache, deja, n=4):
 
 
 def preparer_clip(vis, cache, duree):
-    """Vidéo (ou photo) d'un post 𝕏 : téléchargée, puis mise au format vertical 1080x1920 (fond flouté de la même
-    vidéo, image entière au centre, ou plein cadre avec « remplir »). Renvoie {"clip": mp4} ou {"photo": image}."""
+    """Vidéo (ou photo) d'un post 𝕏 : téléchargée, puis mise au format vertical 1080x1920 (image entière et nette,
+    bandes noires, ou plein cadre avec « remplir »). Renvoie {"clip": mp4} ou {"photo": image}."""
     from . import x
     d = cache / ("x_" + vis["x"].rstrip("/").split("/")[-1].split("?")[0])
     medias = sorted(f for f in d.glob("*") if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp")) if d.exists() else []
@@ -161,15 +161,14 @@ def vertical(f, d, vis, duree):
         fin_prec = max((b for a, b in deja), default=0)
         if deja and debut < fin_prec: debut = fin_prec        # jamais de retour en arrière sur un passage déjà montré
     deja.append((debut, debut + duree))
-    sortie = Path(d) / f"vertical_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
+    sortie = Path(d) / f"vertical2_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
     if not sortie.exists():
         if vis.get("remplir"):
             filtre = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps={FPS}"
         else:
-            # image principale agrandie (≈ 1,45× la largeur de l'écran, bords rognés) sur un fond flouté de la vidéo
-            filtre = (f"[0:v]split[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-                      f"boxblur=40:2,eq=brightness=-0.18[f];[b]scale='min({int(W * 1.45)},iw*{H}/ih)':-2:flags=lanczos,"
-                      f"crop='min(iw,{W})':'min(ih,{H})'[c];[f][c]overlay=(W-w)/2:(H-h)/2,fps={FPS}")
+            # vidéo d'origine telle quelle : entière, nette, ni zoom ni flou ni filtre ; bandes noires où vont nos textes
+            filtre = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
+                      f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps={FPS}")
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),

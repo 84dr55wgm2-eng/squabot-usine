@@ -50,7 +50,7 @@ STYLES = {
 .xp i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#39f5ff,#ff2e88)}
 .xp em{position:absolute;right:0;top:-48px;font:30px Mono,monospace;color:#fff;font-style:normal}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}""",
-        "fixe": '<div class="lignes"></div><div class="vignette"></div><div class="haut"></div><div class="bande"></div>'
+        "fixe": '<div class="lignes"></div><div class="haut"></div><div class="bande"></div>'
                 '<div class="hud"><div class="rec"><i></i>{etiquette}</div><div class="marque">{marque}</div></div>'
                 '<div class="xp"><i id="xp"></i><em>XP</em></div><div class="flash" id="flash"></div>',
     },

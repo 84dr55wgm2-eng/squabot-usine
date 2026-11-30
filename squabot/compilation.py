@@ -22,8 +22,8 @@ def carton(texte, sous, couleurs, sortie, duree=3.0):
 
 def en_paysage(src, sortie):
     """9:16 -> 16:9 : la vidéo au centre, la même vidéo floutée et agrandie derrière."""
-    vf = ("[0:v]split[a][b];[a]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,boxblur=30:3,"
-          "eq=brightness=-0.12[fond];[b]scale=-2:1080[av];[fond][av]overlay=(W-w)/2:0,fps=30,format=yuv420p")
+    vf = ("[0:v]scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"     # vidéo d'origine, sans flou ni filtre
+          "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p")
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src), "-filter_complex", vf,
                     "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-c:a", "aac", "-ar", "48000", "-ac", "2", str(sortie)], check=True)
 
