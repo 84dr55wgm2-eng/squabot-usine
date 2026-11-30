@@ -23,10 +23,24 @@ def synthese_edge(texte, sortie, voix="fr-FR-HenriNeural", vitesse=1.05):
 KOKORO = {"fr": ("ff_siwis", "fr-fr"), "en": ("af_heart", "en-us"), "es": ("ef_dora", "es")}
 
 
+def voix_pretes(texte_oral, reglage):
+    """Fichier où Kaggle dépose la voix d'un texte (clé = profil + texte à dire)."""
+    import hashlib
+    from . import config
+    cle = hashlib.sha1(f"{reglage.get('profil')}|{texte_oral}".encode()).hexdigest()[:20]
+    return config.RACINE / "data" / "voix-pretes" / f"{cle}.flac"
+
+
 def synthese_auto(texte, sortie, reglage, langue="fr", registre="jeune", accent=None):
     """Voix choisie pour le compte, sur le texte « à dire » (oral.py), puis silences inutiles raccourcis."""
     from .oral import a_dire
     texte = a_dire(texte, langue, registre, accent)
+    pret = voix_pretes(texte, reglage)
+    if pret.exists():                           # déjà faite sur la carte graphique de Kaggle (voir kaggle_voix.py)
+        import subprocess
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(pret), "-ar", "48000", "-ac", "1", str(sortie)], check=True)
+        print("  voix prête (Kaggle)", flush=True)
+        return sf.info(str(sortie)).duration, "voxcpm-kaggle"
     duree, moteur = _synthese(texte, sortie, reglage, langue, registre)
     from .oral import resserrer
     import shutil

@@ -1,0 +1,46 @@
+# Voix en lot sur la carte graphique gratuite de Kaggle (lancé par le cœur toutes les 2 h) : une seule attente de file
+# pour toutes les voix en attente. La fabrication prend la voix prête, sinon la fait elle-même sur GitHub (secours).
+name: Voix (Kaggle)
+on: workflow_dispatch
+permissions: {contents: read, actions: write}
+concurrency: {group: voix-kaggle, cancel-in-progress: false}
+jobs:
+  voix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      SQUABOT_DONNEES: donnees
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q "kaggle>=1.8" PyYAML==6.0.3 && (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null)
+      - id: p
+        name: Voix en attente
+        run: |
+          n=$(python -m squabot kaggle-voix preparer /tmp/k | tail -1); echo "n=$n" >> $GITHUB_OUTPUT; echo "$n voix à faire"
+      - name: Calcul sur Kaggle
+        if: steps.p.outputs.n != '0'
+        run: |
+          kaggle kernels push -p /tmp/k
+          for i in $(seq 1 200); do
+            s=$(kaggle kernels status squajv/squabot-voix 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
+            echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60
+          done
+          mkdir -p /tmp/sortie && kaggle kernels output squajv/squabot-voix -p /tmp/sortie || true
+          grep -hoE '(FAIT|RATE) [^"]*' /tmp/sortie/*.log 2>/dev/null | head -40
+          python -m squabot kaggle-voix recolter /tmp/sortie
+      - name: Enregistrer
+        if: steps.p.outputs.n != '0'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/voix-pretes && git diff --cached --quiet && exit 0
+          git commit -qm "Voix prêtes (Kaggle) [skip ci]"
+          for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done
+          cd .. && gh workflow run fabriquer.yml

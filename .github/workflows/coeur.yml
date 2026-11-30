@@ -30,6 +30,7 @@ jobs:
             lance veille.yml
             lance tendances.yml
             [ $((i % 2)) -eq 1 ] && lance x.yml
+            [ $((i % 4)) -eq 1 ] && lance voix-kaggle.yml               # voix en lot sur la carte graphique (toutes les 2 h)
             [ "$(age_h cerveau.yml)" -ge 10 ] && lance cerveau.yml     # Opus : ~2 fois par jour
             [ "$i" -lt 12 ] && sleep 1740
           done

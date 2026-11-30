@@ -37,12 +37,23 @@ jobs:
         if: steps.cle.outputs.ok == 'oui'
         env: {SEUL: "${{ inputs.seul }}"}
         run: |
-          pip install -q PyYAML==6.0.3
+          pip install -q PyYAML==6.0.3 soundfile numpy
           ids=$(SQUABOT_DONNEES=donnees python -c "
           import json, glob, os
           s = os.environ.get('SEUL')
           l = [json.load(open(f)) for f in sorted(glob.glob('donnees/data/videos/*/video.json'))]
-          l = [v['id'] for v in l if v.get('statut') == 'a_fabriquer' and (not s or v['id'] == s)]
+          import datetime, hashlib, sys; sys.path.insert(0, '.')
+          maintenant = datetime.datetime.utcnow() + datetime.timedelta(hours=1)        # ≈ heure de Paris
+          def presse(v):   # sortie dans moins de 10 h : on n'attend pas la voix de Kaggle
+              try: return datetime.datetime.strptime(v.get('date_prevue', ''), '%Y-%m-%d %H:%M') - maintenant < datetime.timedelta(hours=10)
+              except ValueError: return True
+          def voix_prete(v):
+              from squabot import config, voix, oral
+              c = config.compte(v['compte']) or {}
+              t = oral.a_dire(v.get('script', ''), c.get('langue', 'fr'), c.get('registre', 'jeune'), c.get('accent'))
+              return voix.voix_pretes(t, c.get('voix') or {}).exists()
+          l = [v['id'] for v in l if v.get('statut') == 'a_fabriquer' and (not s or v['id'] == s)
+               and (s or presse(v) or voix_prete(v))]
           print(json.dumps(l[:10]))")
           echo "ids=$ids" >> $GITHUB_OUTPUT; echo "À fabriquer : $ids"
   fabriquer:
