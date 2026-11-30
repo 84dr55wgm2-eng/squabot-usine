@@ -283,7 +283,10 @@ def preparer_images(v, theme, dossier):
 
     def traiter(pid, k, fichier, generee, credit, vis):
         cle = f"{pid}.{k}"
-        img, dep = images.preparer(fichier, teinte, generee, vis.get("recadrage"))
+        try:
+            img, dep = images.preparer(fichier, teinte, generee, vis.get("recadrage"))
+        except Exception as e:                    # image illisible (format inconnu, page web) : on s'en passe
+            print(f"  image ignorée ({Path(str(fichier)).name}) : {str(e)[:80]}", flush=True); return
         assets[cle] = (img, dep, *images.point_fort(dep))
         sources[cle] = credit; fichiers.setdefault(pid, fichier)
 
