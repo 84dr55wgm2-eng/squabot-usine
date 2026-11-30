@@ -119,7 +119,7 @@ def replanifier(pretes, maintenant):
         quand = _date(v)
         if not quand or quand >= maintenant: continue
         if (maintenant - quand).days > 10:
-            v["statut"] = "perimee"; (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n"); continue
+            v["statut"] = "perimee"; (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n"); continue
         creneaux = ((comptes.get(v["compte"]) or {}).get("rythme") or {}).get("creneaux") or ["08:30", "12:30", "19:00"]
         jour = maintenant.date()
         while True:
@@ -129,7 +129,7 @@ def replanifier(pretes, maintenant):
             if libres: break
             jour += datetime.timedelta(days=1)
         pris.add((v["compte"], libres[0])); v["date_prevue"] = libres[0]
-        (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
+        (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
     pretes[:] = [(d, v) for d, v in pretes if v.get("statut") != "perimee"]
 
 
@@ -171,7 +171,7 @@ def publier():
                 supprimer_youtube(v["compte"], v["remplace"]); v["supprimee"] = v.pop("remplace")
             except Exception as e:
                 print(f"  ancienne version {v['remplace']} non retirée : {e}", flush=True)
-        (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
+        (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
         print(f"{v['id']} → https://youtu.be/{vid}", flush=True)
         from .notif import envoyer
         envoyer(f"{(config.compte(v['compte']) or {}).get('nom', v['compte'])} : vidéo programmée",
@@ -199,7 +199,7 @@ def sans_tags():
             req = urllib.request.Request("https://www.googleapis.com/youtube/v3/videos?part=snippet", data=json.dumps(corps).encode(),
                                          method="PUT", headers={**h, "Content-Type": "application/json"})
             urllib.request.urlopen(req, timeout=30).read()
-            v["tags_retires"] = True; f.write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
+            v["tags_retires"] = True; f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
             print(f"{v['id']} : tags retirés", flush=True)
         except Exception as e:
             print(f"{v['id']} : tags non retirés : {e}", flush=True)

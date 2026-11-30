@@ -101,7 +101,7 @@ def compilations(minimum=8):
             "format": "long", "reseaux": ["youtube"], "statut": "prete", "contenu": [v["id"] for _, v in lot]},
             ensure_ascii=False, indent=2))
         for d, v in lot:
-            v["compilee"] = ident; (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
+            v["compilee"] = ident; (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
         print(f"{cid} : compilation {ident} ({len(fichiers)} histoires)")
 
 

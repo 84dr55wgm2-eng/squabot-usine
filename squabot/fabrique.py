@@ -12,7 +12,7 @@ def lire(dossier):
 
 def ecrire(dossier, v):
     v = {k: x for k, x in v.items() if not k.startswith("_")}
-    (Path(dossier) / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
+    (Path(dossier) / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
 
 
 def verifier(v):
