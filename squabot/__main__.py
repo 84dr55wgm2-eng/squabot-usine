@@ -112,6 +112,9 @@ def main(a):
         pb = config.problemes() + tout_controler()
         print("\n".join(pb) if pb else f"OK : {len(config.comptes())} comptes, {len(config.themes())} thèmes.")
         sys.exit(1 if pb else 0)
+    elif cmd == "decortiquer":
+        from .decortiquer import decortiquer
+        decortiquer(a[1])
     elif cmd == "kaggle-voix":
         from . import kaggle_voix
         getattr(kaggle_voix, a[1])(a[2])
