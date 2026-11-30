@@ -146,11 +146,11 @@ private fun Appli() {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             val refus = erreur?.let { it.contains("401") || it.contains("403") || it.contains("404") } == true
-                            Text(if (refus) "GitHub refuse cette clé (supprimée, mal copiée ou sans accès au dépôt squabot)." else erreur ?: "Chargement…",
+                            Text(if (refus) "Code refusé : recopie le code de l'appli donné par Claude." else erreur ?: "Chargement…",
                                 color = if (refus) Color.White else Doux, fontSize = 16.sp)
                             if (refus) {
                                 Spacer(Modifier.height(16.dp))
-                                Button(onClick = { Depot.definirCle(ctx, ""); cle = null }) { Text("Changer la clé") }
+                                Button(onClick = { Depot.definirCle(ctx, ""); cle = null }) { Text("Changer le code") }
                             }
                         }
                     }
@@ -339,7 +339,7 @@ private fun CarteSujet(s: Sujet, e: Etat) {
     val cle = Depot.cle(ctx)
     Column(Modifier.width(220.dp).clip(RoundedCornerShape(18.dp)).background(Verre).clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) }) {
         Box(Modifier.fillMaxWidth().height(140.dp).background(Color(0x22000000))) {
-            s.vignette?.let { chemin ->
+            s.vignette?.takeIf { false }?.let { chemin ->   // vignettes du dépôt privé : plus lisibles sans compte GitHub
                 val req = ImageRequest.Builder(ctx).data(Depot.URL_FICHIER + chemin).addHeader("Authorization", "Bearer $cle")
                     .addHeader("Accept", "application/vnd.github.raw+json").build()
                 AsyncImage(req, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -432,7 +432,7 @@ private fun Reglages(e: Etat?, oublierCle: () -> Unit) {
             Text("Toutes les 30 s quand l'appli est ouverte, toutes les 30 min pour les widgets. Tirer vers le bas pour actualiser.", color = Color.White, fontSize = 15.sp)
             Text("Dernier état : ${e?.maj ?: "aucun (clé refusée ?)"}", color = Doux, fontSize = 12.sp)
         } }
-        item { Carte(onClick = oublierCle) { Text("Changer la clé GitHub", color = Rose, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) } }
+        item { Carte(onClick = oublierCle) { Text("Changer le code de l'appli", color = Rose, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) } }
     }
 }
 
@@ -444,13 +444,13 @@ private fun Bienvenue(valider: (String) -> Unit) {
         Logo(64); Spacer(Modifier.height(16.dp))
         Text("Squabot", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Color.White)
         Spacer(Modifier.height(8.dp))
-        Text("Colle la clé GitHub en lecture seule (dépôt squabot, « Contents : Read-only »). Elle reste sur cet appareil.", color = Doux)
+        Text("Colle le code de l'appli Squabot (Claude te le donne dans la conversation). Il reste sur cet appareil.", color = Doux)
         Spacer(Modifier.height(20.dp))
-        OutlinedTextField(t, { t = it }, label = { Text("Clé GitHub") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        OutlinedTextField(t, { t = it }, label = { Text("Code de l'appli") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
-        Button(onClick = { valider(t.trim()) }, enabled = t.trim().length > 20, modifier = Modifier.fillMaxWidth()) { Text("Continuer") }
+        Button(onClick = { valider(t.trim()) }, enabled = t.trim().length >= 16, modifier = Modifier.fillMaxWidth()) { Text("Continuer") }
     }
     }
 }

@@ -6,32 +6,41 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Lit data/etat.json dans le dépôt privé des données (clé GitHub en lecture seule rangée sur l'appareil). */
+/** Lit l'état de l'usine publié CHIFFRÉ (branche « etat » de squabot-usine) : aucun compte GitHub nécessaire,
+ *  seulement le code de l'appli (donné dans la conversation avec Claude). AES-256-GCM, clé PBKDF2-SHA256. */
 object Depot {
-    private const val URL_ETAT = "https://api.github.com/repos/84dr55wgm2-eng/squabot/contents/data/etat.json"
+    private const val URL_ETAT = "https://raw.githubusercontent.com/84dr55wgm2-eng/squabot-usine/etat/etat.chiffre"
     const val URL_FICHIER = "https://api.github.com/repos/84dr55wgm2-eng/squabot/contents/"
     private const val PREFS = "squabot"
 
     fun cle(ctx: Context): String? = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cle", null)?.takeIf { it.isNotBlank() }
     fun definirCle(ctx: Context, cle: String) =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("cle", cle.trim()).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("cle", cle.trim().uppercase()).apply()
 
     private fun cache(ctx: Context) = File(ctx.filesDir, "etat.json")
 
     /** Dernier état connu (sans réseau), ou null. */
     fun local(ctx: Context): Etat? = runCatching { Etat(JSONObject(cache(ctx).readText())) }.getOrNull()
 
+    fun dechiffrer(b64: String, code: String): String {
+        val brut = android.util.Base64.decode(b64.trim(), android.util.Base64.DEFAULT)
+        val spec = javax.crypto.spec.PBEKeySpec(code.toCharArray(), "squabot-etat-v1".toByteArray(), 120_000, 256)
+        val cle = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(cle, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, brut, 0, 12))
+        return String(c.doFinal(brut, 12, brut.size - 12), Charsets.UTF_8)
+    }
+
     /** Télécharge l'état ; garde la copie locale si le réseau échoue. */
     fun rafraichir(ctx: Context): Result<Etat> = runCatching {
-        val cle = cle(ctx) ?: error("Clé GitHub manquante")
-        val c = URL(URL_ETAT).openConnection() as HttpURLConnection
-        c.setRequestProperty("Authorization", "Bearer $cle")
-        c.setRequestProperty("Accept", "application/vnd.github.raw+json")
-        c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+        val code = cle(ctx) ?: error("Code manquant")
+        val c = URL(URL_ETAT + "?t=" + System.currentTimeMillis() / 30000).openConnection() as HttpURLConnection
         c.useCaches = false; c.setRequestProperty("Cache-Control", "no-cache")
         c.connectTimeout = 15000; c.readTimeout = 20000
-        if (c.responseCode != 200) error("GitHub répond ${c.responseCode}")
-        val txt = c.inputStream.bufferedReader().readText()
+        if (c.responseCode != 200) error("Serveur : ${c.responseCode}")
+        val chiffre = c.inputStream.bufferedReader().readText()
+        val txt = runCatching { dechiffrer(chiffre, code) }.getOrElse { error("Code refusé (401) : vérifie le code de l'appli") }
         val e = Etat(JSONObject(txt))
         cache(ctx).writeText(txt)
         e
