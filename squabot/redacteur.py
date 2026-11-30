@@ -195,7 +195,8 @@ Public 18-30 ans, tutoiement, phrases très courtes, une phrase par ligne. Écri
 Première ligne = accroche choc de 12 mots max, sans salutation. Puis l'histoire, concrète, la cause avant l'effet.
 Script de {mots_min} à {mots_max} mots. Nombres en lettres sauf les années.
 Fin OBLIGATOIRE : 1-2 phrases d'appel à l'action variées (« Abonne-toi pour … et dis-moi en commentaire … »), jamais avant.
-Si la matière montre du sang, une mort, une blessure grave, un mineur en danger, de la nudité, ou parle de politique,
+Si la matière montre du sang, une mort, une blessure grave, un mineur en danger, de la nudité, ou parle de politique
+(élus, partis, ministres, députés, gouvernement, élections — même une personnalité politique dans un sujet people),
 réponds seulement {{"refus": "raison"}}. Sinon, écris la vidéo : « en anglais », « court », « d'un autre créateur » ne sont
 pas des raisons de refuser (on transforme le contenu viral avec notre voix, c'est la règle du créateur).
 Réponds UNIQUEMENT par un objet JSON valide."""

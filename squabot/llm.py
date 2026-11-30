@@ -24,7 +24,7 @@ def fournisseurs(vision=False):
     l = []
     g = _env("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if g:
-        for m in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
+        for m in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"):
             l.append(("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", g, m))
     # Sans clé ni compte : OVHcloud (France/UE, 2 requêtes/min par modèle) et la passerelle gratuite de Kilo.
     ovh = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
@@ -62,12 +62,16 @@ def _sans_images(messages):
     return out
 
 
-def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False):
+FORTS = ("gemini", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
+
+
+def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False, forts_seulement=True):
     """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué."""
     erreurs = []
     liste = fournisseurs(vision=vision) + ([] if not vision else [f for f in fournisseurs(False) if f not in fournisseurs(True)])
     for nom, url, cle, modele in liste:
         ident = f"{nom}/{modele}"
+        if forts_seulement and not ident.startswith(FORTS): continue      # un texte médiocre vaut moins que pas de texte
         if time.time() - ECHECS.get(ident, 0) < 600: continue
         accepte_image = vision and f"{nom}/{modele}" in {f"{a}/{d}" for a, _, _, d in fournisseurs(True)}
         corps = {"model": modele, "messages": messages if accepte_image else _sans_images(messages),
