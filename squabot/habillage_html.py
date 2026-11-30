@@ -39,6 +39,7 @@ STYLES = {
 .carton{position:absolute;left:0;right:0;top:330px;text-align:center;opacity:0}
 .carton small{display:inline-block;font:34px Mono,monospace;color:#0a0614;background:#39f5ff;padding:8px 20px;letter-spacing:.2em}
 .carton b{display:block;font-size:108px;line-height:1;color:#fff;margin-top:18px;text-transform:uppercase;text-shadow:6px 0 #ff2e88,-6px 0 #39f5ff,0 10px 30px rgba(0,0,0,.6)}
+.fleche{position:absolute;width:190px;height:190px;opacity:0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
 .tampon{position:absolute;left:50%;top:1000px;transform:translate(-50%,-50%) rotate(-10deg);font-size:92px;color:#ff2e88;border:9px solid #ff2e88;
   padding:6px 34px;border-radius:18px;text-transform:uppercase;opacity:0;background:rgba(10,6,20,.35)}
 .sous{position:absolute;left:60px;right:60px;bottom:300px;text-align:center;font-size:76px;line-height:1.02;color:#fff;text-transform:uppercase;opacity:0;
@@ -87,6 +88,15 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
                          + f"{_e(txt)}</div>")
             js += [f'tl.fromTo("#t{i}",{{opacity:0,y:30,scale:.9}},{{opacity:1,y:0,scale:1,duration:.3,ease:"back.out(2)"}},{t + .05:.2f});',
                    f'tl.to("#t{i}",{{opacity:0,duration:.2}},{max(t + .4, fin - .2):.2f});']
+        f = p.get("fleche")
+        if isinstance(f, dict):              # flèche rouge qui guide le regard vers LE détail (x, y : 0-1 de l'image)
+            x, y = float(f.get("x", .5)) * 1080, float(f.get("y", .45)) * 1920
+            corps.append(f'<svg class="fleche" id="f{i}" viewBox="0 0 100 100" style="left:{x - 190:.0f}px;top:{y - 190:.0f}px">'
+                         '<path d="M8 8 L70 70 M70 70 L70 34 M70 70 L34 70" stroke="#ff2e4d" stroke-width="13" stroke-linecap="round" '
+                         'stroke-linejoin="round" fill="none"/></svg>')
+            js += [f'tl.fromTo("#f{i}",{{opacity:0,x:-60,y:-60}},{{opacity:1,x:0,y:0,duration:.25,ease:"back.out(2)"}},{t + .1:.2f});',
+                   f'tl.to("#f{i}",{{x:12,y:12,duration:.3,repeat:3,yoyo:true,ease:"sine.inOut"}},{t + .4:.2f});',
+                   f'tl.to("#f{i}",{{opacity:0,duration:.2}},{max(t + .6, fin - .2):.2f});']
         if p.get("_tampon_t") is not None:
             corps.append(f'<div class="tampon" id="p{i}">{_e(p["tampon"]["texte"])}</div>')
             tt = p["_tampon_t"]

@@ -235,7 +235,7 @@ Règles des plans : un plan par phrase ou idée (1,5 à 4 s, ~4 à 10 mots), le 
 de la phrase où le plan commence, recopiés du script, dans l'ordre. Le premier plan commence au premier mot.
 {regles_plans}"""
 
-PLAN_CLIP = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien du clip", "debut": 0}], "texte": "1-3 MOTS (facultatif)", "tampon": {"texte": "WTF", "a": "mot du script"}}'
+PLAN_CLIP = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien du clip", "debut": 0}], "texte": "1-3 MOTS (facultatif)", "tampon": {"texte": "WTF", "a": "mot du script"}, "fleche": {"x": 0.5, "y": 0.45} (facultatif : pointe LE détail à regarder, x/y de 0 à 1)}'
 PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"recherche": "nom propre ou lieu pour Wikimedia", "decrit": "ce que la photo montre, en anglais", "stock": "2-4 mots-clés anglais concrets"}], "texte": "1-3 MOTS (facultatif)"}'
 
 REGLES_CLIP = """- "visuels": [{{"x": lien exact du clip, "debut": seconde du clip où commence ce qu'on dit}}] ; "debut" sur une coupe ou au
