@@ -18,13 +18,13 @@ jobs:
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
-      - run: pip install -q "kaggle>=1.8" PyYAML==6.0.3 && (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null)
+      - run: pip install -q "kaggle>=1.8" PyYAML==6.0.3 numpy soundfile && (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null)
       - id: p
         name: Voix en attente
         run: |
           n=$(python -m squabot kaggle-voix preparer /tmp/k | tail -1); echo "n=$n" >> $GITHUB_OUTPUT; echo "$n voix à faire"
       - name: Calcul sur Kaggle
-        if: steps.p.outputs.n != '0'
+        if: steps.p.outputs.n != '0' && steps.p.outputs.n != ''
         run: |
           kaggle kernels push -p /tmp/k
           for i in $(seq 1 200); do
@@ -35,7 +35,7 @@ jobs:
           grep -hoE '(FAIT|RATE) [^"]*' /tmp/sortie/*.log 2>/dev/null | head -40
           python -m squabot kaggle-voix recolter /tmp/sortie
       - name: Enregistrer
-        if: steps.p.outputs.n != '0'
+        if: steps.p.outputs.n != '0' && steps.p.outputs.n != ''
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           cd donnees
