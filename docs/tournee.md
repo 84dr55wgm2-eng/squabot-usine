@@ -22,6 +22,11 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    - une vidéo qui marche (beaucoup plus de vues que les autres de sa chaîne) : note ce qui la distingue (sujet, durée,
      accroche, format) et écris les prochaines dans cet esprit ; une vidéo à < 25 vues : note l'hypothèse ;
    - réponds-y en passant ensuite `traite: true`. Relis `apprentissages.md` avant d'écrire : c'est la mémoire des chaînes.
+0 ter. **Post du jour** (onglet Posts de chaque chaîne : YouTube ne permet pas de le publier par programme, le créateur
+   le copie-colle) : une fois par jour et par chaîne, écris `data/posts/<AAAA-MM-JJ>-<compte>.json` :
+   `{"compte": …, "type": "sondage" | "question" | "teaser", "texte": "…", "options": ["…", "…"] (sondage, 2 à 4),
+   "video": "<id de la vidéo du jour si teaser>"}`. Court, dans le ton de la chaîne, lié aux vidéos du jour ou aux
+   commentaires reçus (un sondage qui fait réagir booste la chaîne). Pas de post si le fichier du jour existe déjà.
 1. **Relecture obligatoire des thèmes `relecture_obligatoire: true` (Story2fou)** : aucune de leurs vidéos `prete` ne part
    sans `"relue": true`. Ouvre chaque `planche.jpg` : chaque personne nommée doit être la VRAIE personne (sinon c'est
    faux), aucune image hors sujet (animal, enfants, autre club, autre époque, image historique), rien de choquant.

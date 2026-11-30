@@ -75,3 +75,16 @@ def analyser():
     f_com.write_text(json.dumps(coms, ensure_ascii=False, indent=1))
     f_suivi.write_text(json.dumps(suivi, ensure_ascii=False, indent=1))
     print(f"analyste : {len(suivi)} vidéos suivies, {len(coms)} commentaires", flush=True)
+
+
+def posts():
+    """Envoie au créateur, via ntfy, les posts du jour écrits par le cerveau (à copier-coller dans l'onglet Posts)."""
+    from .notif import envoyer
+    for f in sorted((config.RACINE / "data" / "posts").glob("*.json")):
+        p = json.loads(f.read_text())
+        if p.get("envoye"): continue
+        nom = (config.compte(p.get("compte")) or {}).get("nom", p.get("compte"))
+        texte = p.get("texte", "")
+        if p.get("options"): texte += "\n\nSondage :\n" + "\n".join(f"• {o}" for o in p["options"])
+        if envoyer(f"Post du jour à publier — {nom}", texte + "\n\n(YouTube Studio → chaîne → Posts → copier-coller)", 3, "memo"):
+            p["envoye"] = True; f.write_text(json.dumps(p, ensure_ascii=False, indent=1))
