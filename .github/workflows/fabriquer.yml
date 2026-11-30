@@ -129,8 +129,6 @@ jobs:
           st=$(python -c "import json;print(json.load(open('$dossier/video.json')).get('statut'))")
           [ "$st" != "a_fabriquer" ] && { echo "Déjà faite ($st)"; exit 0; }
           python -m squabot fabriquer "$dossier"
-          ffmpeg -nostdin -loglevel error -y -i "$dossier/video.mp4" -vf scale=720:1280 -c:v libx264 -crf 26 -preset slow \
-            -c:a aac -b:a 128k -movflags +faststart "$dossier/apercu.mp4"
           gh release create "$ID" --title "$ID" --notes "Vidéo fabriquée par squabot" --prerelease \
             "$dossier/video.mp4" "$dossier/miniature.jpg" 2>/dev/null \
             || gh release upload "$ID" "$dossier/video.mp4" "$dossier/miniature.jpg" --clobber
