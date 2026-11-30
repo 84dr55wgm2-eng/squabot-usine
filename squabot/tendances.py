@@ -44,7 +44,28 @@ def x_tendances(pays="france"):
 
 
 def youtube_tendances(geo="FR"):
-    """Vidéos YouTube en tendance dans le pays (relevé public kworb.net)."""
+    """Vidéos YouTube en tendance dans le pays : liste officielle (API, clé YOUTUBE_API_KEY, 1 unité de quota par appel)
+    par catégorie (jeux, sport, divertissement, musique, humour), sinon relevé public kworb.net."""
+    import os, json, urllib.request
+    cle = (os.environ.get("YOUTUBE_API_KEY") or "").strip()
+    if cle:
+        out, vus = [], set()
+        for cat in ("", "20", "17", "24", "10", "23"):
+            url = (f"https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode={geo}"
+                   f"&maxResults=25&key={cle}" + (f"&videoCategoryId={cat}" if cat else ""))
+            try:
+                with urllib.request.urlopen(url, timeout=20) as r:
+                    items = json.load(r).get("items", [])
+            except Exception:
+                continue
+            for it in items:
+                if it["id"] in vus: continue
+                vus.add(it["id"]); sn, st = it["snippet"], it.get("statistics", {})
+                out.append({"source": "youtube", "sujet": sn.get("title", ""), "rang": len(out), "categorie": cat or "tout",
+                            "chaine": sn.get("channelTitle"), "vues": int(st.get("viewCount", 0) or 0),
+                            "lien": f"https://www.youtube.com/watch?v={it['id']}"})
+        if out: return out
+    """Repli : relevé public kworb.net."""
     h = _get(f"https://kworb.net/youtube/trending/{geo.lower()}.html").decode("utf-8", "ignore")
     vus, out = set(), []
     for vid, titre in re.findall(r'href="[^"]*?(?:v=|video/|youtu\.be/)([\w-]{11})[^"]*"[^>]*>(?:<[^>]+>)*([^<]{3,})<', h):
