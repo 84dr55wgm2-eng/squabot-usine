@@ -20,5 +20,7 @@ jobs:
             -F "metadata=@meta.json;type=application/json" -F "reveil.js=@cloudflare/reveil.js;type=application/javascript+module" | head -c 400; echo
           echo "== secret"; curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data "$(python3 -c 'import json,os;print(json.dumps({"name":"REVEIL_TOKEN","text":os.environ["REVEIL"],"type":"secret_text"}))')" | head -c 300; echo
+          echo "== sous-domaine"; curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" \
+            -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data '{"subdomain":"squabot-reveil-'"${COMPTE:0:6}"'"}' | head -c 300; echo
           echo "== minuteur"; curl -s -X PUT "$U/schedules" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data '[{"cron":"*/15 * * * *"}]' | head -c 300; echo
