@@ -14,4 +14,4 @@ scenedetect==0.6.7.1
 rapidocr==3.4.5
 yt-dlp==2026.11.23
 nudenet==3.4.2
-twikit==2.3.3
+Scweet==5.8.3

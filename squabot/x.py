@@ -426,30 +426,22 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True):
 
 
 def tendances_x():
-    """Tendances de la page Explorer de 𝕏 (France), avec la session du compte de veille (twikit, sans API payante).
+    """Tendances de la page Explorer de 𝕏, avec la session du compte de veille (Scweet, maintenu, sans API payante).
     → data/x/tendances.json ; fusionnées dans les tendances de l'appli et lues par le cerveau."""
-    import asyncio
-    from twikit import Client
-    jeton, ct0 = os.environ.get("X_AUTH_TOKEN", "").strip(), os.environ.get("X_CT0", "").strip()
-    if not jeton or not ct0: print("session 𝕏 absente", flush=True); return []
-    async def lire():
-        c = Client("fr-FR"); c.set_cookies({"auth_token": jeton, "ct0": ct0})
-        out = []
-        for cat in ("trending", "news", "sports", "entertainment"):
-            try:
-                for t in await c.get_trends(cat, count=20):
-                    out.append({"sujet": t.name, "categorie": cat, "posts": getattr(t, "tweets_count", None),
-                                "contexte": getattr(t, "domain_context", None)})
-            except Exception as e:
-                print(f"  tendances {cat} : {str(e)[:120]}", flush=True)
-        return out
-    tendances = asyncio.run(lire())
-    vus, uniques = set(), []
-    for t in tendances:
-        k = (t["sujet"] or "").lower()
-        if k and k not in vus: vus.add(k); uniques.append(t)
+    jeton = os.environ.get("X_AUTH_TOKEN", "").strip()
+    if not jeton: print("session 𝕏 absente", flush=True); return []
+    from Scweet import Scweet
+    import tempfile
+    s = Scweet(auth_token=jeton, db_path=str(Path(tempfile.mkdtemp()) / "scweet.db")) if "db_path" in Scweet.__init__.__code__.co_varnames else Scweet(auth_token=jeton)
+    brut = s.get_trending() or []
+    out = []
+    for t in brut:
+        if isinstance(t, str): out.append({"sujet": t}); continue
+        out.append({"sujet": t.get("name") or t.get("trend") or t.get("title"), "categorie": t.get("category") or t.get("domain_context"),
+                    "posts": t.get("tweet_count") or t.get("tweets_count") or t.get("post_count"), "contexte": t.get("domain_context") or t.get("context")})
+    out = [t for t in out if t.get("sujet")]
     f = config.RACINE / "data" / "x" / "tendances.json"
-    f.write_text(json.dumps({"maj": datetime.datetime.utcnow().isoformat(timespec="minutes"), "tendances": uniques},
+    f.write_text(json.dumps({"maj": datetime.datetime.utcnow().isoformat(timespec="minutes"), "tendances": out},
                             ensure_ascii=False, indent=1))
-    print(f"{len(uniques)} tendances 𝕏 → {f}", flush=True)
-    return uniques
+    print(f"{len(out)} tendances 𝕏 → {f}", flush=True)
+    return out
