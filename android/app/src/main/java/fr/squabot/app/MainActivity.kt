@@ -445,12 +445,13 @@ private fun Bienvenue(valider: (String) -> Unit) {
         Text("Squabot", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Color.White)
         Spacer(Modifier.height(8.dp))
         Text("Colle le code de l'appli Squabot (Claude te le donne dans la conversation). Il reste sur cet appareil.", color = Doux)
+        Text("Version " + runCatching { LocalContext.current.packageManager.getPackageInfo(LocalContext.current.packageName, 0).versionName }.getOrDefault("?") + " · connexion par code", color = Doux, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
         OutlinedTextField(t, { t = it }, label = { Text("Code de l'appli") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
-        Button(onClick = { valider(t.trim()) }, enabled = t.trim().length >= 16, modifier = Modifier.fillMaxWidth()) { Text("Continuer") }
+        Button(onClick = { valider(t.trim()) }, enabled = t.trim().length >= 10, modifier = Modifier.fillMaxWidth()) { Text("Continuer") }
     }
     }
 }

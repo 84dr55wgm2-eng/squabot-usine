@@ -15,7 +15,7 @@ object Depot {
 
     fun cle(ctx: Context): String? = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cle", null)?.takeIf { it.isNotBlank() }
     fun definirCle(ctx: Context, cle: String) =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("cle", cle.trim().uppercase()).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("cle", cle.trim().uppercase().replace(" ", "").replace("\n", "")).apply()
 
     private fun cache(ctx: Context) = File(ctx.filesDir, "etat.json")
 
