@@ -131,6 +131,11 @@ def ecrire():
         for t in ((json.loads(tf[-1].read_text()).get("langues") or {}).get("fr") or {}).get("sujets", [])[:15]:
             tendances.append({"sujet": t.get("sujet"), "score": t.get("score"), "plateformes": t.get("plateformes", []),
                               "exemples": [e.get("sujet") or e.get("titre") for e in (t.get("exemples") or [])[:6] if (e.get("sujet") or e.get("titre"))]})
+    fx = config.RACINE / "data" / "x" / "tendances.json"          # tendances de la page Explorer de 𝕏
+    if fx.exists():
+        for t in json.loads(fx.read_text()).get("tendances", [])[:15]:
+            tendances.append({"sujet": t.get("sujet"), "score": 0, "plateformes": ["x-explorer"],
+                              "exemples": [x for x in [t.get("contexte"), t.get("posts") and f"{t['posts']} posts"] if x]})
     a_poster = sorted((x for x in vids if x["etape"] in ("prete", "programmee")), key=lambda x: x["quand"])
     a_traiter = [x for x in vids if x["etape"] in ("fabrication", "a_verifier")]
     etat = {

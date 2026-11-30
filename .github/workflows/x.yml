@@ -30,7 +30,7 @@ jobs:
         with: {python-version: "3.13", cache: pip}
       - run: pip install -q PyYAML gallery-dl==1.32.21 fastembed==0.9.1
       - name: Lire les comptes
-        run: python -m squabot x suivre && python -m squabot etat
+        run: python -m squabot x suivre && (python -m squabot x tendances || true) && python -m squabot etat
       - name: Enregistrer dans les données privées
         run: |
           cd donnees

@@ -423,3 +423,33 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True):
                 try: regarder(p["url"])
                 except Exception as e: print(f"  {p['url']} : impossible à regarder ({e})", flush=True)
     return choix
+
+
+def tendances_x():
+    """Tendances de la page Explorer de 𝕏 (France), avec la session du compte de veille (twikit, sans API payante).
+    → data/x/tendances.json ; fusionnées dans les tendances de l'appli et lues par le cerveau."""
+    import asyncio
+    from twikit import Client
+    jeton, ct0 = os.environ.get("X_AUTH_TOKEN", "").strip(), os.environ.get("X_CT0", "").strip()
+    if not jeton or not ct0: print("session 𝕏 absente", flush=True); return []
+    async def lire():
+        c = Client("fr-FR"); c.set_cookies({"auth_token": jeton, "ct0": ct0})
+        out = []
+        for cat in ("trending", "news", "sports", "entertainment"):
+            try:
+                for t in await c.get_trends(cat, count=20):
+                    out.append({"sujet": t.name, "categorie": cat, "posts": getattr(t, "tweets_count", None),
+                                "contexte": getattr(t, "domain_context", None)})
+            except Exception as e:
+                print(f"  tendances {cat} : {str(e)[:120]}", flush=True)
+        return out
+    tendances = asyncio.run(lire())
+    vus, uniques = set(), []
+    for t in tendances:
+        k = (t["sujet"] or "").lower()
+        if k and k not in vus: vus.add(k); uniques.append(t)
+    f = config.RACINE / "data" / "x" / "tendances.json"
+    f.write_text(json.dumps({"maj": datetime.datetime.utcnow().isoformat(timespec="minutes"), "tendances": uniques},
+                            ensure_ascii=False, indent=1))
+    print(f"{len(uniques)} tendances 𝕏 → {f}", flush=True)
+    return uniques
