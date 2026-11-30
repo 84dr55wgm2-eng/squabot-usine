@@ -24,7 +24,7 @@ def fournisseurs(vision=False):
     l = []
     g = _env("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if g:
-        for m in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"):
+        for m in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemma-4-31b-it"):   # Flash : ~20 requêtes/jour gratuites, Lite et Gemma : bien plus
             l.append(("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", g, m))
     # Sans clé ni compte : OVHcloud (France/UE, 2 requêtes/min par modèle) et la passerelle gratuite de Kilo.
     ovh = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
