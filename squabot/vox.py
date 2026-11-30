@@ -75,7 +75,7 @@ def blocs(texte, max_car=230):
 def generer(texte, sortie, profil, registre="jeune"):
     import torch
     from voxcpm import VoxCPM
-    m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False, device="cpu")
+    m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False, device=os.environ.get("SQUABOT_VOX_DEVICE", "cpu"))
     sr = m.tts_model.sample_rate
     ref = REFS / f"{profil}.wav"
     ref = str(ref) if ref.exists() else None

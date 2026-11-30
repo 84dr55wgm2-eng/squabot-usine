@@ -1,0 +1,29 @@
+# Mesure de vitesse : les voix VoxCPM2 sur la carte graphique gratuite de Kaggle (au lieu du processeur de GitHub).
+name: Kaggle — essai des voix
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "kaggle>=1.8" && sudo apt-get install -y -q ffmpeg >/dev/null
+      - name: Envoyer et lancer le calcul sur Kaggle
+        run: kaggle kernels push -p kaggle/voix-test
+      - name: Attendre la fin
+        run: |
+          for i in $(seq 1 100); do
+            s=$(kaggle kernels status squajv/squabot-voix-test 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
+            echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60
+          done
+      - name: Récupérer les voix
+        run: |
+          mkdir -p sortie && kaggle kernels output squajv/squabot-voix-test -p sortie || true
+          ls -la sortie; cat sortie/temps.json 2>/dev/null; grep -hE "TEMPS|INSTALLATION|GPU|Error|Traceback" sortie/*.log 2>/dev/null | tail -20
+          for p in homme-naturel femme-naturelle; do [ -f sortie/kaggle-$p.wav ] && ffmpeg -loglevel error -y -i sortie/kaggle-$p.wav -b:a 128k voix/essais/kaggle-$p.mp3; done
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add voix/essais/kaggle-*.mp3 2>/dev/null && git commit -qm "Essai voix Kaggle [skip ci]" && git pull -q --rebase && git push -q || true
