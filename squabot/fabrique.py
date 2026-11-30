@@ -247,7 +247,9 @@ def preparer_images(v, theme, dossier):
                     continue
                 if r and r.get("photo"):
                     fichier, credit = r["photo"], f"𝕏 @{auteur} : {vis['x']}"
-            if fichier is None and verifiee and vis.get("recherche"):   # la vraie photo d'abord (Wikimedia, par son nom)
+            if fichier is None and verifiee and vis.get("recherche"):   # la vraie photo officielle (Google Knowledge Graph)
+                fichier, credit = images.photo_kg(vis["recherche"], cache)
+            if fichier is None and verifiee and vis.get("recherche"):   # sinon la vraie photo Wikimedia, par son nom
                 fichier, nom = choisir_photo(vis, cache, deja)
                 if fichier: credit = f"Wikimedia Commons : {nom}"; deja.add(nom)
             requete = vis.get("stock") or (vis.get("prompt") if sans_ia and not vis.get("photo") and not vis.get("recherche") else None)

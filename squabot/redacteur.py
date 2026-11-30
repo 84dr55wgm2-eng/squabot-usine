@@ -163,6 +163,25 @@ def articles(sujet, n=3):
     return out
 
 
+def dementi(sujet):
+    """Google Fact Check : une vérification publiée qui juge ce sujet faux ou trompeur ? Renvoie la note, ou None."""
+    import os
+    cle = (os.environ.get("YOUTUBE_API_KEY") or "").strip()
+    if not cle: return None
+    url = "https://factchecktools.googleapis.com/v1alpha1/claims:search?" + urllib.parse.urlencode(
+        {"query": sujet[:120], "languageCode": "fr", "pageSize": 5, "key": cle})
+    try:
+        with urllib.request.urlopen(url, timeout=20) as r:
+            claims = json.load(r).get("claims", [])
+    except Exception:
+        return None
+    faux = re.compile(r"faux|false|trompeur|misleading|infond|fake|inexact|incorrect", re.I)
+    for c in claims:
+        for rv in c.get("claimReview", []):
+            if faux.search(rv.get("textualRating", "")): return f"{rv.get('textualRating')} ({rv.get('publisher', {}).get('name')})"
+    return None
+
+
 def sujets_actu(cid, theme, utilises, vids):
     """Sujets chauds de la veille du thème (Reddit, Google Actus, tendances), sans politique, pas déjà traités."""
     deja = set(re.findall(r"\w{4,}", _norm_slug(" ".join(v.get("titre") or "" for v in vids if v.get("compte") == cid))))
@@ -342,6 +361,8 @@ def rediger(jours=3, max_par_chaine=3):
             if mode == "actu":
                 while sujets and not matiere:
                     s = sujets.pop(0)
+                    d = dementi(s)
+                    if d: print(f"  « {s[:60]} » écarté : démenti par les fact-checkeurs — {d}", flush=True); continue
                     arts = articles(s)
                     if len(arts) >= 2: matiere = {"sujet": s, "articles": arts}
                     else: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True)

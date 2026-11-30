@@ -54,6 +54,30 @@ def photo_commons(nom_fichier, cache):
     return None
 
 
+def photo_kg(nom, cache):
+    """Photo officielle d'une personne, d'un club, d'un lieu connu via le Knowledge Graph de Google (gratuit, clé
+    YOUTUBE_API_KEY). Ne renvoie une photo que si l'entité trouvée porte bien ce nom : jamais un inconnu."""
+    import os, json, re
+    cle = (os.environ.get("YOUTUBE_API_KEY") or "").strip()
+    if not cle or not nom: return None, None
+    url = "https://kgsearch.googleapis.com/v1/entities:search?" + urllib.parse.urlencode(
+        {"query": nom, "key": cle, "limit": 3, "languages": "fr,en"})
+    try:
+        with urllib.request.urlopen(url, timeout=20) as r:
+            items = json.load(r).get("itemListElement", [])
+    except Exception as e:
+        print("  knowledge graph :", e, flush=True); return None, None
+    mots = [m for m in re.findall(r"\w{3,}", nom.lower()) if not m.isdigit()]
+    for it in items:
+        res = it.get("result", {}); img = (res.get("image") or {}).get("contentUrl")
+        nom_kg = (res.get("name") or "").lower()
+        if not img or not mots or not all(m in nom_kg for m in mots[:2]): continue
+        f = Path(cache) / f"kg-{hashlib.md5(img.encode()).hexdigest()[:12]}.jpg"
+        if f.exists() or _get(img, f, 2):
+            return str(f), f"{res.get('name')} (Knowledge Graph : {img})"
+    return None, None
+
+
 def chercher_photos(requete, n=6):
     """Noms de fichiers Wikimedia Commons pour une recherche (photos et peintures, assez grandes)."""
     p = dict(action="query", format="json", generator="search", gsrnamespace=6, gsrsearch=f"{requete} filetype:bitmap",
