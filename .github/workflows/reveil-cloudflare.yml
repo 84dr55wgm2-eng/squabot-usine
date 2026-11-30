@@ -1,0 +1,24 @@
+# Déploie le réveil Squabot sur Cloudflare Workers (gratuit, sans carte) : un minuteur fiable qui relance le cœur.
+name: Déployer le réveil (Cloudflare)
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  deployer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REVEIL: ${{ secrets.REVEIL_TOKEN }}
+        run: |
+          T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
+          [ -z "$REVEIL" ] && { echo "Secret REVEIL_TOKEN absent"; exit 1; }
+          U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/squabot-reveil"
+          echo '{"main_module":"reveil.js","compatibility_date":"2026-11-01"}' > meta.json
+          echo "== script"; curl -s -X PUT "$U" -H "Authorization: Bearer $T" \
+            -F "metadata=@meta.json;type=application/json" -F "reveil.js=@cloudflare/reveil.js;type=application/javascript+module" | head -c 400; echo
+          echo "== secret"; curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+            --data "$(python3 -c 'import json,os;print(json.dumps({"name":"REVEIL_TOKEN","text":os.environ["REVEIL"],"type":"secret_text"}))')" | head -c 300; echo
+          echo "== minuteur"; curl -s -X PUT "$U/schedules" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+            --data '[{"cron":"*/15 * * * *"}]' | head -c 300; echo
