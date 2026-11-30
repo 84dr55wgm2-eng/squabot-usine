@@ -140,7 +140,7 @@ def publier():
     for f in sorted(VIDEOS.glob("*/video.json")):
         v = json.loads(f.read_text())
         if v.get("statut") not in ("prete", "a_valider"): continue
-        if v.get("alerte"): continue
+        if v.get("alerte") or v.get("rejet"): continue
         th = config.themes().get((config.compte(v.get("compte")) or {}).get("theme"), {})
         if th.get("relecture_obligatoire") and not v.get("relue"):     # actu : la planche doit avoir été relue
             print(f"{v['id']} : en attente de relecture de la planche", flush=True); continue

@@ -144,6 +144,8 @@ jobs:
           git add -A data/avatars 2>/dev/null || true
           git add -A "data/videos/$ID" data/etat.json
           git diff --cached --quiet && exit 0
+          # rejetée pendant la fabrication ? on ne l'écrase pas
+          git fetch -q origin main && git show "origin/main:data/videos/$ID/video.json" 2>/dev/null | grep -q '"statut": "rejete"' && { echo "Rejetée entre-temps : non enregistrée"; exit 0; }
           git commit -m "Vidéo fabriquée : $ID [skip ci]"
           for i in 1 2 3 4 5 6; do git pull --rebase -X theirs origin main && git push && exit 0; sleep $((i * 7)); done
           exit 1
