@@ -71,8 +71,10 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    Notre voix réagit à chaque clip (c'est la valeur ajoutée qui évite la démonétisation) : une phrase de mise en
    place, une réaction, une vanne légère. `"son": 0.5` sur un clip dont le son d'origine fait la blague.
    Petits bruitages permis (`tampon`). Filigranes des créateurs gardés.
-4 quinquies. **Objectif absolu : 3 vidéos par jour et par chaîne, à l'heure.** Le calendrier des 3 prochains jours
-   doit être plein (chaque créneau de `rythme.creneaux` a sa vidéo). Écrire passe avant tout le reste. Sources
+4 quinquies. **Objectif (révisé le 30/11 après le flop) : 1 vidéo par jour et par chaîne, soignée, à l'heure** (Glitch2fou :
+   1 tous les 2 jours, `rythme.tous_les_n_jours`). La qualité passe avant la quantité : chaque vidéo raconte une vraie
+   histoire avec notre voix, les clips ne sont que des preuves ; jamais de suppression ni de remise en ligne.
+   Le calendrier des 3 prochains jours doit être plein (chaque créneau de `rythme.creneaux` a sa vidéo). Écrire passe avant tout le reste. Sources
    permises, dans l'ordre : clips 𝕏 candidats, puis **Reddit** (`data/veille/<date>/<compte>.json`, champs reddit ;
    pour une vidéo Reddit, `python -m squabot x regarder <lien reddit>` la télécharge et la planche comme un clip 𝕏 ;
    dans `visuels`, mettre le lien Reddit dans `"x"`), puis le buzz/les tendances avec photos libres.
