@@ -54,7 +54,11 @@ def analyser():
                 # commentaires
                 if ncom:
                     try:
-                        r = _api(f"https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&maxResults=50&videoId={vid}", j)
+                        import os
+                        cle_api = (os.environ.get("YOUTUBE_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
+                        url = f"https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&maxResults=50&videoId={vid}"
+                        # commentaires publics : une simple clé API Google suffit (l'autorisation des chaînes n'inclut pas la lecture)
+                        r = json.load(urllib.request.urlopen(url + f"&key={cle_api}", timeout=30)) if cle_api else _api(url, j)
                     except Exception as e:
                         corps = e.read().decode(errors="replace")[:300] if hasattr(e, "read") else ""
                         print(f"  commentaires {vid} : {e} {corps}", flush=True); continue
