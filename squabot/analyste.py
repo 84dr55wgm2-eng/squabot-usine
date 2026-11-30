@@ -56,7 +56,8 @@ def analyser():
                     try:
                         r = _api(f"https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&maxResults=50&videoId={vid}", j)
                     except Exception as e:
-                        print(f"  commentaires {vid} : {e}", flush=True); continue
+                        corps = e.read().decode(errors="replace")[:300] if hasattr(e, "read") else ""
+                        print(f"  commentaires {vid} : {e} {corps}", flush=True); continue
                     for th in r.get("items", []):
                         c = th["snippet"]["topLevelComment"]["snippet"]
                         cle = th["id"]
