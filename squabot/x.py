@@ -432,13 +432,17 @@ def tendances_x():
     if not jeton: print("session 𝕏 absente", flush=True); return []
     from Scweet import Scweet
     import tempfile
-    s = Scweet(auth_token=jeton, db_path=str(Path(tempfile.mkdtemp()) / "scweet.db")) if "db_path" in Scweet.__init__.__code__.co_varnames else Scweet(auth_token=jeton)
-    brut = s.get_trending() or []
+    ct0 = os.environ.get("X_CT0", "").strip()
+    try:
+        s = Scweet(cookies={"auth_token": jeton, "ct0": ct0} if ct0 else None, auth_token=None if ct0 else jeton,
+                   db_path=str(Path(tempfile.mkdtemp()) / "scweet.db"))
+        brut = s.get_trending() or []
+    except Exception as e:
+        import traceback; traceback.print_exc(); print("tendances 𝕏 indisponibles :", str(e)[:200], flush=True); return []
     out = []
     for t in brut:
         if isinstance(t, str): out.append({"sujet": t}); continue
-        out.append({"sujet": t.get("name") or t.get("trend") or t.get("title"), "categorie": t.get("category") or t.get("domain_context"),
-                    "posts": t.get("tweet_count") or t.get("tweets_count") or t.get("post_count"), "contexte": t.get("domain_context") or t.get("context")})
+        out.append({"sujet": t.get("name"), "contexte": t.get("context"), "id": t.get("trend_id")})
     out = [t for t in out if t.get("sujet")]
     f = config.RACINE / "data" / "x" / "tendances.json"
     f.write_text(json.dumps({"maj": datetime.datetime.utcnow().isoformat(timespec="minutes"), "tendances": out},
