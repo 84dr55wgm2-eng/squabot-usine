@@ -30,3 +30,27 @@ def ecrire(sortie="etat.chiffre"):
     open(sortie, "w").write(chiffrer(etat, mot))
     print(f"état chiffré écrit ({len(etat)} octets) → {sortie}", flush=True)
     return True
+
+
+def medias(dossier):
+    """Miniatures (m/), vignettes des sujets (s/) et photos de profil (a/) en petit format, à côté de l'état chiffré :
+    images non sensibles (elles finissent publiques sur YouTube ou viennent de posts publics)."""
+    import json
+    from pathlib import Path
+    from PIL import Image
+    dossier = Path(dossier)
+    etat = json.loads((config.RACINE / "data" / "etat.json").read_text())
+    def petit(src, dst, largeur=480):
+        if not src.exists(): return
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            im = Image.open(src).convert("RGB"); im.thumbnail((largeur, largeur)); im.save(dst, "JPEG", quality=78)
+        except Exception as e: print("  image", src, e)
+    vids = config.RACINE / "data" / "videos"
+    for liste in ("a_venir", "dernieres", "a_poster", "a_traiter"):
+        for x in etat.get(liste) or []:
+            petit(vids / x["id"] / "miniature.jpg", dossier / "m" / f"{x['id']}.jpg")
+    for su in etat.get("sujets") or []:
+        if su.get("id"): petit(config.RACINE / "data" / "x" / "vus" / su["id"] / "vignette.jpg", dossier / "s" / f"{su['id']}.jpg")
+    for c in etat.get("chaines") or []:
+        petit(config.RACINE / "data" / "avatars" / f"{c['id']}.jpg", dossier / "a" / f"{c['id']}.jpg", 240)

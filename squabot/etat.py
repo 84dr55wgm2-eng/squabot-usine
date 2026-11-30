@@ -121,14 +121,16 @@ def ecrire():
         for cid, posts in json.loads(cand[-1].read_text()).items():
             for p in posts[:8]:
                 vg = config.RACINE / "data" / "x" / "vus" / str(p["id"]) / "vignette.jpg"
-                sujets.append({"chaine": cid, "texte": (p.get("texte") or "")[:160], "auteur": p.get("compte"),
+                sujets.append({"id": str(p["id"]), "chaine": cid, "texte": (p.get("texte") or "")[:700], "auteur": p.get("compte"),
+                               "image": f"s/{p['id']}.jpg" if vg.exists() else None, "date": p.get("date"),
                                "url": p.get("url"), "likes": int(float(p.get("likes") or 0)), "vues": int(float(p.get("vues") or 0)),
                                "vignette": f"data/x/vus/{p['id']}/vignette.jpg" if vg.exists() else None})
     tendances = []
     tf = sorted((config.RACINE / "data" / "tendances").glob("*.json"))
     if tf:
         for t in ((json.loads(tf[-1].read_text()).get("langues") or {}).get("fr") or {}).get("sujets", [])[:15]:
-            tendances.append({"sujet": t.get("sujet"), "score": t.get("score"), "plateformes": t.get("plateformes", [])})
+            tendances.append({"sujet": t.get("sujet"), "score": t.get("score"), "plateformes": t.get("plateformes", []),
+                              "exemples": [e.get("sujet") or e.get("titre") for e in (t.get("exemples") or [])[:6] if (e.get("sujet") or e.get("titre"))]})
     a_poster = sorted((x for x in vids if x["etape"] in ("prete", "programmee")), key=lambda x: x["quand"])
     a_traiter = [x for x in vids if x["etape"] in ("fabrication", "a_verifier")]
     etat = {
@@ -143,6 +145,16 @@ def ecrire():
         "chaines": chaines, "a_venir": a_venir[:20], "dernieres": publiees[:30], "a_poster": a_poster[:30],
         "a_traiter": a_traiter[:30], "alertes": alertes[:10], "sujets": sujets[:40], "tendances": tendances,
     }
+    # miniatures publiées avec l'état (branche « etat » : m/<id>.jpg) ; revenus affichés en dollars canadiens
+    for liste in ("a_venir", "dernieres", "a_poster", "a_traiter"):
+        for x in etat[liste] or []:
+            if (VIDEOS / x["id"] / "miniature.jpg").exists(): x["image"] = f"m/{x['id']}.jpg"
+    if etat["prochaine"] and (VIDEOS / etat["prochaine"]["id"] / "miniature.jpg").exists():
+        etat["prochaine"]["image"] = f"m/{etat['prochaine']['id']}.jpg"
+    EUR_CAD = 1.5
+    etat["devise"] = "$ CA"
+    etat["revenus"] = [round(x * EUR_CAD, 2) for x in etat["revenus"]]
+    for c in etat["chaines"]: c["revenus"] = [round(x * EUR_CAD, 2) for x in c["revenus"]]
     (config.RACINE / "data" / "etat.json").write_text(json.dumps(etat, ensure_ascii=False, indent=1) + "\n")
     print(f"data/etat.json : {len(a_venir)} à venir, {len(publiees)} publiée(s), {len(alertes)} alerte(s)", flush=True)
     return etat

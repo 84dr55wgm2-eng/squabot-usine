@@ -12,6 +12,7 @@
   python -m squabot index                     met à jour data/index.json pour le tableau de bord
 """
 import json, sys
+from pathlib import Path
 from . import config
 
 VIDEOS = config.RACINE / "data" / "videos"
@@ -115,8 +116,11 @@ def main(a):
         from .analyste import analyser, posts
         analyser(); posts()
     elif cmd == "etat-public":
-        from .public import ecrire
-        sys.exit(0 if ecrire(a[1] if len(a) > 1 else "etat.chiffre") else 1)
+        from .public import ecrire, medias
+        sortie = a[1] if len(a) > 1 else "etat.chiffre"
+        ok = ecrire(sortie)
+        if ok: medias(Path(sortie).parent / "medias")
+        sys.exit(0 if ok else 1)
     elif cmd == "sans-tags":
         from .publier import sans_tags
         sans_tags()

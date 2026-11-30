@@ -43,4 +43,5 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk Squabot.apk
           gh release view android >/dev/null 2>&1 || gh release create android --title "Appli Android" --notes "Dernière version de l'appli Squabot pour Android : installer Squabot.apk."
-          gh release upload android Squabot.apk --clobber
+          echo "${{ github.run_number }}" > version.txt
+          gh release upload android Squabot.apk version.txt --clobber

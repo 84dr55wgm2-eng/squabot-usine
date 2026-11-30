@@ -36,10 +36,11 @@ jobs:
       - name: État chiffré pour l'appli (branche etat, lisible sans compte)
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          python -m squabot etat-public /tmp/etat.chiffre || exit 0
-          mkdir -p /tmp/pub && cd /tmp/pub && git init -q -b etat && cp /tmp/etat.chiffre . 
+          mkdir -p /tmp/pub && python -m squabot etat-public /tmp/pub/etat.chiffre || exit 0
+          [ -d /tmp/pub/medias ] && mv /tmp/pub/medias/* /tmp/pub/ 2>/dev/null; rmdir /tmp/pub/medias 2>/dev/null
+          cd /tmp/pub && git init -q -b etat
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add etat.chiffre && git commit -qm "état" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" etat
+          git add -A && git commit -qm "état" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" etat
       - name: Enregistrer
         run: |
           cd donnees
