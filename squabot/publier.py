@@ -73,6 +73,13 @@ def envoyer_youtube(v, fichier, quand):
     return vid
 
 
+def supprimer_youtube(compte, video_id):
+    """Supprime définitivement une vidéo (ancienne version remplacée)."""
+    req = urllib.request.Request(f"https://www.googleapis.com/youtube/v3/videos?id={video_id}", method="DELETE",
+                                 headers={"Authorization": f"Bearer {_jeton(compte)}"})
+    urllib.request.urlopen(req, timeout=30).read()
+
+
 def retirer_youtube(compte, video_id):
     """Repasse une vidéo en privé (sans programmation)."""
     jeton = _jeton(compte)
@@ -159,9 +166,9 @@ def publier():
         except Exception as e:
             print(f"{v['id']} : envoi refusé : {e}", flush=True); continue
         v.update(statut="envoyee", youtube_id=vid, envoyee_le=maintenant.strftime("%Y-%m-%d %H:%M"))
-        if v.get("remplace"):                      # ancienne version publiée : repasse en privé (la nouvelle la remplace)
+        if v.get("remplace"):                      # ancienne version : supprimée (demande du créateur, pas de doublon en privé)
             try:
-                retirer_youtube(v["compte"], v["remplace"]); v["remplacee"] = v.pop("remplace")
+                supprimer_youtube(v["compte"], v["remplace"]); v["supprimee"] = v.pop("remplace")
             except Exception as e:
                 print(f"  ancienne version {v['remplace']} non retirée : {e}", flush=True)
         (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")

@@ -32,6 +32,15 @@ jobs:
           import json, os, urllib.request
           from squabot import publier
           j = publier._jeton(os.environ["COMPTE"])
+          if os.environ.get("DANS") == "supprimer":
+              for vid in os.environ["VIDEO"].split(","):
+                  try:
+                      urllib.request.urlopen(urllib.request.Request(f"https://www.googleapis.com/youtube/v3/videos?id={vid}", method="DELETE",
+                          headers={"Authorization": f"Bearer {j}"}), timeout=30)
+                      print("SUPPRIMEE", vid, flush=True)
+                  except Exception as e:
+                      print("NON SUPPRIMEE", vid, e, flush=True)
+              raise SystemExit
           if os.environ.get("DANS") == "annuler":
               for vid in os.environ["VIDEO"].split(","):
                   corps = json.dumps({"id": vid, "status": {"privacyStatus": "private", "publishAt": None, "selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}}).encode()
