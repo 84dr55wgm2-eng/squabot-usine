@@ -140,6 +140,16 @@ private fun Appli() {
     val versionInstallee = remember {
         runCatching { PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0)) }.getOrDefault(0L)
     }
+    var majEnCours by remember { mutableStateOf<Float?>(null) }
+    fun mettreAJour() {
+        if (majEnCours != null) return
+        majEnCours = 0f
+        portee.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { MiseAJour.telecharger(ctx) { p -> majEnCours = p } } }
+            majEnCours = null
+            r.onSuccess { MiseAJour.installer(ctx, it) }.onFailure { erreur = "Mise à jour : ${it.message}" }
+        }
+    }
     suspend fun recharger() {
         charge = true
         val r = withContext(Dispatchers.IO) { Depot.rafraichir(ctx) }
@@ -164,14 +174,16 @@ private fun Appli() {
     val refuse = erreur?.contains("refusé") == true
     val contenu: @Composable (PaddingValues) -> Unit = { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            if (nouvelleVersion) Bandeau("Nouvelle version de l'appli disponible", "Installer", Bleu) { ouvrir(ctx, Depot.URL_APK) }
+            if (nouvelleVersion || majEnCours != null) Bandeau(
+                majEnCours?.let { "Téléchargement de la mise à jour… ${(it * 100).toInt()} %" } ?: "Nouvelle version de l'appli disponible",
+                if (majEnCours != null) "" else "Mettre à jour", Bleu) { mettreAJour() }
             if (erreur != null && e != null && !refuse) Bandeau("Hors ligne · dernières données de ${Temps.heure(e.maj)}", "Réessayer", Surface2) {
                 portee.launch { recharger() }
             }
             PullToRefreshBox(isRefreshing = charge, onRefresh = { portee.launch { recharger() } }, modifier = Modifier.fillMaxSize()) {
                 AnimatedContent(section, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "s") { s ->
                     when {
-                        s == Section.Reglages -> Reglages(e, versionInstallee) { Depot.definirCle(ctx, ""); cle = null }
+                        s == Section.Reglages -> Reglages(e, versionInstallee, { mettreAJour() }) { Depot.definirCle(ctx, ""); cle = null }
                         refuse || e == null -> Centre {
                             Text(if (refuse) "Code refusé : recopie le code de l'appli donné par Claude." else erreur ?: "Chargement…",
                                 color = if (refuse) Texte else Doux, fontSize = 16.sp)
@@ -617,8 +629,7 @@ private fun Chaines(e: Etat, ouvrir: (Fiche) -> Unit) {
 }
 
 @Composable
-private fun Reglages(e: Etat?, version: Long, oublierCle: () -> Unit) {
-    val ctx = LocalContext.current
+private fun Reglages(e: Etat?, version: Long, majApp: () -> Unit, oublierCle: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { EnTete("Réglages") }
         item { Carte(Modifier.fillMaxWidth()) {
@@ -630,9 +641,9 @@ private fun Reglages(e: Etat?, version: Long, oublierCle: () -> Unit) {
             Text("Toutes les 30 s quand l'appli est ouverte, toutes les 30 min pour les widgets. Tirer vers le bas pour actualiser.", color = Texte, fontSize = 15.sp)
             Text("Dernier état : ${e?.maj ?: "aucun"}", color = Doux, fontSize = 12.sp)
         } }
-        item { Carte(Modifier.fillMaxWidth(), onClick = { ouvrir(ctx, Depot.URL_APK) }) {
+        item { Carte(Modifier.fillMaxWidth(), onClick = majApp) {
             Text("Appli", color = Doux, fontSize = 12.sp)
-            Text("Version $version · toucher pour installer la dernière", color = Texte, fontSize = 15.sp)
+            Text("Version $version · toucher pour mettre à jour", color = Texte, fontSize = 15.sp)
         } }
         item { Carte(Modifier.fillMaxWidth(), onClick = oublierCle) { Text("Changer le code de l'appli", color = Rose, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) } }
     }
