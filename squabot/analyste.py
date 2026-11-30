@@ -4,7 +4,7 @@ Tourne à chaque publication (toutes les 30 min). Le cerveau (Opus) lit data/ana
 - vidéo publique depuis ≥ 3 h avec < 25 vues → alerte « ne décolle pas » (une fois) ;
 - nouveau commentaire → notification + rangé dans data/analyse/commentaires.json ;
 - commentaire qui parle du son (« on entend pas », « musique trop forte »…) → marqué « son » pour le cerveau."""
-import datetime, json, re, urllib.request
+import datetime, json, re, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 from . import config
 
@@ -43,6 +43,19 @@ def analyser():
                          visibilite=it.get("status", {}).get("privacyStatus"), publiee_le=sn.get("publishedAt"))
                 s.setdefault("historique", []).append([maintenant.strftime("%Y-%m-%dT%H:%M"), vues])
                 s["historique"] = s["historique"][-96:]
+                # rétention (YouTube Analytics) : % moyen regardé et durée moyenne — dit POURQUOI une vidéo décroche
+                if s["visibilite"] == "public" and not s.get("retention_refusee"):
+                    try:
+                        debut = (sn.get("publishedAt") or "2026-01-01")[:10]
+                        r = _api("https://youtubeanalytics.googleapis.com/v2/reports?" + urllib.parse.urlencode(
+                            {"ids": "channel==MINE", "startDate": debut, "endDate": maintenant.strftime("%Y-%m-%d"),
+                             "metrics": "views,averageViewDuration,averageViewPercentage,likes,subscribersGained",
+                             "filters": f"video=={vid}"}), j)
+                        if r.get("rows"):
+                            _, duree, pct, _, abos = r["rows"][0]
+                            s.update(duree_moyenne_s=duree, pourcentage_regarde=pct, abonnes_gagnes=abos)
+                    except Exception as e:
+                        if "403" in str(e): s["retention_refusee"] = True
                 # ne décolle pas : publique depuis 3 h et moins de 25 vues
                 if s["visibilite"] == "public" and sn.get("publishedAt") and not s.get("alerte_vues"):
                     age = (maintenant - datetime.datetime.fromisoformat(sn["publishedAt"].replace("Z", "+00:00"))).total_seconds() / 3600
