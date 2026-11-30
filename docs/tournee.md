@@ -54,7 +54,8 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    montre pas ce que le post raconte, n'en fais pas de vidéo** (note-le au journal). Un clip trop court pour tenir
    ~45 s se combine avec d'autres clips du même sujet, ou s'écarte.
    Puis :
-   les idées `nouvelle` de `data/idees/idees.yaml` pour ce compte, puis le **buzz du moment** : les candidats de la veille
+   les idées `nouvelle` de `data/idees/idees.yaml` pour ce compte, les **tendances de la page Explorer de 𝕏**
+   (`data/x/tendances.json`, ce dont la France parle en ce moment), puis le **buzz du moment** : les candidats de la veille
    la plus récente `data/veille/<date>/<compte>.json` sont déjà classés par `score` (le champ `pourquoi` dit s'ils
    recoupent une tendance de `data/tendances/<date>.json`, présente sur plusieurs plateformes à la fois). Prends le
    meilleur score qui colle vraiment au thème ; un sujet chaud passe avant un sujet intemporel, et la vidéo sort au
