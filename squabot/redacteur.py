@@ -246,6 +246,8 @@ REGLES_ACTU = """- Chaque plan a un visuel réel : "recherche" (personne, lieu, 
 - Types possibles : "titre" (avec "grand" et "petit", pour une date ou un chiffre), "photo", "illustration",
   "compteur" (avec "de", "a_valeur", "unite", "legende").
 - UNIQUEMENT les faits présents dans les articles fournis. Pas de rumeur présentée comme un fait.
+- Le TITRE doit être exact mot pour mot : nom exact de la compétition (une finale de tournoi n'est pas un titre de
+  champion du monde), pas d'exagération qui change le fait.
 - Si le sujet n'est pas une vraie actu grand public (simple avis d'internaute, tuto, vidéo sans fait), réponds {{"refus": "pas une actu"}}."""
 
 
