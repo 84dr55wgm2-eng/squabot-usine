@@ -171,13 +171,13 @@ class Rendu:
         d = ImageDraw.Draw(im); typ = p["type"]; t0 = p["_debut"]
         if self.nu:                          # titres, fiches, compteurs et textes : dessinés par l'habillage
             self.fond_image(im, p, t); return
-        if typ in ("illustration", "photo"):
+        if typ in ("illustration", "photo") or typ == "titre" and not p.get("grand"):    # titre sans texte : simple image
             self.fond_image(im, p, t)
         elif typ == "titre":
             self.fond_flou(im, p, t, 115)
             k = ease((t - t0 - 0.05) / 0.35); d = ImageDraw.Draw(im)
             if p.get("petit"): texte(d, (W / 2, 640), p["petit"], police("mono", 64), self.PAPIER)
-            texte(d, (W / 2, 900), (p.get("grand") or p.get("a") or ""), ajuste((p.get("grand") or p.get("a") or ""), "serif", 380 - 60 * k, 980), self.PAPIER, 4)
+            texte(d, (W / 2, 900), p["grand"], ajuste(p["grand"], "serif", 380 - 60 * k, 980), self.PAPIER, 4)
             d.line((W / 2 - 300 * k, 1110, W / 2 + 300 * k, 1110), fill=self.ACCENT, width=8)
         elif typ == "fiche":
             self.fond_flou(im, p, t, 105)
