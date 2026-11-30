@@ -15,6 +15,13 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    réponses, la cause avant l'effet, pas de retour en arrière, appel à l'action), puis remise en `a_fabriquer` avec un
    créneau libre. Une vidéo `remplace` publiée : la nouvelle version la remplacera automatiquement (l'ancienne repasse
    en privé à la publication de la nouvelle).
+0 bis. **Écouter le public** : lis `data/analyse/commentaires.json` (commentaires `traite: false`) et `data/analyse/suivi.json`
+   (vues par vidéo et leur évolution). Pour chaque remarque utile, agis et note-le dans `data/analyse/apprentissages.md` :
+   - « on n'entend pas la voix », « musique trop forte » (`sujet: son`) : vérifie la date de fabrication de la vidéo (le
+     mixage a été corrigé le 29/11 au soir) ; si elle est plus ancienne, c'est déjà réglé pour les suivantes ;
+   - une vidéo qui marche (beaucoup plus de vues que les autres de sa chaîne) : note ce qui la distingue (sujet, durée,
+     accroche, format) et écris les prochaines dans cet esprit ; une vidéo à < 25 vues : note l'hypothèse ;
+   - réponds-y en passant ensuite `traite: true`. Relis `apprentissages.md` avant d'écrire : c'est la mémoire des chaînes.
 1. **Relecture obligatoire des thèmes `relecture_obligatoire: true` (Story2fou)** : aucune de leurs vidéos `prete` ne part
    sans `"relue": true`. Ouvre chaque `planche.jpg` : chaque personne nommée doit être la VRAIE personne (sinon c'est
    faux), aucune image hors sujet (animal, enfants, autre club, autre époque, image historique), rien de choquant.

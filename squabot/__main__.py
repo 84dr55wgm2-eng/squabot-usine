@@ -111,6 +111,9 @@ def main(a):
         pb = config.problemes() + tout_controler()
         print("\n".join(pb) if pb else f"OK : {len(config.comptes())} comptes, {len(config.themes())} thèmes.")
         sys.exit(1 if pb else 0)
+    elif cmd == "analyser":
+        from .analyste import analyser
+        analyser()
     elif cmd == "etat-public":
         from .public import ecrire
         sys.exit(0 if ecrire(a[1] if len(a) > 1 else "etat.chiffre") else 1)

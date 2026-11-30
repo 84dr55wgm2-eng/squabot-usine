@@ -1,0 +1,72 @@
+"""Analyste : suit chaque vidéo publiée (vues, likes), lit les commentaires, et prévient quand quelque chose cloche.
+Tourne à chaque publication (toutes les 30 min). Le cerveau (Opus) lit data/analyse/ et en tire des actions.
+
+- vidéo publique depuis ≥ 3 h avec < 25 vues → alerte « ne décolle pas » (une fois) ;
+- nouveau commentaire → notification + rangé dans data/analyse/commentaires.json ;
+- commentaire qui parle du son (« on entend pas », « musique trop forte »…) → marqué « son » pour le cerveau."""
+import datetime, json, re, urllib.request
+from zoneinfo import ZoneInfo
+from . import config
+
+OTTAWA = ZoneInfo("America/Toronto")
+SON = re.compile(r"entend|voix|son\b|musique trop|trop fort|volume|audio|can.?t hear|hear the voice", re.I)
+
+
+def _api(url, jeton):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
+        return json.load(r)
+
+
+def analyser():
+    from . import publier
+    from .notif import envoyer
+    dossier = config.RACINE / "data" / "analyse"; dossier.mkdir(parents=True, exist_ok=True)
+    f_com, f_suivi = dossier / "commentaires.json", dossier / "suivi.json"
+    coms = json.loads(f_com.read_text()) if f_com.exists() else {}
+    suivi = json.loads(f_suivi.read_text()) if f_suivi.exists() else {}
+    vids = [json.loads(f.read_text()) for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json"))]
+    maintenant = datetime.datetime.now(datetime.timezone.utc)
+    for cid in config.comptes():
+        mes = [v for v in vids if v.get("compte") == cid and v.get("youtube_id") and v.get("statut") != "rejete"]
+        if not mes: continue
+        try: j = publier._jeton(cid)
+        except Exception as e: print(f"  analyste {cid} : {e}", flush=True); continue
+        par_id = {v["youtube_id"]: v for v in mes}
+        ids = list(par_id)
+        for k in range(0, len(ids), 50):
+            for it in _api("https://www.googleapis.com/youtube/v3/videos?part=statistics,status,snippet&id=" + ",".join(ids[k:k + 50]), j).get("items", []):
+                vid, st, sn = it["id"], it.get("statistics", {}), it.get("snippet", {})
+                v = par_id[vid]
+                vues, ncom = int(st.get("viewCount", 0)), int(st.get("commentCount", 0))
+                s = suivi.setdefault(vid, {"titre": v.get("titre"), "compte": cid})
+                s.update(vues=vues, likes=int(st.get("likeCount", 0)), commentaires=ncom,
+                         visibilite=it.get("status", {}).get("privacyStatus"), publiee_le=sn.get("publishedAt"))
+                s.setdefault("historique", []).append([maintenant.strftime("%Y-%m-%dT%H:%M"), vues])
+                s["historique"] = s["historique"][-96:]
+                # ne décolle pas : publique depuis 3 h et moins de 25 vues
+                if s["visibilite"] == "public" and sn.get("publishedAt") and not s.get("alerte_vues"):
+                    age = (maintenant - datetime.datetime.fromisoformat(sn["publishedAt"].replace("Z", "+00:00"))).total_seconds() / 3600
+                    if age >= 3 and vues < 25:
+                        s["alerte_vues"] = maintenant.strftime("%Y-%m-%dT%H:%M")
+                        envoyer(f"{config.compte(cid).get('nom', cid)} : vidéo qui ne décolle pas",
+                                f"« {v.get('titre')} » : {vues} vues après {age:.0f} h.", 3, "chart_with_downwards_trend",
+                                f"https://youtu.be/{vid}")
+                # commentaires
+                if ncom:
+                    try:
+                        r = _api(f"https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&maxResults=50&videoId={vid}", j)
+                    except Exception as e:
+                        print(f"  commentaires {vid} : {e}", flush=True); continue
+                    for th in r.get("items", []):
+                        c = th["snippet"]["topLevelComment"]["snippet"]
+                        cle = th["id"]
+                        if cle in coms: continue
+                        texte = c.get("textOriginal") or c.get("textDisplay") or ""
+                        coms[cle] = {"video": vid, "compte": cid, "titre": v.get("titre"), "auteur": c.get("authorDisplayName"),
+                                     "texte": texte, "likes": c.get("likeCount", 0), "date": c.get("publishedAt"),
+                                     "sujet": "son" if SON.search(texte) else "", "traite": False}
+                        envoyer(f"Commentaire sur {config.compte(cid).get('nom', cid)}", f"« {texte[:200]} » — {v.get('titre')}",
+                                3, "speech_balloon", f"https://youtu.be/{vid}")
+    f_com.write_text(json.dumps(coms, ensure_ascii=False, indent=1))
+    f_suivi.write_text(json.dumps(suivi, ensure_ascii=False, indent=1))
+    print(f"analyste : {len(suivi)} vidéos suivies, {len(coms)} commentaires", flush=True)
