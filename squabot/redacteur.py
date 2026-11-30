@@ -34,6 +34,8 @@ def creneaux_libres(cid, compte, vids, jours=3, delai_h=1.5):
     out = []
     for j in range(jours + 1):
         jour = (maintenant + dt.timedelta(days=j)).date()
+        n = int((compte.get("rythme") or {}).get("tous_les_n_jours") or 1)
+        if jour.toordinal() % n: continue          # chaîne au ralenti : un jour sur n
         for h in (compte.get("rythme") or {}).get("creneaux") or ["08:30", "12:30", "19:00"]:
             t = dt.datetime.combine(jour, dt.time.fromisoformat(h), PARIS)
             k = t.strftime("%Y-%m-%d %H:%M")

@@ -123,8 +123,9 @@ def replanifier(pretes, maintenant):
         creneaux = ((comptes.get(v["compte"]) or {}).get("rythme") or {}).get("creneaux") or ["08:30", "12:30", "19:00"]
         jour = maintenant.date()
         while True:
+            n = int(((comptes.get(v["compte"]) or {}).get("rythme") or {}).get("tous_les_n_jours") or 1)
             libres = [f"{jour} {h}" for h in sorted(creneaux)
-                      if datetime.datetime.strptime(f"{jour} {h}", "%Y-%m-%d %H:%M").replace(tzinfo=PARIS) > maintenant
+                      if jour.toordinal() % n == 0 and datetime.datetime.strptime(f"{jour} {h}", "%Y-%m-%d %H:%M").replace(tzinfo=PARIS) > maintenant
                       and (v["compte"], f"{jour} {h}") not in pris]
             if libres: break
             jour += datetime.timedelta(days=1)

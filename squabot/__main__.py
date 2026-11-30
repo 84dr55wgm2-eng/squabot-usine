@@ -119,8 +119,8 @@ def main(a):
         from . import kaggle_voix
         getattr(kaggle_voix, a[1])(a[2])
     elif cmd == "analyser":
-        from .analyste import analyser, posts
-        analyser(); posts()
+        from .analyste import analyser
+        analyser()        # posts communauté : arrêtés (le créateur ne les publie pas, l'API YouTube ne le permet pas)
     elif cmd == "etat-public":
         from .public import ecrire, medias
         sortie = a[1] if len(a) > 1 else "etat.chiffre"
