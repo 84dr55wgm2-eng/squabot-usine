@@ -249,6 +249,13 @@ REGLES_ACTU = """- Chaque plan a un visuel réel : "recherche" (personne, lieu, 
 - Si le sujet n'est pas une vraie actu grand public (simple avis d'internaute, tuto, vidéo sans fait), réponds {{"refus": "pas une actu"}}."""
 
 
+def contexte_du_jour():
+    """Date du jour + data/contexte.md (ce qui est déjà sorti, arrivé, démenti) : l'IA ne raconte jamais du périmé."""
+    f = config.RACINE / "data" / "contexte.md"
+    txt = f.read_text()[:2500] if f.exists() else ""
+    return f"Nous sommes le {dt.datetime.now(PARIS):%d/%m/%Y}.\n{txt}"
+
+
 def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
     registre = compte.get("registre", "jeune")
     autres = [v for v in vids if v.get("compte") == cid]
@@ -269,6 +276,9 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
             b = planche_b64(o)
             if b: corps.append({"type": "image_url", "image_url": {"url": b, "detail": "high"}})
     corps[0]["text"] += (f"\n\nTitres déjà publiés par la chaîne (ne pas répéter l'angle) : {titres_recents}\n\n{schema}")
+    sysmsg += ("\n\nCE QUI EST VRAI AUJOURD'HUI (prioritaire sur ta mémoire) :\n" + contexte_du_jour() +
+               "\nNe présente jamais comme à venir, rumeur ou fuite ce qui est déjà sorti ou arrivé. Si la matière est périmée, "
+               "réponds {\"refus\": \"périmé\"}.")
     messages = [{"role": "system", "content": sysmsg}, {"role": "user", "content": corps}]
     for essai in range(essais + 1):
         try:

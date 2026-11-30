@@ -15,6 +15,9 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    réponses, la cause avant l'effet, pas de retour en arrière, appel à l'action), puis remise en `a_fabriquer` avec un
    créneau libre. Une vidéo `remplace` publiée : la nouvelle version la remplacera automatiquement (l'ancienne repasse
    en privé à la publication de la nouvelle).
+0 pré. **Ce qui est vrai aujourd'hui** : lis `data/contexte.md` AVANT d'écrire, et tiens-le à jour (une ligne par fait qui
+   change : sortie d'un jeu, transfert, mort, record). Une vidéo ne présente jamais comme à venir, comme une rumeur ou
+   comme une fuite quelque chose qui est déjà sorti ou arrivé. Vérifie la date de chaque source : actu ≤ 72 h.
 0 bis. **Écouter le public** : lis `data/analyse/commentaires.json` (commentaires `traite: false`) et `data/analyse/suivi.json`
    (vues par vidéo et leur évolution). Pour chaque remarque utile, agis et note-le dans `data/analyse/apprentissages.md` :
    - « on n'entend pas la voix », « musique trop forte » (`sujet: son`) : vérifie la date de fabrication de la vidéo (le
