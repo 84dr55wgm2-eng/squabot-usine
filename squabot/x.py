@@ -19,7 +19,8 @@ def _conf():
         raise SystemExit("Session 𝕏 absente : ajouter les secrets X_AUTH_TOKEN et X_CT0.")
     c = {"extractor": {"twitter": {"cookies": {"auth_token": jeton, "ct0": ct0},
                                    "text-tweets": True, "retweets": False, "replies": False,
-                                   "conversations": False, "videos": True}}}
+                                   "conversations": False, "videos": True,
+                                   "ratelimit": "abort"}}}     # limite de 𝕏 atteinte : on passe, sans attendre des minutes
     f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); json.dump(c, f); f.close()
     return f.name
 
@@ -190,7 +191,10 @@ def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 60))):
     a_lire = sorted(etat, key=lambda p: etat[p].get("lu_le", ""))[:par_passage]
     lus = {}
     for ps in a_lire:
-        posts = lire_compte(ps, n=20, conf=conf)
+        try:
+            posts = lire_compte(ps, n=20, conf=conf)
+        except Exception as e:                          # compte bloqué ou trop lent : on le reprendra au passage suivant
+            print(f"  @{ps} : passé ({str(e)[:80]})", flush=True); continue
         etat[ps]["lu_le"] = datetime.datetime.utcnow().isoformat(timespec="minutes")
         lus[ps] = posts
         print(f"  @{ps} : {len(posts)} posts, {sum(1 for p in posts if p['medias'])} avec médias", flush=True)
