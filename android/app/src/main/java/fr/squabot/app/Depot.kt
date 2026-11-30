@@ -11,6 +11,18 @@ import java.net.URL
 object Depot {
     private const val URL_ETAT = "https://raw.githubusercontent.com/84dr55wgm2-eng/squabot-usine/etat/etat.chiffre"
     const val URL_FICHIER = "https://api.github.com/repos/84dr55wgm2-eng/squabot/contents/"
+    /** Miniatures, vignettes et photos de profil publiées à côté de l'état (images non sensibles). */
+    const val URL_MEDIAS = "https://raw.githubusercontent.com/84dr55wgm2-eng/squabot-usine/etat/"
+    const val URL_VERSION = "https://github.com/84dr55wgm2-eng/squabot-usine/releases/download/android/version.txt"
+    const val URL_APK = "https://github.com/84dr55wgm2-eng/squabot-usine/releases/download/android/Squabot.apk"
+    fun media(chemin: String?): String? = chemin?.let { URL_MEDIAS + it }
+
+    /** Dernière version publiée de l'appli (numéro), ou null. */
+    fun derniereVersion(): Long? = runCatching {
+        val c = URL(URL_VERSION).openConnection() as HttpURLConnection
+        c.instanceFollowRedirects = true; c.connectTimeout = 10000; c.readTimeout = 10000
+        if (c.responseCode != 200) null else c.inputStream.bufferedReader().readText().trim().toLong()
+    }.getOrNull()
     private const val PREFS = "squabot"
 
     fun cle(ctx: Context): String? = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cle", null)?.takeIf { it.isNotBlank() }
@@ -60,9 +72,10 @@ class Etat(val j: JSONObject) {
     val aPoster: List<Video> get() = liste("a_poster").map { Video(it) }
     val aTraiter: List<Video> get() = liste("a_traiter").map { Video(it) }
     val sujets: List<Sujet> get() = liste("sujets").map { Sujet(it) }
-    val tendances: List<JSONObject> get() = liste("tendances")
+    val tendances: List<Tendance> get() = liste("tendances").map { Tendance(it) }
     val alertes: List<JSONObject> get() = liste("alertes")
     val revenus: Pair<Double, Double> get() = j.optJSONArray("revenus")?.let { it.optDouble(0) to it.optDouble(1) } ?: (0.0 to 0.0)
+    val devise: String get() = j.optString("devise", "$ CA")
     val vues: Long get() = j.optLong("vues")
     val abonnes: Long get() = j.optLong("abonnes")
     fun chaine(id: String) = chaines.firstOrNull { it.id == id }
@@ -79,7 +92,8 @@ class Video(val j: JSONObject) {
     val quand: String get() = j.optString("quand")
     val etape: String get() = j.optString("etape")
     val youtubeId: String? get() = j.optString("youtube_id").ifBlank { null }
-    val miniature: String? get() = j.optString("miniature").ifBlank { null }
+    val image: String? get() = Depot.media(j.optString("image").ifBlank { null })
+        ?: youtubeId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
     val vues: Int? get() = if (j.isNull("vues")) null else j.optInt("vues")
     val likes: Int? get() = if (j.isNull("likes")) null else j.optInt("likes")
 }
@@ -88,7 +102,7 @@ class Chaine(val j: JSONObject) {
     val id: String get() = j.optString("id")
     val nom: String get() = j.optString("nom")
     val handle: String get() = j.optString("handle")
-    val avatar: String? get() = j.optString("avatar").ifBlank { null }
+    val avatar: String? get() = Depot.media("a/" + j.optString("id") + ".jpg")
     val couleur: Long get() = runCatching { ("FF" + j.optString("couleur").removePrefix("#")).toLong(16) }.getOrDefault(0xFFFF375F)
     val abonnes: Int? get() = if (j.isNull("abonnes")) null else j.optInt("abonnes")
     val vues: Int? get() = if (j.isNull("vues_total")) null else j.optInt("vues_total")
@@ -104,5 +118,13 @@ class Sujet(val j: JSONObject) {
     val url: String get() = j.optString("url")
     val likes: Int get() = j.optInt("likes")
     val vues: Int get() = j.optInt("vues")
-    val vignette: String? get() = j.optString("vignette").ifBlank { null }
+    val image: String? get() = Depot.media(j.optString("image").ifBlank { null })
+    val date: String get() = j.optString("date")
+}
+
+class Tendance(val j: JSONObject) {
+    val sujet: String get() = j.optString("sujet").replaceFirstChar { it.uppercase() }
+    val score: Double get() = j.optDouble("score")
+    val plateformes: List<String> get() = j.optJSONArray("plateformes")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+    val exemples: List<String> get() = j.optJSONArray("exemples")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
 }
