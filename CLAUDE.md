@@ -6,6 +6,7 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 ## Avec le créateur
 
 - Répondre en français, court : l'essentiel d'abord.
+- Le créateur vit à Ottawa : toujours donner les heures en heure d'Ottawa (les créneaux du bot sont en heure de Paris, +6 h).
 - Tout gratuit : pas de service payant ni de clé à acheter. L'abonnement Claude est la seule dépense.
 - Ne jamais annoncer un niveau visuel sans l'avoir vérifié sur une image réellement produite.
 - Discuter de la direction avant un gros chantier.
