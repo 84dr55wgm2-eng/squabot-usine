@@ -211,7 +211,9 @@ Ton : {ton}
 Règles du thème : {regles}
 Public 18-30 ans, tutoiement, phrases très courtes, une phrase par ligne. Écris comme on parle (« du coup », « sauf que »,
 « franchement » une fois max), jamais de tics d'IA (« Et le pire ? », « Accrochez-vous », « Plot twist », « Imaginez »).
-Première ligne = accroche choc de 12 mots max, sans salutation. Puis l'histoire, concrète, la cause avant l'effet.
+Première ligne = accroche choc de 12 mots max, sans salutation : un enjeu fort (danger, perte, surprise).
+Récit en 4 actes : l'idée/la situation → l'échec ou le problème → la solution ou le retournement → la preuve, satisfaisante.
+Une expression imagée et drôle qu'on retient. Zéro phrase de remplissage. Plans courts : 1 à 2 s (4 à 6 mots par plan).
 Script de {mots_min} à {mots_max} mots. Nombres en lettres sauf les années.
 Fin OBLIGATOIRE : 1-2 phrases d'appel à l'action variées (« Abonne-toi pour … et dis-moi en commentaire … »), jamais avant.
 Si la matière montre du sang, une mort, une blessure grave, un mineur en danger, de la nudité, ou parle de politique

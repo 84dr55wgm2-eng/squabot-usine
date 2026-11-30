@@ -161,3 +161,16 @@ qu'une fois par vidéo.
   personne de l'histoire : ce sont des figurants, l'image illustre, elle ne prétend pas montrer les vrais gens.
 - Une idée par plan, des mots que les banques connaissent (pas de noms propres, pas de phrases).
 - Sans `stock`, l'ancien `prompt` sert de requête (réduit à ses mots-clés) : ça marche, mais moins bien.
+
+
+## Modèles qui marchent (vidéos décortiquées, `data/analyse/modeles/`)
+
+Lis ces analyses avant d'écrire : elles disent seconde par seconde pourquoi une vidéo virale retient. Règles tirées du
+premier modèle (vélo à suspension magnétique, 30/11) :
+1. **Accroche à la seconde 0** : un visuel étrange + un enjeu fort (danger, perte, « a failli lui coûter cher »).
+2. **Récit en 4 actes** : l'idée → l'échec (drôle ou dangereux) → la solution → la preuve en image, satisfaisante.
+3. **Un plan toutes les 1 à 2 s** (jamais 4 s) : découpe chaque phrase en 2 plans quand le clip le permet.
+4. **Une image forte et drôle par vidéo** (« le broyeur de bijoux de famille ») : une expression qu'on retient.
+5. **Guider le regard** : `"fleche": {"x": 0.5, "y": 0.4, "a": "mot"}` sur le plan qui montre LE détail important.
+6. **Zéro temps mort** : phrases qui s'enchaînent, pas de pause, pas de phrase de remplissage.
+7. **Fin = la preuve** : le dernier plan montre le résultat qui fonctionne, puis l'appel à l'action court.
