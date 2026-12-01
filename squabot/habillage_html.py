@@ -51,7 +51,7 @@ STYLES = {
 .xp em{position:absolute;right:0;top:-48px;font:30px Mono,monospace;color:#fff;font-style:normal}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}""",
         "fixe": '<div class="lignes"></div><div class="haut"></div><div class="bande"></div>'
-                '<div class="hud"><div class="rec"><i></i>{etiquette}</div><div class="marque">{marque}</div></div>'
+                '<div class="hud"><div class="marque">{marque}</div></div>'
                 '<div class="xp"><i id="xp"></i><em>XP</em></div><div class="flash" id="flash"></div>',
     },
 }
@@ -63,6 +63,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
     cles = {_n(m) for m in (v.get("mots_cles") or [])}
     corps, js = [], ["const tl=gsap.timeline({paused:true});", f'tl.to("#xp",{{scaleX:1,duration:{duree:.2f},ease:"none"}},0);']
     # badges de source
+    sources = []          # 01/12 (créateur) : pas de nom d'utilisateur à l'image (la source reste dans la description)
     for k, (a, b, nom) in enumerate(sources or []):
         corps.append(f'<div class="source" id="s{k}">{_e(nom)}{" sur X" if nom.startswith("@") else ""}</div>')
         js.append(f'tl.set("#s{k}",{{opacity:1}},{a:.2f}).set("#s{k}",{{opacity:0}},{b:.2f});')

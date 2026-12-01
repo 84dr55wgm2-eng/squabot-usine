@@ -194,24 +194,21 @@ TEINTES = {  # (ombres, lumières, force)
 def preparer(chemin, teinte="sepia", generee=True, recadrage=None):
     """Rogne (logo Pollinations en bas), remplit 1080x1920, unifie les couleurs, calcule la profondeur."""
     im = cv2.cvtColor(cv2.imread(chemin), cv2.COLOR_BGR2RGB)
-    if max(im.shape[:2]) < 1500:
-        try:
-            from . import nettete
-            im = nettete.agrandir(im, 2.0)
-        except Exception as e:
-            print("  agrandissement impossible :", e, flush=True)
+    # 01/12 (créateur) : l'image telle quelle. Plus d'agrandissement par IA (artefacts), plus d'accentuation ni de teinte.
     h, w = im.shape[:2]
     l, t, r, b = recadrage or ((0.0, 0.0, 0.0, 0.045) if generee else (0, 0, 0, 0))
     im = im[int(h * t):int(h * (1 - b)), int(w * l):int(w * (1 - r))]
-    s = max(W / im.shape[1], H / im.shape[0])
-    im = cv2.resize(im, (round(im.shape[1] * s), round(im.shape[0] * s)), interpolation=cv2.INTER_LANCZOS4)
-    y0, x0 = (im.shape[0] - H) // 2, (im.shape[1] - W) // 2
-    im = im[y0:y0 + H, x0:x0 + W]
-    im = cv2.addWeighted(im, 1.5, cv2.GaussianBlur(im, (0, 0), 2), -0.5, 0)
-    lo, hi, k = TEINTES.get(teinte, TEINTES["sepia"])
-    g = cv2.cvtColor(im, cv2.COLOR_RGB2GRAY)[..., None].astype(np.float32) / 255
-    tint = np.array(lo) * (1 - g) + np.array(hi) * g
-    im = np.clip(im * (1 - k) + tint * k, 0, 255).astype(np.uint8)
+    if generee or im.shape[0] / im.shape[1] >= 1.35:      # image déjà verticale : plein cadre
+        s = max(W / im.shape[1], H / im.shape[0])
+        im = cv2.resize(im, (round(im.shape[1] * s), round(im.shape[0] * s)), interpolation=cv2.INTER_LANCZOS4)
+        y0, x0 = (im.shape[0] - H) // 2, (im.shape[1] - W) // 2
+        im = im[y0:y0 + H, x0:x0 + W]
+    else:                                                 # photo horizontale : entière, bandes noires (comme les clips)
+        s = min(W / im.shape[1], H / im.shape[0])
+        im = cv2.resize(im, (round(im.shape[1] * s), round(im.shape[0] * s)),
+                        interpolation=cv2.INTER_LANCZOS4 if s > 1 else cv2.INTER_AREA)
+        fond = np.zeros((H, W, 3), np.uint8); y0, x0 = (H - im.shape[0]) // 2, (W - im.shape[1]) // 2
+        fond[y0:y0 + im.shape[0], x0:x0 + im.shape[1]] = im; im = fond
     return im, profondeur(im)
 
 
@@ -230,6 +227,7 @@ def camera(img, dep, p, mouvement="avance", focus=0.5, focus_x=0.5, zoom=1.0):
     """p : avancement 0..1. Les zones proches bougent plus que le fond (parallaxe).
     zoom > 1 : gros plan centré sur (focus_x, focus)."""
     p = min(1.0, max(0.0, float(p)))
+    dep = 0.5            # 01/12 : plus de parallaxe (les zones « proches » se déchiraient) : l'image bouge d'un bloc
     (z0, z1), (x0, x1), (y0, y1) = CAMERAS.get(mouvement, CAMERAS["avance"])
     e = p * p * (3 - 2 * p)
     z = (z0 + (z1 - z0) * e) * zoom; dx = x0 + (x1 - x0) * e; dy = y0 + (y1 - y0) * e
@@ -258,6 +256,7 @@ POUSSIERE = _rng.random((140, 4))
 
 
 def ambiance(frame, t, poussiere=1.0, vacillement=0.04):
+    return frame         # 01/12 (créateur) : ni poussière ni scintillement, l'image reste nette
     f = frame.astype(np.float32) * (1 + vacillement * (np.sin(t * 7.3) * 0.5 + np.sin(t * 17.1) * 0.3))
     if poussiere:
         lay = np.zeros((H, W), np.float32)

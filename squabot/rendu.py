@@ -120,7 +120,7 @@ class Rendu:
             # chaque clip démarre à son propre passage choisi : temps compté depuis le début du SOUS-plan
             im.paste(Image.fromarray(self.image_clip(sp["cle"], t - sp["debut"] + sp.get("decalage", 0))))
             self.clip_vu = True       # vraie vidéo : ni vignette ni grain par-dessus
-            if self.nu: return True
+            return True     # 01/12 : plus de badge « @compte sur X » à l'image (la source est dans la description)
             d = ImageDraw.Draw(im); f = police("noir", 40); s = self.clips[sp["cle"]][1]; s += " sur X" if s.startswith("@") else ""
             x1 = 60 + f.getlength(s) + 44
             d.rounded_rectangle((60, 120, x1, 186), radius=33, fill=(0, 0, 0))
@@ -143,12 +143,12 @@ class Rendu:
         if cle not in self.flous:
             img, dep = self.assets[cle][:2]
             import cv2
-            self.flous[cle] = (cv2.GaussianBlur(img, (0, 0), 18), dep)
+            self.flous[cle] = (img, dep)        # 01/12 (créateur) : plus de flou, l'image nette juste assombrie
         img, dep = self.flous[cle]
         prog = (t - p["_debut"]) / max(0.01, p["_fin"] - p["_debut"])
         fr = images.ambiance(images.camera(img, dep, prog, "avance"), t, poussiere=1.4, vacillement=0.06)
         im.paste(Image.fromarray(fr))
-        im.paste(Image.new("RGB", (W, H), (0, 0, 0)), (0, 0), Image.new("L", (W, H), sombre))
+        im.paste(Image.new("RGB", (W, H), (0, 0, 0)), (0, 0), Image.new("L", (W, H), min(sombre, 95)))
         return True
 
     def texte_anime(self, d, p, t, y=420):
@@ -264,9 +264,7 @@ class Rendu:
                 avant = Image.new("RGB", (W, H), self.FOND)
                 self.plan(self.plans[idx - 1], p["_debut"] - 0.001, avant)
                 im = self.transition(sorte, avant, im, k)
-        if not self.clip_vu:
-            im = Image.composite(im, Image.new("RGB", (W, H), (0, 0, 0)), self.vignette)
-            im = Image.blend(im, self.grain[int(t * FPS) % 6], self.habillage["grain"])
+        # 01/12 (créateur) : ni vignette ni grain, sur aucune image
         dx = dy = 0
         for s in self.impacts:
             if s <= t <= s + 0.35:
