@@ -97,6 +97,8 @@ class Video(val j: JSONObject) {
         ?: youtubeId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
     val vues: Int? get() = if (j.isNull("vues")) null else j.optInt("vues")
     val likes: Int? get() = if (j.isNull("likes")) null else j.optInt("likes")
+    val regardePct: Double? get() = if (j.isNull("regarde_pct")) null else j.optDouble("regarde_pct")
+    val dureeVue: Double? get() = if (j.isNull("duree_vue_s")) null else j.optDouble("duree_vue_s")
 }
 
 class Chaine(val j: JSONObject) {

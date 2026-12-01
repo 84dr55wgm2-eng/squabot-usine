@@ -360,6 +360,7 @@ private fun FicheDialogue(f: Fiche, e: Etat, changer: (Fiche) -> Unit, fermer: (
                         if (v.quand.isNotBlank()) Info("Sortie", "${Temps.heure(v.quand)} (${Temps.dans(v.quand)})")
                         v.vues?.let { Info("Vues", nombre(it)) }
                         v.likes?.let { Info("J'aime", nombre(it)) }
+                        v.regardePct?.let { Info("Regardée", "${it.toInt()} % en moyenne" + (v.dureeVue?.let { d -> " (${d.toInt()} s)" } ?: "")) }
                         Actions {
                             v.youtubeId?.let { id -> Button(onClick = { ouvrir(ctx, "https://youtu.be/$id") }) { Text("Voir sur YouTube") } }
                             OutlinedButton(onClick = fermer) { Text("Fermer") }

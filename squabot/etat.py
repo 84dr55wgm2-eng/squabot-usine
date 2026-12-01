@@ -60,6 +60,8 @@ def ecrire():
         f = config.RACINE / "data" / "stats" / f"{cid}.json"
         st[cid] = ((json.loads(f.read_text()).get("reseaux") or {}).get("youtube") or {}) if f.exists() else {}
     vids, alertes = [], []
+    try: suivi = json.loads((config.RACINE / "data" / "analyse" / "suivi.json").read_text())
+    except Exception: suivi = {}
     for f in sorted(VIDEOS.glob("*/video.json")):
         v = json.loads(f.read_text())
         if v["id"].startswith("zz-"): continue
@@ -72,7 +74,9 @@ def ecrire():
         vids.append({"id": v["id"], "compte": v.get("compte"), "titre": v.get("titre"), "etape": etape,
                      "quand": quand, "youtube_id": yid,
                      "miniature": f"https://i.ytimg.com/vi/{yid}/hqdefault.jpg" if yid else None,
-                     "vues": s.get("vues"), "likes": s.get("likes"), "commentaires": s.get("commentaires")})
+                     "vues": s.get("vues"), "likes": s.get("likes"), "commentaires": s.get("commentaires"),
+                     "regarde_pct": (suivi.get(yid) or {}).get("pourcentage_regarde"),
+                     "duree_vue_s": (suivi.get(yid) or {}).get("duree_moyenne_s")})
         if v.get("alerte") and v.get("statut") not in ("rejete", "perimee"):
             alertes.append({"id": v["id"], "compte": v.get("compte"), "texte": v["alerte"]})
     a_venir = sorted((x for x in vids if x["etape"] == "programmee" and x["quand"] >= maintenant.strftime("%Y-%m-%d %H:%M")),
