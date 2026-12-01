@@ -88,7 +88,7 @@ français correct, la conversion est automatique, et les sous-titres gardent le 
 
 ## Plans
 
-Un plan par idée, 1,5 à 4 s, jamais plus de 5 s sans changement. Chaque plan commence aux mots `a` (recopiés
+Un plan par idée, **1 à 2 s** (recette des Shorts viraux : 0,8 à 1,5 s), jamais plus de 3 s sans changement. Chaque plan commence aux mots `a` (recopiés
 exactement du script, dans l'ordre). Types :
 
 | type | champs | usage |
