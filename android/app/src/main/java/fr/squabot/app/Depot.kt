@@ -55,6 +55,7 @@ object Depot {
         val txt = runCatching { dechiffrer(chiffre, code) }.getOrElse { error("Code refusé (401) : vérifie le code de l'appli") }
         val e = Etat(JSONObject(txt))
         cache(ctx).writeText(txt)
+        runCatching { Alertes.signaler(ctx, e) }
         e
     }
 }

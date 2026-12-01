@@ -96,6 +96,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Rafraichir.planifier(this)
+        Alertes.canal(this)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !Alertes.autorise(this))
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Rose, background = Fond, surface = Surface1, onSurface = Texte)) {
                 Box(Modifier.fillMaxSize().background(Fond)) { Lueur(); Appli() }
@@ -641,6 +644,15 @@ private fun Reglages(e: Etat?, version: Long, majApp: () -> Unit, oublierCle: ()
             Text("Toutes les 30 s quand l'appli est ouverte, toutes les 30 min pour les widgets. Tirer vers le bas pour actualiser.", color = Texte, fontSize = 15.sp)
             Text("Dernier état : ${e?.maj ?: "aucun"}", color = Doux, fontSize = 12.sp)
         } }
+        item {
+            val ctx = LocalContext.current
+            var actif by remember { mutableStateOf(Alertes.actif(ctx)) }
+            Carte(Modifier.fillMaxWidth(), onClick = { actif = !actif; Alertes.definirActif(ctx, actif) }) {
+                Text("Notifications", color = Doux, fontSize = 12.sp)
+                Text(if (actif) "Activées : vidéo en ligne, à relire, paliers de vues · toucher pour couper"
+                     else "Coupées · toucher pour les activer", color = Texte, fontSize = 15.sp)
+            }
+        }
         item { Carte(Modifier.fillMaxWidth(), onClick = majApp) {
             Text("Appli", color = Doux, fontSize = 12.sp)
             Text("Version $version · toucher pour mettre à jour", color = Texte, fontSize = 15.sp)
