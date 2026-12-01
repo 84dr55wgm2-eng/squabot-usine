@@ -85,6 +85,7 @@ def rendre(v, plans, dossier, duree, mix):
     """Toutes les scènes sur une seule timeline → fond.mp4 (avec le son mixé), prêt pour l'habillage."""
     from .scene import plan_html
     from .habillage_html import outil
+    dossier = Path(dossier).resolve()            # le rendu tourne depuis le dossier des outils : chemins absolus
     a = preparer(v, dossier)
     outils = outil()
     if outils is None: raise RuntimeError("kinetograph/hyperframes absent (npm ci dans habillage/)")
