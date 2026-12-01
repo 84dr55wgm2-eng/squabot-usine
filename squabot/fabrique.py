@@ -433,7 +433,8 @@ def fabriquer(dossier, planche_seule=False):
     print("Son…", flush=True)
     dernier = v["_plans"][-1]["_debut"]
     fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"])
-    son.mixer(wav, dossier / "mix.wav", duree, r.impacts, "nappe-sombre", dernier, fichier_musique)
+    son.mixer(wav, dossier / "mix.wav", duree, r.impacts, "nappe-sombre", dernier, fichier_musique,
+              coupes=[p["_debut"] for p in v["_plans"][1:]])
     son_des_clips(v["_plans"], clips, dossier / "mix.wav")
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")
