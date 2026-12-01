@@ -30,3 +30,5 @@ jobs:
           echo "== adresse"; curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print('ADRESSE https://squabot-reveil.'+json.load(sys.stdin)['result']['subdomain']+'.workers.dev')"
           echo "== minuteur"; curl -s -X PUT "$U/schedules" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data '[{"cron":"*/15 * * * *"}]' | head -c 300; echo
+          echo "== test"; sleep 5; A="https://squabot-reveil.squabot-reveil-${COMPTE:0:6}.workers.dev"
+          curl -s "$A"; echo; curl -s -X POST "$A/decision" -d '{"code":"FAUX","id":"test-x","action":"valider"}' -w " HTTP %{http_code}\n"
