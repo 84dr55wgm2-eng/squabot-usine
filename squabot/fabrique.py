@@ -69,18 +69,19 @@ def appliquer_pauses(v, mots, wav, dossier):
             if i + 1 < len(v["plans"]):
                 try: nxt = voix.trouver(mots, v["plans"][i + 1]["a"], pos)
                 except ValueError: nxt = None
-            t = (mots[nxt - 1]["e"] + 0.08) if nxt else (mots[-1]["e"] + 0.1)
-            pauses.append((t, min(8.0, max(0.5, float(p["pause"])))))
+            if nxt: t = max(mots[nxt - 1]["s"] + 0.05, min(mots[nxt - 1]["e"] + 0.08, mots[nxt]["s"] - 0.02))
+            else: nxt, t = len(mots), mots[-1]["e"] + 0.1
+            pauses.append((t, min(8.0, max(0.5, float(p["pause"]))), nxt))
     if not pauses: return wav, mots
     a, sr = sf.read(str(wav))
     morceaux, dernier, decal = [], 0, 0.0
     mots = [dict(m) for m in mots]
     pauses = sorted(pauses)
-    for t, d in pauses:
+    for t, d, _ in pauses:
         i = int(t * sr); morceaux += [a[dernier:i], np.zeros((int(d * sr),) + a.shape[1:], a.dtype)]; dernier = i
     morceaux.append(a[dernier:])
-    for m in mots:                       # décalage calculé sur les temps D'ORIGINE (cumul des pauses placées avant)
-        dec = sum(d for t, d in pauses if m["s"] >= t)
+    for k, m in enumerate(mots):         # décalage par POSITION du mot (Whisper fait chevaucher les mots voisins)
+        dec = sum(d for t, d, j in pauses if k >= j)
         m["s"] += dec; m["e"] += dec
     sortie = Path(dossier) / "voix_pauses.wav"
     sf.write(str(sortie), np.concatenate(morceaux), sr)

@@ -132,6 +132,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
         spans = "".join(f'<span class="{"cle" if _n(mots[i]["w"]) in cles else ""}" id="w{i}">{_e(mots[i]["w"].strip(".,!?;:…«»"))}</span>' for i in idx)
         corps.append(f'<div class="sous" id="g{g}">{spans}</div>')
         a = mots[idx[0]]["s"]; b = mots[groupes[g + 1][0]]["s"] if g + 1 < len(groupes) else duree
+        b = min(b, mots[idx[-1]]["e"] + 0.6)        # pendant une pause (le clip respire), plus de sous-titre figé
         js.append(f'tl.set("#g{g}",{{opacity:1}},{a:.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')
         for i in idx:
             js.append(f'tl.fromTo("#w{i}",{{scale:.6,opacity:0}},{{scale:1,opacity:1,duration:.12,ease:"back.out(3)"}},{mots[i]["s"]:.2f});')
