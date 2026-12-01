@@ -7,6 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - env:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -20,7 +22,11 @@ jobs:
             -F "metadata=@meta.json;type=application/json" -F "reveil.js=@cloudflare/reveil.js;type=application/javascript+module" | head -c 400; echo
           echo "== secret"; curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data "$(python3 -c 'import json,os;print(json.dumps({"name":"REVEIL_TOKEN","text":os.environ["REVEIL"],"type":"secret_text"}))')" | head -c 300; echo
+          SHA=$(python3 -c "import yaml,hashlib;c=yaml.safe_load(open('donnees/cerveau.yaml'));print(hashlib.sha256(str(c['appli']['code']).strip().upper().encode()).hexdigest())")
+          echo "== empreinte du code"; curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+            --data "{\"name\":\"APP_CODE_SHA\",\"text\":\"$SHA\",\"type\":\"secret_text\"}" | head -c 200; echo
           echo "== sous-domaine"; curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" \
             -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data '{"subdomain":"squabot-reveil-'"${COMPTE:0:6}"'"}' | head -c 300; echo
+          echo "== adresse"; curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print('ADRESSE https://squabot-reveil.'+json.load(sys.stdin)['result']['subdomain']+'.workers.dev')"
           echo "== minuteur"; curl -s -X PUT "$U/schedules" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data '[{"cron":"*/15 * * * *"}]' | head -c 300; echo

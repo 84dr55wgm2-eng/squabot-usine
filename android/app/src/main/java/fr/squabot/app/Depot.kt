@@ -44,6 +44,18 @@ object Depot {
         return String(c.doFinal(brut, 12, brut.size - 12), Charsets.UTF_8)
     }
 
+    /** Bouton Valider / Rejeter : envoyé au réveil Cloudflare, qui vérifie le code et lance decision.yml. */
+    fun decider(ctx: Context, url: String, id: String, action: String): Result<String> = runCatching {
+        val code = cle(ctx) ?: error("Code manquant")
+        val c = URL(url.trimEnd('/') + "/decision").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 20000
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(JSONObject().put("code", code).put("id", id).put("action", action).toString().toByteArray()) }
+        val r = c.responseCode
+        if (r != 200) error(if (r == 401) "Code refusé" else "Erreur $r")
+        "OK"
+    }
+
     /** Télécharge l'état ; garde la copie locale si le réseau échoue. */
     fun rafraichir(ctx: Context): Result<Etat> = runCatching {
         val code = cle(ctx) ?: error("Code manquant")
@@ -76,6 +88,7 @@ class Etat(val j: JSONObject) {
     val tendances: List<Tendance> get() = liste("tendances").map { Tendance(it) }
     val alertes: List<JSONObject> get() = liste("alertes")
     val revenus: Pair<Double, Double> get() = j.optJSONArray("revenus")?.let { it.optDouble(0) to it.optDouble(1) } ?: (0.0 to 0.0)
+    val decisionUrl: String? get() = j.optString("decision_url").ifBlank { null }
     val devise: String get() = j.optString("devise", "$ CA")
     val vues: Long get() = j.optLong("vues")
     val abonnes: Long get() = j.optLong("abonnes")
@@ -97,6 +110,8 @@ class Video(val j: JSONObject) {
         ?: youtubeId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
     val vues: Int? get() = if (j.isNull("vues")) null else j.optInt("vues")
     val likes: Int? get() = if (j.isNull("likes")) null else j.optInt("likes")
+    val aRelire: Boolean get() = j.optBoolean("a_relire")
+    val planche: String? get() = Depot.media(j.optString("planche").ifBlank { null })
     val regardePct: Double? get() = if (j.isNull("regarde_pct")) null else j.optDouble("regarde_pct")
     val dureeVue: Double? get() = if (j.isNull("duree_vue_s")) null else j.optDouble("duree_vue_s")
 }

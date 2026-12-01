@@ -50,6 +50,7 @@ def medias(dossier):
     for liste in ("a_venir", "dernieres", "a_poster", "a_traiter"):
         for x in etat.get(liste) or []:
             petit(vids / x["id"] / "miniature.jpg", dossier / "m" / f"{x['id']}.jpg")
+            if x.get("a_relire"): petit(vids / x["id"] / "planche.jpg", dossier / "p" / f"{x['id']}.jpg", 1400)
     for su in etat.get("sujets") or []:
         if su.get("id"): petit(config.RACINE / "data" / "x" / "vus" / su["id"] / "vignette.jpg", dossier / "s" / f"{su['id']}.jpg")
     for c in etat.get("chaines") or []:

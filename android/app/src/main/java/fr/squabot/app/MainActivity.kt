@@ -360,6 +360,31 @@ private fun FicheDialogue(f: Fiche, e: Etat, changer: (Fiche) -> Unit, fermer: (
                         if (v.quand.isNotBlank()) Info("Sortie", "${Temps.heure(v.quand)} (${Temps.dans(v.quand)})")
                         v.vues?.let { Info("Vues", nombre(it)) }
                         v.likes?.let { Info("J'aime", nombre(it)) }
+                        if (v.aRelire) {
+                            Text("À relire avant publication", color = Orange, fontWeight = FontWeight.SemiBold)
+                            v.planche?.let { Vignette(it, Modifier.fillMaxWidth().aspectRatio(0.75f)) {} }
+                        }
+                        val url = e.decisionUrl
+                        if (url != null && v.etape in listOf("prete", "programmee", "a_verifier")) {
+                            val scope = rememberCoroutineScope()
+                            var msg by remember { mutableStateOf<String?>(null) }
+                            var confirmer by remember { mutableStateOf(false) }
+                            fun envoyer(action: String) {
+                                msg = "Envoi…"
+                                scope.launch {
+                                    val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Depot.decider(ctx, url, v.id, action) }
+                                    msg = r.fold({ if (action == "valider") "Validée ✓ (prise en compte d'ici 2 min)" else "Rejetée ✓ (retirée du programme)" },
+                                                 { "Échec : ${it.message}" })
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (v.aRelire) Button(onClick = { envoyer("valider") }) { Text("Valider") }
+                                OutlinedButton(onClick = { if (confirmer) { confirmer = false; envoyer("rejeter") } else confirmer = true }) {
+                                    Text(if (confirmer) "Confirmer le rejet" else "Rejeter", color = Rose)
+                                }
+                            }
+                            msg?.let { Text(it, color = Doux, fontSize = 13.sp) }
+                        }
                         v.regardePct?.let { Info("Regardée", "${it.toInt()} % en moyenne" + (v.dureeVue?.let { d -> " (${d.toInt()} s)" } ?: "")) }
                         Actions {
                             v.youtubeId?.let { id -> Button(onClick = { ouvrir(ctx, "https://youtu.be/$id") }) { Text("Voir sur YouTube") } }
