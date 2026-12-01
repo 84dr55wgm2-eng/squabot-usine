@@ -462,30 +462,41 @@ def fabriquer(dossier, planche_seule=False):
         if any(w.get("x") for w in vs): dernier_clip = next(w["x"] for w in vs if w.get("x"))
         elif not vs and dernier_clip and th.get("images_ia") is False and not th.get("photos"):
             p["visuels"] = [{"x": dernier_clip}]
-    print("Images…", flush=True)
-    assets, sources, fichiers, clips = preparer_images(v, th, dossier)
-    decouper(v["_plans"], th.get("densite", 2.2), clips)
-    html = (th.get("style_visuel") or {}).get("habillage") == "html"   # textes posés ensuite en HTML (HyperFrames)
-    r = Rendu(v, mots, assets, th, duree, clips, nu=html)
-    if not html: r.planche(dossier / "planche.jpg")
+    anime = v.get("format_visuel") == "anime"           # histoire en dessin animé (anime.py)
+    if anime:
+        print("Dessins et scènes animées…", flush=True)
+        assets, sources, clips = {}, {}, {}
+        html = True
+        impacts = [p["_debut"] for p in v["_plans"] if p.get("tampon")]
+    else:
+        print("Images…", flush=True)
+        assets, sources, fichiers, clips = preparer_images(v, th, dossier)
+        decouper(v["_plans"], th.get("densite", 2.2), clips)
+        html = (th.get("style_visuel") or {}).get("habillage") == "html"   # textes posés ensuite en HTML (HyperFrames)
+        r = Rendu(v, mots, assets, th, duree, clips, nu=html)
+        impacts = r.impacts
+        if not html: r.planche(dossier / "planche.jpg")
     if planche_seule: return
     print("Son…", flush=True)
     dernier = v["_plans"][-1]["_debut"]
     fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"])
-    son.mixer(wav, dossier / "mix.wav", duree, r.impacts, "nappe-sombre", dernier, fichier_musique,
+    son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
               coupes=[p["_debut"] for p in v["_plans"][1:]])
     son_des_clips(v["_plans"], clips, dossier / "mix.wav")
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")
-    p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+    if anime:
+        from . import anime as an
+        sortie, fichiers = an.rendre(v, v["_plans"], dossier, duree, dossier / "mix.wav")
+    p = None if anime else subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                           "-r", str(FPS), "-i", "-", "-i", str(dossier / "mix.wav"), "-c:v", "libx264", "-preset", "slow" if not html else "fast",
                           "-crf", "17" if not html else "12", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest",
                           "-movflags", "+faststart", str(sortie)], stdin=subprocess.PIPE)
     n = int(duree * FPS)
-    for i in range(n):
+    for i in range(n if p else 0):
         p.stdin.write(r.image(i / FPS).tobytes())
         if i % 300 == 0: print(f"  {i}/{n}", flush=True)
-    p.stdin.close(); p.wait()
+    if p: p.stdin.close(); p.wait()
     if html:
         print("Habillage HTML (HyperFrames)…", flush=True)
         from . import habillage_html
@@ -496,7 +507,8 @@ def fabriquer(dossier, planche_seule=False):
             if srcs and srcs[-1][2] == noms[0] and abs(srcs[-1][1] - q["_debut"]) < .05: srcs[-1] = (srcs[-1][0], q["_fin"], noms[0])
             else: srcs.append((q["_debut"], q["_fin"], noms[0]))
         c = config.compte(v["compte"])
-        sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, th["style_visuel"].get("habillage_style", "jeu"),
+        style_h = "conte" if anime else th["style_visuel"].get("habillage_style", "jeu")
+        sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, style_h,
                                        (c or {}).get("nom", v["compte"]), srcs)
         (dossier / "fond.mp4").unlink(missing_ok=True)    # fond sans habillage : lourd, plus utile
     if (config.compte(v["compte"]) or {}).get("appel_action", True):

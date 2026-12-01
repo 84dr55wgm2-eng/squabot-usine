@@ -19,13 +19,16 @@ from . import decor as dec
 W, H = 1080, 1920
 
 
+_ANALYSES = {}
+
+
 class Scene:
     def __init__(self, decor, dossier):
         self.dossier = Path(dossier)
         self.src = self.dossier / decor
-        cache = self.src.with_name(self.src.stem + "-decor.json")
-        self.a, self.cartes = dec.analyser(self.src)
-        cache.write_text(json.dumps(self.a))
+        cle = str(self.src.resolve())
+        if cle not in _ANALYSES: _ANALYSES[cle] = dec.analyser(self.src)      # un décor n'est analysé qu'une fois
+        self.a, self.cartes = _ANALYSES[cle]
         dw, dh = self.a["largeur"], self.a["hauteur"]
         self.k = max(W / dw, H / dh)                     # décor en « cover » dans l'écran vertical
         self.ox, self.oy = (W - dw * self.k) / 2, (H - dh * self.k) / 2

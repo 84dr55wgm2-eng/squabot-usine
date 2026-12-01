@@ -54,6 +54,25 @@ STYLES = {
                 '<div class="hud"><div class="marque">{marque}</div></div>'
                 '<div class="xp"><i id="xp"></i><em>XP</em></div><div class="flash" id="flash"></div>',
     },
+    # Histoires en dessin animé : rien par-dessus le dessin sauf les sous-titres et quelques titres, style conte
+    "conte": {
+        "css": """
+#root{font-family:Noir,sans-serif}
+.titre{position:absolute;left:50px;right:50px;top:200px;text-align:center;opacity:0;font-size:88px;line-height:1;color:#fff8e6;text-transform:uppercase;
+  -webkit-text-stroke:12px #2a1a10;paint-order:stroke fill}
+.carton{position:absolute;left:0;right:0;top:300px;text-align:center;opacity:0}
+.carton small{display:none}
+.carton b{display:block;font-size:100px;line-height:1;color:#fff8e6;text-transform:uppercase;-webkit-text-stroke:12px #2a1a10;paint-order:stroke fill}
+.fleche{position:absolute;width:190px;height:190px;opacity:0}
+.tampon{position:absolute;left:50%;top:900px;transform:translate(-50%,-50%) rotate(-8deg);font-size:90px;color:#c8102e;border:9px solid #c8102e;
+  padding:6px 34px;border-radius:14px;text-transform:uppercase;opacity:0;background:rgba(255,248,230,.85)}
+.sous{position:absolute;left:60px;right:60px;bottom:260px;text-align:center;font-size:74px;line-height:1.02;color:#fff;text-transform:uppercase;opacity:0;
+  -webkit-text-stroke:11px #000;paint-order:stroke fill}
+.sous span{display:inline-block;margin:0 .12em}
+.sous span.cle{color:#ffd23f}
+.xp,.flash{display:none}""",
+        "fixe": '<div class="xp"><i id="xp"></i></div><div class="flash" id="flash"></div>',
+    },
 }
 
 
