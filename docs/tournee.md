@@ -25,7 +25,7 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
      mixage a été corrigé le 29/11 au soir) ; si elle est plus ancienne, c'est déjà réglé pour les suivantes ;
    - une vidéo qui marche (beaucoup plus de vues que les autres de sa chaîne) : note ce qui la distingue (sujet, durée,
      accroche, format) et écris les prochaines dans cet esprit ; une vidéo à < 25 vues : note l'hypothèse ;
-   - réponds-y en passant ensuite `traite: true`. Relis `apprentissages.md` avant d'écrire : c'est la mémoire des chaînes.
+   - réponds-y en passant ensuite `traite: true`. Relis `apprentissages.md` (la mémoire des chaînes) et `data/analyse/recettes.md` (recettes des Shorts viraux de nos niches) avant d'écrire.
 0 ter. **Post du jour** (onglet Posts de chaque chaîne : YouTube ne permet pas de le publier par programme, le créateur
    le copie-colle) : une fois par jour et par chaîne, écris `data/posts/<AAAA-MM-JJ>-<compte>.json` :
    `{"compte": …, "type": "sondage" | "question" | "teaser", "texte": "…", "options": ["…", "…"] (sondage, 2 à 4),
