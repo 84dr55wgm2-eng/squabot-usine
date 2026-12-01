@@ -16,9 +16,26 @@ def profondeur(chemin, largeur=768):
     import cv2
     from PIL import Image
     if not _P:
-        from transformers import pipeline
-        _P.append(pipeline("depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf", device="cpu"))
+        try:
+            from transformers import pipeline
+            _P.append(pipeline("depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf", device="cpu"))
+        except ImportError:                     # sur GitHub : le même modèle en ONNX (déjà en cache pour les images)
+            _P.append(None)
     im = Image.open(chemin).convert("RGB"); w, h = im.size
+    if _P[0] is None:
+        from . import images
+        rgb = np.array(im); k = 518 / min(w, h)
+        tw, th = int(round(w * k / 14)) * 14, int(round(h * k / 14)) * 14
+        if not images._sess:
+            import onnxruntime as ort
+            from . import modeles
+            images._sess.append(ort.InferenceSession(modeles.chemin("depth.onnx"), providers=["CPUExecutionProvider"]))
+        ses = images._sess[0]
+        x = cv2.resize(rgb, (tw, th)).astype(np.float32) / 255
+        x = ((x - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]).transpose(2, 0, 1)[None].astype(np.float32)
+        d = ses.run(None, {ses.get_inputs()[0].name: x})[0][0]
+        d = (d - d.min()) / (d.max() - d.min() + 1e-6)
+        return cv2.resize(d.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
     petit = im.copy(); petit.thumbnail((largeur, largeur))
     d = np.array(_P[0](petit)["predicted_depth"], dtype=np.float32)
     d = (d - d.min()) / (d.max() - d.min() + 1e-6)
