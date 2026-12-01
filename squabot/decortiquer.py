@@ -38,3 +38,77 @@ def decortiquer(url):
     f.write_text(f"# Modèle : {url}\n\n{texte}\n")
     print(texte)
     return f
+
+
+NICHES = {
+    "wtfclub": ["animaux drôles", "chat drôle", "chien mignon", "vidéo insolite", "animal incroyable"],
+    "story2fou": ["histoire vraie incroyable", "légende du football", "anecdote célébrité", "destin incroyable"],
+    "glitch2fou": ["histoire jeu vidéo", "anecdote jeux vidéo", "record jeu vidéo", "secret jeu vidéo"],
+}
+
+
+def _yt(chemin, **q):
+    import urllib.parse
+    q["key"] = os.environ["YOUTUBE_API_KEY"]
+    with urllib.request.urlopen(f"https://www.googleapis.com/youtube/v3/{chemin}?" + urllib.parse.urlencode(q), timeout=30) as r:
+        return json.load(r)
+
+
+def chercher_viraux(par_chaine=7, jours=45):
+    """Shorts francophones les plus vus des derniers jours, par niche de chaque chaîne."""
+    import datetime
+    apres = (datetime.datetime.utcnow() - datetime.timedelta(days=jours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = {}
+    for compte, requetes in NICHES.items():
+        ids = []
+        for q in requetes:
+            try:
+                r = _yt("search", part="id", q=q + " #shorts", type="video", videoDuration="short", order="viewCount",
+                        regionCode="FR", relevanceLanguage="fr", publishedAfter=apres, maxResults=10)
+                ids += [it["id"]["videoId"] for it in r.get("items", [])]
+            except Exception as e:
+                print("  recherche ratée :", q, e, flush=True)
+        ids = list(dict.fromkeys(ids))
+        stats = []
+        for i in range(0, len(ids), 50):
+            r = _yt("videos", part="statistics,contentDetails,snippet", id=",".join(ids[i:i + 50]))
+            for it in r.get("items", []):
+                stats.append({"id": it["id"], "titre": it["snippet"]["title"], "chaine": it["snippet"]["channelTitle"],
+                              "vues": int(it["statistics"].get("viewCount", 0)), "duree": it["contentDetails"]["duration"]})
+        stats.sort(key=lambda s: -s["vues"])
+        out[compte] = stats[:par_chaine]
+    return out
+
+
+def viraux(par_chaine=7):
+    """Cherche les Shorts viraux de nos niches, les fait regarder par Gemini, puis en tire les recettes par chaîne
+    → data/analyse/recettes.md (lu par le cerveau avant d'écrire)."""
+    from .llm import demander
+    dossier = config.RACINE / "data" / "analyse" / "modeles"
+    trouves = chercher_viraux(par_chaine)
+    (config.RACINE / "data" / "analyse" / "viraux.json").write_text(json.dumps(trouves, ensure_ascii=False, indent=1))
+    resume = []
+    for compte, liste in trouves.items():
+        textes = []
+        for s in liste:
+            f = dossier / f"{s['id']}.md"
+            if not f.exists():
+                try: decortiquer(f"https://www.youtube.com/shorts/{s['id']}")
+                except SystemExit as e: print("  ", s["id"], e, flush=True); continue
+            textes.append(f"## {s['titre']} ({s['vues']:,} vues, {s['duree']}, {s['chaine']})\n" + f.read_text()[:6000])
+        if not textes: continue
+        txt, qui = demander([{"role": "user", "content":
+            f"Voici l'analyse de {len(textes)} Shorts francophones très vus dans la niche de notre chaîne « {compte} ».\n"
+            "Écris en français, court et concret, la RECETTE à appliquer à nos vidéos :\n"
+            "1. Les 2 premières secondes : 5 modèles d'accroche (phrase exacte + image), tirés de ces vidéos.\n"
+            "2. Durée idéale et rythme (secondes par plan, mots par seconde).\n"
+            "3. Structure en temps (0-2 s, 2-10 s, …, fin) et comment faire boucler la fin sur le début.\n"
+            "4. Sous-titres, sons, musique, voix.\n"
+            "5. Les 10 règles à suivre, et les 5 erreurs à éviter.\n"
+            "Ne recopie aucun contenu des auteurs, seulement le format.\n\n" + "\n\n".join(textes)[:60000]}],
+            temperature=0.4, max_tokens=3000)
+        resume.append(f"# {compte}\n_(synthèse de {len(textes)} Shorts viraux, par {qui})_\n\n{txt}\n")
+    if resume:
+        (config.RACINE / "data" / "analyse" / "recettes.md").write_text(
+            "# Recettes tirées des Shorts viraux de nos niches\n\nRelire avant d'écrire chaque vidéo.\n\n" + "\n".join(resume))
+    print("\n".join(resume))

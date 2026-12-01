@@ -1,0 +1,30 @@
+# Cherche les Shorts viraux de nos niches, Gemini les regarde, puis recettes par chaîne → data/analyse/recettes.md
+name: Shorts viraux
+on:
+  workflow_dispatch:
+    inputs:
+      n: {description: "vidéos par chaîne", default: "7"}
+  schedule:
+    - cron: "23 5 * * 1"        # chaque lundi
+permissions: {contents: read}
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SQUABOT_DONNEES: donnees
+      GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+      YOUTUBE_API_KEY: "${{ secrets.YOUTUBE_API_KEY }}"
+      GROQ_API_KEY: "${{ secrets.GROQ_API_KEY }}"
+      OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q PyYAML==6.0.3 && python -m squabot viraux "${{ inputs.n || '7' }}"
+      - if: always()
+        run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse && git commit -qm "Shorts viraux décortiqués [skip ci]" && git pull -q --no-rebase && git push -q || true
