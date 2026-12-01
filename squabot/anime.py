@@ -45,7 +45,7 @@ def _dessin(prompt, sortie, graine):
 
 def preparer(v, dossier):
     """Dessine (ou reprend) décors et personnages dans dossier/anime/. Renvoie ce dossier."""
-    a = Path(dossier) / "anime"; a.mkdir(exist_ok=True)
+    a = (Path(dossier) / "anime").resolve(); a.mkdir(exist_ok=True)     # chemins absolus : le rendu tourne ailleurs
     style = v.get("style") or STYLE
     for nom, d in (v.get("decors") or {}).items():
         f = a / f"{nom}.jpg"
