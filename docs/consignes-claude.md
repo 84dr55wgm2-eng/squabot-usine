@@ -42,7 +42,10 @@ avoir son angle, ses faits vérifiés et sa forme. Concrètement, dans `video.js
 
 ## Rétention (voir `squabot/strategie.yaml`)
 
-- 2 premières secondes : la promesse concrète ou l'image choc, 12 mots maximum, aucune salutation.
+- 2 premières secondes : la promesse concrète ou l'image choc, 10 mots maximum, aucune salutation.
+- **Le premier plan montre l'image ou le clip le plus fort de toute la vidéo** (le moment WTF, la star, l'exploit) :
+  jamais un carton `titre`, une intro, un stade vide ou un logo. On montre la fin d'abord, on raconte ensuite.
+- Recettes tirées des Shorts viraux de nos niches : `data/analyse/recettes.md` (à relire avant d'écrire).
 - Une relance toutes les 15 s environ ; la réponse à la fin ; la dernière phrase peut boucler sur la première.
 - Rien d'immobile plus de 3 s à l'écran.
 - `epingle` : une question simple à épingler en commentaire pour lancer la discussion.
@@ -73,11 +76,10 @@ français correct, la conversion est automatique, et les sous-titres gardent le 
 ## Script
 
 - Dans la langue de la chaîne (`langue`), parlé, phrases courtes, une phrase par ligne (`\n`). Accroche choc dans la première ligne.
-- Durée : environ 2,6 mots par seconde. **Cible : 165 à 195 mots (62 à 75 s)** : au-dessus de 61 s la vidéo est
-  rémunérée par TikTok, et elle reste un Short valable sur YouTube (jusqu'à 3 min). Ne descends sous 61 s que si le
-  compte ne publie pas sur TikTok.
+- Durée : environ 2,6 mots par seconde. **Cible : 65 à 100 mots (25 à 38 s)** (décision du 01/12 après le flop des
+  vidéos de 60-75 s : une vidéo courte vue en entier puis revue est poussée ; on ne publie pas sur TikTok).
 - Chiffres en lettres quand ils doivent être prononcés naturellement, sauf les années (« En 1911 »).
-- Fin, **obligatoire** : après la chute, une ou deux phrases courtes d'appel à l'action, variées d'une vidéo à
+- Fin, **obligatoire** : après la chute, UNE phrase courte d'appel à l'action, variées d'une vidéo à
   l'autre et liées au sujet : s'abonner, liker, commenter (avec une question précise), partager / « booster » la
   vidéo. Ex. : « Abonne-toi pour pas rater la suite, et dis-moi en commentaire lequel t'as préféré. »
   Jamais dans le premier quart du script (l'accroche doit rester une promesse). Le moteur ajoute en plus un bouton

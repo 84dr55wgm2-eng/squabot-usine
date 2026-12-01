@@ -25,11 +25,13 @@ def controler(v, autres=()):
     fmt = STRATEGIE["durees"]["short"]
     if v.get("format", "short") == "short":
         lo, hi = fmt["mots"]
-        if "tiktok" not in c.get("publier_sur", {}): lo = 110
-        if v.get("court"): lo = 60                     # clip source court : vidéo courte plutôt que des images figées
+        if v.get("court"): lo = 50                     # clip source court : vidéo courte plutôt que des images figées
         if n < lo: bloq.append(f"script trop court : {n} mots (minimum {lo}, soit ~{lo / MOTS_SECONDE:.0f} s)")
         if n > hi + 25: bloq.append(f"script trop long : {n} mots (maximum {hi})")
         elif n > hi: cons.append(f"script un peu long : {n} mots (cible {fmt['mots'][0]}-{hi})")
+    p0 = (v.get("plans") or [{}])[0]
+    if p0.get("type") == "titre": cons.append("premier plan = carton-titre : montrer d'abord l'image la plus forte")
+    if lignes and len(lignes[0].split()) > 10: cons.append(f"accroche trop longue : {len(lignes[0].split())} mots (10 max)")
     if script and v.get("plans"):            # chaque plan et chaque tampon doivent se retrouver dans le script
         from .voix import _norm
         mots_s = [_norm(m) for m in script.split()]

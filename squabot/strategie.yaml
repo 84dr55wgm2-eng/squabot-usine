@@ -32,8 +32,8 @@ politiques:
 
 durees:
   short:
-    duree_s: [62, 75]          # TikTok payé au-dessus de 61 s, Short YouTube jusqu'à 3 min
-    mots: [165, 195]
+    duree_s: [25, 38]          # 01/12 : vidéos courtes vues en entier (et revues) = poussées ; on ne publie pas sur TikTok
+    mots: [65, 100]
     changement_visuel_max_s: 3
     sous_titres: toujours
   long:
@@ -42,7 +42,9 @@ durees:
 
 retention:
   - "Les 2 premières secondes décident : promesse concrète ou image choc, jamais d'introduction ni de « Salut »."
-  - "Première ligne : 12 mots maximum, une question, un chiffre ou une révélation."
+  - "Première ligne : 10 mots maximum, une question, un chiffre ou une révélation, dite PENDANT que l'image la plus forte de la vidéo est déjà à l'écran."
+  - "Premier plan : jamais un carton-titre, une intro ou un logo ; l'image ou le clip le plus fort de la vidéo, tout de suite (on raconte ensuite comment on en est arrivé là)."
+  - "Appel à l'action : une seule phrase courte à la fin, jamais deux ; la toute dernière phrase relance la première pour que la vidéo boucle."
   - "Une relance toutes les 15 s environ (« Mais ce n'est pas le pire », « Sauf que… »)."
   - "Garder la réponse pour la fin ; la dernière phrase peut renvoyer à la première (boucle) pour le revisionnage."
   - "Rien d'immobile plus de 3 s : nouvelle image, zoom, texte animé."

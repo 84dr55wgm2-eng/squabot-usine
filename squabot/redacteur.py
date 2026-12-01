@@ -267,7 +267,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
     autres = [v for v in vids if v.get("compte") == cid]
     titres_recents = [v.get("titre") for v in autres[-15:] if v.get("titre")]
     sysmsg = SYSTEME.format(nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
-                            regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []), mots_min=165 if mode != "clip" else 120, mots_max=195)
+                            regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []), mots_min=65 if mode != "clip" else 55, mots_max=100)
     if mode == "actu":
         schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
         corps = [{"type": "text", "text": f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(
@@ -330,6 +330,9 @@ def completer(v, cid, theme, mode, matiere, creneau):
         t = p.get("tampon")
         if t and not isinstance(t, dict): p.pop("tampon")
         plans.append(p)
+    if plans and plans[0].get("type") == "titre" and (plans[0].get("visuels") or plans[0].get("visuel")):
+        p0 = plans[0]; p0["type"] = "photo"            # accroche : l'image d'abord, le titre devient un texte posé dessus
+        if p0.get("grand") and not p0.get("texte"): p0["texte"] = p0["grand"]
     v["plans"] = plans
     v.update({"compte": cid, "date_prevue": creneau, "statut": "a_fabriquer", "format": "short",
               "niveau": theme.get("niveau", "tout-public"),
@@ -337,7 +340,7 @@ def completer(v, cid, theme, mode, matiere, creneau):
     if mode == "actu": v["sources"] = [a["lien"] for a in matiere["articles"]]
     else:
         v["sources"] = [o["url"] for o in matiere["clips"]]
-        if mode == "clip" and len(script.split()) < 165 and max(durees.values() or [60]) < 25: v["court"] = True
+        if mode == "clip" and len(script.split()) < 65 and max(durees.values() or [60]) < 25: v["court"] = True
     if v.get("forme") not in qualite.STRATEGIE["formats"]: v["forme"] = "actu" if mode == "actu" else "recit"
     if isinstance(v.get("miniature"), dict): v["miniature"].setdefault("plans", [0, 1])
     jour = creneau[:10]
