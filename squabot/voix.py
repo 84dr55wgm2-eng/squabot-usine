@@ -40,12 +40,24 @@ def synthese_auto(texte, sortie, reglage, langue="fr", registre="jeune", accent=
         import subprocess
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(pret), "-ar", "48000", "-ac", "1", str(sortie)], check=True)
         print("  voix prête (Kaggle)", flush=True)
+        _tempo(sortie, reglage)
         return sf.info(str(sortie)).duration, "voxcpm-kaggle"
     duree, moteur = _synthese(texte, sortie, reglage, langue, registre)
     from .oral import resserrer
     import shutil
     resserrer(sortie, str(sortie) + ".tmp.wav"); shutil.move(str(sortie) + ".tmp.wav", sortie)
+    _tempo(sortie, reglage)
     return sf.info(str(sortie)).duration, moteur
+
+
+def _tempo(wav, reglage):
+    """Débit final (`tempo` du compte, 1.15 = 15 % plus vite, même timbre) : les Shorts viraux parlent vite."""
+    t = float(reglage.get("tempo") or 1)
+    if abs(t - 1) < 0.01: return
+    import subprocess, shutil
+    tmp = str(wav) + ".tempo.wav"
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(wav), "-filter:a", f"atempo={t:.3f}", tmp], check=True)
+    shutil.move(tmp, wav)
 
 
 def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
