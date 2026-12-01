@@ -75,11 +75,13 @@ def appliquer_pauses(v, mots, wav, dossier):
     a, sr = sf.read(str(wav))
     morceaux, dernier, decal = [], 0, 0.0
     mots = [dict(m) for m in mots]
-    for t, d in sorted(pauses):
+    pauses = sorted(pauses)
+    for t, d in pauses:
         i = int(t * sr); morceaux += [a[dernier:i], np.zeros((int(d * sr),) + a.shape[1:], a.dtype)]; dernier = i
-        for m in mots:
-            if m["s"] >= t: m["s"] += d; m["e"] += d
     morceaux.append(a[dernier:])
+    for m in mots:                       # décalage calculé sur les temps D'ORIGINE (cumul des pauses placées avant)
+        dec = sum(d for t, d in pauses if m["s"] >= t)
+        m["s"] += dec; m["e"] += dec
     sortie = Path(dossier) / "voix_pauses.wav"
     sf.write(str(sortie), np.concatenate(morceaux), sr)
     print(f"  {len(pauses)} pause(s) : le clip respire avec son son d'origine", flush=True)
