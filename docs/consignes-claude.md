@@ -134,9 +134,16 @@ Le moteur applique la même règle aux badges à l'écran.
    **pourquoi** ça arrive (il roule sur l'autoroute, une voiture le percute par l'arrière), puis l'action. Un plan
    d'accident commence 3-4 s avant le choc, jamais sur la chute. Donner le temps de lire l'image : une phrase de
    mise en place (« Il roule tranquille sur l'autoroute… ») pendant que le clip montre le contexte.
-5. **Le son d'origine quand il fait partie du moment** : `"son": true` (ou un volume 0-1, défaut 0,35) sur le
-   visuel garde le son du clip sous la voix (une chanson qui fait pleurer Lucia, un cri, une réplique). Musique
-   protégée : passage court seulement. Sinon les clips restent muets sous la voix.
+5. **Le son d'origine, toujours** (décision du créateur, 01/12) : le moteur garde le son de chaque clip sous la voix
+   (moteur, cris, jeu, réplique) et le monte pleinement dans les pauses. `"son": false` pour le couper, un volume
+   0-0,8 pour le régler, `"son": "voix"` pour n'en garder que les voix (clip porté par une musique connue).
+5 bis. **Laisser l'action se finir : `"pause"`.** Sur le plan du moment qui paye, `"pause": secondes` (1 à 8) : à la
+   fin de la phrase, la voix se tait et le clip continue avec son son d'origine jusqu'au bout de l'action (on la VOIT
+   dépasser tout le monde, on ENTEND le choc). Calculer la pause avec `vu.json` : fin de l'action dans le clip
+   moins le moment où la phrase se termine. Puis une réaction courte. Jamais une chute coupée avant la fin.
+5 ter. **Peu de clips, chacun en entier.** 1 à 3 clips par vidéo, pas 4 ou 5 : chaque clip montré du début de
+   l'action jusqu'au résultat, avec une mise en place (pendant que l'action se prépare), la pause sur le résultat,
+   une réaction. La durée suit les clips (25 à 50 s), pas un nombre de mots.
 6. **Le résultat doit se voir.** Le plan de la chute montre le moment décisif (l'argent qui tombe, la voiture qui
    explose, la réaction) : son `debut` est choisi pour que ce moment soit à l'écran pendant que la voix le dit.
    Si le clip ne montre pas le résultat, ne pas le promettre.

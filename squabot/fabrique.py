@@ -55,6 +55,37 @@ def resoudre_plans(v, mots, duree):
     return plans
 
 
+def appliquer_pauses(v, mots, wav, dossier):
+    """`"pause": secondes` sur un plan : à la fin du plan, la voix se tait et le clip continue avec son son
+    d'origine (on laisse l'action se finir, la chute se voit et s'entend). Renvoie (wav, mots) décalés."""
+    import numpy as np, soundfile as sf
+    pauses, pos = [], 0
+    for i, p in enumerate(v["plans"]):
+        if i:
+            try: pos = voix.trouver(mots, p["a"], pos)
+            except ValueError: pass
+        if p.get("pause"):
+            nxt = None
+            if i + 1 < len(v["plans"]):
+                try: nxt = voix.trouver(mots, v["plans"][i + 1]["a"], pos)
+                except ValueError: nxt = None
+            t = (mots[nxt - 1]["e"] + 0.08) if nxt else (mots[-1]["e"] + 0.1)
+            pauses.append((t, min(8.0, max(0.5, float(p["pause"])))))
+    if not pauses: return wav, mots
+    a, sr = sf.read(str(wav))
+    morceaux, dernier, decal = [], 0, 0.0
+    mots = [dict(m) for m in mots]
+    for t, d in sorted(pauses):
+        i = int(t * sr); morceaux += [a[dernier:i], np.zeros((int(d * sr),) + a.shape[1:], a.dtype)]; dernier = i
+        for m in mots:
+            if m["s"] >= t: m["s"] += d; m["e"] += d
+    morceaux.append(a[dernier:])
+    sortie = Path(dossier) / "voix_pauses.wav"
+    sf.write(str(sortie), np.concatenate(morceaux), sr)
+    print(f"  {len(pauses)} pause(s) : le clip respire avec son son d'origine", flush=True)
+    return sortie, mots
+
+
 def visuels(p):
     """Les visuels d'un plan : liste « visuels », ou l'ancien format (fichier / prompt / recherche)."""
     if p.get("visuels"): return p["visuels"]
@@ -149,6 +180,7 @@ def sans_personnes(requete):
 DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
 SONS = {}         # clé de visuel → volume du son d'origine à garder sous la voix
+VOIX_SEULES = set()   # clés dont on ne garde que les voix (Demucs), quand le clip porte une musique protégée
 
 
 def vertical(f, d, vis, duree):
@@ -161,13 +193,14 @@ def vertical(f, d, vis, duree):
         fin_prec = max((b for a, b in deja), default=0)
         if deja and debut < fin_prec: debut = fin_prec        # jamais de retour en arrière sur un passage déjà montré
     deja.append((debut, debut + duree))
-    sortie = Path(d) / f"vertical2_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
+    sortie = Path(d) / f"vertical3_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
     if not sortie.exists():
         if vis.get("remplir"):
             filtre = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps={FPS}"
         else:
             # vidéo d'origine telle quelle : entière, nette, ni zoom ni flou ni filtre ; bandes noires où vont nos textes
-            filtre = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
+            # 01/12 : un clip plus large que 4:3 est recadré en 4:3 (bords coupés) pour être plus grand dans le Short
+            filtre = (f"[0:v]crop='min(iw,ih*4/3)':ih,scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
                       f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps={FPS}")
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
@@ -203,7 +236,7 @@ def moment_fort(mp4, duree, deja=()):
         lo, hi = max(0, int((d0 - duree) * 4)), min(len(somme), int(d1 * 4) + 1)
         somme[lo:hi] = -1
     j = int(somme.argmax()) if len(somme) else 0
-    return round(max(0, j / 4 - 0.5), 1)        # un peu avant le pic : on voit arriver l'action
+    return round(max(0, j / 4 - 1.5), 1)        # 1,5 s avant le pic : on voit arriver l'action (créateur, 01/12)
 
 
 def premiere_image(mp4):
@@ -224,7 +257,7 @@ def preparer_images(v, theme, dossier):
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
-    DEJA_VU.clear(); ORIGINE.clear(); SONS.clear()
+    DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear()
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
     prets, attente = {}, {}                  # (plan, k) -> (fichier, générée, crédit) ; futur -> (plan, k, vis)
     file = ThreadPoolExecutor(max_workers=1)
@@ -240,7 +273,11 @@ def preparer_images(v, theme, dossier):
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])
                     from .x import credit
                     clips[cle] = (r["clip"], "via Reddit" if "reddit.com" in vis["x"] or "redd.it" in vis["x"] else credit(auteur))
-                    if vis.get("son"): SONS[cle] = min(0.3, float(vis["son"])) if not isinstance(vis["son"], bool) else 0.22
+                    # 01/12 (créateur) : on entend TOUJOURS le son d'origine des clips (sous la voix, pleinement dans les pauses)
+                    son_v = vis.get("son", True)
+                    if son_v == "voix": VOIX_SEULES.add(cle); son_v = True      # musique protégée : on n'en garde que les voix
+                    if son_v is not False and son_v != 0:
+                        SONS[cle] = min(0.8, float(son_v)) if not isinstance(son_v, bool) else 0.6
                     assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
                     sources[cle] = f"𝕏 @{auteur} : {vis['x']}"; fichiers.setdefault(p["_id"], jpg)
                     continue
@@ -351,12 +388,13 @@ def son_des_clips(plans, clips, mix):
             cle = sp.get("cle")
             if cle not in SONS or cle not in clips: continue
             src, deb = ORIGINE.get(clips[cle][0], (None, 0))
-            if src: pistes.append((src, deb + sp.get("decalage", 0), sp["debut"], sp["fin"] - sp["debut"], SONS[cle]))
+            if src: pistes.append((src, deb + sp.get("decalage", 0), sp["debut"], sp["fin"] - sp["debut"], SONS[cle], cle in VOIX_SEULES))
     if not pistes: return
     entrees, filtres = ["-i", str(mix)], []
     from .surete import voix_seules
-    for k, (src, deb, t0, d, vol) in enumerate(pistes, 1):
-        propre = voix_seules(src, deb, d, Path(str(mix)).parent / "cache" / "sons")   # Demucs : sans la musique protégée
+    for k, (src, deb, t0, d, vol, seules) in enumerate(pistes, 1):
+        # son d'origine entier (bruitages, moteur, cris : c'est ce qui rend le clip vivant) ; Demucs seulement si demandé
+        propre = voix_seules(src, deb, d, Path(str(mix)).parent / "cache" / "sons") if seules else None
         if propre: entrees += ["-t", f"{d:.2f}", "-i", str(propre)]
         else: entrees += ["-ss", f"{deb:.2f}", "-t", f"{d:.2f}", "-i", src]
         filtres.append(f"[{k}:a]volume={vol},afade=t=in:d=0.3,afade=t=out:st={max(0, d - 0.4):.2f}:d=0.4,"
@@ -413,6 +451,7 @@ def fabriquer(dossier, planche_seule=False):
         calage_f.write_text(json.dumps({"empreinte": empreinte, "mots": mots}, ensure_ascii=False))
         sauve.parent.mkdir(exist_ok=True); import shutil; shutil.copy(wav, sauve)
     mots = json.loads(calage_f.read_text())["mots"]
+    wav, mots = appliquer_pauses(v, mots, wav, dossier)
     import soundfile as sf
     duree = round(sf.info(str(wav)).duration + 0.4, 2)
     v["_plans"] = resoudre_plans(v, mots, duree)

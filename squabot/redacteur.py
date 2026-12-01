@@ -244,6 +244,10 @@ REGLES_CLIP = """- "visuels": [{{"x": lien exact du clip, "debut": seconde du cl
   début de l'action dite, croissant dans un même clip (le clip joue en continu, jamais deux fois le même passage).
 - Le texte raconte CE QU'ON VOIT dans l'image (planche jointe : une vignette minutée toutes les {pas} s) et ce que disent
   le post et les réponses. Rien d'inventé.
+- Le son d'origine du clip est gardé sous la voix. Sur le plan du résultat, ajoute "pause": secondes (1 à 8) : la voix
+  se tait à la fin de la phrase et le clip continue avec son son jusqu'à la fin de l'action (calcule-la avec la planche :
+  le spectateur doit VOIR le résultat en entier, jamais coupé). Puis une réaction courte.
+- Chaque clip est montré du début de l'action jusqu'au résultat ; pas d'action coupée avant la fin.
 - "texte" (gros titre) et "tampon" sur 2 ou 3 plans seulement. {compil}"""
 REGLES_ACTU = """- Chaque plan a un visuel réel : "recherche" (personne, lieu, club, émission : Wikimedia Commons), "decrit" et "stock"
   (vidéo Pexels de secours : lieux, objets, foules, jamais un visage présenté comme la vraie personne).
@@ -267,15 +271,16 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
     autres = [v for v in vids if v.get("compte") == cid]
     titres_recents = [v.get("titre") for v in autres[-15:] if v.get("titre")]
     sysmsg = SYSTEME.format(nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
-                            regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []), mots_min=65 if mode != "clip" else 55, mots_max=100)
+                            regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []), mots_min=65 if mode == "actu" else 45, mots_max=100 if mode == "actu" else 90)
     if mode == "actu":
         schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
         corps = [{"type": "text", "text": f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(
             f"[{i + 1}] {a['titre']} ({a['lien']})\n{a['texte']}" for i, a in enumerate(matiere["articles"]))}]
     else:
         pas = (matiere["clips"][0]["vu"].get("medias") or [{}])[0].get("pas", 0.5)
-        compil = ("COMPILATION : présente chaque clip (« Numéro un… »), une phrase de mise en place, une réaction, une vanne "
-                  "légère ; notre voix est la valeur ajoutée. Garde les clips dans l'ordre donné.") if mode == "compil" else ""
+        compil = ("COMPILATION de 2 ou 3 clips : pour chacun, une phrase de mise en place pendant que l'action se prépare, "
+                  "une pause sur le résultat (on le voit et l'entend en entier), une réaction courte ou une vanne légère. "
+                  "Garde les clips dans l'ordre donné.") if mode == "compil" else ""
         schema = SCHEMA.format(plan_exemple=PLAN_CLIP, regles_plans=REGLES_CLIP.format(pas=pas, compil=compil), source_desc="")
         corps = [{"type": "text", "text": "\n\n".join(resume_clip(o, i + 1) for i, o in enumerate(matiere["clips"]))}]
         for o in matiere["clips"][:3]:
@@ -385,8 +390,8 @@ def rediger(jours=3, max_par_chaine=3):
                     arts = articles(s)
                     if len(arts) >= 2: matiere = {"sujet": s, "articles": arts}
                     else: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True)
-            elif mode == "compil" and len(clips) >= 3:
-                matiere = {"clips": [clips.pop(0) for _ in range(min(4, len(clips)))]}
+            elif mode == "compil" and len(clips) >= 2:
+                matiere = {"clips": [clips.pop(0) for _ in range(min(3, len(clips)))]}
             elif clips:
                 matiere = {"clips": [clips.pop(0)]}
             if not matiere: print("  plus de matière pour", cid, flush=True); break
