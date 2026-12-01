@@ -36,7 +36,7 @@ def synthese_auto(texte, sortie, reglage, langue="fr", registre="jeune", accent=
     from .oral import a_dire
     texte = a_dire(texte, langue, registre, accent)
     pret = voix_pretes(texte, reglage)
-    if pret.exists():                           # déjà faite sur la carte graphique de Kaggle (voir kaggle_voix.py)
+    if reglage.get("modele") != "gemini" and pret.exists():                           # déjà faite sur la carte graphique de Kaggle (voir kaggle_voix.py)
         import subprocess
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(pret), "-ar", "48000", "-ac", "1", str(sortie)], check=True)
         print("  voix prête (Kaggle)", flush=True)
@@ -60,8 +60,41 @@ def _tempo(wav, reglage):
     shutil.move(tmp, wav)
 
 
+GEMINI_TTS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts"]
+
+
+def synthese_gemini(texte, sortie, voix="Charon", consigne=""):
+    """Voix Gemini (gratuite, clé GEMINI_API_KEY), choisie par le créateur le 01/12 : Charon (posé), Leda (jeune femme)."""
+    import base64, json, os, urllib.request, urllib.error, wave
+    cle = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not cle: raise RuntimeError("GEMINI_API_KEY absente")
+    consigne = consigne or "Lis ce texte en français de France, naturellement, comme un conteur vivant qui raconte une histoire vraie à un ami"
+    corps = {"contents": [{"parts": [{"text": f"{consigne} :\n\n{texte}"}]}],
+             "generationConfig": {"responseModalities": ["AUDIO"],
+                                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voix}}}}}
+    err = []
+    for modele in GEMINI_TTS:
+        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
+                                     json.dumps(corps).encode(), {"Content-Type": "application/json", "x-goog-api-key": cle})
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r: d = json.load(r)
+            pcm = base64.b64decode(d["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+        except Exception as e:
+            err.append(f"{modele}: {e}"); continue
+        with wave.open(str(sortie), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+        return sf.info(str(sortie)).duration
+    raise RuntimeError("Gemini TTS : " + " | ".join(err)[:400])
+
+
 def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
-    """VoxCPM2 (Python à part) puis, en secours, Edge ; si Edge refuse, Kokoro (jamais d'arrêt)."""
+    """Gemini (si choisi) ou VoxCPM2 (Python à part) puis, en secours, Edge ; si Edge refuse, Kokoro (jamais d'arrêt)."""
+    if reglage.get("modele") == "gemini":
+        try:
+            return synthese_gemini(texte, sortie, reglage.get("voix_gemini", "Charon"), reglage.get("consigne", "")), "gemini"
+        except Exception as e:
+            print("  voix Gemini indisponible, repli :", str(e)[:200], flush=True)
+            reglage = {**reglage, "modele": "voxcpm"}
     if reglage.get("modele") == "voxcpm":
         import os, subprocess, tempfile
         py = os.environ.get("SQUABOT_VOX_PYTHON")

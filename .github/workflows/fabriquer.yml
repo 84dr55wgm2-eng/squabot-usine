@@ -51,6 +51,7 @@ jobs:
               from squabot import config, voix, oral
               c = config.compte(v['compte']) or {}
               t = oral.a_dire(v.get('script', ''), c.get('langue', 'fr'), c.get('registre', 'jeune'), c.get('accent'))
+              if (c.get('voix') or {}).get('modele') == 'gemini': return True     # Gemini : rapide, pas besoin de Kaggle
               return voix.voix_pretes(t, c.get('voix') or {}).exists()
           l = [v['id'] for v in l if v.get('statut') == 'a_fabriquer' and (not s or v['id'] == s)
                and (s or presse(v) or voix_prete(v))]
@@ -134,6 +135,9 @@ jobs:
           PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           X_CT0: ${{ secrets.X_CT0 }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ID: ${{ matrix.id }}
         run: |
           dossier="donnees/data/videos/$ID"
