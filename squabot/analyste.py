@@ -51,10 +51,12 @@ def analyser():
                             {"ids": "channel==MINE", "startDate": debut, "endDate": maintenant.strftime("%Y-%m-%d"),
                              "metrics": "views,averageViewDuration,averageViewPercentage,likes,subscribersGained",
                              "filters": f"video=={vid}"}), j)
+                        if not r.get("rows"): print(f"  rétention {vid} : pas encore de données", flush=True)
                         if r.get("rows"):
                             _, duree, pct, _, abos = r["rows"][0]
                             s.update(duree_moyenne_s=duree, pourcentage_regarde=pct, abonnes_gagnes=abos)
                     except Exception as e:
+                        print(f"  rétention {vid} refusée :", e, getattr(e, "read", lambda: b"")()[:300], flush=True)
                         if "403" in str(e): s["retention_refusee"] = True
                 # ne décolle pas : publique depuis 3 h et moins de 25 vues
                 if s["visibilite"] == "public" and sn.get("publishedAt") and not s.get("alerte_vues"):
