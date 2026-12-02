@@ -18,6 +18,8 @@ export type Perso = {
   /** expressions dans le temps : [[t, "shock"], …] */
   expr?: [number, Expr][];
   parle?: boolean; accessoire?: Prop; bras?: FrontOpts["arm"];
+  /** 0..1 : l'accessoire monte de la poitrine vers le visage (lire, boire) */
+  hauteur_main?: number;
   apparait?: number; disparait?: number;
 };
 export type Objet = { image: string; x: number; y: number; l: number; apparait?: number; disparait?: number; rot?: number };
@@ -80,7 +82,7 @@ const Personnage: React.FC<{ p: Perso; t: number; mots: Mot[]; t0: number }> = (
       bodySide(pen, p.tenue, o);
     } else {
       const o: FrontOpts = { phase, expr, mode: marche ? "stroll" : (p.mode === "sit" ? "sit" : "stand"), blink, talk, seed: 3,
-        prop: p.accessoire ?? null, arm: p.bras };
+        prop: p.accessoire ?? null, arm: p.bras, reach: p.hauteur_main };
       bodyFront(pen, p.tenue, o);
     }
   });

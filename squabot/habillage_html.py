@@ -91,8 +91,8 @@ STYLES = {
 .carton small{display:none}
 .carton b{display:block;font-size:100px;line-height:1;color:#fff8e6;text-transform:uppercase;-webkit-text-stroke:12px #2a1a10;paint-order:stroke fill}
 .fleche{position:absolute;width:190px;height:190px;opacity:0}
-.tampon{position:absolute;left:50%;top:900px;transform:translate(-50%,-50%) rotate(-8deg);font-size:90px;color:#c8102e;border:9px solid #c8102e;
-  padding:6px 34px;border-radius:14px;text-transform:uppercase;opacity:0;background:rgba(255,248,230,.85)}
+.tampon{position:absolute;left:50%;top:760px;transform:translate(-50%,-50%) rotate(-8deg);font-size:160px;color:#c8102e;border:14px solid #c8102e;
+  padding:4px 44px;border-radius:20px;font-weight:900;text-transform:uppercase;opacity:0;background:rgba(255,248,230,.85)}
 .sous{position:absolute;left:60px;right:60px;bottom:260px;text-align:center;font-size:74px;line-height:1.02;color:#fff;text-transform:uppercase;opacity:0;
   -webkit-text-stroke:11px #000;paint-order:stroke fill}
 .sous span{display:inline-block;margin:0 .12em}
