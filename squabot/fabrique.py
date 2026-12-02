@@ -434,8 +434,9 @@ def faire_miniature(v, dossier, fichiers, th):
 def fabriquer(dossier, planche_seule=False):
     dossier = Path(dossier); v = lire(dossier); c = verifier(v); th = c["theme_detail"]
     t0 = time.time()
+    if v.get("dialogue"): v["script"] = " ".join(r["dit"].strip() for r in v["dialogue"])   # texte dit = toutes les répliques
     script = v["script"].strip()
-    empreinte = hashlib.md5(f"{script}{c['voix']}".encode()).hexdigest()[:10]
+    empreinte = hashlib.md5(f"{script}{c['voix']}{v.get('voix_persos')}".encode()).hexdigest()[:10]
     wav, calage_f = dossier / "voix.wav", dossier / "mots.json"
     sauve = dossier / "cache" / f"voix_{empreinte}.wav"           # la voix survit d'une fabrication à l'autre
     if not wav.exists() and sauve.exists(): import shutil; shutil.copy(sauve, wav)
@@ -443,7 +444,10 @@ def fabriquer(dossier, planche_seule=False):
         for essai in range(3):     # la voix peut dérailler sur une phrase : on la refait avec un autre tirage
             os.environ["SQUABOT_VOX_GRAINE"] = str(100 * essai)
             print("Voix…" + (f" (essai {essai + 1})" if essai else ""), flush=True)
-            _, utilisee = voix.synthese_auto(script, wav, c["voix"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"))
+            if v.get("dialogue"):                # plusieurs personnages, une voix chacun (format drama)
+                _, utilisee = voix.synthese_dialogue(v["dialogue"], wav, v.get("voix_persos") or {}, v.get("consigne_jeu", ""))
+            else:
+                _, utilisee = voix.synthese_auto(script, wav, c["voix"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"))
             v["voix_utilisee"] = utilisee
             print("Calage mot à mot…", flush=True)
             mots = voix.calage(wav, script, langue=c.get("langue", "fr"))

@@ -200,3 +200,77 @@ def trouver(mots, fragment, apres=0):
     for i in range(apres, len(n)):          # tolérance : premier mot seulement (« d'enlever » contient « enlever »)
         if n[i] == cible[0] or (len(cible[0]) > 3 and n[i].endswith(cible[0])): return i
     raise ValueError(f"« {fragment} » introuvable dans le script après le mot {apres}")
+
+
+def _morceaux(dialogue):
+    """Répliques consécutives regroupées par morceaux d'au plus 2 personnages (limite de Gemini multi-voix)."""
+    out = []
+    for r in dialogue:
+        if out and len({x["qui"] for x in out[-1]} | {r["qui"]}) <= 2: out[-1].append(r)
+        else: out.append([r])
+    return out
+
+
+def _gemini_multi(lignes, sortie, voix_persos, consigne):
+    """Un morceau de dialogue (1 ou 2 personnages) en un seul appel Gemini."""
+    import base64, json, os, urllib.request, wave
+    cle = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not cle: raise RuntimeError("GEMINI_API_KEY absente")
+    qui = list(dict.fromkeys(r["qui"] for r in lignes))
+    nom = lambda q: re.sub(r"[^A-Za-z]", "", unicodedata.normalize("NFKD", q).encode("ascii", "ignore").decode()).capitalize() or "Perso"
+    texte = "\n".join(f"{nom(r['qui'])}: {r['dit']}" for r in lignes)
+    styles = "\n".join(f"- {nom(q)} : {(voix_persos.get(q) or {}).get('jeu', '')}" for q in qui)
+    invite = f"{consigne}\n{styles}\n\n{texte}"
+    vg = lambda q: (voix_persos.get(q) or {}).get("gemini", "Charon")
+    if len(qui) == 1: sc = {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vg(qui[0])}}}
+    else: sc = {"multiSpeakerVoiceConfig": {"speakerVoiceConfigs": [
+        {"speaker": nom(q), "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vg(q)}}} for q in qui]}}
+    corps = {"contents": [{"parts": [{"text": invite}]}], "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": sc}}
+    err = []
+    for modele in GEMINI_TTS:
+        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
+                                     json.dumps(corps).encode(), {"Content-Type": "application/json", "x-goog-api-key": cle})
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r: d = json.load(r)
+            pcm = base64.b64decode(d["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+        except Exception as e:
+            err.append(f"{modele}: {e}"); continue
+        with wave.open(str(sortie), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+        return
+    raise RuntimeError(" | ".join(err)[:300])
+
+
+def synthese_dialogue(dialogue, sortie, voix_persos, consigne=""):
+    """Dialogue joué à plusieurs voix : Gemini multi-voix par morceaux de 2 personnages ; si Gemini refuse (quota),
+    chaque réplique en voix Edge propre au personnage. Renvoie (durée, moteur)."""
+    import subprocess, tempfile
+    consigne = consigne or ("Joue cette scène de dessin animé en français de France, comme des comédiens de doublage : "
+                            "vraies émotions, rythme vif, aucune lecture monotone. Les personnages :")
+    tmp = Path(tempfile.mkdtemp()); parts, moteur = [], "gemini-multi"
+    try:
+        for i, m in enumerate(_morceaux(dialogue)):
+            f = tmp / f"m{i}.wav"; _gemini_multi(m, f, voix_persos, consigne); parts.append(f)
+    except Exception as e:
+        print("  dialogue Gemini indisponible, voix Edge par personnage :", str(e)[:200], flush=True)
+        parts, moteur = [], "edge-multi"
+        for i, r in enumerate(dialogue):
+            vp = voix_persos.get(r["qui"]) or {}
+            f = tmp / f"r{i}.wav"
+            try: synthese_edge(r["dit"], f, vp.get("edge", "fr-FR-HenriNeural"), vp.get("vitesse", 1.05))
+            except Exception: synthese(r["dit"], f, "ff_siwis", 1.1, "fr-fr"); moteur = "kokoro"
+            parts.append(f)
+    liste = tmp / "liste.txt"
+    sil = tmp / "sil.wav"
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "0.25", str(sil)], check=True)
+    norm = []
+    for k, p in enumerate(parts):
+        q = tmp / f"n{k}.wav"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(p), "-ar", "24000", "-ac", "1", str(q)], check=True)
+        norm += [q, sil]
+    liste.write_text("".join(f"file '{q}'\n" for q in norm))
+    brut = tmp / "brut.wav"
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(liste), str(brut)], check=True)
+    from .oral import resserrer
+    resserrer(brut, sortie, pause_max=0.35)
+    return sf.info(str(sortie)).duration, moteur
