@@ -51,7 +51,7 @@ def essai(nom, repo, etapes, guidance):
         t1 = time.time()
         try:
             img = load_image(BASE + k + ".jpg").resize((W, H))
-            out = pipe(image=img, prompt_embeds=EMB[k], negative_prompt_embeds=EMB_NEG if guidance > 1 else None,
+            out = pipe(image=img, prompt_embeds=EMB[k].to("cuda"), negative_prompt_embeds=EMB_NEG.to("cuda") if guidance > 1 else None,
                        height=H, width=W, num_frames=F, num_inference_steps=etapes, guidance_scale=guidance,
                        generator=torch.Generator("cpu").manual_seed(7)).frames[0]
             f = f"/kaggle/working/sortie/{nom}_{k}.mp4"
