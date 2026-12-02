@@ -58,6 +58,21 @@ def analyser():
                     except Exception as e:
                         print(f"  rétention {vid} refusée :", e, getattr(e, "read", lambda: b"")()[:300], flush=True)
                         if "403" in str(e): s["retention_refusee"] = True
+                # courbe de décrochage (YouTube Analytics, dimension elapsedVideoTimeRatio) : où les gens partent.
+                # Méthode reprise de darkzOGx/youtube-automation-agent (MIT). Une fois toutes les 12 h, dès 30 vues.
+                if s["visibilite"] == "public" and vues >= 30 and not s.get("retention_refusee"):
+                    der = s.get("courbe_le") or ""
+                    if not der or (maintenant - datetime.datetime.fromisoformat(der).replace(tzinfo=datetime.timezone.utc)).total_seconds() > 12 * 3600:
+                        try:
+                            r = _api("https://youtubeanalytics.googleapis.com/v2/reports?" + urllib.parse.urlencode(
+                                {"ids": "channel==MINE", "startDate": (sn.get("publishedAt") or "2026-01-01")[:10],
+                                 "endDate": maintenant.strftime("%Y-%m-%d"), "dimensions": "elapsedVideoTimeRatio",
+                                 "metrics": "audienceWatchRatio,relativeRetentionPerformance", "filters": f"video=={vid}"}), j)
+                            if r.get("rows"):
+                                s["courbe"] = [[round(a, 3), round(b, 3), round(c, 3)] for a, b, c in r["rows"]]
+                            s["courbe_le"] = maintenant.strftime("%Y-%m-%dT%H:%M")
+                        except Exception as e:
+                            print(f"  courbe {vid} :", e, getattr(e, "read", lambda: b"")()[:200], flush=True)
                 # ne décolle pas : publique depuis 3 h et moins de 25 vues
                 if s["visibilite"] == "public" and sn.get("publishedAt") and not s.get("alerte_vues"):
                     age = (maintenant - datetime.datetime.fromisoformat(sn["publishedAt"].replace("Z", "+00:00"))).total_seconds() / 3600

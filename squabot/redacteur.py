@@ -353,8 +353,14 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
     registre = compte.get("registre", "jeune")
     autres = [v for v in vids if v.get("compte") == cid]
     titres_recents = [v.get("titre") for v in autres[-15:] if v.get("titre")]
+    try:
+        from .experiences import consigne
+        exp_txt, exp = consigne(cid, vids)
+    except Exception as e: exp_txt, exp = "", None; print("  expériences :", e, flush=True)
+    court = exp == {"variable": "duree", "valeur": "court"}
     sysmsg = SYSTEME.format(nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
-                            regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []), mots_min=65 if mode == "actu" else 45, mots_max=100 if mode == "actu" else 90)
+                            regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []),
+                            mots_min=45 if court else 65 if mode == "actu" else 45, mots_max=60 if court else 100 if mode == "actu" else 90)
     if mode == "actu":
         schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
         corps = [{"type": "text", "text": f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(
@@ -382,6 +388,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         bilan = pour_redacteur(cid)
     except Exception as e: bilan = ""; print("  palmarès :", e, flush=True)
     if bilan: corps[0]["text"] += "\n\nAUDIENCE DE LA CHAÎNE (vues, likes, commentaires réels) :\n" + bilan
+    if exp_txt: corps[0]["text"] += "\n\n" + exp_txt
     corps[0]["text"] += (f"\n\nTitres déjà publiés par la chaîne (ne pas répéter l'angle) : {titres_recents}\n\n{schema}")
     sysmsg += ("\n\nCE QUI EST VRAI AUJOURD'HUI (prioritaire sur ta mémoire) :\n" + contexte_du_jour() +
                "\nNe présente jamais comme à venir, rumeur ou fuite ce qui est déjà sorti ou arrivé. Si la matière est périmée, "
@@ -398,6 +405,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         if v.get("refus"):
             print(f"  refusé par {qui} : {str(v['refus'])[:150]}", flush=True); return None
         v = completer(v, cid, theme, mode, matiere, creneau)
+        if exp: v["experience"] = exp
         bloq, cons = qualite.controler(v, autres)
         print(f"  {qui} : « {v.get('titre')} » {len(v['script'].split())} mots, {len(v['plans'])} plans"
               + (f" — à corriger : {bloq}" if bloq else " — OK"), flush=True)

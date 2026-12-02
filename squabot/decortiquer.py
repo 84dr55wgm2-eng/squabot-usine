@@ -42,7 +42,7 @@ def decortiquer(url):
 
 NICHES = {
     "wtfclub": ["animaux drôles", "chat drôle", "chien mignon", "vidéo insolite", "animal incroyable"],
-    "story2fou": ["histoire vraie incroyable", "légende du football", "anecdote célébrité", "destin incroyable"],
+    "story2fou": ["résumé match", "actu sport", "exploit sportif", "mort d'une star", "histoire vraie incroyable"],
     "glitch2fou": ["histoire jeu vidéo", "anecdote jeux vidéo", "record jeu vidéo", "secret jeu vidéo"],
 }
 
@@ -54,8 +54,10 @@ def _yt(chemin, **q):
         return json.load(r)
 
 
-def chercher_viraux(par_chaine=7, jours=45):
-    """Shorts francophones les plus vus des derniers jours, par niche de chaque chaîne."""
+def chercher_viraux(par_chaine=7, jours=14):
+    """Radar des Shorts « hors norme » de nos niches (méthode outlier de darkzOGx/youtube-automation-agent, MIT) :
+    multiplicateur = vues de la vidéo ÷ vues moyennes par vidéo de SA chaîne. Une petite chaîne qui fait ×10 montre un
+    FORMAT qui marche (reproductible) ; une grosse chaîne à sa moyenne ne montre que sa notoriété."""
     import datetime
     apres = (datetime.datetime.utcnow() - datetime.timedelta(days=jours)).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = {}
@@ -64,7 +66,7 @@ def chercher_viraux(par_chaine=7, jours=45):
         for q in requetes:
             try:
                 r = _yt("search", part="id", q=q + " #shorts", type="video", videoDuration="short", order="viewCount",
-                        regionCode="FR", relevanceLanguage="fr", publishedAfter=apres, maxResults=10)
+                        regionCode="FR", relevanceLanguage="fr", publishedAfter=apres, maxResults=15)
                 ids += [it["id"]["videoId"] for it in r.get("items", [])]
             except Exception as e:
                 print("  recherche ratée :", q, e, flush=True)
@@ -74,10 +76,35 @@ def chercher_viraux(par_chaine=7, jours=45):
             r = _yt("videos", part="statistics,contentDetails,snippet", id=",".join(ids[i:i + 50]))
             for it in r.get("items", []):
                 stats.append({"id": it["id"], "titre": it["snippet"]["title"], "chaine": it["snippet"]["channelTitle"],
-                              "vues": int(it["statistics"].get("viewCount", 0)), "duree": it["contentDetails"]["duration"]})
-        stats.sort(key=lambda s: -s["vues"])
+                              "chaine_id": it["snippet"]["channelId"], "publiee": it["snippet"].get("publishedAt", "")[:10],
+                              "vues": int(it["statistics"].get("viewCount", 0)), "likes": int(it["statistics"].get("likeCount", 0)),
+                              "commentaires": int(it["statistics"].get("commentCount", 0)), "duree": it["contentDetails"]["duration"]})
+        chaines = list({x["chaine_id"] for x in stats})
+        moy = {}
+        for i in range(0, len(chaines), 50):
+            try:
+                for it in _yt("channels", part="statistics", id=",".join(chaines[i:i + 50])).get("items", []):
+                    st = it["statistics"]
+                    moy[it["id"]] = int(st.get("viewCount", 0)) / max(int(st.get("videoCount", 1)), 1)
+            except Exception as e: print("  chaînes :", e, flush=True)
+        for x in stats:
+            x["multiplicateur"] = round(x["vues"] / max(moy.get(x["chaine_id"], x["vues"]), 1), 1)
+            x["engagement"] = round(100 * (x["likes"] + 3 * x["commentaires"]) / max(x["vues"], 1), 1)
+        stats = [x for x in stats if x["vues"] >= 20000]
+        stats.sort(key=lambda x: -(min(x["multiplicateur"], 30) * (x["vues"] ** 0.5)))
         out[compte] = stats[:par_chaine]
     return out
+
+
+def radar_md(trouves):
+    """data/analyse/radar.md : ce qui explose en ce moment dans nos niches (relu par le rédacteur)."""
+    import datetime
+    l = [f"# Radar des Shorts hors norme ({datetime.date.today():%d/%m/%Y})",
+         "_Multiplicateur = vues ÷ moyenne de la chaîne. On copie le FORMAT, jamais le contenu._", ""]
+    for compte, xs in trouves.items():
+        l += [f"## {compte}", ""] + [f"- ×{x['multiplicateur']} · {x['vues']:,} vues · {x['engagement']} % engag. · « {x['titre']} » "
+                                     f"({x['chaine']}, {x['publiee']}) https://youtube.com/shorts/{x['id']}" for x in xs] + [""]
+    (config.RACINE / "data" / "analyse" / "radar.md").write_text("\n".join(l) + "\n")
 
 
 def viraux(par_chaine=7):
@@ -87,12 +114,18 @@ def viraux(par_chaine=7):
     dossier = config.RACINE / "data" / "analyse" / "modeles"
     trouves = chercher_viraux(par_chaine)
     (config.RACINE / "data" / "analyse" / "viraux.json").write_text(json.dumps(trouves, ensure_ascii=False, indent=1))
+    radar_md(trouves)
+    import datetime
+    if datetime.date.today().weekday() != 0 and (config.RACINE / "data" / "analyse" / "recettes.md").exists():
+        print("radar mis à jour ; recettes refaites seulement le lundi (ménage Gemini)", flush=True); return
     resume = []
     for compte, liste in trouves.items():
-        textes = []
+        textes, nouveaux = [], 0
         for s in liste:
             f = dossier / f"{s['id']}.md"
             if not f.exists():
+                if nouveaux >= 3: continue                # 3 vidéos regardées par niche et par passage, pas plus
+                nouveaux += 1
                 try: decortiquer(f"https://www.youtube.com/shorts/{s['id']}")
                 except SystemExit as e: print("  ", s["id"], e, flush=True); continue
             textes.append(f"## {s['titre']} ({s['vues']:,} vues, {s['duree']}, {s['chaine']})\n" + f.read_text()[:6000])

@@ -164,6 +164,12 @@ jobs:
           git commit -m "Vidéo fabriquée : $ID [skip ci]"
           for i in 1 2 3 4 5 6; do git pull --rebase -X theirs origin main && git push && exit 0; sleep $((i * 7)); done
           exit 1
+      - name: Rejetée par le contrôle auto ? Le rédacteur réécrit le créneau
+        if: always()
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          [ -f refaire.flag ] || exit 0
+          echo "Refusée par le contrôle : $(cat refaire.flag)"; gh workflow run redacteur.yml --repo ${{ github.repository }} -f max=1 || true
   publier:
     needs: fabriquer
     if: always() && needs.fabriquer.result != 'skipped'

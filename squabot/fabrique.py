@@ -571,6 +571,11 @@ def fabriquer(dossier, planche_seule=False):
     v["duree"] = duree
     v["credits_images"] = sorted(set(x for x in sources.values() if x))
     v["credit_musique"] = credit_musique
+    # minutage des plans : sert à relier la courbe de décrochage YouTube au plan qu'on voyait (palmares.py)
+    v["minutage"] = [[round(p.get("_debut", 0), 2), p.get("type"), (p.get("a") or "")[:40],
+                      "clip" if any(w.get("x") for w in (p.get("visuels") or [])) else
+                      "image" if p.get("visuels") or p.get("fichier") else "graphique", (p.get("texte") or "")[:30]]
+                     for p in v["_plans"]]
     from . import surete                         # filet NudeNet : rien de dénudé ne part seul
     nu = surete.nudite(sortie)
     if nu:
@@ -582,10 +587,26 @@ def fabriquer(dossier, planche_seule=False):
         v["controle"] = c
         print("Contrôle :", controle.resume(c), flush=True)
         graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave" and not p["quoi"].startswith("(IA)")]
-        if graves and not v.get("alerte"): v["alerte"] = "contrôle : " + " ; ".join(graves)
+        if graves and not v.get("alerte"):
+            # Audit automatique : une vidéo qui enfreint une règle grave du créateur n'est pas montrée, elle est
+            # rejetée et remplacée (le rédacteur réécrit le créneau libéré, en lisant la leçon). Au plus 2 par
+            # chaîne et par jour, sinon on la garde « à vérifier » pour ne pas tourner en rond.
+            jour = time.strftime("%Y-%m-%d")
+            deja = sum(1 for f in (config.RACINE / "data" / "videos").glob("*/video.json")
+                       if f'"rejet_auto": "{jour}' in f.read_text() and f'"compte": "{v.get("compte")}"' in f.read_text())
+            if deja < 2:
+                v["statut_force"] = "rejete"; v["rejet"] = "contrôle auto : " + " ; ".join(graves)
+                v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
+                a = config.RACINE / "data" / "analyse" / "apprentissages.md"
+                with a.open("a") as fh:
+                    fh.write(f"\n- {time.strftime('%d/%m/%Y')} · contrôle auto ({v.get('compte')}) : « {v.get('titre')} » refusée — "
+                             + " ; ".join(graves) + ". Ne pas refaire ce montage.\n")
+                (config.RACINE.parent / "refaire.flag").write_text(v["id"])
+            else:
+                v["alerte"] = "contrôle : " + " ; ".join(graves)
     except Exception as e:
         print("  contrôle impossible :", str(e)[:200], flush=True)
-    v["statut"] = "a_verifier" if v.get("alerte") else "prete"     # prête : partira seule à son créneau
+    v["statut"] = v.pop("statut_force", None) or ("a_verifier" if v.get("alerte") else "prete")   # prête : partira seule
     if v.get("alerte"):
         from .notif import envoyer
         envoyer(f"À vérifier : {v.get('titre', v['id'])}", v["alerte"], 4, "warning")

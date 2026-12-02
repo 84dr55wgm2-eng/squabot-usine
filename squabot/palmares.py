@@ -31,6 +31,43 @@ def _vues_48h(s, pub):
     return None
 
 
+def _minutage(v):
+    """[[début s, type, premiers mots, nature du visuel, texte]] : enregistré à la fabrication, sinon estimé
+    d'après la place des premiers mots de chaque plan dans le script (vidéos plus anciennes)."""
+    if v.get("minutage"): return v["minutage"]
+    mots = re.findall(r"\w+", (v.get("script") or "").lower()); duree = v.get("duree") or 0
+    out, k = [], 0
+    for p in v.get("plans") or []:
+        a = re.findall(r"\w+", (p.get("a") or "").lower())
+        for i in range(k, len(mots)):
+            if a and mots[i:i + len(a)] == a: k = i; break
+        nat = "clip" if any(w.get("x") for w in (p.get("visuels") or [])) else "image" if p.get("visuels") else "graphique"
+        out.append([round(duree * k / max(len(mots), 1), 2), p.get("type"), (p.get("a") or "")[:40], nat, (p.get("texte") or "")[:30]])
+    return out
+
+
+def decrochage(s, v):
+    """Lit la courbe YouTube : part restée à 3 s (accroche), plus forte chute (et le plan à l'écran), revisionnage."""
+    c, duree = s.get("courbe"), v.get("duree") or 0
+    if not c or len(c) < 10 or not duree: return None
+    pts = [(r * duree, w) for r, w, _ in c]
+    a3 = next((w for t, w in pts if t >= 3), pts[0][1])
+    pire, ou = 0, None
+    for i in range(1, len(pts)):
+        if pts[i][0] < 3: continue            # le décrochage du tout début est l'affaire de l'accroche
+        d = pts[i - 1][1] - pts[i][1]
+        if d > pire: pire, ou = d, pts[i][0]
+    pics = [t for (t, w), (_, w0) in zip(pts[1:], pts) if w - w0 > 0.05]
+    plans = _minutage(v)
+    def plan_a(t):
+        p = [m for m in plans if m[0] <= t]
+        return p[-1] if p else None
+    pa = plan_a(ou) if ou is not None else None
+    return {"reste_3s": round(100 * a3), "chute_pts": round(100 * pire), "chute_a_s": round(ou or 0, 1),
+            "plan_chute": (f"plan {pa[1]} ({pa[3]}) « {pa[2]} »" + (f" texte {pa[4]}" if pa[4] else "")) if pa else None,
+            "revu_a_s": [round(t, 1) for t in pics[:3]], "fin": round(100 * pts[-1][1])}
+
+
 def lignes():
     """Une ligne par vidéo publiée : chiffres + ce qui la décrit (format, sujet, heure, musique, note du contrôle)."""
     try: suivi = json.loads((A() / "suivi.json").read_text())
@@ -60,6 +97,7 @@ def lignes():
             "duree_s": round(v.get("duree") or 0), "clips": clips, "plans": len(plans),
             "heure_ottawa": JOURS[pub.astimezone(OTTAWA).weekday()] + pub.astimezone(OTTAWA).strftime(" %H h") if pub else None,
             "musique": v.get("credit_musique"), "note_controle": (v.get("controle") or {}).get("note"),
+            "decrochage": decrochage(s, v), "experience": v.get("experience"),
             "avis_createur": " ".join(x for x in (v.get("note_createur"), v.get("avis_pouce"), v.get("avis_createur")) if x) or None,
         })
     return out
@@ -92,6 +130,10 @@ def palmares():
     (A() / "palmares.json").write_text(json.dumps(par, ensure_ascii=False, indent=1) + "\n")
     (A() / "palmares.md").write_text("\n".join(md) + "\n")
     print(f"palmarès : {len(ls)} vidéos publiques, {len(par)} chaînes", flush=True)
+    try:
+        from .experiences import evaluer
+        evaluer(par)
+    except Exception as e: print("  expériences :", e, flush=True)
     return par
 
 
@@ -99,7 +141,10 @@ def _fiche(x):
     return (f"« {x['titre']} » : {x['vues']} vues ({x['verdict']}, ×{x['indice']} la médiane), {x['likes']} likes, "
             f"{x['commentaires']} commentaires" + (f", regardée à {round(x['regarde_pct'])} %" if x.get("regarde_pct") else "")
             + f" ; format {x['format'] or '?'}, {x['duree_s']} s, {x['clips']} plans de clips / {x['plans']}, publiée {x['heure_ottawa']} (Ottawa)"
-            + (f" ; avis du créateur : {x['avis_createur']}" if x.get("avis_createur") else ""))
+            + (f" ; avis du créateur : {x['avis_createur']}" if x.get("avis_createur") else "")
+            + (lambda d: f" ; COURBE : {d['reste_3s']} % encore là à 3 s, plus forte chute −{d['chute_pts']} pts à {d['chute_a_s']} s"
+               + (f" sur {d['plan_chute']}" if d.get("plan_chute") else "") + (f", revisionnée vers {d['revu_a_s']} s" if d["revu_a_s"] else "")
+               + f", {d['fin']} % à la fin")(x["decrochage"]) if x.get("decrochage") else "")
 
 
 def lecons(cid, par=None, forcer=False):
@@ -148,6 +193,11 @@ def pour_redacteur(cid):
     try: le = lecons(cid, par)
     except Exception as e: le = ""; print("  leçons :", e, flush=True)
     if le: morceaux.append("LEÇONS TIRÉES DES CHIFFRES :\n" + re.sub(r"^_.*_\n+", "", le).strip())
+    try:                                         # ce qui explose en ce moment dans la niche (radar, decortiquer.py)
+        rad = json.loads((A() / "viraux.json").read_text()).get(cid) or []
+        if rad: morceaux.append("CE QUI EXPLOSE EN CE MOMENT DANS LA NICHE (s'inspirer du FORMAT et de l'angle, jamais copier) :\n"
+                                + "\n".join(f"- ×{x.get('multiplicateur', '?')} la moyenne de sa chaîne, {x['vues']:,} vues : « {x['titre']} »" for x in rad[:5]))
+    except Exception: pass
     return "\n\n".join(morceaux)
 
 

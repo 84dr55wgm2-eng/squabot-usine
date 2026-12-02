@@ -5,7 +5,7 @@ on:
     inputs:
       n: {description: "vidéos par chaîne", default: "7"}
   schedule:
-    - cron: "23 5 * * 1"        # chaque lundi
+    - cron: "23 5 * * *"        # chaque jour (0 h 23 Ottawa) : radar des Shorts hors norme
 permissions: {contents: read}
 jobs:
   v:

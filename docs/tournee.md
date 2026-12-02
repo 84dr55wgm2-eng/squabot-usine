@@ -26,6 +26,12 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    - une vidéo qui marche (beaucoup plus de vues que les autres de sa chaîne) : note ce qui la distingue (sujet, durée,
      accroche, format) et écris les prochaines dans cet esprit ; une vidéo à < 25 vues : note l'hypothèse ;
    - réponds-y en passant ensuite `traite: true`. Relis `apprentissages.md` (la mémoire des chaînes) et `data/analyse/recettes.md` (recettes des Shorts viraux de nos niches) avant d'écrire.
+0 quater. **Audience (le bot apprend seul)** : avant d'écrire, lis `data/analyse/palmares.md` (vues à 48 h, carton/flop,
+   courbe de décrochage), `data/analyse/lecons/<compte>.md`, `data/analyse/radar.md` (Shorts hors norme de la niche) et
+   `data/analyse/experiences.json`. Respecte les `regles` apprises de la chaîne. Pour l'expérience `en_cours`, mets dans
+   chaque `video.json` que tu écris `"experience": {"variable": …, "valeur": …}` en alternant les deux valeurs (celle qui a
+   le moins de vidéos d'abord) et applique-la (voir `squabot/experiences.py` → `VARIABLES`). Ne change pas d'expérience
+   toi-même : le palmarès les clôt quand les chiffres suffisent.
 0 ter. **Post du jour** (onglet Posts de chaque chaîne : YouTube ne permet pas de le publier par programme, le créateur
    le copie-colle) : une fois par jour et par chaîne, écris `data/posts/<AAAA-MM-JJ>-<compte>.json` :
    `{"compte": …, "type": "sondage" | "question" | "teaser", "texte": "…", "options": ["…", "…"] (sondage, 2 à 4),
@@ -114,5 +120,17 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
 6 ter. **Variété** : lance `python -m squabot variete` ; si une chaîne dépasse 35, écris ses prochaines vidéos dans
    des formes et accroches qu'elle n'a pas utilisées récemment.
 7. **Journal** : écris `data/journal/<date>.md` en 5 lignes maximum (vidéos écrites, corrigées, sujets écartés et pourquoi).
+
+8. **Le dimanche seulement : bilan de la semaine (remplace l'audit du créateur)**. Lis `data/analyse/palmares.md`,
+   `data/analyse/lecons/`, les rapports `data/controles/` de la semaine, `data/analyse/commentaires.json`, les lignes
+   récentes de `data/analyse/apprentissages.md` (avis du créateur, rejets du contrôle auto) et `data/analyse/experiences.json`.
+   Puis, seul :
+   - transforme chaque reproche qui revient (avis du créateur, contrôle, commentaires) en **règle vérifiable** ajoutée à
+     `docs/exigences-montage.md` (la grille du contrôle automatique) ou aux `regles:` du thème concerné (`themes/*.yaml`).
+     N'ajoute que des règles ; ne touche jamais à `niveau`, `plateformes`, `verite`, aux comptes ni aux secrets ;
+   - supprime des leçons d'`apprentissages.md` celles que les chiffres de la semaine contredisent (note pourquoi) ;
+   - écris `data/journal/bilan-<AAAA-MM-JJ>.md` en 8 lignes maximum : par chaîne, la meilleure et la pire vidéo et
+     pourquoi, les règles ajoutées, l'expérience en cours, ce qui sera essayé la semaine prochaine. Ce fichier est envoyé
+     tel quel au créateur en notification : clair, sans jargon, heures en heure d'Ottawa.
 
 Ne pousse rien et ne modifie ni le code ni les workflows : l'étape suivante du workflow enregistre et lance la fabrication.
