@@ -108,7 +108,7 @@ def lecons(cid, par=None, forcer=False):
     if f.exists() and not forcer and (datetime.datetime.now().timestamp() - f.stat().st_mtime) < 20 * 3600:
         return f.read_text()
     par = par or json.loads((A() / "palmares.json").read_text())
-    l = [x for x in par.get(cid, []) if not x["jeune"]]
+    l = [x for x in par.get(cid, []) if not x["jeune"] or x["verdict"].startswith("carton")]
     if len(l) < 3: return ""
     autres = [x for c, xs in par.items() if c != cid for x in xs if x["verdict"] == "carton"]
     try: avis = [ligne for ligne in (A() / "apprentissages.md").read_text().splitlines() if cid in ligne.lower() or "créateur" in ligne][-12:]
