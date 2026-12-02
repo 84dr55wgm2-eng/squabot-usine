@@ -1,0 +1,58 @@
+# Drama en vrais clips : chaque plan → clip MiniMax H3 sur la T4 gratuite de Kaggle, bouche calée sur notre voix,
+# puis montage (son d'origine, sous-titres). Résultat : video_h3.mp4 dans la release de la vidéo + planche_h3.jpg.
+# Rien n'est publié : le créateur regarde d'abord. Voir squabot/drama_h3.py.
+name: Drama H3 (Kaggle)
+on:
+  workflow_dispatch:
+    inputs:
+      video: {description: "Id de la vidéo drama", required: true}
+      plans: {description: "Plans à faire (ex. p01,p02 ; vide = tous)", default: ""}
+permissions: {contents: read, actions: write}
+concurrency: {group: kaggle-h3, cancel-in-progress: false}
+jobs:
+  h3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      SQUABOT_DONNEES: donnees
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+      GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+      VID: ${{ inputs.video }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q "kaggle>=1.8" six PyYAML==6.0.3 pillow && (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg fonts-dejavu >/dev/null)
+      - name: Préparer (images + morceaux de voix)
+        run: |
+          mkdir -p /tmp/w/k /tmp/w/sortie
+          gh release download "$VID" -R 84dr55wgm2-eng/squabot -p video.mp4 -O "/tmp/w/$VID.mp4"
+          python -m squabot drama-h3 preparer "$VID" /tmp/w/k "${{ inputs.plans }}"
+      - name: Calcul sur Kaggle (≈ 6 min par plan)
+        run: |
+          kaggle kernels push -p /tmp/w/k
+          for i in $(seq 1 320); do
+            s=$(kaggle kernels status squajv/squabot-drama-h3 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
+            echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60
+          done
+          kaggle kernels output squajv/squabot-drama-h3 -p /tmp/w/sortie || true
+          grep -hoE '(FAIT|RATE) .{0,200}' /tmp/w/sortie/*.log 2>/dev/null | head -40; cat /tmp/w/sortie/rapport.json || true
+      - name: Monter
+        run: python -m squabot drama-h3 monter "$VID" /tmp/w/sortie
+      - name: Ranger (release + planche)
+        run: |
+          gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber "donnees/data/videos/$VID/video_h3.mp4"
+          mkdir -p /tmp/w/clips && cp /tmp/w/sortie/h3_*.mp4 /tmp/w/clips/ 2>/dev/null && (cd /tmp/w/clips && tar czf ../clips_h3.tgz .) && gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber /tmp/w/clips_h3.tgz || true
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          python - <<'PY'
+          import json, os
+          f = f"data/videos/{os.environ['VID']}/video.json"; v = json.load(open(f))
+          v["video_h3_url"] = f"https://github.com/84dr55wgm2-eng/squabot/releases/download/{os.environ['VID']}/video_h3.mp4"
+          json.dump(v, open(f, "w"), ensure_ascii=False, indent=1)
+          PY
+          git add "data/videos/$VID/planche_h3.jpg" "data/videos/$VID/video.json"
+          git commit -qm "Drama H3 : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done

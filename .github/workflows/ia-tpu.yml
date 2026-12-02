@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: pip install -q kaggle
+      - run: pip install -q "kaggle>=1.8" six
       - name: Lancer le noyau TPU
         run: |
           read TPU_TOPIC TPU_KEY < <(python -c "from squabot.llm import tpu_ids; print(*tpu_ids())")
