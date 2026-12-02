@@ -170,13 +170,21 @@ def cmd_serve(args):
 
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
-        (td / model["kernel"].name).write_text(src)
+        # squabot : pousser un NOTEBOOK (une cellule) et non un script — l'exemple TPU de Kaggle (kaggle-cli#1197) est un
+        # notebook ; nos scripts partaient sur l'image CPU. Pas de dockerImageVersionId dans les métadonnées du notebook.
+        nb = {"cells": [{"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [], "source": src}],
+              "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+                           "language_info": {"name": "python"},
+                           "kaggle": {"accelerator": "tpuV5e8", "isInternetEnabled": True, "isGpuEnabled": False,
+                                      "language": "python", "sourceType": "notebook"}},
+              "nbformat": 4, "nbformat_minor": 4}
+        (td / "notebook.ipynb").write_text(json.dumps(nb))
         (td / "kernel-metadata.json").write_text(json.dumps({
             "id": f"{user}/{slug}",
             "title": slug,
-            "code_file": model["kernel"].name,
+            "code_file": "notebook.ipynb",
             "language": "python",
-            "kernel_type": "script",
+            "kernel_type": "notebook",
             "is_private": "true",
             "enable_gpu": "false",
             "enable_tpu": "true",
