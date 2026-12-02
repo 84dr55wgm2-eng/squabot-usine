@@ -143,6 +143,20 @@ def choisir_photo(vis, cache, deja, n=4):
         return cands[0][1], cands[0][0]
 
 
+def centre_score(vis):
+    """Zoom demandé sans cadrage : on vise le score incrusté lu par l'OCR (le plus proche du passage montré)."""
+    tid = vis["x"].rstrip("/").split("/")[-1].split("?")[0]
+    f = config.RACINE / "data" / "x" / "vus" / tid / "vu.json"
+    try:
+        m = next(m for m in json.loads(f.read_text())["medias"] if m.get("type") == "video")
+        sc = [t for t in m.get("textes_ecran") or [] if t.get("score") and t.get("pos")]
+        t = min(sc, key=lambda t: abs(t["t"] - float(vis.get("debut") or 0)))
+        x, y = t["pos"]                   # on garde l'action : le centre glisse du score vers le milieu de l'image
+        return [round(0.5 + (x - 0.5) * 0.6, 2), round(0.5 + (y - 0.5) * 0.6, 2)]
+    except Exception:
+        return [0.5, 0.5]
+
+
 def preparer_clip(vis, cache, duree):
     """Vidéo (ou photo) d'un post 𝕏 : téléchargée, puis mise au format vertical 1080x1920 (image entière et nette,
     bandes noires, ou plein cadre avec « remplir »). Renvoie {"clip": mp4} ou {"photo": image}."""
@@ -155,6 +169,8 @@ def preparer_clip(vis, cache, duree):
     if not medias: print(f"  rien à télécharger sur {vis['x']}", flush=True); return None
     f = medias[min(len(medias), int(vis.get("media", 1))) - 1]
     if f.suffix.lower() != ".mp4": return {"photo": str(f)}
+    if (vis.get("zoom") or 1) > 1 and not isinstance(vis.get("centre"), list):
+        vis = {**vis, "centre": centre_score(vis)}
     return {"clip": vertical(f, d, vis, duree)}
 
 

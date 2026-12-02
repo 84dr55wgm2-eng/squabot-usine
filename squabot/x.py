@@ -348,6 +348,9 @@ def regarder(url):
     return vu
 
 
+SCORE = re.compile(r"\b\d{1,3}\s*[-–:]\s*\d{1,3}\b|^[A-Z]{2,4}\s*\d{1,3}$|^\d{1,3}\s*[A-Z]{2,4}$")
+
+
 def coupes_et_textes(mp4, duree):
     """Coupes du clip (changements de plan, PySceneDetect) et texte affiché à l'écran (OCR RapidOCR) : le cerveau sait
     quelle action commence où, et ce qui est écrit sur l'image à quelle seconde."""
@@ -366,11 +369,16 @@ def coupes_et_textes(mp4, duree):
             if t >= duree: continue
             cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
             if not ok: continue
-            res = ocr(fr)
-            for txt, conf in zip(res.txts or [], res.scores or []):
+            res = ocr(fr); hh, ww = fr.shape[:2]
+            boites = list(res.boxes) if getattr(res, "boxes", None) is not None else [None] * len(res.txts or [])
+            for txt, conf, b in zip(res.txts or [], res.scores or [], boites):
                 txt = txt.strip()
-                if conf > 0.75 and len(txt) > 2 and txt.lower() not in vus:
-                    vus.add(txt.lower()); textes.append({"t": t, "texte": txt})
+                if conf > 0.75 and len(txt) > 1 and txt.lower() not in vus:
+                    vus.add(txt.lower()); e = {"t": t, "texte": txt}
+                    if b is not None:                 # où c'est écrit (0-1) : sert à zoomer sur le score incrusté
+                        e["pos"] = [round(float(sum(p[0] for p in b)) / 4 / ww, 2), round(float(sum(p[1] for p in b)) / 4 / hh, 2)]
+                    if SCORE.search(txt): e["score"] = True
+                    textes.append(e)
         cap.release()
     except Exception as e:
         print("  texte à l'écran :", str(e)[:100], flush=True)

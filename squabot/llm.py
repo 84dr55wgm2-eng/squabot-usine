@@ -64,15 +64,47 @@ def _sans_images(messages):
 
 FORTS = ("gemini", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
 
+# Ménager les IA gratuites (créateur, 02/12 : « évite de surcharger Gemini »), à la manière du Router de LiteLLM
+# (github.com/BerriAI/litellm) : écart minimum entre deux appels au même modèle, pause imposée après un refus
+# (429/503, durée lue dans la réponse), cache des réponses identiques, petites tâches envoyées aux petits modèles.
+ECART = {"gemini/gemini-3.8-flash": 7, "gemini/gemini-3.6-flash": 7, "gemini": 3, "ovh": 31, "groq": 2, "kilo": 4}
+DERNIER = {}         # modèle → heure du dernier appel
+PAUSE = {}           # modèle → heure jusqu'à laquelle on ne l'appelle plus
+CACHE = {}           # empreinte de la demande → (texte, modèle)
+LEGERS = ("gemini/gemini-3.5-flash-lite", "gemini/gemma-4-31b-it", "groq", "ovh/gpt-oss-120b", "kilo/nvidia/nemotron-3-ultra")
 
-def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False, forts_seulement=True):
-    """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué."""
+
+def _attendre(ident):
+    ecart = ECART.get(ident, ECART.get(ident.split("/")[0], 2))
+    reste = DERNIER.get(ident, 0) + ecart - time.time()
+    if 0 < reste <= 40: time.sleep(reste)
+    DERNIER[ident] = time.time()
+
+
+def _pause_refus(ident, code, msg):
+    """Durée pendant laquelle un modèle qui a refusé est laissé tranquille."""
+    m = re.search(r'retry(?:Delay|-after)?"?\s*[:=]\s*"?(\d+(?:\.\d+)?)s?', msg, re.I) or re.search(r"try again in (\d+(?:\.\d+)?)s", msg)
+    if m: return float(m.group(1)) + 2
+    if code == 429: return 3600 if re.search(r"per ?day|daily|quota", msg, re.I) else 90
+    if code == 503: return 120          # « high demand » : on passe au suivant au lieu d'insister
+    return 600
+
+
+def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False, forts_seulement=True, leger=False):
+    """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué.
+    leger=True : petite tâche (mots-clés, tri) → petits modèles d'abord, les gros restent libres pour l'écriture."""
+    import hashlib
+    cle_cache = hashlib.sha1(json.dumps([messages, json_attendu, temperature, vision, leger], sort_keys=True,
+                                        ensure_ascii=False).encode()).hexdigest()
+    if cle_cache in CACHE: return CACHE[cle_cache]
     erreurs = []
     liste = fournisseurs(vision=vision) + ([] if not vision else [f for f in fournisseurs(False) if f not in fournisseurs(True)])
+    if leger: liste.sort(key=lambda f: not f"{f[0]}/{f[3]}".startswith(LEGERS))
     for nom, url, cle, modele in liste:
         ident = f"{nom}/{modele}"
-        if forts_seulement and not ident.startswith(FORTS): continue      # un texte médiocre vaut moins que pas de texte
-        if time.time() - ECHECS.get(ident, 0) < 600: continue
+        if forts_seulement and not leger and not ident.startswith(FORTS): continue      # un texte médiocre vaut moins que pas de texte
+        if time.time() < PAUSE.get(ident, 0) or time.time() - ECHECS.get(ident, 0) < 600: continue
+        _attendre(ident)
         accepte_image = vision and f"{nom}/{modele}" in {f"{a}/{d}" for a, _, _, d in fournisseurs(True)}
         corps = {"model": modele, "messages": messages if accepte_image else _sans_images(messages),
                  "temperature": temperature, "max_tokens": max_tokens}
@@ -88,10 +120,18 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
             except json.JSONDecodeError: raise RuntimeError(f"réponse illisible ({len(brut)} car.) : {brut[:200]!r}")
             texte = (d.get("choices") or [{}])[0].get("message", {}).get("content") or ""
             if not texte.strip(): raise RuntimeError("réponse vide")
+            if json_attendu:
+                try: extraire_json(texte)
+                except ValueError: raise RuntimeError(f"JSON illisible ({len(texte)} car.)")
+            CACHE[cle_cache] = (texte, ident)
             return texte, ident
         except urllib.error.HTTPError as e:
-            msg = e.read().decode(errors="replace")[:200]
-            erreurs.append(f"{ident} : HTTP {e.code} {msg}")
+            msg = e.read().decode(errors="replace")[:1500]
+            erreurs.append(f"{ident} : HTTP {e.code} {msg[:200]}")
+            if e.code in (429, 503):
+                PAUSE[ident] = time.time() + _pause_refus(ident, e.code, msg)
+                print(f"  {ident} saturé (HTTP {e.code}) : laissé au repos {PAUSE[ident] - time.time():.0f} s", flush=True)
+                continue
         except Exception as e:
             erreurs.append(f"{ident} : {str(e)[:200]}")
         ECHECS[ident] = time.time()

@@ -113,7 +113,8 @@ def resume_clip(o, n=1):
     for m in vu.get("medias", []):
         if m.get("type") != "video": continue
         lignes.append(f"Vidéo : {m.get('duree')} s ; coupes (changements de plan) aux secondes : {m.get('coupes') or 'aucune'}")
-        te = [f"{t.get('t', t.get('de', ''))}s « {t.get('texte', '')} »" for t in (m.get("textes_ecran") or [])[:10]]
+        te = [f"{t.get('t', t.get('de', ''))}s « {t.get('texte', '')} »" + (f" (SCORE, centre {t['pos']})" if t.get("score") and t.get("pos") else "")
+              for t in (m.get("textes_ecran") or [])[:14]]
         if te: lignes.append("Textes à l'écran : " + " ; ".join(te))
         pa = [f"{p.get('de')}-{p.get('a')}s « {p.get('texte')} »" for p in (m.get("paroles") or []) if p.get("texte")]
         if pa: lignes.append("Paroles : " + " ".join(pa)[:900])
@@ -134,7 +135,7 @@ def clips_actu(sujet, arts, utilises, n=3):
             f"Sujet d'actu : {sujet}\nArticles :\n{titres}\n\nDonne 3 recherches 𝕏 courtes (3 à 5 mots, sans guillemets "
             "ni hashtag) pour trouver des VIDÉOS de cet événement précis (l'action, le moment clé, le score, la réaction) : "
             "une en français, une en anglais, une avec le nom du joueur ou de l'artiste principal. "
-            'Réponds en JSON : {"recherches": ["…", "…", "…"]}'}], json_attendu=True, temperature=0.3, max_tokens=1500)
+            'Réponds en JSON : {"recherches": ["…", "…", "…"]}'}], json_attendu=True, temperature=0.3, max_tokens=1500, leger=True)
         requetes = [str(q) for q in extraire_json(rep).get("recherches", [])][:3]
         if requetes: break
       except Exception as e:
