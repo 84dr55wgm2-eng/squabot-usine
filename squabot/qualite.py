@@ -41,7 +41,9 @@ def controler(v, autres=()):
                  and not any((w or {}).get("x") or (w or {}).get("recherche") for w in p.get("visuels") or [])]
         if fixes: bloq.append(f"plans {fixes} : image sans clip ni personne nommée (interdit), mettre un clip ou un score")
     p0 = (v.get("plans") or [{}])[0]
-    if p0.get("type") == "titre": cons.append("premier plan = carton-titre : montrer d'abord l'image la plus forte")
+    if p0.get("type") in ("titre", "fiche", "compteur"):     # 02/12 (créateur) : 1re seconde floue et figée → 1 vue
+        bloq.append("premier plan = carton de texte : la 1re seconde doit montrer le clip en mouvement (le moment le plus fort), "
+                    "le texte se pose PAR-DESSUS via « texte » sur un plan illustration")
     if lignes and len(lignes[0].split()) > 10: cons.append(f"accroche trop longue : {len(lignes[0].split())} mots (10 max)")
     if script and v.get("plans"):            # chaque plan et chaque tampon doivent se retrouver dans le script
         from .voix import _norm

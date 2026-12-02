@@ -390,6 +390,9 @@ def decouper(plans, densite=2.2, clips=None):
         cles = p.get("_cles", [])
         if p["type"] in ("titre", "fiche", "compteur", "score"):
             p["_fond"] = cles[0] if cles else (dernier or (tous[0] if tous else None))
+            if dernier not in clips:     # carton AVANT tout clip (souvent le tout début) : le 1er clip démarre déjà derrière,
+                suivant = next((c for c in tous if c in clips), None)        # jamais une image figée (02/12, 1 vue)
+                if suivant: dernier, joue = suivant, 0.0
             # pendant un carton, la dernière vidéo continue (image tenue si elle est finie) au lieu d'une image figée
             p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": dernier, "decalage": joue}] if dernier in clips else []
             joue += p["_fin"] - p["_debut"]
@@ -399,7 +402,8 @@ def decouper(plans, densite=2.2, clips=None):
         d = p["_fin"] - p["_debut"]
         if all(c in clips for c in cles):
             pas = d / len(cles)
-            p["_sous"] = [{"debut": p["_debut"] + j * pas, "fin": p["_debut"] + (j + 1) * pas, "cle": c, "decalage": 0,
+            p["_sous"] = [{"debut": p["_debut"] + j * pas, "fin": p["_debut"] + (j + 1) * pas, "cle": c,
+                           "decalage": joue if (j == 0 and c == dernier) else 0,      # le clip commencé sous un carton continue
                            "camera": "fixe", "zoom": 1.0, "focus": 0.5} for j, c in enumerate(cles)]
             dernier, joue = cles[-1], pas; continue
         n = max(len(cles), min(int(round(d / densite)), int(d // 1.2) or 1))
