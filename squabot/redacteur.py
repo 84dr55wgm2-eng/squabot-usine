@@ -145,6 +145,20 @@ def clips_actu(sujet, arts, utilises, n=3, quand=None):
     quand = quand or dt.datetime.utcnow()
     limite = quand - dt.timedelta(days=5)     # « since: » : sinon 𝕏 renvoie surtout de vieux posts populaires
     trouves = {}
+    # 1) la veille 𝕏 du bot (médias suivis : RMC, L'Équipe, beIN, Cerfia…) : les meilleurs clips y sont déjà
+    _norm = _norm_slug
+    vides = {"rugby", "match", "franc", "footb", "foot", "video", "dans", "avec", "pour", "apres", "selon", "cette", "their", "with", "from"}
+    mots = {m[:5] for q in requetes + [sujet] + [a["titre"] for a in arts[:3]] for m in re.findall(r"\w{4,}", _norm(q))} - vides
+    for fx in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-8:]:
+        for p in json.loads(fx.read_text()):
+            if not any(m["type"] == "video" for m in p.get("medias", [])) or _cle(p["url"]) in utilises: continue
+            try:
+                if not (limite <= dt.datetime.fromisoformat(str(p["date"])[:19]) <= quand + dt.timedelta(days=1)): continue
+            except ValueError: continue
+            communs = mots & {m[:5] for m in re.findall(r"\w{4,}", _norm(p.get("texte") or ""))}
+            if len(communs) >= 2 and (p.get("likes") or 0) >= 20:
+                trouves[p["id"]] = {**p, "likes": (p.get("likes") or 0) * len(communs)}
+    print(f"  veille 𝕏 : {len(trouves)} clip(s) du sujet (mots : {sorted(mots)[:12]})", flush=True)
     for q in requetes:
         try: posts = x.chercher(q, 30, depuis=f"{limite:%Y-%m-%d}")
         except SystemExit as e: print(" ", e, flush=True); return []
