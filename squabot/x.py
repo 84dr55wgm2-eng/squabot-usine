@@ -335,7 +335,7 @@ def regarder(url):
         planche.save(d / f"planche_{k}.jpg", quality=80)
         if k == 1 and vignettes:                       # vignette pour l'appli : l'image du milieu du clip
             vignettes[len(vignettes) // 2].crop((0, 26, 240, 266)).save(d / "vignette.jpg", quality=82)
-        dit = []
+        dit, son = [], None
         try:
             from faster_whisper import WhisperModel
             a = tmp / "son.wav"
@@ -347,8 +347,14 @@ def regarder(url):
         except Exception as e:
             dit = [{"erreur": str(e)[:120]}]
         coupes, textes = coupes_et_textes(f, duree)
+        try:
+            from .interet import calculer
+            interet = calculer(f, duree, son, [p for p in dit if p.get("texte")], coupes, textes, url)
+        except Exception as e:
+            interet = {"erreur": str(e)[:120]}; print("  intérêt :", e, flush=True)
         vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "pas": pas,
-                             "planche": f"planche_{k}.jpg", "paroles": dit, "coupes": coupes, "textes_ecran": textes})
+                             "planche": f"planche_{k}.jpg", "paroles": dit, "coupes": coupes, "textes_ecran": textes,
+                             "interet": interet})
     try: vu["post"] = contexte(url)
     except Exception as e: vu["post"] = {"erreur": str(e)[:160]}
     (d / "vu.json").write_text(json.dumps(vu, ensure_ascii=False, indent=1))

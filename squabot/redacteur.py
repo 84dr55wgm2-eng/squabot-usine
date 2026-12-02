@@ -118,6 +118,11 @@ def resume_clip(o, n=1):
         if te: lignes.append("Textes à l'écran : " + " ; ".join(te))
         pa = [f"{p.get('de')}-{p.get('a')}s « {p.get('texte')} »" for p in (m.get("paroles") or []) if p.get("texte")]
         if pa: lignes.append("Paroles : " + " ".join(pa)[:900])
+        mo = (m.get("interet") or {}).get("moments") or []
+        if mo: lignes.append("MEILLEURS PASSAGES (note d'intérêt par seconde : son, action, mots forts"
+                             + (", moments les plus revus sur YouTube" if m["interet"].get("source_revus") else "") + ") : "
+                             + " ; ".join(f"{x['de']}-{x['a']} s (pic {x['pic']} s, {x['pourquoi']})" for x in mo)
+                             + ". Montre ces passages en priorité.")
         break
     return "\n".join(lignes)
 
