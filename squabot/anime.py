@@ -116,6 +116,10 @@ def rendre(v, plans, dossier, duree, mix):
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(muet), "-i", str(mix), "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", str(fond)], check=True)
     muet.unlink(missing_ok=True)
+    for x in ("node_modules", "index.html", "gsap.min.js"):     # seuls les dessins restent (cache, pas de rendu à rejouer)
+        q = a / x
+        if q.is_dir(): shutil.rmtree(q, ignore_errors=True)
+        else: q.unlink(missing_ok=True)
     fichiers = {i: str(a / f"{(p.get('scene') or {}).get('decor')}.jpg") for i, p in enumerate(plans)
                 if (p.get("scene") or {}).get("decor") and (a / f"{p['scene']['decor']}.jpg").exists()}
     return fond, fichiers
