@@ -125,7 +125,7 @@ def controler(v, mp4, ia=False):
                    "ou": "remplacer par des clips"})
     if v.get("verite") == "verifiee" and plans and n_clip == 0:
         pb.append({"gravite": GRAVE, "quoi": "actu racontée sans aucun clip de l'événement (photos qui défilent)", "ou": "tous les plans"})
-    if n_clip and SPORT.search(v.get("titre", "") + " " + v.get("script", "")) and not score_montre(v):
+    if n_clip and v.get("verite") == "verifiee" and SPORT.search(v.get("titre", "") + " " + v.get("script", "")) and not score_montre(v):
         pb.append({"gravite": CONSEIL, "quoi": "match : le score incrusté de la télé n'apparaît dans aucun clip montré",
                    "ou": "chercher un résumé/highlights avec le score"})
     autres = []
