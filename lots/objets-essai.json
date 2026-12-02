@@ -1,0 +1,10 @@
+{
+ "style": "3D Pixar style animation movie still, glossy subsurface materials, cinematic soft lighting, highly detailed, vibrant colors, no text, no letters, no watermark, vertical 9:16 composition",
+ "perso": "",
+ "images": {
+  "croissant_resto": {"p": "a charming anthropomorphic croissant gentleman with a flaky golden croissant head, big expressive cartoon eyes and smile, wearing a navy suit, sitting at a candlelit restaurant table in Paris at night, offering a red rose to an anthropomorphic macaron lady with a pink macaron head, long eyelashes, elegant red dress, Eiffel Tower lights through the window", "perso": false},
+  "macaron_choc": {"p": "an anthropomorphic pink macaron lady with a macaron head, long eyelashes, elegant red dress, shocked face with hand on mouth, looking at a phone screen, cozy pink bedroom at night", "perso": false},
+  "baguette_rival": {"p": "a tall confident anthropomorphic baguette man with a crusty bread head, sunglasses and smug grin, leather jacket, leaning on a scooter in a Paris street at sunset", "perso": false},
+  "croissant_triste": {"p": "the anthropomorphic croissant gentleman with a flaky golden croissant head, navy suit, sitting alone in the rain on a Paris bench, crying big cartoon tears, holding a wilted red rose, streetlight", "perso": false}
+ }
+}
