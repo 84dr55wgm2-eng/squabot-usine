@@ -361,9 +361,10 @@ private fun FicheDialogue(f: Fiche, e: Etat, changer: (Fiche) -> Unit, fermer: (
                         if (v.quand.isNotBlank()) Info("Sortie", "${Temps.heure(v.quand)} (${Temps.dans(v.quand)})")
                         v.vues?.let { Info("Vues", nombre(it)) }
                         v.likes?.let { Info("J'aime", nombre(it)) }
-                        if (v.aRelire) {
-                            Text("À relire avant publication", color = Orange, fontWeight = FontWeight.SemiBold)
-                            v.planche?.let { Vignette(it, Modifier.fillMaxWidth().aspectRatio(0.75f)) {} }
+                        if (v.aRelire) Text("À relire avant publication", color = Orange, fontWeight = FontWeight.SemiBold)
+                        v.planche?.let {        // rendu de la vidéo préparée : une image par seconde
+                            Text("Aperçu du montage", color = Doux, fontSize = 13.sp)
+                            Vignette(it, Modifier.fillMaxWidth().aspectRatio(0.75f)) {}
                         }
                         val url = e.decisionUrl
                         if (url != null && v.etape in listOf("prete", "programmee", "a_verifier")) {

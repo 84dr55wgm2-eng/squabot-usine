@@ -162,7 +162,7 @@ def ecrire():
     for liste in ("a_venir", "dernieres", "a_poster", "a_traiter"):
         for x in etat[liste] or []:
             if (VIDEOS / x["id"] / "miniature.jpg").exists(): x["image"] = f"m/{x['id']}.jpg"
-            if x.get("a_relire") and (VIDEOS / x["id"] / "planche.jpg").exists(): x["planche"] = f"p/{x['id']}.jpg"
+            if x["etape"] != "publiee" and (VIDEOS / x["id"] / "planche.jpg").exists(): x["planche"] = f"p/{x['id']}.jpg"   # toutes les vidéos à venir
     if etat["prochaine"] and (VIDEOS / etat["prochaine"]["id"] / "miniature.jpg").exists():
         etat["prochaine"]["image"] = f"m/{etat['prochaine']['id']}.jpg"
     EUR_CAD = 1.5
