@@ -142,21 +142,25 @@ def clips_actu(sujet, arts, utilises, n=3):
         print("  recherches 𝕏 : réponse illisible, nouvel essai :", str(e)[:100], flush=True)
     if not requetes:                          # repli : les mots du titre
         requetes = [" ".join(re.findall(r"[A-ZÉ][\w'-]+|\d+", sujet)[:5]) or sujet[:40]]
-    limite = dt.datetime.utcnow() - dt.timedelta(days=6)
+    limite = dt.datetime.utcnow() - dt.timedelta(days=8)
     trouves = {}
     for q in requetes:
         try: posts = x.chercher(q, 30)
         except SystemExit as e: print(" ", e, flush=True); return []
         except Exception as e: print(f"  recherche « {q} » : {str(e)[:120]}", flush=True); continue
         print(f"  𝕏 « {q} » : {len(posts)} post(s) vidéo", flush=True)
+        raisons = {}
         for p in posts:
-            if _cle(p["url"]) in utilises or p["id"] in trouves: continue
+            if _cle(p["url"]) in utilises or p["id"] in trouves: raisons["déjà"] = raisons.get("déjà", 0) + 1; continue
             try:
-                if dt.datetime.fromisoformat(p["date"][:19]) < limite: continue
+                if dt.datetime.fromisoformat(str(p["date"])[:19]) < limite:
+                    raisons["trop vieux"] = raisons.get("trop vieux", 0) + 1; continue
             except ValueError: pass
             d = max((m.get("duree") or 0) for m in p["medias"])
-            if d and (d < 4 or d > 180) or (p.get("likes") or 0) < 30: continue
+            if d and (d < 3 or d > 240): raisons["durée"] = raisons.get("durée", 0) + 1; continue
+            if (p.get("likes") or 0) < 10: raisons["peu aimé"] = raisons.get("peu aimé", 0) + 1; continue
             trouves[p["id"]] = p
+        if raisons: print(f"    écartés : {raisons}", flush=True)
     out = []
     for p in sorted(trouves.values(), key=lambda p: -(p.get("likes") or 0))[:n + 2]:
         if len(out) >= n: break
@@ -494,6 +498,7 @@ def refaire(vid, suffixe="v2"):
     if len(arts) < 2: arts += [a for a in articles(old["titre"]) if a["lien"] not in {b["lien"] for b in arts}]
     vids = videos()
     matiere = {"sujet": old["titre"], "articles": arts[:3], "clips": clips_actu(old["titre"], arts, set())}
+    if not matiere["clips"]: raise SystemExit("aucun clip de l'événement trouvé : rien de réécrit (on ne refait pas une vidéo de photos)")
     v = ecrire(cid, compte, theme, "actu", matiere, old["date_prevue"], [w for w in vids if w.get("id") != vid])
     if not v: raise SystemExit("réécriture impossible")
     v["id"] = f"{vid}-{suffixe}"
