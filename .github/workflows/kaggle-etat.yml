@@ -19,6 +19,7 @@ jobs:
       - run: pip install -q "kaggle>=1.8" six
       - name: État
         run: |
+          kaggle quota || true
           kaggle kernels status "squajv/${{ inputs.noyau }}" || true
           mkdir -p /tmp/o && kaggle kernels output "squajv/${{ inputs.noyau }}" -p /tmp/o >/dev/null 2>&1 || true
           ls -la /tmp/o
