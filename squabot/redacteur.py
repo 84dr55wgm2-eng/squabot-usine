@@ -161,7 +161,8 @@ def clips_actu(sujet, arts, utilises, n=3):
     for p in sorted(trouves.values(), key=lambda p: -(p.get("likes") or 0))[:n + 2]:
         if len(out) >= n: break
         vu, d = _vu(p["url"])
-        if vu is None:
+        vieux = vu and not any(t.get("pos") for m in vu.get("medias", []) for t in m.get("textes_ecran") or [])
+        if vu is None or vieux:              # regardé avant la lecture de la position du score : on regarde à nouveau
             try: vu = x.regarder(p["url"]); d = _vu(p["url"])[1]
             except Exception as e: print("  clip illisible :", p["url"], str(e)[:100], flush=True); continue
         if vu and any(m.get("type") == "video" for m in vu.get("medias", [])):
