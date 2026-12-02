@@ -41,19 +41,21 @@
    ]
   },
   "p05": {
-   "p": "close-up of the pineapple man from the reference image laughing cruelly, head thrown back, warm doorway light, same character as in the reference image",
+   "p": "medium close-up, head and shoulders, of the pineapple man from the reference image: his head is entirely a real golden pineapple fruit with green spiky leaves on top, the face is part of the pineapple skin, thin black moustache, dark sunglasses, laughing cruelly with mouth wide open, warm doorway light, rain behind him, same character as in the reference image",
    "refs": [
     "fiche_ananas"
-   ]
+   ],
+   "graine": 77
   },
   "p06": {
    "p": "close-up of a small old wooden framed photograph of a smiling elderly potato lady with a flowered hat, lying face up in a rain puddle on a cobblestone street at night, raindrops splashing, emotional"
   },
   "p07": {
-   "p": "the potato man from the reference image kneeling on the wet cobblestones in the rain, reaching for a small framed photo in a puddle, night, same character as in the reference image",
+   "p": "the elderly potato man from the reference image crouching on wet cobblestones at night, picking up a small framed photograph from the ground with both hands, sad, streetlights, light rain, same character as in the reference image",
    "refs": [
     "fiche_patate"
-   ]
+   ],
+   "graine": 78
   },
   "p08": {
    "p": "the pineapple man from the reference image slamming a heavy wooden door, smug face, warm golden light from inside, same character as in the reference image",
@@ -103,16 +105,18 @@
    "p": "extreme close-up of an old yellowed property deed paper with a red wax seal and an official ink stamp, illegible handwriting, warm cafe light, dramatic"
   },
   "p16": {
-   "p": "close-up of the avocado woman from the reference image looking up from a document with wide eyes and a slowly growing smile, realization, same character as in the reference image",
+   "p": "medium close-up, head and shoulders, of the avocado woman from the reference image sitting in a cozy cafe at night, holding an old yellowed document, eyes wide with a slowly growing smile, warm lamps, blurred cafe background, same character as in the reference image",
    "refs": [
     "fiche_avocate"
-   ]
+   ],
+   "graine": 80
   },
   "p17": {
-   "p": "close-up of the potato man from the reference image completely astonished, mouth open, glasses sliding down, warm cafe light, same character as in the reference image",
+   "p": "medium close-up, head and shoulders, of the potato man from the reference image sitting at a cafe table, completely astonished, mouth wide open, glasses sliding down his nose, warm cafe light, same character as in the reference image",
    "refs": [
     "fiche_patate"
-   ]
+   ],
+   "graine": 81
   },
   "p18": {
    "p": "a grand wooden courtroom, the pineapple man from the reference image standing and shouting furiously, fist raised, same character as in the reference image",
@@ -151,10 +155,11 @@
    ]
   },
   "p24": {
-   "p": "close-up of the pineapple man from the reference image soaked in the rain, begging with puppy eyes, hands together, same character as in the reference image",
+   "p": "medium close-up, head and shoulders, of the pineapple man from the reference image: his head is entirely a real golden pineapple fruit with green spiky leaves on top, the face is part of the pineapple skin, thin black moustache, soaked by the rain, hands clasped, begging with sad pleading eyes, sunglasses pushed up on his leaves, rainy street at night, same character as in the reference image",
    "refs": [
     "fiche_ananas"
-   ]
+   ],
+   "graine": 79
   },
   "p25": {
    "p": "close-up of the potato man from the reference image in a warm doorway, calm satisfied little smile, one eyebrow raised, same character as in the reference image",
