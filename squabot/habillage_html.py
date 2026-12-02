@@ -173,6 +173,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
                 classe = "serif"
             serif_avant = classe == "serif"
             corps.append(f'<div class="sous {classe}" id="g{g}"><span class="boite">{spans}</span></div>')
+            b = min(b, b - 0.066) if g + 1 < len(groupes) else b       # le suivant arrive 2 images en avance : jamais 2 boîtes à la fois
             js.append(f'tl.set("#g{g}",{{opacity:1}},{max(0, a - 0.066):.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')   # changement sec, 2 images en avance
             continue
         corps.append(f'<div class="sous" id="g{g}">{spans}</div>')
