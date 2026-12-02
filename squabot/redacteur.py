@@ -287,7 +287,7 @@ de la phrase où le plan commence, recopiés du script, dans l'ordre. Le premier
 {regles_plans}"""
 
 PLAN_CLIP = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien du clip", "debut": 0}], "texte": "1-3 MOTS (facultatif)", "tampon": {"texte": "WTF", "a": "mot du script"}, "fleche": {"x": 0.5, "y": 0.45} (facultatif : pointe LE détail à regarder, x/y de 0 à 1)}'
-PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien exact d\'un CLIP fourni", "debut": 12.5}], "texte": "1-3 MOTS (facultatif)"} ou {"a": "…", "type": "photo", "visuels": [{"recherche": "Prénom Nom de la personne", "decrit": "portrait of …"}]} ou {"a": "…", "type": "score", "equipes": ["FRANCE", "AFRIQUE DU SUD"], "score": [40, 34], "legende": "FINALE"}'
+PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien exact d\'un CLIP fourni", "debut": 12.5, "zoom": 1.5, "centre": [0.2, 0.15]}], "texte": "1-3 MOTS (facultatif)"} ou {"a": "…", "type": "photo", "visuels": [{"recherche": "Prénom Nom de la personne", "decrit": "portrait of …"}]} ou {"a": "…", "type": "score", "equipes": ["FRANCE", "AFRIQUE DU SUD"], "score": [40, 34], "legende": "FINALE"}'
 
 REGLES_CLIP = """- "visuels": [{{"x": lien exact du clip, "debut": seconde du clip où commence ce qu'on dit}}] ; "debut" sur une coupe ou au
   début de l'action dite, croissant dans un même clip (le clip joue en continu, jamais deux fois le même passage).
@@ -302,8 +302,9 @@ REGLES_ACTU = """- ON MONTRE L'ÉVÉNEMENT, on ne le raconte pas sur des images 
   minutées jointes) : la majorité des plans sont ces clips, au bon moment ({"x": lien, "debut": seconde}) : l'action
   dite (l'essai, le but, le geste, la réaction) doit être VISIBLE à l'image pendant qu'on la dit. "debut" croissant dans
   un même clip ; 15 s maximum montrées par clip. Un clip flou, hors sujet ou d'un autre match : ne pas l'utiliser.
-- Sport : un plan "score" (équipes en MAJUSCULES, score final exact des articles) dès le début, et de nouveau au
-  retournement si le score a changé de camp ("score": score à ce moment-là, seulement s'il est dans les articles).
+- Le score se montre DANS le clip (l'incrustation de la télé) : sur la phrase qui donne le score, prends un passage
+  où le score est visible et ajoute au visuel "zoom": 1.3 à 1.8 et "centre": [x, y] (0 à 1 dans l'image d'origine) pour
+  cadrer serré le score ET l'action. Le plan "score" (tableau dessiné) seulement si AUCUN clip ne montre le score.
 - Une image fixe n'est permise que pour montrer UNE personne nommée (type "photo", "recherche": son nom exact), juste
   zoomée. Jamais de photo de décor, de ballon, de stade vide, de foule ou d'objet : sans clip, utilise "score",
   "compteur" (avec "de", "a_valeur", "unite", "legende") ou un autre passage d'un clip.

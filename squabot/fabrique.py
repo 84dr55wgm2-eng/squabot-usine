@@ -196,9 +196,16 @@ def vertical(f, d, vis, duree):
         fin_prec = max((b for a, b in deja), default=0)
         if deja and debut < fin_prec: debut = fin_prec        # jamais de retour en arrière sur un passage déjà montré
     deja.append((debut, debut + duree))
-    sortie = Path(d) / f"vertical3_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}.mp4"
+    z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
+    cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
+    sortie = Path(d) / f"vertical3_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}.mp4"
     if not sortie.exists():
-        if vis.get("remplir"):
+        if z > 1:
+            # 02/12 (créateur) : zoom dans le clip sur le score incrusté et l'action, image entière (pas de recadrage 4:3)
+            filtre = (f"[0:v]crop=iw/{z}:ih/{z}:'min(max(0,iw*{cx}-iw/{z}/2),iw-iw/{z})':'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
+                      f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
+                      f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps={FPS}")
+        elif vis.get("remplir"):
             filtre = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps={FPS}"
         else:
             # vidéo d'origine telle quelle : entière, nette, ni zoom ni flou ni filtre ; bandes noires où vont nos textes
