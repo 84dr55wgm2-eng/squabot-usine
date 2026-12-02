@@ -180,6 +180,7 @@ def cmd_serve(args):
             "is_private": "true",
             "enable_gpu": "false",
             "enable_tpu": "true",
+            "machine_shape": "TpuV5E8",          # squabot : sans ça, la session part parfois sur CPU (02/12)
             "enable_internet": "true",
             "dataset_sources": datasets,
             "competition_sources": [], "kernel_sources": [], "model_sources": [],
