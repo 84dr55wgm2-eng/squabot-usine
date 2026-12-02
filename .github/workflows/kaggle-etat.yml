@@ -1,0 +1,41 @@
+# Diagnostic : statut + fin du journal d'un noyau Kaggle (et événements ntfy de l'IA TPU).
+name: Kaggle (état d'un noyau)
+on:
+  workflow_dispatch:
+    inputs:
+      noyau: {description: "Nom du noyau (ex. qwen38-tpu-serve)", default: "qwen38-tpu-serve"}
+permissions: {contents: read}
+jobs:
+  etat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q "kaggle>=1.8" six
+      - name: État
+        run: |
+          kaggle kernels status "squajv/${{ inputs.noyau }}" || true
+          mkdir -p /tmp/o && kaggle kernels output "squajv/${{ inputs.noyau }}" -p /tmp/o >/dev/null 2>&1 || true
+          ls -la /tmp/o
+          for f in /tmp/o/*.log; do python - "$f" <<'PY'
+          import json, sys
+          t = open(sys.argv[1]).read()
+          try: lignes = [e.get("data", "") for e in json.loads(t)]
+          except Exception: lignes = t.splitlines()
+          print("".join(lignes)[-6000:])
+          PY
+          done
+      - name: Événements ntfy (TPU)
+        run: |
+          read T K < <(python -c "from squabot.llm import tpu_ids; print(*tpu_ids())"); echo "::add-mask::$K"; echo "::add-mask::$T"
+          curl -s "https://ntfy.sh/$T/json?poll=1&since=24h" | python -c "
+          import sys, json
+          for l in sys.stdin:
+              try: m = json.loads(json.loads(l).get('message') or '{}')
+              except Exception: continue
+              m.pop('api_key', None); print(json.dumps(m)[:300])"
