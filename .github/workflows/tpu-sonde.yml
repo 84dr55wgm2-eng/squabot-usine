@@ -42,7 +42,7 @@ jobs:
           json.dump(m, open("/tmp/k/kernel-metadata.json", "w")); print(json.dumps(m))
           PY
           kaggle kernels delete squajv/squabot-tpu-sonde -y >/dev/null 2>&1 || true
-          kaggle kernels push -p /tmp/k
+          if [ -n "$FORME" ]; then kaggle kernels push -p /tmp/k --accelerator "$FORME"; else kaggle kernels push -p /tmp/k; fi
           for i in $(seq 1 100); do
             s=$(kaggle kernels status squajv/squabot-tpu-sonde 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
             echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60
