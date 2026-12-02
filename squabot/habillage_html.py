@@ -54,6 +54,32 @@ STYLES = {
                 '<div class="hud"><div class="marque">{marque}</div></div>'
                 '<div class="xp"><i id="xp"></i><em>XP</em></div><div class="flash" id="flash"></div>',
     },
+    # Style actuel des Shorts (02/12, recherche herk-edit-kit / motionmaxxing) : aucun « habillage de page » (pas de marque
+    # dans un coin, pas de barre de progression), sous-titres de 1 à 3 mots dans une même boîte sombre, changement sec,
+    # Montserrat ExtraBold en capitales, accent serif (Abril Fatface) sur les petits mots, couleur sur les mots forts.
+    "net": {
+        "mot_a_mot": False,
+        "css": """
+#root{font-family:Mont,sans-serif}
+.titre{position:absolute;left:0;right:0;top:210px;text-align:center;opacity:0}
+.titre span.b{display:inline-block;font-size:80px;line-height:1.05;color:#fff;text-transform:uppercase;background:rgba(12,12,14,.84);
+  border:2px solid rgba(255,255,255,.22);border-radius:20px;padding:14px 30px;max-width:900px}
+.carton{position:absolute;left:0;right:0;top:210px;text-align:center;opacity:0}
+.carton small{display:inline-block;font-size:30px;color:#0c0c0e;background:#3de0c8;padding:6px 16px;border-radius:10px;letter-spacing:.08em}
+.carton b{display:block;width:max-content;max-width:900px;margin:14px auto 0;font-size:84px;line-height:1.05;color:#fff;text-transform:uppercase;
+  background:rgba(12,12,14,.84);border:2px solid rgba(255,255,255,.22);border-radius:20px;padding:14px 30px}
+.fleche{position:absolute;width:170px;height:170px;opacity:0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+.tampon{position:absolute;left:50%;top:960px;transform:translate(-50%,-50%) rotate(-6deg);font-family:Abril,serif;font-size:96px;color:#fff;
+  background:#e8324a;padding:4px 30px 10px;border-radius:14px;opacity:0;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.sous{position:absolute;left:0;right:0;bottom:330px;text-align:center;opacity:0}
+.sous .boite{display:inline-block;font-size:64px;line-height:1.08;color:#fff;text-transform:uppercase;background:rgba(12,12,14,.84);
+  border:2px solid rgba(255,255,255,.22);border-radius:18px;padding:12px 26px;max-width:900px}
+.sous span{display:inline-block;margin:0 .1em}
+.sous.cle .boite{color:#3de0c8}
+.sous.serif .boite{font-family:Abril,serif;text-transform:none;font-size:72px;letter-spacing:.01em}
+.xp,.flash{display:none}""",
+        "fixe": '<div class="xp"><i id="xp"></i></div><div class="flash" id="flash"></div>',
+    },
     # Histoires en dessin animé : rien par-dessus le dessin sauf les sous-titres et quelques titres, style conte
     "conte": {
         "css": """
@@ -105,7 +131,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             txt = p.get("texte") or p.get("grand") or ""
             petit = p.get("petit")
             corps.append(f'<div class="titre" id="t{i}">' + (f'<div style="font:34px Mono,monospace;color:#39f5ff;letter-spacing:.2em;margin-bottom:14px">{_e(petit)}</div>' if petit else "")
-                         + f"{_e(txt)}</div>")
+                         + f'<span class="b">{_e(txt)}</span></div>')
             js += [f'tl.fromTo("#t{i}",{{opacity:0,y:30,scale:.9}},{{opacity:1,y:0,scale:1,duration:.3,ease:"back.out(2)"}},{t + .05:.2f});',
                    f'tl.to("#t{i}",{{opacity:0,duration:.2}},{max(t + .4, fin - .2):.2f});']
         f = p.get("fleche")
@@ -121,24 +147,38 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             corps.append(f'<div class="tampon" id="p{i}">{_e(p["tampon"]["texte"])}</div>')
             tt = p["_tampon_t"]
             js += [f'tl.fromTo("#p{i}",{{opacity:0,scale:2}},{{opacity:1,scale:1,duration:.18,ease:"power4.in"}},{tt:.2f});',
-                   f'tl.to("#p{i}",{{opacity:0,duration:.2}},{max(tt + .5, fin - .2):.2f});']
+                   f'tl.to("#p{i}",{{opacity:0,duration:.2}},{min(max(tt + .5, fin - .2), tt + 1.6):.2f});']
     # sous-titres mot à mot, par groupes de 1 à 3 mots
     groupes, cur = [], []
     for i, m in enumerate(mots):
         cur.append(i)
         if m["w"][-1] in ".,!?;:…" or len(cur) == 3: groupes.append(cur); cur = []
     if cur: groupes.append(cur)
+    net = st.get("mot_a_mot", True) is False
+    DOUX = {"et", "mais", "sauf", "puis", "enfin", "alors", "bref", "que", "qui", "le", "la", "les", "un", "une", "de", "du",
+            "des", "à", "au", "en", "il", "elle", "on", "ce", "cette", "son", "sa", "ses", "avec", "pour", "par"}
+    serif_avant = False
     for g, idx in enumerate(groupes):
         spans = "".join(f'<span class="{"cle" if _n(mots[i]["w"]) in cles else ""}" id="w{i}">{_e(mots[i]["w"].strip(".,!?;:…«»"))}</span>' for i in idx)
-        corps.append(f'<div class="sous" id="g{g}">{spans}</div>')
         a = mots[idx[0]]["s"]; b = mots[groupes[g + 1][0]]["s"] if g + 1 < len(groupes) else duree
         b = min(b, mots[idx[-1]]["e"] + 0.6)        # pendant une pause (le clip respire), plus de sous-titre figé
+        if net:
+            # un seul look : la boîte sombre ; mots forts en couleur ; petits mots en serif (jamais deux fois de suite)
+            classe = "cle" if any(_n(mots[i]["w"]) in cles for i in idx) else ""
+            if not classe and not serif_avant and all(_n(mots[i]["w"]) in DOUX for i in idx) and len(idx) <= 2:
+                classe = "serif"
+            serif_avant = classe == "serif"
+            corps.append(f'<div class="sous {classe}" id="g{g}"><span class="boite">{spans}</span></div>')
+            js.append(f'tl.set("#g{g}",{{opacity:1}},{max(0, a - 0.066):.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')   # changement sec, 2 images en avance
+            continue
+        corps.append(f'<div class="sous" id="g{g}">{spans}</div>')
         js.append(f'tl.set("#g{g}",{{opacity:1}},{a:.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')
         for i in idx:
             js.append(f'tl.fromTo("#w{i}",{{scale:.6,opacity:0}},{{scale:1,opacity:1,duration:.12,ease:"back.out(3)"}},{mots[i]["s"]:.2f});')
     js.append('window.__timelines=window.__timelines||{};window.__timelines["root"]=tl;')
     return ("<!doctype html><html><head><meta charset=\"utf-8\"><style>"
             "@font-face{font-family:Noir;src:url(Noir.otf)}@font-face{font-family:Mono;src:url(Mono.ttf)}"
+            "@font-face{font-family:Mont;src:url(Mont.ttf)}@font-face{font-family:Abril;src:url(Abril.ttf)}"
             "html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}"
             "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}" + st["css"] + "</style></head><body>"
             '<div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="30">'
@@ -166,6 +206,8 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
     shutil.copy(outils / "node_modules/gsap/dist/gsap.min.js", projet / "gsap.min.js")
     shutil.copy(ICI / "polices/InterDisplay-Black.otf", projet / "Noir.otf")
     shutil.copy(ICI / "polices/JetBrainsMono-Bold.ttf", projet / "Mono.ttf")
+    shutil.copy(ICI / "polices/Montserrat-ExtraBold.ttf", projet / "Mont.ttf")
+    shutil.copy(ICI / "polices/AbrilFatface-Regular.ttf", projet / "Abril.ttf")
     duree = _duree(fond_mp4)
     (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, sources=sources))
     sortie = dossier / "video.mp4"
