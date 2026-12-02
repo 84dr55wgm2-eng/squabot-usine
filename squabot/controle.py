@@ -1,0 +1,191 @@
+"""Contrôle d'une vidéo finie, comme le créateur la regarde (retours du 02/12 sur le rugby) : du moins cher au plus cher.
+
+1. Mesures ffmpeg/OpenCV, sans IA : images figées (freezedetect), bandes noires, flou, flash blanc, volume (LUFS).
+2. Règles de la maison : musique déjà entendue sur la chaîne, actu sans clip, score jamais visible dans un match.
+3. Facultatif : une IA de vision regarde la planche avec la liste des exigences du créateur (docs/exigences-montage.md).
+
+Idées reprises du skill « video-qa » de mrpaidsocial-video-editor-agent (freezedetect, zones de texte, flash) ;
+code écrit ici (le dépôt n'a pas de licence).
+
+    python -m squabot controler <id>        → une vidéo
+    python -m squabot controler --publiees  → toutes les vidéos publiées (rapport dans data/controles/<date>.md)
+"""
+import datetime, json, re, subprocess
+from pathlib import Path
+from . import config
+
+GRAVE, MOYEN, CONSEIL = "grave", "moyen", "conseil"
+
+
+def _ff(args):
+    return subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", *args, "-f", "null", "-"], capture_output=True, text=True).stderr
+
+
+def _duree(mp4):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
+                       capture_output=True, text=True)
+    try: return float(r.stdout.strip())
+    except ValueError: return 0.0
+
+
+def figees(mp4, duree, fin=4.0):
+    """Passages où l'image ne bouge pas (hors appel à l'action final). Le créateur : « je veux rien voir de fixe »."""
+    log = _ff(["-i", str(mp4), "-vf", "freezedetect=n=0.004:d=1.2", "-an"])
+    debuts = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", log)]
+    fins = [float(x) for x in re.findall(r"freeze_end: ([\d.]+)", log)] + [duree]
+    out = [(a, min(b, duree - fin)) for a, b in zip(debuts, fins) if a < duree - fin]
+    return [(round(a, 1), round(b, 1)) for a, b in out if b - a >= 1.2]
+
+
+def images(mp4, duree):
+    """Une image par seconde : part de l'écran utilisée (bandes noires), netteté, flash blanc."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(str(mp4)); res = []
+    t = 0.5
+    while t < duree:
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+        if not ok: break
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
+        lignes = g.mean(axis=1) > 18                       # lignes non noires
+        utile = float(lignes.mean())
+        y0, y1 = (np.argmax(lignes), len(lignes) - np.argmax(lignes[::-1])) if lignes.any() else (0, len(lignes))
+        # netteté au centre (hors titres et sous-titres) : 90e centile du laplacien, peu sensible au texte posé dessus
+        zone = g[int(g.shape[0] * .32):int(g.shape[0] * .6), g.shape[1] // 6: -g.shape[1] // 6]
+        net = float(np.percentile(np.abs(cv2.Laplacian(zone, cv2.CV_64F)), 90)) if zone.size and zone.mean() > 18 else 99.0
+        res.append({"t": round(t, 1), "utile": round(utile, 2), "net": round(net), "blanc": float(g.mean()) > 225})
+        t += 1.0
+    cap.release()
+    return res
+
+
+def lufs(mp4):
+    m = re.findall(r"I:\s+(-?[\d.]+) LUFS", _ff(["-i", str(mp4), "-af", "ebur128", "-vn"]))
+    return float(m[-1]) if m else None
+
+
+def score_montre(v):
+    """Match : un passage montré contenait-il le score incrusté (OCR de la veille) ?"""
+    vus = config.RACINE / "data" / "x" / "vus"
+    for p in v.get("plans") or []:
+        for w in p.get("visuels") or []:
+            if not w.get("x"): continue
+            f = vus / w["x"].rstrip("/").split("/")[-1].split("?")[0] / "vu.json"
+            if not f.exists(): continue
+            d0 = float(w.get("debut") or 0)
+            for m in json.loads(f.read_text()).get("medias", []):
+                if any(t.get("score") and d0 - 1 <= t["t"] <= d0 + 8 for t in m.get("textes_ecran") or []): return True
+    return False
+
+
+SPORT = re.compile(r"\b(match|essai|but|score|finale|victoire|défaite|rugby|foot|ligue|coupe|championnat|nba|tennis)\b", re.I)
+
+
+def controler(v, mp4, ia=False):
+    """→ {"note": 0-10, "problemes": [{"gravite", "quoi", "ou"}], "mesures": {...}}"""
+    duree = _duree(mp4)
+    pb = []
+    fx = figees(mp4, duree)
+    total_fige = sum(b - a for a, b in fx)
+    if fx:
+        g = GRAVE if total_fige > 0.25 * duree or max(b - a for a, b in fx) > 4 else MOYEN
+        pb.append({"gravite": g, "quoi": f"image figée {total_fige:.0f} s au total (rien ne bouge)",
+                   "ou": ", ".join(f"{a:g}-{b:g} s" for a, b in fx[:6])})
+    im = images(mp4, duree)
+    if im:
+        petit = [x for x in im if x["utile"] < 0.55]
+        if len(petit) > 0.4 * len(im):
+            pb.append({"gravite": MOYEN, "quoi": f"grandes bandes noires : l'image n'occupe que {100 * sum(x['utile'] for x in im) / len(im):.0f} % de la hauteur",
+                       "ou": f"{len(petit)} s sur {len(im)}"})
+        flous = [x for x in im if x["net"] < 2.5]          # image presque unie : floue ou vide
+        if len(flous) > 0.2 * len(im):
+            pb.append({"gravite": GRAVE if len(flous) > 0.4 * len(im) else MOYEN, "quoi": "images floues",
+                       "ou": ", ".join(f"{x['t']:g} s" for x in flous[:8])})
+        blancs = [x for x in im if x["blanc"]]
+        if blancs: pb.append({"gravite": MOYEN, "quoi": "image blanche / flash", "ou": ", ".join(f"{x['t']:g} s" for x in blancs[:5])})
+    l = lufs(mp4)
+    if l is not None and not -17.5 <= l <= -10.5:
+        pb.append({"gravite": MOYEN, "quoi": f"volume {l:.1f} LUFS (cible -14)", "ou": "toute la vidéo"})
+    # règles de la maison
+    plans = v.get("plans") or []
+    n_clip = sum(1 for p in plans if any(w.get("x") for w in p.get("visuels") or []))
+    # part du script dite sur une image fixe (photo zoomée) : le créateur veut voir des choses bouger
+    from .voix import _norm
+    mots = [_norm(m) for m in (v.get("script") or "").split()]
+    pos = []
+    for p in plans:
+        c = [_norm(x) for x in str(p.get("a", "")).split() if _norm(x)][:3]
+        j = next((i for i in range(pos[-1][0] if pos else 0, len(mots)) if c and mots[i:i + len(c)] == c), None)
+        if j is not None: pos.append((j, p))
+    fixe = sum((pos[k + 1][0] if k + 1 < len(pos) else len(mots)) - j for k, (j, p) in enumerate(pos)
+               if p.get("type") in ("photo", "illustration") and not any(w.get("x") for w in p.get("visuels") or [])
+               and not re.search(r"abonne", str(p.get("a", "")), re.I))
+    part_fixe = fixe / max(1, len(mots))
+    if part_fixe > 0.3 and v.get("format_visuel") != "anime":
+        pb.append({"gravite": GRAVE if part_fixe > 0.6 else MOYEN, "quoi": f"{100 * part_fixe:.0f} % de la vidéo sur des images fixes (photos zoomées)",
+                   "ou": "remplacer par des clips"})
+    if v.get("verite") == "verifiee" and plans and n_clip == 0:
+        pb.append({"gravite": GRAVE, "quoi": "actu racontée sans aucun clip de l'événement (photos qui défilent)", "ou": "tous les plans"})
+    if n_clip and SPORT.search(v.get("titre", "") + " " + v.get("script", "")) and not score_montre(v):
+        pb.append({"gravite": CONSEIL, "quoi": "match : le score incrusté de la télé n'apparaît dans aucun clip montré",
+                   "ou": "chercher un résumé/highlights avec le score"})
+    autres = []
+    for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json"))[-80:]:
+        try: w = json.loads(f.read_text())
+        except Exception: continue
+        if w.get("compte") == v.get("compte") and w.get("id") != v.get("id") and w.get("credit_musique"): autres.append(w["credit_musique"])
+    if v.get("credit_musique") and v["credit_musique"] in autres[-8:]:
+        pb.append({"gravite": MOYEN, "quoi": "musique déjà entendue récemment sur la chaîne", "ou": v["credit_musique"]})
+    if ia: pb += regard_ia(v, Path(mp4).parent / "planche.jpg")
+    note = max(0, 10 - sum({GRAVE: 3, MOYEN: 1.5, CONSEIL: 0.5}[p["gravite"]] for p in pb))
+    return {"note": round(note, 1), "problemes": pb, "le": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "mesures": {"duree": round(duree, 1), "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip,
+                        "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
+
+
+def regard_ia(v, planche):
+    """Une IA de vision regarde la planche (1 image/s) avec les exigences du créateur. Un seul appel, petit modèle."""
+    import base64
+    from .llm import demander, extraire_json
+    if not planche.exists(): return []
+    regles = config.RACINE / "docs" / "exigences-montage.md"
+    txt = regles.read_text()[:3500] if regles.exists() else ""
+    b = "data:image/jpeg;base64," + base64.b64encode(planche.read_bytes()).decode()
+    try:
+        rep, _ = demander([{"role": "user", "content": [
+            {"type": "text", "text": f"Tu contrôles un Short avant publication, image par image (planche : 1 image par seconde).\n"
+                                     f"Titre : {v.get('titre')}\nScript : {v.get('script', '')[:900]}\n\nEXIGENCES DU CRÉATEUR :\n{txt}\n\n"
+                                     'Liste UNIQUEMENT les défauts visibles, précis, avec la seconde. JSON : {"problemes": '
+                                     '[{"gravite": "grave|moyen|conseil", "quoi": "…", "ou": "12 s"}]}'},
+            {"type": "image_url", "image_url": {"url": b, "detail": "high"}}]}], json_attendu=True, vision=True, leger=True,
+            temperature=0.2, max_tokens=1500)
+        return [dict(p, quoi="(IA) " + str(p.get("quoi", ""))) for p in extraire_json(rep).get("problemes", [])
+                if isinstance(p, dict) and p.get("gravite") in (GRAVE, MOYEN, CONSEIL)][:8]
+    except Exception as e:
+        print("  regard IA impossible :", str(e)[:120], flush=True); return []
+
+
+def resume(c):
+    return f"{c['note']}/10 — " + ("; ".join(f"[{p['gravite']}] {p['quoi']} ({p['ou']})" for p in c["problemes"]) or "rien à signaler")
+
+
+def publiees(ia=False):
+    """Contrôle toutes les vidéos publiées (vidéo téléchargée depuis sa release) → data/controles/<date>.md."""
+    import tempfile, urllib.request
+    lignes = [f"# Contrôle des vidéos publiées ({datetime.date.today()})\n"]
+    for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json")):
+        v = json.loads(f.read_text())
+        if v.get("statut") not in ("envoyee", "publiee") or not v.get("video_url"): continue
+        with tempfile.TemporaryDirectory() as tmp:
+            mp4 = Path(tmp) / "video.mp4"
+            depot = v["video_url"].split("github.com/")[-1].split("/releases")[0]
+            r = subprocess.run(["gh", "release", "download", v["id"], "-R", depot, "-p", "video.mp4", "-D", tmp],
+                               capture_output=True, text=True)
+            if r.returncode != 0 or not mp4.exists():
+                print(v["id"], "téléchargement impossible", r.stderr[-150:], flush=True); continue
+            c = controler(v, mp4, ia=False)
+        v["controle"] = c; f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
+        lignes.append(f"- **{v.get('compte')}** · {v.get('titre')} : {resume(c)}")
+        print(v["id"], resume(c), flush=True)
+    sortie = config.RACINE / "data" / "controles" / f"{datetime.date.today()}.md"
+    sortie.parent.mkdir(parents=True, exist_ok=True); sortie.write_text("\n".join(lignes) + "\n")
+    return sortie

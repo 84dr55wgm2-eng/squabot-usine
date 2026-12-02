@@ -146,6 +146,13 @@ def main(a):
         jours = int(a[a.index("--jours") + 1]) if "--jours" in a else 3
         mx = int(a[a.index("--max") + 1]) if "--max" in a else 3
         print("écrites :", rediger(jours, mx))
+    elif cmd == "controler":
+        from . import controle
+        if a[1:2] == ["--publiees"]: print(controle.publiees())
+        else:
+            d = config.RACINE / "data" / "videos" / a[1]; v = json.loads((d / "video.json").read_text())
+            mp4 = a[2] if len(a) > 2 else d / "video.mp4"
+            c = controle.controler(v, mp4, ia="--ia" in a); print(controle.resume(c)); print(json.dumps(c["mesures"]))
     elif cmd == "refaire":
         from .redacteur import refaire
         refaire(a[1], a[2] if len(a) > 2 else "v2")

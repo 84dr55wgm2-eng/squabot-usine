@@ -156,10 +156,10 @@ class Rendu:
         im.paste(Image.new("RGB", (W, H), (0, 0, 0)), (0, 0), Image.new("L", (W, H), min(sombre, 95)))
         return True
 
-    def texte_anime(self, d, p, t, y=420):
+    def texte_anime(self, d, p, t, y=300):      # 02/12 (créateur) : plus haut et plus petit, l'image reste dégagée
         """Les mots arrivent un par un : ils tombent légèrement et se posent (rebond), avec un trait qui se trace."""
         mots = p["texte"].split(); t0 = p["_debut"] + 0.08
-        f = ajuste(p["texte"], "noir", 170)
+        f = ajuste(p["texte"], "noir", 112, 860)
         largeurs = [f.getlength(m + " ") for m in mots]; total = sum(largeurs) - f.getlength(" ")
         x = W / 2 - total / 2
         for i, m in enumerate(mots):
@@ -169,7 +169,7 @@ class Rendu:
             d.text((x, y + dy), m, font=f, fill=self.OR, anchor="lm", stroke_width=8, stroke_fill=(0, 0, 0))
             x += largeurs[i]
         k = ease((t - t0 - len(mots) * 0.09) / 0.4)
-        if k > 0: d.line((W / 2 - total / 2, y + f.size * 0.62, W / 2 - total / 2 + total * k, y + f.size * 0.62), fill=self.ACCENT, width=10)
+        if k > 0: d.line((W / 2 - total / 2, y + f.size * 0.62, W / 2 - total / 2 + total * k, y + f.size * 0.62), fill=self.ACCENT, width=7)
 
     # ---------- plans ----------
     def plan(self, p, t, im):

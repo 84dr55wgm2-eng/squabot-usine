@@ -576,6 +576,15 @@ def fabriquer(dossier, planche_seule=False):
     if nu:
         v["alerte"] = f"nudité possible à {', '.join(f'{t:.0f} s' for t, _, _ in nu[:5])} : à regarder avant de poster"
         print("  " + v["alerte"], flush=True)
+    try:                                         # contrôle comme le créateur la regarderait (controle.py)
+        from . import controle
+        c = controle.controler(v, sortie, ia=True)
+        v["controle"] = c
+        print("Contrôle :", controle.resume(c), flush=True)
+        graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave" and not p["quoi"].startswith("(IA)")]
+        if graves and not v.get("alerte"): v["alerte"] = "contrôle : " + " ; ".join(graves)
+    except Exception as e:
+        print("  contrôle impossible :", str(e)[:200], flush=True)
     v["statut"] = "a_verifier" if v.get("alerte") else "prete"     # prête : partira seule à son créneau
     if v.get("alerte"):
         from .notif import envoyer

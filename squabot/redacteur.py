@@ -134,7 +134,8 @@ def clips_actu(sujet, arts, utilises, n=3, quand=None):
         rep, _ = demander([{"role": "user", "content":
             f"Sujet d'actu : {sujet}\nArticles :\n{titres}\n\nDonne 3 recherches 𝕏 courtes (3 à 5 mots, sans guillemets "
             "ni hashtag) pour trouver des VIDÉOS de cet événement précis (l'action, le moment clé, le score, la réaction) : "
-            "une en français, une en anglais, une avec le nom du joueur ou de l'artiste principal. "
+            "une en français, une en anglais, une avec le nom du joueur ou de l'artiste principal ; pour un match, "
+            "l'une contient « résumé » ou « highlights » (images télé avec le score incrusté). "
             'Réponds en JSON : {"recherches": ["…", "…", "…"]}'}], json_attendu=True, temperature=0.3, max_tokens=1500, leger=True)
         requetes = [str(q) for q in extraire_json(rep).get("recherches", [])][:3]
         if requetes: break
@@ -157,7 +158,8 @@ def clips_actu(sujet, arts, utilises, n=3, quand=None):
             except ValueError: continue
             communs = mots & {m[:5] for m in re.findall(r"\w{4,}", _norm(p.get("texte") or ""))}
             if len(communs) >= 2 and (p.get("likes") or 0) >= 20:
-                trouves[p["id"]] = {**p, "likes": (p.get("likes") or 0) * len(communs)}
+                tele = 3 if re.search(r"r[ée]sum[ée]|highlights|temps forts|extended|the try|l'essai|le but|goal", p.get("texte") or "", re.I) else 1
+                trouves[p["id"]] = {**p, "likes": (p.get("likes") or 0) * len(communs) * tele}
     print(f"  veille 𝕏 : {len(trouves)} clip(s) du sujet (mots : {sorted(mots)[:12]})", flush=True)
     for q in requetes:
         try: posts = x.chercher(q, 30, depuis=f"{limite:%Y-%m-%d}")
@@ -177,8 +179,7 @@ def clips_actu(sujet, arts, utilises, n=3, quand=None):
             trouves[p["id"]] = p
         if raisons: print(f"    écartés : {raisons}", flush=True)
     out = []
-    for p in sorted(trouves.values(), key=lambda p: -(p.get("likes") or 0))[:n + 2]:
-        if len(out) >= n: break
+    for p in sorted(trouves.values(), key=lambda p: -(p.get("likes") or 0))[:n + 3]:
         vu, d = _vu(p["url"])
         vieux = vu and not any(t.get("pos") for m in vu.get("medias", []) for t in m.get("textes_ecran") or [])
         if vu is None or vieux:              # regardé avant la lecture de la position du score : on regarde à nouveau
@@ -187,7 +188,12 @@ def clips_actu(sujet, arts, utilises, n=3, quand=None):
         if vu and any(m.get("type") == "video" for m in vu.get("medias", [])):
             out.append({"url": p["url"], "vu": vu, "dossier": d, "vues": p.get("vues") or 0, "texte": p.get("texte") or "",
                         "auteur": p.get("compte")})
-    print(f"  {len(out)} clip(s) de l'événement retenu(s)", flush=True)
+    # 02/12 (créateur) : « on veut voir le vrai score dans le clip » → les clips où l'OCR lit un score incrusté passent devant
+    def score_visible(o):
+        return any(t.get("score") for m in o["vu"].get("medias", []) for t in m.get("textes_ecran") or [])
+    out.sort(key=lambda o: not score_visible(o))
+    out = out[:n]
+    print(f"  {len(out)} clip(s) de l'événement retenu(s), dont {sum(map(score_visible, out))} avec le score à l'écran", flush=True)
     return out
 
 
