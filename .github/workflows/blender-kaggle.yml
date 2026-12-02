@@ -1,0 +1,55 @@
+# Blender sur la carte graphique gratuite de Kaggle (T4) : Cycles en GPU (OptiX/CUDA), bien plus rapide que le CPU de GitHub.
+name: Blender (Kaggle GPU)
+on:
+  workflow_dispatch:
+    inputs:
+      images: {description: "nombre d'images", default: "90"}
+permissions: {contents: read}
+concurrency: {group: blender-kaggle, cancel-in-progress: false}
+jobs:
+  k:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "kaggle>=1.8"
+      - name: Calcul Kaggle
+        run: |
+          mkdir -p /tmp/k
+          python3 - <<'PY'
+          import json, pathlib
+          d = pathlib.Path("/tmp/k")
+          (d / "kernel-metadata.json").write_text(json.dumps({"id": "squajv/squabot-blender", "title": "squabot-blender",
+            "code_file": "rendu.py", "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True,
+            "enable_internet": True, "dataset_sources": [], "competition_sources": [], "kernel_sources": []}))
+          scene = pathlib.Path("blender/galerie.py").read_text()
+          n = "${{ inputs.images }}"
+          (d / "rendu.py").write_text(f'''import subprocess, pathlib, time
+          pathlib.Path("galerie.py").write_text({scene!r}.replace('sc.cycles.device = "CPU"', 'sc.cycles.device = "GPU"'))
+          sh = lambda c: subprocess.run(c, shell=True, check=True)
+          sh("apt-get install -y -q libxi6 libxkbcommon0 libsm6 libxrender1 libgl1 libegl1 >/dev/null 2>&1 || true")
+          sh("curl -sL https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz | tar -xJ")
+          sh('curl -sL -A squabot -o joconde.jpg "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/960px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg"')
+          pre = "import bpy; p=bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type='OPTIX'; p.get_devices(); [setattr(x,'use',True) for x in p.devices]; print([x.name for x in p.devices])"
+          pathlib.Path("gpu.py").write_text(pre)
+          pathlib.Path("rendu").mkdir(exist_ok=True)
+          t = time.time()
+          sh("./blender-4.2.3-linux-x64/blender -b -P gpu.py -P galerie.py -- $PWD/joconde.jpg $PWD/rendu {n} 2>&1 | grep -E 'Tesla|T4|Fra:.*Time|Saved|Error' | tail -30")
+          print("temps de rendu", round(time.time() - t), "s")
+          sh("ffmpeg -loglevel error -y -framerate 30 -i rendu/f_%04d.png -c:v libx264 -crf 18 -pix_fmt yuv420p /kaggle/working/galerie3d.mp4")
+          ''')
+          PY
+          sed -i 's/^          //' /tmp/k/rendu.py; head -3 /tmp/k/rendu.py
+      - name: Lancer et attendre
+        run: |
+          kaggle kernels push -p /tmp/k
+          for i in $(seq 1 200); do sleep 60; s=$(kaggle kernels status squajv/squabot-blender 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
+            echo "$s" | grep -qiE "complete|error|cancel" && break; done
+          mkdir -p /tmp/sortie && kaggle kernels output squajv/squabot-blender -p /tmp/sortie || true
+          grep -hE "temps de rendu|Tesla|T4|Error" /tmp/sortie/*.log 2>/dev/null | tail -5 || true
+          ls -la /tmp/sortie
+      - uses: actions/upload-artifact@v4
+        with: {name: galerie3d-gpu, path: /tmp/sortie/galerie3d.mp4}
