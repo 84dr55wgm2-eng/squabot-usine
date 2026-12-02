@@ -87,7 +87,7 @@ class Scene:
             def pose(p, sens=1):
                 return (f'{{x:{p["x"] - p["h"] * ratio / 2:.1f},y:{p["y"] - p["h"]:.1f},'
                         f'width:{p["h"] * ratio:.1f},height:{p["h"]:.1f},zIndex:{p["z"]},scaleX:{sens}}}')
-            anims.append(f'tl.set("#{aid}",{pose(p0)},T+{de});')
+            anims.append(f'tl.set("#{aid}",{pose(p0)},T);')
             n = len(pts)
             for i in range(1, n):
                 prec, cur = pts[i - 1], pts[i]
