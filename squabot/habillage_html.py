@@ -151,6 +151,9 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
     # sous-titres mot à mot, par groupes de 1 à 3 mots
     groupes, cur = [], []
     for i, m in enumerate(mots):
+        if not m["w"].strip(".,!?;:…«»\"'- "):          # ponctuation seule (« : ») : jamais de boîte vide
+            if cur and m["w"].strip() and m["w"].strip()[-1] in ".!?;:…": groupes.append(cur); cur = []
+            continue
         cur.append(i)
         if m["w"][-1] in ".,!?;:…" or len(cur) == 3: groupes.append(cur); cur = []
     if cur: groupes.append(cur)
