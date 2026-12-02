@@ -124,6 +124,10 @@ def main(a):
     elif cmd == "kaggle-voix":
         from . import kaggle_voix
         getattr(kaggle_voix, a[1])(a[2])
+    elif cmd == "palmares":                         # tableau + leçons IA de chaque chaîne
+        from . import palmares
+        par = palmares.palmares()
+        for cid in par: palmares.lecons(cid, par, forcer="--forcer" in a)
     elif cmd == "analyser":
         from .analyste import analyser
         analyser()        # posts communauté : arrêtés (le créateur ne les publie pas, l'API YouTube ne le permet pas)

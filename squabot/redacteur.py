@@ -377,6 +377,11 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         for o in matiere["clips"][:3]:
             b = planche_b64(o)
             if b: corps.append({"type": "image_url", "image_url": {"url": b, "detail": "high"}})
+    try:
+        from .palmares import pour_redacteur
+        bilan = pour_redacteur(cid)
+    except Exception as e: bilan = ""; print("  palmarès :", e, flush=True)
+    if bilan: corps[0]["text"] += "\n\nAUDIENCE DE LA CHAÎNE (vues, likes, commentaires réels) :\n" + bilan
     corps[0]["text"] += (f"\n\nTitres déjà publiés par la chaîne (ne pas répéter l'angle) : {titres_recents}\n\n{schema}")
     sysmsg += ("\n\nCE QUI EST VRAI AUJOURD'HUI (prioritaire sur ta mémoire) :\n" + contexte_du_jour() +
                "\nNe présente jamais comme à venir, rumeur ou fuite ce qui est déjà sorti ou arrivé. Si la matière est périmée, "
@@ -469,6 +474,11 @@ def rediger(jours=3, max_par_chaine=3):
         if not libres: continue
         mode = mode_de(cid, theme)
         sujets = sujets_actu(cid, theme, utilises, vids) if mode == "actu" else []
+        if sujets:
+            try:
+                from .palmares import palmares, favoris_en_tete
+                palmares(); sujets = favoris_en_tete(cid, sujets)
+            except Exception as e: print("  palmarès :", e, flush=True)
         clips = clips_disponibles(cid, theme, utilises) if mode != "actu" else []
         print(f"  mode {mode} : {len(clips)} clip(s), {len(sujets)} sujet(s) d'actu", flush=True)
         n = 0
