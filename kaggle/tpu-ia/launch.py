@@ -181,6 +181,8 @@ def cmd_serve(args):
             "enable_gpu": "false",
             "enable_tpu": "true",
             "machine_shape": "TpuV5E8",          # squabot : sans ça, la session part parfois sur CPU (02/12)
+            # squabot : bug Kaggle kaggle-cli#1197 — une image CPU/GPU épinglée écrase le TPU ; « latest » sans docker_image
+            "docker_image_pinning_type": "latest",
             "enable_internet": "true",
             "dataset_sources": datasets,
             "competition_sources": [], "kernel_sources": [], "model_sources": [],
@@ -199,6 +201,8 @@ def cmd_serve(args):
         {"kernel": f"{user}/{slug}", "topic": topic, "api_key": api_key}))
     say("Pushed. Kaggle takes a few minutes to provision the TPU and attach the "
         f"datasets; the endpoint is usually live ~{model['minutes']} min after the kernel starts.")
+    if os.environ.get("TPU_SANS_SUIVI"):          # squabot : le workflow suit lui-même via ntfy
+        return
     say("Watching progress (Ctrl-C is safe — the server keeps running; "
         "`python launch.py status` re-attaches, `... stop` kills it).")
     watch(f"{user}/{slug}", topic)

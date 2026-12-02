@@ -16,7 +16,7 @@ concurrency: {group: ia-tpu, cancel-in-progress: false}
 jobs:
   lancer:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 340
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       KAGGLE_USERNAME: squajv
@@ -30,11 +30,13 @@ jobs:
         run: |
           read TPU_TOPIC TPU_KEY < <(python -c "from squabot.llm import tpu_ids; print(*tpu_ids())")
           echo "::add-mask::$TPU_KEY"; echo "::add-mask::$TPU_TOPIC"
-          export TPU_TOPIC TPU_KEY
-          for essai in 1 2 3; do
+          export TPU_TOPIC TPU_KEY TPU_SANS_SUIVI=1
+          # bug Kaggle (kaggle-cli#1197) : l'ancien noyau garde une image CPU épinglée, on le supprime avant de repousser
+          python -m kaggle kernels delete squajv/qwen38-tpu-serve -y 2>&1 | tail -1 || true
+          for essai in 1 2; do
             debut=$(date +%s)
             python kaggle/tpu-ia/launch.py serve --user squajv --keepalive-min "${{ inputs.minutes || '150' }}" --reasoning-effort low
-            for i in $(seq 1 50); do
+            for i in $(seq 1 150); do        # la file TPU de Kaggle peut durer des heures
               sleep 60
               etat=$(python - "$debut" <<'PY'
           import json, sys, urllib.request
@@ -46,8 +48,9 @@ jobs:
           print(dernier)
           PY
               )
-              echo "$(date -u +%H:%M) essai $essai : ${etat:-en attente}"
-              if [ "$etat" = failed ]; then break; fi
+              k=$(python -m kaggle kernels status squajv/qwen38-tpu-serve 2>&1 | grep -o 'KernelWorkerStatus\.[A-Z]*')
+              echo "$(date -u +%H:%M) essai $essai : ${etat:-en attente} ($k)"
+              if [ "$etat" = failed ]; then python -m kaggle kernels delete squajv/qwen38-tpu-serve -y >/dev/null 2>&1 || true; break; fi
               if [ "$etat" = ready ] || [ "$etat" = serving ] || [ "$etat" = heartbeat ]; then
                 python - <<'PY'
           from squabot.llm import demander
