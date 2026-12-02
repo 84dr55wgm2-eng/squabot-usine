@@ -301,7 +301,7 @@ See the model folder's README for hooking this into Claude Code, Codex CLI, open
 
 
 def watch(kernel, topic):
-    since = int(time.time()) - 600
+    since = int(time.time()) - 5          # squabot : sujet fixe → ne pas relire les échecs des essais précédents
     last_status = None
     seen_boot = False
     try:
