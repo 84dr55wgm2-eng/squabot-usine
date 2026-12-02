@@ -52,6 +52,10 @@ def preparer(v, dossier):
         if f.exists(): continue
         if isinstance(d, dict) and d.get("fichier"):
             shutil.copy(config.RACINE / d["fichier"], f); continue
+        if isinstance(d, dict) and d.get("commons"):           # vraie œuvre / vrai lieu (Wikimedia Commons, libre)
+            from . import images
+            src = images.photo_commons(d["commons"], Path(dossier) / "cache")
+            if src: shutil.copy(src, f); continue
         _dessin(f"{d}, {DECOR}, {style}", f, int(hashlib.md5(nom.encode()).hexdigest()[:6], 16))
     for nom, vues in (v.get("personnages") or {}).items():
         base = vues.get("base", "")                    # ce qui ne change pas d'une vue à l'autre (même personnage)
