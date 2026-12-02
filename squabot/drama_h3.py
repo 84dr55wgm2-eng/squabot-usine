@@ -112,9 +112,14 @@ def preparer(vid, dossier, seulement=None):
     (dossier / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{UTILISATEUR}/{NOYAU}", "title": NOYAU, "code_file": "drama.py", "language": "python",
         "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
-        "dataset_sources": [], "competition_sources": [], "kernel_sources": []}))
+        "dataset_sources": [f"{UTILISATEUR}/{NOYAU}-entrees"], "competition_sources": [], "kernel_sources": []}))
+    # entrées (images + voix, ~3 Mo) dans un dataset Kaggle PRIVÉ : un script trop gros est refusé (HTTP 400)
+    e = dossier.parent / "entrees"; e.mkdir(exist_ok=True)
+    (e / "travaux.json").write_text(json.dumps(travaux))
+    (e / "dataset-metadata.json").write_text(json.dumps({"title": f"{NOYAU}-entrees", "id": f"{UTILISATEUR}/{NOYAU}-entrees",
+                                                         "licenses": [{"name": "other"}]}))
     noyau = (Path(__file__).resolve().parent.parent / "kaggle" / "drama-h3" / "drama.py").read_text()
-    (dossier / "drama.py").write_text(noyau.replace("TRAVAUX = []  # __TRAVAUX__", "TRAVAUX = " + json.dumps(travaux)))
+    (dossier / "drama.py").write_text(noyau)
     print(len(travaux), "clips à faire", flush=True)
     return len(travaux)
 

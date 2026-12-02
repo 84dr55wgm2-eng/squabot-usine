@@ -1,8 +1,9 @@
 # Drama en vrais clips : MiniMax H3 (Wan2GP, 20B élagué, 4 étapes) sur la T4 gratuite de Kaggle.
 # Chaque plan : image de départ + morceau de NOTRE voix gardé comme bande son (mode AS) → la bouche suit la voix.
-# Rempli par squabot/drama_h3.py (preparer). Sorties : /kaggle/working/h3_<plan>.mp4 + rapport.json
+# Entrées préparées par squabot/drama_h3.py (preparer), dans un dataset Kaggle privé. Sorties : /kaggle/working/h3_<plan>.mp4 + rapport.json
 import os, subprocess, sys, time, json, base64, shutil
-TRAVAUX = []  # __TRAVAUX__
+import glob
+TRAVAUX = json.load(open(sorted(glob.glob("/kaggle/input/**/travaux.json", recursive=True))[0]))   # dataset privé squabot-drama-h3-entrees
 def sh(c): print("$", c, flush=True); return subprocess.run(c, shell=True)
 sh("nvidia-smi --query-gpu=name,memory.total --format=csv")
 ROOT = "/tmp/Wan2GP"

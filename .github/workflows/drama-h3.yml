@@ -33,6 +33,10 @@ jobs:
           python -m squabot drama-h3 preparer "$VID" /tmp/w/k "${{ inputs.plans }}"
       - name: Calcul sur Kaggle (≈ 6 min par plan)
         run: |
+          kaggle datasets version -p /tmp/w/entrees -m "$VID" -r zip -q 2>&1 | tail -2 || true
+          kaggle datasets status squajv/squabot-drama-h3-entrees 2>&1 | grep -qi ready || kaggle datasets create -p /tmp/w/entrees -r zip -q 2>&1 | tail -2
+          for i in $(seq 1 20); do kaggle datasets status squajv/squabot-drama-h3-entrees 2>&1 | grep -qi ready && break; sleep 15; done
+          sleep 30
           kaggle kernels push -p /tmp/w/k
           for i in $(seq 1 320); do
             s=$(kaggle kernels status squajv/squabot-drama-h3 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
