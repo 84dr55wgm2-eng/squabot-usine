@@ -137,6 +137,11 @@ class Rendu:
 
     def fond_flou(self, im, p, t, sombre=150):
         """Fond des plans de texte : un visuel de l'histoire, flou, assombri, qui dérive lentement. Jamais un aplat."""
+        sp = self.sous_plan(p, t)
+        if sp is not None and sp.get("cle") in self.clips:       # la vidéo continue derrière le carton (jamais figée)
+            self.fond_image(im, p, t)
+            im.paste(Image.new("RGB", (W, H), (0, 0, 0)), (0, 0), Image.new("L", (W, H), min(sombre, 95)))
+            return True
         cle = p.get("_fond")
         if cle is None or cle not in self.assets:
             im.paste(Image.new("RGB", (W, H), self.FOND)); return False
@@ -202,6 +207,8 @@ class Rendu:
             s = f"{p.get('prefixe', '')}{int(round(val)):,}".replace(",", " ") + f" {p.get('unite', '')}".rstrip()
             texte(d, (W / 2, 700), s, ajuste(s, "noir", 300), self.PAPIER)
             if p.get("legende") and k > 0.5: texte(d, (W / 2, 930), p["legende"], ajuste(p["legende"], "mono", 50), self.OR)
+        elif typ == "score":
+            self.score(im, p, t)
         # surimpressions communes
         d = ImageDraw.Draw(im)
         if p.get("texte"):
@@ -210,6 +217,27 @@ class Rendu:
             texte(d, (W / 2, 560), p["sous_texte"], ajuste(p["sous_texte"], "mono", 52), self.PAPIER, 4)
         if p.get("_tampon_t") is not None:
             self.tampon(im, p["tampon"]["texte"].upper(), p["_tampon_t"], t, (W / 2, 1150), 160, p["tampon"].get("angle", -10))
+
+    def score(self, im, p, t):
+        """Tableau de score posé sur la vidéo qui continue derrière (créateur, 02/12 : « on veut voir le score »).
+        Le bandeau glisse, les chiffres défilent jusqu'au score, le vainqueur s'allume."""
+        self.fond_flou(im, p, t, 70)
+        t0 = p["_debut"]; k = ease((t - t0) / 0.35); kc = ease((t - t0 - 0.3) / 0.7)
+        eq = [str(e).upper() for e in (p.get("equipes") or ["", ""])][:2] + ["", ""]
+        sc = [int(x) for x in (p.get("score") or [0, 0])][:2] + [0, 0]
+        l, h = 980, 420; y = int(560 + (1 - k) * -700)
+        carte = Image.new("RGBA", (l, h), (0, 0, 0, 0)); d = ImageDraw.Draw(carte)
+        d.rounded_rectangle((0, 0, l, h), radius=44, fill=(12, 12, 18, 235), outline=self.OR, width=6)
+        if p.get("legende"):
+            texte(d, (l / 2, 58), str(p["legende"]).upper(), ajuste(str(p["legende"]).upper(), "mono", 46, l - 80), self.OR)
+        gagnant = 0 if sc[0] > sc[1] else (1 if sc[1] > sc[0] else -1)
+        for j, cx in enumerate((l * 0.27, l * 0.73)):
+            val = str(int(round(sc[j] * kc)))
+            coul = self.PAPIER if gagnant in (-1, j) or kc < 1 else (150, 150, 160)
+            texte(d, (cx, 215), val, police("noir", 200), self.OR if gagnant == j and kc >= 1 else coul, 6)
+            texte(d, (cx, 360), eq[j], ajuste(eq[j], "noir", 54, l * 0.44), coul, 4)
+        texte(d, (l / 2, 215), "-", police("noir", 140), self.PAPIER, 4)
+        im.paste(carte, (W // 2 - l // 2, y), carte)
 
     # ---------- sous-titres ----------
     PETITS = {"le", "la", "les", "de", "des", "du", "d'une", "d'un", "ne", "est", "a", "un", "une", "sa", "son", "ses", "ce",

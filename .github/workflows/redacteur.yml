@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       max: {description: "Vidéos max par chaîne pour ce passage", default: "3"}
+      refaire: {description: "Id d'une vidéo à réécrire en essai (sinon : rédaction normale)", default: ""}
   # schedule: toutes les heures — en pause : qualité des IA gratuites sans clé insuffisante (29/11). À réactiver avec Gemini.
 permissions:
   contents: write
@@ -39,7 +40,9 @@ jobs:
         with: {python-version: "3.13", cache: pip}
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt
       - name: Écrire les vidéos manquantes
-        run: python -m squabot rediger --max "${{ inputs.max || '3' }}"
+        env: {REFAIRE: "${{ inputs.refaire }}"}
+        run: |
+          if [ -n "$REFAIRE" ]; then python -m squabot refaire "$REFAIRE"; else python -m squabot rediger --max "${{ inputs.max || '3' }}"; fi
       - name: État pour les applis
         run: python -m squabot etat || true
       - name: Enregistrer et lancer la fabrication

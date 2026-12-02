@@ -146,6 +146,9 @@ def main(a):
         jours = int(a[a.index("--jours") + 1]) if "--jours" in a else 3
         mx = int(a[a.index("--max") + 1]) if "--max" in a else 3
         print("écrites :", rediger(jours, mx))
+    elif cmd == "refaire":
+        from .redacteur import refaire
+        refaire(a[1], a[2] if len(a) > 2 else "v2")
     elif cmd in ("fabriquer", "planche"):
         from .fabrique import fabriquer
         fabriquer(a[1], planche_seule=cmd == "planche")

@@ -121,6 +121,50 @@ def resume_clip(o, n=1):
     return "\n".join(lignes)
 
 
+def clips_actu(sujet, arts, utilises, n=3):
+    """Actu : les vraies images de l'événement (action du match, but, score, réaction) cherchées sur 𝕏, regardées
+    (planche + paroles) pour que le texte colle aux images. Créateur, 02/12 : « je veux voir le match, le score, des
+    choses qui bougent », plus jamais une actu racontée sur des photos qui défilent."""
+    from . import x
+    titres = "\n".join(f"- {a['titre']}" for a in arts[:3])
+    try:
+        rep, _ = demander([{"role": "user", "content":
+            f"Sujet d'actu : {sujet}\nArticles :\n{titres}\n\nDonne 3 recherches 𝕏 courtes (3 à 5 mots, sans guillemets "
+            "ni hashtag) pour trouver des VIDÉOS de cet événement précis (l'action, le moment clé, le score, la réaction) : "
+            "une en français, une en anglais, une avec le nom du joueur ou de l'artiste principal. "
+            'Réponds en JSON : {"recherches": ["…", "…", "…"]}'}], json_attendu=True, temperature=0.3, max_tokens=300)
+        requetes = [str(q) for q in extraire_json(rep).get("recherches", [])][:3]
+    except Exception as e:
+        print("  recherches 𝕏 impossibles :", str(e)[:120], flush=True); return []
+    limite = dt.datetime.utcnow() - dt.timedelta(days=6)
+    trouves = {}
+    for q in requetes:
+        try: posts = x.chercher(q, 30)
+        except SystemExit as e: print(" ", e, flush=True); return []
+        except Exception as e: print(f"  recherche « {q} » : {str(e)[:120]}", flush=True); continue
+        print(f"  𝕏 « {q} » : {len(posts)} post(s) vidéo", flush=True)
+        for p in posts:
+            if _cle(p["url"]) in utilises or p["id"] in trouves: continue
+            try:
+                if dt.datetime.fromisoformat(p["date"][:19]) < limite: continue
+            except ValueError: pass
+            d = max((m.get("duree") or 0) for m in p["medias"])
+            if d and (d < 4 or d > 180) or (p.get("likes") or 0) < 30: continue
+            trouves[p["id"]] = p
+    out = []
+    for p in sorted(trouves.values(), key=lambda p: -(p.get("likes") or 0))[:n + 2]:
+        if len(out) >= n: break
+        vu, d = _vu(p["url"])
+        if vu is None:
+            try: vu = x.regarder(p["url"]); d = _vu(p["url"])[1]
+            except Exception as e: print("  clip illisible :", p["url"], str(e)[:100], flush=True); continue
+        if vu and any(m.get("type") == "video" for m in vu.get("medias", [])):
+            out.append({"url": p["url"], "vu": vu, "dossier": d, "vues": p.get("vues") or 0, "texte": p.get("texte") or "",
+                        "auteur": p.get("compte")})
+    print(f"  {len(out)} clip(s) de l'événement retenu(s)", flush=True)
+    return out
+
+
 def planche_b64(o):
     f = o["dossier"] / "planche_1.jpg"
     if not f.exists(): return None
@@ -238,7 +282,7 @@ de la phrase où le plan commence, recopiés du script, dans l'ordre. Le premier
 {regles_plans}"""
 
 PLAN_CLIP = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien du clip", "debut": 0}], "texte": "1-3 MOTS (facultatif)", "tampon": {"texte": "WTF", "a": "mot du script"}, "fleche": {"x": 0.5, "y": 0.45} (facultatif : pointe LE détail à regarder, x/y de 0 à 1)}'
-PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"recherche": "nom propre ou lieu pour Wikimedia", "decrit": "ce que la photo montre, en anglais", "stock": "2-4 mots-clés anglais concrets"}], "texte": "1-3 MOTS (facultatif)"}'
+PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien exact d\'un CLIP fourni", "debut": 12.5}], "texte": "1-3 MOTS (facultatif)"} ou {"a": "…", "type": "photo", "visuels": [{"recherche": "Prénom Nom de la personne", "decrit": "portrait of …"}]} ou {"a": "…", "type": "score", "equipes": ["FRANCE", "AFRIQUE DU SUD"], "score": [40, 34], "legende": "FINALE"}'
 
 REGLES_CLIP = """- "visuels": [{{"x": lien exact du clip, "debut": seconde du clip où commence ce qu'on dit}}] ; "debut" sur une coupe ou au
   début de l'action dite, croissant dans un même clip (le clip joue en continu, jamais deux fois le même passage).
@@ -249,10 +293,16 @@ REGLES_CLIP = """- "visuels": [{{"x": lien exact du clip, "debut": seconde du cl
   le spectateur doit VOIR le résultat en entier, jamais coupé). Puis une réaction courte.
 - Chaque clip est montré du début de l'action jusqu'au résultat ; pas d'action coupée avant la fin.
 - "texte" (gros titre) et "tampon" sur 2 ou 3 plans seulement. {compil}"""
-REGLES_ACTU = """- Chaque plan a un visuel réel : "recherche" (personne, lieu, club, émission : Wikimedia Commons), "decrit" et "stock"
-  (vidéo Pexels de secours : lieux, objets, foules, jamais un visage présenté comme la vraie personne).
-- Types possibles : "titre" (avec "grand" et "petit", pour une date ou un chiffre), "photo", "illustration",
-  "compteur" (avec "de", "a_valeur", "unite", "legende").
+REGLES_ACTU = """- ON MONTRE L'ÉVÉNEMENT, on ne le raconte pas sur des images fixes. Des CLIPS de l'événement sont fournis (planches
+  minutées jointes) : la majorité des plans sont ces clips, au bon moment ({"x": lien, "debut": seconde}) : l'action
+  dite (l'essai, le but, le geste, la réaction) doit être VISIBLE à l'image pendant qu'on la dit. "debut" croissant dans
+  un même clip ; 15 s maximum montrées par clip. Un clip flou, hors sujet ou d'un autre match : ne pas l'utiliser.
+- Sport : un plan "score" (équipes en MAJUSCULES, score final exact des articles) dès le début, et de nouveau au
+  retournement si le score a changé de camp ("score": score à ce moment-là, seulement s'il est dans les articles).
+- Une image fixe n'est permise que pour montrer UNE personne nommée (type "photo", "recherche": son nom exact), juste
+  zoomée. Jamais de photo de décor, de ballon, de stade vide, de foule ou d'objet : sans clip, utilise "score",
+  "compteur" (avec "de", "a_valeur", "unite", "legende") ou un autre passage d'un clip.
+- Pas de "titre" plein écran sur fond fixe : un mot fort se met dans "texte" d'un plan clip.
 - UNIQUEMENT les faits présents dans les articles fournis. Pas de rumeur présentée comme un fait.
 - Le TITRE doit être exact mot pour mot : nom exact de la compétition (une finale de tournoi n'est pas un titre de
   champion du monde), pas d'exagération qui change le fait.
@@ -276,6 +326,14 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
         corps = [{"type": "text", "text": f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(
             f"[{i + 1}] {a['titre']} ({a['lien']})\n{a['texte']}" for i, a in enumerate(matiere["articles"]))}]
+        if matiere.get("clips"):
+            corps[0]["text"] += "\n\nCLIPS DE L'ÉVÉNEMENT (à montrer ; planches jointes dans cet ordre) :\n\n" + "\n\n".join(
+                resume_clip(o, i + 1) for i, o in enumerate(matiere["clips"]))
+            for o in matiere["clips"][:3]:
+                b = planche_b64(o)
+                if b: corps.append({"type": "image_url", "image_url": {"url": b, "detail": "high"}})
+        else:
+            corps[0]["text"] += "\n\nAUCUN CLIP trouvé : plans \"score\", \"compteur\" et photos de personnes uniquement."
     else:
         pas = (matiere["clips"][0]["vu"].get("medias") or [{}])[0].get("pas", 0.5)
         compil = ("COMPILATION de 2 ou 3 clips : pour chacun, une phrase de mise en place pendant que l'action se prépare, "
@@ -293,7 +351,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
     messages = [{"role": "system", "content": sysmsg}, {"role": "user", "content": corps}]
     for essai in range(essais + 1):
         try:
-            rep, qui = demander(messages, json_attendu=True, vision=(mode != "actu"))
+            rep, qui = demander(messages, json_attendu=True, vision=(mode != "actu" or bool(matiere.get("clips"))))
             v = extraire_json(rep)
         except Exception as e:
             print(f"  écriture impossible ({e})"[:300], flush=True); return None
@@ -342,7 +400,7 @@ def completer(v, cid, theme, mode, matiere, creneau):
     v.update({"compte": cid, "date_prevue": creneau, "statut": "a_fabriquer", "format": "short",
               "niveau": theme.get("niveau", "tout-public"),
               "verite": theme.get("verite", "virale-non-verifiee") if mode == "actu" else "virale-non-verifiee"})
-    if mode == "actu": v["sources"] = [a["lien"] for a in matiere["articles"]]
+    if mode == "actu": v["sources"] = [a["lien"] for a in matiere["articles"]] + [o["url"] for o in matiere.get("clips", [])]
     else:
         v["sources"] = [o["url"] for o in matiere["clips"]]
         if mode == "clip" and len(script.split()) < 65 and max(durees.values() or [60]) < 25: v["court"] = True
@@ -388,7 +446,7 @@ def rediger(jours=3, max_par_chaine=3):
                     d = dementi(s)
                     if d: print(f"  « {s[:60]} » écarté : démenti par les fact-checkeurs — {d}", flush=True); continue
                     arts = articles(s)
-                    if len(arts) >= 2: matiere = {"sujet": s, "articles": arts}
+                    if len(arts) >= 2: matiere = {"sujet": s, "articles": arts, "clips": clips_actu(s, arts, utilises)}
                     else: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True)
             elif mode == "compil" and len(clips) >= 2:
                 matiere = {"clips": [clips.pop(0) for _ in range(min(3, len(clips)))]}
@@ -409,3 +467,28 @@ def rediger(jours=3, max_par_chaine=3):
     with j.open("a") as f:
         f.write(f"\nRédacteur {dt.datetime.now(PARIS):%H:%M} — {len(ecrites)} vidéo(s) écrite(s) : {', '.join(ecrites) or 'aucune'}.\n")
     return ecrites
+
+
+def refaire(vid, suffixe="v2"):
+    """Réécrit une vidéo d'actu déjà faite avec la méthode actuelle (clips de l'événement, score), sans la publier :
+    même sujet, mêmes articles. → data/videos/<id>-<suffixe>/ en « à vérifier » (alerte)."""
+    src = config.RACINE / "data" / "videos" / vid / "video.json"
+    old = json.loads(src.read_text())
+    cid = old["compte"]; compte = config.comptes()[cid]
+    theme = config.themes().get(compte.get("theme"), {})
+    arts = []
+    for lien in old.get("sources") or []:
+        if "x.com/" in lien: continue
+        t = _texte_page(lien)
+        if len(t) > 400: arts.append({"titre": old["titre"], "lien": lien, "texte": t})
+    if len(arts) < 2: arts += [a for a in articles(old["titre"]) if a["lien"] not in {b["lien"] for b in arts}]
+    vids = videos()
+    matiere = {"sujet": old["titre"], "articles": arts[:3], "clips": clips_actu(old["titre"], arts, set())}
+    v = ecrire(cid, compte, theme, "actu", matiere, old["date_prevue"], [w for w in vids if w.get("id") != vid])
+    if not v: raise SystemExit("réécriture impossible")
+    v["id"] = f"{vid}-{suffixe}"
+    v["alerte"] = "ESSAI : version refaite (clips du match, score), ne pas publier sans accord du créateur"
+    d = config.RACINE / "data" / "videos" / v["id"]; d.mkdir(parents=True, exist_ok=True)
+    (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+    print("réécrite :", v["id"], "—", sum(1 for p in v["plans"] for w in p.get("visuels") or [] if w.get("x")), "plan(s) clip", flush=True)
+    return v["id"]

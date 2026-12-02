@@ -7,12 +7,17 @@ NOTES = {"nappe-sombre": [55, 55.4, 82.4, 110.2], "pulsation-synthe": [73.4, 110
          "tension-legere": [65.4, 98, 130.8, 196]}
 
 
-def choisir_musique(humeur, graine):
-    """Morceau du catalogue (musiques.yaml) pour cette humeur, téléchargé une fois. Renvoie (chemin, crédit) ou (None, None)."""
+def choisir_musique(humeur, graine, eviter=()):
+    """Morceau du catalogue (musiques.yaml) pour cette humeur (ou liste d'humeurs), téléchargé une fois.
+    `eviter` : crédits des dernières vidéos de la chaîne, jamais repris tant qu'il reste d'autres morceaux
+    (créateur, 02/12 : « toujours la même musique »). Renvoie (chemin, crédit) ou (None, None)."""
     import hashlib, urllib.request, yaml
     from . import config, modeles
-    cat = yaml.safe_load((config.RACINE / "musiques.yaml").read_text()).get(humeur) or []
+    tout = yaml.safe_load((config.RACINE / "musiques.yaml").read_text())
+    cat = [m for h in ([humeur] if isinstance(humeur, str) else humeur) for m in (tout.get(h) or [])]
     if not cat: return None, None
+    frais = [m for m in cat if not any(f"« {m['titre']} »" in str(e) for e in eviter)]
+    cat = frais or cat
     m = cat[int(hashlib.md5(graine.encode()).hexdigest(), 16) % len(cat)]
     f = modeles.CACHE / "musique" / f"mixkit-{m['id']}.mp3"
     f.parent.mkdir(parents=True, exist_ok=True)

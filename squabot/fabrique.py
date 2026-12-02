@@ -25,7 +25,7 @@ def verifier(v):
     if not config.reseaux_autorises(v["compte"], niveau):
         raise SystemExit(f"Aucun réseau du compte {v['compte']} n'accepte le niveau {niveau}.")
     for i, p in enumerate(v["plans"]):
-        if p.get("type") not in ("titre", "photo", "illustration", "fiche", "compteur", "video"):
+        if p.get("type") not in ("titre", "photo", "illustration", "fiche", "compteur", "score", "video"):
             raise SystemExit(f"Plan {i + 1} : type « {p.get('type')} » inconnu.")
         if "a" not in p:
             raise SystemExit(f"Plan {i + 1} : il manque « a » (les mots du script où le plan commence).")
@@ -250,6 +250,15 @@ def premiere_image(mp4):
     return img, jpg
 
 
+def nette(fichier, mini=560):
+    """Une photo affichée en plein écran vertical doit avoir assez de pixels, sinon elle est floue (créateur, 02/12)."""
+    try:
+        from PIL import Image
+        with Image.open(fichier) as im: return min(im.size) >= mini
+    except Exception:
+        return False
+
+
 def preparer_images(v, theme, dossier):
     """Photos tout de suite ; illustrations demandées en arrière-plan (1 toutes les 45 s, limite gratuite),
     et traitées (netteté, profondeur) au fil de leur arrivée : l'attente sert à travailler sur le reste."""
@@ -293,8 +302,7 @@ def preparer_images(v, theme, dossier):
                 if fichier: credit = f"Wikimedia Commons : {nom}"; deja.add(nom)
             requete = vis.get("stock") or (vis.get("prompt") if sans_ia and not vis.get("photo") and not vis.get("recherche") else None)
             if requete and verifiee:
-                requete = sans_personnes(requete)
-                if len(requete.split()) < 1: requete = None
+                requete = None      # 02/12 (créateur) : plus d'images de banque « sans rapport » dans une actu réelle
             if fichier is None and requete:
                 # banques libres : vraie vidéo d'abord (Pexels), sinon vraie photo (Pexels, Openverse)
                 requete = mots_stock(requete)
@@ -316,6 +324,8 @@ def preparer_images(v, theme, dossier):
             if fichier is None and vis.get("recherche"):
                 fichier, nom = choisir_photo(vis, cache, deja)
                 if fichier: credit = f"Wikimedia Commons : {nom}"; deja.add(nom)
+            if fichier and verifiee and not nette(fichier):
+                print(f"  photo trop petite, écartée (floue en plein écran) : {Path(str(fichier)).name}", flush=True); fichier = None
             if fichier:
                 prets[(p["_id"], k)] = (fichier, False, credit, vis)
             elif vis.get("prompt") and not sans_ia:
@@ -343,7 +353,7 @@ def preparer_images(v, theme, dossier):
     return assets, sources, fichiers, clips
 
 
-CAMS = ["avance", "droite", "recule", "gauche", "monte"]
+CAMS = ["avance", "recule"]      # 02/12 (créateur) : une image fixe, c'est juste un zoom, rien qui la déforme ou la balade
 
 
 def decouper(plans, densite=2.2, clips=None):
@@ -355,7 +365,7 @@ def decouper(plans, densite=2.2, clips=None):
     tous = [c for p in plans for c in p.get("_cles", [])]
     for i, p in enumerate(plans):
         cles = p.get("_cles", [])
-        if p["type"] in ("titre", "fiche", "compteur"):
+        if p["type"] in ("titre", "fiche", "compteur", "score"):
             p["_fond"] = cles[0] if cles else (dernier or (tous[0] if tous else None))
             # pendant un carton, la dernière vidéo continue (image tenue si elle est finie) au lieu d'une image figée
             p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": dernier, "decalage": joue}] if dernier in clips else []
@@ -377,7 +387,7 @@ def decouper(plans, densite=2.2, clips=None):
             detail = j >= len(cles) and (j // len(cles)) % 2 == 1
             p["_sous"].append({"debut": p["_debut"] + j * pas, "fin": p["_debut"] + (j + 1) * pas, "cle": cle,
                                "camera": p.get("camera", CAMS[(i + j) % len(CAMS)]) if j == 0 else CAMS[(i + j) % len(CAMS)],
-                               "zoom": 1.55 if detail else 1.0, "focus": p.get("focus", 0.5)})
+                               "zoom": 1.0, "focus": p.get("focus", 0.5)})      # plus de « gros plan » x1,55 : flou
         dernier = cles[-1]
     return plans
 
@@ -486,7 +496,12 @@ def fabriquer(dossier, planche_seule=False):
     if planche_seule: return
     print("Son…", flush=True)
     dernier = v["_plans"][-1]["_debut"]
-    fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"])
+    recents = []                              # musiques des 12 dernières vidéos de la chaîne : on n'en reprend aucune
+    for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json"))[-80:]:
+        try: w = json.loads(f.read_text())
+        except Exception: continue
+        if w.get("compte") == v["compte"] and w.get("id") != v["id"] and w.get("credit_musique"): recents.append(w["credit_musique"])
+    fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])
     son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
               coupes=[p["_debut"] for p in v["_plans"][1:]])
     son_des_clips(v["_plans"], clips, dossier / "mix.wav")

@@ -31,6 +31,15 @@ def controler(v, autres=()):
         if n < lo: bloq.append(f"script trop court : {n} mots (minimum {lo}, soit ~{lo / MOTS_SECONDE:.0f} s)")
         if n > hi + 25: bloq.append(f"script trop long : {n} mots (maximum {hi})")
         elif n > hi: cons.append(f"script un peu long : {n} mots (cible {fmt['mots'][0]}-{hi})")
+    plans = v.get("plans") or []
+    if v.get("verite") == "verifiee" and any("x.com/" in str(s) for s in v.get("sources") or []) and plans:
+        # 02/12 (créateur) : une actu avec des clips de l'événement se MONTRE, elle ne défile pas en photos
+        n_clip = sum(1 for p in plans if any((w or {}).get("x") for w in p.get("visuels") or []))
+        if n_clip < max(3, len(plans) // 3):
+            bloq.append(f"seulement {n_clip} plan(s) sur {len(plans)} montrent les clips fournis : au moins un tiers")
+        fixes = [i + 1 for i, p in enumerate(plans) if p.get("type") in ("photo", "illustration")
+                 and not any((w or {}).get("x") or (w or {}).get("recherche") for w in p.get("visuels") or [])]
+        if fixes: bloq.append(f"plans {fixes} : image sans clip ni personne nommée (interdit), mettre un clip ou un score")
     p0 = (v.get("plans") or [{}])[0]
     if p0.get("type") == "titre": cons.append("premier plan = carton-titre : montrer d'abord l'image la plus forte")
     if lignes and len(lignes[0].split()) > 10: cons.append(f"accroche trop longue : {len(lignes[0].split())} mots (10 max)")

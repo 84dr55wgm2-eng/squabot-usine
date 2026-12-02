@@ -175,6 +175,34 @@ def lire_compte(pseudo, n=25, conf=None):
     return list(posts.values())
 
 
+def chercher(requete, n=40, conf=None):
+    """Recherche 𝕏 (posts populaires avec vidéo) : clips d'un match, d'un concert, d'une déclaration.
+    → posts au format de lire_compte, triés par likes."""
+    import urllib.parse
+    conf = conf or _conf()
+    q = urllib.parse.quote(f"{requete} filter:native_video")
+    r = subprocess.run(["gallery-dl", "--config", conf, "-j", "--range", f"1-{n}", f"https://x.com/search?q={q}&f=top"],
+                       capture_output=True, text=True, timeout=300)
+    if not r.stdout.strip():
+        print(f"  recherche 𝕏 « {requete} » : rien ({(r.stderr.strip().splitlines() or ['?'])[-1][:160]})", flush=True)
+        return []
+    posts = {}
+    for entree in json.loads(r.stdout):
+        if not isinstance(entree, list) or len(entree) < 2: continue
+        m = entree[-1] if isinstance(entree[-1], dict) else {}
+        tid = str(m.get("tweet_id") or "")
+        if not tid: continue
+        nom = (m.get("author") or {}).get("name", "i")
+        p = posts.setdefault(tid, {"id": tid, "compte": nom, "url": f"https://x.com/{nom}/status/{tid}",
+                                   "date": str(m.get("date", "")), "texte": m.get("content", ""),
+                                   "likes": m.get("favorite_count", 0), "vues": m.get("view_count", 0), "medias": []})
+        if entree[0] == 3 and isinstance(entree[1], str):
+            p["medias"].append({"type": "video" if m.get("extension") == "mp4" else "photo", "url": entree[1],
+                                "duree": m.get("duration")})
+    out = [p for p in posts.values() if any(x["type"] == "video" for x in p["medias"])]
+    return sorted(out, key=lambda p: -(p.get("likes") or 0))
+
+
 def noter(p):
     """Buzz : interactions rapportées à l'âge du post (les vidéos comptent double pour nos montages)."""
     try: age = max(1, (datetime.datetime.utcnow() - datetime.datetime.fromisoformat(p["date"][:19])).total_seconds() / 3600)
