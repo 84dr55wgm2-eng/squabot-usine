@@ -7,6 +7,7 @@ import base64, hashlib, json, os, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 MODELE = "@cf/black-forest-labs/flux-1-schnell"
+# FLUX.2 [klein] 9B ≈ 340 crédits par image 768×1344 (mesuré le 02/12) : ~29 images par jour, quota partagé par toutes les chaînes.
 # FLUX.2 [klein] : accepte jusqu'à 4 images de référence (input_image_0..3, < 512 px) → même personnage d'un plan à l'autre
 KLEIN = ["@cf/black-forest-labs/flux-2-klein-9b", "@cf/black-forest-labs/flux-2-klein-4b"]
 
@@ -60,7 +61,9 @@ def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
                 sortie.parent.mkdir(parents=True, exist_ok=True); sortie.write_bytes(img)
                 return str(sortie)
             except urllib.error.HTTPError as e:
-                print(f"  {modele} : HTTP {e.code} {e.read().decode(errors='replace')[:300]}", flush=True)
+                msg = e.read().decode(errors='replace')[:300]
+                print(f"  {modele} : HTTP {e.code} {msg}", flush=True)
+                if e.code == 429 and "daily free allocation" in msg: return None     # quota du jour épuisé : inutile d'insister
                 if e.code in (400, 401, 403, 404): break
                 time.sleep(10 * (k + 1))
             except Exception as e:
@@ -96,6 +99,7 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:300]
             print(f"  dessin : HTTP {e.code} {msg}", flush=True)
+            if e.code == 429 and "daily free allocation" in msg: return None
             if e.code in (401, 403): diagnostic(jeton, compte)
             if e.code in (400, 401, 403): return None
             time.sleep(10 * (k + 1))
