@@ -249,10 +249,10 @@ def telecharger(url, dossier):
     subprocess.run(["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
                    capture_output=True, text=True, timeout=600)
     videos = sorted(f for f in dossier.iterdir() if f.suffix.lower() == ".mp4")
-    if videos or "/video/" in url:
+    if videos or "/video/" in url or "tiktok.com" in url:
         tmp = Path(tempfile.mkdtemp())
         r = subprocess.run(["yt-dlp", "--cookies", _cookies_netscape(), "-f", "bv*+ba/b", "--merge-output-format", "mp4",
-                            "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--no-playlist" if "/video/" in url else "--yes-playlist",
+                            "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--no-playlist" if ("/video/" in url or "tiktok.com" in url) else "--yes-playlist",
                             "--quiet", "--no-warnings", url], capture_output=True, text=True, timeout=600)
         meilleures = sorted(tmp.glob("*.mp4"))
         for k, f in enumerate(meilleures):
