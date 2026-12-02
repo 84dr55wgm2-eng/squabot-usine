@@ -1,0 +1,24 @@
+{
+  "name": "squabot-animation",
+  "private": true,
+  "description": "Moteur dessin animé de Squabot (base : fahniazz/claude-shorts-skills, MIT)",
+  "scripts": {
+    "rendu": "remotion render src/index.ts"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.1.2",
+    "@react-three/postprocessing": "3.0.4",
+    "@remotion/cli": "4.0.540",
+    "@remotion/three": "4.0.540",
+    "postprocessing": "6.37.2",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.540",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.2",
+    "@types/three": "0.170.0",
+    "typescript": "5.8.3"
+  }
+}
