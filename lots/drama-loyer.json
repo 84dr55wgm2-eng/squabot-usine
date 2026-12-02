@@ -1,0 +1,173 @@
+{
+ "modele": "klein",
+ "taille": [
+  768,
+  1344
+ ],
+ "style": "3D Pixar animation movie still, cinematic lighting, shallow depth of field, highly detailed textures, vibrant colors, vertical composition, no text, no letters, no watermark",
+ "images": {
+  "fiche_patate": {
+   "p": "an elderly anthropomorphic potato man: his whole head is a real brown potato with tiny sprouts and dirt specks, big watery kind Pixar eyes, bushy white eyebrows, small round glasses, adult human body, worn grey wool cardigan with a hole on the elbow, brown corduroy trousers, old brown slippers, character design reference, single full body standing front view, neutral pose, plain light grey studio background"
+  },
+  "fiche_ananas": {
+   "p": "a smug anthropomorphic pineapple man: his whole head is a real golden pineapple with spiky green leaves on top, big Pixar eyes, thin black moustache, adult human body, shiny gold suit, black shirt, thick gold chain necklace, dark sunglasses, character design reference, single full body standing front view, neutral pose, plain light grey studio background"
+  },
+  "fiche_avocate": {
+   "p": "a young anthropomorphic avocado woman: her whole head is a glossy dark green avocado with pebbly skin, big warm brown Pixar eyes, long eyelashes, dark hair in a neat bun, adult woman, elegant emerald green tailored suit, white blouse, leather briefcase, character design reference, single full body standing front view, neutral pose, plain light grey studio background"
+  },
+  "p01": {
+   "p": "the potato man from the reference image standing in heavy rain at night on the stone steps of an old Paris apartment building, holding a battered suitcase, crying, wet cardigan, same character as in the reference image",
+   "refs": [
+    "fiche_patate"
+   ]
+  },
+  "p02": {
+   "p": "the pineapple man from the reference image standing in a warm lit doorway at night, arms crossed, smug cruel grin, looking down, rain outside, low angle, same character as in the reference image",
+   "refs": [
+    "fiche_ananas"
+   ]
+  },
+  "p03": {
+   "p": "the pineapple man from image 2 on the top step of an apartment building doorway pointing to the street, the elderly potato man from image 1 below him on the steps with a suitcase in the pouring rain, night, wide shot, same characters as in the reference images",
+   "refs": [
+    "fiche_patate",
+    "fiche_ananas"
+   ]
+  },
+  "p04": {
+   "p": "close-up of the potato man from the reference image, tears and rain on his face, heartbroken, night, same character as in the reference image",
+   "refs": [
+    "fiche_patate"
+   ]
+  },
+  "p05": {
+   "p": "close-up of the pineapple man from the reference image laughing cruelly, head thrown back, warm doorway light, same character as in the reference image",
+   "refs": [
+    "fiche_ananas"
+   ]
+  },
+  "p06": {
+   "p": "close-up of a small old wooden framed photograph of a smiling elderly potato lady with a flowered hat, lying face up in a rain puddle on a cobblestone street at night, raindrops splashing, emotional"
+  },
+  "p07": {
+   "p": "the potato man from the reference image kneeling on the wet cobblestones in the rain, reaching for a small framed photo in a puddle, night, same character as in the reference image",
+   "refs": [
+    "fiche_patate"
+   ]
+  },
+  "p08": {
+   "p": "the pineapple man from the reference image slamming a heavy wooden door, smug face, warm golden light from inside, same character as in the reference image",
+   "refs": [
+    "fiche_ananas"
+   ]
+  },
+  "p09": {
+   "p": "wide shot, the small potato man from the reference image sitting alone on a bench under a streetlight in the rain, suitcase beside him, holding the framed photo to his chest, lonely, same character as in the reference image",
+   "refs": [
+    "fiche_patate"
+   ]
+  },
+  "p10": {
+   "p": "the avocado woman from image 2 holding a red umbrella over the elderly potato man from image 1 sitting on a bench in the rain at night, kind smile, streetlight, same characters as in the reference images",
+   "refs": [
+    "fiche_patate",
+    "fiche_avocate"
+   ]
+  },
+  "p11": {
+   "p": "close-up of the avocado woman from the reference image under a red umbrella in the rain at night, kind worried eyes, same character as in the reference image",
+   "refs": [
+    "fiche_avocate"
+   ]
+  },
+  "p12": {
+   "p": "inside a cozy warm Paris cafe at night, the avocado woman from image 2 sliding a mug of hot chocolate to the elderly potato man from image 1 wrapped in a blanket, rainy window, same characters as in the reference images",
+   "refs": [
+    "fiche_patate",
+    "fiche_avocate"
+   ]
+  },
+  "p13": {
+   "p": "the potato man from the reference image sitting at a cafe table, sad nostalgic smile, an old framed photo and a bundle of yellowed papers on the table, warm light, same character as in the reference image",
+   "refs": [
+    "fiche_patate"
+   ]
+  },
+  "p14": {
+   "p": "the avocado woman from the reference image reading old yellowed documents at a cafe table, frowning with concentration, warm light, same character as in the reference image",
+   "refs": [
+    "fiche_avocate"
+   ]
+  },
+  "p15": {
+   "p": "extreme close-up of an old yellowed property deed paper with a red wax seal and an official ink stamp, illegible handwriting, warm cafe light, dramatic"
+  },
+  "p16": {
+   "p": "close-up of the avocado woman from the reference image looking up from a document with wide eyes and a slowly growing smile, realization, same character as in the reference image",
+   "refs": [
+    "fiche_avocate"
+   ]
+  },
+  "p17": {
+   "p": "close-up of the potato man from the reference image completely astonished, mouth open, glasses sliding down, warm cafe light, same character as in the reference image",
+   "refs": [
+    "fiche_patate"
+   ]
+  },
+  "p18": {
+   "p": "a grand wooden courtroom, the pineapple man from the reference image standing and shouting furiously, fist raised, same character as in the reference image",
+   "refs": [
+    "fiche_ananas"
+   ]
+  },
+  "p19": {
+   "p": "the avocado woman from the reference image in a grand courtroom confidently holding up an old document with a red wax seal, determined, same character as in the reference image",
+   "refs": [
+    "fiche_avocate"
+   ]
+  },
+  "p20": {
+   "p": "close-up of the pineapple man from the reference image panicking and sweating in a courtroom, sunglasses falling off, same character as in the reference image",
+   "refs": [
+    "fiche_ananas"
+   ]
+  },
+  "p21": {
+   "p": "the potato man from the reference image in a courtroom, wearing a clean old tie, hands clasped with hope, teary eyes, same character as in the reference image",
+   "refs": [
+    "fiche_patate"
+   ]
+  },
+  "p22": {
+   "p": "bright sunny morning, the potato man from the reference image standing proudly on the steps of the old Paris apartment building holding a key, the framed photo under his arm, happy, same character as in the reference image",
+   "refs": [
+    "fiche_patate"
+   ]
+  },
+  "p23": {
+   "p": "the pineapple man from the reference image standing in the pouring rain on the sidewalk with a gold suitcase, soaked, pathetic, leaves drooping, same character as in the reference image",
+   "refs": [
+    "fiche_ananas"
+   ]
+  },
+  "p24": {
+   "p": "close-up of the pineapple man from the reference image soaked in the rain, begging with puppy eyes, hands together, same character as in the reference image",
+   "refs": [
+    "fiche_ananas"
+   ]
+  },
+  "p25": {
+   "p": "close-up of the potato man from the reference image in a warm doorway, calm satisfied little smile, one eyebrow raised, same character as in the reference image",
+   "refs": [
+    "fiche_patate"
+   ]
+  },
+  "p26": {
+   "p": "the elderly potato man from image 1 at the warmly lit window of his apartment holding the framed photo, and the avocado woman from image 2 waving at him from the street below, golden sunset, happy ending, same characters as in the reference images",
+   "refs": [
+    "fiche_patate",
+    "fiche_avocate"
+   ]
+  }
+ }
+}

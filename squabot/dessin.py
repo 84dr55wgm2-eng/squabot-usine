@@ -7,6 +7,66 @@ import base64, hashlib, json, os, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 MODELE = "@cf/black-forest-labs/flux-1-schnell"
+# FLUX.2 [klein] : accepte jusqu'à 4 images de référence (input_image_0..3, < 512 px) → même personnage d'un plan à l'autre
+KLEIN = ["@cf/black-forest-labs/flux-2-klein-9b", "@cf/black-forest-labs/flux-2-klein-4b"]
+
+
+def _cles():
+    import re
+    compte, jeton = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "").strip(), (os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip()
+    m = re.search(r"Bearer\s+([A-Za-z0-9_.\-]+)", jeton)
+    return compte, (m.group(1) if m else jeton)
+
+
+def _multipart(champs, fichiers):
+    import uuid
+    b = uuid.uuid4().hex; o = bytearray()
+    for k, v in champs.items():
+        o += f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+    for k, data in fichiers.items():
+        o += f'--{b}\r\nContent-Disposition: form-data; name="{k}"; filename="{k}.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode() + data + b"\r\n"
+    o += f"--{b}--\r\n".encode()
+    return bytes(o), f"multipart/form-data; boundary={b}"
+
+
+def _petite(chemin):
+    """Référence réduite sous 512 px (limite de Cloudflare), en JPEG."""
+    import io
+    from PIL import Image
+    im = Image.open(chemin).convert("RGB"); im.thumbnail((508, 508))
+    buf = io.BytesIO(); im.save(buf, "JPEG", quality=92); return buf.getvalue()
+
+
+def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
+    """Image FLUX.2 [klein] (verticale), avec jusqu'à 4 images de référence. Repli sur FLUX.1 sans référence."""
+    sortie = Path(sortie)
+    if sortie.exists(): return str(sortie)
+    compte, jeton = _cles()
+    if not (compte and jeton): print("  dessin : secrets Cloudflare absents", flush=True); return None
+    fichiers = {f"input_image_{i}": _petite(r) for i, r in enumerate(list(refs)[:4])}
+    for modele in KLEIN:
+        corps, ctype = _multipart({"prompt": prompt[:2048], "width": largeur, "height": hauteur, "seed": graine}, fichiers)
+        url = f"https://api.cloudflare.com/client/v4/accounts/{compte}/ai/run/{modele}"
+        for k in range(3):
+            try:
+                req = urllib.request.Request(url, data=corps, method="POST", headers={"Authorization": f"Bearer {jeton}", "Content-Type": ctype})
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    brut = r.read(); typ = r.headers.get("Content-Type", "")
+                if typ.startswith("image/"): img = brut
+                else:
+                    d = json.loads(brut); res = d.get("result") or {}
+                    img = base64.b64decode(res.get("image") or "") if isinstance(res, dict) else b""
+                if not img: print(f"  {modele} : réponse vide", str(brut)[:200], flush=True); break
+                sortie.parent.mkdir(parents=True, exist_ok=True); sortie.write_bytes(img)
+                return str(sortie)
+            except urllib.error.HTTPError as e:
+                print(f"  {modele} : HTTP {e.code} {e.read().decode(errors='replace')[:300]}", flush=True)
+                if e.code in (400, 401, 403, 404): break
+                time.sleep(10 * (k + 1))
+            except Exception as e:
+                print(f"  {modele} :", e, flush=True); time.sleep(10 * (k + 1))
+    print("  repli FLUX.1 sans référence", flush=True)
+    return dessiner(prompt, sortie, graine)
 
 
 def dessiner(prompt, sortie, graine=1, etapes=8):
@@ -67,6 +127,15 @@ def diagnostic(jeton, compte):
 def lot(fichier, dossier):
     """Lot JSON : {"style": …, "perso": …, "images": {cle: {"p": …, "perso": bool?, "graine": n?}}}."""
     d = json.loads(Path(fichier).read_text())
+    if d.get("modele") == "klein":         # images verticales, personnages repris des fiches (« refs »)
+        for cle, i in d["images"].items():
+            p = ", ".join(x for x in (i["p"], d.get("style", "")) if x)
+            refs = [Path(dossier) / f"{r}.jpg" for r in i.get("refs", [])]
+            t = time.time()
+            f = dessiner_ref(p, Path(dossier) / f"{cle}.jpg", [r for r in refs if r.exists()], *(i.get("taille") or d.get("taille") or (768, 1344)),
+                             graine=i.get("graine", int(hashlib.md5(cle.encode()).hexdigest()[:6], 16)))
+            print(f"{cle} : {'ok' if f else 'ÉCHEC'} ({time.time() - t:.1f} s, {len(refs)} réf.)", flush=True)
+        return
     for cle, i in d["images"].items():
         perso = i.get("perso", cle.startswith(("voleur", "gardien", "perso")))
         p = ", ".join(x for x in (i["p"], d.get("perso", "") if perso else "", d.get("style", "")) if x)
