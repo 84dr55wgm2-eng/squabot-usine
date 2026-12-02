@@ -175,12 +175,12 @@ def lire_compte(pseudo, n=25, conf=None):
     return list(posts.values())
 
 
-def chercher(requete, n=40, conf=None):
+def chercher(requete, n=40, conf=None, depuis=None):
     """Recherche 𝕏 (posts populaires avec vidéo) : clips d'un match, d'un concert, d'une déclaration.
     → posts au format de lire_compte, triés par likes."""
     import urllib.parse
     conf = conf or _conf()
-    q = urllib.parse.quote(f"{requete} filter:native_video")
+    q = urllib.parse.quote(f"{requete} filter:native_video" + (f" since:{depuis}" if depuis else ""))
     r = subprocess.run(["gallery-dl", "--config", conf, "-j", "--range", f"1-{n}", f"https://x.com/search?q={q}&f=top"],
                        capture_output=True, text=True, timeout=300)
     if not r.stdout.strip():

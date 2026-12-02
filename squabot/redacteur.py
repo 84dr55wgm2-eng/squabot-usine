@@ -122,7 +122,7 @@ def resume_clip(o, n=1):
     return "\n".join(lignes)
 
 
-def clips_actu(sujet, arts, utilises, n=3):
+def clips_actu(sujet, arts, utilises, n=3, quand=None):
     """Actu : les vraies images de l'événement (action du match, but, score, réaction) cherchées sur 𝕏, regardées
     (planche + paroles) pour que le texte colle aux images. Créateur, 02/12 : « je veux voir le match, le score, des
     choses qui bougent », plus jamais une actu racontée sur des photos qui défilent."""
@@ -142,10 +142,11 @@ def clips_actu(sujet, arts, utilises, n=3):
         print("  recherches 𝕏 : réponse illisible, nouvel essai :", str(e)[:100], flush=True)
     if not requetes:                          # repli : les mots du titre
         requetes = [" ".join(re.findall(r"[A-ZÉ][\w'-]+|\d+", sujet)[:5]) or sujet[:40]]
-    limite = dt.datetime.utcnow() - dt.timedelta(days=8)
+    quand = quand or dt.datetime.utcnow()
+    limite = quand - dt.timedelta(days=5)     # « since: » : sinon 𝕏 renvoie surtout de vieux posts populaires
     trouves = {}
     for q in requetes:
-        try: posts = x.chercher(q, 30)
+        try: posts = x.chercher(q, 30, depuis=f"{limite:%Y-%m-%d}")
         except SystemExit as e: print(" ", e, flush=True); return []
         except Exception as e: print(f"  recherche « {q} » : {str(e)[:120]}", flush=True); continue
         print(f"  𝕏 « {q} » : {len(posts)} post(s) vidéo", flush=True)
@@ -497,7 +498,8 @@ def refaire(vid, suffixe="v2"):
         if len(t) > 400: arts.append({"titre": old["titre"], "lien": lien, "texte": t})
     if len(arts) < 2: arts += [a for a in articles(old["titre"]) if a["lien"] not in {b["lien"] for b in arts}]
     vids = videos()
-    matiere = {"sujet": old["titre"], "articles": arts[:3], "clips": clips_actu(old["titre"], arts, set())}
+    matiere = {"sujet": old["titre"], "articles": arts[:3], "clips": clips_actu(old["titre"], arts, set(),
+                                                                                  quand=dt.datetime.fromisoformat(old.get("fabriquee_le", old["date_prevue"])[:16]))}
     if not matiere["clips"]: raise SystemExit("aucun clip de l'événement trouvé : rien de réécrit (on ne refait pas une vidéo de photos)")
     v = ecrire(cid, compte, theme, "actu", matiere, old["date_prevue"], [w for w in vids if w.get("id") != vid])
     if not v: raise SystemExit("réécriture impossible")
