@@ -1,7 +1,7 @@
 # Essai image → vidéo gratuit (Kaggle) : Wan 2.2 TI2V-5B (normal) et FastWan 2.2 (distillé, 3-4 étapes) sur 3 images.
 import os, subprocess, sys, time, json, gc
 subprocess.run("nvidia-smi --query-gpu=name,memory.total --format=csv", shell=True)
-subprocess.run("pip install -q -U 'diffusers==0.43.0' 'transformers>=4.51,<5' accelerate ftfy imageio imageio-ffmpeg sentencepiece", shell=True, check=True)
+subprocess.run("pip install -q -U 'diffusers==0.43.0' transformers accelerate ftfy imageio imageio-ffmpeg sentencepiece", shell=True, check=True)
 import torch, numpy as np
 from PIL import Image
 from diffusers import WanImageToVideoPipeline, AutoencoderKLWan
