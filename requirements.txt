@@ -16,3 +16,4 @@ yt-dlp==2026.11.23
 nudenet==3.4.2
 Scweet==5.8.3
 rembg==2.0.67
+json-repair==0.64.10

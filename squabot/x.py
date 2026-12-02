@@ -200,6 +200,14 @@ def chercher(requete, n=40, conf=None):
             p["medias"].append({"type": "video" if m.get("extension") == "mp4" else "photo", "url": entree[1],
                                 "duree": m.get("duration")})
     out = [p for p in posts.values() if any(x["type"] == "video" for x in p["medias"])]
+    if not out:                      # diagnostic : ce que 𝕏 a renvoyé
+        sortes = {}
+        for e in json.loads(r.stdout):
+            if isinstance(e, list) and e:
+                k = f"{e[0]}:{(e[-1] or {}).get('extension', '-') if isinstance(e[-1], dict) else '-'}"
+                sortes[k] = sortes.get(k, 0) + 1
+        print(f"  recherche 𝕏 « {requete} » : {len(posts)} post(s), aucun avec vidéo ; entrées {sortes} ; "
+              f"{(r.stderr.strip().splitlines() or [''])[-1][:200]}", flush=True)
     return sorted(out, key=lambda p: -(p.get("likes") or 0))
 
 

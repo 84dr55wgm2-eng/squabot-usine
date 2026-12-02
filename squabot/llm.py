@@ -147,4 +147,11 @@ def extraire_json(texte):
     else:
         a, b = t.find("{"), t.rfind("}")
         if a >= 0 and b > a: t = t[a:b + 1]
-    return json.loads(t)
+    try:
+        return json.loads(t)
+    except json.JSONDecodeError:
+        # JSON presque bon (guillemet oublié, \escape, virgule) : réparé par json_repair (github.com/mangiucugna/json_repair)
+        from json_repair import repair_json
+        r = repair_json(t, return_objects=True)
+        if isinstance(r, dict) and r: return r
+        raise
