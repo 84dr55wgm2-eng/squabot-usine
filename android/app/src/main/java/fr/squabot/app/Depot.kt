@@ -45,12 +45,12 @@ object Depot {
     }
 
     /** Bouton Valider / Rejeter : envoyé au réveil Cloudflare, qui vérifie le code et lance decision.yml. */
-    fun decider(ctx: Context, url: String, id: String, action: String): Result<String> = runCatching {
+    fun decider(ctx: Context, url: String, id: String, action: String, avis: String = ""): Result<String> = runCatching {
         val code = cle(ctx) ?: error("Code manquant")
         val c = URL(url.trimEnd('/') + "/decision").openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 20000
         c.setRequestProperty("Content-Type", "application/json")
-        c.outputStream.use { it.write(JSONObject().put("code", code).put("id", id).put("action", action).toString().toByteArray()) }
+        c.outputStream.use { it.write(JSONObject().put("code", code).put("id", id).put("action", action).put("avis", avis).toString().toByteArray()) }
         val r = c.responseCode
         if (r != 200) error(if (r == 401) "Code refusé" else "Erreur $r")
         "OK"

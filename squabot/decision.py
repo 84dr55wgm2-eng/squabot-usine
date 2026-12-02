@@ -1,18 +1,26 @@
 """Décision prise dans l'appli (bouton Valider / Rejeter), reçue via le réveil Cloudflare puis decision.yml.
 
     python -m squabot decision <id vidéo> <valider|rejeter>"""
-import json, re
+import json, os, re, datetime
 from . import config
 
 
 def decider(vid, action):
-    if not re.fullmatch(r"[a-z0-9-]{5,100}", vid) or action not in ("valider", "rejeter"):
+    if not re.fullmatch(r"[a-z0-9-]{5,100}", vid) or not re.fullmatch(r"valider|rejeter|note-([1-9]|10)", action):
         raise SystemExit("décision invalide")
     f = config.RACINE / "data" / "videos" / vid / "video.json"
     if not f.exists(): raise SystemExit(f"vidéo inconnue : {vid}")
     raw = f.read_text(); ind = 1 if raw.startswith('{\n "') else 2
     v = json.loads(raw)
-    if action == "valider":
+    if action.startswith("note-"):
+        n = int(action[5:]); avis = " ".join((os.environ.get("AVIS") or "").split())[:500]
+        v["note_createur"] = n; v["avis_createur"] = avis
+        a = config.RACINE / "data" / "analyse" / "apprentissages.md"
+        jour = datetime.date.today().strftime("%d/%m/%Y")
+        with a.open("a") as fh:      # le cerveau relit ce fichier avant d'écrire : la note devient une leçon
+            fh.write(f"\n- {jour} · note du créateur **{n}/10** pour « {v.get('titre', vid)} » ({v.get('compte')}, "
+                     f"{v.get('format_visuel') or v.get('forme') or 'photo'})" + (f" : {avis}" if avis else "") + "\n")
+    elif action == "valider":
         v["relue"] = True
         if v.get("statut") == "a_verifier": v["statut"] = "prete"
     else:
