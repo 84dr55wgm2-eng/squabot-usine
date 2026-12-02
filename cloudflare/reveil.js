@@ -23,7 +23,7 @@ export default {
     let diff = emp.length ^ att.length;
     for (let i = 0; i < Math.min(emp.length, att.length); i++) diff |= emp.charCodeAt(i) ^ att.charCodeAt(i);
     if (!att || diff) return new Response("Code refusé", { status: 401 });
-    if (!/^[a-z0-9-]{5,100}$/.test(String(d.id || "")) || !/^(valider|rejeter|note-([1-9]|10))$/.test(String(d.action || "")))
+    if (!/^[a-z0-9-]{5,100}$/.test(String(d.id || "")) || !/^(valider|rejeter|aime|aime-pas|note-([1-9]|10))$/.test(String(d.action || "")))
       return new Response("Demande invalide", { status: 400 });
     const h = { "Authorization": "Bearer " + env.REVEIL_TOKEN, "Accept": "application/vnd.github+json",
                 "User-Agent": "squabot-reveil", "X-GitHub-Api-Version": "2022-11-28" };

@@ -386,26 +386,23 @@ private fun FicheDialogue(f: Fiche, e: Etat, changer: (Fiche) -> Unit, fermer: (
                             }
                             msg?.let { Text(it, color = Doux, fontSize = 13.sp) }
                         }
-                        if (url != null) {        // ta note : le bot la lit avant d'écrire les vidéos suivantes
+                        if (url != null) {        // facultatif : un pouce suffit, le bot apprend aussi seul des vues
                             val scope = rememberCoroutineScope()
-                            var note by remember { mutableStateOf(0) }
                             var avis by remember { mutableStateOf("") }
                             var msgN by remember { mutableStateOf<String?>(null) }
-                            Text("Ta note (le bot apprend avec)", fontWeight = FontWeight.SemiBold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                for (n in 1..10) Text("$n", modifier = Modifier.clickable { note = n }
-                                    .background(if (n == note) Orange else Color(0x22FFFFFF), RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 7.dp, vertical = 6.dp), fontSize = 14.sp)
-                            }
-                            OutlinedTextField(value = avis, onValueChange = { avis = it.take(500) }, modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("Ce qui va / ce qui ne va pas (facultatif)") }, minLines = 2)
-                            Button(enabled = note > 0, onClick = {
+                            fun avisEnvoyer(a: String) {
                                 msgN = "Envoi…"
                                 scope.launch {
-                                    val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Depot.decider(ctx, url, v.id, "note-$note", avis) }
-                                    msgN = r.fold({ "Note envoyée ✓" }, { "Échec : ${it.message}" })
+                                    val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Depot.decider(ctx, url, v.id, a, avis) }
+                                    msgN = r.fold({ "Merci ✓ le bot s'en servira" }, { "Échec : ${it.message}" })
                                 }
-                            }) { Text("Envoyer la note") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(onClick = { avisEnvoyer("aime") }) { Text("👍") }
+                                OutlinedButton(onClick = { avisEnvoyer("aime-pas") }) { Text("👎") }
+                            }
+                            OutlinedTextField(value = avis, onValueChange = { avis = it.take(500) }, modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("Un mot sur la vidéo ? (facultatif)") }, minLines = 1)
                             msgN?.let { Text(it, color = Doux, fontSize = 13.sp) }
                         }
                         v.regardePct?.let { Info("Regardée", "${it.toInt()} % en moyenne" + (v.dureeVue?.let { d -> " (${d.toInt()} s)" } ?: "")) }
