@@ -20,7 +20,18 @@ CONSIGNE = """Tu es un monteur expert de Shorts viraux. Regarde cette vidéo EN 
 def decortiquer(url):
     cle = (os.environ.get("GEMINI_API_KEY") or "").strip()
     if not cle: raise SystemExit("GEMINI_API_KEY absente")
-    corps = {"contents": [{"parts": [{"file_data": {"file_uri": url, "mime_type": "video/*"}}, {"text": CONSIGNE}]}]}
+    revus = ""
+    try:                                   # « moments les plus revus » de YouTube : le public a déjà voté
+        from .interet import heatmap_youtube
+        hm = heatmap_youtube(url)
+        if hm:
+            top = sorted(hm, key=lambda p: -p[2])[:3]
+            revus = ("\n\nDONNÉE YOUTUBE — moments les plus revus par le public : "
+                     + ", ".join(f"{a:.0f}-{b:.0f} s ({v:.0%})" for a, b, v in sorted(top))
+                     + ". Explique ce qui se passe à ces moments-là et pourquoi on les revoit (point 9).")
+    except Exception as e:
+        print("  heatmap :", e, flush=True)
+    corps = {"contents": [{"parts": [{"file_data": {"file_uri": url, "mime_type": "video/*"}}, {"text": CONSIGNE + revus}]}]}
     texte, erreurs = None, []
     for modele in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"):
         req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent?key={cle}",
@@ -35,7 +46,7 @@ def decortiquer(url):
     vid = (re.search(r"(?:shorts/|v=|youtu\.be/)([\w-]{11})", url) or re.search(r"([\w-]{6,})$", url)).group(1)
     f = config.RACINE / "data" / "analyse" / "modeles" / f"{vid}.md"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(f"# Modèle : {url}\n\n{texte}\n")
+    f.write_text(f"# Modèle : {url}\n{revus.strip()}\n\n{texte}\n")
     print(texte)
     return f
 

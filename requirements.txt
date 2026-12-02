@@ -17,3 +17,4 @@ nudenet==3.4.2
 Scweet==5.8.3
 rembg==2.0.67
 json-repair==0.64.10
+sherpa-onnx==2.0.3          # SenseVoice : événements sonores (interet.py)

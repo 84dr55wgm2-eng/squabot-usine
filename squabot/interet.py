@@ -1,6 +1,7 @@
 """Note d'intérêt seconde par seconde d'un clip : où ça devient intéressant, quel passage prendre.
 
 Signaux (tous gratuits, CPU) :
+- événements sonores (SenseVoice) : rires, applaudissements, pleurs, acclamations, émotion de la voix ;
 - son : pics d'énergie par rapport au reste du clip (foule qui hurle, rire, cri, impact) ;
 - mouvement : différence entre images successives (action) ;
 - coupes : un changement de plan annonce souvent l'action ou le ralenti ;
@@ -46,6 +47,40 @@ def mouvement_par_seconde(mp4, duree):
     return _norm(out)
 
 
+EVENEMENTS = {"Laughter": "rires", "Applause": "applaudissements", "Cry": "pleurs", "Cheer": "acclamations",
+              "Sneeze": None, "Cough": None, "Breath": None, "BGM": None, "Speech": None}
+EMOTIONS = {"HAPPY": "joie", "ANGRY": "colère", "SURPRISED": "surprise", "FEARFUL": "peur", "DISGUSTED": "dégoût"}
+_SV = []
+
+
+def evenements_son(son, sr=16000, pas=2):
+    """Événements sonores par tranche de 2 s (SenseVoice, k2-fsa/sherpa-onnx, Apache/MIT, CPU) :
+    rires, applaudissements, pleurs, acclamations + émotion de la voix. → ([0-1 par seconde], {seconde: raison}).
+    Modèle attendu dans $SENSEVOICE_DIR (sinon ~/.cache/squabot/sensevoice) ; absent → rien (le reste marche)."""
+    import os, glob
+    n = int(len(son) / sr); note, raisons = np.zeros(n), {}
+    try:
+        if not _SV:
+            import sherpa_onnx
+            d = os.environ.get("SENSEVOICE_DIR") or os.path.expanduser("~/.cache/squabot/sensevoice")
+            m = (glob.glob(f"{d}/**/model.int8.onnx", recursive=True) or [None])[0]
+            if not m: _SV.append(None); return note, raisons
+            _SV.append(sherpa_onnx.OfflineRecognizer.from_sense_voice(model=m, tokens=os.path.join(os.path.dirname(m), "tokens.txt"),
+                                                                      use_itn=False, language="auto"))
+        r = _SV[0]
+        if r is None: return note, raisons
+        for i in range(0, n, pas):
+            st = r.create_stream(); st.accept_waveform(sr, np.asarray(son[i * sr:(i + pas) * sr], dtype=np.float32))
+            r.decode_stream(st); res = st.result
+            ev = EVENEMENTS.get((res.event or "").strip("<|>")); emo = EMOTIONS.get((res.emotion or "").strip("<|>"))
+            v = 1.0 if ev else 0.6 if emo else 0.0
+            if v:
+                note[i:i + pas] = v; raisons[i] = ev or f"voix : {emo}"
+    except Exception as e:
+        print("  SenseVoice :", str(e)[:120], flush=True)
+    return note, raisons
+
+
 def heatmap_youtube(url):
     """Courbe des « moments les plus revus » (YouTube) via yt-dlp -j ; None si absente."""
     if not re.search(r"youtu\.?be", url or ""): return None
@@ -74,6 +109,10 @@ def calculer(mp4, duree, son=None, paroles=(), coupes=(), textes=(), url=None):
     for t in textes or []:
         i = int(t.get("t", 0))
         if i < n and (t.get("score") or FORTS.search(t.get("texte", ""))): k[i] = max(k[i], 0.8); pourquoi.setdefault(i, f"écran « {t['texte'][:30]} »")
+    ev, ev_raisons = evenements_son(son) if son is not None else (np.zeros(n), {})
+    ev = np.pad(ev, (0, max(0, n - len(ev))))[:n]
+    for i, r in ev_raisons.items(): pourquoi.setdefault(i, r)
+    k = np.maximum(k, ev)                              # un rire, une ovation, des pleurs comptent comme un mot fort
     hm = heatmap_youtube(url)
     h = np.zeros(n)
     if hm:
@@ -91,7 +130,8 @@ def calculer(mp4, duree, son=None, paroles=(), coupes=(), textes=(), url=None):
         if pris[de:fin].any(): continue
         pris[de:fin] = True
         raisons = [r for r, v in (("son fort", a[i]), ("action", m[i]), ("revu sur YouTube", h[i])) if v > 0.6]
-        if pourquoi.get(int(i)): raisons.append(pourquoi[int(i)])
+        r = pourquoi.get(int(i)) or pourquoi.get(int(i) - int(i) % 2)
+        if r: raisons.append(r)
         moments.append({"de": de, "a": fin, "pic": int(i), "note": round(float(note[i]), 2), "pourquoi": ", ".join(raisons) or "mélange de signaux"})
     return {"courbe": [round(float(x), 2) for x in note], "moments": sorted(moments, key=lambda x: x["de"]),
             "source_revus": bool(hm)}

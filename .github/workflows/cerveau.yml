@@ -38,6 +38,11 @@ jobs:
         with: {python-version: "3.13", cache: pip}
       - if: steps.jeton.outputs.ok == 'oui'
         run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt fastembed==0.9.1
+      - uses: actions/cache@v4
+        with: {path: ~/.cache/squabot/sensevoice, key: sensevoice-int8-20240717}
+      - name: Modèle SenseVoice (rires, applaudissements, émotions)
+        continue-on-error: true
+        run: ls ~/.cache/squabot/sensevoice/*/model.int8.onnx >/dev/null 2>&1 || (mkdir -p ~/.cache/squabot/sensevoice && curl -sL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2 | tar xj -C ~/.cache/squabot/sensevoice --wildcards '*/model.int8.onnx' '*/tokens.txt')
       - name: Clips 𝕏 candidats, regardés avant l'écriture
         if: steps.jeton.outputs.ok == 'oui'
         continue-on-error: true

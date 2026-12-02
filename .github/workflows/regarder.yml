@@ -26,6 +26,11 @@ jobs:
       - uses: actions/cache@v4
         with: {path: ~/.cache/huggingface, key: whisper-small-v1}
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt
+      - uses: actions/cache@v4
+        with: {path: ~/.cache/squabot/sensevoice, key: sensevoice-int8-20240717}
+      - name: Modèle SenseVoice (rires, applaudissements, émotions)
+        continue-on-error: true
+        run: ls ~/.cache/squabot/sensevoice/*/model.int8.onnx >/dev/null 2>&1 || (mkdir -p ~/.cache/squabot/sensevoice && curl -sL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2 | tar xj -C ~/.cache/squabot/sensevoice --wildcards '*/model.int8.onnx' '*/tokens.txt')
       - name: Regarder
         env: {URLS: "${{ inputs.urls }}"}
         run: python -m squabot x regarder $URLS
