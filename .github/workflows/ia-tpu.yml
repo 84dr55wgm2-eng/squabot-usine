@@ -16,7 +16,7 @@ concurrency: {group: ia-tpu, cancel-in-progress: false}
 jobs:
   lancer:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 180
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       KAGGLE_USERNAME: squajv
@@ -25,26 +25,38 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: pip install -q "kaggle>=1.8" six
-      - name: Lancer le noyau TPU
+      - name: Lancer, attendre qu'elle réponde, puis lancer le rédacteur (relance si Kaggle oublie le TPU)
+        env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           read TPU_TOPIC TPU_KEY < <(python -c "from squabot.llm import tpu_ids; print(*tpu_ids())")
           echo "::add-mask::$TPU_KEY"; echo "::add-mask::$TPU_TOPIC"
           export TPU_TOPIC TPU_KEY
-          python kaggle/tpu-ia/launch.py serve --user squajv --keepalive-min "${{ inputs.minutes || '150' }}" --reasoning-effort low
-      - name: Attendre qu'elle réponde (≤ 60 min) puis lancer le rédacteur
-        env: {GH_TOKEN: "${{ github.token }}"}
-        run: |
-          for i in $(seq 1 60); do
-            u=$(python -c "from squabot.llm import tpu_adresse; print(tpu_adresse() or '')")
-            if [ -n "$u" ]; then
-              python - <<'PY'
+          for essai in 1 2 3; do
+            debut=$(date +%s)
+            python kaggle/tpu-ia/launch.py serve --user squajv --keepalive-min "${{ inputs.minutes || '150' }}" --reasoning-effort low
+            for i in $(seq 1 50); do
+              sleep 60
+              etat=$(python - "$debut" <<'PY'
+          import json, sys, urllib.request
+          from squabot.llm import tpu_ids
+          t, _ = tpu_ids(); dernier = ""
+          for l in urllib.request.urlopen(f"https://ntfy.sh/{t}/json?poll=1&since={sys.argv[1]}", timeout=20).read().decode().splitlines():
+              try: dernier = json.loads(json.loads(l).get("message") or "{}").get("phase") or dernier
+              except Exception: pass
+          print(dernier)
+          PY
+              )
+              echo "$(date -u +%H:%M) essai $essai : ${etat:-en attente}"
+              if [ "$etat" = failed ]; then break; fi
+              if [ "$etat" = ready ] || [ "$etat" = serving ] || [ "$etat" = heartbeat ]; then
+                python - <<'PY'
           from squabot.llm import demander
           t, qui = demander([{"role": "user", "content": "Réponds juste : prêt."}], max_tokens=20)
-          print("Réponse de", qui, ":", t[:80])
-          assert qui.startswith("tpu/")
+          print("Réponse de", qui, ":", t[:80]); assert qui.startswith("tpu/")
           PY
-              gh workflow run redacteur.yml -f max=3 && exit 0
-            fi
-            sleep 60
+                gh workflow run redacteur.yml -f max=3; exit 0
+              fi
+            done
+            echo "Essai $essai raté (pas de TPU ou trop long), on relance."
           done
-          echo "Le TPU n'a pas répondu en 60 min."; exit 1
+          exit 1
