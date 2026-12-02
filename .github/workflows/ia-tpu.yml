@@ -1,0 +1,50 @@
+# Notre IA d'écriture gratuite : Qwen3.8-27B (voit aussi les images) servie sur le TPU v5e-8 de Kaggle
+# (quota TPU séparé des 30 h GPU). Recette vendue figée : kaggle/tpu-ia (kaggle-tpu-lab, MIT).
+# Le noyau publie son adresse sur ntfy (sujet dérivé du secret KAGGLE_API_TOKEN) ; squabot/llm.py la retrouve
+# et passe le TPU en premier, avant Gemini. Une session par jour, 150 min, puis arrêt automatique.
+name: IA TPU (Kaggle)
+on:
+  workflow_dispatch:
+    inputs:
+      minutes: {description: "Durée de service (min)", default: "150"}
+  schedule:
+    - cron: "31 0 * * *"      # 19 h 31 à Ottawa ; prête vers 20 h, le rédacteur est lancé dès qu'elle répond
+permissions:
+  contents: read
+  actions: write
+concurrency: {group: ia-tpu, cancel-in-progress: false}
+jobs:
+  lancer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q kaggle
+      - name: Lancer le noyau TPU
+        run: |
+          read TPU_TOPIC TPU_KEY < <(python -c "from squabot.llm import tpu_ids; print(*tpu_ids())")
+          echo "::add-mask::$TPU_KEY"; echo "::add-mask::$TPU_TOPIC"
+          export TPU_TOPIC TPU_KEY
+          python kaggle/tpu-ia/launch.py serve --user squajv --keepalive-min "${{ inputs.minutes || '150' }}" --reasoning-effort low
+      - name: Attendre qu'elle réponde (≤ 60 min) puis lancer le rédacteur
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          for i in $(seq 1 60); do
+            u=$(python -c "from squabot.llm import tpu_adresse; print(tpu_adresse() or '')")
+            if [ -n "$u" ]; then
+              python - <<'PY'
+          from squabot.llm import demander
+          t, qui = demander([{"role": "user", "content": "Réponds juste : prêt."}], max_tokens=20)
+          print("Réponse de", qui, ":", t[:80])
+          assert qui.startswith("tpu/")
+          PY
+              gh workflow run redacteur.yml -f max=3 && exit 0
+            fi
+            sleep 60
+          done
+          echo "Le TPU n'a pas répondu en 60 min."; exit 1

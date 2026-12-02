@@ -1,6 +1,6 @@
 """IA de texte (et d'image) gratuites, plusieurs fournisseurs en relais : si l'un refuse (quota, panne), on passe au suivant.
 
-Ordre : Gemini (clé GEMINI_API_KEY, gratuite) → OVHcloud et Kilo (gratuits, sans clé ni compte)
+Ordre : notre IA sur le TPU Kaggle quand elle tourne (Qwen3.8-27B, workflow ia-tpu.yml) → Gemini (clé GEMINI_API_KEY, gratuite) → OVHcloud et Kilo (gratuits, sans clé ni compte)
 → Groq (GROQ_API_KEY) → NVIDIA NIM (NVIDIA_API_KEY) → OpenRouter (:free, OPENROUTER_API_KEY) → Cloudflare Workers AI
 (clé déjà utilisée pour les dessins). Tous parlent le format « OpenAI chat/completions » sauf Cloudflare.
 
@@ -19,9 +19,41 @@ def _env(*noms):
     return ""
 
 
+def tpu_ids():
+    """Sujet ntfy et clé de NOTRE IA sur le TPU Kaggle, dérivés du secret KAGGLE_API_TOKEN (personne d'autre ne les devine)."""
+    import hashlib
+    t = _env("KAGGLE_API_TOKEN")
+    if not t: return None, None
+    h = hashlib.sha256(("squabot-tpu:" + t).encode()).hexdigest()
+    return "sqb-" + h[:24], "sk-" + h[24:56]
+
+
+_TPU = {}
+
+
+def tpu_adresse():
+    """Adresse de l'IA du TPU si elle tourne en ce moment (dernier événement « ready » sur ntfy, sans arrêt après)."""
+    if "url" in _TPU and time.time() - _TPU["le"] < 600: return _TPU["url"]
+    topic, _ = tpu_ids(); url = None
+    if topic:
+        try:
+            with urllib.request.urlopen(f"https://ntfy.sh/{topic}/json?poll=1&since=12h", timeout=15) as r:
+                for ligne in r.read().decode().splitlines():
+                    try: ev = json.loads(json.loads(ligne).get("message") or "{}")
+                    except Exception: continue
+                    if ev.get("phase") == "ready" and ev.get("endpoint"): url = ev["endpoint"].rstrip("/") + "/chat/completions"
+                    elif ev.get("phase") in ("auto-shutdown", "failed", "tunnel-failed", "stopped"): url = None
+        except Exception as e:
+            print("  TPU : ntfy illisible :", str(e)[:80], flush=True)
+    _TPU.update(url=url, le=time.time())
+    return url
+
+
 def fournisseurs(vision=False):
     """Liste (nom, url, clé, modèle) dans l'ordre d'essai. Les modèles « vision » acceptent une image."""
     l = []
+    u = tpu_adresse()
+    if u: l.append(("tpu", u, tpu_ids()[1], "qwen3.8-27b"))     # notre IA (Kaggle TPU, gratuite, voit les images)
     g = _env("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if g:
         for m in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemma-4-31b-it"):   # Flash : ~20 requêtes/jour gratuites, Lite et Gemma : bien plus
@@ -62,12 +94,12 @@ def _sans_images(messages):
     return out
 
 
-FORTS = ("gemini", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
+FORTS = ("tpu", "gemini", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
 
 # Ménager les IA gratuites (créateur, 02/12 : « évite de surcharger Gemini »), à la manière du Router de LiteLLM
 # (github.com/BerriAI/litellm) : écart minimum entre deux appels au même modèle, pause imposée après un refus
 # (429/503, durée lue dans la réponse), cache des réponses identiques, petites tâches envoyées aux petits modèles.
-ECART = {"gemini/gemini-3.8-flash": 7, "gemini/gemini-3.6-flash": 7, "gemini": 3, "ovh": 31, "groq": 2, "kilo": 4}
+ECART = {"tpu": 0, "gemini/gemini-3.8-flash": 7, "gemini/gemini-3.6-flash": 7, "gemini": 3, "ovh": 31, "groq": 2, "kilo": 4}
 DERNIER = {}         # modèle → heure du dernier appel
 PAUSE = {}           # modèle → heure jusqu'à laquelle on ne l'appelle plus
 CACHE = {}           # empreinte de la demande → (texte, modèle)
