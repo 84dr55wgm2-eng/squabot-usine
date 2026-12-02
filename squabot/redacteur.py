@@ -127,15 +127,20 @@ def clips_actu(sujet, arts, utilises, n=3):
     choses qui bougent », plus jamais une actu racontée sur des photos qui défilent."""
     from . import x
     titres = "\n".join(f"- {a['titre']}" for a in arts[:3])
-    try:
+    requetes = []
+    for _essai in range(3):
+      try:
         rep, _ = demander([{"role": "user", "content":
             f"Sujet d'actu : {sujet}\nArticles :\n{titres}\n\nDonne 3 recherches 𝕏 courtes (3 à 5 mots, sans guillemets "
             "ni hashtag) pour trouver des VIDÉOS de cet événement précis (l'action, le moment clé, le score, la réaction) : "
             "une en français, une en anglais, une avec le nom du joueur ou de l'artiste principal. "
-            'Réponds en JSON : {"recherches": ["…", "…", "…"]}'}], json_attendu=True, temperature=0.3, max_tokens=300)
+            'Réponds en JSON : {"recherches": ["…", "…", "…"]}'}], json_attendu=True, temperature=0.3, max_tokens=1500)
         requetes = [str(q) for q in extraire_json(rep).get("recherches", [])][:3]
-    except Exception as e:
-        print("  recherches 𝕏 impossibles :", str(e)[:120], flush=True); return []
+        if requetes: break
+      except Exception as e:
+        print("  recherches 𝕏 : réponse illisible, nouvel essai :", str(e)[:100], flush=True)
+    if not requetes:                          # repli : les mots du titre
+        requetes = [" ".join(re.findall(r"[A-ZÉ][\w'-]+|\d+", sujet)[:5]) or sujet[:40]]
     limite = dt.datetime.utcnow() - dt.timedelta(days=6)
     trouves = {}
     for q in requetes:
@@ -353,6 +358,8 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         try:
             rep, qui = demander(messages, json_attendu=True, vision=(mode != "actu" or bool(matiere.get("clips"))))
             v = extraire_json(rep)
+        except ValueError as e:                  # JSON mal formé (IA de repli) : on redemande
+            print(f"  JSON illisible, nouvel essai ({e})"[:200], flush=True); continue
         except Exception as e:
             print(f"  écriture impossible ({e})"[:300], flush=True); return None
         if v.get("refus"):
