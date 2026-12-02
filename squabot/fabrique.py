@@ -489,8 +489,12 @@ def fabriquer(dossier, planche_seule=False):
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")
     if anime:
-        from . import anime as an
-        sortie, fichiers = an.rendre(v, v["_plans"], dossier, duree, dossier / "mix.wav")
+        if v.get("moteur") == "cartoon":                 # personnages du moteur maison (cartoon.py)
+            from . import cartoon
+            sortie, fichiers = cartoon.rendre(v, v["_plans"], dossier, duree, dossier / "mix.wav", mots)
+        else:
+            from . import anime as an
+            sortie, fichiers = an.rendre(v, v["_plans"], dossier, duree, dossier / "mix.wav")
     p = None if anime else subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                           "-r", str(FPS), "-i", "-", "-i", str(dossier / "mix.wav"), "-c:v", "libx264", "-preset", "slow" if not html else "fast",
                           "-crf", "17" if not html else "12", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest",

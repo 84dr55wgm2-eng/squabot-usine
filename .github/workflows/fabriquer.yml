@@ -99,6 +99,8 @@ jobs:
           npm ci --prefix habillage --no-audit --no-fund
           echo "SQUABOT_HYPERFRAMES=$PWD/habillage" >> "$GITHUB_ENV"
           habillage/node_modules/.bin/hyperframes telemetry disable || true
+      - name: Moteur dessin animé (code tiers figé, sans scripts d'installation)
+        run: npm ci --prefix animation --ignore-scripts --no-audit --no-fund
       - name: Voix VoxCPM2 en cache
         uses: actions/cache@v4
         with:
