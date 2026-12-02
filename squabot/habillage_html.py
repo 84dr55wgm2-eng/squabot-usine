@@ -69,8 +69,9 @@ STYLES = {
 .carton b{display:block;width:max-content;max-width:900px;margin:14px auto 0;font-size:84px;line-height:1.05;color:#fff;text-transform:uppercase;
   background:rgba(12,12,14,.84);border:2px solid rgba(255,255,255,.22);border-radius:20px;padding:14px 30px}
 .fleche{position:absolute;width:170px;height:170px;opacity:0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
-.tampon{position:absolute;left:50%;top:960px;transform:translate(-50%,-50%) rotate(-6deg);font-family:Abril,serif;font-size:96px;color:#fff;
-  background:#e8324a;padding:4px 30px 10px;border-radius:14px;opacity:0;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.tampon{position:absolute;left:50%;top:300px;transform:translate(-50%,-50%);font-size:70px;color:#3de0c8;text-transform:uppercase;
+  letter-spacing:.02em;opacity:0;white-space:nowrap;-webkit-text-stroke:8px rgba(0,0,0,.85);paint-order:stroke fill;
+  text-shadow:0 6px 18px rgba(0,0,0,.5)}
 .sous{position:absolute;left:0;right:0;bottom:330px;text-align:center;opacity:0}
 .sous .boite{display:inline-block;font-size:64px;line-height:1.08;color:#fff;text-transform:uppercase;background:rgba(12,12,14,.84);
   border:2px solid rgba(255,255,255,.22);border-radius:18px;padding:12px 26px;max-width:900px}
