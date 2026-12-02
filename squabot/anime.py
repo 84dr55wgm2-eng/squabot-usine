@@ -57,6 +57,23 @@ def preparer(v, dossier):
             src = images.photo_commons(d["commons"], Path(dossier) / "cache")
             if src: shutil.copy(src, f); continue
         _dessin(f"{d}, {DECOR}, {style}", f, int(hashlib.md5(nom.encode()).hexdigest()[:6], 16))
+    for nom, d in (v.get("objets") or {}).items():          # tableau encadré, cadre vide, accessoire dessiné
+        png = a / f"{nom}.png"
+        if png.exists(): continue
+        if d.get("cadre_vide"):
+            Image.new("RGB", (600, 900)).save(a / f"{nom}.jpg"); _cadre(a / f"{nom}.jpg", png, vide=True); continue
+        brut = a / f"{nom}.jpg"
+        if d.get("commons"):
+            from . import images
+            src = images.photo_commons(d["commons"], Path(dossier) / "cache")
+            if not src: raise RuntimeError(f"objet introuvable sur Commons : {d['commons']}")
+            shutil.copy(src, brut)
+        elif d.get("fichier"): shutil.copy(config.RACINE / d["fichier"], brut)
+        else: _dessin(f"{d['prompt']}, single object isolated on a solid flat pure chroma green background (#00FF00), {style}",
+                      brut, int(hashlib.md5(nom.encode()).hexdigest()[:6], 16))
+        if d.get("cadre"): _cadre(brut, png)
+        elif d.get("commons") or d.get("fichier"): Image.open(brut).convert("RGBA").save(png)
+        else: _detourer(brut, png)
     for nom, vues in (v.get("personnages") or {}).items():
         base = vues.get("base", "")                    # ce qui ne change pas d'une vue à l'autre (même personnage)
         for vue, desc in vues.items():
@@ -72,6 +89,25 @@ def preparer(v, dossier):
     return a
 
 
+def _cadre(src, dst, vide=False):
+    """Tableau dans un cadre doré dessiné (ou cadre vide, transparent au milieu)."""
+    from PIL import ImageDraw
+    im = Image.open(src).convert("RGB")
+    im.thumbnail((900, 1200))
+    w, h = im.size; b = int(0.09 * min(w, h))
+    o = Image.new("RGBA", (w + 2 * b, h + 2 * b), (0, 0, 0, 0)); d = ImageDraw.Draw(o)
+    for k in range(b):                                    # moulure : dégradé or foncé → clair → foncé
+        t = abs(k / b - 0.45) / 0.55
+        c = (int(222 - 120 * t), int(176 - 100 * t), int(70 - 45 * t), 255)
+        d.rectangle([k, k, w + 2 * b - 1 - k, h + 2 * b - 1 - k], outline=c)
+    d.rectangle([0, 0, w + 2 * b - 1, h + 2 * b - 1], outline=(40, 25, 5, 255), width=4)
+    d.rectangle([b - 3, b - 3, w + b + 2, h + b + 2], outline=(50, 30, 5, 255), width=3)
+    if not vide: o.paste(im, (b, b))
+    else: d.rectangle([b, b, w + b - 1, h + b - 1], fill=(0, 0, 0, 0))
+    o.save(dst)
+    return dst
+
+
 def _spec(scene, duree):
     """Scène du video.json → spec du moteur (images, temps en secondes)."""
     s = {"decor": f"{scene['decor']}.jpg", "duree": duree, "camera": scene.get("camera", {"zoom": [1.0, 1.06]}), "acteurs": []}
@@ -81,7 +117,15 @@ def _spec(scene, duree):
         q["images"] = {vu: f"{ac['id']}_{vu}.png" for vu in vues}
         if "de" in ac: q["de"] = round(float(ac["de"]) * duree, 2)
         if "a" in ac: q["a"] = round(float(ac["a"]) * duree, 2)
+        for k in ("apparait", "disparait"):
+            if k in ac: q[k] = round(float(ac[k]) * duree, 2)
+        q["change"] = [[round(float(t) * duree, 2), vu] for t, vu in ac.get("change", [])]
+        for _, vu in q["change"]: q["images"].setdefault(vu, f"{ac['id']}_{vu}.png")
         s["acteurs"].append(q)
+    for ob in scene.get("objets", []):
+        o = {"image": f"{ob['id']}.png", "x": ob.get("x", 0.5), "y": ob.get("y", 0.4), "l": ob.get("l", 0.3)}
+        if "disparait" in ob: o["disparait"] = round(float(ob["disparait"]) * duree, 2)
+        s.setdefault("objets", []).append(o)
     return s
 
 

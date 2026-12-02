@@ -39,7 +39,7 @@ class Scene:
         a = self.a; hz = a["horizon"]
         X = (x * W - self.ox) / self.k                  # x = fraction de l'ÉCRAN (ce que voit le spectateur)
         Y = hz + max(0.0, min(1.0, p)) * (a["hauteur"] - hz)
-        if not dec.sur_le_sol(a, self.cartes, X, Y):
+        if 0.0 <= x <= 1.0 and not dec.sur_le_sol(a, self.cartes, X, Y):     # hors écran : entrée / sortie de champ
             import numpy as np
             ys, xs = np.nonzero(self.cartes["sol"])
             if len(xs):
@@ -65,6 +65,14 @@ class Scene:
         dw, dh = a["largeur"] * self.k, a["hauteur"] * self.k
         corps.append(f'<img src="{self.src.name}" style="position:absolute;left:{self.ox:.0f}px;top:{self.oy:.0f}px;'
                      f'width:{dw:.0f}px;height:{dh:.0f}px">')
+        for j, ob in enumerate(spec.get("objets", [])):    # objets posés à l'écran (tableau au mur…), sous les acteurs
+            oid = f"{id_plan}_o{j}"
+            r = Image.open(self.dossier / ob["image"]).size
+            l = ob.get("l", 0.3) * W; h = l * r[1] / r[0]
+            corps.append(f'<img id="{oid}" src="{ob["image"]}" style="position:absolute;left:{ob["x"] * W - l / 2:.0f}px;'
+                         f'top:{ob["y"] * H - h / 2:.0f}px;width:{l:.0f}px;z-index:1;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45))">')
+            if "disparait" in ob:
+                anims.append(f'tl.set("#{oid}",{{opacity:0}},T+{ob["disparait"]});')
         for ac in spec.get("acteurs", []):
             aid = f"{id_plan}_{ac['id']}"
             vues = ac.get("images") or {"profil": ac["image"]}
@@ -100,6 +108,12 @@ class Scene:
                 elif "profil" in vues:
                     anims.append(f'tl.set("#{aid} img",{{opacity:0}},T+{t0}).set("#{aid} .v_profil",{{opacity:1}},T+{t0});')
                 anims.append(f'tl.to("#{aid}",{{...{pose(cur, sens)},duration:{dur:.2f},ease:"none"}},T+{t0:.2f});')
+            for t, vu in ac.get("change", []):              # changement de pose à un instant (prend le tableau…)
+                anims.append(f'tl.set("#{aid} img",{{opacity:0}},T+{t}).set("#{aid} .v_{vu}",{{opacity:1}},T+{t});')
+            if "apparait" in ac:
+                anims.append(f'tl.set("#{aid}",{{opacity:0}},T);tl.to("#{aid}",{{opacity:1,duration:.25}},T+{ac["apparait"]});')
+            if "disparait" in ac:
+                anims.append(f'tl.to("#{aid}",{{opacity:0,duration:.2}},T+{ac["disparait"]});')
             bouge = ac.get("bouge")
             if bouge == "court":     # foulées : petits rebonds
                 for k in range(int((a_ - de) / 0.18)):
@@ -108,6 +122,8 @@ class Scene:
                 anims.append(f'tl.to("#{aid} img",{{scaleY:1.015,transformOrigin:"50% 100%",duration:1,yoyo:true,'
                              f'repeat:{int(spec.get("duree", 2))},ease:"sine.inOut"}},T);')
         cam = spec.get("camera", {}); z = cam.get("zoom", [1.0, 1.05])
+        if cam.get("centre"):                                    # zoom vers un point (le tableau, un visage)
+            cx, cy = cam["centre"]; anims.append(f'tl.set("#cam_{id_plan}",{{transformOrigin:"{cx * 100:.0f}% {cy * 100:.0f}%"}},T);')
         anims.append(f'tl.fromTo("#cam_{id_plan}",{{scale:{z[0]}}},{{scale:{z[1]},duration:{spec.get("duree", 2)},ease:"sine.inOut"}},T);')
         return (f'<div class="plan" id="{id_plan}"><div class="cam" id="cam_{id_plan}">' + "".join(corps) + "</div></div>",
                 "\n".join(anims))
