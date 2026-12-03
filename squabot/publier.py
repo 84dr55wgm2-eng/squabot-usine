@@ -162,10 +162,11 @@ def publier():
         quand = _date(v)
         if quand and quand > maintenant + datetime.timedelta(hours=24): continue      # trop tôt
         if "youtube" not in branches.get(v["compte"], []): print(f"{v['id']} : chaîne non reliée", flush=True); continue
-        fichier = d / "video.mp4"
+        nom = "video_h3.mp4" if v.get("video_h3_url") else "video.mp4"     # drama : la version en vrais clips
+        fichier = d / nom
         if not fichier.exists():
             depot = os.environ.get("SQUABOT_DEPOT_DONNEES", "84dr55wgm2-eng/squabot")
-            os.system(f"gh release download {v['id']} --repo {depot} --pattern video.mp4 --dir {d} --clobber")
+            os.system(f"gh release download {v['id']} --repo {depot} --pattern {nom} --dir {d} --clobber")
         if not fichier.exists(): print(f"{v['id']} : vidéo introuvable", flush=True); continue
         try:
             vid = envoyer_youtube(v, fichier, quand)

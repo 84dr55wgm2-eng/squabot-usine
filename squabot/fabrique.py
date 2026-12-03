@@ -659,6 +659,9 @@ def fabriquer(dossier, planche_seule=False):
                 (config.RACINE.parent / "refaire.flag").write_text(v["id"])
             else:
                 v["alerte"] = "contrôle : " + " ; ".join(graves)
+        ia_graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave" and p["quoi"].startswith("(IA)")]
+        if ia_graves and not v.get("alerte") and not v.get("statut_force"):
+            v["alerte"] = "contrôle IA : " + " ; ".join(ia_graves)[:400]     # l'IA peut se tromper : on montre, on ne publie pas seul
     except Exception as e:
         print("  contrôle impossible :", str(e)[:200], flush=True)
     v["statut"] = v.pop("statut_force", None) or ("a_verifier" if v.get("alerte") else "prete")   # prête : partira seule
