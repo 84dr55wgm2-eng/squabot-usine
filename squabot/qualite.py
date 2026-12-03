@@ -24,13 +24,13 @@ def controler(v, autres=()):
     c = config.comptes().get(v.get("compte"), {})
     fmt = STRATEGIE["durees"]["short"]
     if v.get("format", "short") == "short":
-        lo, hi = fmt["mots"]
+        lo, hi = (config.themes().get(c.get("theme"), {}) or {}).get("mots") or fmt["mots"]   # 03/12 : 25-35 s par thème
         if any(p.get("pause") for p in v.get("plans") or []) or any((w or {}).get("x") for p in v.get("plans") or [] for w in p.get("visuels") or []):
-            lo = 45                                     # vidéo de clips : la durée vient des clips et des pauses
-        if v.get("court") or v.get("experience") == {"variable": "duree", "valeur": "court"}: lo = 40                     # clip source court : vidéo courte plutôt que des images figées
+            lo = min(lo, 45)                                    # vidéo de clips : la durée vient des clips et des pauses
+        if v.get("court") or v.get("experience") == {"variable": "duree", "valeur": "court"}: lo = min(lo, 40)                    # clip source court : vidéo courte plutôt que des images figées
         if n < lo: bloq.append(f"script trop court : {n} mots (minimum {lo}, soit ~{lo / MOTS_SECONDE:.0f} s)")
         if n > hi + 25: bloq.append(f"script trop long : {n} mots (maximum {hi})")
-        elif n > hi: cons.append(f"script un peu long : {n} mots (cible {fmt['mots'][0]}-{hi})")
+        elif n > hi: cons.append(f"script un peu long : {n} mots (cible {lo}-{hi})")
     plans = v.get("plans") or []
     if v.get("verite") == "verifiee" and any("x.com/" in str(s) for s in v.get("sources") or []) and plans:
         # 02/12 (créateur) : une actu avec des clips de l'événement se MONTRE, elle ne défile pas en photos

@@ -126,9 +126,9 @@ def controler(v, mp4, ia=False):
         pb.append({"gravite": GRAVE if part_fixe > 0.6 else MOYEN, "quoi": f"{100 * part_fixe:.0f} % de la vidéo sur des images fixes (photos zoomées)",
                    "ou": "remplacer par des clips"})
     sources = {w["x"] for p in plans for w in p.get("visuels") or [] if w.get("x")}
-    if v.get("theme") == "jeux-video" and len(sources) < 3:
-        # 03/12 (créateur) : un seul clip répété toute la vidéo = illisible, sans intérêt
-        pb.append({"gravite": GRAVE, "quoi": f"seulement {len(sources)} clip(s) différent(s) : il en faut au moins 4",
+    if v.get("theme") == "jeux-video" and len(sources) < 2:
+        # 03/12 (créateur) : un seul clip répété toute la vidéo = illisible ; vidéo de 25-35 s → 2 clips au moins
+        pb.append({"gravite": GRAVE, "quoi": f"seulement {len(sources)} clip(s) différent(s) : il en faut au moins 2",
                    "ou": "toute la vidéo"})
     if v.get("theme") == "drama-objets" and not v.get("video_h3_url"):
         # 03/12 (créateur) : images fixes animées = « stop motion, un PowerPoint littéralement », banni pour le drama

@@ -365,7 +365,8 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
     court = exp == {"variable": "duree", "valeur": "court"}
     sysmsg = SYSTEME.format(nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
                             regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []),
-                            mots_min=45 if court else 65 if mode == "actu" else 45, mots_max=60 if court else 100 if mode == "actu" else 90)
+                            mots_min=(theme.get("mots") or [None])[0] or (45 if court else 65 if mode == "actu" else 45),
+                            mots_max=(theme.get("mots") or [None, None])[1] or (60 if court else 100 if mode == "actu" else 90))
     if mode == "actu":
         schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
         corps = [{"type": "text", "text": f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(
