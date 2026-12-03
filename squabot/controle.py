@@ -46,9 +46,10 @@ def images(mp4, duree):
         cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
         if not ok: break
         g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
-        lignes = g.mean(axis=1) > 18                       # lignes non noires
-        utile = float(lignes.mean())
-        y0, y1 = (np.argmax(lignes), len(lignes) - np.argmax(lignes[::-1])) if lignes.any() else (0, len(lignes))
+        # bande noire = lignes noires ET uniformes, collées au bord haut ou bas (une scène de nuit n'en est pas une)
+        lignes = (g.mean(axis=1) > 18) | (g.std(axis=1) > 8)
+        y0, y1 = (np.argmax(lignes), len(lignes) - np.argmax(lignes[::-1])) if lignes.any() else (0, 0)
+        utile = (y1 - y0) / len(lignes)
         # netteté au centre (hors titres et sous-titres) : 90e centile du laplacien, peu sensible au texte posé dessus
         zone = g[int(g.shape[0] * .32):int(g.shape[0] * .6), g.shape[1] // 6: -g.shape[1] // 6]
         net = float(np.percentile(np.abs(cv2.Laplacian(zone, cv2.CV_64F)), 90)) if zone.size and zone.mean() > 18 else 99.0
