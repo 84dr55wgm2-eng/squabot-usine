@@ -134,6 +134,30 @@ def replanifier(pretes, maintenant):
     pretes[:] = [(d, v) for d, v in pretes if v.get("statut") != "perimee"]
 
 
+def combler(pretes, maintenant):
+    """03/12 (créateur) : 1 vidéo par jour minimum et par chaîne. Si une chaîne n'a rien qui sort aujourd'hui (vidéo du
+    jour refusée), sa prochaine vidéo prête est avancée à aujourd'hui : au créneau s'il n'est pas passé, sinon dans 40 min."""
+    jour = maintenant.strftime("%Y-%m-%d")
+    couverts = set()
+    for f in VIDEOS.glob("*/video.json"):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v.get("statut") in ("envoyee", "publie") and str(v.get("date_prevue", "")).startswith(jour): couverts.add(v.get("compte"))
+    for d, v in pretes:
+        if v.get("statut") != "prete" or str(v.get("date_prevue", "")).startswith(jour): couverts.add(v["compte"])
+    comptes = config.comptes()
+    for d, v in sorted(pretes, key=lambda x: x[1].get("date_prevue", "")):
+        cid = v["compte"]
+        if cid in couverts or v.get("statut") != "prete": continue
+        creneaux = ((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or ["19:00"]
+        quand = next((f"{jour} {h}" for h in sorted(creneaux)
+                      if datetime.datetime.strptime(f"{jour} {h}", "%Y-%m-%d %H:%M").replace(tzinfo=PARIS) > maintenant + datetime.timedelta(minutes=30)),
+                     None) or (maintenant + datetime.timedelta(minutes=40)).strftime("%Y-%m-%d %H:%M")
+        print(f"{v['id']} : rien aujourd'hui sur {cid} → avancée du {v.get('date_prevue')} au {quand}", flush=True)
+        v["avancee_de"] = v.get("date_prevue"); v["date_prevue"] = quand; couverts.add(cid)
+        (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+
+
 def publier():
     mode = reglages()["mode"]
     maintenant = datetime.datetime.now(PARIS)
@@ -158,6 +182,8 @@ def publier():
         return
     branches = coffre.branches()
     replanifier(pretes, maintenant)
+    combler(pretes, maintenant)
+    pretes.sort(key=lambda x: x[1].get("date_prevue", ""))
     for d, v in pretes:
         quand = _date(v)
         if quand and quand > maintenant + datetime.timedelta(hours=24): continue      # trop tôt

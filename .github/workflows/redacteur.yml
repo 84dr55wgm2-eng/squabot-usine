@@ -6,7 +6,9 @@ on:
     inputs:
       max: {description: "Vidéos max par chaîne pour ce passage", default: "3"}
       refaire: {description: "Id d'une vidéo à réécrire en essai (sinon : rédaction normale)", default: ""}
-  # schedule: toutes les heures — en pause : qualité des IA gratuites sans clé insuffisante (29/11). À réactiver avec Gemini.
+  # 03/12 (créateur) : 1 vidéo/jour minimum → relancé toutes les 2 h : réécrit tout créneau vide ou refusé (le plus proche d'abord)
+  schedule:
+    - cron: "13 */2 * * *"
 permissions:
   contents: write
   actions: write

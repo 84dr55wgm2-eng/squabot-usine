@@ -7,7 +7,8 @@ from pathlib import Path
 EXPOSE = {"FEMALE_GENITALIA_EXPOSED", "MALE_GENITALIA_EXPOSED", "FEMALE_BREAST_EXPOSED", "BUTTOCKS_EXPOSED", "ANUS_EXPOSED"}
 
 
-def nudite(mp4, pas=1.0, seuil=0.55):
+def nudite(mp4, pas=1.0, seuil=0.75):
+    # 03/12 : 0,55 voyait de la nudité sur des nageurs et des sprinteurs (0,52-0,63) ; la vraie nudité dépasse 0,8
     """[(seconde, classe, score)] des images où NudeNet voit de la nudité. Liste vide si rien (ou outil absent)."""
     try:
         from nudenet import NudeDetector

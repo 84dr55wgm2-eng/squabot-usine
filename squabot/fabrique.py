@@ -721,27 +721,28 @@ def fabriquer(dossier, planche_seule=False):
         print("Contrôle :", controle.resume(c), flush=True)
         graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave" and not p["quoi"].startswith("(IA)")]
         if graves and not v.get("alerte"):
-            # Audit automatique : une vidéo qui enfreint une règle grave du créateur n'est pas montrée, elle est
-            # rejetée et remplacée (le rédacteur réécrit le créneau libéré, en lisant la leçon). Au plus 2 par
-            # chaîne et par jour, sinon on la garde « à vérifier » pour ne pas tourner en rond.
-            jour = time.strftime("%Y-%m-%d")
-            deja = sum(1 for f in (config.RACINE / "data" / "videos").glob("*/video.json")
-                       if f'"rejet_auto": "{jour}' in f.read_text() and f'"compte": "{v.get("compte")}"' in f.read_text())
-            if deja < 2:
-                v["statut_force"] = "rejete"; v["rejet"] = "contrôle auto : " + " ; ".join(graves)
-                v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
-                a = config.RACINE / "data" / "analyse" / "apprentissages.md"
-                with a.open("a") as fh:
-                    fh.write(f"\n- {time.strftime('%d/%m/%Y')} · contrôle auto ({v.get('compte')}) : « {v.get('titre')} » refusée — "
-                             + " ; ".join(graves) + ". Ne pas refaire ce montage.\n")
-                (config.RACINE.parent / "refaire.flag").write_text(v["id"])
-            else:
-                v["alerte"] = "contrôle : " + " ; ".join(graves)
+            v["alerte"] = "contrôle : " + " ; ".join(graves)
         ia_graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave" and p["quoi"].startswith("(IA)")]
         if ia_graves and not v.get("alerte") and not v.get("statut_force"):
-            v["alerte"] = "contrôle IA : " + " ; ".join(ia_graves)[:400]     # l'IA peut se tromper : on montre, on ne publie pas seul
+            v["alerte"] = "contrôle IA : " + " ; ".join(ia_graves)[:400]
     except Exception as e:
         print("  contrôle impossible :", str(e)[:200], flush=True)
+    # 03/12 (créateur) : 1 vidéo par jour minimum. Une vidéo qui ne passe pas le contrôle n'attend personne : elle est
+    # rejetée et le rédacteur réécrit tout de suite son créneau. Chaîne en validation manuelle : on la montre.
+    # Au plus 3 refus par chaîne et par jour, ensuite « à vérifier » pour ne pas tourner en rond.
+    if v.get("alerte") and not v.get("statut_force"):
+        manuel = str((config.compte(v.get("compte")) or {}).get("validation", "auto")).startswith("manuel")
+        jour = time.strftime("%Y-%m-%d")
+        deja = sum(1 for f in (config.RACINE / "data" / "videos").glob("*/video.json")
+                   if f'"rejet_auto": "{jour}' in f.read_text() and f'"compte": "{v.get("compte")}"' in f.read_text())
+        if not manuel and deja < 3:
+            v["statut_force"] = "rejete"; v["rejet"] = "contrôle auto : " + v.pop("alerte")
+            v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
+            with (config.RACINE / "data" / "analyse" / "apprentissages.md").open("a") as fh:
+                fh.write(f"\n- {time.strftime('%d/%m/%Y')} · contrôle auto ({v.get('compte')}) : « {v.get('titre')} » refusée — "
+                         + v["rejet"][15:300] + ". Ne pas refaire ce montage.\n")
+            (config.RACINE.parent / "refaire.flag").write_text(v["id"])
+            print("  refusée, créneau réécrit : " + v["rejet"][:200], flush=True)
     v["statut"] = v.pop("statut_force", None) or ("a_verifier" if v.get("alerte") else "prete")   # prête : partira seule
     if v.get("alerte"):
         from .notif import envoyer
