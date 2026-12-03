@@ -24,6 +24,9 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 7. **Lever une alerte = lire TOUT le contrôle de la vidéo** (`controle.problemes`) : un seul défaut grave réel et
    elle reste jetée. Regarder la planche entière, pas seulement la seconde signalée (erreur du 03/12 : Marchand, Bolt).
 6. Le créateur n’entend parler que de ce qu'il doit décider lui-même (clé, compte, direction). Le reste, Claude le gère.
+8. **Besoin d'illustrer quelque chose de nouveau** (la Terre, une carte, un graphique, un objet qui parle…) : chercher
+   d'abord l'outil le plus simple déjà sur GitHub (gratuit, licence libre), l'ajouter à `docs/outils-illustration.md`
+   (dépôt squabot), puis l'utiliser. Ne pas réinventer ce qui existe.
 
 ## Contenu
 
