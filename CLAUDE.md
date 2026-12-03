@@ -21,7 +21,9 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
    qu'après 3 refus le même jour sur une chaîne.
 5. **Fausse alerte = Claude la règle à la source** (seuil, règle du contrôle), après l'avoir vérifiée sur l'image, sans
    la remonter au créateur. Maillot de bain, torse de sportif = pas de la nudité (seuil NudeNet 0,75).
-6. Le créateur n'entend parler que de ce qu'il doit décider lui-même (clé, compte, direction). Le reste, Claude le gère.
+7. **Lever une alerte = lire TOUT le contrôle de la vidéo** (`controle.problemes`) : un seul défaut grave réel et
+   elle reste jetée. Regarder la planche entière, pas seulement la seconde signalée (erreur du 03/12 : Marchand, Bolt).
+6. Le créateur n’entend parler que de ce qu'il doit décider lui-même (clé, compte, direction). Le reste, Claude le gère.
 
 ## Contenu
 
