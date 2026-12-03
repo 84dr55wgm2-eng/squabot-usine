@@ -393,6 +393,11 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         bilan = pour_redacteur(cid)
     except Exception as e: bilan = ""; print("  palmarès :", e, flush=True)
     if bilan: corps[0]["text"] += "\n\nAUDIENCE DE LA CHAÎNE (vues, likes, commentaires réels) :\n" + bilan
+    try:
+        from .affinage import courante
+        cons_txt, cons_v = courante(cid)
+    except Exception as e: cons_txt, cons_v = "", 0; print("  consigne apprise :", e, flush=True)
+    if cons_txt: corps[0]["text"] += "\n\n" + cons_txt
     if exp_txt: corps[0]["text"] += "\n\n" + exp_txt
     corps[0]["text"] += (f"\n\nTitres déjà publiés par la chaîne (ne pas répéter l'angle) : {titres_recents}\n\n{schema}")
     sysmsg += ("\n\nCE QUI EST VRAI AUJOURD'HUI (prioritaire sur ta mémoire) :\n" + contexte_du_jour() +
@@ -411,6 +416,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
             print(f"  refusé par {qui} : {str(v['refus'])[:150]}", flush=True); return None
         v = completer(v, cid, theme, mode, matiere, creneau)
         if exp: v["experience"] = exp
+        if cons_v: v["consigne_version"] = cons_v
         bloq, cons = qualite.controler(v, autres)
         print(f"  {qui} : « {v.get('titre')} » {len(v['script'].split())} mots, {len(v['plans'])} plans"
               + (f" — à corriger : {bloq}" if bloq else " — OK"), flush=True)

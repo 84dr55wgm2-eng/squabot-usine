@@ -97,7 +97,7 @@ def lignes():
             "duree_s": round(v.get("duree") or 0), "clips": clips, "plans": len(plans),
             "heure_ottawa": JOURS[pub.astimezone(OTTAWA).weekday()] + pub.astimezone(OTTAWA).strftime(" %H h") if pub else None,
             "musique": v.get("credit_musique"), "note_controle": (v.get("controle") or {}).get("note"),
-            "decrochage": decrochage(s, v), "experience": v.get("experience"),
+            "decrochage": decrochage(s, v), "experience": v.get("experience"), "consigne": v.get("consigne_version"),
             "avis_createur": " ".join(x for x in (v.get("note_createur"), v.get("avis_pouce"), v.get("avis_createur")) if x) or None,
         })
     return out
