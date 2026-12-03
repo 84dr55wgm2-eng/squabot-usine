@@ -18,25 +18,70 @@ from shared.api import init
 s = init(root=ROOT, output_dir=TMP, cli_args=["--attention", "sdpa", "--profile", "4"])
 MODELE = "minimax_h3_fl2va_pruned_pi_dwd_4step"
 rapport = {}
-for t in TRAVAUX:
+T0 = time.time()
+
+
+def note(clip):
+    """Mesure d'un clip (plus c'est haut, plus il est raté) : dérive de l'image par rapport au départ (le perso se
+    déforme, le décor coule) + saccades (un saut brutal entre deux images). Défaut 2 du 1er drama."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(clip); F = []
+    while True:
+        ok, f = cap.read()
+        if not ok: break
+        F.append(cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (60, 104), interpolation=cv2.INTER_AREA).astype("float32"))
+    if len(F) < 8: return 99.0, {}
+    F = np.stack(F); d = np.abs(np.diff(F, axis=0)).mean((1, 2))
+    derive = float(np.abs(F[len(F) // 2:] - F[0]).mean() / 255)
+    saccade = float(d.max() / (np.median(d) + 0.5))
+    return round(derive * 5 + 2 * max(0.0, saccade - 3), 3), {"derive": round(derive, 4), "saccade": round(saccade, 2)}
+
+
+def faire(t, graine, suffixe=""):
     k = t["cle"]; t0 = time.time()
     img, son = f"{TMP}/{k}.jpg", f"{TMP}/{k}.ogg"
     open(img, "wb").write(base64.b64decode(t["image"])); open(son, "wb").write(base64.b64decode(t["son"]))
     sh(f"ffmpeg -loglevel error -y -i {son} -ar 44100 -ac 2 {TMP}/{k}.wav")
     reg = {"model_type": MODELE, "prompt": t["prompt"], "image_start": img, "image_prompt_type": "S",
            "audio_prompt_type": "AS", "audio_guide": f"{TMP}/{k}.wav",
-           "resolution": "480x832", "video_length": t["images"], "seed": 42}
+           "resolution": "480x832", "video_length": t["images"], "seed": graine}
     try:
         job = s.submit_task(reg)
         for ev in job.events.iter(timeout=1):
             if ev.kind == "stream" and any(w in ev.data.text for w in ("rror", "OOM", "memory")): print("  >", ev.data.text[:300], flush=True)
         r = job.result(); dt = round(time.time() - t0)
         if r.success and r.generated_files:
-            shutil.copy(r.generated_files[0], f"{SORTIE}/h3_{k}.mp4")
-            rapport[k] = {"ok": True, "s": dt}; print("FAIT", k, dt, "s", flush=True)
-        else:
-            rapport[k] = {"ok": False, "s": dt, "erreurs": [e.message[:400] for e in (r.errors or [])]}; print("RATE", k, rapport[k], flush=True)
+            out = f"{SORTIE}/h3_{k}{suffixe}.mp4"; shutil.copy(r.generated_files[0], out)
+            n, det = note(out)
+            print("FAIT", k, suffixe, dt, "s note", n, det, flush=True)
+            return {"ok": True, "s": dt, "graine": graine, "note": n, **det}
+        res = {"ok": False, "s": dt, "erreurs": [e.message[:400] for e in (r.errors or [])]}
     except Exception as e:
-        rapport[k] = {"ok": False, "exception": repr(e)[:600]}; print("RATE", k, repr(e)[:600], flush=True)
+        res = {"ok": False, "exception": repr(e)[:600]}
+    print("RATE", k, suffixe, res, flush=True); return res
+
+
+for t in TRAVAUX:
+    rapport[t["cle"]] = faire(t, 42)
     json.dump(rapport, open(f"{SORTIE}/rapport.json", "w"), indent=1)
+
+# 2e passe : les pires clips (note nettement au-dessus de la médiane) refaits avec une autre graine ; on garde le meilleur.
+import statistics
+notes = {k: r["note"] for k, r in rapport.items() if r.get("ok")}
+if len(notes) >= 4:
+    med = statistics.median(notes.values())
+    pires = sorted((k for k, n in notes.items() if n > max(1.3 * med, med + 0.3)), key=lambda k: -notes[k])[:6]
+    pires += [t["cle"] for t in TRAVAUX if not rapport[t["cle"]].get("ok")]
+    print("A REFAIRE", pires, "médiane", med, flush=True)
+    for t in TRAVAUX:
+        k = t["cle"]
+        if k not in pires: continue
+        if time.time() - T0 > 4.4 * 3600: print("plus le temps pour", k, flush=True); break
+        r2 = faire(t, 1234, "_b")
+        if r2.get("ok") and (not rapport[k].get("ok") or r2["note"] < rapport[k]["note"]):
+            os.replace(f"{SORTIE}/h3_{k}_b.mp4", f"{SORTIE}/h3_{k}.mp4"); r2["refait"] = True; rapport[k] = r2
+            print("GARDE 2e", k, flush=True)
+        elif os.path.exists(f"{SORTIE}/h3_{k}_b.mp4"):
+            os.remove(f"{SORTIE}/h3_{k}_b.mp4"); rapport[k]["essai2"] = r2.get("note")
+        json.dump(rapport, open(f"{SORTIE}/rapport.json", "w"), indent=1)
 print("RAPPORT", json.dumps(rapport), flush=True)

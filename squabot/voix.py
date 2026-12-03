@@ -202,6 +202,96 @@ def trouver(mots, fragment, apres=0):
     raise ValueError(f"« {fragment} » introuvable dans le script après le mot {apres}")
 
 
+LOCUTEUR = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34.onnx"
+_EXTRACTEUR = []
+
+
+def empreinte_vocale(wav):
+    """Empreinte du timbre (sherpa-onnx + WeSpeaker, gratuit, local) : vecteur normé, ou None si le modèle manque."""
+    import os, urllib.request
+    try:
+        if not _EXTRACTEUR:
+            import sherpa_onnx
+            m = Path(os.environ.get("LOCUTEUR_ONNX") or Path.home() / ".cache/squabot/locuteur/wespeaker.onnx")
+            if not m.exists():
+                m.parent.mkdir(parents=True, exist_ok=True); urllib.request.urlretrieve(LOCUTEUR, m)
+            _EXTRACTEUR.append(sherpa_onnx.SpeakerEmbeddingExtractor(sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(m))))
+        a, sr = sf.read(str(wav), dtype="float32")
+        if a.ndim > 1: a = a.mean(1)
+        ex = _EXTRACTEUR[0]; st = ex.create_stream(); st.accept_waveform(sr, a); st.input_finished()
+        e = np.array(ex.compute(st)); return e / (np.linalg.norm(e) + 1e-9)
+    except Exception as e:
+        print("  empreinte vocale indisponible :", str(e)[:150], flush=True); return None
+
+
+def ecarts_timbre(fichiers):
+    """Ressemblance de chaque réplique au timbre moyen du perso (1 = identique). Répliques < 2 s ignorées (trop courtes)."""
+    E = [(f, empreinte_vocale(f), sf.info(str(f)).duration) for f in fichiers]
+    ok = [e for _, e, d in E if e is not None and d >= 2.0]
+    if len(ok) < 2: return [1.0] * len(fichiers)
+    c = np.mean(ok, 0); c /= np.linalg.norm(c)
+    return [round(float(e @ c), 3) if e is not None and d >= 2.0 else 1.0 for _, e, d in E]
+
+
+def _couper(wav, n, textes):
+    """Coupe un enregistrement de n répliques aux n-1 plus longs silences. None si le découpage n'est pas crédible."""
+    a, sr = sf.read(str(wav), dtype="float32")
+    if n == 1: return [a], sr
+    pas = int(sr * 0.02); en = np.array([np.sqrt(np.mean(a[i:i + pas] ** 2) + 1e-12) for i in range(0, len(a) - pas, pas)])
+    calme = 20 * np.log10(en / (en.max() + 1e-9)) < -38
+    runs, i = [], 0
+    while i < len(calme):
+        if calme[i]:
+            j = i
+            while j < len(calme) and calme[j]: j += 1
+            if i > 0 and j < len(calme): runs.append((j - i, i, j))
+            i = j
+        else: i += 1
+    runs = sorted(sorted(runs, reverse=True)[:n - 1], key=lambda r: r[1])
+    if len(runs) < n - 1 or min(r[0] for r in runs) * 0.02 < 0.3: return None
+    bornes = [0] + [(r[1] + r[2]) // 2 * pas for r in runs] + [len(a)]
+    morceaux = [a[bornes[k]:bornes[k + 1]] for k in range(n)]
+    attendu = np.array([max(len(t), 4) for t in textes], float); dur = np.array([len(m) / sr for m in morceaux])
+    r = dur / attendu; r = r / np.median(r)
+    if r.max() > 2.5 or r.min() < 0.4: return None            # un morceau trop long ou trop court : mauvais découpage
+    return morceaux, sr
+
+
+def _voix_fixes(dialogue, voix_persos, tmp):
+    """Une voix FIXE par perso (défaut du 1er drama : le timbre changeait d'un morceau à l'autre). Toutes les répliques
+    d'un perso sont dites en UN appel Gemini (même timbre), découpées aux silences, vérifiées par empreinte vocale
+    (un 2e tirage si une réplique s'écarte), puis remises dans l'ordre du dialogue."""
+    nom = lambda q: q.capitalize()
+    par = {}
+    for i, r in enumerate(dialogue): par.setdefault(r["qui"], []).append(i)
+    fichiers = {}
+    for q, idx in par.items():
+        vp = voix_persos.get(q) or {}; textes = [dialogue[i]["dit"].strip() for i in idx]
+        consigne = (f"Tu es un comédien de doublage français. Tu joues {nom(q)} : {vp.get('jeu', '')}. Voici ses répliques "
+                    "dans l'ordre de l'histoire, une par ligne. Joue chacune avec sa vraie émotion, en français de France, et "
+                    "laisse un silence d'une seconde entre deux répliques. Ne lis pas les numéros")
+        meilleur = None
+        for essai in range(2):
+            f = tmp / f"{q}_{essai}.wav"
+            synthese_gemini("\n".join(textes), f, vp.get("gemini", "Charon"), consigne)
+            c = _couper(f, len(textes), textes)
+            if c is None:
+                print(f"  {q} : découpage incertain, une réplique par appel (même voix)", flush=True)
+                out = []
+                for k, t in enumerate(textes):
+                    g = tmp / f"{q}_{essai}_{k}.wav"; synthese_gemini(t, g, vp.get("gemini", "Charon"), consigne.split(". Voici")[0]); out.append(g)
+            else:
+                out = []
+                for k, m in enumerate(c[0]):
+                    g = tmp / f"{q}_{essai}_{k}.wav"; sf.write(str(g), m, c[1]); out.append(g)
+            sim = ecarts_timbre(out); pire = min(sim)
+            print(f"  {q} essai {essai + 1} : timbre {sim}", flush=True)
+            if meilleur is None or pire > meilleur[0]: meilleur = (pire, out)
+            if pire >= 0.88: break
+        for k, i in enumerate(idx): fichiers[i] = meilleur[1][k]
+    return [fichiers[i] for i in range(len(dialogue))]
+
+
 def _morceaux(dialogue):
     """Répliques consécutives regroupées par morceaux d'au plus 2 personnages (limite de Gemini multi-voix)."""
     out = []
@@ -247,9 +337,14 @@ def synthese_dialogue(dialogue, sortie, voix_persos, consigne=""):
     import subprocess, tempfile
     consigne = consigne or ("Joue cette scène de dessin animé en français de France, comme des comédiens de doublage : "
                             "vraies émotions, rythme vif, aucune lecture monotone. Les personnages :")
-    tmp = Path(tempfile.mkdtemp()); parts, moteur = [], "gemini-multi"
+    tmp = Path(tempfile.mkdtemp()); parts, moteur = [], "gemini-fixe"
     try:
-        for i, m in enumerate(_morceaux(dialogue)):
+        parts = _voix_fixes(dialogue, voix_persos, tmp)
+    except Exception as e:
+        print("  voix fixes impossibles, Gemini multi-voix :", str(e)[:200], flush=True)
+        parts, moteur = [], "gemini-multi"
+    try:
+        for i, m in enumerate(_morceaux(dialogue) if not parts else []):
             f = tmp / f"m{i}.wav"; _gemini_multi(m, f, voix_persos, consigne); parts.append(f)
     except Exception as e:
         print("  dialogue Gemini indisponible, voix Edge par personnage :", str(e)[:200], flush=True)
