@@ -570,9 +570,17 @@ def planche_video(mp4, chemin, pas=1.0):
                     f"fps={1 / pas},scale=216:384,tile=8x{rangs}", "-frames:v", "1", "-q:v", "3", str(chemin)], check=True)
 
 
-def faire_miniature(v, dossier, fichiers, th):
-    """Miniature : les plans choisis dans « miniature.plans » (numéros à partir de 1), sinon les deux premiers illustrés."""
+def faire_miniature(v, dossier, fichiers, th, candidats=()):
+    """Miniature d'un Short : verticale, la meilleure image de la vidéo (nette, colorée) + les 3 mots de la miniature.
+    Sans images candidates : l'ancienne miniature 16:9 (plans choisis dans « miniature.plans »)."""
     m = v.get("miniature", {})
+    if candidats:
+        try:
+            choisie = miniature.verticale(dossier / "miniature.jpg", candidats, m.get("titre") or v["titre"],
+                                          th["style_visuel"]["couleurs"])
+            print(f"  miniature verticale : {Path(choisie).name}", flush=True); return
+        except Exception as e:
+            print("  miniature verticale impossible :", e, flush=True)
     choix = [i - 1 for i in m.get("plans", [])] or sorted(fichiers)[:2]
     imgs = [fichiers[i] for i in choix if i in fichiers][:2]
     miniature.fabriquer(dossier / "miniature.jpg", *(imgs + [None, None])[:2], m.get("titre", v["titre"]),
@@ -619,6 +627,7 @@ def fabriquer(dossier, planche_seule=False):
         if any(w.get("x") for w in vs): dernier_clip = next(w["x"] for w in vs if w.get("x"))
         elif not vs and dernier_clip and th.get("images_ia") is False and not th.get("photos"):
             p["visuels"] = [{"x": dernier_clip}]
+    candidats = []
     anime = v.get("format_visuel") == "anime"           # histoire en dessin animé (anime.py)
     if anime:
         print("Dessins et scènes animées…", flush=True)
@@ -676,12 +685,14 @@ def fabriquer(dossier, planche_seule=False):
         style_h = "conte" if anime else th["style_visuel"].get("habillage_style", "jeu")
         sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, style_h,
                                        (c or {}).get("nom", v["compte"]), srcs)
+        try: candidats = miniature.images_cles(dossier / "fond.mp4", v["_plans"], dossier)   # images SANS textes
+        except Exception as e: print("  images de miniature :", e, flush=True)
         (dossier / "fond.mp4").unlink(missing_ok=True)    # fond sans habillage : lourd, plus utile
     if (config.compte(v["compte"]) or {}).get("appel_action", True):
         from . import appel                       # « S'abonner · Like · Commente · Partage » sur la fin
         appel.ajouter(sortie)
     if html: planche_video(sortie, dossier / "planche.jpg")
-    faire_miniature(v, dossier, fichiers, th)
+    faire_miniature(v, dossier, fichiers, th, candidats)
     depot = os.environ.get("SQUABOT_DEPOT_DONNEES") or os.environ.get("GITHUB_REPOSITORY")
     if depot:                                    # la vidéo est rangée dans une release du dépôt des données
         v["video_url"] = f"https://github.com/{depot}/releases/download/{v['id']}/video.mp4"
