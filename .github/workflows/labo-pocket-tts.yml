@@ -1,0 +1,28 @@
+# Essai isolé de Pocket TTS (Kyutai, voix sur processeur, sans quota) : AUCUN secret, droits en lecture seule,
+# version figée. Produit des échantillons en français à écouter avant toute adoption.
+name: Labo — essai Pocket TTS
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Installer (version figée, PyTorch CPU)
+        run: pip install -q "pocket-tts[audio]==4.0.1" --extra-index-url https://download.pytorch.org/whl/cpu && pocket-tts generate --help
+      - name: Échantillons
+        run: |
+          mkdir -p sortie
+          T1="Ce joueur a cru qu'il allait battre le record du monde. Spoiler : le jeu avait d'autres plans. Trois heures de run, un saut parfait… et la voiture qui s'envole dans l'espace. Verdict : le jeu a gagné."
+          T2="Elle a ouvert le frigo à trois heures du matin. Et là, le yaourt l'a regardée droit dans les yeux. Quoi ?!"
+          for L in french french_24l; do
+            for V in estelle; do
+              /usr/bin/time -f "$L $V : %e s" pocket-tts generate --language $L --voice $V --text "$T1" --output-path sortie/glitch-$L-$V.wav || echo "échec $L $V"
+              pocket-tts generate --language $L --voice $V --text "$T2" --output-path sortie/drama-$L-$V.wav || true
+            done
+          done
+          ls -la sortie
+      - uses: actions/upload-artifact@v4
+        with: {name: pocket-tts, path: sortie}
