@@ -26,10 +26,16 @@ def _video(vid):
     return d, json.loads((d / "video.json").read_text())
 
 
+def _mots(d):
+    """Mots minutés sur la voix de la vidéo montée (après ultra cut) ; mots.json seulement pour les anciennes vidéos."""
+    f = d / "mots_montage.json"
+    return json.loads((f if f.exists() else d / "mots.json").read_text())["mots"]
+
+
 def minutage(vid):
     """[(plan, début, fin, qui)] à partir des mots minutés et du premier mot (« a ») de chaque plan."""
     d, v = _video(vid)
-    mots = json.loads((d / "mots.json").read_text())["mots"]
+    mots = _mots(d)
     script = v["script"]
     qui_mot = [l["qui"] for l in v.get("dialogue") or [] for _ in l["dit"].split()]   # même découpage que mots.json
     out, pos = [], 0
@@ -167,7 +173,7 @@ def monter(vid, sortie):
         subprocess.run(cmd + ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(m)], check=True)
         morceaux.append(m)
     (sortie / "liste.txt").write_text("".join(f"file '{m.resolve()}'\n" for m in morceaux))
-    _ass(json.loads((d / "mots.json").read_text())["mots"], sortie / "st.ass")
+    _ass(_mots(d), sortie / "st.ass")
     polices = Path(__file__).resolve().parent / "polices"
     final = d / "video_h3.mp4"
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(sortie / "liste.txt"),
@@ -178,4 +184,58 @@ def monter(vid, sortie):
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(final), "-vf",
                     f"fps=12/{float(v['duree']):.2f},scale=270:480,tile=6x2", "-frames:v", "1", str(d / "planche_h3.jpg")], check=True)
     print("monté :", final, "| plans sans clip H3 :", manquent or "aucun", flush=True)
+    # écoute automatique : minutage cohérent avec la piste, et chaque réplique dite par la voix de SON perso
+    pb = []
+    duree_son = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)],
+                                     capture_output=True, text=True).stdout.strip() or 0)
+    fin_mots = _mots(d)[-1]["e"]
+    if duree_son and fin_mots > duree_son + 0.5:
+        pb.append(f"minutage décalé : le dernier mot est à {fin_mots:.1f} s mais la voix dure {duree_son:.1f} s")
+    try: faux = verifier_voix(vid, src)
+    except Exception as e: faux = []; print("  vérification des voix impossible :", e, flush=True)
+    if faux:
+        pb.append("mauvaise voix : " + " ; ".join(f"{x['t']} s « {x['dit']} » ({x['qui']}) sonne comme {x['entendu']}" for x in faux[:5]))
+    if manquent: pb.append(f"plans sans clip H3 : {', '.join(manquent)}")
+    v = json.loads((d / "video.json").read_text())
+    v["controle_h3"] = {"problemes": pb, "voix_fausses": faux}
+    if pb: v["alerte"] = "clips H3 : " + " | ".join(pb)[:500]; print("  " + v["alerte"], flush=True)
+    else: v.pop("alerte", None); print("  écoute automatique : voix et minutage OK", flush=True)
+    (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
     return final
+
+
+def verifier_voix(vid, src=None):
+    """Chaque réplique a-t-elle la voix de SON perso ? Empreinte de timbre de chaque réplique (≥ 1,2 s) dans la vidéo,
+    comparée au timbre moyen de chaque perso. Renvoie la liste des répliques dont la voix ressemble plus à un autre perso
+    (vide = tout est bon). Ajouté après le loyer du 03/12 (voix décalées sur les mauvais persos)."""
+    import subprocess, tempfile
+    import numpy as np
+    from . import voix
+    d, v = _video(vid)
+    src = Path(src or d.parent / f"{vid}.mp4")
+    if not src.exists(): urllib.request.urlretrieve(v["video_url"], src)
+    mots, lignes, k = _mots(d), [], 0
+    for l in v.get("dialogue") or []:
+        n = len(l["dit"].split())
+        if k + n <= len(mots): lignes.append((l["qui"], l["dit"], mots[k]["s"], mots[k + n - 1]["e"]))
+        k += n
+    emp = []
+    with tempfile.TemporaryDirectory() as t:
+        for i, (qui, dit, a, b) in enumerate(lignes):
+            if b - a < 1.2: continue
+            f = Path(t) / f"l{i}.wav"
+            subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{a:.2f}", "-t", f"{b - a:.2f}", "-i", str(src),
+                            "-vn", "-ac", "1", "-ar", "16000", str(f)], check=True)
+            e = voix.empreinte_vocale(f)
+            if e is not None and e.size > 8 and np.isfinite(e).all(): emp.append((qui, dit, a, e))
+    persos = {q for q, *_ in emp}
+    if len(persos) < 2: return []
+    moy = {q: np.mean([e for p, _, _, e in emp if p == q], axis=0) for q in persos}
+    moy = {q: m / np.linalg.norm(m) for q, m in moy.items()}
+    faux = []
+    for q, dit, a, e in emp:
+        s = {p: float(e @ m) for p, m in moy.items()}
+        autre = max((p for p in s if p != q), key=s.get)
+        if s[autre] > s[q] + 0.02:
+            faux.append({"t": round(a, 1), "qui": q, "entendu": autre, "dit": dit[:50], "sim": round(s[q], 2), "sim_autre": round(s[autre], 2)})
+    return faux

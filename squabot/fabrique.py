@@ -617,6 +617,9 @@ def fabriquer(dossier, planche_seule=False):
     if v.get("ultra_cut", True):
         wav, mots = serrer_silences(mots, wav, dossier, laisser=0.35 if v.get("dialogue") else 0.25)
     wav, mots = appliquer_pauses(v, mots, wav, dossier)
+    # minutage de la voix TELLE QU'ELLE EST DANS LA VIDÉO (après ultra cut et pauses) : la suite (clips H3, sous-titres)
+    # doit lire celui-ci, pas mots.json (voix brute) — sinon tout se décale (bug du loyer, 03/12)
+    (dossier / "mots_montage.json").write_text(json.dumps({"mots": mots}, ensure_ascii=False))
     import soundfile as sf
     duree = round(sf.info(str(wav)).duration + 0.4, 2)
     v["_plans"] = resoudre_plans(v, mots, duree)
