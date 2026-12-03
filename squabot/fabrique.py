@@ -214,12 +214,14 @@ def vertical(f, d, vis, duree):
     deja.append((debut, debut + duree))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
-    sortie = Path(d) / f"vertical4_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}.mp4"
+    sortie = Path(d) / f"vertical5_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}.mp4"
     if not sortie.exists():
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
         ax = cx if isinstance(vis.get("centre"), list) else centre_action(str(f), debut, duree)
-        filtre = (f"[0:v]crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
+        b = bords_noirs(str(f), debut, duree)
+        filtre = ((f"[0:v]crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else "[0:v]") +
+                  f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
                   f"'min(max(0,iw*{ax}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
                   f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
                   f"scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS}")
@@ -242,6 +244,27 @@ def duree_media(mp4):
                                     capture_output=True, text=True).stdout.strip())
     except ValueError:
         return 0.0
+
+
+def bords_noirs(mp4, debut, duree):
+    """Bandes noires incrustées dans la source (bandes « cinéma », vidéo déjà verticale avec bandes) : (x, y, l, h) de
+    l'image utile, ou None. Elles sont retirées avant le cadrage plein écran."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(mp4); acc = None
+    for k in range(6):
+        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + duree * (k + .5) / 6) * 1000); ok, fr = cap.read()
+        if not ok: continue
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY).astype(np.float32); acc = g if acc is None else np.maximum(acc, g)
+    cap.release()
+    if acc is None: return None
+    lig, col = acc.mean(1) > 20, acc.mean(0) > 20
+    if not lig.any() or not col.any(): return None
+    y0, y1 = int(np.argmax(lig)), len(lig) - int(np.argmax(lig[::-1]))
+    x0, x1 = int(np.argmax(col)), len(col) - int(np.argmax(col[::-1]))
+    h, w = acc.shape
+    if (y1 - y0) > 0.97 * h and (x1 - x0) > 0.97 * w: return None
+    if (y1 - y0) < 0.3 * h or (x1 - x0) < 0.3 * w: return None
+    return (x0 // 2 * 2, y0 // 2 * 2, (x1 - x0) // 2 * 2, (y1 - y0) // 2 * 2)
 
 
 def centre_action(mp4, debut, duree):
