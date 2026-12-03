@@ -592,7 +592,7 @@ def fabriquer(dossier, planche_seule=False):
     t0 = time.time()
     if v.get("dialogue"): v["script"] = " ".join(r["dit"].strip() for r in v["dialogue"])   # texte dit = toutes les répliques
     script = v["script"].strip()
-    empreinte = hashlib.md5(f"{script}{c['voix']}{v.get('voix_persos')}{'fixe1' if v.get('dialogue') else ''}".encode()).hexdigest()[:10]
+    empreinte = hashlib.md5(f"{script}{c['voix']}{v.get('voix_persos')}{'fixe2' if v.get('dialogue') else ''}".encode()).hexdigest()[:10]
     wav, calage_f = dossier / "voix.wav", dossier / "mots.json"
     sauve = dossier / "cache" / f"voix_{empreinte}.wav"           # la voix survit d'une fabrication à l'autre
     if not wav.exists() and sauve.exists(): import shutil; shutil.copy(sauve, wav)
