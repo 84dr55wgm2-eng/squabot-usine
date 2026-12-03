@@ -2,7 +2,7 @@
 # version figée. Produit des échantillons en français à écouter avant toute adoption.
 name: Labo — essai Pocket TTS
 on: {workflow_dispatch: {}}
-permissions: {contents: read}
+permissions: {contents: write}   # seulement pour déposer les échantillons dans une « release » du dépôt
 jobs:
   essai:
     runs-on: ubuntu-latest
@@ -24,5 +24,10 @@ jobs:
             done
           done
           ls -la sortie
-      - uses: actions/upload-artifact@v4
-        with: {name: pocket-tts, path: sortie}
+      - name: Déposer (release labo-pocket-tts)
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: |
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          for f in sortie/*.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 128k "${f%.wav}.mp3"; done
+          gh release delete labo-pocket-tts -y --cleanup-tag 2>/dev/null || true
+          gh release create labo-pocket-tts sortie/*.mp3 --title "Labo Pocket TTS" --notes "Échantillons d'essai" --prerelease
