@@ -132,7 +132,12 @@ def _ass(mots, f):
               "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     t = lambda s: f"{int(s // 3600)}:{int(s % 3600 // 60):02d}:{s % 60:05.2f}"
     lignes, groupe = [], []
-    for m in [m for m in mots if not m.get("x") or m["w"].strip("?!…. ")]:
+    for n, m in enumerate(mots):
+        if not m["w"].strip("?!…. ,"):                    # ponctuation seule (« ? ») : fin de phrase, on coupe ici
+            if groupe and re.search(r"[.?!…]", m["w"]):
+                fin = m["e"]; lignes.append(f"Dialogue: 0,{t(groupe[0]['s'])},{t(groupe[-1]['e'])},S,,0,0,0,,{' '.join(g['w'] for g in groupe).upper()}")
+                groupe = []
+            continue
         groupe.append(m)
         if len(groupe) == 3 or re.search(r"[.?!…]$", m["w"]):
             fin = groupe[-1]["e"]
