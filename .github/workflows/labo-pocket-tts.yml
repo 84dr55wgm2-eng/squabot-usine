@@ -23,6 +23,12 @@ jobs:
               pocket-tts generate --language $L --voice $V --text "$T2" --output-path sortie/drama-$L-$V.wav || true
             done
           done
+          # clonage : une voix d'homme de référence (Edge, sans clé) → Pocket TTS doit garder son timbre
+          pip install -q edge-tts==7.2.3
+          edge-tts --voice fr-FR-HenriNeural --text "Salut, aujourd'hui je vais te raconter une histoire complètement folle qui s'est passée dans un jeu vidéo." --write-media ref.mp3
+          ffmpeg -loglevel error -y -i ref.mp3 -ar 24000 -ac 1 ref.wav 2>/dev/null || (sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null && ffmpeg -loglevel error -y -i ref.mp3 -ar 24000 -ac 1 ref.wav)
+          cp ref.wav sortie/clone-reference.wav
+          /usr/bin/time -f "clonage : %e s" pocket-tts generate --language french_24l --voice ref.wav --text "$T1" --output-path sortie/clone-french_24l.wav || echo "échec clonage"
           ls -la sortie
       - name: Déposer (release labo-pocket-tts)
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
