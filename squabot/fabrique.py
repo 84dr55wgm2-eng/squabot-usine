@@ -211,6 +211,10 @@ def vertical(f, d, vis, duree):
         debut = float(debut)
         fin_prec = max((b for a, b in deja), default=0)
         if deja and debut < fin_prec: debut = fin_prec        # jamais de retour en arrière sur un passage déjà montré
+    # 03/12 : on ne démarre pas une demi-seconde avant un changement de plan (flash d'un plan coupé net) : on part du
+    # nouveau plan
+    c = [t for t in coupes(str(f)) if debut < t <= debut + 0.7]
+    if c: debut = c[0] + 0.05
     deja.append((debut, debut + duree))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
@@ -244,6 +248,32 @@ def duree_media(mp4):
                                     capture_output=True, text=True).stdout.strip())
     except ValueError:
         return 0.0
+
+
+COUPES = {}
+
+
+def coupes(mp4):
+    """Instants des changements de plan d'une vidéo (méthode de PySceneDetect « ContentDetector », BSD, refaite en
+    quelques lignes) : écart de teinte/saturation/luminosité entre deux images, 6 images/s."""
+    if mp4 in COUPES: return COUPES[mp4]
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(mp4); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    pas = max(1, int(round(fps / 6))); prec, out, i = None, [], 0
+    while True:
+        ok = cap.grab()
+        if not ok: break
+        if i % pas == 0:
+            ok, fr = cap.retrieve()
+            if ok:
+                h = cv2.cvtColor(cv2.resize(fr, (96, 54)), cv2.COLOR_BGR2HSV).astype(np.float32)
+                if prec is not None and float(np.abs(h - prec).mean((0, 1)).mean()) > 23 and (not out or i / fps - out[-1] > 0.5):
+                    out.append(round(i / fps, 2))
+                prec = h
+        i += 1
+    cap.release()
+    COUPES[mp4] = out
+    return out
 
 
 def bords_noirs(mp4, debut, duree):

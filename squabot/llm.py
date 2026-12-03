@@ -70,6 +70,13 @@ def fournisseurs(vision=False):
     k = _env("GROQ_API_KEY")
     if k and not vision:
         l.append(("groq", "https://api.groq.com/openai/v1/chat/completions", k, "llama-3.3-70b-versatile"))
+    k = _env("CEREBRAS_API_KEY")          # 03/12 : très rapide, gros quota quotidien gratuit (inactif sans clé)
+    if k and not vision:
+        l.append(("cerebras", "https://api.cerebras.ai/v1/chat/completions", k, "gpt-oss-120b"))
+        l.append(("cerebras", "https://api.cerebras.ai/v1/chat/completions", k, "llama-3.3-70b"))
+    k = _env("MISTRAL_API_KEY")           # 03/12 : offre gratuite « Experiment », français natif (inactif sans clé)
+    if k:
+        l.append(("mistral", "https://api.mistral.ai/v1/chat/completions", k, "mistral-medium-latest" if vision else "mistral-large-latest"))
     k = _env("NVIDIA_API_KEY")
     if k and not vision:
         l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k, "meta/llama-3.3-70b-instruct"))
