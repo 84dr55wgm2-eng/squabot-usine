@@ -257,6 +257,23 @@ def _couper(wav, n, textes):
     return morceaux, sr
 
 
+def _couper_calage(wav, textes):
+    """Découpe par calage mot à mot (Whisper) : coupe entre le dernier mot d'une réplique et le premier de la suivante."""
+    try:
+        mots = calage(str(wav), " ".join(textes))
+    except Exception as e:
+        print("  calage impossible :", str(e)[:120], flush=True); return None
+    a, sr = sf.read(str(wav), dtype="float32")
+    n = [len(t.split()) for t in textes]
+    if sum(n) != len(mots) or sum(1 for m in mots if m.get("x")) > 0.25 * len(mots): return None
+    bornes, i = [0], 0
+    for k in n[:-1]:
+        i += k; bornes.append(int((mots[i - 1]["e"] + mots[i]["s"]) / 2 * sr))
+    bornes.append(len(a))
+    if any(b2 - b1 < 0.3 * sr for b1, b2 in zip(bornes, bornes[1:])): return None
+    return [a[b1:b2] for b1, b2 in zip(bornes, bornes[1:])], sr
+
+
 def _voix_fixes(dialogue, voix_persos, tmp):
     """Une voix FIXE par perso (défaut du 1er drama : le timbre changeait d'un morceau à l'autre). Toutes les répliques
     d'un perso sont dites en UN appel Gemini (même timbre), découpées aux silences, vérifiées par empreinte vocale
@@ -274,7 +291,7 @@ def _voix_fixes(dialogue, voix_persos, tmp):
         for essai in range(2):
             f = tmp / f"{q}_{essai}.wav"
             synthese_gemini("\n".join(textes), f, vp.get("gemini", "Charon"), consigne)
-            c = _couper(f, len(textes), textes)
+            c = _couper(f, len(textes), textes) or _couper_calage(f, textes)
             if c is None:
                 print(f"  {q} : découpage incertain, une réplique par appel (même voix)", flush=True)
                 out = []
