@@ -27,7 +27,7 @@ jobs:
       - name: Déposer (release labo-pocket-tts)
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
         run: |
-          sudo apt-get install -y -q ffmpeg >/dev/null
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null
           for f in sortie/*.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 128k "${f%.wav}.mp3"; done
           gh release delete labo-pocket-tts -y --cleanup-tag 2>/dev/null || true
           gh release create labo-pocket-tts sortie/*.mp3 --title "Labo Pocket TTS" --notes "Échantillons d'essai" --prerelease
