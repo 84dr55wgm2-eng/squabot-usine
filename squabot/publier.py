@@ -171,6 +171,15 @@ def publier():
             print(f"{v['id']} : chaîne {v.get('compte')} inactive", flush=True); continue
         if str(c.get("validation", "auto")).startswith("manuel") and not v.get("relue"):
             print(f"{v['id']} : attend la validation du créateur dans l'appli", flush=True); continue
+        # 03/12 (créateur) : une vidéo fabriquée avant une nouvelle règle repasse le contrôle d'aujourd'hui avant de
+        # partir (ex. verre WTF du 29/11 : début flou, interdit depuis le 02/12). Ratée → jetée, le rédacteur réécrit.
+        if not v.get("youtube_id") and not str(c.get("validation", "auto")).startswith("manuel"):
+            from . import qualite
+            bloq, _ = qualite.controler(v)
+            if bloq:
+                v.update(statut="rejete", rejet="recontrôle avant publication : " + " ; ".join(bloq)[:400])
+                f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+                print(f"{v['id']} : {v['rejet'][:160]}", flush=True); continue
         th = config.themes().get(c.get("theme"), {})
         if th.get("relecture_obligatoire") and not v.get("relue"):     # actu : la planche doit avoir été relue
             print(f"{v['id']} : en attente de relecture de la planche", flush=True); continue

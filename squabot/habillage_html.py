@@ -53,14 +53,15 @@ STYLES = {
     },
     # Style actuel des Shorts (02/12, recherche herk-edit-kit / motionmaxxing) : aucun « habillage de page » (pas de marque
     # dans un coin, pas de barre de progression), sous-titres de 1 à 3 mots dans une même boîte sombre, changement sec,
+    # 03/12 (créateur) : sous-titres AU MILIEU (jonction des clips), sans boîte sombre qui mange l'image, contour noir.
     # Montserrat ExtraBold en capitales, accent serif (Abril Fatface) sur les petits mots, couleur sur les mots forts.
     "net": {
         "mot_a_mot": False,
         "css": """
 #root{font-family:Mont,sans-serif}
 .titre{position:absolute;left:0;right:0;top:210px;text-align:center;opacity:0}
-.titre span.b{display:inline-block;font-size:80px;line-height:1.05;color:#fff;text-transform:uppercase;background:rgba(12,12,14,.84);
-  border:2px solid rgba(255,255,255,.22);border-radius:20px;padding:14px 30px;max-width:900px}
+.titre span.b{display:inline-block;font-size:70px;line-height:1.05;color:#fff;text-transform:uppercase;max-width:900px;
+  -webkit-text-stroke:10px rgba(0,0,0,.9);paint-order:stroke fill;text-shadow:0 6px 18px rgba(0,0,0,.5)}
 .carton{position:absolute;left:0;right:0;top:210px;text-align:center;opacity:0}
 .carton small{display:inline-block;font-size:30px;color:#0c0c0e;background:#3de0c8;padding:6px 16px;border-radius:10px;letter-spacing:.08em}
 .carton b{display:block;width:max-content;max-width:900px;margin:14px auto 0;font-size:84px;line-height:1.05;color:#fff;text-transform:uppercase;
@@ -69,9 +70,9 @@ STYLES = {
 .tampon{position:absolute;left:50%;top:300px;transform:translate(-50%,-50%);font-size:70px;color:#3de0c8;text-transform:uppercase;
   letter-spacing:.02em;opacity:0;white-space:nowrap;-webkit-text-stroke:8px rgba(0,0,0,.85);paint-order:stroke fill;
   text-shadow:0 6px 18px rgba(0,0,0,.5)}
-.sous{position:absolute;left:0;right:0;bottom:330px;text-align:center;opacity:0}
-.sous .boite{display:inline-block;font-size:64px;line-height:1.08;color:#fff;text-transform:uppercase;background:rgba(12,12,14,.84);
-  border:2px solid rgba(255,255,255,.22);border-radius:18px;padding:12px 26px;max-width:900px}
+.sous{position:absolute;left:0;right:0;top:960px;transform:translateY(-50%);text-align:center;opacity:0}
+.sous .boite{display:inline-block;font-size:62px;line-height:1.08;color:#fff;text-transform:uppercase;max-width:900px;
+  -webkit-text-stroke:10px rgba(0,0,0,.9);paint-order:stroke fill;text-shadow:0 6px 18px rgba(0,0,0,.45)}
 .sous span{display:inline-block;margin:0 .1em}
 .sous.cle .boite{color:#3de0c8}
 .sous.serif .boite{font-family:Abril,serif;text-transform:none;font-size:72px;letter-spacing:.01em}
