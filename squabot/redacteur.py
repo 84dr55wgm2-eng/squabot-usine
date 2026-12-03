@@ -306,7 +306,7 @@ pas des raisons de refuser (on transforme le contenu viral avec notre voix, c'es
 Réponds UNIQUEMENT par un objet JSON valide."""
 
 SCHEMA = """Format JSON attendu :
-{{"titre": "≤ 60 caractères, accrocheur, sans guillemets", "titres_possibles": ["…", "…"],
+{{"titre": "≤ 60 caractères, accrocheur, sans guillemets", "titres_possibles": ["5 titres", "…"], "formule_accroche": "nom de la formule",
  "forme": "une de : recit, liste, question, actu, avant_apres, comparaison, portrait",
  "script": "le texte dit, une phrase par ligne (\\n)",
  "description": "1 phrase qui donne envie + l'appel à l'action + 3 hashtags dont #shorts{source_desc}",
@@ -398,6 +398,8 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         cons_txt, cons_v = courante(cid)
     except Exception as e: cons_txt, cons_v = "", 0; print("  consigne apprise :", e, flush=True)
     if cons_txt: corps[0]["text"] += "\n\n" + cons_txt
+    from . import emballage                     # formules d'accroche + titre et miniature jugés ensemble
+    corps[0]["text"] += "\n\n" + emballage.consigne()
     if exp_txt: corps[0]["text"] += "\n\n" + exp_txt
     corps[0]["text"] += (f"\n\nTitres déjà publiés par la chaîne (ne pas répéter l'angle) : {titres_recents}\n\n{schema}")
     sysmsg += ("\n\nCE QUI EST VRAI AUJOURD'HUI (prioritaire sur ta mémoire) :\n" + contexte_du_jour() +
@@ -422,6 +424,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
               + (f" — à corriger : {bloq}" if bloq else " — OK"), flush=True)
         if not bloq:
             v["redige_par"] = qui
+            emballage.tournoi(v, compte, emballage.titres_gagnants(cid))   # écrire cinq titres, garder le meilleur
             return v
         messages += [{"role": "assistant", "content": json.dumps({k: v[k] for k in ("titre", "script", "plans") if k in v}, ensure_ascii=False)[:6000]},
                      {"role": "user", "content": "Corrige ces problèmes et renvoie le JSON complet : " + " ; ".join(bloq)}]
@@ -455,6 +458,9 @@ def completer(v, cid, theme, mode, matiere, creneau):
     if plans and plans[0].get("type") == "titre" and (plans[0].get("visuels") or plans[0].get("visuel")):
         p0 = plans[0]; p0["type"] = "photo"            # accroche : l'image d'abord, le titre devient un texte posé dessus
         if p0.get("grand") and not p0.get("texte"): p0["texte"] = p0["grand"]
+    mini = str((v.get("miniature") or {}).get("titre") or "").strip()
+    if plans and mini and not plans[0].get("texte") and len(mini.split()) <= 4 and not v.get("dialogue"):
+        plans[0]["texte"] = mini.upper()        # 1re image = vraie miniature d'un Short dans le fil : 2-3 mots énormes
     v["plans"] = plans
     v.update({"compte": cid, "date_prevue": creneau, "statut": "a_fabriquer", "format": "short",
               "niveau": theme.get("niveau", "tout-public"),

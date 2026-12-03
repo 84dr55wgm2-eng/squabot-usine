@@ -55,6 +55,36 @@ def resoudre_plans(v, mots, duree):
     return plans
 
 
+def serrer_silences(mots, wav, dossier, laisser=0.25, seuil=0.4):
+    """Montage « ultra cut » (idée de Melvynx/video-agent-skills, MIT) : tout blanc de voix plus long que `seuil` est
+    ramené à `laisser` secondes, et le silence du début est retiré. On ne coupe que là où le son est vraiment bas.
+    Renvoie (wav, mots) décalés."""
+    import numpy as np, soundfile as sf
+    if not mots: return wav, mots
+    a, sr = sf.read(str(wav))
+    mono = a if a.ndim == 1 else a.mean(axis=1)
+    def calme(i, j):
+        z = mono[max(0, i):max(i + 1, j)]
+        return not len(z) or 20 * np.log10(np.sqrt((z ** 2).mean()) + 1e-9) < -35
+    trous = []                                    # (début, fin) à retirer, en secondes
+    if mots[0]["s"] > 0.15 and calme(0, int((mots[0]["s"] - 0.05) * sr)): trous.append((0.0, mots[0]["s"] - 0.05))
+    for m, n in zip(mots, mots[1:]):
+        g = n["s"] - m["e"]
+        if g > seuil:
+            d, f = m["e"] + laisser / 2, n["s"] - laisser / 2
+            if f - d > 0.05 and calme(int(d * sr), int(f * sr)): trous.append((d, f))
+    if not trous: return wav, mots
+    garde, pos = [], 0
+    for d, f in trous: garde.append(a[pos:int(d * sr)]); pos = int(f * sr)
+    garde.append(a[pos:])
+    def dec(t): return sum(min(f, t) - d for d, f in trous if t > d)
+    mots = [dict(m, s=round(m["s"] - dec(m["s"]), 3), e=round(m["e"] - dec(m["e"]), 3)) for m in mots]
+    sortie = Path(dossier) / "voix_serree.wav"
+    sf.write(str(sortie), np.concatenate(garde), sr)
+    print(f"  ultra cut : {len(trous)} blanc(s) retiré(s), {sum(f - d for d, f in trous):.1f} s gagnées", flush=True)
+    return sortie, mots
+
+
 def appliquer_pauses(v, mots, wav, dossier):
     """`"pause": secondes` sur un plan : à la fin du plan, la voix se tait et le clip continue avec son son
     d'origine (on laisse l'action se finir, la chute se voit et s'entend). Renvoie (wav, mots) décalés."""
@@ -576,6 +606,8 @@ def fabriquer(dossier, planche_seule=False):
         calage_f.write_text(json.dumps({"empreinte": empreinte, "mots": mots}, ensure_ascii=False))
         sauve.parent.mkdir(exist_ok=True); import shutil; shutil.copy(wav, sauve)
     mots = json.loads(calage_f.read_text())["mots"]
+    if v.get("ultra_cut", True):
+        wav, mots = serrer_silences(mots, wav, dossier, laisser=0.35 if v.get("dialogue") else 0.25)
     wav, mots = appliquer_pauses(v, mots, wav, dossier)
     import soundfile as sf
     duree = round(sf.info(str(wav)).duration + 0.4, 2)
