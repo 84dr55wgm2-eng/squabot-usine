@@ -247,10 +247,12 @@ def vertical(f, d, vis, duree):
     # nouveau plan
     c = [t for t in coupes(str(f)) if debut < t <= debut + 0.7]
     if c: debut = c[0] + 0.05
-    deja.append((debut, debut + duree))
+    # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
+    vit = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
+    deja.append((debut, debut + duree * vit))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
-    sortie = Path(d) / f"vertical5_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}.mp4"
+    sortie = Path(d) / f"vertical5_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}.mp4"
     if not sortie.exists():
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
@@ -262,8 +264,9 @@ def vertical(f, d, vis, duree):
                   f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
                   f"scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS}")
         # clip trop court : on le ralentit (jusqu'à ×1,5) plutôt que de figer la dernière image
-        reste = duree_media(str(f)) - debut
-        if 0.5 < reste < duree + 0.3:
+        reste = (duree_media(str(f)) - debut) / vit
+        if vit > 1: filtre += f",setpts=PTS/{vit:g}"
+        elif 0.5 < reste < duree + 0.3:
             filtre += f",setpts={min(1.5, (duree + 0.3) / reste):.3f}*PTS"
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
@@ -609,10 +612,11 @@ def fabriquer(dossier, planche_seule=False):
             v["voix_utilisee"] = utilisee
             print("Calage mot à mot…", flush=True)
             mots = voix.calage(wav, script, langue=c.get("langue", "fr"))
-            if not voix.mal_dit(mots): break
-            print("  voix mal prononcée par endroits", flush=True)
+            fautes = [] if v.get("dialogue") else voix.fautes_orales(script)
+            if not voix.mal_dit(mots) and not fautes: break
+            print("  voix mal prononcée par endroits" + (f" : {fautes}" if fautes else ""), flush=True)
         else:
-            v["alerte"] = "voix mal prononcée par endroits : à écouter avant de poster"
+            v["alerte"] = "voix mal prononcée par endroits" + (f" (« {fautes[0][0]} » dit « {fautes[0][1]} »)" if fautes else "") + " : à écouter avant de poster"
         calage_f.write_text(json.dumps({"empreinte": empreinte, "mots": mots}, ensure_ascii=False))
         sauve.parent.mkdir(exist_ok=True); import shutil; shutil.copy(wav, sauve)
     mots = json.loads(calage_f.read_text())["mots"]

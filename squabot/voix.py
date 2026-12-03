@@ -181,6 +181,7 @@ def calage(wav, texte, modele="small", langue="fr"):
     m = WhisperModel(modele, device="cpu", compute_type="int8")
     segs, _ = m.transcribe(a, language=langue, word_timestamps=True)
     W = [{"w": w.word.strip(), "s": w.start, "e": w.end} for s in segs for w in s.words]
+    ENTENDU[:] = [w["w"] for w in W]          # ce que la voix a VRAIMENT dit (sert à fautes_orales)
     # alignement caractère par caractère entre le script et la transcription
     script = texte.split()
     sc = "".join(_norm(w) for w in script)
@@ -215,6 +216,25 @@ def _neutre(w):
 
 def _norm_garde_tiret(s):
     return re.sub(r"[^a-z0-9\- ]", "", unicodedata.normalize("NFD", s.lower()))
+
+
+ENTENDU = []
+# 03/12 (créateur) : « une verre » au lieu de « un verre » est une faute qu'on entend. Ces mots changent le genre ou le
+# nombre : s'ils diffèrent entre le script et ce que dit la voix, c'est une faute (Whisper les entend bien).
+GENRE = [{"un", "une"}, {"le", "la", "les"}, {"il", "elle", "ils", "elles"}, {"mon", "ma", "mes"}, {"ton", "ta", "tes"},
+         {"son", "sa", "ses"}, {"du", "de", "des"}, {"au", "aux"}, {"ce", "cette", "ces"}, {"lui", "leur"}]
+
+
+def fautes_orales(texte, entendu=None):
+    """[(dit dans le script, entendu dans la voix)] pour les mots de genre/nombre substitués (un → une…)."""
+    a = [_norm(w) for w in texte.replace("'", "' ").split() if _norm(w)]
+    b = [_norm(w) for w in (ENTENDU if entendu is None else entendu) for w in w.replace("'", "' ").split() if _norm(w)]
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op != "replace": continue
+        for x, y in zip(a[i1:i2], b[j1:j2]):
+            if x != y and any(x in g and y in g for g in GENRE): out.append((x, y))
+    return out
 
 
 def mal_dit(mots, seuil=5):

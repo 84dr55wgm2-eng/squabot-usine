@@ -321,7 +321,9 @@ de la phrase où le plan commence, recopiés du script, dans l'ordre. Le premier
 PLAN_CLIP = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien du clip", "debut": 0}], "texte": "1-3 MOTS (facultatif)", "tampon": {"texte": "WTF", "a": "mot du script"}, "fleche": {"x": 0.5, "y": 0.45} (facultatif : pointe LE détail à regarder, x/y de 0 à 1)}'
 PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien exact d\'un CLIP fourni", "debut": 12.5, "zoom": 1.5, "centre": [0.2, 0.15]}], "texte": "1-3 MOTS (facultatif)"} ou {"a": "…", "type": "photo", "visuels": [{"recherche": "Prénom Nom de la personne", "decrit": "portrait of …"}]} ou {"a": "…", "type": "score", "equipes": ["FRANCE", "AFRIQUE DU SUD"], "score": [40, 34], "legende": "FINALE"}'
 
-REGLES_CLIP = """- "visuels": [{{"x": lien exact du clip, "debut": seconde du clip où commence ce qu'on dit}}] ; "debut" sur une coupe ou au
+REGLES_CLIP = """- "vitesse" (facultatif, 2 à 4) dans un visuel : pour un geste LONG (fabrication, chantier, trajet, cuisson), le clip est
+  ACCÉLÉRÉ pour montrer le début ET le résultat pendant la phrase (ex. un objet taillé dans une bûche : "vitesse": 3).
+- "visuels": [{{"x": lien exact du clip, "debut": seconde du clip où commence ce qu'on dit}}] ; "debut" sur une coupe ou au
   début de l'action dite, croissant dans un même clip (le clip joue en continu, jamais deux fois le même passage).
 - Le texte raconte CE QU'ON VOIT dans l'image (planche jointe : une vignette minutée toutes les {pas} s) et ce que disent
   le post et les réponses. Rien d'inventé.
