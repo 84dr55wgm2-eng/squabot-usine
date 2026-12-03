@@ -1,0 +1,70 @@
+# Récolte du calcul H3 lancé par drama-h3.yml : toutes les 20 min, regarde si Kaggle a fini ; si oui, récupère les clips
+# (+ ceux des lots précédents, gardés dans clips_h3.tgz), monte video_h3.mp4 et range. Rien n'est publié.
+name: Drama H3 — récolte
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: kaggle-h3-recolte, cancel-in-progress: false}
+jobs:
+  recolte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SQUABOT_DONNEES: donnees
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+      GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - name: Un calcul attend-il ?
+        id: etat
+        run: |
+          f=donnees/data/drama_h3/en_cours.json
+          [ -f $f ] || { echo "rien en cours"; echo "suite=non" >> $GITHUB_OUTPUT; exit 0; }
+          pip install -q "kaggle>=1.8" six
+          s=$(kaggle kernels status squajv/squabot-drama-h3 2>&1 | tail -1); echo "$(cat $f) → $s"
+          if echo "$s" | grep -qiE "complete|error|cancel"; then echo "suite=oui" >> $GITHUB_OUTPUT
+          else echo "suite=non" >> $GITHUB_OUTPUT; fi
+          python -c "import json;d=json.load(open('$f'));print('VID='+d['video']);print('ESSAI='+d.get('essai','non'))" >> $GITHUB_ENV
+      - uses: actions/setup-python@v5
+        if: steps.etat.outputs.suite == 'oui'
+        with: {python-version: "3.13", cache: pip}
+      - name: Récupérer les clips
+        if: steps.etat.outputs.suite == 'oui'
+        run: |
+          pip install -q "kaggle>=1.8" six PyYAML==6.0.3 pillow numpy soundfile sherpa-onnx && (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg fonts-dejavu >/dev/null)
+          mkdir -p /tmp/w/sortie
+          if [ "$ESSAI" != oui ]; then      # lots précédents : on repart des clips déjà faits, les nouveaux les remplacent
+            gh release download "$VID" -R 84dr55wgm2-eng/squabot -p clips_h3.tgz -O /tmp/w/avant.tgz 2>/dev/null && tar xzf /tmp/w/avant.tgz -C /tmp/w/sortie || true
+          fi
+          gh release download "$VID" -R 84dr55wgm2-eng/squabot -p video.mp4 -O "/tmp/w/$VID.mp4"
+          kaggle kernels output squajv/squabot-drama-h3 -p /tmp/w/sortie || true
+          grep -hoE '(FAIT|RATE) .{0,200}' /tmp/w/sortie/*.log 2>/dev/null | head -40; cat /tmp/w/sortie/rapport.json || true
+      - name: Essai (clips seulement)
+        if: steps.etat.outputs.suite == 'oui' && env.ESSAI == 'oui'
+        run: |
+          mkdir -p /tmp/w/clips && cp /tmp/w/sortie/h3_*.mp4 /tmp/w/sortie/rapport.json /tmp/w/clips/ 2>/dev/null
+          (cd /tmp/w/clips && tar czf ../clips_essai.tgz .) && gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber /tmp/w/clips_essai.tgz
+      - name: Monter et ranger
+        if: steps.etat.outputs.suite == 'oui' && env.ESSAI != 'oui'
+        run: |
+          mkdir -p /tmp/w/clips && cp /tmp/w/sortie/h3_*.mp4 /tmp/w/clips/ 2>/dev/null && (cd /tmp/w/clips && tar czf ../clips_h3.tgz .) && gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber /tmp/w/clips_h3.tgz || true
+          python -m squabot drama-h3 monter "$VID" /tmp/w/sortie
+          gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber "donnees/data/videos/$VID/video_h3.mp4"
+          python - <<'PY'
+          import json, os
+          f = f"donnees/data/videos/{os.environ['VID']}/video.json"; v = json.load(open(f))
+          v["video_h3_url"] = f"https://github.com/84dr55wgm2-eng/squabot/releases/download/{os.environ['VID']}/video_h3.mp4"
+          json.dump(v, open(f, "w"), ensure_ascii=False, indent=1)
+          PY
+      - name: Libérer la place
+        if: always() && steps.etat.outputs.suite == 'oui'
+        run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git rm -q data/drama_h3/en_cours.json
+          git add "data/videos/$VID/video.json" "data/videos/$VID/planche_h3.jpg" 2>/dev/null || true
+          git commit -qm "Drama H3 récolté : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done

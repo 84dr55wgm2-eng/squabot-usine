@@ -1,5 +1,7 @@
 # Drama en vrais clips : chaque plan → clip MiniMax H3 sur la T4 gratuite de Kaggle, bouche calée sur notre voix,
 # puis montage (son d'origine, sous-titres). Résultat : video_h3.mp4 dans la release de la vidéo + planche_h3.jpg.
+# 03/12 : calcul DÉTACHÉ — ce workflow lance Kaggle puis s'arrête ; drama-h3-recolte.yml (toutes les 20 min)
+# récupère les clips quand Kaggle a fini (jusqu'à 12 h de calcul, plus de limite de 6 h de GitHub).
 # Rien n'est publié : le créateur regarde d'abord. Voir squabot/drama_h3.py.
 name: Drama H3 (Kaggle)
 on:
@@ -14,7 +16,7 @@ concurrency: {group: kaggle-h3, cancel-in-progress: false}
 jobs:
   h3:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 30
     env:
       SQUABOT_DONNEES: donnees
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
@@ -33,39 +35,20 @@ jobs:
           mkdir -p /tmp/w/k /tmp/w/sortie
           gh release download "$VID" -R 84dr55wgm2-eng/squabot -p video.mp4 -O "/tmp/w/$VID.mp4"
           python -m squabot drama-h3 preparer "$VID" /tmp/w/k "${{ inputs.plans }}" "${{ inputs.mode }}"
-      - name: Calcul sur Kaggle (≈ 6 min par plan)
+      - name: Un seul calcul à la fois (sinon le suivant écrase celui en cours)
+        run: |
+          if [ -f donnees/data/drama_h3/en_cours.json ]; then
+            s=$(kaggle kernels status squajv/squabot-drama-h3 2>&1 | tail -1); echo "en cours : $(cat donnees/data/drama_h3/en_cours.json) → $s"
+            echo "$s" | grep -qiE "running|queued" && { echo "::error::un calcul H3 tourne déjà : attendre sa récolte"; exit 1; }
+          fi
+      - name: Lancer le calcul sur Kaggle (récolté plus tard)
         run: |
           kaggle datasets version -p /tmp/w/entrees -m "$VID" -r zip -q 2>&1 | tail -2 || true
           kaggle datasets status squajv/squabot-drama-h3-entrees 2>&1 | grep -qi ready || kaggle datasets create -p /tmp/w/entrees -r zip -q 2>&1 | tail -2
           for i in $(seq 1 20); do kaggle datasets status squajv/squabot-drama-h3-entrees 2>&1 | grep -qi ready && break; sleep 15; done
           sleep 30
           kaggle kernels push -p /tmp/w/k
-          for i in $(seq 1 320); do
-            s=$(kaggle kernels status squajv/squabot-drama-h3 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
-            echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60
-          done
-          kaggle kernels output squajv/squabot-drama-h3 -p /tmp/w/sortie || true
-          grep -hoE '(FAIT|RATE) .{0,200}' /tmp/w/sortie/*.log 2>/dev/null | head -40; cat /tmp/w/sortie/rapport.json || true
-      - name: Essai (clips seulement, la vidéo n'est pas touchée)
-        if: inputs.essai == 'oui'
-        run: |
-          mkdir -p /tmp/w/clips && cp /tmp/w/sortie/h3_*.mp4 /tmp/w/sortie/rapport.json /tmp/w/clips/ 2>/dev/null
-          (cd /tmp/w/clips && tar czf ../clips_essai.tgz .) && gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber /tmp/w/clips_essai.tgz
-      - name: Monter
-        if: inputs.essai != 'oui'
-        run: python -m squabot drama-h3 monter "$VID" /tmp/w/sortie
-      - name: Ranger (release + planche)
-        if: inputs.essai != 'oui'
-        run: |
-          gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber "donnees/data/videos/$VID/video_h3.mp4"
-          mkdir -p /tmp/w/clips && cp /tmp/w/sortie/h3_*.mp4 /tmp/w/clips/ 2>/dev/null && (cd /tmp/w/clips && tar czf ../clips_h3.tgz .) && gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber /tmp/w/clips_h3.tgz || true
-          cd donnees
+          cd donnees && mkdir -p data/drama_h3
+          python -c "import json,os,time;json.dump({'video':os.environ['VID'],'essai':'${{ inputs.essai }}','mode':'${{ inputs.mode }}','plans':'${{ inputs.plans }}','lance':time.strftime('%Y-%m-%d %H:%M',time.gmtime())},open('data/drama_h3/en_cours.json','w'))"
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          python - <<'PY'
-          import json, os
-          f = f"data/videos/{os.environ['VID']}/video.json"; v = json.load(open(f))
-          v["video_h3_url"] = f"https://github.com/84dr55wgm2-eng/squabot/releases/download/{os.environ['VID']}/video_h3.mp4"
-          json.dump(v, open(f, "w"), ensure_ascii=False, indent=1)
-          PY
-          git add "data/videos/$VID/planche_h3.jpg" "data/videos/$VID/video.json"
-          git commit -qm "Drama H3 : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done
+          git add data/drama_h3/en_cours.json && git commit -qm "Drama H3 lancé : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done
