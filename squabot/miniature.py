@@ -86,10 +86,10 @@ def verticale(sortie, images, titre, couleurs):
     for m in (titre or "").upper().split():                   # « ? », « ! » restent collés au mot d'avant
         if mots and not any(c.isalnum() for c in m): mots[-1] += " " + m
         else: mots.append(m)
-    lignes = [" ".join(mots[i:i + 2]) for i in range(0, len(mots), 2)][:2] if len(mots) > 2 else [" ".join(mots)]
+    lignes = [" ".join(mots[i:i + 2]) for i in range(0, len(mots), 2)][:3] if len(mots) > 2 else [" ".join(mots)]
     y = 300
     for l in lignes:
-        f = ajuste(l, "noir", 190, 980)
+        f = ajuste(l, "noir", 190 if len(lignes) < 3 else 150, 980)
         d.text((W / 2, y), l, font=f, fill=hexa(couleurs.get("or", "#FFD23F")), anchor="mm",
                stroke_width=14, stroke_fill=(0, 0, 0))
         y += int(f.size * 1.08)
