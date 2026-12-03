@@ -82,6 +82,7 @@ SPORT = re.compile(r"\b(match|essai|but|score|finale|victoire|défaite|rugby|foo
 
 def controler(v, mp4, ia=False):
     """→ {"note": 0-10, "problemes": [{"gravite", "quoi", "ou"}], "mesures": {...}}"""
+    v = {**v, "theme": v.get("theme") or (config.comptes().get(v.get("compte")) or {}).get("theme")}
     duree = _duree(mp4)
     pb = []
     fx = figees(mp4, duree)
