@@ -26,9 +26,6 @@ STYLES = {
         "css": """
 #root{font-family:Noir,sans-serif}
 .lignes{display:none}
-.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 72%,rgba(0,0,0,.22))}
-.bande{position:absolute;left:0;right:0;bottom:0;height:420px;background:linear-gradient(180deg,transparent,rgba(5,3,20,.62) 60%)}
-.haut{position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(0deg,transparent,rgba(5,3,20,.45))}
 .hud{position:absolute;top:70px;left:56px;right:56px;display:flex;justify-content:space-between;align-items:center;font:30px/1 Mono,monospace;color:#39f5ff;letter-spacing:.06em}
 .rec{display:flex;gap:14px;align-items:center;background:rgba(0,0,0,.55);border:2px solid rgba(57,245,255,.6);padding:12px 18px;border-radius:8px}
 .rec i{width:18px;height:18px;border-radius:50%;background:#ff2e88;box-shadow:0 0 12px #ff2e88}
@@ -50,7 +47,7 @@ STYLES = {
 .xp i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#39f5ff,#ff2e88)}
 .xp em{position:absolute;right:0;top:-48px;font:30px Mono,monospace;color:#fff;font-style:normal}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}""",
-        "fixe": '<div class="lignes"></div><div class="haut"></div><div class="bande"></div>'
+        "fixe": '<div class="lignes"></div>'
                 '<div class="hud"><div class="marque">{marque}</div></div>'
                 '<div class="xp"><i id="xp"></i><em>XP</em></div><div class="flash" id="flash"></div>',
     },

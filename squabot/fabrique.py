@@ -214,20 +214,19 @@ def vertical(f, d, vis, duree):
     deja.append((debut, debut + duree))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
-    sortie = Path(d) / f"vertical3_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}.mp4"
+    sortie = Path(d) / f"vertical4_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}.mp4"
     if not sortie.exists():
-        if z > 1:
-            # 02/12 (créateur) : zoom dans le clip sur le score incrusté et l'action, image entière (pas de recadrage 4:3)
-            filtre = (f"[0:v]crop=iw/{z}:ih/{z}:'min(max(0,iw*{cx}-iw/{z}/2),iw-iw/{z})':'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
-                      f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
-                      f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps={FPS}")
-        elif vis.get("remplir"):
-            filtre = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps={FPS}"
-        else:
-            # vidéo d'origine telle quelle : entière, nette, ni zoom ni flou ni filtre ; bandes noires où vont nos textes
-            # 01/12 : un clip plus large que 4:3 est recadré en 4:3 (bords coupés) pour être plus grand dans le Short
-            filtre = (f"[0:v]crop='min(iw,ih*4/3)':ih,scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
-                      f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps={FPS}")
+        # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
+        # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
+        ax = cx if isinstance(vis.get("centre"), list) else centre_action(str(f), debut, duree)
+        filtre = (f"[0:v]crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
+                  f"'min(max(0,iw*{ax}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
+                  f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
+                  f"scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS}")
+        # clip trop court : on le ralentit (jusqu'à ×1,5) plutôt que de figer la dernière image
+        reste = duree_media(str(f)) - debut
+        if 0.5 < reste < duree + 0.3:
+            filtre += f",setpts={min(1.5, (duree + 0.3) / reste):.3f}*PTS"
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
@@ -235,6 +234,35 @@ def vertical(f, d, vis, duree):
                         "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True)   # intermédiaire quasi sans perte
     ORIGINE[str(sortie)] = (str(f), debut)
     return str(sortie)
+
+
+def duree_media(mp4):
+    try:
+        return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp4],
+                                    capture_output=True, text=True).stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def centre_action(mp4, debut, duree):
+    """Abscisse (0-1) du centre du mouvement entre debut et debut+duree : là où se passe l'action, pour cadrer en 9:16."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(mp4); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    cap.set(cv2.CAP_PROP_POS_MSEC, debut * 1000)
+    prec, cumul, n = None, None, 0
+    while n < int(duree * fps):
+        ok, fr = cap.read()
+        if not ok: break
+        n += 1
+        if n % max(1, int(fps / 6)): continue
+        g = cv2.resize(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY), (160, 90)).astype(np.float32)
+        if prec is not None:
+            d = np.abs(g - prec); d[d < 12] = 0; cumul = d if cumul is None else cumul + d
+        prec = g
+    cap.release()
+    if cumul is None or cumul.sum() < 1: return 0.5
+    col = cumul.sum(0); x = float((col * np.arange(len(col))).sum() / col.sum()) / len(col)
+    return round(0.5 + (x - 0.5) * 0.8, 3)          # un peu ramené vers le centre (évite les cadrages extrêmes)
 
 
 def moment_fort(mp4, duree, deja=()):

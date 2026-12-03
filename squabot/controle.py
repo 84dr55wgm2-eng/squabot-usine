@@ -92,9 +92,9 @@ def controler(v, mp4, ia=False):
                    "ou": ", ".join(f"{a:g}-{b:g} s" for a, b in fx[:6])})
     im = images(mp4, duree)
     if im:
-        petit = [x for x in im if x["utile"] < 0.55]
-        if len(petit) > 0.4 * len(im):
-            pb.append({"gravite": MOYEN, "quoi": f"grandes bandes noires : l'image n'occupe que {100 * sum(x['utile'] for x in im) / len(im):.0f} % de la hauteur",
+        petit = [x for x in im if x["utile"] < 0.85]       # 03/12 (créateur) : les bandes noires « cassent » la vidéo
+        if len(petit) > 0.15 * len(im):
+            pb.append({"gravite": GRAVE, "quoi": f"grandes bandes noires : l'image n'occupe que {100 * sum(x['utile'] for x in im) / len(im):.0f} % de la hauteur",
                        "ou": f"{len(petit)} s sur {len(im)}"})
         flous = [x for x in im if x["net"] < 2.5]          # image presque unie : floue ou vide
         if len(flous) > 0.2 * len(im):
