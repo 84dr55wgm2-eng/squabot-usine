@@ -63,6 +63,36 @@ def _tempo(wav, reglage):
 GEMINI_TTS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts"]
 
 
+def _gemini_audio(corps):
+    """Appel Gemini TTS → PCM 24 kHz. Limite par minute (429) : on attend et on relance plutôt que de changer de moteur ;
+    limite du jour atteinte : modèle suivant. Une réponse sans audio est relancée une fois."""
+    import base64, json, os, time, urllib.request, urllib.error
+    cle = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not cle: raise RuntimeError("GEMINI_API_KEY absente")
+    err = []
+    for modele in GEMINI_TTS:
+        for essai in range(4):
+            req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
+                                         json.dumps(corps).encode(), {"Content-Type": "application/json", "x-goog-api-key": cle})
+            try:
+                with urllib.request.urlopen(req, timeout=300) as r: d = json.load(r)
+                c = (d.get("candidates") or [{}])[0]
+                parts = (c.get("content") or {}).get("parts") or []
+                audio = next((p["inlineData"]["data"] for p in parts if p.get("inlineData")), None)
+                if audio: return base64.b64decode(audio)
+                err.append(f"{modele}: pas d'audio ({c.get('finishReason')})")
+                if essai >= 1: break
+            except urllib.error.HTTPError as e:
+                corps_err = e.read().decode(errors="ignore")[:600]
+                err.append(f"{modele}: HTTP {e.code}")
+                if e.code == 429 and "PerDay" not in corps_err and essai < 3:
+                    print(f"  Gemini {modele} : limite par minute, attente 35 s", flush=True); time.sleep(35); continue
+                break
+            except Exception as e:
+                err.append(f"{modele}: {e}"); break
+    raise RuntimeError("Gemini TTS : " + " | ".join(err)[:400])
+
+
 def synthese_gemini(texte, sortie, voix="Charon", consigne=""):
     """Voix Gemini (gratuite, clé GEMINI_API_KEY), choisie par le créateur le 01/12 : Charon (posé), Leda (jeune femme)."""
     import base64, json, os, urllib.request, urllib.error, wave
@@ -72,19 +102,11 @@ def synthese_gemini(texte, sortie, voix="Charon", consigne=""):
     corps = {"contents": [{"parts": [{"text": f"{consigne} :\n\n{texte}"}]}],
              "generationConfig": {"responseModalities": ["AUDIO"],
                                   "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voix}}}}}
-    err = []
-    for modele in GEMINI_TTS:
-        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
-                                     json.dumps(corps).encode(), {"Content-Type": "application/json", "x-goog-api-key": cle})
-        try:
-            with urllib.request.urlopen(req, timeout=300) as r: d = json.load(r)
-            pcm = base64.b64decode(d["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
-        except Exception as e:
-            err.append(f"{modele}: {e}"); continue
-        with wave.open(str(sortie), "wb") as w:
-            w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
-        return sf.info(str(sortie)).duration
-    raise RuntimeError("Gemini TTS : " + " | ".join(err)[:400])
+    import wave
+    pcm = _gemini_audio(corps)
+    with wave.open(str(sortie), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+    return sf.info(str(sortie)).duration
 
 
 def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
@@ -292,6 +314,8 @@ def _voix_fixes(dialogue, voix_persos, tmp):
             f = tmp / f"{q}_{essai}.wav"
             synthese_gemini("\n".join(textes), f, vp.get("gemini", "Charon"), consigne)
             c = _couper(f, len(textes), textes) or _couper_calage(f, textes)
+            if c is None and essai == 0:
+                print(f"  {q} : découpage incertain, 2e tirage", flush=True); continue
             if c is None:
                 print(f"  {q} : découpage incertain, une réplique par appel (même voix)", flush=True)
                 out = []
@@ -333,19 +357,9 @@ def _gemini_multi(lignes, sortie, voix_persos, consigne):
     else: sc = {"multiSpeakerVoiceConfig": {"speakerVoiceConfigs": [
         {"speaker": nom(q), "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vg(q)}}} for q in qui]}}
     corps = {"contents": [{"parts": [{"text": invite}]}], "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": sc}}
-    err = []
-    for modele in GEMINI_TTS:
-        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
-                                     json.dumps(corps).encode(), {"Content-Type": "application/json", "x-goog-api-key": cle})
-        try:
-            with urllib.request.urlopen(req, timeout=300) as r: d = json.load(r)
-            pcm = base64.b64decode(d["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
-        except Exception as e:
-            err.append(f"{modele}: {e}"); continue
-        with wave.open(str(sortie), "wb") as w:
-            w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
-        return
-    raise RuntimeError(" | ".join(err)[:300])
+    pcm = _gemini_audio(corps)
+    with wave.open(str(sortie), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
 
 
 def synthese_dialogue(dialogue, sortie, voix_persos, consigne=""):

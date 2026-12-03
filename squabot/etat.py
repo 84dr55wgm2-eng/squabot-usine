@@ -100,9 +100,9 @@ def ecrire():
         return [round(lo, 2), round(hi, 2)]
     chaines = []
     for cid, c in comptes.items():
-        if not c.get("actif", True): continue
-        y = st.get(cid, {})
-        chaines.append({"id": cid, "nom": y.get("titre") or c.get("nom", cid), "theme": c.get("theme"),
+        y = st.get(cid, {})       # 03/12 : les chaînes en préparation figurent aussi dans l'appli, marquées
+        nom = (y.get("titre") or c.get("nom", cid)) + ("" if c.get("actif", True) else " · en préparation")
+        chaines.append({"id": cid, "nom": nom, "theme": c.get("theme"), "actif": c.get("actif", True),
                         "handle": y.get("handle") or ((c.get("publier_sur") or {}).get("youtube") or {}).get("compte"),
                         "avatar": y.get("avatar"), "abonnes": y.get("abonnes"), "vues_total": y.get("vues_total"),
                         "vues_30j": y.get("vues_30j"), "revenus": rev(cid), "couleur": (config.themes().get(c.get("theme")) or {}).get("couleur"),
