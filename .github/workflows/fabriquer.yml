@@ -105,7 +105,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/vox
-          key: vox-${{ hashFiles('squabot/vox.py') }}-v1
+          key: vox-${{ hashFiles('squabot/vox.py') }}-v2
           restore-keys: vox-
       - name: Voix VoxCPM2 (Python 3.12 à part)
         run: |
@@ -115,6 +115,9 @@ jobs:
             /tmp/vox/bin/pip install -q "voxcpm @ git+https://github.com/OpenBMB/VoxCPM" soundfile numpy faster-whisper==1.2.1
           fi
           /tmp/vox/bin/python -c "import demucs" 2>/dev/null || /tmp/vox/bin/pip install -q demucs==4.0.1
+          # Pocket TTS (secours sans quota des voix féminines) : Python à part, version figée
+          [ -x /tmp/vox/pocket/bin/pocket-tts ] || { python3.12 -m venv /tmp/vox/pocket && /tmp/vox/pocket/bin/pip install -q "pocket-tts==4.0.1" --extra-index-url https://download.pytorch.org/whl/cpu; } || true
+          echo "SQUABOT_POCKET=/tmp/vox/pocket/bin/pocket-tts" >> "$GITHUB_ENV"
           echo "SQUABOT_VOX_PYTHON=/tmp/vox/bin/python" >> "$GITHUB_ENV"
       - name: Modèles en cache
         uses: actions/cache@v4

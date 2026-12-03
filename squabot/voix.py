@@ -109,6 +109,18 @@ def synthese_gemini(texte, sortie, voix="Charon", consigne=""):
     return sf.info(str(sortie)).duration
 
 
+def synthese_pocket(texte, sortie, voix="estelle", langue="french_24l"):
+    """Pocket TTS (Kyutai, MIT) : voix sur processeur, sans quota ni clé. « estelle » 24 couches validée par le créateur
+    le 03/12. Installée dans un Python à part (SQUABOT_POCKET = chemin de l'exécutable)."""
+    import os, subprocess
+    exe = Path(os.environ.get("SQUABOT_POCKET") or "/nonexistent")
+    if not exe.exists(): raise RuntimeError("pocket-tts non installé ici")
+    r = subprocess.run([str(exe), "generate", "--language", langue, "--voice", voix, "--text", texte, "--output-path", str(sortie)],
+                       capture_output=True, text=True, timeout=1800)
+    if r.returncode or not Path(sortie).exists(): raise RuntimeError((r.stderr or r.stdout)[-300:])
+    return sf.info(str(sortie)).duration
+
+
 def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
     """Gemini (si choisi) ou VoxCPM2 (Python à part) puis, en secours, Edge ; si Edge refuse, Kokoro (jamais d'arrêt)."""
     if reglage.get("modele") == "gemini":
@@ -116,6 +128,9 @@ def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
             return synthese_gemini(texte, sortie, reglage.get("voix_gemini", "Charon"), reglage.get("consigne", "")), "gemini"
         except Exception as e:
             print("  voix Gemini indisponible, repli :", str(e)[:200], flush=True)
+            if reglage.get("pocket"):
+                try: return synthese_pocket(texte, sortie, reglage["pocket"]), "pocket"
+                except Exception as e2: print("  Pocket TTS indisponible :", str(e2)[:200], flush=True)
             reglage = {**reglage, "modele": "voxcpm"}
     if reglage.get("modele") == "voxcpm":
         import os, subprocess, tempfile
