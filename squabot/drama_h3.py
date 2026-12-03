@@ -181,7 +181,11 @@ def monter(vid, sortie):
     src = sortie.parent / f"{vid}.mp4"
     if not src.exists(): urllib.request.urlretrieve(v["video_url"], src)
     morceaux, manquent = [], []
-    for n, (p, debut, fin, qui) in enumerate(minutage(vid)):
+    plans_h3 = minutage(vid)
+    recus = list(sortie.glob("h3_*.mp4"))
+    if len(recus) < 0.5 * len(plans_h3):      # 03/12 : Kaggle pas fini → on ne monte pas une vidéo sans clips
+        raise SystemExit(f"seulement {len(recus)} clip(s) H3 reçus pour {len(plans_h3)} plans : montage annulé (relancer le calcul)")
+    for n, (p, debut, fin, qui) in enumerate(plans_h3):
         dec = p["scene"]["decor"]; dur = max(0.5, fin - debut); m = sortie / f"m{n:02d}.mp4"
         clip = next(iter(sorted(sortie.glob(f"h3_{dec}*.mp4"))), None)
         echelle = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30"
