@@ -7,7 +7,8 @@ TRAVAUX = json.load(open(sorted(glob.glob("/kaggle/input/**/travaux.json", recur
 def sh(c): print("$", c, flush=True); return subprocess.run(c, shell=True)
 sh("nvidia-smi --query-gpu=name,memory.total --format=csv")
 ROOT = "/tmp/Wan2GP"
-sh(f"git clone -q --depth 1 https://github.com/deepbeepmeep/Wan2GP.git {ROOT} && cd {ROOT} && git log -1 --format=%H")
+WAN2GP = "5c3d1d9eff572128397cd26bcc5d6adaca38549a"     # version figée (03/12) : code tiers jamais pris « au dernier commit »
+sh(f"git init -q {ROOT} && cd {ROOT} && git fetch -q --depth 1 https://github.com/deepbeepmeep/Wan2GP.git {WAN2GP} && git checkout -q FETCH_HEAD && git log -1 --format=%H")
 import torch
 open("/tmp/pins.txt", "w").write(f"torch=={torch.__version__.split('+')[0]}\n")
 sh(f"cd {ROOT} && pip install -q --no-cache-dir -c /tmp/pins.txt -r requirements.txt 2>&1 | tail -3")
@@ -45,6 +46,13 @@ def faire(t, graine, suffixe=""):
     reg = {"model_type": MODELE, "prompt": t["prompt"], "image_start": img, "image_prompt_type": "S",
            "audio_prompt_type": "AS", "audio_guide": f"{TMP}/{k}.wav",
            "resolution": "480x832", "video_length": t["images"], "seed": graine}
+    if t.get("refs"):     # Ref2VA : le plan + les fiches des persos en références (visages stables d'un plan à l'autre)
+        refs = [img]
+        for i, r in enumerate(t["refs"]):
+            f = f"{TMP}/{k}_ref{i}.jpg"; open(f, "wb").write(base64.b64decode(r)); refs.append(f)
+        reg = {"model_type": "minimax_h3_ref2va_pruned_pdd", "prompt": t["prompt_ref"], "image_refs": refs,
+               "video_prompt_type": "I", "audio_prompt_type": "AS", "audio_guide": f"{TMP}/{k}.wav",
+               "guidance_scale": 1, "flow_shift": 12, "resolution": "480x832", "video_length": t["images"], "seed": graine}
     try:
         job = s.submit_task(reg)
         for ev in job.events.iter(timeout=1):

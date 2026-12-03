@@ -94,7 +94,23 @@ def prompt(lot, decor, qui):
             f"overall_soundscape: {son}\nnon_diegetic_music: N/A")
 
 
-def preparer(vid, dossier, seulement=None):
+def prompt_ref(lot, decor, qui, fiches):
+    """Prompt Ref2VA : <Picture 1> = le plan dessiné (décor et cadrage gardés), <Picture 2..> = fiches des persos
+    (identité gardée à l'identique d'un plan à l'autre)."""
+    sc = lot.get(decor, {})
+    scene = _scene(sc.get("p", "a cinematic 3D Pixar-style shot"))
+    defs = "\n".join(f"<Subject {i + 1}> is the {_perso(lot, q).split(' ', 1)[1]} from <Picture {i + 2}>." for i, q in enumerate(fiches))
+    garde = " ".join(f"<Subject {i + 1}>: fully_preserved - exact same face, head, skin texture and clothes as <Picture {i + 2}>."
+                     for i in range(len(fiches)))
+    parle = (f"The {_perso(lot, qui).split(' ', 1)[1]} speaks with natural lip movements that follow the soundtrack; restrained acting, "
+             "small head movements, soft blinking." if qui in fiches else "Nobody on screen speaks; mouths stay closed.")
+    return (f"subject_definitions: {defs}\nsummary: [reference generation] 3D Pixar-style animation, the exact scene and "
+            f"framing of <Picture 1>: {scene}.\nretention_analysis: <Picture 1>: scene layout, lighting and framing kept. {garde}\n"
+            f"detailed_description: [Shot 1] {scene}. {parle} The camera slowly and smoothly pushes in.\n"
+            "overall_soundscape: The supplied soundtrack.\nnon_diegetic_music: N/A")
+
+
+def preparer(vid, dossier, seulement=None, mode="fl2va"):
     from PIL import Image
     d, v = _video(vid)
     dossier = Path(dossier); dossier.mkdir(parents=True, exist_ok=True)
@@ -113,8 +129,14 @@ def preparer(vid, dossier, seulement=None):
                               "-vn", "-ac", "1", "-ar", "24000", "-c:a", "libopus", "-b:a", "48k", "-f", "ogg", "-"],
                              capture_output=True, check=True).stdout
         n = 4 * int((dur * FPS + 3) // 4) + 1
-        travaux.append({"cle": dec, "image": base64.b64encode(b.getvalue()).decode(), "son": base64.b64encode(son).decode(),
-                        "prompt": prompt(lot, dec, qui), "images": n, "qui": qui})
+        t = {"cle": dec, "image": base64.b64encode(b.getvalue()).decode(), "son": base64.b64encode(son).decode(),
+             "prompt": prompt(lot, dec, qui), "images": n, "qui": qui}
+        fiches = [r[6:].upper() for r in (lot.get(dec, {}).get("refs") or []) if r.startswith("fiche_")][:2]
+        dos = Path(config.RACINE / v["decors"][dec]["fichier"]).parent
+        if mode == "ref2va" and fiches and all((dos / f"fiche_{q.lower()}.jpg").exists() for q in fiches):
+            t["refs"] = [base64.b64encode((dos / f"fiche_{q.lower()}.jpg").read_bytes()).decode() for q in fiches]
+            t["prompt_ref"] = prompt_ref(lot, dec, qui, fiches)
+        travaux.append(t)
     (dossier / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{UTILISATEUR}/{NOYAU}", "title": NOYAU, "code_file": "drama.py", "language": "python",
         "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,

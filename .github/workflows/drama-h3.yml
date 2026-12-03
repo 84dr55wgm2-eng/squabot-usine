@@ -7,6 +7,8 @@ on:
     inputs:
       video: {description: "Id de la vidéo drama", required: true}
       plans: {description: "Plans à faire (ex. p01,p02 ; vide = tous)", default: ""}
+      mode: {description: "fl2va (1re image) ou ref2va (fiches des persos en références)", default: "fl2va"}
+      essai: {description: "oui = clips seulement (release clips_essai.tgz), la vidéo n'est pas remontée", default: "non"}
 permissions: {contents: read, actions: write}
 concurrency: {group: kaggle-h3, cancel-in-progress: false}
 jobs:
@@ -30,7 +32,7 @@ jobs:
         run: |
           mkdir -p /tmp/w/k /tmp/w/sortie
           gh release download "$VID" -R 84dr55wgm2-eng/squabot -p video.mp4 -O "/tmp/w/$VID.mp4"
-          python -m squabot drama-h3 preparer "$VID" /tmp/w/k "${{ inputs.plans }}"
+          python -m squabot drama-h3 preparer "$VID" /tmp/w/k "${{ inputs.plans }}" "${{ inputs.mode }}"
       - name: Calcul sur Kaggle (≈ 6 min par plan)
         run: |
           kaggle datasets version -p /tmp/w/entrees -m "$VID" -r zip -q 2>&1 | tail -2 || true
@@ -44,9 +46,16 @@ jobs:
           done
           kaggle kernels output squajv/squabot-drama-h3 -p /tmp/w/sortie || true
           grep -hoE '(FAIT|RATE) .{0,200}' /tmp/w/sortie/*.log 2>/dev/null | head -40; cat /tmp/w/sortie/rapport.json || true
+      - name: Essai (clips seulement, la vidéo n'est pas touchée)
+        if: inputs.essai == 'oui'
+        run: |
+          mkdir -p /tmp/w/clips && cp /tmp/w/sortie/h3_*.mp4 /tmp/w/sortie/rapport.json /tmp/w/clips/ 2>/dev/null
+          (cd /tmp/w/clips && tar czf ../clips_essai.tgz .) && gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber /tmp/w/clips_essai.tgz
       - name: Monter
+        if: inputs.essai != 'oui'
         run: python -m squabot drama-h3 monter "$VID" /tmp/w/sortie
       - name: Ranger (release + planche)
+        if: inputs.essai != 'oui'
         run: |
           gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber "donnees/data/videos/$VID/video_h3.mp4"
           mkdir -p /tmp/w/clips && cp /tmp/w/sortie/h3_*.mp4 /tmp/w/clips/ 2>/dev/null && (cd /tmp/w/clips && tar czf ../clips_h3.tgz .) && gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber /tmp/w/clips_h3.tgz || true

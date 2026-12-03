@@ -126,7 +126,8 @@ def main(a):
         getattr(kaggle_voix, a[1])(a[2])
     elif cmd == "drama-h3":                         # drama en vrais clips H3 : preparer|monter <id> <dossier> [plans,…]
         from . import drama_h3
-        if a[1] == "preparer": drama_h3.preparer(a[2], a[3], a[4].split(",") if len(a) > 4 and a[4] else None)
+        if a[1] == "preparer": drama_h3.preparer(a[2], a[3], a[4].split(",") if len(a) > 4 and a[4] else None,
+                                                 a[5] if len(a) > 5 and a[5] else "fl2va")
         else: drama_h3.monter(a[2], a[3])
     elif cmd == "palmares":                         # tableau + leçons IA de chaque chaîne
         from . import palmares
