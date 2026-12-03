@@ -41,7 +41,7 @@ jobs:
           ids=$(SQUABOT_DONNEES=donnees python -c "
           import json, glob, os
           s = os.environ.get('SEUL')
-          l = [json.load(open(f)) for f in sorted(glob.glob('donnees/data/videos/*/video.json'))]
+          l = [{**json.load(open(f)), 'id': os.path.basename(os.path.dirname(f))} for f in sorted(glob.glob('donnees/data/videos/*/video.json'))]
           import datetime, hashlib, sys; sys.path.insert(0, '.')
           maintenant = datetime.datetime.utcnow() + datetime.timedelta(hours=1)        # ≈ heure de Paris
           def presse(v):   # sortie dans moins de 10 h : on n'attend pas la voix de Kaggle

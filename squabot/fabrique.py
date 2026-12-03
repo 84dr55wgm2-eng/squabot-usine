@@ -7,7 +7,9 @@ from .rendu import Rendu, W, H, FPS
 
 
 def lire(dossier):
-    return json.loads((Path(dossier) / "video.json").read_text())
+    v = json.loads((Path(dossier) / "video.json").read_text())
+    v.setdefault("id", Path(dossier).resolve().name)     # vidéo écrite à la main sans « id » (tournée de nuit, 03/12)
+    return v
 
 
 def ecrire(dossier, v):
