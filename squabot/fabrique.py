@@ -153,6 +153,30 @@ def ajuster(nom, recherche, score):
     return score
 
 
+def choisir_archive(vis, cache, n=4):
+    """Photo d'archive libre (Library of Congress, « no known restrictions ») la plus proche du plan selon CLIP."""
+    from . import outils
+    import urllib.request
+    cands = []
+    for k, a in enumerate(outils.archives(vis.get("archive_recherche") or vis["recherche"], n)):
+        f = Path(cache) / f"archive_{abs(hash(a['url'])) % 10**10}.jpg"
+        try:
+            if not f.exists():
+                with urllib.request.urlopen(urllib.request.Request(a["url"], headers=outils.UA), timeout=30) as r: f.write_bytes(r.read())
+            cands.append((a, str(f)))
+        except Exception as e: print(f"  archive illisible : {e}"[:120], flush=True)
+    if not cands: return None, None
+    try:
+        from . import pertinence
+        sc = pertinence.scores([f for _, f in cands], [vis.get("decrit") or vis["recherche"]])[:, 0]
+        i = int(sc.argmax())
+        if sc[i] < SEUIL_PERTINENCE: return None, None
+    except Exception: i = 0
+    a, f = cands[i]
+    print(f"  archive : {a['titre'][:60]} ({a['source']})", flush=True)
+    return f, f"{a['source']} : {a['page']}"
+
+
 def choisir_photo(vis, cache, deja, n=4):
     """Télécharge quelques photos candidates et garde celle que CLIP juge la plus proche du plan (ou aucune)."""
     noms = images.chercher_photos(vis["recherche"], n * 2)[:n]     # la même photo peut revenir (ex. le même suspect)
@@ -267,7 +291,10 @@ def vertical(f, d, vis, duree):
         reste = (duree_media(str(f)) - debut) / vit
         if vit > 1: filtre += f",setpts=PTS/{vit:g}"
         elif 0.5 < reste < duree + 0.3:
-            filtre += f",setpts={min(1.5, (duree + 0.3) / reste):.3f}*PTS"
+            lent = min(1.5, (duree + 0.3) / reste)
+            filtre += f",setpts={lent:.3f}*PTS"
+            if lent > 1.1:      # 04/12 : ralenti FLUIDE (images intermédiaires calculées, ffmpeg minterpolate) au lieu d'images doublées
+                filtre += f",minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
@@ -439,6 +466,8 @@ def preparer_images(v, theme, dossier):
             if fichier is None and verifiee and vis.get("recherche"):   # sinon la vraie photo Wikimedia, par son nom
                 fichier, nom = choisir_photo(vis, cache, deja)
                 if fichier: credit = f"Wikimedia Commons : {nom}"; deja.add(nom)
+            if fichier is None and vis.get("recherche") and (vis.get("archive") or verifiee):   # archives libres (loc.gov)
+                fichier, credit = choisir_archive(vis, cache)
             requete = vis.get("stock") or (vis.get("prompt") if sans_ia and not vis.get("photo") and not vis.get("recherche") else None)
             if requete and verifiee:
                 requete = None      # 02/12 (créateur) : plus d'images de banque « sans rapport » dans une actu réelle

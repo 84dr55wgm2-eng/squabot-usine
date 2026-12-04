@@ -3,8 +3,11 @@
   "private": true,
   "description": "Habillage HTML des vidéos (Kinetograph MIT, HyperFrames Apache-2.0 en secours ; GSAP)",
   "dependencies": {
-    "hyperframes": "0.9.80",
+    "@twemoji/svg": "15.0.0",
+    "flag-icons": "7.6.0",
     "gsap": "3.13.0",
-    "kinetograph": "0.3.0"
+    "hyperframes": "0.9.80",
+    "kinetograph": "0.3.0",
+    "simple-icons": "16.39.0"
   }
 }

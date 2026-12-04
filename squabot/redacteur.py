@@ -391,6 +391,20 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         for o in matiere["clips"][:3]:
             b = planche_b64(o)
             if b: corps.append({"type": "image_url", "image_url": {"url": b, "detail": "high"}})
+    # 04/12 : boîte à outils d'illustration (règle 8) — à utiliser seulement quand ça aide à COMPRENDRE
+    corps[0]["text"] += ("\n\nOUTILS VISUELS (facultatifs, par-dessus le clip, 1 ou 2 par vidéo au plus) :\n"
+        '- "badge": {"logo": "Ubisoft"} (marque dont on parle), {"drapeau": "France"} (pays dont on parle), ou {"emoji": "🔥"}\n'
+        '- "graphique": {"titre": "Joueurs en ligne", "barres": [["2013", 12], ["2026", 45]], "unite": " k"} : quand le script '
+        "COMPARE des chiffres (uniquement des chiffres VRAIS, cités dans le script)\n"
+        '- "archive": true dans un visuel {"recherche": …} : photo d\'époque libre de droits (histoires d\'avant 1950)')
+    if "jeu" in str(compte.get("theme", "")):        # Glitch2fou : le vrai chiffre Steam du moment, si le jeu y est
+        try:
+            from . import outils
+            st = outils.steam(str(matiere.get("sujet") or (matiere.get("clips") or [{}])[0].get("texte", ""))[:60])
+            if st and st.get("joueurs"):
+                corps[0]["text"] += (f"\n\nCHIFFRE STEAM EN DIRECT (à n'utiliser que si c'est bien LE jeu du sujet) : "
+                                     f"« {st['nom']} » : {st['joueurs']:,} joueurs connectés en ce moment ({st['url']})").replace(",", " ")
+        except Exception as e: print("  Steam :", e, flush=True)
     try:
         from .palmares import pour_redacteur
         bilan = pour_redacteur(cid)

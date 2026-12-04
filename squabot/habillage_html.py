@@ -12,6 +12,9 @@ ICI = Path(__file__).resolve().parent
 NOMBRES = {"un": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10}
 
 
+from . import outils
+
+
 def _n(w):
     return unicodedata.normalize("NFD", w.lower()).encode("ascii", "ignore").decode().strip(".,!?;:…«»\"' ")
 
@@ -101,6 +104,24 @@ STYLES = {
 }
 
 
+def _clair(h):
+    h = h.lstrip("#"); r, g, b = (int(h[k:k + 2], 16) for k in (0, 2, 4)); return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+OUTILS_CSS = (".badge{position:absolute;left:50%;top:560px;width:250px;height:250px;margin:-125px 0 0 -125px;border-radius:48px;"
+              "display:flex;align-items:center;justify-content:center;opacity:0;box-shadow:0 18px 50px rgba(0,0,0,.55)}"
+              ".badge svg{width:62%;height:62%}.badge.nu{background:none;box-shadow:none}.badge.nu svg{width:100%;height:100%;"
+              "filter:drop-shadow(0 14px 30px rgba(0,0,0,.6))}.badge.drapeau{width:330px;height:248px;margin:-124px 0 0 -165px}"
+              ".badge.drapeau svg{border-radius:22px;outline:8px solid #fff}"
+              ".graph{position:absolute;left:70px;right:70px;top:330px;padding:34px 38px;border-radius:30px;background:rgba(12,12,14,.86);"
+              "opacity:0;font-family:Mont,sans-serif;color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.5)}"
+              ".graph h3{margin:0 0 22px;font-size:46px;text-transform:uppercase;letter-spacing:.02em}"
+              ".gl{display:flex;align-items:center;gap:18px;margin:16px 0}.gn{width:200px;font-size:40px;text-transform:uppercase}"
+              ".gb{flex:1;height:58px;border-radius:14px;background:rgba(255,255,255,.12);overflow:hidden}"
+              ".gb i{display:block;height:100%;background:#3de0c8;transform-origin:left center;transform:scaleX(0)}"
+              ".gl b{min-width:170px;text-align:right;font-size:46px}")
+
+
 def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS X · LIVE", sources=None):
     """Le HTML de l'habillage. sources : [(début, fin, « @compte »)] pour les badges de source."""
     st = STYLES[style]
@@ -142,6 +163,33 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             js += [f'tl.fromTo("#f{i}",{{opacity:0,x:-60,y:-60}},{{opacity:1,x:0,y:0,duration:.25,ease:"back.out(2)"}},{t + .1:.2f});',
                    f'tl.to("#f{i}",{{x:12,y:12,duration:.3,repeat:3,yoyo:true,ease:"sine.inOut"}},{t + .4:.2f});',
                    f'tl.to("#f{i}",{{opacity:0,duration:.2}},{max(t + .6, fin - .2):.2f});']
+        b = outils.badge(p.get("badge"))       # logo de marque, drapeau ou émoji (boîte à outils, règle 8)
+        if b:
+            svg = re.sub(r"<title>.*?</title>", "", Path(b["svg"]).read_text())
+            sombre = b["mono"] and _clair(b["fond"]) < 60
+            if b["mono"]:
+                svg = svg.replace("<svg ", f'<svg fill="{b["fond"] if sombre else "#fff"}" ', 1)
+                corps.append(f'<div class="badge" id="b{i}" style="background:{"#fff" if sombre else b["fond"]}">{svg}</div>')
+            else:
+                corps.append(f'<div class="badge nu{" drapeau" if "flag" in str(b["svg"]) else ""}" id="b{i}">{svg}</div>')
+            js += [f'tl.fromTo("#b{i}",{{opacity:0,scale:.3,rotation:-12}},{{opacity:1,scale:1,rotation:0,duration:.35,ease:"back.out(2.2)"}},{t + .05:.2f});',
+                   f'tl.to("#b{i}",{{y:-14,duration:.6,repeat:3,yoyo:true,ease:"sine.inOut"}},{t + .4:.2f});',
+                   f'tl.to("#b{i}",{{opacity:0,scale:.8,duration:.2}},{min(max(t + .6, fin - .2), t + 2.6):.2f});']
+        g = p.get("graphique")
+        if isinstance(g, dict) and g.get("barres"):     # barres animées (chiffres VRAIS du script seulement)
+            barres = [(str(x[0]), float(x[1])) for x in g["barres"][:5] if isinstance(x, (list, tuple)) and len(x) >= 2]
+            mx = max((v for _, v in barres), default=1) or 1
+            u = _e(g.get("unite", ""))
+            lignes = "".join(f'<div class="gl"><span class="gn">{_e(n)}</span><div class="gb"><i id="gb{i}_{k}"></i></div>'
+                             f'<b id="gv{i}_{k}">0{u}</b></div>' for k, (n, _) in enumerate(barres))
+            corps.append(f'<div class="graph" id="gr{i}">' + (f'<h3>{_e(g["titre"])}</h3>' if g.get("titre") else "") + lignes + "</div>")
+            js.append(f'tl.fromTo("#gr{i}",{{opacity:0,y:40}},{{opacity:1,y:0,duration:.3,ease:"power3.out"}},{t + .05:.2f});')
+            for k, (_, v) in enumerate(barres):
+                d0 = t + .25 + .18 * k
+                js += [f'tl.fromTo("#gb{i}_{k}",{{scaleX:0}},{{scaleX:{v / mx:.3f},duration:.7,ease:"power3.out"}},{d0:.2f});',
+                       f'(function(){{const o={{v:0}},e=document.getElementById("gv{i}_{k}");tl.to(o,{{v:{v},duration:.7,ease:"power3.out",'
+                       f'onUpdate:()=>{{e.textContent=(Math.round(o.v*10)/10).toLocaleString("fr-FR")+"{u}"}}}},{d0:.2f});}})();']
+            js.append(f'tl.to("#gr{i}",{{opacity:0,duration:.25}},{max(t + 1.5, fin - .25):.2f});')
         if p.get("_tampon_t") is not None:
             corps.append(f'<div class="tampon" id="p{i}">{_e(p["tampon"]["texte"])}</div>')
             tt = p["_tampon_t"]
@@ -183,7 +231,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             "@font-face{font-family:Noir;src:url(Noir.otf)}@font-face{font-family:Mono;src:url(Mono.ttf)}"
             "@font-face{font-family:Mont;src:url(Mont.ttf)}@font-face{font-family:Abril;src:url(Abril.ttf)}"
             "html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}"
-            "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}" + st["css"] + "</style></head><body>"
+            "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}" + OUTILS_CSS + st["css"] + "</style></head><body>"
             '<div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="30">'
             f'<video id="fond" class="clip" src="fond.mp4" data-start="0" data-duration="{duree:.2f}" data-has-audio="true"></video>'
             + st["fixe"].format(marque=_e(marque.upper()), etiquette=_e(etiquette)) + "".join(corps)
