@@ -301,5 +301,16 @@
   "motif": "fond (gris|uni)|recopie la fiche|change d'allure|lunettes",
   "depuis": "2026-12-04 12:30",
   "statut": "reglee"
+ },
+ "tpu-place-perdue": {
+  "id": "tpu-place-perdue",
+  "date": "2026-12-04",
+  "symptome": "le TPU Kaggle (20 h/semaine) n'a jamais servi — le workflow supprimait le noyau après 2 h 30 de file alors que la file TPU dure 11 à 24 h ; on reperdait notre place à chaque essai",
+  "regle": "une demande TPU (ou GPU) en file n'est jamais supprimée ni repoussée ; on ne repousse que si rien n'est en file ni en marche ; le suivi est détaché (vérification toutes les heures)",
+  "garde": "ia-tpu.yml (QUEUED → exit 0, pas de kernels delete) + cœur qui le relance toutes les heures",
+  "etape": "calcul",
+  "motif": "TPU (jamais|pas) utilisé|0\\.00h|file TPU",
+  "depuis": "2026-12-04 15:00",
+  "statut": "reglee"
  }
 }

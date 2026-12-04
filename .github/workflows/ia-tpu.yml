@@ -1,12 +1,16 @@
 # Notre IA d'écriture gratuite : Qwen3.8-27B (voit aussi les images) servie sur le TPU v5e-8 de Kaggle
 # (quota TPU séparé des 30 h GPU). Recette vendue figée : kaggle/tpu-ia (kaggle-tpu-lab, MIT).
 # Le noyau publie son adresse sur ntfy (sujet dérivé du secret KAGGLE_API_TOKEN) ; squabot/llm.py la retrouve
-# et passe le TPU en premier, avant Gemini. Une session par jour, 150 min, puis arrêt automatique.
+# et passe le TPU en premier, avant Gemini.
+# 04/12 : la file TPU de Kaggle dure 11 à 24 h (kaggle-cli#1197, claude-code-kaggle-grandmaster#18). On supprimait le noyau
+# après 2 h 30 d'attente → on perdait notre place chaque fois et le TPU n'a jamais servi. Désormais : GARDER SA PLACE.
+# Ce workflow est court (lancé par le cœur toutes les heures) : en file ou en marche → on ne touche à rien ;
+# fini/absent → on repousse ; prêt → on lance le rédacteur et le pilote drama pour qu'ils profitent du TPU.
 name: IA TPU (Kaggle)
 on:
   workflow_dispatch:
     inputs:
-      minutes: {description: "Durée de service (min)", default: "150"}
+      minutes: {description: "Durée de service (min)", default: "240"}
   schedule:
     - cron: "31 0 * * *"      # 19 h 31 à Ottawa ; prête vers 20 h, le rédacteur est lancé dès qu'elle répond
 permissions:
@@ -16,7 +20,7 @@ concurrency: {group: ia-tpu, cancel-in-progress: false}
 jobs:
   lancer:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 15
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       KAGGLE_USERNAME: squajv
@@ -25,41 +29,31 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: pip install -q "kaggle>=1.8" six
-      - name: Lancer, attendre qu'elle réponde, puis lancer le rédacteur (relance si Kaggle oublie le TPU)
-        env: {GH_TOKEN: "${{ github.token }}"}
+      - name: Garder notre place dans la file TPU, repousser seulement si rien n'est en cours
+        env: {GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}"}
         run: |
           read TPU_TOPIC TPU_KEY < <(python -c "from squabot.llm import tpu_ids; print(*tpu_ids())")
           echo "::add-mask::$TPU_KEY"; echo "::add-mask::$TPU_TOPIC"
           export TPU_TOPIC TPU_KEY TPU_SANS_SUIVI=1
-          # bug Kaggle (kaggle-cli#1197) : l'ancien noyau garde une image CPU épinglée, on le supprime avant de repousser
-          python -m kaggle kernels delete squajv/qwen38-tpu-serve -y 2>&1 | tail -1 || true
-          for essai in 1 2; do
-            debut=$(date +%s)
-            python kaggle/tpu-ia/launch.py serve --user squajv --keepalive-min "${{ inputs.minutes || '150' }}" --reasoning-effort low
-            for i in $(seq 1 150); do        # la file TPU de Kaggle peut durer des heures
-              sleep 60
-              etat=$(python - "$debut" <<'PY'
-          import json, sys, urllib.request
-          from squabot.llm import tpu_ids
-          t, _ = tpu_ids(); dernier = ""
-          for l in urllib.request.urlopen(f"https://ntfy.sh/{t}/json?poll=1&since={sys.argv[1]}", timeout=20).read().decode().splitlines():
-              try: dernier = json.loads(json.loads(l).get("message") or "{}").get("phase") or dernier
-              except Exception: pass
-          print(dernier)
+          K=squajv/qwen38-tpu-serve
+          k=$(python -m kaggle kernels status $K 2>&1 | grep -o 'KernelWorkerStatus\.[A-Z_]*' | cut -d. -f2)
+          echo "Noyau TPU : ${k:-absent}"; python -m kaggle quota 2>&1 | grep -E "resource|TPU" || true
+          case "$k" in
+            QUEUED) echo "En file : on garde notre place (la file dure 11 à 24 h)."; exit 0 ;;
+            RUNNING)
+              pret=$(python - <<'PY'
+          from squabot.llm import tpu_adresse
+          print("oui" if tpu_adresse() else "non")
           PY
               )
-              k=$(python -m kaggle kernels status squajv/qwen38-tpu-serve 2>&1 | grep -o 'KernelWorkerStatus\.[A-Z]*')
-              echo "$(date -u +%H:%M) essai $essai : ${etat:-en attente} ($k)"
-              if [ "$etat" = failed ]; then python -m kaggle kernels delete squajv/qwen38-tpu-serve -y >/dev/null 2>&1 || true; break; fi
-              if [ "$etat" = ready ] || [ "$etat" = serving ] || [ "$etat" = heartbeat ]; then
-                python - <<'PY'
-          from squabot.llm import demander
-          t, qui = demander([{"role": "user", "content": "Réponds juste : prêt."}], max_tokens=20)
-          print("Réponse de", qui, ":", t[:80]); assert qui.startswith("tpu/")
-          PY
-                gh workflow run redacteur.yml -f max=3; exit 0
+              echo "En marche, IA prête : $pret"
+              if [ "$pret" = oui ]; then
+                d=$(gh api "repos/$R/actions/workflows/redacteur.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at')
+                age=$(( ( $(date -u +%s) - $(date -u -d "${d:-2000-01-01}" +%s) ) / 60 ))
+                if [ "$age" -ge 60 ]; then gh workflow run redacteur.yml --repo "$R" -f max=3; gh workflow run drama-auto.yml --repo "$R"; echo "→ rédacteur + drama lancés sur le TPU"; fi
               fi
-            done
-            echo "Essai $essai raté (pas de TPU ou trop long), on relance."
-          done
-          exit 1
+              exit 0 ;;
+          esac
+          # fini, erreur ou absent → nouvelle demande (sans supprimer : rien n'est en file)
+          python kaggle/tpu-ia/launch.py serve --user squajv --keepalive-min "${{ inputs.minutes || '240' }}" --reasoning-effort low
+          sleep 20; python -m kaggle kernels status $K 2>&1 | tail -1

@@ -290,6 +290,14 @@ def test_gpu_file_coincee():
     assert "relancer)" in wf and "git rm -q data/drama_h3/en_cours.json" in wf.split("abandon)")[1]
 
 
+def test_tpu_place_perdue():
+    """04/12 : le TPU Kaggle n'a jamais servi — on supprimait le noyau après 2 h 30 alors que la file dure 11 à 24 h."""
+    wf = (ICI / ".github/workflows/ia-tpu.yml").read_text()
+    assert "kernels delete" not in wf, "ne jamais supprimer une demande TPU en file"
+    assert "QUEUED)" in wf and "exit 0" in wf.split("QUEUED)")[1].split("\n")[0]
+    assert "ia-tpu.yml" in (ICI / ".github/workflows/coeur.yml").read_text()
+
+
 def test_chaine_sans_pilote():
     """04/12 (créateur) : la 4e chaîne ne postait jamais. Chaque chaîne active a un rédacteur automatique ; une série
     drama attend ses clips H3 mais part en plans fixes 3 h avant ; le rythme « 1 jour sur n » est tenu par la garantie."""
@@ -336,7 +344,7 @@ def test_drama_fiche_recopiee():
 
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

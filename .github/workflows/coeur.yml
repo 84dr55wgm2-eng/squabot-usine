@@ -36,6 +36,7 @@ jobs:
             [ "$(age_h redacteur.yml)" -ge 2 ] && lance redacteur.yml
             lance drama-h3-recolte.yml
             [ "$(age_h drama-auto.yml)" -ge 2 ] && lance drama-auto.yml    # 04/12 : Frigodrama en pilote automatique
+            [ "$(age_h ia-tpu.yml)" -ge 1 ] && lance ia-tpu.yml       # 04/12 : garder sa place dans la file TPU Kaggle (11-24 h)
             if [ "$i" -lt 12 ]; then sleep 1740; fi      # 04/12 : test-et-sleep au 12e tour = code 1 = faux échec
           done
       - name: Se relancer
