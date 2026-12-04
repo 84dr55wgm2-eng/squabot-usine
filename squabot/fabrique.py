@@ -339,7 +339,7 @@ def debut_net(mp4, debut, duree):
     on avance jusqu'à la première image nette (au plus 2,5 s), nette = au moins 45 % de la netteté du passage."""
     try:
         import cv2
-        from .placement import nettete
+        from .placement import nettete, NET_SUR
         cap = cv2.VideoCapture(mp4)
         def n(t):
             cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
@@ -350,7 +350,7 @@ def debut_net(mp4, debut, duree):
         t = debut
         while t <= debut + 2.5:
             x = n(t)
-            if x is None or x >= 0.45 * ref: break
+            if x is None or x >= 0.45 * ref or x >= NET_SUR: break
             t += 0.25
         cap.release()
         if t > debut: print(f"  début flou évité : {Path(mp4).name} part de {t:g} s au lieu de {debut:g} s", flush=True)

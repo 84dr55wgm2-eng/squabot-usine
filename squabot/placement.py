@@ -11,6 +11,7 @@ import cv2, numpy as np
 H = 1920
 # centres possibles du sous-titre (px). Le milieu (jonction des clips) reste le choix par défaut du créateur (03/12).
 BANDES = {"milieu": 960, "bas": 1440, "haut": 560, "mi-bas": 1200, "mi-haut": 760}
+NET_SUR = 250     # 04/12 (Slingshot) : au-dessus, jamais flou (scène peu détaillée ≠ flou ; vrai flou ≈ 25-60)
 DEMI = 95          # demi-hauteur occupée par 1-2 lignes de sous-titre (62 px + contour)
 _VISAGES = None
 _OCR = None
@@ -134,7 +135,7 @@ def ouverture_floue(net):
     if not reste: return None
     ref = reste[len(reste) // 2]
     debut = [x for x in net[:4] if x >= 0]
-    flous = [x for x in debut if x < 0.4 * ref or x < 60]
+    flous = [x for x in debut if x < 60 or (x < 0.4 * ref and x < NET_SUR)]
     if ref > 0 and len(flous) >= 2:
         return f"début flou : netteté {min(flous):.0f} dans les 2 premières secondes contre {ref:.0f} pour le reste"
     return None
