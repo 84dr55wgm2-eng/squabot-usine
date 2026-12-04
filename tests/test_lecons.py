@@ -475,9 +475,24 @@ def test_texte_derriere_lisible():
     assert derriere.appliquer("x.mp4", "absent.mp4", [{"texte": "A", "_debut": 0, "_fin": 3}]) is None
 
 
+def test_prononciation_noms_etrangers(monkeypatch, tmp_path):
+    """04/12 (créateur) : « Al-Nassr » lu « Al-Nas » → dictionnaire commun + noms du script ; sous-titres inchangés."""
+    from squabot import oral, config, redacteur
+    (tmp_path / "data").mkdir(); (tmp_path / "data" / "prononciation.yaml").write_text("fr:\n  Al-Nassr: Al-Nasser\n")
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    assert "Al-Nasser" in oral.a_dire("But pour Al-Nassr ce soir")
+    assert "Holand" in oral.a_dire("Haaland marque", prononciation_extra={"Haaland": "Holand"})
+    assert "Al-Nassr2" in oral.a_dire("Al-Nassr2")                 # seulement le mot entier
+    assert '"prononciation"' in redacteur.SCHEMA
+    vrai = config.RACINE.__class__(__file__).resolve().parent.parent
+    import yaml, os
+    d = os.environ.get("SQUABOT_DONNEES")
+    if d: assert yaml.safe_load(open(f"{d}/data/prononciation.yaml"))["fr"]["Al-Nassr"] == "Al-Nasser"
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

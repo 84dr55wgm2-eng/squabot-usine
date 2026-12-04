@@ -444,5 +444,16 @@
   "motif": "texte (caché|illisible) derrière",
   "depuis": "2026-12-05 00:30",
   "statut": "reglee"
+ },
+ "prononciation-noms-etrangers": {
+  "id": "prononciation-noms-etrangers",
+  "date": "2026-12-04",
+  "symptome": "la voix dit « Al-Nas » au lieu de « Al-Nasser » (vidéo Ronaldo) ; les noms étrangers sont lus à la française",
+  "regle": "chaque nom étranger est dit comme un commentateur français le dit ; dictionnaire commun data/prononciation.yaml (on n'y retire rien) + noms du script écrits par le rédacteur",
+  "garde": "oral.prononcer (dictionnaire + v[prononciation]) avant la voix ; champ prononciation du rédacteur ; sous-titres inchangés",
+  "etape": "voix",
+  "motif": "prononc|se dit|mal (dit|lu)",
+  "depuis": "2026-12-05 01:00",
+  "statut": "reglee"
  }
 }

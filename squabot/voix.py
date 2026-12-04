@@ -31,10 +31,10 @@ def voix_pretes(texte_oral, reglage):
     return config.RACINE / "data" / "voix-pretes" / f"{cle}.flac"
 
 
-def synthese_auto(texte, sortie, reglage, langue="fr", registre="jeune", accent=None):
+def synthese_auto(texte, sortie, reglage, langue="fr", registre="jeune", accent=None, prononciation=None):
     """Voix choisie pour le compte, sur le texte « à dire » (oral.py), puis silences inutiles raccourcis."""
     from .oral import a_dire
-    texte = a_dire(texte, langue, registre, accent)
+    texte = a_dire(texte, langue, registre, accent, prononciation)
     pret = voix_pretes(texte, reglage)
     if reglage.get("modele") != "gemini" and pret.exists():                           # déjà faite sur la carte graphique de Kaggle (voir kaggle_voix.py)
         import subprocess

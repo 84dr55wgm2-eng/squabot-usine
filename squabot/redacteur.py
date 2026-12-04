@@ -321,6 +321,7 @@ SCHEMA = """Format JSON attendu :
  "description": "1 phrase qui donne envie + 3 hashtags dont #shorts{source_desc}",
  "tags": ["5 à 10 mots-clés de recherche"], "epingle": "la question à épingler en commentaire",
  "mots_cles": ["3 à 6 mots forts du script à colorer"],
+ "prononciation": {{"nom étranger tel qu'écrit dans le script": "comment un commentateur français le DIT, en syllabes françaises (ex. Al-Nassr → Al-Nasser, Haaland → Holand)"}} (seulement les noms non français qu'une voix française lirait mal ; {{}} sinon),
  "miniature": {{"titre": "3-5 mots", "tampon": "1-2 mots"}},
  "plans": [{plan_exemple}]}}
 Règles des plans : un plan par phrase ou idée (1,5 à 4 s, ~4 à 10 mots), le champ "a" = les 2 à 4 PREMIERS MOTS EXACTS

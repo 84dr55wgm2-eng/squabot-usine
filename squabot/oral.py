@@ -92,9 +92,32 @@ def _appliquer(texte, regles):
     return re.sub(r"'\s+", "'", texte)
 
 
-def a_dire(texte, langue="fr", registre="jeune", accent=None):
+def noms_etrangers(langue="fr", extra=None):
+    """04/12 (créateur : « Al-Nassr se dit Al-Nasser ») : noms étrangers → comment on les dit en français.
+    Dictionnaire commun (data/prononciation.yaml, données privées) + ceux du script (v["prononciation"], écrits par le
+    rédacteur). Le plus long d'abord ; seule la voix les lit ainsi, les sous-titres gardent l'orthographe."""
+    d = {}
+    try:
+        import yaml
+        from . import config
+        f = config.RACINE / "data" / "prononciation.yaml"
+        if f.exists(): d.update((yaml.safe_load(f.read_text()) or {}).get(langue) or {})
+    except Exception as e:
+        print("  dictionnaire de prononciation illisible :", e, flush=True)
+    d.update({k: v for k, v in (extra or {}).items() if isinstance(k, str) and isinstance(v, str) and k.strip() and v.strip()})
+    return dict(sorted(d.items(), key=lambda kv: -len(kv[0])))
+
+
+def prononcer(texte, langue="fr", extra=None):
+    for ecrit, dit in noms_etrangers(langue, extra).items():
+        texte = re.sub(r"(?<![\w-])" + re.escape(ecrit) + r"(?![\w-])", lambda m, dit=dit: dit, texte, flags=re.I)
+    return texte
+
+
+def a_dire(texte, langue="fr", registre="jeune", accent=None, prononciation_extra=None):
     prononciation, jeune = REGLES.get(langue, ([], []))
     if langue == "es" and accent == "es-AR": jeune = ES_JEUNE_AR
+    texte = prononcer(texte, langue, prononciation_extra)        # avant les sigles : « PSG » du dictionnaire passe d'abord
     t = lisible(texte) if langue == "fr" else texte
     t = _appliquer(t, prononciation)
     if registre == "jeune": t = _appliquer(t, jeune)

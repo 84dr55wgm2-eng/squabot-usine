@@ -22,7 +22,7 @@ def travaux():
         c = config.compte(v["compte"]) or {}
         reglage = c.get("voix") or {}
         if reglage.get("modele") != "voxcpm": continue
-        texte = a_dire(v["script"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"))
+        texte = a_dire(v["script"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"), v.get("prononciation"))
         pret = voix_pretes(texte, reglage)
         if not pret.exists(): out.append({"cle": pret.stem, "texte": texte, "profil": reglage.get("profil"), "video": v["id"]})
     return out

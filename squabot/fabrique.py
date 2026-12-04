@@ -761,7 +761,9 @@ def fabriquer(dossier, planche_seule=False):
     t0 = time.time()
     if v.get("dialogue"): v["script"] = " ".join(r["dit"].strip() for r in v["dialogue"])   # texte dit = toutes les répliques
     script = v["script"].strip()
-    empreinte = hashlib.md5(f"{script}{c['voix']}{v.get('voix_persos')}{'fixe2' if v.get('dialogue') else ''}".encode()).hexdigest()[:10]
+    from .oral import a_dire                     # 04/12 : l'empreinte suit le texte DIT (prononciation corrigée → voix refaite)
+    dit = a_dire(script, c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"), v.get("prononciation"))
+    empreinte = hashlib.md5(f"{script}{dit}{c['voix']}{v.get('voix_persos')}{'fixe2' if v.get('dialogue') else ''}".encode()).hexdigest()[:10]
     wav, calage_f = dossier / "voix.wav", dossier / "mots.json"
     sauve = dossier / "cache" / f"voix_{empreinte}.wav"           # la voix survit d'une fabrication à l'autre
     if not wav.exists() and sauve.exists(): import shutil; shutil.copy(sauve, wav)
@@ -772,7 +774,8 @@ def fabriquer(dossier, planche_seule=False):
             if v.get("dialogue"):                # plusieurs personnages, une voix chacun (format drama)
                 _, utilisee = voix.synthese_dialogue(v["dialogue"], wav, v.get("voix_persos") or {}, v.get("consigne_jeu", ""))
             else:
-                _, utilisee = voix.synthese_auto(script, wav, c["voix"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"))
+                _, utilisee = voix.synthese_auto(script, wav, c["voix"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"),
+                                                 v.get("prononciation"))
             v["voix_utilisee"] = utilisee
             print("Calage mot à mot…", flush=True)
             mots = voix.calage(wav, script, langue=c.get("langue", "fr"))
