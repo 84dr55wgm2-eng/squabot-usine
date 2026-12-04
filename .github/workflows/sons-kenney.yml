@@ -1,0 +1,19 @@
+name: sons-kenney
+# Récupère les packs de bruitages Kenney (CC0, kenney.nl) pour les figer dans le dépôt après vérification.
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  sons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          mkdir -p sons && cd sons
+          for p in impact-sounds interface-sounds digital-audio; do
+            url=$(curl -sSL "https://kenney.nl/assets/$p" | grep -oE 'https://kenney\.nl/media/pages/assets/[^"]+\.zip' | head -1)
+            echo "$p -> $url"
+            [ -n "$url" ] && curl -sSL -o "$p.zip" "$url" && unzip -q -o "$p.zip" -d "$p" && rm "$p.zip"
+          done
+          find . -type f | head -50; du -sh .
+      - uses: actions/upload-artifact@v4
+        with: {name: sons-kenney, path: sons, retention-days: 3}
