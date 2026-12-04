@@ -11,10 +11,12 @@ jobs:
           mkdir -p sons && cd sons
           for p in impact-sounds interface-sounds digital-audio; do
             curl -sSL -A "Mozilla/5.0" "https://kenney.nl/assets/$p" -o page.html; wc -c page.html
-            grep -oiE '[^"'"'"' ]*\.zip[^"'"'"' ]*|[^"'"'"' ]*download[^"'"'"' ]*' page.html | sort -u | head -10
-            url=$(grep -oE 'https?://[^"'"'"' ]+\.zip' page.html | head -1)
-            echo "$p -> $url"
-            [ -n "$url" ] && curl -sSL -o "$p.zip" "$url" && unzip -q -o "$p.zip" -d "$p" && rm "$p.zip"
+            id=$(grep -oE 'data-download-id="?[^" >]+' page.html | head -1 | sed 's/.*="\{0,1\}//')
+            grep -oE 'initiateDownload\(_el\)\{.{0,400}' page.html | head -1
+            url=$(curl -sS -A "Mozilla/5.0" -o /dev/null -w '%{redirect_url}' "https://kenney.nl/download-link/$id")
+            [ -z "$url" ] && url=$(curl -sS -A "Mozilla/5.0" -X POST "https://kenney.nl/download-link/$id" | grep -oE 'https?://[^"]+\.zip' | head -1)
+            [ -z "$url" ] && url="https://kenney.nl/download-link/$id"
+            [ -n "$url" ] && curl -sSL -o "$p.zip" "$url" && file "$p.zip" && unzip -q -o "$p.zip" -d "$p" && rm "$p.zip"
           done
           find . -type f | head -50; du -sh .
       - uses: actions/upload-artifact@v4
