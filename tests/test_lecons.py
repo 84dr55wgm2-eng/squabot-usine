@@ -397,9 +397,30 @@ def test_musique_enterrement():
     assert "nappe = nappe * 0.25 + m" not in s and "nappe = m" in s
 
 
+def test_voix_homme_unique():
+    """04/12 : voix de femme puis d'homme sur la même chaîne ; voix endormie et lente."""
+    import yaml
+    from squabot import config
+    FEMMES = {"Leda", "Kore", "Aoede", "Zephyr", "Callirrhoe", "Autonoe", "Despina", "Erinome", "Laomedeia", "Achernar",
+              "Gacrux", "Pulcherrima", "Vindemiatrix", "Sulafat"}
+    for f in (config.RACINE / "comptes").glob("*.yaml"):
+        c = yaml.safe_load(f.read_text()); vx = c.get("voix") or {}
+        if c.get("format_visuel") == "anime" or "drama" in f.stem: continue
+        assert vx.get("voix_gemini") not in FEMMES, f.stem
+        assert not vx.get("pocket"), f.stem
+        if vx.get("modele") == "gemini": assert float(vx.get("tempo") or 1) >= 1.05, f.stem
+    assert "gemini-{reglage.get('voix_gemini'" in (ICI / "squabot/voix.py").read_text()
+
+
+def test_temps_fort_ralenti():
+    """04/12 : « REMONTADA » sans effet ; le mot fort déclenche ralenti + couleur."""
+    s = (ICI / "squabot/fabrique.py").read_text()
+    assert '"temps_fort"' in s and "(T-{tf})*2" in s and "eq=saturation=1.55" in s
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

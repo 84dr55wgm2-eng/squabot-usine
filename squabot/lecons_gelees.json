@@ -367,5 +367,27 @@
   "motif": "musique (d'enterrement|nulle|triste|gaze|ennuyeuse)|toujours la même musique",
   "depuis": "2026-12-04 21:30",
   "statut": "reglee"
+ },
+ "voix-homme-unique": {
+  "id": "voix-homme-unique",
+  "date": "2026-12-04",
+  "symptome": "WTF Club (roller « remontada ») — voix de femme sur une vidéo, voix d'homme sur la précédente (Gemini Leda, secours Pocket « estelle », VoxCPM homme) ; voix endormie et lente sur une vidéo sportive",
+  "regle": "voix d'HOMME sur toutes les chaînes, UNE voix principale par chaîne ; si Gemini manque, le secours clone cette voix ; ton énergique, débit +8 %",
+  "garde": "comptes/*.yaml (voix_gemini homme, pas de pocket femme, tempo 1.08, consigne énergique) + voix._synthese (clone gemini-<Voix>)",
+  "etape": "voix",
+  "motif": "voix (de femme|change|différente|endormie|dormante|lente|molle)|élocution lente",
+  "depuis": "2026-12-04 22:00",
+  "statut": "reglee"
+ },
+ "temps-fort-ralenti": {
+  "id": "temps-fort-ralenti",
+  "date": "2026-12-04",
+  "symptome": "« REMONTADA » posé dans un cadre rouge en police serif au milieu de l'image, sans aucun effet sur la vidéo",
+  "regle": "le mot fort (tampon) déclenche un temps fort — ralenti fluide x0,5 dès le mot, couleurs qui claquent, impact sonore ; texte en style viral, jamais de cadre rouge",
+  "garde": "fabrique (vis.temps_fort → vertical : setpts par morceaux + minterpolate + eq/colorbalance) + habillage viral",
+  "etape": "montage",
+  "motif": "remontada|aucun effet|slow motion|ralenti|pause sur",
+  "depuis": "2026-12-04 22:00",
+  "statut": "reglee"
  }
 }

@@ -293,7 +293,8 @@ def vertical(f, d, vis, duree):
     deja.append((debut, debut + duree * vit))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
-    sortie = Path(d) / f"vertical6_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}.mp4"
+    tf = vis.get("temps_fort")
+    sortie = Path(d) / f"vertical6_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}.mp4"
     if not sortie.exists():
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
@@ -306,7 +307,13 @@ def vertical(f, d, vis, duree):
                   f"scale={W}:{H}:flags=lanczos{renfort(str(f), z, b)},setsar=1,fps={FPS}")
         # clip trop court : on le ralentit (jusqu'à ×1,5) plutôt que de figer la dernière image
         reste = (duree_media(str(f)) - debut) / vit
-        if vit > 1: filtre += f",setpts=PTS/{vit:g}"
+        if tf is not None and vit == 1:
+            # vitesse normale jusqu'au mot fort, puis ralenti x0,5 fluide (images calculées) + couleurs qui claquent
+            filtre += (f",setpts='if(lt(T,{tf}),PTS,({tf}+(T-{tf})*2)/TB)'"
+                       f",minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+                       f",eq=saturation=1.55:contrast=1.15:gamma=0.97:enable='gte(t,{tf})'"
+                       f",colorbalance=rs=.06:bs=-.05:rm=.04:bm=-.03:enable='gte(t,{tf})'")
+        elif vit > 1: filtre += f",setpts=PTS/{vit:g}"
         elif 0.5 < reste < duree + 0.3:
             lent = min(1.5, (duree + 0.3) / reste)
             filtre += f",setpts={lent:.3f}*PTS"
@@ -500,6 +507,9 @@ def preparer_images(v, theme, dossier):
             if vis.get("x"):
                 auteur = vis["x"].split("x.com/")[-1].split("/")[0]
                 n_clips = sum(1 for w in visuels(p) if w.get("x")) or 1
+                if p.get("_tampon_t") is not None and n_clips == 1:
+                    # 04/12 (créateur, « remontada ») : le temps fort passe au RALENTI fluide et change de couleur à l'instant du mot
+                    vis = {**vis, "temps_fort": round(max(0.0, p["_tampon_t"] - p["_debut"]), 2)}
                 r = preparer_clip(vis, cache, (p["_fin"] - p["_debut"]) / n_clips)
                 if r and r.get("clip"):
                     import numpy as np
