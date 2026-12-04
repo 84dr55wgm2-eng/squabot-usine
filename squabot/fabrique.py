@@ -600,7 +600,11 @@ def decouper(plans, densite=2.2, clips=None):
             joue += p["_fin"] - p["_debut"]
             continue
         if not cles:
-            p["_sous"] = []; continue
+            # 04/12 (Odetari : photo introuvable → 11 s d'écran noir) : un plan resté sans image garde le clip en cours
+            # (ou prend le prochain clip), comme un carton ; jamais un fond noir
+            if dernier not in clips: dernier, joue = next((c for c in tous if c in clips), None), 0.0
+            p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": dernier, "decalage": joue}] if dernier in clips else []
+            joue += p["_fin"] - p["_debut"]; continue
         d = p["_fin"] - p["_debut"]
         if all(c in clips for c in cles):
             pas = d / len(cles)

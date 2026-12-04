@@ -197,3 +197,12 @@ def test_auto_redacteur_gratuit_faits_dates():
     """30/11-01/12 : modèle gratuit présentant comme neuf un album de 2019 / des fuites de 2022."""
     src = (ICI / "squabot/redacteur.py").read_text()
     assert '"refus\\": \\"périmé\\"' in src and "timedelta(days=5)" in src and "contexte.md" in src
+
+
+
+def test_clips_trop_courts_fabrication():
+    """04/12 (Odetari) : plan sans image (photo introuvable) = le clip en cours continue, pas d'écran noir."""
+    from squabot import fabrique
+    pl = [{"type": "illustration", "_debut": 0, "_fin": 3, "_cles": ["1.0"]}, {"type": "photo", "_debut": 3, "_fin": 6, "_cles": []}]
+    fabrique.decouper(pl, 2.2, {"1.0": ("c.mp4", "x")})
+    assert pl[1]["_sous"] and pl[1]["_sous"][0]["cle"] == "1.0" and pl[1]["_sous"][0]["decalage"] == 3
