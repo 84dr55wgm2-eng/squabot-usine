@@ -304,7 +304,7 @@ Première ligne = accroche choc de 12 mots max, sans salutation : un enjeu fort 
 Récit en 4 actes : l'idée/la situation → l'échec ou le problème → la solution ou le retournement → la preuve, satisfaisante.
 Une expression imagée et drôle qu'on retient. Zéro phrase de remplissage. Plans courts : 1 à 2 s (4 à 6 mots par plan).
 Script de {mots_min} à {mots_max} mots. Nombres en lettres sauf les années.
-Fin OBLIGATOIRE : 1-2 phrases d'appel à l'action variées (« Abonne-toi pour … et dis-moi en commentaire … »), jamais avant.
+{appel}
 Si la matière montre du sang, une mort, une blessure grave, un mineur en danger, de la nudité, ou parle de politique
 (élus, partis, ministres, députés, gouvernement, élections — même une personnalité politique dans un sujet people),
 réponds seulement {{"refus": "raison"}}. Sinon, écris la vidéo : « en anglais », « court », « d'un autre créateur » ne sont
@@ -315,7 +315,7 @@ SCHEMA = """Format JSON attendu :
 {{"titre": "≤ 60 caractères, accrocheur, sans guillemets", "titres_possibles": ["5 titres", "…"], "formule_accroche": "nom de la formule",
  "forme": "une de : recit, liste, question, actu, avant_apres, comparaison, portrait",
  "script": "le texte dit, une phrase par ligne (\\n)",
- "description": "1 phrase qui donne envie + l'appel à l'action + 3 hashtags dont #shorts{source_desc}",
+ "description": "1 phrase qui donne envie + 3 hashtags dont #shorts{source_desc}",
  "tags": ["5 à 10 mots-clés de recherche"], "epingle": "la question à épingler en commentaire",
  "mots_cles": ["3 à 6 mots forts du script à colorer"],
  "miniature": {{"titre": "3-5 mots", "tampon": "1-2 mots"}},
@@ -337,11 +337,13 @@ REGLES_CLIP = """- "vitesse" (facultatif, 2 à 4) dans un visuel : pour un geste
   se tait à la fin de la phrase et le clip continue avec son son jusqu'à la fin de l'action (calcule-la avec la planche :
   le spectateur doit VOIR le résultat en entier, jamais coupé). Puis une réaction courte.
 - Chaque clip est montré du début de l'action jusqu'au résultat ; pas d'action coupée avant la fin.
-- "texte" (gros titre) et "tampon" sur 2 ou 3 plans seulement. {compil}"""
+- "texte" (gros titre) et "tampon" sur 2 ou 3 plans seulement. {compil}
+- Un clip FILMÉ SUR UN ÉCRAN (télé, ordinateur, téléphone : reflets, moiré, bords ou cadre d'écran visibles, image penchée) ou pixelisé : ne JAMAIS l'utiliser, sur aucune chaîne."""
 REGLES_ACTU = """- ON MONTRE L'ÉVÉNEMENT, on ne le raconte pas sur des images fixes. Des CLIPS de l'événement sont fournis (planches
   minutées jointes) : la majorité des plans sont ces clips, au bon moment ({"x": lien, "debut": seconde}) : l'action
   dite (l'essai, le but, le geste, la réaction) doit être VISIBLE à l'image pendant qu'on la dit. "debut" croissant dans
   un même clip ; 15 s maximum montrées par clip. Un clip flou, hors sujet ou d'un autre match : ne pas l'utiliser.
+  Un clip FILMÉ SUR UN ÉCRAN (télé, ordinateur, téléphone : reflets, moiré, bords ou cadre d'écran visibles, image penchée) ou pixelisé : ne JAMAIS l'utiliser, sur aucune chaîne.
 - Le score se montre DANS le clip (l'incrustation de la télé) : sur la phrase qui donne le score, prends un passage
   où le score est visible et ajoute au visuel "zoom": 1.3 à 1.8 et "centre": [x, y] (0 à 1 dans l'image d'origine) pour
   cadrer serré le score ET l'action. Le plan "score" (tableau dessiné) seulement si AUCUN clip ne montre le score.
@@ -371,7 +373,9 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         exp_txt, exp = consigne(cid, vids)
     except Exception as e: exp_txt, exp = "", None; print("  expériences :", e, flush=True)
     court = exp == {"variable": "duree", "valeur": "court"}
-    sysmsg = SYSTEME.format(nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
+    from . import appel as ap
+    tirage = ap.tirer()                      # 04/12 (créateur) : UNE action au hasard, milieu ou fin, dite ou seulement affichée
+    sysmsg = SYSTEME.format(appel=ap.consigne(tirage), nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
                             regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []),
                             mots_min=(theme.get("mots") or [None])[0] or (45 if court else 65 if mode == "actu" else 45),
                             mots_max=(theme.get("mots") or [None, None])[1] or (60 if court else 100 if mode == "actu" else 90))
@@ -448,6 +452,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         if v.get("refus"):
             print(f"  refusé par {qui} : {str(v['refus'])[:150]}", flush=True); return None
         v = completer(v, cid, theme, mode, matiere, creneau)
+        v["appel"] = tirage
         if exp: v["experience"] = exp
         if cons_v: v["consigne_version"] = cons_v
         bloq, cons = qualite.controler(v, autres)

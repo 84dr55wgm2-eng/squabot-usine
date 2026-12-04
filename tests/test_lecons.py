@@ -342,9 +342,40 @@ def test_drama_fiche_recopiee():
     if fiches: assert all(drama.fond_studio(f) for f in fiches)
 
 
+def test_habillage_ringard():
+    """04/12 : titre serif + barre rouge et tampon encadré rouge jugés ringards (Yamal)."""
+    f = (ICI / "squabot/fabrique.py").read_text(); r = (ICI / "squabot/rendu.py").read_text()
+    assert '.get("habillage", "html") == "html"' in f and '.get("habillage_style", "viral")' in f
+    assert '"serif", 380' not in r and "fill=self.ACCENT, width=8" not in r
+    assert "outline=self.ACCENT + (255,), width=12" not in r
+
+
+def test_appel_unique_aleatoire():
+    """04/12 : une seule action d'appel par vidéo, tirée au hasard ; plusieurs actions dites = bloqué."""
+    import random
+    from squabot import appel, qualite
+    vus = {appel.tirer(random.Random(k))["action"] for k in range(60)}
+    assert vus == set(appel.ACTIONS)
+    assert "LIKE · COMMENTE" not in (ICI / "squabot/appel.py").read_text()
+    v = {"script": "\n".join(["Il marque en finale."] * 20 + ["Abonne-toi, lâche un like et dis-moi en commentaire."]), "titre": "x", "plans": []}
+    bloq, _ = qualite.controler(v, [])
+    assert any("plusieurs appels" in b for b in bloq)
+
+
+def test_source_filmee_ecran(tmp_path):
+    """04/12 : clip filmé sur une télé / basse qualité refusé partout."""
+    import subprocess
+    from squabot import x
+    petit = tmp_path / "p.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=red:s=426x240:d=1", str(petit)], check=True)
+    assert x.trop_faible(petit)
+    assert "FILMÉ SUR UN ÉCRAN" in (ICI / "squabot/redacteur.py").read_text()
+    assert "filmée sur un écran" in (ICI / "squabot/controle.py").read_text()
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

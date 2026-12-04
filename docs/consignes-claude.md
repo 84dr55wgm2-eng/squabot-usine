@@ -79,12 +79,11 @@ français correct, la conversion est automatique, et les sous-titres gardent le 
 - Durée : environ 2,6 mots par seconde. **Cible : 65 à 100 mots (25 à 38 s)** (décision du 01/12 après le flop des
   vidéos de 60-75 s : une vidéo courte vue en entier puis revue est poussée ; on ne publie pas sur TikTok).
 - Chiffres en lettres quand ils doivent être prononcés naturellement, sauf les années (« En 1911 »).
-- Fin, **obligatoire** : après la chute, UNE phrase courte d'appel à l'action, variées d'une vidéo à
-  l'autre et liées au sujet : s'abonner, liker, commenter (avec une question précise), partager / « booster » la
-  vidéo. Ex. : « Abonne-toi pour pas rater la suite, et dis-moi en commentaire lequel t'as préféré. »
-  Jamais dans le premier quart du script (l'accroche doit rester une promesse). Le moteur ajoute en plus un bouton
-  animé « S'abonner · Like · Commente · Partage » sur les 3,6 dernières secondes. Description : finir par la même
-  invitation, et `epingle` = la question du commentaire.
+- Appel à l'action (créateur, 04/12) : **UNE seule action par vidéo**, tirée au hasard par `appel.tirer()` —
+  abonne-toi (40 %), like (25 %), commente (20 %), partage (15 %) ; au milieu (dans un creux du récit) ou à la fin ;
+  dite par la voix (≈ 60 %) ou seulement affichée. Le rédacteur reçoit la consigne ; le moteur pose UN bouton au
+  moment où la voix le dit (ou dans un creux / sur les 3 dernières secondes). Jamais « abonne-toi, like et commente »
+  enchaînés (bloqué par `qualite`), jamais dans le premier quart. `epingle` = une question pour les commentaires.
 
 ## Plans
 

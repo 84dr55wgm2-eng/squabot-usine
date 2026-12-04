@@ -744,7 +744,7 @@ def fabriquer(dossier, planche_seule=False):
         print("Images…", flush=True)
         assets, sources, fichiers, clips = preparer_images(v, th, dossier)
         decouper(v["_plans"], th.get("densite", 2.2), clips)
-        html = (th.get("style_visuel") or {}).get("habillage") == "html"   # textes posés ensuite en HTML (HyperFrames)
+        html = (th.get("style_visuel") or {}).get("habillage", "html") == "html"   # 04/12 : HTML (style viral) par défaut partout
         r = Rendu(v, mots, assets, th, duree, clips, nu=html)
         impacts = r.impacts
         if not html: r.planche(dossier / "planche.jpg")
@@ -788,7 +788,7 @@ def fabriquer(dossier, planche_seule=False):
             if srcs and srcs[-1][2] == noms[0] and abs(srcs[-1][1] - q["_debut"]) < .05: srcs[-1] = (srcs[-1][0], q["_fin"], noms[0])
             else: srcs.append((q["_debut"], q["_fin"], noms[0]))
         c = config.compte(v["compte"])
-        style_h = "conte" if anime else th["style_visuel"].get("habillage_style", "jeu")
+        style_h = "conte" if anime else th["style_visuel"].get("habillage_style", "viral")   # 04/12 : serif + barre rouge bannis
         try:                                     # 04/12 : fond sans texte → netteté du début + place du texte par plan
             from . import placement
             mf = placement.mesurer(sortie, v["_plans"], duree)
@@ -801,8 +801,8 @@ def fabriquer(dossier, planche_seule=False):
         except Exception as e: print("  images de miniature :", e, flush=True)
         (dossier / "fond.mp4").unlink(missing_ok=True)    # fond sans habillage : lourd, plus utile
     if (config.compte(v["compte"]) or {}).get("appel_action", True):
-        from . import appel                       # « S'abonner · Like · Commente · Partage » sur la fin
-        appel.ajouter(sortie)
+        from . import appel                       # 04/12 : UN bouton tiré au hasard, au milieu ou à la fin
+        appel.ajouter(sortie, v, mots)
     if html: planche_video(sortie, dossier / "planche.jpg")
     faire_miniature(v, dossier, fichiers, th, candidats)
     depot = os.environ.get("SQUABOT_DEPOT_DONNEES") or os.environ.get("GITHUB_REPOSITORY")

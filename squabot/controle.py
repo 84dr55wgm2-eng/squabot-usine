@@ -182,6 +182,8 @@ def regard_ia(v, planche):
         rep, _ = demander([{"role": "user", "content": [
             {"type": "text", "text": f"Tu contrôles un Short avant publication, image par image (planche : 1 image par seconde).\n"
                                      f"Titre : {v.get('titre')}\nScript : {v.get('script', '')[:900]}\n\nEXIGENCES DU CRÉATEUR :\n{txt}\n\n"
+                                     "Défaut GRAVE toujours : une image filmée sur un écran (télé, ordi, téléphone : reflets, moiré, bords d'écran) "
+                                     "ou pixelisée / très basse qualité.\n"
                                      'Liste UNIQUEMENT les défauts visibles, précis, avec la seconde. JSON : {"problemes": '
                                      '[{"gravite": "grave|moyen|conseil", "quoi": "…", "ou": "12 s"}]}'},
             {"type": "image_url", "image_url": {"url": b, "detail": "high"}}]}], json_attendu=True, vision=True, leger=True,

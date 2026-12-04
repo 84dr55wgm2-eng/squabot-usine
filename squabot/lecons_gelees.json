@@ -312,5 +312,38 @@
   "motif": "TPU (jamais|pas) utilisé|0\\.00h|file TPU",
   "depuis": "2026-12-04 15:00",
   "statut": "reglee"
+ },
+ "habillage-ringard": {
+  "id": "habillage-ringard",
+  "date": "2026-12-04",
+  "symptome": "Short Yamal (Story2fou) — titre « 62e MINUTE » en serif avec petite barre rouge qui passe dessous, tampon « PENALTY » encadré rouge ; le créateur les trouve ringards (« 2018 »)",
+  "regle": "aucun titre serif, aucune barre rouge animée, aucun tampon encadré rouge ; toutes les chaînes ont l'habillage HTML style viral (Montserrat blanc / jaune, contour noir) par défaut",
+  "garde": "fabrique (habillage html + style viral par défaut) ; rendu.py titre en police noire sans barre, tampon jaune sans cadre",
+  "etape": "montage",
+  "motif": "ringard|serif|barre rouge|tampon (rouge|encadré)|2018",
+  "depuis": "2026-12-04 21:00",
+  "statut": "reglee"
+ },
+ "appel-unique-aleatoire": {
+  "id": "appel-unique-aleatoire",
+  "date": "2026-12-04",
+  "symptome": "chaque vidéo finissait par « abonne-toi, like, commente » + bouton S'ABONNER · LIKE · COMMENTE · PARTAGE — répétitif, sent le robot",
+  "regle": "UNE seule action par vidéo (abonne-toi, like, commente ou partage), tirée au hasard, au milieu dans un creux ou à la fin, dite ou seulement affichée",
+  "garde": "appel.tirer + consigne au rédacteur + un seul bouton posé au moment dit ; qualite bloque plusieurs actions",
+  "etape": "ecriture",
+  "motif": "abonne.*like.*comment|appel.*(répétitif|toujours pareil)|4 boutons",
+  "depuis": "2026-12-04 21:00",
+  "statut": "reglee"
+ },
+ "source-filmee-ecran": {
+  "id": "source-filmee-ecran",
+  "date": "2026-12-04",
+  "symptome": "clip filmé sur une télé (logo Sony, reflets, mauvaise qualité) utilisé dans un Short ; le créateur refuse ces sources partout",
+  "regle": "jamais de clip filmé sur un écran ni de source pixelisée ; une vidéo de moins de 480 px de petit côté est jetée au téléchargement",
+  "garde": "x.trop_faible au téléchargement + consigne rédacteur + contrôle IA (défaut grave)",
+  "etape": "montage",
+  "motif": "filmé (sur|à) (la )?(télé|écran)|moiré|pixelis|mauvaise qualité",
+  "depuis": "2026-12-04 21:00",
+  "statut": "reglee"
  }
 }

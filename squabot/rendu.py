@@ -74,10 +74,8 @@ class Rendu:
         f = ajuste(mot, "noir", taille, 820)
         tw, th = int(f.getlength(mot)) + 80, f.size + 70
         lay = Image.new("RGBA", (tw, th), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
-        d.rounded_rectangle((8, 8, tw - 8, th - 8), 18, outline=self.ACCENT + (255,), width=12)
-        d.text((tw / 2, th / 2 + 4), mot, font=f, fill=self.ACCENT + (255,), anchor="mm")
-        a = np.array(lay); trous = np.random.default_rng(len(mot)).random(a.shape[:2]) < 0.10
-        a[trous, 3] = (a[trous, 3] * 0.3).astype("uint8")
+        d.text((tw / 2, th / 2 + 4), mot, font=f, fill=(255, 229, 0, 255), anchor="mm", stroke_width=9, stroke_fill=(0, 0, 0, 255))
+        a = np.array(lay)                    # 04/12 : plus de cadre rouge « tampon » usé, mot jaune contour noir (style viral)
         lay = Image.fromarray(a).rotate(angle, expand=True, resample=Image.BICUBIC)
         lay = lay.resize((max(1, int(lay.width * sc)), max(1, int(lay.height * sc))), Image.BILINEAR)
         lay.putalpha(lay.split()[3].point(lambda v: int(v * min(1, k * 1.4))))
@@ -184,9 +182,8 @@ class Rendu:
         elif typ == "titre":
             self.fond_flou(im, p, t, 115)
             k = ease((t - t0 - 0.05) / 0.35); d = ImageDraw.Draw(im)
-            if p.get("petit"): texte(d, (W / 2, 640), p["petit"], police("mono", 64), self.PAPIER)
-            texte(d, (W / 2, 900), p["grand"], ajuste(p["grand"], "serif", 380 - 60 * k, 980), self.PAPIER, 4)
-            d.line((W / 2 - 300 * k, 1110, W / 2 + 300 * k, 1110), fill=self.ACCENT, width=8)
+            if p.get("petit"): texte(d, (W / 2, 700), p["petit"].upper(), police("noir", 44), self.PAPIER, 4)
+            texte(d, (W / 2, 900), p["grand"].upper(), ajuste(p["grand"].upper(), "noir", 150, 960), self.PAPIER, 6)   # 04/12 : plus de serif ni de barre rouge
         elif typ == "fiche":
             self.fond_flou(im, p, t, 105)
             lignes = [(s, 40 if i == 0 else (62 if i == 1 else 44)) for i, s in enumerate(p["lignes"])]

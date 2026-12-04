@@ -277,6 +277,18 @@ def _cookies_netscape():
     f.close(); return f.name
 
 
+MIN_COTE = 480
+
+
+def trop_faible(mp4):
+    """Vrai si le petit côté de la vidéo fait moins de MIN_COTE pixels (source pixelisée, refilmée, recompressée)."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                        "-of", "csv=p=0", str(mp4)], capture_output=True, text=True)
+    try: w, h = (int(x) for x in r.stdout.strip().split(",")[:2])
+    except ValueError: return False
+    return min(w, h) < MIN_COTE
+
+
 def telecharger(url, dossier):
     """Médias d'un post dans <dossier> (vidéos mp4 et photos), vidéos dans la MEILLEURE qualité disponible :
     gallery-dl, puis yt-dlp (« bv*+ba/b », la variante au plus fort débit) ; on garde la meilleure des deux."""
@@ -299,6 +311,8 @@ def telecharger(url, dossier):
         if r.returncode != 0 and not meilleures: print("  yt-dlp :", (r.stderr or "")[-160:], flush=True)
     for f in dossier.glob("*.mp4"):
         h, b = _qualite(f); print(f"  vidéo {f.name} : {h}p, {b // 1000} kb/s", flush=True)
+        if trop_faible(f):                   # 04/12 (créateur) : basse qualité refusée partout, on ne la montre jamais
+            print(f"  vidéo {f.name} refusée : moins de {MIN_COTE} px de côté", flush=True); f.unlink()
     return sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
 
 
