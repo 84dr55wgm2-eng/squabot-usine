@@ -272,7 +272,7 @@ def publier():
         if v.get("statut") not in ("prete", "a_valider"): continue
         if v.get("alerte") or v.get("rejet"): continue
         c = config.compte(v.get("compte")) or {}
-        if c.get("actif") is False:                              # chaîne en préparation : rien ne part (03/12)
+        if c.get("actif") is False and not v.get("relue"):       # chaîne en préparation : seul ce que le créateur a validé part (04/12)
             print(f"{v['id']} : chaîne {v.get('compte')} inactive", flush=True); continue
         if str(c.get("validation", "auto")).startswith("manuel") and not v.get("relue"):
             print(f"{v['id']} : attend la validation du créateur dans l'appli", flush=True); continue
