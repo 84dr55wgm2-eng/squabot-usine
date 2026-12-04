@@ -190,28 +190,77 @@ def replanifier(pretes, maintenant):
     pretes[:] = [(d, v) for d, v in pretes if v.get("statut") != "perimee"]
 
 
-def combler(pretes, maintenant):
-    """03/12 (créateur) : 1 vidéo par jour minimum et par chaîne. Si une chaîne n'a rien qui sort aujourd'hui (vidéo du
-    jour refusée), sa prochaine vidéo prête est avancée à aujourd'hui : au créneau s'il n'est pas passé, sinon dans 40 min."""
-    jour = maintenant.strftime("%Y-%m-%d")
-    couverts = set()
+def _jour_couvert(cid, jour, pretes):
     for f in VIDEOS.glob("*/video.json"):
         try: v = json.loads(f.read_text())
         except Exception: continue
-        if v.get("statut") in ("envoyee", "publie") and str(v.get("date_prevue", "")).startswith(jour): couverts.add(v.get("compte"))
-    for d, v in pretes:
-        if v.get("statut") != "prete" or str(v.get("date_prevue", "")).startswith(jour): couverts.add(v["compte"])
+        if v.get("compte") == cid and v.get("statut") in ("envoyee", "publie") and str(v.get("date_prevue", "")).startswith(jour): return True
+    return any(v["compte"] == cid and v.get("statut") == "prete" and str(v.get("date_prevue", "")).startswith(jour) for _, v in pretes)
+
+
+def combler(pretes, maintenant, jours=2):
+    """03/12 (créateur) : 1 vidéo par jour minimum et par chaîne. Pour aujourd'hui ET demain (04/12) : si une chaîne n'a
+    rien qui sort ce jour-là, sa prochaine vidéo prête (plus tard) est avancée à ce jour : au créneau s'il n'est pas passé,
+    sinon dans 40 min."""
     comptes = config.comptes()
+    for k in range(jours):
+        jour = (maintenant + datetime.timedelta(days=k)).strftime("%Y-%m-%d")
+        for cid in {v["compte"] for _, v in pretes}:
+            if _jour_couvert(cid, jour, pretes): continue
+            plus_tard = sorted((x for x in pretes if x[1]["compte"] == cid and x[1].get("statut") == "prete"
+                                and str(x[1].get("date_prevue", "")) > jour + " 23:59"), key=lambda x: x[1].get("date_prevue", ""))
+            if not plus_tard: continue
+            d, v = plus_tard[0]
+            creneaux = ((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or ["19:00"]
+            quand = next((f"{jour} {h}" for h in sorted(creneaux)
+                          if datetime.datetime.strptime(f"{jour} {h}", "%Y-%m-%d %H:%M").replace(tzinfo=PARIS) > maintenant + datetime.timedelta(minutes=30)),
+                         None) or (maintenant + datetime.timedelta(minutes=40)).strftime("%Y-%m-%d %H:%M")
+            print(f"{v['id']} : rien le {jour} sur {cid} → avancée du {v.get('date_prevue')} au {quand}", flush=True)
+            v["avancee_de"] = v.get("date_prevue"); v["date_prevue"] = quand
+            (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+
+
+def etaler(pretes, maintenant):
+    """Deux vidéos prêtes le même jour sur une chaîne (remplaçante écrite pendant qu'une autre était bloquée) : la
+    deuxième passe au premier jour libre suivant. Une vidéo par jour, pas deux d'un coup."""
+    comptes = config.comptes()
+    pris = set()
+    for f in VIDEOS.glob("*/video.json"):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v.get("statut") in ("envoyee", "publie"): pris.add((v.get("compte"), str(v.get("date_prevue", ""))[:10]))
     for d, v in sorted(pretes, key=lambda x: x[1].get("date_prevue", "")):
-        cid = v["compte"]
-        if cid in couverts or v.get("statut") != "prete": continue
-        creneaux = ((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or ["19:00"]
-        quand = next((f"{jour} {h}" for h in sorted(creneaux)
-                      if datetime.datetime.strptime(f"{jour} {h}", "%Y-%m-%d %H:%M").replace(tzinfo=PARIS) > maintenant + datetime.timedelta(minutes=30)),
-                     None) or (maintenant + datetime.timedelta(minutes=40)).strftime("%Y-%m-%d %H:%M")
-        print(f"{v['id']} : rien aujourd'hui sur {cid} → avancée du {v.get('date_prevue')} au {quand}", flush=True)
-        v["avancee_de"] = v.get("date_prevue"); v["date_prevue"] = quand; couverts.add(cid)
+        if v.get("statut") != "prete" or not v.get("date_prevue"): continue
+        cid, jour = v["compte"], str(v["date_prevue"])[:10]
+        if (cid, jour) not in pris: pris.add((cid, jour)); continue
+        h = (((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or ["19:00"])[0]
+        j = datetime.date.fromisoformat(jour)
+        while (cid, j.isoformat()) in pris: j += datetime.timedelta(days=1)
+        print(f"{v['id']} : déjà une vidéo le {jour} sur {cid} → {j} {h}", flush=True)
+        v["date_prevue"] = f"{j} {h}"; pris.add((cid, j.isoformat()))
         (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+
+
+def garantie(maintenant=None, jours=2):
+    """04/12 (créateur) : chaque chaîne active a sa vidéo aujourd'hui et demain. → [(chaîne, jour)] sans vidéo
+    envoyée ni prête ; écrit data/analyse/garantie.json (le workflow relance alors rédacteur + fabrication)."""
+    maintenant = maintenant or datetime.datetime.now(PARIS)
+    pretes = []
+    for f in VIDEOS.glob("*/video.json"):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v.get("statut") == "prete": pretes.append((f.parent, v))
+    trous = []
+    for cid, c in config.comptes().items():
+        if c.get("actif") is False or "youtube" not in (c.get("publier_sur") or {"youtube": 1}): continue
+        for k in range(jours):
+            jour = (maintenant + datetime.timedelta(days=k)).strftime("%Y-%m-%d")
+            if not _jour_couvert(cid, jour, pretes): trous.append((cid, jour))
+    (config.RACINE / "data" / "analyse").mkdir(parents=True, exist_ok=True)
+    (config.RACINE / "data" / "analyse" / "garantie.json").write_text(json.dumps(
+        {"date": maintenant.strftime("%Y-%m-%d %H:%M"), "trous": trous}, ensure_ascii=False))
+    for cid, jour in trous: print(f"MANQUE : {cid} n'a pas de vidéo le {jour} → rédacteur + fabrication relancés", flush=True)
+    return trous
 
 
 def publier():
@@ -250,6 +299,7 @@ def publier():
     branches = coffre.branches()
     replanifier(pretes, maintenant)
     combler(pretes, maintenant)
+    etaler(pretes, maintenant)
     pretes.sort(key=lambda x: x[1].get("date_prevue", ""))
     for d, v in pretes:
         quand = _date(v)

@@ -29,8 +29,14 @@ def videos():
 
 def creneaux_libres(cid, compte, vids, jours=3, delai_h=1.5):
     """Créneaux (heure de Paris) sans vidéo dans les `jours` prochains jours ; les plus proches d'abord."""
-    pris = {v.get("date_prevue") for v in vids if v.get("compte") == cid and v.get("statut") not in ("rejete",)}
     maintenant = dt.datetime.now(PARIS)
+    # 04/12 (créateur : « on ne s'arrête jamais sur un blocage ») : un créneau n'est pris que par une vidéo prête/envoyée,
+    # ou par une vidéo encore en route s'il reste plus de 8 h ; sinon (bloquée « à fabriquer », « à vérifier »…) on écrit
+    # une remplaçante.
+    proche = (maintenant + dt.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
+    pris = {v.get("date_prevue") for v in vids if v.get("compte") == cid and (
+            v.get("statut") in ("prete", "envoyee", "publie", "a_valider")
+            or (v.get("statut") not in ("rejete", "perimee") and str(v.get("date_prevue", "")) > proche))}
     out = []
     for j in range(jours + 1):
         jour = (maintenant + dt.timedelta(days=j)).date()

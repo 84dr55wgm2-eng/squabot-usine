@@ -234,3 +234,27 @@ def test_publication_bloquee():
     import yaml
     wf = (ICI / ".github/workflows/publier.yml").read_text()
     assert "numpy" in wf and "soundfile" in wf and "recontrôle impossible" in (ICI / "squabot/publier.py").read_text()
+
+
+def test_jour_vide(monkeypatch, tmp_path):
+    """04/12 (créateur) : 1 vidéo par jour sur chaque chaîne, aujourd'hui ET demain ; un créneau bloqué ne bloque plus
+    le rédacteur ; deux vidéos le même jour sont étalées."""
+    import datetime as dt, json as js
+    from squabot import publier, redacteur
+    m = dt.datetime(2026, 12, 4, 10, 0, tzinfo=publier.PARIS)
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(publier.config, "comptes", lambda: {"a": {"rythme": {"creneaux": ["18:00"]}}})
+    def vid(i, statut, quand):
+        (tmp_path / i).mkdir(); v = {"id": i, "compte": "a", "statut": statut, "date_prevue": quand}
+        (tmp_path / i / "video.json").write_text(js.dumps(v)); return (tmp_path / i, v)
+    pretes = [vid("x", "prete", "2026-12-08 18:00"), vid("y", "prete", "2026-12-09 18:00")]
+    assert ("a", "2026-12-04") in publier.garantie(m)
+    publier.combler(pretes, m)
+    assert pretes[0][1]["date_prevue"] == "2026-12-04 18:00" and pretes[1][1]["date_prevue"] == "2026-12-05 18:00"
+    assert publier.garantie(m) == []
+    pretes.append(vid("z", "prete", "2026-12-05 18:00")); publier.etaler(pretes, m)
+    assert pretes[2][1]["date_prevue"] == "2026-12-06 18:00"
+    cb = {"rythme": {"creneaux": ["18:00"]}}
+    bloquee = [{"compte": "a", "statut": "a_verifier", "date_prevue": (dt.datetime.now(publier.PARIS) + dt.timedelta(hours=3)).strftime("%Y-%m-%d") + " 18:00"}]
+    assert bloquee[0]["date_prevue"] in redacteur.creneaux_libres("a", cb, bloquee, jours=1, delai_h=0) or dt.datetime.now(publier.PARIS).hour >= 15
+    assert "garantie" in (ICI / ".github/workflows/publier.yml").read_text()
