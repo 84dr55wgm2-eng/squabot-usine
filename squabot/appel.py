@@ -83,13 +83,20 @@ def _moment(t, mots, d):
     return d - 3.0, d
 
 
+def _deja_dit(v):
+    """Vidéo écrite avant le tirage : le bouton suit la première action que la voix dit déjà."""
+    s = (v or {}).get("script") or ""
+    trouves = [(m.start(), a) for a, x in ACTIONS.items() for m in [re.search(x[2], s, re.I)] if m and m.start() > len(s) * .25]
+    return {"action": min(trouves)[1], "dit": True, "ou": "fin"} if trouves else None
+
+
 def ajouter(mp4, v=None, mots=None):
     """Pose le bouton tiré pour la vidéo (v["appel"]), sinon un tirage sans voix, figé par l'identifiant."""
     mp4 = Path(mp4)
     d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
                              capture_output=True, text=True).stdout or 0)
     if d < 6: return mp4
-    t = (v or {}).get("appel") or {**tirer(random.Random(str((v or {}).get("id", mp4)))), "dit": False}
+    t = (v or {}).get("appel") or _deja_dit(v) or {**tirer(random.Random(str((v or {}).get("id", mp4)))), "dit": False}
     a, b = _moment(t, mots, d)
     with tempfile.TemporaryDirectory() as tmp:
         png = Path(tmp) / "appel.png"; image_appel(png, t["action"])
