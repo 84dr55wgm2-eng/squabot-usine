@@ -736,6 +736,8 @@ def fabriquer(dossier, planche_seule=False):
         v["video_url"] = f"https://github.com/{depot}/releases/download/{v['id']}/video.mp4"
     v["duree"] = duree
     v["credits_images"] = sorted(set(x for x in sources.values() if x))
+    if any(isinstance(p.get("badge"), dict) and p["badge"].get("emoji") for p in v.get("plans") or []):
+        v["credits_images"].append("Émojis : Twemoji (CC-BY 4.0)")       # licence des graphismes : crédit obligatoire
     v["credit_musique"] = credit_musique
     # minutage des plans : sert à relier la courbe de décrochage YouTube au plan qu'on voyait (palmares.py)
     v["minutage"] = [[round(p.get("_debut", 0), 2), p.get("type"), (p.get("a") or "")[:40],
