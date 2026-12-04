@@ -1,0 +1,41 @@
+# Essai : FLUX.2 klein 4B sur les machines CPU gratuites de GitHub (stable-diffusion.cpp, MIT, compilé à un commit figé).
+# But : 2e source d'images quand le quota Cloudflare est épuisé, 20 machines en parallèle. Mesure le temps par image.
+name: Essai images CPU (GitHub)
+on:
+  workflow_dispatch:
+    inputs:
+      taille: {description: "LxH", default: "576x1024"}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler stable-diffusion.cpp (commit figé)
+        run: |
+          nproc; free -g
+          git clone -q https://github.com/leejet/stable-diffusion.cpp /tmp/sd && cd /tmp/sd && git checkout -q 5fdf590 && git submodule -q update --init --recursive
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON >/dev/null && cmake --build build -j"$(nproc)" >/dev/null 2>&1 || cmake --build build -j2 2>&1 | tail -20
+          ls build/bin
+      - name: Modèles (Q4)
+        run: |
+          mkdir -p /tmp/m && cd /tmp/m
+          h=https://huggingface.co
+          curl -sfL -o dit.gguf $h/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf
+          curl -sfL -o llm.gguf $h/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf
+          curl -sfL -o vae.safetensors $h/Comfy-Org/vae-text-encorder-for-flux-klein-4b/resolve/main/split_files/vae/flux2-vae.safetensors \
+            || curl -sfL -o vae.safetensors $h/Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors
+          ls -la
+      - name: Image seule puis image avec référence (personnage)
+        env: {T: "${{ inputs.taille }}"}
+        run: |
+          W=${T%x*}; H=${T#*x}; SD=$(ls /tmp/sd/build/bin/sd-cli /tmp/sd/build/bin/sd 2>/dev/null | head -1)
+          M="--diffusion-model /tmp/m/dit.gguf --vae /tmp/m/vae.safetensors --llm /tmp/m/llm.gguf --cfg-scale 1.0 --steps 4 -W $W -H $H -t $(nproc)"
+          mkdir -p /tmp/o; d=$(date +%s)
+          $SD $M -p "medium shot of an anthropomorphic potato man in a cozy kitchen at night, cinematic, pixar style, rich detailed background" -o /tmp/o/seule.png 2>&1 | tail -5
+          echo "IMAGE SEULE : $(( $(date +%s) - d )) s"; d=$(date +%s)
+          $SD $M --sampling-method euler -r kaggle/h3-test/p01.jpg -p "same character, now sitting on a park bench at sunset, cinematic wide shot, detailed park behind" -o /tmp/o/ref.png 2>&1 | tail -5
+          echo "AVEC RÉFÉRENCE : $(( $(date +%s) - d )) s"
+      - uses: actions/upload-artifact@v4
+        with: {name: images-cpu, path: /tmp/o}

@@ -62,7 +62,7 @@ jobs:
     if: needs.liste.outputs.ids != '' && needs.liste.outputs.ids != '[]'
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 20
       matrix:
         id: ${{ fromJSON(needs.liste.outputs.ids) }}
     runs-on: ubuntu-latest
