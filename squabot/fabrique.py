@@ -666,7 +666,14 @@ def faire_miniature(v, dossier, fichiers, th, candidats=()):
 
 
 def fabriquer(dossier, planche_seule=False):
-    dossier = Path(dossier); v = lire(dossier); c = verifier(v); th = c["theme_detail"]
+    dossier = Path(dossier); v = lire(dossier)
+    from . import qualite                     # 04/12 : un brouillon cassé est jeté et réécrit, jamais une panne en boucle
+    casse = [b for b in qualite.controler(v)[0] if b.startswith(("aucun plan", "script coupé"))]
+    if casse:
+        v["statut"] = "rejete"; v["rejet"] = "brouillon cassé : " + " ; ".join(casse); v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
+        ecrire(dossier, v); (config.RACINE.parent / "refaire.flag").write_text(v["id"])
+        print("  " + v["rejet"] + " → créneau réécrit", flush=True); return
+    c = verifier(v); th = c["theme_detail"]
     t0 = time.time()
     if v.get("dialogue"): v["script"] = " ".join(r["dit"].strip() for r in v["dialogue"])   # texte dit = toutes les répliques
     script = v["script"].strip()

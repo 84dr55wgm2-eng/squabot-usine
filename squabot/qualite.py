@@ -32,6 +32,9 @@ def controler(v, autres=()):
         if n > hi + 25: bloq.append(f"script trop long : {n} mots (maximum {hi})")
         elif n > hi: cons.append(f"script un peu long : {n} mots (cible {lo}-{hi})")
     plans = v.get("plans") or []
+    # 04/12 (refonte) : brouillon cassé de l'IA de secours (Slingshot : 0 plan, script coupé « Abonne-toi pour d »)
+    if not plans: bloq.append("aucun plan : renvoyer la liste « plans » complète")
+    if script and not re.search(r"[.!?…»\"')]\s*$", script): bloq.append("script coupé en plein milieu : finir la dernière phrase")
     if v.get("verite") == "verifiee" and any("x.com/" in str(s) for s in v.get("sources") or []) and plans:
         # 02/12 (créateur) : une actu avec des clips de l'événement se MONTRE, elle ne défile pas en photos
         n_clip = sum(1 for p in plans if any((w or {}).get("x") for w in p.get("visuels") or []))
