@@ -223,3 +223,6 @@ def test_double_publication(monkeypatch):
     monkeypatch.setattr(publier, "VIDEOS", Path(os.environ.get("TMPDIR", "/tmp")) / "vides_doublons")
     publier.doublons()
     assert retires == ["nzo"]                                    # la moins vue repasse en privé, rien n'est supprimé
+    wf = (ICI / ".github/workflows/publier.yml").read_text()     # cause : « etat » a planté, l'enregistrement n'a pas tourné
+    assert wf.split("name: Enregistrer")[1].lstrip().startswith("if: always()")
+    assert 'setdefault("id"' in (ICI / "squabot/etat.py").read_text()

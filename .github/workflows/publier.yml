@@ -34,6 +34,7 @@ jobs:
       - run: pip install -q PyYAML==6.0.3 cryptography==50.0.1
       - run: python -m squabot publier && python -m squabot index && python -m squabot etat; python -m squabot bienvenue-ntfy || true; python -m squabot sans-tags || true; python -m squabot doublons || true; python -m squabot analyser || true
       - name: État chiffré pour l'appli (branche etat, lisible sans compte)
+        if: always()
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           mkdir -p /tmp/pub && python -m squabot etat-public /tmp/pub/etat.chiffre || exit 0
@@ -42,6 +43,7 @@ jobs:
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git add -A && git commit -qm "état" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" etat
       - name: Enregistrer
+        if: always()                # 04/12 : un envoi YouTube réussi est TOUJOURS enregistré, même si une étape d'après plante
         run: |
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com

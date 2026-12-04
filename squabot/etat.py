@@ -63,7 +63,9 @@ def ecrire():
     try: suivi = json.loads((config.RACINE / "data" / "analyse" / "suivi.json").read_text())
     except Exception: suivi = {}
     for f in sorted(VIDEOS.glob("*/video.json")):
-        v = json.loads(f.read_text())
+        try: v = json.loads(f.read_text())
+        except ValueError: continue
+        v.setdefault("id", f.parent.name)            # 03/12 : une vidéo sans « id » faisait planter tout publier.yml
         if v["id"].startswith("zz-"): continue
         etape = ETAPES.get(v.get("statut"), v.get("statut"))
         yid = v.get("youtube_id")
