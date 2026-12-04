@@ -15,6 +15,15 @@ def _debut(script, n=3):
     return " ".join(re.findall(r"\w+", script.lower())[:n])
 
 
+def duree_clip(url):
+    """Durée (s) des vidéos d'un post 𝕏 lue par la veille (data/x/vus/<id>/vu.json) ; None si inconnue."""
+    import json
+    try:
+        f = config.RACINE / "data" / "x" / "vus" / str(url).rstrip("/").split("/")[-1].split("?")[0] / "vu.json"
+        return sum(float(m.get("duree") or 0) for m in json.loads(f.read_text()).get("medias", []) if m.get("type") != "photo") or None
+    except Exception: return None
+
+
 def controler(v, autres=()):
     """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
     bloq, cons = [], []
@@ -38,6 +47,12 @@ def controler(v, autres=()):
     sources = {w.get("x") for p in plans for w in p.get("visuels") or [] if (w or {}).get("x")}
     if v.get("theme") == "jeux-video" and plans and len(sources) < 2:
         bloq.append(f"seulement {len(sources)} clip(s) différent(s) : jeu vidéo = au moins 2 clips différents")
+    # 04/12 (leçon clips-trop-courts, tir à l'arc : 6 s de clip pour 21 s de voix → 15 s d'écran noir)
+    besoin = n / MOTS_SECONDE
+    if sources and all((w or {}).get("x") for p in plans for w in p.get("visuels") or []) and besoin:
+        dispo = sum(d for d in (duree_clip(x) for x in sources) if d)
+        if 0 < dispo < 0.6 * besoin:
+            bloq.append(f"clips trop courts : {dispo:.0f} s de clip pour ~{besoin:.0f} s de voix : ajouter des clips différents ou raccourcir")
     if script and not re.search(r"[.!?…»\"')]\s*$", script): bloq.append("script coupé en plein milieu : finir la dernière phrase")
     if v.get("verite") == "verifiee" and any("x.com/" in str(s) for s in v.get("sources") or []) and plans:
         # 02/12 (créateur) : une actu avec des clips de l'événement se MONTRE, elle ne défile pas en photos

@@ -175,3 +175,11 @@ def test_texte_sur_texte():
     c = placement.cout_bandes(fr)
     assert c["milieu"] >= 1 and min(c, key=c.get) != "milieu"
     assert "_echelle" in (ICI / "squabot/habillage_html.py").read_text()
+
+
+def test_clips_trop_courts(monkeypatch):
+    """04/12 : tir à l'arc, 6 s de clip pour 21 s de voix = écran noir. Bloqué dès l'écriture."""
+    monkeypatch.setattr(qualite, "duree_clip", lambda x: 6.0)
+    pl = [{"a": "x", "type": "illustration", "visuels": [{"x": "https://x.com/a/status/1"}]}] * 5
+    b, _ = qualite.controler({"theme": "insolite-wtf", "script": " ".join(["mot"] * 70) + ".", "plans": pl})
+    assert any("clips trop courts" in x for x in b)
