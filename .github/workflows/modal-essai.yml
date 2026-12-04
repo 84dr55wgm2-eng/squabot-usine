@@ -1,0 +1,23 @@
+# Essai du relais GPU Modal (04/12) : un script minuscule sur une carte T4 Modal, pour vérifier les clés et les crédits.
+name: Modal (essai)
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q modal==1.6.4
+      - name: Clés présentes ?
+        run: '[ -n "$MODAL_TOKEN_ID" ] && [ -n "$MODAL_TOKEN_SECRET" ] && echo "clés présentes" || { echo "::error::secrets MODAL absents"; exit 1; }'
+      - name: Calcul sur Modal
+        run: |
+          mkdir -p /tmp/e /tmp/s && echo '{}' > /tmp/e/vide.json
+          python -m modal run calcul/modal_job.py --script kaggle/modal-essai/essai.py --entrees /tmp/e --sortie /tmp/s
+          cat /tmp/s/essai.json; echo; tail -5 /tmp/s/job.log
