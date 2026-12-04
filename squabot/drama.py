@@ -49,6 +49,19 @@ def tete(fiche):
     return m.group(0) if m else ""
 
 
+def fiche_de(p):
+    """Fiche d'un nouveau perso, assemblée par le code au même format que les autres (nom repérable, phrase de la tête
+    rappelée dans chaque plan, corps entier de face sur fond gris pour servir de référence)."""
+    if p.get("fiche") and nom_fiche(p["fiche"]) and tete(p["fiche"]): return p["fiche"]
+    il = "her" if p.get("genre") == "femme" else "his"
+    nom = re.sub(r"[^a-z ]", "", str(p.get("nom_anglais") or "food character").lower()).strip()
+    age = p.get("age", "middle-aged")
+    return (f"{'an' if age[:1] in 'aeiou' else 'a'} {age} anthropomorphic {nom}: {il} whole head is {p.get('tete', 'a real ' + nom.split()[0])}, "
+            f"{p.get('visage', 'big expressive Pixar eyes')}, adult {'woman' if p.get('genre') == 'femme' else 'human'} body, "
+            f"{p.get('tenue', 'simple clothes')}, character design reference, single full body standing front view, neutral pose, "
+            "plain light grey studio background")
+
+
 def composer(plan, lieux, persos):
     """Prompt d'image d'un plan, assemblé par le code (pas par l'IA) : cadrage + action + lieu fixe de l'épisode +
     rappel de la tête des persos + « mêmes persos que les références ». Jamais de fond de studio."""
@@ -140,7 +153,9 @@ Réponds en JSON seulement :
  "description": "2 phrases, finit par « Histoire inventée, personnages originaux. »",
  "resume": "l'épisode en 1 phrase", "suspense": "ce qui reste en suspens (1 phrase)",
  "arc": {{"nom": "nom court de l'arc", "longueur": 4}},
- "nouveau_perso": null ou {{"NOM": {{"qui": "description française courte", "fiche": "fiche anglaise complète comme les autres (corps entier, de face, fond gris uni)", "genre": "homme|femme", "jeu": "comment il parle"}}}},
+ "nouveau_perso": null ou {{"NOM": {{"qui": "description française courte", "genre": "homme|femme", "jeu": "comment il parle",
+   "nom_anglais": "watermelon judge", "age": "elderly|middle-aged|young", "tete": "a real giant watermelon with dark green striped rind (EN ANGLAIS, la matière de la tête)",
+   "visage": "big stern Pixar eyes, bushy eyebrows (EN ANGLAIS)", "tenue": "black judicial robe with a white jabot (EN ANGLAIS, couleurs précises)"}}}},
  "dialogue": [{{"qui": "NOM", "dit": "…"}}],
  "lieux": {{"cle": "english detailed location, time of day, lighting"}},
  "plans": [{{"a": "premiers mots", "persos": ["NOM"], "cadrage": "gros plan", "lieu": "cle", "action": "english: what they do, emotion"}}]}}"""
@@ -171,7 +186,7 @@ def valider(ep, b):
     """Liste des problèmes (vide = bon). Mêmes règles que la consigne, vérifiées pour de vrai."""
     pb = []
     persos = set(b["persos"]) | set((ep.get("nouveau_perso") or {}).keys())
-    noms = {n: nom_fiche(p.get("fiche", "")) for n, p in {**b["persos"], **(ep.get("nouveau_perso") or {})}.items()}
+    noms = {n: nom_fiche(p.get("fiche") or fiche_de(p)) for n, p in {**b["persos"], **(ep.get("nouveau_perso") or {})}.items()}
     if not 2 <= len(ep.get("lieux") or {}) <= 5: pb.append("il faut 2 à 4 lieux")
     if len(ep.get("nouveau_perso") or {}) > 1: pb.append("un seul nouveau perso par épisode")
     dia = ep.get("dialogue") or []
@@ -241,7 +256,7 @@ def ecrire(cid, creneau, essais=5):
 def _ranger(cid, b, ep, n_ep, creneau):
     for nom, p in (ep.get("nouveau_perso") or {}).items():
         genre = p.get("genre", "homme")
-        b["persos"][nom] = {"qui": p["qui"], "fiche": p["fiche"], "image": None,
+        b["persos"][nom] = {"qui": p["qui"], "fiche": fiche_de(p), "image": None,
                             "voix": {"gemini": _voix_libre(b, genre), "edge": EDGE.get(genre, EDGE["homme"]), "jeu": p.get("jeu", "")}}
     vid = f"{creneau[:10]}-drama-{_slug(ep['titre'])}"
     dossier = f"data/dessins/{vid}"

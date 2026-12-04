@@ -244,6 +244,7 @@ def test_jour_vide(monkeypatch, tmp_path):
     m = dt.datetime(2026, 12, 4, 10, 0, tzinfo=publier.PARIS)
     monkeypatch.setattr(publier, "VIDEOS", tmp_path)
     monkeypatch.setattr(publier.config, "comptes", lambda: {"a": {"rythme": {"creneaux": ["18:00"]}}})
+    monkeypatch.setattr(publier.config, "RACINE", tmp_path / "racine")     # garantie.json écrit hors des vraies données
     def vid(i, statut, quand):
         (tmp_path / i).mkdir(); v = {"id": i, "compte": "a", "statut": statut, "date_prevue": quand}
         (tmp_path / i / "video.json").write_text(js.dumps(v)); return (tmp_path / i, v)
