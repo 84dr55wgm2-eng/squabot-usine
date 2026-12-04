@@ -191,3 +191,9 @@ def test_clips_trop_courts(monkeypatch):
     pl = [{"a": "x", "type": "illustration", "visuels": [{"x": "https://x.com/a/status/1"}]}] * 5
     b, _ = qualite.controler({"theme": "insolite-wtf", "script": " ".join(["mot"] * 70) + ".", "plans": pl})
     assert any("clips trop courts" in x for x in b)
+
+
+def test_auto_redacteur_gratuit_faits_dates():
+    """30/11-01/12 : modèle gratuit présentant comme neuf un album de 2019 / des fuites de 2022."""
+    src = (ICI / "squabot/redacteur.py").read_text()
+    assert '"refus\\": \\"périmé\\"' in src and "timedelta(days=5)" in src and "contexte.md" in src
