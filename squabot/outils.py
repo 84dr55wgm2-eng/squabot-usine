@@ -114,7 +114,7 @@ def archives(requete, n=6):
         r = json.loads(_get("https://www.loc.gov/photos/?" + urllib.parse.urlencode({"q": requete, "fo": "json", "c": n * 2})))
         for x in r.get("results") or []:
             it = x.get("item") or {}
-            im = [re.sub(r"#.*$", "", u) for u in (x.get("image_url") or []) if u.startswith("https://") and ".gif" not in u]
+            im = [re.sub(r"#.*$", "", u) for u in (x.get("image_url") or []) if u.startswith("https://tile.loc.gov/") and ".jpg" in u]
             if not im: continue
             libre = "no known restrictions" in str(it.get("rights_advisory", "")).lower()
             annees = [int(a) for a in re.findall(r"\b(1[5-9]\d\d)\b", f"{it.get('created_published_date', '')} {x.get('date', '')}")]
