@@ -137,6 +137,26 @@ STYLES["net3d"] = {**STYLES["net"], "split": True, "css": STYLES["net"]["css"] +
 .sous.cle .boite{{color:#ffd23f;-webkit-text-stroke:8px rgba(0,0,0,.9);text-shadow:{",".join(f"{k}px {k}px 0 #5a3d00" for k in range(1, 6))}}}"""}
 
 
+# 04/12 — style « viral », mesuré sur les Shorts les plus vus de nos thèmes (1 à 20 M de vues, images YouTube hq/sd,
+# planche dans docs/style-viral.md) et non plus au goût : sous-titres PETITS (~4 % de la hauteur), 1-2 mots, sans-serif
+# très grasse et sobre (Montserrat Black), blanc + contour fin + ombre portée nette (pas de halo flou), mot fort en jaune
+# pur #FFE500. Sur-titre façon TikTok : boîte blanche, texte noir (plus de pastille turquoise). Titres : même police,
+# blanc, ombre nette. Aucune police « cartoon » : aucun des Shorts viraux étudiés n'en utilise.
+JAUNE = "#FFE500"
+STYLES["viral"] = {**STYLES["net"], "mots_max": 2, "css": STYLES["net"]["css"] + f"""
+#root{{font-family:Mont,sans-serif}}
+.sous .boite{{font-size:58px;line-height:1.1;letter-spacing:-.005em;-webkit-text-stroke:9px #000;
+  text-shadow:0 5px 0 #000,0 0 6px rgba(0,0,0,.6)}}
+.sous.cle .boite{{color:{JAUNE}}}
+.sous.serif .boite{{font-family:Mont,sans-serif;text-transform:uppercase;font-size:58px}}
+.titre span.b{{font-size:76px;line-height:1.04;-webkit-text-stroke:10px #000;text-shadow:0 6px 0 #000}}
+.titre .petit{{font:900 34px Mont,sans-serif;color:#000;background:#fff;padding:10px 22px;border-radius:14px;letter-spacing:0;
+  box-shadow:none}}
+.tampon{{color:{JAUNE};-webkit-text-stroke:9px #000;text-shadow:0 6px 0 #000}}
+.carton small{{color:#000;background:#fff;border-radius:12px;font-weight:900}}
+.carton b{{background:#fff;color:#000;border:0}}
+.gb i{{background:{JAUNE}}}"""}
+
 def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS X · LIVE", sources=None):
     """Le HTML de l'habillage. sources : [(début, fin, « @compte »)] pour les badges de source."""
     st = STYLES[style]
@@ -224,7 +244,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             if cur and m["w"].strip() and m["w"].strip()[-1] in ".!?;:…": groupes.append(cur); cur = []
             continue
         cur.append(i)
-        if m["w"][-1] in ".,!?;:…" or len(cur) == 3: groupes.append(cur); cur = []
+        if m["w"][-1] in ".,!?;:…" or len(cur) == st.get("mots_max", 3): groupes.append(cur); cur = []
     if cur: groupes.append(cur)
     net = st.get("mot_a_mot", True) is False
     DOUX = {"et", "mais", "sauf", "puis", "enfin", "alors", "bref", "que", "qui", "le", "la", "les", "un", "une", "de", "du",

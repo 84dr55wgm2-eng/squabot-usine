@@ -293,7 +293,7 @@ def vertical(f, d, vis, duree):
     deja.append((debut, debut + duree * vit))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
-    sortie = Path(d) / f"vertical5_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}.mp4"
+    sortie = Path(d) / f"vertical6_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}.mp4"
     if not sortie.exists():
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
@@ -303,7 +303,7 @@ def vertical(f, d, vis, duree):
                   f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
                   f"'min(max(0,iw*{ax}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
                   f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
-                  f"scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS}")
+                  f"scale={W}:{H}:flags=lanczos{renfort(str(f), z, b)},setsar=1,fps={FPS}")
         # clip trop court : on le ralentit (jusqu'à ×1,5) plutôt que de figer la dernière image
         reste = (duree_media(str(f)) - debut) / vit
         if vit > 1: filtre += f",setpts=PTS/{vit:g}"
@@ -319,6 +319,19 @@ def vertical(f, d, vis, duree):
                         "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True)   # intermédiaire quasi sans perte
     ORIGINE[str(sortie)] = (str(f), debut)
     return str(sortie)
+
+
+def renfort(mp4, z=1.0, b=None):
+    """04/12 (créateur : « rendre plus net, sans IA qui déforme ») : léger renforcement de netteté (unsharp 0,6) quand le
+    clip est agrandi de plus de 1,3x. Mesuré sur 6 images (docs/upscale.md) : aucune méthode classique (lanczos, CAS,
+    spline, débruitage, FSRCNN/ESPCN) ne recrée de détail (écarts < 0,2 dB) ; unsharp léger = image perçue plus nette sans
+    halo ni déformation. Plus fort (1,2) ou CAS = halos et score en baisse : refusé."""
+    try:
+        h = int(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height",
+                                "-of", "csv=p=0", mp4], capture_output=True, text=True).stdout.split()[0])
+    except (ValueError, IndexError): return ""
+    hs = (b[3] if b else h) / max(1.0, z)
+    return ",unsharp=5:5:0.6:5:5:0" if H / max(1, hs) > 1.3 else ""
 
 
 def debut_net(mp4, debut, duree):

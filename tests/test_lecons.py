@@ -156,3 +156,11 @@ def test_gpu_un_seul_fournisseur():
     assert calcul.decider("KernelWorkerStatus.QUEUED", "2026-12-04 02:00", n) == "modal"
     os.environ.pop("MODAL_TOKEN_ID"); os.environ.pop("MODAL_TOKEN_SECRET")
     assert "calcul decider" in (ICI / ".github/workflows/drama-h3-recolte.yml").read_text()
+
+
+def test_upscale_ia_deforme():
+    """04/12 (créateur : « l'upscale IA déformait ») : renfort léger non génératif seulement quand le clip est agrandi."""
+    from squabot import fabrique
+    src = (ICI / "squabot/fabrique.py").read_text()
+    assert "renfort(str(f), z, b)" in src and "esrgan" not in src.lower()
+    assert fabrique.renfort("/inexistant.mp4") == ""

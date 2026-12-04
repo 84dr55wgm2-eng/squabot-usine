@@ -62,7 +62,7 @@ class Rendu:
         r = np.random.default_rng(int(hashlib.md5(str(v.get("id", "")).encode()).hexdigest()[:8], 16))
         tr = list(self.TRANSITIONS); r.shuffle(tr)
         h = {"sous_titres_y": int(r.choice([1340, 1440, 1520])), "sous_titres_taille": float(r.choice([0.9, 1.0, 1.08])),
-             "sous_titres_style": str(r.choice(["contour", "boite", "contour"])), "mot_cle": str(r.choice(["or", "accent"])),
+             "sous_titres_style": "contour", "mot_cle": "or",          # 04/12 : blanc + contour, mot fort jaune pur (Shorts viraux)
              "transitions": tr, "grain": float(r.choice([0.04, 0.06, 0.08]))}
         h.update(v.get("habillage") or {})
         return h
@@ -327,7 +327,8 @@ class Rendu:
                 cle = any(self.mots[i]["w"].strip(".,!?;:«»\"").lower() in self.cles for i in g)
                 k = rebond((t - s) / 0.12) if cle else 1
                 h = self.habillage; y = h["sous_titres_y"]
-                f = ajuste(txt, "noir", 96 * h["sous_titres_taille"] * (0.85 + 0.15 * k))
+                # 04/12 : taille mesurée sur les Shorts viraux (~4 % de la hauteur), plus 96 px
+                f = ajuste(txt, "noir", 66 * h["sous_titres_taille"] * (0.85 + 0.15 * k))
                 couleur = (self.OR if h["mot_cle"] == "or" else self.ACCENT) if cle else (255, 255, 255)
                 if h["sous_titres_style"] == "boite":
                     x0, y0, x1, y1 = d.textbbox((W / 2, y), txt, font=f, anchor="mm")
