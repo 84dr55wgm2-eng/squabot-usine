@@ -145,6 +145,11 @@ def main(a):
         ok = ecrire(sortie)
         if ok: medias(Path(sortie).parent / "medias")
         sys.exit(0 if ok else 1)
+    elif cmd == "calcul":                          # répartiteur GPU : calcul decider <noyau> "<statut kaggle>" "<lancé UTC>"
+        from . import calcul
+        d = calcul.decider(sys.argv[4], sys.argv[5])
+        if d != "attendre": calcul.noter(sys.argv[3], d, sys.argv[4], sys.argv[5])
+        print(d)
     elif cmd == "bilan":                           # taux de rejet par chaîne et motifs (refonte 04/12)
         from .bilan import bilan
         print(bilan(int(sys.argv[2]) if len(sys.argv) > 2 else 3))

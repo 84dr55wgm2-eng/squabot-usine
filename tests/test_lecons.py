@@ -142,3 +142,17 @@ def test_police_datee():
         if not c.get("actif", True): continue
         p = (config.themes().get(c.get("theme"), {}).get("style_visuel") or {}).get("polices") or {}
         assert p.get("texte") and (ICI / "squabot/polices" / p["texte"]).exists(), cid
+
+
+def test_gpu_un_seul_fournisseur():
+    """04/12 (créateur) : Kaggle en file d'attente ne bloque plus tout — relais sur un autre GPU gratuit."""
+    import datetime as dt
+    from squabot import calcul
+    n = dt.datetime(2026, 12, 4, 5, 0)
+    os.environ["KAGGLE_API_TOKEN"] = "x"; os.environ.pop("MODAL_TOKEN_ID", None)
+    assert calcul.decider("KernelWorkerStatus.QUEUED", "2026-12-04 04:40", n) == "attendre"
+    assert calcul.decider("KernelWorkerStatus.COMPLETE", "2026-12-04 02:00", n) == "recolter"
+    os.environ["MODAL_TOKEN_ID"] = os.environ["MODAL_TOKEN_SECRET"] = "x"
+    assert calcul.decider("KernelWorkerStatus.QUEUED", "2026-12-04 02:00", n) == "modal"
+    os.environ.pop("MODAL_TOKEN_ID"); os.environ.pop("MODAL_TOKEN_SECRET")
+    assert "calcul decider" in (ICI / ".github/workflows/drama-h3-recolte.yml").read_text()

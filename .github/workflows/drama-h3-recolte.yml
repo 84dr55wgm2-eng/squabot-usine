@@ -10,12 +10,14 @@ concurrency: {group: kaggle-h3-recolte, cancel-in-progress: false}
 jobs:
   recolte:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 330
     env:
       SQUABOT_DONNEES: donnees
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       KAGGLE_USERNAME: squajv
       GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}          # 04/12 : relais GPU si Kaggle fait la queue (inactif sans clé)
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -25,10 +27,17 @@ jobs:
         run: |
           f=donnees/data/drama_h3/en_cours.json
           [ -f $f ] || { echo "rien en cours"; echo "suite=non" >> $GITHUB_OUTPUT; exit 0; }
-          pip install -q "kaggle>=1.8" six
+          pip install -q "kaggle>=1.8" six PyYAML==6.0.3
           s=$(kaggle kernels status squajv/squabot-drama-h3 2>&1 | tail -1); echo "$(cat $f) → $s"
-          if echo "$s" | grep -qiE "complete|error|cancel"; then echo "suite=oui" >> $GITHUB_OUTPUT
-          else echo "suite=non" >> $GITHUB_OUTPUT; fi
+          lance=$(python -c "import json;print(json.load(open('$f'))['lance'])")
+          # 04/12 : répartiteur GPU (squabot/calcul.py) — Kaggle fini → récolte ; en file trop longtemps → relais Modal
+          d=$(python -m squabot calcul decider drama-h3 "$s" "$lance" | tail -1); echo "décision : $d"
+          case "$d" in
+            recolter) echo "suite=oui" >> $GITHUB_OUTPUT; echo "FOURNI=kaggle" >> $GITHUB_ENV ;;
+            modal)    echo "suite=oui" >> $GITHUB_OUTPUT; echo "FOURNI=modal" >> $GITHUB_ENV ;;
+            abandon)  echo "suite=non" >> $GITHUB_OUTPUT; echo "::warning::H3 bloqué depuis plus de 10 h sans relais : $s" ;;
+            *)        echo "suite=non" >> $GITHUB_OUTPUT ;;
+          esac
           python -c "import json;d=json.load(open('$f'));print('VID='+d['video']);print('ESSAI='+d.get('essai','non'))" >> $GITHUB_ENV
       - uses: actions/setup-python@v5
         if: steps.etat.outputs.suite == 'oui'
@@ -42,7 +51,13 @@ jobs:
             gh release download "$VID" -R 84dr55wgm2-eng/squabot -p clips_h3.tgz -O /tmp/w/avant.tgz 2>/dev/null && tar xzf /tmp/w/avant.tgz -C /tmp/w/sortie || true
           fi
           gh release download "$VID" -R 84dr55wgm2-eng/squabot -p video.mp4 -O "/tmp/w/$VID.mp4"
-          kaggle kernels output squajv/squabot-drama-h3 -p /tmp/w/sortie || true
+          if [ "$FOURNI" = modal ]; then      # même script, mêmes entrées, sur un GPU Modal
+            pip install -q modal==1.6.4
+            kaggle datasets download squajv/squabot-drama-h3-entrees -p /tmp/w/entrees --unzip -q
+            python -m modal run calcul/modal_job.py --script kaggle/drama-h3/drama.py --entrees /tmp/w/entrees --sortie /tmp/w/sortie
+          else
+            kaggle kernels output squajv/squabot-drama-h3 -p /tmp/w/sortie || true
+          fi
           grep -hoE '(FAIT|RATE) .{0,200}' /tmp/w/sortie/*.log 2>/dev/null | head -40; cat /tmp/w/sortie/rapport.json || true
       - name: Essai (clips seulement)
         if: steps.etat.outputs.suite == 'oui' && env.ESSAI == 'oui'
@@ -66,5 +81,5 @@ jobs:
         run: |
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git rm -q data/drama_h3/en_cours.json
-          git add "data/videos/$VID/video.json" "data/videos/$VID/planche_h3.jpg" 2>/dev/null || true
+          git add "data/videos/$VID/video.json" "data/videos/$VID/planche_h3.jpg" data/analyse/calcul.json 2>/dev/null || git add "data/videos/$VID/video.json" 2>/dev/null || true
           git commit -qm "Drama H3 récolté : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done
