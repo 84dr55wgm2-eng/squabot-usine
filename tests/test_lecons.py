@@ -134,3 +134,11 @@ def test_chaque_lecon_a_son_test():
     manque = [l["id"] for l in lecons.charger() if l.get("statut") == "reglee"
               and "test_" + re.sub(r"[^a-z0-9]+", "_", l["id"]) not in noms]
     assert not manque, f"leçons réglées sans test : {manque}"
+
+
+def test_police_datee():
+    """04/12 (créateur : « polices de 2016 ») : chaque chaîne active a sa police moderne, fichier présent."""
+    for cid, c in config.comptes().items():
+        if not c.get("actif", True): continue
+        p = (config.themes().get(c.get("theme"), {}).get("style_visuel") or {}).get("polices") or {}
+        assert p.get("texte") and (ICI / "squabot/polices" / p["texte"]).exists(), cid

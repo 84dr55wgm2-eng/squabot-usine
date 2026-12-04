@@ -779,7 +779,7 @@ def fabriquer(dossier, planche_seule=False):
             print("  place du texte :", {k: y for k, y in mf["y"].items() if y != 960} or "milieu partout", flush=True)
         except Exception as e: print("  mesures du fond :", e, flush=True)
         sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, style_h,
-                                       (c or {}).get("nom", v["compte"]), srcs)
+                                       (c or {}).get("nom", v["compte"]), srcs, th["style_visuel"].get("polices"))
         try: candidats = miniature.images_cles(dossier / "fond.mp4", v["_plans"], dossier)   # images SANS textes
         except Exception as e: print("  images de miniature :", e, flush=True)
         (dossier / "fond.mp4").unlink(missing_ok=True)    # fond sans habillage : lourd, plus utile

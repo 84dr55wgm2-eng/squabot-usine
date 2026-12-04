@@ -7,3 +7,6 @@ Licences libres (SIL Open Font License 1.1 ou Apache 2.0) (usage commercial auto
 - `JetBrainsMono-Bold.ttf` : JetBrains Mono, JetBrains (OFL 1.1).
 - `Montserrat-ExtraBold.ttf` : Montserrat, Julieta Ulanovsky (OFL 1.1).
 - `AbrilFatface-Regular.ttf` : Abril Fatface, TypeTogether (OFL 1.1).
+- 04/12 (refonte des polices, tri de 713 polices libres Google Fonts → 229 épaisses → 24 testées sur image) :
+  `LuckiestGuy` (Apache 2.0), `BagelFatOne`, `Bungee`, `ProtestStrike`, `LilitaOne`, `Sigmar`, `DynaPuff` (OFL 1.1),
+  woff2 latin (accents français compris). Choisies par thème dans `style_visuel.polices` (texte / titre).

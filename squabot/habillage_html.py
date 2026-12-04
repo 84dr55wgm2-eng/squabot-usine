@@ -272,7 +272,7 @@ def outil():
     return None
 
 
-def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=None):
+def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=None, polices=None):
     outils = outil()
     if outils is None: raise RuntimeError("hyperframes absent (npm ci dans habillage/)")
     dossier = Path(dossier).resolve()          # hyperframes tourne depuis son propre dossier : chemins absolus
@@ -287,6 +287,12 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
     shutil.copy(ICI / "polices/JetBrainsMono-Bold.ttf", projet / "Mono.ttf")
     shutil.copy(ICI / "polices/Montserrat-ExtraBold.ttf", projet / "Mont.ttf")
     shutil.copy(ICI / "polices/AbrilFatface-Regular.ttf", projet / "Abril.ttf")
+    # 04/12 (créateur : « polices de 2016 ») : police par chaîne. Le texte remplace Mont et Noir, le titre remplace Anton
+    # (le navigateur reconnaît le woff2 par son contenu, quel que soit le nom du fichier).
+    for role, noms in (("texte", ("Mont.ttf", "Noir.otf")), ("titre", ("Anton.woff2",))):
+        p = (polices or {}).get(role)
+        if p and (ICI / "polices" / p).exists():
+            for n in noms: shutil.copy(ICI / "polices" / p, projet / n)
     duree = _duree(fond_mp4)
     (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, sources=sources))
     sortie = dossier / "video.mp4"

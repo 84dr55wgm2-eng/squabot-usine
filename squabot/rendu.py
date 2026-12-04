@@ -8,13 +8,14 @@ from . import images
 W, H, FPS = 1080, 1920, 30
 POL = Path(__file__).parent / "polices"
 _cache_polices = {}
+FICHIERS = {"noir": "InterDisplay-Black.otf", "serif": "Caladea-Bold.ttf", "mono": "JetBrainsMono-Bold.ttf"}
 
 
 def police(nom, taille):
-    k = (nom, int(taille))
+    fichier = FICHIERS[nom]
+    k = (fichier, int(taille))
     if k not in _cache_polices:
-        _cache_polices[k] = ImageFont.truetype(str(POL / {"noir": "InterDisplay-Black.otf", "serif": "Caladea-Bold.ttf",
-                                                           "mono": "JetBrainsMono-Bold.ttf"}[nom]), max(8, int(taille)))
+        _cache_polices[k] = ImageFont.truetype(str(POL / fichier), max(8, int(taille)))
     return _cache_polices[k]
 
 
@@ -38,6 +39,8 @@ class Rendu:
         self.nu = nu        # image sans aucun texte : l'habillage (HTML) est posé par-dessus ensuite
         self.v, self.mots, self.assets, self.duree = video, mots, assets, duree
         c = theme["style_visuel"]["couleurs"]
+        p = (theme["style_visuel"].get("polices") or {}).get("texte")      # 04/12 : police de la chaîne (fini 2016)
+        FICHIERS["noir"] = p if p and (POL / p).exists() else "InterDisplay-Black.otf"
         self.FOND, self.PAPIER, self.ACCENT, self.OR = (hexa(c[k]) for k in ("fond", "papier", "accent", "or"))
         self.ENCRE = (30, 24, 20)
         self.plans = video["_plans"]                      # plans résolus : debut, fin, index des mots
