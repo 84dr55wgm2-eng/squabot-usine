@@ -20,7 +20,7 @@ VOIX_HOMMES = ["Charon", "Puck", "Orus", "Fenrir", "Algenib", "Iapetus", "Umbrie
 VOIX_FEMMES = ["Kore", "Aoede", "Leda", "Zephyr", "Despina", "Callirrhoe", "Autonoe", "Erinome", "Laomedeia", "Vindemiatrix"]
 EDGE = {"homme": "fr-FR-HenriNeural", "femme": "fr-FR-DeniseNeural"}
 MOTS_MIN, MOTS_MAX = 105, 185           # ≈ 45 à 75 s de dialogue
-PLANS_MIN, PLANS_MAX = 16, 30
+PLANS_MIN, PLANS_MAX = 14, 30
 HORS_CHAMP_MAX = 0.25                   # au plus 1 plan sur 4 où celui qui parle n'est pas dessiné
 
 
@@ -146,6 +146,27 @@ Réponds en JSON seulement :
  "plans": [{{"a": "premiers mots", "persos": ["NOM"], "cadrage": "gros plan", "lieu": "cle", "action": "english: what they do, emotion"}}]}}"""
 
 
+def _n(w): return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", w.lower()).encode("ascii", "ignore").decode())
+
+
+def trouver(mots, a, depuis=0):
+    """Indice du mot où commence « a » dans le script, à partir de `depuis` (tolère ponctuation, accents, casse, et
+    un 1er mot raté). None si introuvable."""
+    cible = [_n(w) for w in a.split() if _n(w)][:4]
+    norm = [_n(w) for w in mots]
+    if not cible: return None
+    def cherche(c, decal=0):
+        for k in range(max(depuis, decal), len(norm) - len(c) + 1):
+            if norm[k:k + len(c)] == c: return k - decal
+    for n in sorted({len(cible), min(2, len(cible))}, reverse=True):
+        k = cherche(cible[:n])
+        if k is not None: return k
+    if len(cible) >= 3:                           # 1er mot raté : on cale sur les 2 suivants
+        k = cherche(cible[1:3], 1)
+        if k is not None: return k
+    return cherche(cible[:1])
+
+
 def valider(ep, b):
     """Liste des problèmes (vide = bon). Mêmes règles que la consigne, vérifiées pour de vrai."""
     pb = []
@@ -162,12 +183,14 @@ def valider(ep, b):
     plans = ep.get("plans") or []
     if not PLANS_MIN <= len(plans) <= PLANS_MAX: pb.append(f"{len(plans)} plans (il en faut {PLANS_MIN} à {PLANS_MAX})")
     script = " ".join(str(l.get("dit", "")) for l in dia)
+    mots = script.split()
     qui_mot = [l.get("qui") for l in dia for _ in str(l.get("dit", "")).split()]
     pos, hors, debuts = 0, 0, []
     for p in plans:
-        c = script.find(str(p.get("a", "")), pos) if p.get("a") else -1
-        if c < 0: pb.append(f"plan « {p.get('a')} » : ces mots ne sont pas dans le dialogue (dans l'ordre)"); continue
-        debuts.append((len(script[:c].split()), p)); pos = c + len(p["a"])
+        k = trouver(mots, str(p.get("a", "")), pos)
+        if k is None: pb.append(f"plan « {p.get('a')} » : ces mots ne sont pas dans le dialogue (dans l'ordre)"); continue
+        p["a"] = " ".join(mots[k:k + max(2, min(4, len(str(p['a']).split())))])   # les mots EXACTS du script
+        debuts.append((k, p)); pos = k + 1
         if set(p.get("persos") or []) - persos: pb.append(f"plan « {p['a']} » : persos inconnus {p.get('persos')}")
         if not p.get("action"): pb.append(f"plan « {p['a']} » : pas d'action")
         if p.get("lieu") not in (ep.get("lieux") or {}): pb.append(f"plan « {p['a']} » : lieu « {p.get('lieu')} » absent de « lieux »")
@@ -192,7 +215,7 @@ def _voix_libre(b, genre):
     return next((v for v in (VOIX_FEMMES if genre == "femme" else VOIX_HOMMES) if v not in prises), "Puck")
 
 
-def ecrire(cid, creneau, essais=3):
+def ecrire(cid, creneau, essais=5):
     """Écrit l'épisode suivant de la série → data/videos/<id>/video.json (statut « dessins ») + lots/<id>.json."""
     from . import llm
     b = bible(cid)
