@@ -52,6 +52,12 @@ def test_sous_titres_anglais(tmp_path):
 def test_bandes_noires():
     src = (ICI / "squabot" / "controle.py").read_text()
     assert "grandes bandes noires" in src and "GRAVE" in src
+    import cv2
+    from squabot import images
+    p = str(Path(os.environ.get("TMPDIR", "/tmp")) / "photo_h.jpg")
+    cv2.imwrite(p, np.random.default_rng(1).integers(60, 200, (600, 1000, 3), dtype=np.uint8))
+    im, _ = images.preparer(p, generee=False)                                             # photo horizontale (Teddy Riner, 04/12)
+    assert im.shape[:2] == (1920, 1080) and im[:200].mean() > 40 and im[-200:].mean() > 40   # pas de bande noire
 
 
 def test_fautes_orales():
@@ -89,6 +95,9 @@ def test_images_fixes():
 
 def test_un_seul_clip():
     assert "il en faut au moins 2" in (ICI / "squabot/controle.py").read_text()
+    pl = [{"a": "x", "type": "illustration", "visuels": [{"x": "https://x.com/a/status/1"}]}] * 4
+    b, _ = qualite.controler({"theme": "jeux-video", "script": "Un jeu sort.", "plans": pl})
+    assert any("clip(s) différent" in x for x in b)                                       # régression Iron Man, 04/12
 
 
 def test_ancien_format():

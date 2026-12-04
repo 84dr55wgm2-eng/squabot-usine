@@ -34,6 +34,10 @@ def controler(v, autres=()):
     plans = v.get("plans") or []
     # 04/12 (refonte) : brouillon cassé de l'IA de secours (Slingshot : 0 plan, script coupé « Abonne-toi pour d »)
     if not plans: bloq.append("aucun plan : renvoyer la liste « plans » complète")
+    # 04/12 (leçon un-seul-clip, régression Iron Man) : vérifié dès l'écriture, pas après fabrication
+    sources = {w.get("x") for p in plans for w in p.get("visuels") or [] if (w or {}).get("x")}
+    if v.get("theme") == "jeux-video" and plans and len(sources) < 2:
+        bloq.append(f"seulement {len(sources)} clip(s) différent(s) : jeu vidéo = au moins 2 clips différents")
     if script and not re.search(r"[.!?…»\"')]\s*$", script): bloq.append("script coupé en plein milieu : finir la dernière phrase")
     if v.get("verite") == "verifiee" and any("x.com/" in str(s) for s in v.get("sources") or []) and plans:
         # 02/12 (créateur) : une actu avec des clips de l'événement se MONTRE, elle ne défile pas en photos

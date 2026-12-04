@@ -198,17 +198,22 @@ def preparer(chemin, teinte="sepia", generee=True, recadrage=None):
     h, w = im.shape[:2]
     l, t, r, b = recadrage or ((0.0, 0.0, 0.0, 0.045) if generee else (0, 0, 0, 0))
     im = im[int(h * t):int(h * (1 - b)), int(w * l):int(w * (1 - r))]
-    if generee or im.shape[0] / im.shape[1] >= 1.35:      # image déjà verticale : plein cadre
-        s = max(W / im.shape[1], H / im.shape[0])
-        im = cv2.resize(im, (round(im.shape[1] * s), round(im.shape[0] * s)), interpolation=cv2.INTER_LANCZOS4)
-        y0, x0 = (im.shape[0] - H) // 2, (im.shape[1] - W) // 2
-        im = im[y0:y0 + H, x0:x0 + W]
-    else:                                                 # photo horizontale : entière, bandes noires (comme les clips)
-        s = min(W / im.shape[1], H / im.shape[0])
-        im = cv2.resize(im, (round(im.shape[1] * s), round(im.shape[0] * s)),
-                        interpolation=cv2.INTER_LANCZOS4 if s > 1 else cv2.INTER_AREA)
-        fond = np.zeros((H, W, 3), np.uint8); y0, x0 = (H - im.shape[0]) // 2, (W - im.shape[1]) // 2
-        fond[y0:y0 + im.shape[0], x0:x0 + im.shape[1]] = im; im = fond
+    # 04/12 (leçon bandes-noires, Teddy Riner) : une photo horizontale remplit aussi tout l'écran, recadrée sur le visage
+    s = max(W / im.shape[1], H / im.shape[0])
+    cx = 0.5
+    if not generee and im.shape[1] > im.shape[0] * 0.6:
+        try:
+            from .placement import visages
+            vs = visages(cv2.cvtColor(im, cv2.COLOR_RGB2BGR))
+            if vs:
+                x, y, w, h = max(vs, key=lambda r: r[2] * r[3])
+                cx = (x + w / 2) / im.shape[1]
+        except Exception: pass
+    im = cv2.resize(im, (round(im.shape[1] * s), round(im.shape[0] * s)),
+                    interpolation=cv2.INTER_LANCZOS4 if s > 1 else cv2.INTER_AREA)
+    y0 = (im.shape[0] - H) // 2
+    x0 = int(min(max(cx * im.shape[1] - W / 2, 0), im.shape[1] - W))
+    im = im[y0:y0 + H, x0:x0 + W]
     return im, profondeur(im)
 
 
