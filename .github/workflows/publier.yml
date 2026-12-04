@@ -31,7 +31,7 @@ jobs:
           path: donnees
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
-      - run: pip install -q PyYAML==6.0.3 cryptography==50.0.1
+      - run: pip install -q PyYAML==6.0.3 cryptography==50.0.1 numpy soundfile pillow   # 04/12 : recontrôle (voix) et médias de l'appli
       - run: python -m squabot publier && python -m squabot index && python -m squabot etat; python -m squabot bienvenue-ntfy || true; python -m squabot sans-tags || true; python -m squabot doublons || true; python -m squabot analyser || true
       - name: État chiffré pour l'appli (branche etat, lisible sans compte)
         if: always()

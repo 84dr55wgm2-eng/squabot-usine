@@ -226,3 +226,11 @@ def test_double_publication(monkeypatch):
     wf = (ICI / ".github/workflows/publier.yml").read_text()     # cause : « etat » a planté, l'enregistrement n'a pas tourné
     assert wf.split("name: Enregistrer")[1].lstrip().startswith("if: always()")
     assert 'setdefault("id"' in (ICI / "squabot/etat.py").read_text()
+
+
+
+def test_publication_bloquee():
+    """04/12 : publier.yml plantait à chaque passage (numpy absent pour le recontrôle) → plus rien ne partait."""
+    import yaml
+    wf = (ICI / ".github/workflows/publier.yml").read_text()
+    assert "numpy" in wf and "soundfile" in wf and "recontrôle impossible" in (ICI / "squabot/publier.py").read_text()

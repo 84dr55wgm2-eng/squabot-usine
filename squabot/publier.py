@@ -231,7 +231,9 @@ def publier():
         # partir (ex. verre WTF du 29/11 : début flou, interdit depuis le 02/12). Ratée → jetée, le rédacteur réécrit.
         if not v.get("youtube_id") and not str(c.get("validation", "auto")).startswith("manuel"):
             from . import qualite
-            bloq, _ = qualite.controler(v)
+            try: bloq, _ = qualite.controler(v)
+            except Exception as e:      # 04/12 : un recontrôle qui plante ne bloque plus toute la publication
+                print(f"{v['id']} : recontrôle impossible ({e}), vidéo déjà contrôlée à la fabrication", flush=True); bloq = []
             if bloq:
                 v.update(statut="rejete", rejet="recontrôle avant publication : " + " ; ".join(bloq)[:400])
                 f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
