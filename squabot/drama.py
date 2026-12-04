@@ -62,6 +62,13 @@ def fiche_de(p):
             "plain light grey studio background")
 
 
+def evoluer(fiche, tenue):
+    """Même perso (tête, visage, corps), nouvelle tenue : seule la partie vêtements de la fiche change."""
+    m = re.search(r"(adult (?:human|woman|man)(?: body)?, )(.*?)(, character design reference)", fiche or "")
+    if not m: return None
+    return fiche[:m.start(2)] + tenue.strip().rstrip(".") + fiche[m.end(2):]
+
+
 def composer(plan, lieux, persos):
     """Prompt d'image d'un plan, assemblé par le code (pas par l'IA) : cadrage + action + lieu fixe de l'épisode +
     rappel de la tête des persos + « mêmes persos que les références ». Jamais de fond de studio."""
@@ -146,6 +153,8 @@ FORMAT DE L'ÉPISODE :
   ANGLAIS : ce que font les persos à l'image et leur émotion, en les nommant comme dans leur fiche (« the potato man »,
   « the pineapple man »…). JAMAIS leur apparence (vêtements, lunettes, cheveux, couleurs) : la fiche s'en charge,
   sinon le perso change d'allure. Tout perso nommé dans l'action doit être dans « persos ».
+- Un perso peut ÉVOLUER pour de bon (« evolution ») si l'histoire le change (ruiné → haillons, promu → costume) : sa
+  nouvelle allure reste ensuite dans tous les épisodes suivants. Un seul changement par épisode, jamais gratuit.
 - 1 image impossible (WTF) au moins : décrite clairement dans l'action, lisible en une image.
 
 Réponds en JSON seulement :
@@ -156,6 +165,7 @@ Réponds en JSON seulement :
  "nouveau_perso": null ou {{"NOM": {{"qui": "description française courte", "genre": "homme|femme", "jeu": "comment il parle",
    "nom_anglais": "watermelon judge", "age": "elderly|middle-aged|young", "tete": "a real giant watermelon with dark green striped rind (EN ANGLAIS, la matière de la tête)",
    "visage": "big stern Pixar eyes, bushy eyebrows (EN ANGLAIS)", "tenue": "black judicial robe with a white jabot (EN ANGLAIS, couleurs précises)"}}}},
+ "evolution": null ou {{"NOM": {{"tenue": "nouvelle tenue EN ANGLAIS (couleurs précises)", "pourquoi": "ce qui l'a changé dans l'histoire"}}}},
  "dialogue": [{{"qui": "NOM", "dit": "…"}}],
  "lieux": {{"cle": "english detailed location, time of day, lighting"}},
  "plans": [{{"a": "premiers mots", "persos": ["NOM"], "cadrage": "gros plan", "lieu": "cle", "action": "english: what they do, emotion"}}]}}"""
@@ -259,8 +269,17 @@ def _ranger(cid, b, ep, n_ep, creneau):
         b["persos"][nom] = {"qui": p["qui"], "fiche": fiche_de(p), "image": None,
                             "voix": {"gemini": _voix_libre(b, genre), "edge": EDGE.get(genre, EDGE["homme"]), "jeu": p.get("jeu", "")}}
     vid = f"{creneau[:10]}-drama-{_slug(ep['titre'])}"
+    avant = {}                                    # 04/12 (créateur) : une évolution n'est pas éphémère, elle reste
+    for nom, e in list((ep.get("evolution") or {}).items())[:1]:
+        p = b["persos"].get(nom); nf = evoluer(p.get("fiche"), e.get("tenue", "")) if p else None
+        if not nf: continue
+        p.setdefault("historique", []).append({"episode": n_ep - 1, "fiche": p["fiche"], "image": p.get("image")})
+        if p.get("image"): avant[f"fiche_{nom.lower()}_avant"] = p["image"]
+        p.update(fiche=nf, image=None, evolue_a=n_ep, evolution=e.get("pourquoi", ""))
     dossier = f"data/dessins/{vid}"
-    images = {f"fiche_{n.lower()}": {"p": p["fiche"]} for n, p in b["persos"].items()}
+    images = {f"fiche_{n.lower()}": {"p": p["fiche"] + (", exact same face and head as in the reference image" if f"fiche_{n.lower()}_avant" in avant else ""),
+                                     **({"refs": [f"fiche_{n.lower()}_avant"]} if f"fiche_{n.lower()}_avant" in avant else {})}
+              for n, p in b["persos"].items()}
     decors, plans = {}, []
     for i, p in enumerate(ep["plans"], 1):
         cle = f"p{i:02d}"
@@ -270,7 +289,7 @@ def _ranger(cid, b, ep, n_ep, creneau):
         z = [1.0, 1.1] if i % 2 else [1.1, 1.0]
         plans.append({"a": p["a"], "type": "illustration", "scene": {"decor": cle, "camera": {"zoom": z, "centre": [0.5, 0.4]}}})
     lot = {"modele": "klein", "taille": [768, 1344], "style": b.get("style_images", ""), "images": images,
-           "fiches_de": {f"fiche_{n.lower()}": p["image"] for n, p in b["persos"].items() if p.get("image")}}
+           "fiches_de": {**{f"fiche_{n.lower()}": p["image"] for n, p in b["persos"].items() if p.get("image")}, **avant}}
     (config.RACINE / "lots").mkdir(exist_ok=True)
     (config.RACINE / "lots" / f"{vid}.json").write_text(json.dumps(lot, ensure_ascii=False, indent=1))
     arc = ep.get("arc") or {}

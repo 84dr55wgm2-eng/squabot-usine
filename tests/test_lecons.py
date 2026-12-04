@@ -328,6 +328,8 @@ def test_drama_fiche_recopiee():
           "plans": [{"a": "bonjour mon", "persos": ["PATATE"], "lieu": "hall", "action": "the potato man wearing glasses next to the pineapple man"}]}
     pb = " ".join(drama.valider(ep, b))
     assert "apparence" in pb and "ANANAS" in pb
+    nf = drama.evoluer("a potato man: his whole head is a real brown potato, adult human body, grey cardigan, character design reference, plain grey", "ragged coat")
+    assert "whole head is a real brown potato" in nf and "ragged coat" in nf and "grey cardigan" not in nf   # évolution durable, même tête
     fiches = glob.glob(str(config.RACINE / "data/dessins/drama-loyer/fiche_*.jpg"))
     if fiches: assert all(drama.fond_studio(f) for f in fiches)
 
