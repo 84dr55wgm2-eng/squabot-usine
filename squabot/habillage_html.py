@@ -74,10 +74,13 @@ STYLES = {
   letter-spacing:.02em;opacity:0;white-space:nowrap;-webkit-text-stroke:8px rgba(0,0,0,.85);paint-order:stroke fill;
   text-shadow:0 6px 18px rgba(0,0,0,.5)}
 .sous{position:absolute;left:0;right:0;top:960px;transform:translateY(-50%);text-align:center;opacity:0}
-.sous .boite{display:inline-block;font-size:62px;line-height:1.08;color:#fff;text-transform:uppercase;max-width:900px;
-  -webkit-text-stroke:10px rgba(0,0,0,.9);paint-order:stroke fill;text-shadow:0 6px 18px rgba(0,0,0,.45)}
+.sous .boite{display:inline-block;font-size:68px;line-height:1.08;color:#fff;text-transform:uppercase;max-width:900px;
+  -webkit-text-stroke:14px #000;paint-order:stroke fill;
+  text-shadow:0 0 18px rgba(0,0,0,.95),0 0 36px rgba(0,0,0,.8),0 6px 0 rgba(0,0,0,.9)}
+.titre .petit{display:inline-block;font:800 36px Mont,sans-serif;color:#0c0c0e;background:#3de0c8;padding:8px 20px;
+  border-radius:10px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:22px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .sous span{display:inline-block;margin:0 .1em}
-.sous.cle .boite{color:#3de0c8}
+.sous.cle .boite{color:#ffd23f}
 .sous.serif .boite{font-family:Abril,serif;text-transform:none;font-size:72px;letter-spacing:.01em}
 .xp,.flash{display:none}""",
         "fixe": '<div class="xp"><i id="xp"></i></div><div class="flash" id="flash"></div>',
@@ -131,7 +134,7 @@ STYLES["net3d"] = {**STYLES["net"], "split": True, "css": STYLES["net"]["css"] +
 .titre span.b{{font-family:Anton,Mont,sans-serif;font-size:118px;line-height:1.02;letter-spacing:.01em;color:#fff;
   -webkit-text-stroke:0;text-shadow:{RELIEF};transform-style:preserve-3d}}
 .titre span.b .ch{{display:inline-block;transform-origin:50% 100% -20px}}
-.sous.cle .boite{{color:#3de0c8;-webkit-text-stroke:8px rgba(0,0,0,.9);text-shadow:{",".join(f"{k}px {k}px 0 #06302b" for k in range(1, 6))}}}"""}
+.sous.cle .boite{{color:#ffd23f;-webkit-text-stroke:8px rgba(0,0,0,.9);text-shadow:{",".join(f"{k}px {k}px 0 #5a3d00" for k in range(1, 6))}}}"""}
 
 
 def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS X · LIVE", sources=None):
@@ -162,7 +165,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
         elif p.get("texte") or p.get("type") == "titre":
             txt = p.get("texte") or p.get("grand") or ""
             petit = p.get("petit")
-            corps.append(f'<div class="titre" id="t{i}">' + (f'<div style="font:34px Mono,monospace;color:#39f5ff;letter-spacing:.2em;margin-bottom:14px">{_e(petit)}</div>' if petit else "")
+            corps.append(f'<div class="titre" id="t{i}">' + (f'<div class="petit">{_e(petit)}</div>' if petit else "")
                          + f'<span class="b">{_e(txt)}</span></div>')
             if st.get("split"):              # lettres qui basculent en 3D une par une (SplitText, gratuit depuis 2025)
                 js += [f'tl.set("#t{i}",{{opacity:1}},{t:.2f});',
@@ -253,7 +256,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             "@font-face{font-family:Noir;src:url(Noir.otf)}@font-face{font-family:Mono;src:url(Mono.ttf)}"
             "@font-face{font-family:Anton;src:url(Anton.woff2)}@font-face{font-family:Mont;src:url(Mont.ttf)}@font-face{font-family:Abril;src:url(Abril.ttf)}"
             "html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}"
-            "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}" + OUTILS_CSS + st["css"] + "</style></head><body>"
+            "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}"
+            ".petit{font:34px Mono,monospace;color:#39f5ff;letter-spacing:.2em;margin-bottom:14px}" + OUTILS_CSS + st["css"] + "</style></head><body>"
             '<div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="30">'
             f'<video id="fond" class="clip" src="fond.mp4" data-start="0" data-duration="{duree:.2f}" data-has-audio="true"></video>'
             + st["fixe"].format(marque=_e(marque.upper()), etiquette=_e(etiquette)) + "".join(corps)
