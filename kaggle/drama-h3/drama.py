@@ -70,22 +70,23 @@ def faire(t, graine, suffixe=""):
 
 
 for t in TRAVAUX:
-    rapport[t["cle"]] = faire(t, 42)
+    rapport[t["cle"]] = faire(t, (t.get("graines") or [42, 1234])[0])
     json.dump(rapport, open(f"{SORTIE}/rapport.json", "w"), indent=1)
 
 # 2e passe : les pires clips (note nettement au-dessus de la médiane) refaits avec une autre graine ; on garde le meilleur.
 import statistics
 notes = {k: r["note"] for k, r in rapport.items() if r.get("ok")}
 if len(notes) >= 4:
-    med = statistics.median(notes.values())
-    pires = sorted((k for k, n in notes.items() if n > max(1.3 * med, med + 0.3)), key=lambda k: -notes[k])[:6]
+    med = statistics.median(notes.values()) if len(notes) >= 4 else 99
+    # 04/12 : note > 3 = saut d'image (saccade : lunettes/visage qui changent d'un coup), refait même si la médiane est haute
+    pires = sorted((k for k, n in notes.items() if n > max(1.3 * med, med + 0.3) or n > 3), key=lambda k: -notes[k])[:8]
     pires += [t["cle"] for t in TRAVAUX if not rapport[t["cle"]].get("ok")]
     print("A REFAIRE", pires, "médiane", med, flush=True)
     for t in TRAVAUX:
         k = t["cle"]
         if k not in pires: continue
         if time.time() - T0 > 4.4 * 3600: print("plus le temps pour", k, flush=True); break
-        r2 = faire(t, 1234, "_b")
+        r2 = faire(t, (t.get("graines") or [42, 1234])[1], "_b")
         if r2.get("ok") and (not rapport[k].get("ok") or r2["note"] < rapport[k]["note"]):
             os.replace(f"{SORTIE}/h3_{k}_b.mp4", f"{SORTIE}/h3_{k}.mp4"); r2["refait"] = True; rapport[k] = r2
             print("GARDE 2e", k, flush=True)

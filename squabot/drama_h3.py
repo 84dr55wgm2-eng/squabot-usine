@@ -131,6 +131,7 @@ def preparer(vid, dossier, seulement=None, mode="fl2va"):
         n = 4 * int((dur * FPS + 3) // 4) + 1
         t = {"cle": dec, "image": base64.b64encode(b.getvalue()).decode(), "son": base64.b64encode(son).decode(),
              "prompt": prompt(lot, dec, qui), "images": n, "qui": qui}
+        if seulement: t["graines"] = [7, 2027]       # 04/12 : plan relancé → autres graines (sinon le même clip revient)
         fiches = [r[6:].upper() for r in (lot.get(dec, {}).get("refs") or []) if r.startswith("fiche_")][:2]
         dos = Path(config.RACINE / v["decors"][dec]["fichier"]).parent
         if mode == "ref2va" and fiches and all((dos / f"fiche_{q.lower()}.jpg").exists() for q in fiches):
