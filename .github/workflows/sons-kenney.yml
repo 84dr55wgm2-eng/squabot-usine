@@ -10,7 +10,9 @@ jobs:
       - run: |
           mkdir -p sons && cd sons
           for p in impact-sounds interface-sounds digital-audio; do
-            url=$(curl -sSL "https://kenney.nl/assets/$p" | grep -oE 'https://kenney\.nl/media/pages/assets/[^"]+\.zip' | head -1)
+            curl -sSL -A "Mozilla/5.0" "https://kenney.nl/assets/$p" -o page.html; wc -c page.html
+            grep -oiE '[^"'"'"' ]*\.zip[^"'"'"' ]*|[^"'"'"' ]*download[^"'"'"' ]*' page.html | sort -u | head -10
+            url=$(grep -oE 'https?://[^"'"'"' ]+\.zip' page.html | head -1)
             echo "$p -> $url"
             [ -n "$url" ] && curl -sSL -o "$p.zip" "$url" && unzip -q -o "$p.zip" -d "$p" && rm "$p.zip"
           done
