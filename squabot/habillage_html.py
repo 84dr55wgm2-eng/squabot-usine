@@ -50,9 +50,8 @@ STYLES = {
 .xp i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#39f5ff,#ff2e88)}
 .xp em{position:absolute;right:0;top:-48px;font:30px Mono,monospace;color:#fff;font-style:normal}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}""",
-        "fixe": '<div class="lignes"></div>'
-                '<div class="hud"><div class="marque">{marque}</div></div>'
-                '<div class="xp"><i id="xp"></i><em>XP</em></div><div class="flash" id="flash"></div>',
+        # 04/12 (créateur) : plus de lignes horizontales, de nom de chaîne en coin, d'étiquette « CLIPS X · LIVE » ni de barre XP
+        "fixe": '<div class="xp" style="display:none"><i id="xp"></i></div><div class="flash" id="flash"></div>',
     },
     # Style actuel des Shorts (02/12, recherche herk-edit-kit / motionmaxxing) : aucun « habillage de page » (pas de marque
     # dans un coin, pas de barre de progression), sous-titres de 1 à 3 mots dans une même boîte sombre, changement sec,

@@ -373,9 +373,33 @@ def test_source_filmee_ecran(tmp_path):
     assert "filmée sur un écran" in (ICI / "squabot/controle.py").read_text()
 
 
+def test_habillage_de_page():
+    """04/12 : lignes horizontales, vignette, « CLIPS X · LIVE », nom de chaîne en coin, barre XP : bannis partout."""
+    from squabot import habillage_html as h
+    for nom, st in h.STYLES.items():
+        fixe = st["fixe"]
+        assert "lignes" not in fixe and "hud" not in fixe and "marque" not in fixe and "etiquette" not in fixe, nom
+        assert 'class="xp"><i' not in fixe or ".xp,.flash{display:none}" in st["css"] or 'style="display:none"' in fixe, nom
+        assert "repeating-linear-gradient" not in st["css"], nom
+
+
+def test_musique_enterrement():
+    """04/12 : musique molle + nappe sombre sous la musique ; chaînes actives = morceaux rythmés mesurés."""
+    import yaml
+    from squabot import config
+    mus = yaml.safe_load((config.RACINE / "musiques.yaml").read_text())
+    for th in ("insolite-wtf", "actu-mainstream", "gaming-tech"):
+        t = yaml.safe_load((config.RACINE / "themes" / f"{th}.yaml").read_text())
+        hum = t["musique"] if isinstance(t["musique"], list) else [t["musique"]]
+        assert all(h.startswith("rythme_") for h in hum), th
+        assert all(m.get("energie", 0) >= 1.6 for h in hum for m in mus[h]), th
+    s = (ICI / "squabot/son.py").read_text()
+    assert "nappe = nappe * 0.25 + m" not in s and "nappe = m" in s
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

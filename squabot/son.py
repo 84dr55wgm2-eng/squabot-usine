@@ -57,9 +57,14 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
             depart = int(min(len(m) * 0.08, 6 * sr))            # saute l'intro souvent vide
             m = m[depart:]
             while len(m) < n: m = np.concatenate([m, m])
-            m = m[:n] / (np.sqrt(np.mean(m[:n] ** 2)) + 1e-9) * 0.018  # fond : ~ -16 dB sous la voix (0,12)
-            m *= np.clip(t / 1.2, 0, 1) * np.clip((duree - t) / 1.8, 0, 1)
-            nappe = nappe * 0.25 + m
+            m = m[:n] / (np.sqrt(np.mean(m[:n] ** 2)) + 1e-9)
+            # 04/12 (créateur : « musique d'enterrement ») : plus de nappe synthétique sombre sous la musique ; la musique
+            # monte (≈ -13 dB sous la voix) et remonte encore dans les pauses de la voix (ducking), pour garder l'énergie.
+            w = int(0.25 * sr); env = np.convolve(np.abs(v[:n]) if len(v) >= n else np.pad(np.abs(v), (0, n - len(v))),
+                                                  np.ones(w) / w, mode="same")
+            parle = np.clip(env / 0.03, 0, 1)
+            m *= (0.045 - 0.02 * parle) * np.clip(t / 0.6, 0, 1) * np.clip((duree - t) / 1.8, 0, 1)
+            nappe = m
     coups = np.zeros(n)
     for s in impacts:
         i = int(s * sr); L = min(int(0.6 * sr), n - i)

@@ -345,5 +345,27 @@
   "motif": "filmé (sur|à) (la )?(télé|écran)|moiré|pixelis|mauvaise qualité",
   "depuis": "2026-12-04 21:00",
   "statut": "reglee"
+ },
+ "habillage-de-page": {
+  "id": "habillage-de-page",
+  "date": "2026-12-04",
+  "symptome": "WTF Club (verre en bois) — lignes horizontales sur tout l'écran, vignette / contours sombres, « CLIPS X · LIVE » en haut à gauche, nom de la chaîne en haut à droite, barre XP ; image moins nette et sombre",
+  "regle": "aucun habillage de page, sur aucune chaîne — ni lignes, ni vignette, ni étiquette, ni nom de chaîne en coin, ni barre de progression ; l'image remplit l'écran (recadrée, jamais de bandes)",
+  "garde": "habillage_html (« fixe » sans hud/lignes/xp visibles), rendu (ni vignette ni grain), fabrique.vertical (recadrage plein écran)",
+  "etape": "montage",
+  "motif": "lignes horizontales|scanline|vignette|contours noirs|CLIPS X|LIVE en haut|nom de la chaîne en haut|barre XP",
+  "depuis": "2026-12-04 21:30",
+  "statut": "reglee"
+ },
+ "musique-enterrement": {
+  "id": "musique-enterrement",
+  "date": "2026-12-04",
+  "symptome": "musique « d'enterrement » sur WTF Club (Cyberpunk City 2 + nappe synthétique sombre mixée dessous, musique à -16 dB)",
+  "regle": "chaînes actives = seulement des morceaux rythmés mesurés (force des attaques ≥ 1,6) ; aucune nappe synthétique sous une vraie musique ; musique ≈ -13 dB sous la voix et remontée dans les pauses",
+  "garde": "musiques.yaml (listes rythme_*, champ energie) + thèmes actifs sur rythme_* + son.mixer (nappe = musique seule, ducking)",
+  "etape": "montage",
+  "motif": "musique (d'enterrement|nulle|triste|gaze|ennuyeuse)|toujours la même musique",
+  "depuis": "2026-12-04 21:30",
+  "statut": "reglee"
  }
 }
