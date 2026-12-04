@@ -101,6 +101,8 @@ def ecrire():
                 if isinstance(e, (list, tuple)) and len(e) == 2: lo += e[0]; hi += e[1]
         return [round(lo, 2), round(hi, 2)]
     chaines = []
+    from . import coffre
+    coffre_branches = coffre.branches()
     for cid, c in comptes.items():
         y = st.get(cid, {})       # 03/12 : les chaînes en préparation figurent aussi dans l'appli, marquées
         nom = (y.get("titre") or c.get("nom", cid)) + ("" if c.get("actif", True) else " · en préparation")
@@ -110,7 +112,8 @@ def ecrire():
                         "vues_30j": y.get("vues_30j"), "revenus": rev(cid), "couleur": (config.themes().get(c.get("theme")) or {}).get("couleur"),
                         "publiees": sum(1 for x in publiees if x["compte"] == cid),
                         "a_venir": sum(1 for x in a_venir if x["compte"] == cid),
-                        "par_jour": (c.get("rythme") or {}).get("videos_par_jour")})
+                        "par_jour": (c.get("rythme") or {}).get("videos_par_jour"),
+                        "reseaux": coffre_branches.get(cid, [])})
     # photos de profil gardées dans les données (les applis les affichent sans dépendre de YouTube)
     for ch in chaines:
         if ch.get("avatar"):

@@ -131,6 +131,7 @@ const VUES = {
   traiter() { return `<h2>À régler</h2><p class="sous">Vidéos bloquées par le contrôle. Le bot les remplace seul ; ces boutons sont là si tu veux trancher toi-même.</p>${liste(E.a_traiter || [], true)}`; },
   chaines() { return `<h2>Mes chaînes</h2><div class="liste">${(E.chaines || []).map(c => `<div class="carte"><div class="ligne">${av(c)}<span><b>${esc(c.nom)}</b> <span class="sous">${esc(c.handle || "")}${c.actif === false ? " · en pause" : ""}</span></span></div>
       <div class="chiffres" style="margin-top:6px"><div><b>${nb(c.abonnes)}</b><span class="sous">abonnés</span></div><div><b>${nb(c.vues_30j)}</b><span class="sous">vues 30 j</span></div><div><b>${c.publiees || 0}</b><span class="sous">en ligne</span></div></div>
+      <div class="ligne" style="margin-top:6px"><span class="sous">TikTok : ${(c.reseaux || []).includes("tiktok") ? '<b style="color:var(--vert)">branché ✓</b> (vidéos en brouillon)' : "pas branché"}</span>${(c.reseaux || []).includes("tiktok") ? "" : `<button class="btn" data-tiktok="${esc(c.id)}">Brancher TikTok</button>`}</div>
       <div class="sous" style="margin-top:8px">Monétisation YouTube · ${nb(c.abonnes || 0)} / 1 000 abonnés</div><div class="jauge"><i style="width:${Math.min(100, (c.abonnes || 0) / 10)}%;background:${esc(c.couleur || "var(--rose)")}"></i></div></div>`).join("")}</div>`; }
 };
 
@@ -174,6 +175,12 @@ async function charger() {
 document.addEventListener("click", async e => {
   const o = e.target.closest("[data-onglet]"); if (o) { onglet = o.dataset.onglet; rendre(); scrollTo(0, 0); return; }
   if (e.target.closest("#maj")) { charger(); return; }
+  const tk = e.target.closest("[data-tiktok]");
+  if (tk) { tk.textContent = "…";
+    try { const r = await fetch("/tiktok/lien", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({code:lire("squabot-code"), compte:tk.dataset.tiktok})});
+      if (r.ok) { location.href = (await r.json()).url; return; }
+      tk.textContent = r.status === 503 ? "Clés TikTok à ajouter" : r.status === 401 ? "Code refusé" : "Erreur " + r.status; }
+    catch (x) { tk.textContent = "Hors ligne"; } return; }
   const d = e.target.closest("[data-dec]"); if (!d) return;
   e.preventDefault(); d.disabled = true; const avant = d.textContent; d.textContent = "…";
   try { const r = await fetch("/decision", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({code:lire("squabot-code"), id:d.dataset.id, action:d.dataset.dec})});

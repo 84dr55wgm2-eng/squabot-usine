@@ -1,6 +1,18 @@
 // Réveil Squabot (Cloudflare Worker, gratuit) : toutes les 15 min, vérifie que le « cœur » de l'usine tourne sur GitHub
 // et le relance s'il s'est arrêté. Les horaires de GitHub peuvent sauter des heures ; ceux de Cloudflare sont fiables.
 import { PAGE, ICONE } from "./page.js";   // 05/12 : suivi iPhone (page web, état chiffré lu dans le téléphone)
+async function codeOk(code, env) {      // code de l'appli vérifié par son empreinte SHA-256, comparaison à temps constant
+  const emp = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(code || "").trim().toUpperCase()))))
+    .map(b => b.toString(16).padStart(2, "0")).join("");
+  const att = String(env.APP_CODE_SHA || "");
+  let diff = emp.length ^ att.length;
+  for (let i = 0; i < Math.min(emp.length, att.length); i++) diff |= emp.charCodeAt(i) ^ att.charCodeAt(i);
+  return !!att && !diff;
+}
+async function signer(texte, env) {      // signature du « state » TikTok (contre un retour forgé)
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("tiktok:" + env.APP_CODE_SHA + env.REVEIL_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(texte)))).slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+}
 const DEPOT = "https://api.github.com/repos/84dr55wgm2-eng/squabot-usine/actions/workflows/";
 export default {
   async scheduled(event, env, ctx) {
@@ -24,14 +36,34 @@ export default {
     if (req.method === "GET" && url.pathname === "/manifest.json")
       return Response.json({ name: "Squabot", short_name: "Squabot", start_url: "/", display: "standalone", background_color: "#07070c",
         theme_color: "#07070c", icons: [{ src: "/icone.png", sizes: "180x180", type: "image/png" }] }, { headers: sur });
+    // TikTok (API officielle) : la page demande un lien d'accord signé, TikTok revient ici, on lance le branchement.
+    if (url.pathname === "/tiktok/lien" && req.method === "POST") {
+      let d; try { d = await req.json(); } catch { return new Response("JSON invalide", { status: 400 }); }
+      if (!(await codeOk(d.code, env))) return new Response("Code refusé", { status: 401 });
+      if (!env.TIKTOK_CLIENT_KEY) return new Response("Clés TikTok pas encore ajoutées", { status: 503 });
+      if (!/^[a-z0-9-]{2,40}$/.test(String(d.compte || ""))) return new Response("Compte invalide", { status: 400 });
+      const ts = String(Math.floor(Date.now() / 1000)), etat = `${d.compte}.${ts}.${await signer(d.compte + "." + ts, env)}`;
+      const q = new URLSearchParams({ client_key: env.TIKTOK_CLIENT_KEY, scope: "user.info.basic,video.upload", response_type: "code",
+                                      redirect_uri: url.origin + "/tiktok/retour", state: etat });
+      return Response.json({ url: "https://www.tiktok.com/v2/auth/authorize/?" + q });
+    }
+    if (url.pathname === "/tiktok/retour" && req.method === "GET") {
+      const html = (titre, texte) => new Response(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Squabot</title><body style="background:#07070c;color:#f4f4f7;font:17px -apple-system,system-ui;padding:40px 20px;text-align:center"><h1>${titre}</h1><p>${texte}</p><p><a href="/" style="color:#ff375f">Retour à Squabot</a></p>`, { headers: { ...sur, "Content-Type": "text/html; charset=utf-8" } });
+      const [compte, ts, sig] = String(url.searchParams.get("state") || "").split(".");
+      const code = url.searchParams.get("code");
+      if (!code) return html("Branchement annulé", "TikTok n'a pas donné son accord.");
+      if (!compte || !ts || sig !== await signer(compte + "." + ts, env) || Date.now() / 1000 - Number(ts) > 900)
+        return html("Lien expiré", "Recommence depuis Squabot → Chaînes → Brancher TikTok.");
+      const h = { "Authorization": "Bearer " + env.REVEIL_TOKEN, "Accept": "application/vnd.github+json",
+                  "User-Agent": "squabot-reveil", "X-GitHub-Api-Version": "2022-11-28" };
+      const r = await fetch(DEPOT + "brancher-tiktok.yml/dispatches", { method: "POST", headers: h,
+        body: JSON.stringify({ ref: "main", inputs: { compte, code: code.slice(0, 500) } }) });
+      return r.ok ? html("TikTok branché ✓", "Le compte sera relié dans une minute. Les vidéos arriveront en brouillon dans ta boîte de réception TikTok.")
+                  : html("Erreur", "GitHub : " + r.status + ". Réessaie dans quelques minutes.");
+    }
     if (url.pathname !== "/decision" || req.method !== "POST") return new Response("Squabot réveil : OK");
     let d; try { d = await req.json(); } catch { return new Response("JSON invalide", { status: 400 }); }
-    const emp = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(d.code || "").trim().toUpperCase()))))
-      .map(b => b.toString(16).padStart(2, "0")).join("");
-    const att = String(env.APP_CODE_SHA || "");
-    let diff = emp.length ^ att.length;
-    for (let i = 0; i < Math.min(emp.length, att.length); i++) diff |= emp.charCodeAt(i) ^ att.charCodeAt(i);
-    if (!att || diff) return new Response("Code refusé", { status: 401 });
+    if (!(await codeOk(d.code, env))) return new Response("Code refusé", { status: 401 });
     if (!/^[a-z0-9-]{5,100}$/.test(String(d.id || "")) || !/^(valider|rejeter|aime|aime-pas|note-([1-9]|10))$/.test(String(d.action || "")))
       return new Response("Demande invalide", { status: 400 });
     const h = { "Authorization": "Bearer " + env.REVEIL_TOKEN, "Accept": "application/vnd.github+json",

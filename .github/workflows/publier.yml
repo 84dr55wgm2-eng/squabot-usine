@@ -19,6 +19,8 @@ jobs:
       SQUABOT_CLE: ${{ secrets.SQUABOT_CLE }}
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
       GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -33,7 +35,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
       - run: pip install -q PyYAML==6.0.3 cryptography==50.0.1 numpy soundfile pillow   # 04/12 : recontrôle (voix) et médias de l'appli
-      - run: python -m squabot publier && python -m squabot index && python -m squabot etat; python -m squabot bienvenue-ntfy || true; python -m squabot sans-tags || true; python -m squabot doublons || true; python -m squabot analyser || true
+      - run: python -m squabot publier && (python -m squabot.tiktok envoyer || true) && python -m squabot index && python -m squabot etat; python -m squabot bienvenue-ntfy || true; python -m squabot sans-tags || true; python -m squabot doublons || true; python -m squabot analyser || true
       - name: Garantie 1 vidéo par jour et par chaîne (aujourd'hui + demain)
         if: always()
         env: {GH_TOKEN: "${{ github.token }}"}

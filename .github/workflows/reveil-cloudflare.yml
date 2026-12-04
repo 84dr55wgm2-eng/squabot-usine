@@ -13,6 +13,7 @@ jobs:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           REVEIL: ${{ secrets.REVEIL_TOKEN }}
+          TTK: ${{ secrets.TIKTOK_CLIENT_KEY }}
         run: |
           T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
           [ -z "$REVEIL" ] && { echo "Secret REVEIL_TOKEN absent"; exit 1; }
@@ -24,6 +25,8 @@ jobs:
           echo "== secret"; curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data "$(python3 -c 'import json,os;print(json.dumps({"name":"REVEIL_TOKEN","text":os.environ["REVEIL"],"type":"secret_text"}))')" | head -c 300; echo
           SHA=$(python3 -c "import yaml,hashlib;c=yaml.safe_load(open('donnees/cerveau.yaml'));print(hashlib.sha256(str(c['appli']['code']).strip().upper().encode()).hexdigest())")
+          if [ -n "$TTK" ]; then echo "== clé TikTok"; curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+            --data "$(python3 -c 'import json,os;print(json.dumps({"name":"TIKTOK_CLIENT_KEY","text":os.environ["TTK"],"type":"secret_text"}))')" | head -c 200; echo; fi
           echo "== empreinte du code"; curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data "{\"name\":\"APP_CODE_SHA\",\"text\":\"$SHA\",\"type\":\"secret_text\"}" | head -c 200; echo
           echo "== sous-domaine"; curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" \

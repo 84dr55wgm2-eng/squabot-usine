@@ -1,0 +1,44 @@
+# Brancher un compte TikTok (API officielle). Lancé par le réveil Cloudflare au retour de l'accord TikTok :
+# page iPhone → Chaînes → « Brancher TikTok ». Le code d'accord ne sert qu'une fois et seulement avec le secret de l'appli.
+name: Brancher un compte TikTok
+on:
+  workflow_dispatch:
+    inputs:
+      compte: {description: "Identifiant du compte Squabot", required: true, type: string}
+      code: {description: "Code d'accord TikTok (rempli par le réveil)", required: true, type: string}
+permissions: {contents: read}
+concurrency:
+  group: brancher-tiktok-${{ inputs.compte }}
+jobs:
+  brancher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      SQUABOT_CLE: ${{ secrets.SQUABOT_CLE }}
+      SQUABOT_DONNEES: donnees
+    steps:
+      - name: Masquer le code
+        env: {CODE: "${{ inputs.code }}"}
+        run: echo "::add-mask::$CODE"
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q PyYAML==6.0.3 cryptography==50.0.1
+      - name: Échanger le code contre les jetons (rangés chiffrés)
+        env: {COMPTE: "${{ inputs.compte }}", CODE: "${{ inputs.code }}"}
+        run: |
+          echo "$COMPTE" | grep -qE '^[a-z0-9-]{2,40}$' || { echo "::error::compte invalide"; exit 1; }
+          python -m squabot.tiktok brancher "$COMPTE" "$CODE"
+      - name: Enregistrer dans les données privées
+        run: |
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A data/connexions
+          git diff --cached --quiet && exit 0
+          git commit -m "Compte TikTok branché [skip ci]"
+          for i in 1 2 3 4; do git pull --rebase -X theirs origin main && git push && exit 0; sleep $((i * 5)); done
+          exit 1
