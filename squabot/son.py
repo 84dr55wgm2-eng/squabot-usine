@@ -1,6 +1,7 @@
 """Bande son fabriquée sans aucun fichier : nappe musicale selon le thème, impacts sur les tampons,
 musique qui baisse sous la voix, volume au standard des réseaux (-14 LUFS)."""
 import subprocess
+from pathlib import Path
 import numpy as np, soundfile as sf
 
 NOTES = {"nappe-sombre": [55, 55.4, 82.4, 110.2], "pulsation-synthe": [73.4, 110, 146.8, 220],
@@ -35,6 +36,25 @@ def lire_audio(chemin, sr):
     return a.astype(np.float64)
 
 
+SFX = Path(__file__).resolve().parent.parent / "sons" / "sfx"
+
+
+def sfx(nom, sr, hauteur=1.0):
+    """Vrai bruitage (Pixabay, licence libre) en mono, crête à 1 ; None s'il manque. `hauteur` > 1 : plus aigu et plus court."""
+    f = SFX / f"{nom}.mp3"
+    if not f.exists(): return None
+    a = lire_audio(f, int(sr / hauteur))
+    return a / (np.max(np.abs(a)) + 1e-9) if len(a) else None
+
+
+def poser(piste, son, debut_s, sr, gain):
+    i = int(debut_s * sr)
+    if son is None or i >= len(piste): return False
+    j0 = max(0, -i); i = max(0, i); L = min(len(son) - j0, len(piste) - i)
+    if L > 0: piste[i:i + L] += son[j0:j0 + L] * gain
+    return L > 0
+
+
 def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=None, fichier_musique=None, coupes=()):
     v, sr = sf.read(voix_wav)
     if v.ndim > 1: v = v.mean(1)
@@ -66,7 +86,15 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
             m *= (0.045 - 0.02 * parle) * np.clip(t / 0.6, 0, 1) * np.clip((duree - t) / 1.8, 0, 1)
             nappe = m
     coups = np.zeros(n)
-    for s in impacts:
+    # 04/12 (plan qualité, lot 1) : de VRAIS bruitages (Pixabay) au lieu des sons synthétiques : impact grave sur le mot fort,
+    # montée (riser) dans les 2,5 s qui le précèdent, whoosh à chaque changement de plan
+    boum = [sfx("impact-bass-1", sr), sfx("impact-bass-2", sr)]; monte = sfx("riser", sr)
+    whoosh = [sfx("whoosh", sr), sfx("whoosh", sr, 1.18)]
+    for j, s in enumerate(impacts):
+        if monte is not None and j == 0 and s > 3:        # une seule montée : avant le premier mot fort
+            fin = monte[int(0.8 * sr):int(3.3 * sr)]       # le fichier culmine vers 3,3 s puis s'éteint
+            poser(coups, fin * np.linspace(0.3, 1, len(fin)), s - len(fin) / sr, sr, 0.22)
+        if poser(coups, boum[j % 2], s - 0.02, sr, 0.5): continue
         i = int(s * sr); L = min(int(0.6 * sr), n - i)
         if L <= 0: continue
         k = np.arange(L) / sr
@@ -75,6 +103,8 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
     # « whoosh » discret à chaque changement de plan (recette des Shorts viraux) : souffle filtré qui monte puis s'éteint
     for j, c in enumerate(coupes):
         if any(abs(c - s) < 0.4 for s in impacts): continue        # déjà un impact à cet endroit
+        if whoosh[j % 2] is not None:                  # le souffle culmine sur la coupe (≈ 0,2 s dans le fichier)
+            poser(coups, whoosh[j % 2], c - 0.16, sr, 0.32); continue
         L = int(0.32 * sr); i = max(0, int((c - 0.16) * sr)); L = min(L, n - i)
         if L <= 0: continue
         k = np.arange(L) / L

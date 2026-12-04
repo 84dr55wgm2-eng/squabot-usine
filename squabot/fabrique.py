@@ -177,8 +177,12 @@ def choisir_archive(vis, cache, n=4):
     return f, f"{a['source']} : {a['page']}"
 
 
+AUTRES = []      # autres photos pertinentes trouvées par le dernier choisir_photo (rechange pour varier les images)
+
+
 def choisir_photo(vis, cache, deja, n=4):
     """Télécharge quelques photos candidates et garde celle que CLIP juge la plus proche du plan (ou aucune)."""
+    AUTRES.clear()
     noms = images.chercher_photos(vis["recherche"], n * 2)[:n]     # la même photo peut revenir (ex. le même suspect)
     cands = [(nom, images.photo_commons(nom, cache)) for nom in noms]
     cands = [(nom, f) for nom, f in cands if f]
@@ -190,6 +194,9 @@ def choisir_photo(vis, cache, deja, n=4):
         sc = [ajuster(nom, vis["recherche"], x) for (nom, _), x in zip(cands, sc)]
         import numpy as np; sc = np.array(sc)
         i = int(sc.argmax())
+        # 04/12 (créateur : « les mêmes images reviennent en boucle ») : les autres bonnes photos servent de rechange
+        AUTRES[:] = [(cands[j][1], cands[j][0]) for j in np.argsort(-sc) if j != i and sc[j] >= SEUIL_PERTINENCE
+                     and cands[j][0] not in deja and cands[j][0] != cands[i][0]]
         print(f"  photos pour « {texte} » : " + ", ".join(f"{n[:30]} {x:.2f}" for (n, _), x in zip(cands, sc)), flush=True)
         if sc[i] < SEUIL_PERTINENCE:
             print("  aucune assez pertinente, illustration à la place", flush=True); return None, None
@@ -268,6 +275,29 @@ class PassageInvalide(Exception):
     """Le clip n'a aucun passage montrable (tout noir, flou, carton…) : le plan prend un autre visuel."""
 
 
+def rythme(duree, graine="", tf=None, z=1.0):
+    """04/12 (créateur : « une image nouvelle toutes les 2 s ») : sur un clip long, recadrage sec toutes les ~2,2 s
+    (plan large → serré → moyen…), comme un monteur qui coupe entre deux caméras. Au mot fort : on resserre.
+    → filtre ffmpeg (zoompan, une image par image) ou "" si inutile."""
+    import random
+    if duree < 3.0 or z > 1.4: return ""
+    r = random.Random(str(graine)); t, bornes = 0.0, []
+    while True:
+        t += r.uniform(1.9, 2.5)
+        if t >= duree - 0.8: break
+        bornes.append(round(t, 2))
+    if not bornes and tf is None: return ""
+    cycle = [1.0, 1.15, 1.06, 1.2, 1.1]; d0 = r.randrange(len(cycle))
+    niveaux = [cycle[(d0 + j) % len(cycle)] for j in range(len(bornes) + 1)]
+    if tf is not None:      # pas de saut pendant le ralenti : un seul resserrement net à l'instant du mot fort
+        garde = [j for j, b in enumerate(bornes) if b < tf]
+        bornes, niveaux = [bornes[j] for j in garde] + [tf], [niveaux[j] for j in garde] + [niveaux[len(garde)], 1.18]
+    expr = f"{niveaux[-1]}"
+    for b, n in reversed(list(zip(bornes, niveaux))):
+        expr = f"if(lt(on/{FPS},{b}),{n},{expr})"
+    return (f",zoompan=z='{expr}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={W}x{H}:fps={FPS}")
+
+
 def vertical(f, d, vis, duree):
     """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
     debut = vis.get("debut", "auto")
@@ -294,7 +324,7 @@ def vertical(f, d, vis, duree):
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
-    sortie = Path(d) / f"vertical6_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}.mp4"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}.mp4"
     if not sortie.exists():
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
@@ -319,6 +349,7 @@ def vertical(f, d, vis, duree):
             filtre += f",setpts={lent:.3f}*PTS"
             if lent > 1.1:      # 04/12 : ralenti FLUIDE (images intermédiaires calculées, ffmpeg minterpolate) au lieu d'images doublées
                 filtre += f",minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+        if vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
@@ -503,7 +534,7 @@ def preparer_images(v, theme, dossier):
     file = ThreadPoolExecutor(max_workers=1)
     for p in v["_plans"]:
         for k, vis in enumerate(visuels(p)):
-            fichier, credit = None, None
+            fichier, credit = None, None; AUTRES.clear()
             if vis.get("x"):
                 auteur = vis["x"].split("x.com/")[-1].split("/")[0]
                 n_clips = sum(1 for w in visuels(p) if w.get("x")) or 1
@@ -563,6 +594,13 @@ def preparer_images(v, theme, dossier):
                 print(f"  photo trop petite, écartée (floue en plein écran) : {Path(str(fichier)).name}", flush=True); fichier = None
             if fichier:
                 prets[(p["_id"], k)] = (fichier, False, credit, vis)
+                # plan long avec peu de photos : une photo DIFFÉRENTE toutes les ~2,2 s au lieu de la même en boucle
+                manque = int((p["_fin"] - p["_debut"]) / theme.get("densite", 2.2)) - len(visuels(p))
+                if credit and credit.startswith("Wikimedia") and manque > 0:
+                    for j, (f2, nom2) in enumerate(AUTRES[:min(manque, 2)]):
+                        if nom2 in deja or (verifiee and not nette(f2)): continue
+                        deja.add(nom2); prets[(p["_id"], 100 + k * 10 + j)] = (f2, False, f"Wikimedia Commons : {nom2}", vis)
+                AUTRES.clear()
             elif vis.get("prompt") and not sans_ia:
                 f = file.submit(images.illustration, vis["prompt"], style["prompt"], cache, vis.get("graine", p.get("graine", 1)))
                 attente[f] = (p["_id"], k, vis)

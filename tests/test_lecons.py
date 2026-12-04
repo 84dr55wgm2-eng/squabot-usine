@@ -439,9 +439,24 @@ def test_musique_par_chaine():
         vus[th] = ids
 
 
+def test_images_en_boucle():
+    """04/12 : les mêmes images reviennent en boucle → recadrage toutes les ~2,2 s sur les clips, photos de rechange,
+    contrôle « même image revue », vrais bruitages (whoosh, impact, montée)."""
+    from squabot import fabrique, controle, son
+    r = fabrique.rythme(8.0, "x")
+    assert "zoompan" in r and r.count("if(") >= 2 and fabrique.rythme(2.5, "x") == ""
+    assert "1.18" in fabrique.rythme(8.0, "x", tf=5.0)          # au mot fort : on resserre
+    assert hasattr(fabrique, "AUTRES")
+    im = [{"t": t + .5, "emp": e} for t, e in enumerate([0, 0, 2**64 - 1, 2**64 - 1, 2**64 - 1, 0, 2**64 - 1, 0, 2**64 - 1, 0])]
+    assert len(controle.revues(im)) >= 3
+    assert controle.revues([{"t": t + .5, "emp": 7} for t in range(10)]) == []     # un plan tenu n'est pas un retour
+    for n in ("whoosh", "impact-bass-1", "impact-bass-2", "riser"):
+        assert son.sfx(n, 8000) is not None, n
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

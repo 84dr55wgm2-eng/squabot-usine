@@ -53,10 +53,25 @@ def images(mp4, duree):
         # netteté au centre (hors titres et sous-titres) : 90e centile du laplacien, peu sensible au texte posé dessus
         zone = g[int(g.shape[0] * .32):int(g.shape[0] * .6), g.shape[1] // 6: -g.shape[1] // 6]
         net = float(np.percentile(np.abs(cv2.Laplacian(zone, cv2.CV_64F)), 90)) if zone.size and zone.mean() > 18 else 99.0
-        res.append({"t": round(t, 1), "utile": round(utile, 2), "net": round(net), "blanc": float(g.mean()) > 225})
+        # empreinte de l'image (hors titres et sous-titres) : repère une même image qui revient plus loin
+        z2 = cv2.resize(g[int(g.shape[0] * .15):int(g.shape[0] * .62)], (9, 8), interpolation=cv2.INTER_AREA)
+        emp = int("".join("1" if b else "0" for b in (z2[:, 1:] > z2[:, :-1]).flatten()), 2)
+        res.append({"t": round(t, 1), "utile": round(utile, 2), "net": round(net), "blanc": float(g.mean()) > 225, "emp": emp})
         t += 1.0
     cap.release()
     return res
+
+
+def revues(im, ecart=4.0, seuil=10):
+    """04/12 (créateur : « les mêmes images reviennent en boucle ») : instants où une image déjà montrée revient,
+    après au moins `ecart` s et une autre image entre les deux (un plan tenu n'est pas un retour)."""
+    pareil = lambda a, b: bin(a["emp"] ^ b["emp"]).count("1") <= seuil
+    out = []
+    for j, b in enumerate(im):
+        for i, a in enumerate(im[:j]):
+            if b["t"] - a["t"] >= ecart and pareil(a, b) and any(not pareil(a, c) for c in im[i + 1:j]):
+                out.append((a["t"], b["t"])); break
+    return out
 
 
 def lufs(mp4):
@@ -106,6 +121,10 @@ def controler(v, mp4, ia=False):
         # 04/12 (créateur) : les 2 premières secondes sont les plus importantes, jamais floues (mesure sur le fond sans texte)
         ouv = (v.get("mesures_fond") or {}).get("ouverture")
         if ouv: pb.append({"gravite": GRAVE, "quoi": ouv, "ou": "0-2 s"})
+        rev = revues([x for x in im if "emp" in x])
+        if len(rev) >= 3:
+            pb.append({"gravite": MOYEN, "quoi": f"même image revue {len(rev)} fois (une image nouvelle à chaque plan)",
+                       "ou": ", ".join(f"{a:g}→{b:g} s" for a, b in rev[:5])})
         blancs = [x for x in im if x["blanc"]]
         if blancs: pb.append({"gravite": MOYEN, "quoi": "image blanche / flash", "ou": ", ".join(f"{x['t']:g} s" for x in blancs[:5])})
     l = lufs(mp4)

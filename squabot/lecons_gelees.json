@@ -411,5 +411,16 @@
   "motif": "même musique (que|sur) l'autre chaîne|musique de la chaîne",
   "depuis": "2026-12-04 23:00",
   "statut": "reglee"
+ },
+ "images-en-boucle": {
+  "id": "images-en-boucle",
+  "date": "2026-12-04",
+  "symptome": "les 2-3 mêmes images reviennent en boucle (Michael Caine), un clip tenu 4 s sans changer de cadre, whoosh synthétiques",
+  "regle": "une image ou un cadrage nouveau toutes les ~2 s ; jamais la même photo en boucle quand d'autres photos pertinentes existent ; vrais bruitages sur les coupes et le mot fort",
+  "garde": "fabrique.rythme (recadrage sec toutes les 1,9-2,5 s), fabrique.AUTRES (photos de rechange), controle.revues (même image revue = défaut), son.sfx (Pixabay)",
+  "etape": "montage",
+  "motif": "même(s)? image(s)? (revient|reviennent|en boucle)|toujours la même image",
+  "depuis": "2026-12-04 23:50",
+  "statut": "reglee"
  }
 }
