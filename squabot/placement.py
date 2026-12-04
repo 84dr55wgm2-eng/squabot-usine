@@ -22,9 +22,14 @@ def _image(cap, t):
 
 
 def nettete(gris):
-    """Variance du laplacien sur l'image réduite à 540 px de large (indépendant de la définition)."""
+    """Netteté de l'image réduite à 540 px de large : variance du laplacien par tuiles de 60 px, 90e centile.
+    04/12 (fausse alerte Slingshot) : la variance sur toute l'image prenait un grand ciel uni pour du flou ; par tuiles,
+    seules les zones texturées comptent — une image vraiment floue reste basse même là (≈ 25-55 contre 400-5000)."""
     g = cv2.resize(gris, (540, int(540 * gris.shape[0] / gris.shape[1])))
-    return float(cv2.Laplacian(g, cv2.CV_64F).var())
+    lap = cv2.Laplacian(g, cv2.CV_64F)
+    h, w = lap.shape
+    t = [lap[y:y + 60, x:x + 60].var() for y in range(0, h - 59, 60) for x in range(0, w - 59, 60)]
+    return float(np.percentile(t, 90)) if t else float(lap.var())
 
 
 def saillance(gris):
@@ -129,7 +134,7 @@ def ouverture_floue(net):
     if not reste: return None
     ref = reste[len(reste) // 2]
     debut = [x for x in net[:4] if x >= 0]
-    flous = [x for x in debut if x < 0.4 * ref or x < 25]
+    flous = [x for x in debut if x < 0.4 * ref or x < 60]
     if ref > 0 and len(flous) >= 2:
         return f"début flou : netteté {min(flous):.0f} dans les 2 premières secondes contre {ref:.0f} pour le reste"
     return None
