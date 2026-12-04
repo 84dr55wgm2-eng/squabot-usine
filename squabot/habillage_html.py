@@ -82,6 +82,8 @@ STYLES = {
 .xp,.flash{display:none}""",
         "fixe": '<div class="xp"><i id="xp"></i></div><div class="flash" id="flash"></div>',
     },
+    # 04/12 (créateur) : « net » + titres en 3D (relief Anton, lettres qui basculent une par une, GSAP SplitText),
+    # mots forts du sous-titre en relief. Essai sur WTF Club ; Glitch2fou garde « net » pour comparer.
     # Histoires en dessin animé : rien par-dessus le dessin sauf les sous-titres et quelques titres, style conte
     "conte": {
         "css": """
@@ -122,6 +124,16 @@ OUTILS_CSS = (".badge{position:absolute;left:50%;top:560px;width:250px;height:25
               ".gl b{min-width:170px;text-align:right;font-size:46px}")
 
 
+RELIEF = ",".join(f"{k}px {k}px 0 #0b5f55" for k in range(1, 9)) + ",10px 14px 22px rgba(0,0,0,.55)"
+STYLES["net3d"] = {**STYLES["net"], "split": True, "css": STYLES["net"]["css"] + f"""
+#root{{perspective:1400px}}
+.titre{{top:190px}}
+.titre span.b{{font-family:Anton,Mont,sans-serif;font-size:118px;line-height:1.02;letter-spacing:.01em;color:#fff;
+  -webkit-text-stroke:0;text-shadow:{RELIEF};transform-style:preserve-3d}}
+.titre span.b .ch{{display:inline-block;transform-origin:50% 100% -20px}}
+.sous.cle .boite{{color:#3de0c8;-webkit-text-stroke:8px rgba(0,0,0,.9);text-shadow:{",".join(f"{k}px {k}px 0 #06302b" for k in range(1, 6))}}}"""}
+
+
 def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS X · LIVE", sources=None):
     """Le HTML de l'habillage. sources : [(début, fin, « @compte »)] pour les badges de source."""
     st = STYLES[style]
@@ -152,7 +164,14 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             petit = p.get("petit")
             corps.append(f'<div class="titre" id="t{i}">' + (f'<div style="font:34px Mono,monospace;color:#39f5ff;letter-spacing:.2em;margin-bottom:14px">{_e(petit)}</div>' if petit else "")
                          + f'<span class="b">{_e(txt)}</span></div>')
-            js += [f'tl.fromTo("#t{i}",{{opacity:0,y:30,scale:.9}},{{opacity:1,y:0,scale:1,duration:.3,ease:"back.out(2)"}},{t + .05:.2f});',
+            if st.get("split"):              # lettres qui basculent en 3D une par une (SplitText, gratuit depuis 2025)
+                js += [f'tl.set("#t{i}",{{opacity:1}},{t:.2f});',
+                       f'(function(){{const c=SplitText.create("#t{i} .b",{{type:"words,chars",charsClass:"ch"}}).chars;'
+                       f'tl.fromTo(c,{{opacity:0,rotationX:-100,y:60,z:-200}},{{opacity:1,rotationX:0,y:0,z:0,duration:.45,'
+                       f'ease:"back.out(1.8)",stagger:.035}},{t + .05:.2f});'
+                       f'tl.to("#t{i} .b",{{rotationY:6,rotationX:4,duration:1.2,ease:"sine.inOut",yoyo:true,repeat:1}},{t + .5:.2f});}})();']
+            else: js.append(f'tl.fromTo("#t{i}",{{opacity:0,y:30,scale:.9}},{{opacity:1,y:0,scale:1,duration:.3,ease:"back.out(2)"}},{t + .05:.2f});')
+            js += [
                    f'tl.to("#t{i}",{{opacity:0,duration:.2}},{max(t + .4, fin - .2):.2f});']
         f = p.get("fleche")
         if isinstance(f, dict):              # flèche rouge qui guide le regard vers LE détail (x, y : 0-1 de l'image)
@@ -232,13 +251,13 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
     js.append('window.__timelines=window.__timelines||{};window.__timelines["root"]=tl;')
     return ("<!doctype html><html><head><meta charset=\"utf-8\"><style>"
             "@font-face{font-family:Noir;src:url(Noir.otf)}@font-face{font-family:Mono;src:url(Mono.ttf)}"
-            "@font-face{font-family:Mont;src:url(Mont.ttf)}@font-face{font-family:Abril;src:url(Abril.ttf)}"
+            "@font-face{font-family:Anton;src:url(Anton.woff2)}@font-face{font-family:Mont;src:url(Mont.ttf)}@font-face{font-family:Abril;src:url(Abril.ttf)}"
             "html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}"
             "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}" + OUTILS_CSS + st["css"] + "</style></head><body>"
             '<div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="30">'
             f'<video id="fond" class="clip" src="fond.mp4" data-start="0" data-duration="{duree:.2f}" data-has-audio="true"></video>'
             + st["fixe"].format(marque=_e(marque.upper()), etiquette=_e(etiquette)) + "".join(corps)
-            + '</div><script src="gsap.min.js"></script><script>' + "\n".join(js) + "</script></body></html>")
+            + '</div><script src="gsap.min.js"></script>' + ('<script src="SplitText.min.js"></script>' if st.get("split") else "") + '<script>' + "\n".join(js) + "</script></body></html>")
 
 
 def outil():
@@ -258,6 +277,8 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
     projet.mkdir(parents=True)
     shutil.copy(fond_mp4, projet / "fond.mp4")
     shutil.copy(outils / "node_modules/gsap/dist/gsap.min.js", projet / "gsap.min.js")
+    shutil.copy(outils / "node_modules/gsap/dist/SplitText.min.js", projet / "SplitText.min.js")
+    shutil.copy(outils / "node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2", projet / "Anton.woff2")
     shutil.copy(ICI / "polices/InterDisplay-Black.otf", projet / "Noir.otf")
     shutil.copy(ICI / "polices/JetBrainsMono-Bold.ttf", projet / "Mono.ttf")
     shutil.copy(ICI / "polices/Montserrat-ExtraBold.ttf", projet / "Mont.ttf")
