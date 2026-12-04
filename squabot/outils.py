@@ -113,11 +113,16 @@ def archives(requete, n=6):
     try:
         r = json.loads(_get("https://www.loc.gov/photos/?" + urllib.parse.urlencode({"q": requete, "fo": "json", "c": n * 2})))
         for x in r.get("results") or []:
-            im = [u for u in (x.get("image_url") or []) if u.startswith("https://")]
-            droits = " ".join(x.get("rights") or []) if isinstance(x.get("rights"), list) else str(x.get("rights") or "")
-            if im and "no known restrictions" in (droits + str(x.get("rights_advisory", ""))).lower():
-                out.append({"url": re.sub(r"#.*$", "", im[-1]), "titre": x.get("title", ""), "source": "Library of Congress",
-                            "page": x.get("url", "")})
+            it = x.get("item") or {}
+            im = [re.sub(r"#.*$", "", u) for u in (x.get("image_url") or []) if u.startswith("https://") and ".gif" not in u]
+            if not im: continue
+            libre = "no known restrictions" in str(it.get("rights_advisory", "")).lower()
+            annees = [int(a) for a in re.findall(r"\b(1[5-9]\d\d)\b", f"{it.get('created_published_date', '')} {x.get('date', '')}")]
+            ancien = bool(annees) and max(annees) <= 1925          # publié avant 1926 : domaine public
+            if libre or ancien:
+                grand = next((u for u in im if u.endswith("v.jpg")), im[-1])
+                out.append({"url": grand, "titre": x.get("title", ""), "source": "Library of Congress",
+                            "page": x.get("url", ""), "annee": max(annees) if annees else None})
     except Exception as e: print(f"  loc.gov : {e}"[:160], flush=True)
     vus, uniques = set(), []
     for x in out:
