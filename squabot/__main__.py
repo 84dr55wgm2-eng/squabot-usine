@@ -149,6 +149,10 @@ def main(a):
         from . import outils
         for jeu in sys.argv[2:] or ["Enshrouded", "Red Dead Redemption 2", "Counter-Strike 2"]: print("Steam :", outils.steam(jeu))
         for q in ["Mona Lisa theft 1911", "Eiffel tower construction"]: print("Archives :", q, outils.archives(q, 3))
+        r = json.loads(outils._get("https://www.loc.gov/photos/?q=eiffel+tower&fo=json&c=3"))
+        for x in (r.get("results") or [])[:3]:
+            print("BRUT :", {k: (str(x.get(k))[:200]) for k in ("title", "image_url", "rights", "rights_advisory", "item", "url", "access_restricted")})
+            print("CLES :", sorted(x.keys())[:60])
     elif cmd == "sans-tags":
         from .publier import sans_tags
         sans_tags()
