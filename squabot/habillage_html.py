@@ -151,7 +151,7 @@ STYLES["viral"] = {**STYLES["net"], "mots_max": 2, "css": STYLES["net"]["css"] +
 .sous.serif .boite{{font-family:Mont,sans-serif;text-transform:uppercase;font-size:58px}}
 .titre span.b{{font-size:76px;line-height:1.04;-webkit-text-stroke:10px #000;text-shadow:0 6px 0 #000}}
 .titre .petit{{font:900 34px Mont,sans-serif;color:#000;background:#fff;padding:10px 22px;border-radius:14px;letter-spacing:0;
-  box-shadow:none}}
+  box-shadow:none;display:table;margin:0 auto 16px}}
 .tampon{{color:{JAUNE};-webkit-text-stroke:9px #000;text-shadow:0 6px 0 #000}}
 .carton small{{color:#000;background:#fff;border-radius:12px;font-weight:900}}
 .carton b{{background:#fff;color:#000;border:0}}
