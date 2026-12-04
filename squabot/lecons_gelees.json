@@ -466,5 +466,27 @@
   "motif": "bouton (fig|pas animé|se confond)|abonne.*(fig|moche)",
   "depuis": "2026-12-05 01:30",
   "statut": "reglee"
+ },
+ "lancement-verifie": {
+  "id": "lancement-verifie",
+  "date": "2026-12-05",
+  "symptome": "lancements manuels de Claude qui échouent : mauvais dépôt (ancien atelier « Fabriquer » des données), entrée inconnue (« seul »), secret absent (Modal), YAML cassé poussé, code non poussé",
+  "regle": "on ne lance JAMAIS un atelier avec gh api .../dispatches à la main : toujours python outils/lancer.py <atelier.yml> [cle=valeur], qui vérifie avant et note la cause de chaque échec",
+  "garde": "outils/lancer.py (verifier + verifier_reseau : atelier de l'usine, entrées, secrets, code poussé, tests) ; journal data/analyse/lancements.jsonl",
+  "etape": "lancement",
+  "motif": "Unexpected inputs|workflow.*not found|secrets? .*absent|non pouss",
+  "depuis": "2026-12-05 02:00",
+  "statut": "reglee"
+ },
+ "cerveau-lance-par-bot": {
+  "id": "cerveau-lance-par-bot",
+  "date": "2026-12-05",
+  "symptome": "Cerveau relancé par le Cœur refusé par claude-code-action (« non-human actor: github-actions ») : 3 tournées perdues les 03 et 04/12",
+  "regle": "tout atelier qui utilise claude-code-action autorise le bot du dépôt (allowed_bots: github-actions)",
+  "garde": ".github/workflows/cerveau.yml allowed_bots",
+  "etape": "lancement",
+  "motif": "non-human actor",
+  "depuis": "2026-12-05 02:00",
+  "statut": "reglee"
  }
 }

@@ -64,6 +64,7 @@ jobs:
           X_CT0: ${{ secrets.X_CT0 }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "github-actions"   # 05/12 : le Cœur (bot du dépôt) le relance ; refusé sinon (3 échecs)
           prompt: |
             Nous sommes le ${{ steps.reglages.outputs.date }}. Les données privées (comptes/, themes/, data/, cerveau.yaml…)
             sont dans le dossier donnees/ ; le moteur est ici. Suis exactement les consignes de docs/tournee.md.

@@ -504,9 +504,36 @@ def test_bouton_anime_contraste():
     assert (Path(appel.__file__).resolve().parent.parent / "sons" / "sfx" / "click.mp3").exists()
 
 
+def test_lancement_verifie():
+    """05/12 (créateur : « tes lancements qui échouent à chaque fois ») : on ne lance un atelier que par
+    outils/lancer.py, qui refuse un atelier hors usine, une entrée inconnue ou manquante, un secret absent, du code
+    non poussé ou des tests cassés, puis note la cause de chaque échec."""
+    import importlib.util
+    import yaml
+    racine = Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("lancer", racine / "outils" / "lancer.py")
+    l = importlib.util.module_from_spec(spec); spec.loader.exec_module(l)
+    assert l.verifier("fabriquer.yml", {"seul": "x"}) == []
+    assert l.verifier("fabriquer.yml", {"inconnu": "x"})            # 04/12 : « Unexpected inputs provided »
+    assert l.verifier("atelier-qui-n-existe-pas.yml")               # 04/12 : ancien atelier du dépôt de données
+    assert "CLAUDE_CODE_OAUTH_TOKEN" in l.secrets_utilises("cerveau.yml")
+    for f in (racine / ".github" / "workflows").glob("*.yml"):     # 04/12 : YAML invalide poussé deux fois
+        yaml.safe_load(f.read_text())
+
+
+def test_cerveau_lance_par_bot():
+    """05/12 : le Cœur relance le Cerveau quand l'horaire GitHub ne part pas ; claude-code-action refusait ce lancement
+    (« non-human actor: github-actions ») → 3 tournées perdues. Tout atelier Claude autorise le bot du dépôt."""
+    racine = Path(__file__).resolve().parent.parent
+    for f in (racine / ".github" / "workflows").glob("*.yml"):
+        t = f.read_text()
+        if "anthropics/claude-code-action" in t:
+            assert "allowed_bots:" in t and "github-actions" in t.split("allowed_bots:")[1].splitlines()[0], f.name
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

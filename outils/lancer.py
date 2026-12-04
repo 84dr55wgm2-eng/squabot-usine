@@ -1,0 +1,140 @@
+"""Lanceur vérifié des ateliers GitHub (05/12, créateur : « tes lancements qui échouent à chaque fois, apprends de tes
+erreurs »). Claude ne lance PLUS jamais un atelier avec `gh api .../dispatches` à la main : toujours
+
+    python outils/lancer.py <atelier.yml> [cle=valeur ...] [--sans-attendre] [--forcer]
+
+Avant de lancer, il refuse ce qui a déjà fait échouer des lancements :
+  - atelier absent de l'usine (04/12 : l'ancien « Fabriquer » du dépôt de données, moteur périmé) ;
+  - entrée inconnue ou entrée obligatoire manquante (04/12 : « Unexpected inputs provided: seul ») ;
+  - secret utilisé par l'atelier mais absent du dépôt (04/12 : Modal) ;
+  - code ou données non poussés (l'atelier tournerait sur l'ancienne version) ;
+  - tests des leçons qui cassent (04/12 : YAML invalide poussé deux fois).
+Ensuite il suit le lancement et, en cas d'échec, affiche la cause et l'écrit dans data/analyse/lancements.jsonl."""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+USINE = Path(__file__).resolve().parent.parent
+DONNEES = Path(os.environ.get("SQUABOT_DONNEES", USINE.parent / "squabot"))
+DEPOT = "84dr55wgm2-eng/squabot-usine"
+
+
+def _yaml(f):
+    import yaml
+    return yaml.safe_load(Path(f).read_text()) or {}
+
+
+def verifier(atelier, entrees=None, racine=USINE):
+    """Contrôles sans réseau. Renvoie la liste des problèmes (vide = on peut lancer)."""
+    entrees = entrees or {}
+    f = Path(racine) / ".github" / "workflows" / atelier
+    if not f.exists():
+        dispo = sorted(p.name for p in f.parent.glob("*.yml"))
+        return [f"atelier « {atelier} » absent de l'usine (le dépôt de données n'a aucun atelier à lancer). "
+                f"Ateliers : {', '.join(dispo)}"]
+    w = _yaml(f)
+    declencheurs = w.get("on", w.get(True)) or {}
+    if isinstance(declencheurs, (str, list)):
+        declencheurs = {k: None for k in ([declencheurs] if isinstance(declencheurs, str) else declencheurs)}
+    if "workflow_dispatch" not in declencheurs:
+        return [f"« {atelier} » ne se lance pas à la main (pas de workflow_dispatch)"]
+    prevues = ((declencheurs.get("workflow_dispatch") or {}).get("inputs")) or {}
+    pb = [f"entrée inconnue « {k} » (prévues : {', '.join(prevues) or 'aucune'})" for k in entrees if k not in prevues]
+    pb += [f"entrée obligatoire « {k} » manquante" for k, d in prevues.items()
+           if (d or {}).get("required") and "default" not in (d or {}) and k not in entrees]
+    return pb
+
+
+def secrets_utilises(atelier, racine=USINE):
+    txt = (Path(racine) / ".github" / "workflows" / atelier).read_text()
+    return sorted(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", txt)) - {"GITHUB_TOKEN"})
+
+
+def _sh(*cmd, cwd=None):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+
+
+def _gh(chemin, *opts):
+    r = _sh("gh", "api", *opts, chemin)
+    return r.stdout if r.returncode == 0 else None
+
+
+def verifier_reseau(atelier):
+    pb = []
+    noms = _gh(f"repos/{DEPOT}/actions/secrets?per_page=100", "--jq", ".secrets[].name")
+    if noms is not None:
+        manque = [s for s in secrets_utilises(atelier) if s not in noms.split()]
+        if manque: pb.append(f"secrets absents du dépôt : {', '.join(manque)}")
+    for nom, d in (("usine", USINE), ("données", DONNEES)):
+        if not (d / ".git").exists(): continue
+        _sh("git", "fetch", "-q", "origin", "main", cwd=d)
+        sale = [l for l in _sh("git", "status", "--porcelain", cwd=d).stdout.splitlines()
+                if l[3:].strip() and not l[3:].startswith(("data/analyse/garantie.json", "livrables/")) and not l.startswith("??")]
+        if sale: pb.append(f"{nom} : modifications non commitées ({', '.join(l[3:] for l in sale[:4])})")
+        local, distant = (_sh("git", "rev-parse", r, cwd=d).stdout.strip() for r in ("HEAD", "origin/main"))
+        if local != distant and _sh("git", "merge-base", "--is-ancestor", "HEAD", "origin/main", cwd=d).returncode != 0:
+            pb.append(f"{nom} : commits non poussés (l'atelier tournerait sur l'ancienne version)")
+    t = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "tests"], cwd=USINE, capture_output=True, text=True,
+                       env={**os.environ, "SQUABOT_DONNEES": str(DONNEES)})
+    if t.returncode != 0:
+        pb.append("tests des leçons en échec : " + " | ".join(t.stdout.strip().splitlines()[-3:]))
+    return pb
+
+
+def cause(run_id):
+    """Les lignes utiles du journal du premier travail en échec."""
+    jobs = json.loads(_gh(f"repos/{DEPOT}/actions/runs/{run_id}/jobs") or "{}").get("jobs", [])
+    job = next((j for j in jobs if j.get("conclusion") == "failure"), None)
+    if not job: return "échec sans travail en échec (annulé ?)"
+    log = _gh(f"repos/{DEPOT}/actions/jobs/{job['id']}/logs") or ""
+    lignes = [re.sub(r"^\S+Z ", "", l) for l in log.splitlines()]
+    utiles = [l for l in lignes if re.search(r"Traceback|Error|error|refus|::error|FAILED|assert", l)
+              and not re.search(r"onnxruntime|DeprecationWarning|^\[command\]|liberror", l)]
+    return "\n".join(utiles[-8:]) or "\n".join(lignes[-15:])
+
+
+def lancer(atelier, entrees, attendre=True, forcer=False):
+    pb = verifier(atelier, entrees)
+    if not pb and not forcer: pb = verifier_reseau(atelier)
+    if pb:
+        print("LANCEMENT REFUSÉ :\n  - " + "\n  - ".join(pb)); return 2
+    t0 = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    opts = ["-X", "POST", "-f", "ref=main"] + [x for k, v in entrees.items() for x in ("-f", f"inputs[{k}]={v}")]
+    r = _sh("gh", "api", *opts, f"repos/{DEPOT}/actions/workflows/{atelier}/dispatches")
+    if r.returncode != 0:
+        print("LANCEMENT REFUSÉ par GitHub :", r.stderr.strip()); return 2
+    run = None
+    for _ in range(20):
+        time.sleep(4)
+        s = _gh(f"repos/{DEPOT}/actions/workflows/{atelier}/runs?event=workflow_dispatch&per_page=5&created=%3E%3D{t0}",
+                "--jq", ".workflow_runs[0].id")
+        if s and s.strip() not in ("", "null"): run = s.strip(); break
+    print(f"lancé : {atelier} {entrees or ''} → https://github.com/{DEPOT}/actions/runs/{run}")
+    if not attendre or not run: return 0
+    while True:
+        etat = json.loads(_gh(f"repos/{DEPOT}/actions/runs/{run}") or "{}")
+        if etat.get("status") == "completed": break
+        time.sleep(30)
+    fin = etat.get("conclusion")
+    print("résultat :", fin)
+    if fin != "success":
+        c = cause(run)
+        print(c)
+        j = DONNEES / "data" / "analyse" / "lancements.jsonl"
+        if j.parent.exists():
+            with j.open("a") as fh:
+                fh.write(json.dumps({"date": t0, "atelier": atelier, "entrees": entrees, "run": run, "fin": fin,
+                                     "cause": c[-600:]}, ensure_ascii=False) + "\n")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    a = [x for x in sys.argv[1:] if not x.startswith("--")]
+    if not a: print(__doc__); sys.exit(2)
+    sys.exit(lancer(a[0], dict(x.split("=", 1) for x in a[1:]), "--sans-attendre" not in sys.argv, "--forcer" in sys.argv))

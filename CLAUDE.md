@@ -48,4 +48,7 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 ## Code
 
 - Vérifier chaque changement de rendu sur une planche-contact ou une image extraite de la vidéo.
+- **Lancer un atelier GitHub = toujours `python outils/lancer.py <atelier.yml> [cle=valeur]`** (dépôt squabot-usine),
+  jamais `gh api .../dispatches` à la main : il vérifie l'atelier, les entrées, les secrets, le code poussé et les tests,
+  puis suit le lancement et note la cause d'un échec dans `data/analyse/lancements.jsonl` (leçon `lancement-verifie`).
 - Écrire les vidéos selon `docs/consignes-claude.md`.
