@@ -422,5 +422,27 @@
   "motif": "même(s)? image(s)? (revient|reviennent|en boucle)|toujours la même image",
   "depuis": "2026-12-04 23:50",
   "statut": "reglee"
+ },
+ "fin-figee": {
+  "id": "fin-figee",
+  "date": "2026-12-04",
+  "symptome": "vidéo Ronaldo, les passages restants du clip étaient flous → clip écarté → 9 s d'image figée en fin de vidéo",
+  "regle": "jamais d'image figée faute de passage neuf ; on rejoue un passage propre (replay recadré) ou on ralentit un passage propre plus court",
+  "garde": "passages.repli (replay ou ralenti ×1,25-1,6) appelé par fabrique.vertical avant d'écarter un clip",
+  "etape": "montage",
+  "motif": "image figée|figé|fige",
+  "depuis": "2026-12-05 00:30",
+  "statut": "reglee"
+ },
+ "texte-derriere-lisible": {
+  "id": "texte-derriere-lisible",
+  "date": "2026-12-04",
+  "symptome": "texte derrière le sujet (lot 2) qui cacherait trop de lettres du titre (essai Michael Caine, 53-72 % caché)",
+  "regle": "le titre passe derrière le sujet seulement si le sujet en cache entre 4 % et un tiers ; sinon il reste devant",
+  "garde": "derriere.appliquer : mesure de la part du titre cachée, CACHE_MAX 0,33",
+  "etape": "montage",
+  "motif": "texte (caché|illisible) derrière",
+  "depuis": "2026-12-05 00:30",
+  "statut": "reglee"
  }
 }

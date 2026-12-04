@@ -255,9 +255,10 @@ def test_jour_vide(monkeypatch, tmp_path):
     assert publier.garantie(m) == []
     pretes.append(vid("z", "prete", "2026-12-05 18:00")); publier.etaler(pretes, m)
     assert pretes[2][1]["date_prevue"] == "2026-12-06 18:00"
-    cb = {"rythme": {"creneaux": ["18:00"]}}
-    bloquee = [{"compte": "a", "statut": "a_verifier", "date_prevue": (dt.datetime.now(publier.PARIS) + dt.timedelta(hours=3)).strftime("%Y-%m-%d") + " 18:00"}]
-    assert bloquee[0]["date_prevue"] in redacteur.creneaux_libres("a", cb, bloquee, jours=1, delai_h=0) or dt.datetime.now(publier.PARIS).hour >= 15
+    t3 = dt.datetime.now(publier.PARIS) + dt.timedelta(hours=3)        # créneau bloqué dans moins de 8 h, à toute heure
+    cb = {"rythme": {"creneaux": [t3.strftime("%H:00")]}}
+    bloquee = [{"compte": "a", "statut": "a_verifier", "date_prevue": t3.strftime("%Y-%m-%d %H:00")}]
+    assert bloquee[0]["date_prevue"] in redacteur.creneaux_libres("a", cb, bloquee, jours=1, delai_h=0)
     assert "garantie" in (ICI / ".github/workflows/publier.yml").read_text()
 
 
@@ -454,9 +455,29 @@ def test_images_en_boucle():
         assert son.sfx(n, 8000) is not None, n
 
 
+def test_fin_figee():
+    """04/12 (Ronaldo) : passages écartés → 9 s d'image figée. Repli : replay propre déjà montré, sinon ralenti."""
+    from squabot import passages
+    prof = [(i * .5, None if 8 <= i * .5 < 14 else "flou") for i in range(60)]     # seul 8-14 s est propre
+    passages._PROFILS["faux.mp4"] = prof
+    assert passages.corriger("faux.mp4", 20, 5, deja=[(8, 14)])[1] == "aucun"
+    t, lent, mode = passages.repli("faux.mp4", 20, 5, deja=[(8, 14)])
+    assert mode == "replay" and 8 <= t <= 9.5
+    passages._PROFILS["faux2.mp4"] = [(i * .5, None if 8 <= i * .5 < 11.5 else "flou") for i in range(60)]
+    t, lent, mode = passages.repli("faux2.mp4", 20, 5)
+    assert lent > 1 and mode == "ralenti"
+
+
+def test_texte_derriere_lisible():
+    """04/12 (lot 2) : titre de l'accroche derrière le sujet, jamais si le sujet en cache plus d'un tiers."""
+    from squabot import derriere
+    assert 0.2 < derriere.CACHE_MAX <= 0.4 and derriere.BANDE[0] < 190 < derriere.BANDE[1]
+    assert derriere.appliquer("x.mp4", "absent.mp4", [{"texte": "A", "_debut": 0, "_fin": 3}]) is None
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

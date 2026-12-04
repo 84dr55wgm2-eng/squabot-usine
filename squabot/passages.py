@@ -72,3 +72,24 @@ def corriger(mp4, debut, duree, deja=(), textes=()):
             evites = sorted({d for x, d in prof if debut <= x < debut + duree and d})
             return t, ", ".join(evites)
     return debut, "aucun"
+
+
+def repli(mp4, debut, duree, deja=(), textes=()):
+    """04/12 (Ronaldo : 9 s d'image figée en fin de vidéo) : quand aucun passage neuf et propre n'existe, on ne fige
+    JAMAIS l'image. Dans l'ordre : 1) un passage propre déjà montré (un « replay », recadré plus serré),
+    2) un passage propre plus court joué au ralenti fluide (jusqu'à ×1,6).
+    → (début, ralenti, "replay" | "ralenti") ou None."""
+    try:
+        prof = profil(mp4, textes)
+    except Exception:
+        return None
+    if not prof: return None
+    fin_clip = prof[-1][0] + PAS
+    for lent in (1.0, 1.25, 1.6):
+        d = duree / lent
+        neufs = [t for t, _ in prof if t + d <= fin_clip + 0.3 and not any(t < b and t + d > a for a, b in deja)]
+        tous = [t for t, _ in prof if t + d <= fin_clip + 0.3]
+        for liste, mode in ((neufs, "ralenti"), (tous, "replay")):
+            for t in sorted(liste, key=lambda x: abs(x - debut)):
+                if valide(prof, t, d): return t, lent, (mode if lent > 1 or mode == "replay" else "ralenti")
+    return None

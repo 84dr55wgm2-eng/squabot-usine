@@ -315,7 +315,13 @@ def vertical(f, d, vis, duree):
     from . import passages
     vit0 = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
     debut, evite = passages.corriger(str(f), debut, duree * vit0, deja, vis.get("_textes") or ())
-    if evite == "aucun": raise PassageInvalide(f"{Path(f).name} : aucun passage propre de {duree * vit0:.1f} s")
+    lent_repli = 1.0
+    if evite == "aucun":
+        r = passages.repli(str(f), debut, duree * vit0, deja, vis.get("_textes") or ())
+        if r is None: raise PassageInvalide(f"{Path(f).name} : aucun passage propre de {duree * vit0:.1f} s")
+        debut, lent_repli, mode = r; evite = None
+        if mode == "replay": vis = {**vis, "zoom": max(float(vis.get("zoom") or 1), 1.25)}     # le replay, plus serré
+        print(f"  repli : {mode} (×{lent_repli:g}) à {debut:g} s plutôt qu'une image figée", flush=True)
     if evite: print(f"  passage corrigé ({evite} évité) : {Path(f).name} part de {debut:g} s", flush=True)
     debut = debut_net(str(f), debut, duree)
     # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
@@ -324,7 +330,7 @@ def vertical(f, d, vis, duree):
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
-    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}.mp4"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}.mp4"
     if not sortie.exists():
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
@@ -344,6 +350,8 @@ def vertical(f, d, vis, duree):
                        f",eq=saturation=1.55:contrast=1.15:gamma=0.97:enable='gte(t,{tf})'"
                        f",colorbalance=rs=.06:bs=-.05:rm=.04:bm=-.03:enable='gte(t,{tf})'")
         elif vit > 1: filtre += f",setpts=PTS/{vit:g}"
+        elif lent_repli > 1:
+            filtre += f",setpts={lent_repli:.3f}*PTS,minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
         elif 0.5 < reste < duree + 0.3:
             lent = min(1.5, (duree + 0.3) / reste)
             filtre += f",setpts={lent:.3f}*PTS"
@@ -845,6 +853,10 @@ def fabriquer(dossier, planche_seule=False):
         except Exception as e: print("  mesures du fond :", e, flush=True)
         sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, style_h,
                                        (c or {}).get("nom", v["compte"]), srcs, th["style_visuel"].get("polices"))
+        try:                                     # 04/12 (lot 2) : titre de l'accroche DERRIÈRE le sujet, s'il reste lisible
+            from . import derriere
+            derriere.appliquer(sortie, dossier / "fond.mp4", v["_plans"])
+        except Exception as e: print("  texte derrière le sujet :", e, flush=True)
         try: candidats = miniature.images_cles(dossier / "fond.mp4", v["_plans"], dossier)   # images SANS textes
         except Exception as e: print("  images de miniature :", e, flush=True)
         (dossier / "fond.mp4").unlink(missing_ok=True)    # fond sans habillage : lourd, plus utile
