@@ -145,6 +145,9 @@ def main(a):
         ok = ecrire(sortie)
         if ok: medias(Path(sortie).parent / "medias")
         sys.exit(0 if ok else 1)
+    elif cmd == "bilan":                           # taux de rejet par chaîne et motifs (refonte 04/12)
+        from .bilan import bilan
+        print(bilan(int(sys.argv[2]) if len(sys.argv) > 2 else 3))
     elif cmd == "outils-essai":                     # boîte à outils : Steam et archives répondent-ils ?
         from . import outils
         for jeu in sys.argv[2:] or ["Enshrouded", "Red Dead Redemption 2", "Counter-Strike 2"]: print("Steam :", outils.steam(jeu))

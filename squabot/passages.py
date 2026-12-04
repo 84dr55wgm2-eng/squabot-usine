@@ -1,0 +1,66 @@
+"""Tri des passages AVANT montage (refonte du 04/12) : on n'utilise jamais un morceau de clip qui raterait le contrôle.
+
+Chaque clip source est profilé une fois (2 images/s) : image noire, blanche ou unie (carton de fin, fondu, écran de
+titre), image floue par rapport au reste du clip. Une fenêtre (début, durée) n'est valide que si sa 1re seconde est
+propre et qu'au plus 10 % de ses images sont mauvaises. Sinon on prend la fenêtre valide la plus proche.
+"""
+import cv2, numpy as np
+
+PAS = 0.5
+_PROFILS = {}
+
+
+def profil(mp4):
+    """[(t, défaut ou None)] pour tout le clip, en cache."""
+    if mp4 in _PROFILS: return _PROFILS[mp4]
+    from .placement import nettete
+    cap = cv2.VideoCapture(mp4)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    total = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / fps
+    brut, t = [], 0.0
+    while t < total:
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+        if not ok: break
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
+        h, w = g.shape
+        c = g[int(h * .1):int(h * .9), int(w * .1):int(w * .9)]          # hors bords (bandes, logos)
+        brut.append((round(t, 2), float(c.mean()), float(c.std()), nettete(c)))
+        t += PAS
+    cap.release()
+    nets = sorted(x[3] for x in brut if 25 <= x[1] <= 230 and x[2] >= 14)
+    ref = nets[len(nets) // 2] if nets else 0
+    out = []
+    for t, m, sd, n in brut:
+        if m < 25: d = "noir"
+        elif m > 230: d = "blanc"
+        elif sd < 14: d = "uni"                     # carton de couleur, fondu
+        elif ref and n < 0.35 * ref: d = "flou"
+        else: d = None
+        out.append((t, d))
+    _PROFILS[mp4] = out
+    return out
+
+
+def valide(prof, debut, duree):
+    f = [d for t, d in prof if debut - 1e-6 <= t < debut + duree]
+    if not f: return False
+    tete = [d for t, d in prof if debut - 1e-6 <= t < debut + 1.0]
+    return not any(tete) and sum(1 for d in f if d) <= 0.1 * len(f)
+
+
+def corriger(mp4, debut, duree, deja=()):
+    """Début propre le plus proche de `debut` (fenêtre de `duree` secondes de source), hors passages déjà montrés.
+    Rend (début, défauts évités) ; si aucun passage du clip n'est propre, rend (début, "aucun")."""
+    try:
+        prof = profil(mp4)
+    except Exception:
+        return debut, None
+    if not prof or valide(prof, debut, duree): return debut, None
+    fin_clip = prof[-1][0] + PAS
+    deja_vu = lambda d: any(d < b and d + duree > a for a, b in deja)
+    candidats = sorted((abs(t - debut), t) for t, _ in prof if t + duree <= fin_clip + 0.3 and not deja_vu(t))
+    for _, t in candidats:
+        if valide(prof, t, duree):
+            evites = sorted({d for x, d in prof if debut <= x < debut + duree and d})
+            return t, ", ".join(evites)
+    return debut, "aucun"

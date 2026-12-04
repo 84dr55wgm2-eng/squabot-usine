@@ -227,7 +227,8 @@ def preparer_clip(vis, cache, duree):
     if f.suffix.lower() != ".mp4": return {"photo": str(f)}
     if (vis.get("zoom") or 1) > 1 and not isinstance(vis.get("centre"), list):
         vis = {**vis, "centre": centre_score(vis)}
-    return {"clip": vertical(f, d, vis, duree)}
+    try: return {"clip": vertical(f, d, vis, duree)}
+    except PassageInvalide as e: print("  clip écarté :", e, flush=True); return None
 
 
 VIDES = set("a an the of in on at with to and his her their its into from by for is are while very huge giant big small".split())
@@ -258,6 +259,10 @@ SONS = {}         # clé de visuel → volume du son d'origine à garder sous la
 VOIX_SEULES = set()   # clés dont on ne garde que les voix (Demucs), quand le clip porte une musique protégée
 
 
+class PassageInvalide(Exception):
+    """Le clip n'a aucun passage montrable (tout noir, flou, carton…) : le plan prend un autre visuel."""
+
+
 def vertical(f, d, vis, duree):
     """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
     debut = vis.get("debut", "auto")
@@ -271,6 +276,12 @@ def vertical(f, d, vis, duree):
     # nouveau plan
     c = [t for t in coupes(str(f)) if debut < t <= debut + 0.7]
     if c: debut = c[0] + 0.05
+    # 04/12 (refonte) : tri des passages AVANT montage — jamais un morceau noir, blanc, uni (carton de fin) ou flou
+    from . import passages
+    vit0 = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
+    debut, evite = passages.corriger(str(f), debut, duree * vit0, deja)
+    if evite == "aucun": raise PassageInvalide(f"{Path(f).name} : aucun passage propre de {duree * vit0:.1f} s")
+    if evite: print(f"  passage corrigé ({evite} évité) : {Path(f).name} part de {debut:g} s", flush=True)
     debut = debut_net(str(f), debut, duree)
     # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
     vit = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
@@ -504,7 +515,9 @@ def preparer_images(v, theme, dossier):
                 if mp4:
                     import numpy as np
                     pris_stock.add(info[0]); cle = f"{p['_id']}.{k}"
-                    clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True)}, p["_fin"] - p["_debut"])
+                    try: clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True)}, p["_fin"] - p["_debut"])
+                    except PassageInvalide as e: print("  vidéo libre écartée :", e, flush=True); clip = None
+                if mp4 and clip:
                     img, jpg = premiere_image(clip)
                     clips[cle] = (clip, info[1])
                     assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
