@@ -79,7 +79,9 @@ def mesurer(fond, plans, duree):
     while t < duree:
         fr = _image(cap, t)
         if fr is None: break
-        net.append(round(nettete(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)), 1)); t += 0.5
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
+        # image noire (coupe, fondu) : ni nette ni floue, on la note -1 et on l'ignore (fausse alerte Iron Man, 04/12)
+        net.append(-1.0 if g.mean() < 25 else round(nettete(g), 1)); t += 0.5
     ys = {}
     for i, p in enumerate(plans):
         a, b = p.get("_debut", 0), p.get("_fin", 0)
@@ -98,11 +100,14 @@ def mesurer(fond, plans, duree):
 
 
 def ouverture_floue(net):
-    """Les 2 premières secondes sont-elles floues par rapport au reste de la vidéo ? → texte du problème ou None."""
+    """Les 2 premières secondes sont-elles floues par rapport au reste ? Il faut au moins 2 images floues sur les 4
+    premières (une seule image de transition ne compte pas) ; les images noires (-1) sont ignorées. → texte ou None."""
     if len(net) < 8: return None
-    debut, reste = net[:4], sorted(net[4:])
+    reste = sorted(x for x in net[4:] if x >= 0)
+    if not reste: return None
     ref = reste[len(reste) // 2]
-    pire = min(debut)
-    if ref > 0 and (pire < 0.4 * ref or pire < 25):
-        return f"début flou : netteté {pire:.0f} dans les 2 premières secondes contre {ref:.0f} pour le reste"
+    debut = [x for x in net[:4] if x >= 0]
+    flous = [x for x in debut if x < 0.4 * ref or x < 25]
+    if ref > 0 and len(flous) >= 2:
+        return f"début flou : netteté {min(flous):.0f} dans les 2 premières secondes contre {ref:.0f} pour le reste"
     return None
