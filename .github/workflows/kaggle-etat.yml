@@ -21,9 +21,11 @@ jobs:
         run: |
           kaggle quota || true
           kaggle kernels status "squajv/${{ inputs.noyau }}" || true
+          echo "--- noyaux du compte (un noyau en cours bloque la file GPU) ---"
+          for k in $(kaggle kernels list --mine -v 2>/dev/null | tail -n +2 | cut -d, -f1); do echo "$k : $(kaggle kernels status $k 2>&1 | tail -1)"; done
           mkdir -p /tmp/o && kaggle kernels output "squajv/${{ inputs.noyau }}" -p /tmp/o >/dev/null 2>&1 || true
           ls -la /tmp/o
-          for f in /tmp/o/*.log; do python - "$f" <<'PY'
+          for f in $(ls /tmp/o/*.log 2>/dev/null); do python - "$f" <<'PY'
           import json, sys
           t = open(sys.argv[1]).read()
           try: lignes = [e.get("data", "") for e in json.loads(t)]
