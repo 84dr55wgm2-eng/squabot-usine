@@ -130,7 +130,7 @@ TEXTE_SPORT = ("Elle part dernière. Sept ans, des rollers aux pieds, et tout le
 def hommes():
     import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from squabot.voix import synthese_gemini
-    for voix in ("Charon", "Orus", "Algenib", "Alnilam", "Iapetus", "Rasalgethi"):
+    for voix in ("Sadaltager", "Schedar", "Algieba", "Umbriel", "Zubenelgenubi", "Achird"):   # même style que Charon / Rasalgethi (créateur)
         try:
             synthese_gemini(TEXTE_SPORT, "/tmp/h.wav", voix, ENERGIE)
             ref = SORTIE.parent / "references" / f"gemini-{voix}"     # timbre de secours : VoxCPM2 clone cette voix

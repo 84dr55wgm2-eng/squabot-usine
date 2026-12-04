@@ -427,9 +427,21 @@ def test_compteur_powerpoint():
     assert 'class="cpt"' in html and 'class="fic"' in html and "v:12.0" in html.replace(" ", "")
 
 
+def test_musique_par_chaine():
+    """04/12 : chaque chaîne active a son propre genre de musique, aucun morceau partagé."""
+    import yaml
+    from squabot import config
+    mus = yaml.safe_load((config.RACINE / "musiques.yaml").read_text()); vus = {}
+    for th in ("insolite-wtf", "actu-mainstream", "gaming-tech"):
+        t = yaml.safe_load((config.RACINE / "themes" / f"{th}.yaml").read_text())
+        ids = {m["id"] for h in (t["musique"] if isinstance(t["musique"], list) else [t["musique"]]) for m in mus[h]}
+        for autre, ids2 in vus.items(): assert not ids & ids2, (th, autre, ids & ids2)
+        vus[th] = ids
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

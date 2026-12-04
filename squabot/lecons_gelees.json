@@ -400,5 +400,16 @@
   "motif": "powerpoint|compteur (moche|ringard)|fiche (papier|diagnostic)",
   "depuis": "2026-12-04 22:30",
   "statut": "reglee"
+ },
+ "musique-par-chaine": {
+  "id": "musique-par-chaine",
+  "date": "2026-12-04",
+  "symptome": "les chaînes piochaient dans les mêmes listes de musiques (sport, urbain, fun…) ; le créateur veut un genre propre à chaque chaîne",
+  "regle": "chaque chaîne active a son genre de musique, sans morceau partagé avec une autre chaîne (WTF Club funk, Story2fou trap + sport, Glitch2fou house + électro)",
+  "garde": "themes/*.yaml : listes musiques disjointes entre chaînes actives (test)",
+  "etape": "montage",
+  "motif": "même musique (que|sur) l'autre chaîne|musique de la chaîne",
+  "depuis": "2026-12-04 23:00",
+  "statut": "reglee"
  }
 }
