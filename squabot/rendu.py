@@ -217,6 +217,66 @@ class Rendu:
             texte(d, (W / 2, 560), p["sous_texte"], ajuste(p["sous_texte"], "mono", 52), self.PAPIER, 4)
         if p.get("_tampon_t") is not None:
             self.tampon(im, p["tampon"]["texte"].upper(), p["_tampon_t"], t, (W / 2, 1150), 160, p["tampon"].get("angle", -10))
+        self.badge(im, p, t)
+        self.graphique(im, p, t)
+
+    # ---------- boîte à outils (règle 8) : mêmes badges et graphiques que l'habillage HTML ----------
+    def badge(self, im, p, t):
+        """Logo de marque, drapeau ou émoji (outils.badge) : carte qui rebondit en haut à droite, 2,6 s."""
+        dt = t - p["_debut"] - 0.05
+        if not p.get("badge") or dt < 0 or dt > 2.6: return
+        if not hasattr(self, "_badges"): self._badges = {}
+        cle = str(p["badge"])
+        if cle not in self._badges:
+            self._badges[cle] = None
+            try:
+                import cairosvg, io
+                from . import outils
+                b = outils.badge(p["badge"])
+                if b:
+                    svg = Path(b["svg"]).read_text()
+                    sombre = b["mono"] and sum(hexa(b["fond"])) / 3 < 60
+                    if b["mono"]: svg = svg.replace("<svg ", f'<svg fill="{b["fond"] if sombre else "#fff"}" ', 1)
+                    ic = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=170 if b["mono"] else 220))).convert("RGBA")
+                    if b["mono"]:
+                        carte = Image.new("RGBA", (250, 250), (0, 0, 0, 0))
+                        ImageDraw.Draw(carte).rounded_rectangle((0, 0, 249, 249), 46, fill=(255, 255, 255) if sombre else hexa(b["fond"]))
+                        carte.alpha_composite(ic, ((250 - ic.width) // 2, (250 - ic.height) // 2)); ic = carte
+                    self._badges[cle] = ic
+            except Exception as e: print("  badge :", e, flush=True)
+        ic = self._badges[cle]
+        if ic is None: return
+        k = rebond(dt / 0.35) if dt < 0.35 else 1
+        z = max(0.05, 0.3 + 0.7 * k)
+        x = ic.resize((int(ic.width * z), int(ic.height * z)))
+        a = 1 - ease((dt - 2.4) / 0.2) if dt > 2.4 else 1
+        if a < 1: x.putalpha(x.getchannel("A").point(lambda v: int(v * a)))
+        y = 360 - (14 * abs(math.sin(dt * 5.2)) if dt > 0.4 else 0)
+        im.paste(x, (int(W - 200 - x.width / 2), int(y - x.height / 2)), x)
+
+    def graphique(self, im, p, t):
+        """Barres animées avec compteur (chiffres VRAIS du script seulement), au milieu de l'écran."""
+        g = p.get("graphique")
+        if not isinstance(g, dict) or not g.get("barres"): return
+        barres = [(str(x[0]), float(x[1])) for x in g["barres"][:5] if isinstance(x, (list, tuple)) and len(x) >= 2]
+        if not barres: return
+        dt = t - p["_debut"]; mx = max(v for _, v in barres) or 1; u = g.get("unite", "")
+        a = ease(dt / 0.3)
+        voile = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(voile)
+        haut = 130 * len(barres) + (100 if g.get("titre") else 0) + 60
+        y0 = int(960 - haut / 2 + 40 * (1 - a))
+        d.rounded_rectangle((70, y0, W - 70, y0 + haut), 30, fill=(0, 0, 0, int(185 * a)))
+        y = y0 + 40
+        if g.get("titre"):
+            texte(d, (W / 2, y + 30), g["titre"], ajuste(g["titre"], "noir", 64, 880), self.PAPIER); y += 100
+        for k, (n, v) in enumerate(barres):
+            e = ease((dt - 0.25 - 0.18 * k) / 0.7)
+            texte(d, (110, y + 20), n.upper(), ajuste(n.upper(), "mono", 40, 600), self.PAPIER, ancre="lm")
+            d.rounded_rectangle((110, y + 50, 110 + max(14, int(640 * v / mx * e)), y + 100), 12, fill=self.ACCENT)
+            val = f"{round(v * e, 1):,}".replace(",", " ").replace(".", ",").removesuffix(",0") + u
+            texte(d, (W - 110, y + 75), val, police("noir", 54), self.PAPIER, ancre="rm")
+            y += 130
+        im.paste(voile, (0, 0), voile)
 
     def score(self, im, p, t):
         """Tableau de score posé sur la vidéo qui continue derrière (créateur, 02/12 : « on veut voir le score »).

@@ -392,6 +392,9 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
             b = planche_b64(o)
             if b: corps.append({"type": "image_url", "image_url": {"url": b, "detail": "high"}})
     # 04/12 : boîte à outils d'illustration (règle 8) — à utiliser seulement quand ça aide à COMPRENDRE
+    corps[0]["text"] += ("\n\nLES 2 PREMIÈRES SECONDES (les plus importantes) : le 1er plan montre tout de suite l'image la plus "
+                         "forte et NETTE du clip (pas de mise au point, pas de flou de bougé, pas de fondu) ; un début flou est "
+                         "rejeté par le contrôle. Le texte se place tout seul là où il ne cache ni visage ni sujet.")
     corps[0]["text"] += ("\n\nOUTILS VISUELS (facultatifs, par-dessus le clip, 1 ou 2 par vidéo au plus) :\n"
         '- "badge": {"logo": "Ubisoft"} (marque dont on parle), {"drapeau": "France"} (pays dont on parle), ou {"emoji": "🔥"}\n'
         '- "graphique": {"titre": "Joueurs en ligne", "barres": [["2013", 12], ["2026", 45]], "unite": " k"} : quand le script '

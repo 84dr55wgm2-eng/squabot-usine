@@ -271,6 +271,7 @@ def vertical(f, d, vis, duree):
     # nouveau plan
     c = [t for t in coupes(str(f)) if debut < t <= debut + 0.7]
     if c: debut = c[0] + 0.05
+    debut = debut_net(str(f), debut, duree)
     # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
     vit = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
     deja.append((debut, debut + duree * vit))
@@ -302,6 +303,31 @@ def vertical(f, d, vis, duree):
                         "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True)   # intermédiaire quasi sans perte
     ORIGINE[str(sortie)] = (str(f), debut)
     return str(sortie)
+
+
+def debut_net(mp4, debut, duree):
+    """04/12 (créateur) : un clip ne démarre jamais sur des images floues (mise au point, flou de bougé, fondu) :
+    on avance jusqu'à la première image nette (au plus 2,5 s), nette = au moins 45 % de la netteté du passage."""
+    try:
+        import cv2
+        from .placement import nettete
+        cap = cv2.VideoCapture(mp4)
+        def n(t):
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+            return nettete(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)) if ok else None
+        ref = sorted(x for x in (n(debut + duree * u) for u in (.3, .5, .7, .9)) if x)
+        if not ref: cap.release(); return debut
+        ref = ref[len(ref) // 2]
+        t = debut
+        while t <= debut + 2.5:
+            x = n(t)
+            if x is None or x >= 0.45 * ref: break
+            t += 0.25
+        cap.release()
+        if t > debut: print(f"  début flou évité : {Path(mp4).name} part de {t:g} s au lieu de {debut:g} s", flush=True)
+        return round(min(t, debut + 2.5), 2)
+    except Exception:
+        return debut
 
 
 def duree_media(mp4):
@@ -721,6 +747,12 @@ def fabriquer(dossier, planche_seule=False):
             else: srcs.append((q["_debut"], q["_fin"], noms[0]))
         c = config.compte(v["compte"])
         style_h = "conte" if anime else th["style_visuel"].get("habillage_style", "jeu")
+        try:                                     # 04/12 : fond sans texte → netteté du début + place du texte par plan
+            from . import placement
+            mf = placement.mesurer(sortie, v["_plans"], duree)
+            v["mesures_fond"] = {"net": mf["net"], "ouverture": placement.ouverture_floue(mf["net"])}
+            print("  place du texte :", {k: y for k, y in mf["y"].items() if y != 960} or "milieu partout", flush=True)
+        except Exception as e: print("  mesures du fond :", e, flush=True)
         sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, style_h,
                                        (c or {}).get("nom", v["compte"]), srcs)
         try: candidats = miniature.images_cles(dossier / "fond.mp4", v["_plans"], dossier)   # images SANS textes

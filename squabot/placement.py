@@ -1,0 +1,108 @@
+"""Mesures sur le fond SANS texte (fond.mp4), avant l'habillage (créateur, 04/12) :
+
+- netteté seconde par seconde : les 2 premières secondes (les plus importantes) ne doivent jamais être floues ;
+- où poser le texte : pour chaque plan, la bande (haut / milieu / bas) qui cache le moins ce qui compte
+  (visages, zone saillante). Saillance « spectral residual » (Hou & Zhang, CVPR 2007) refaite en numpy,
+  visages par YuNet (opencv_zoo, MIT, modeles/yunet.onnx). Pas de YOLO (AGPL).
+"""
+from pathlib import Path
+import cv2, numpy as np
+
+H = 1920
+# centres possibles du sous-titre (px). Le milieu (jonction des clips) reste le choix par défaut du créateur (03/12).
+BANDES = {"milieu": 960, "bas": 1440, "haut": 560}
+DEMI = 95          # demi-hauteur occupée par 1-2 lignes de sous-titre (62 px + contour)
+_VISAGES = None
+
+
+def _image(cap, t):
+    cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+    return fr if ok else None
+
+
+def nettete(gris):
+    """Variance du laplacien sur l'image réduite à 540 px de large (indépendant de la définition)."""
+    g = cv2.resize(gris, (540, int(540 * gris.shape[0] / gris.shape[1])))
+    return float(cv2.Laplacian(g, cv2.CV_64F).var())
+
+
+def saillance(gris):
+    """Carte 0-1 de ce qui attire l'œil (spectral residual), à la taille de l'image."""
+    p = cv2.resize(gris, (64, 64)).astype(np.float32)
+    f = np.fft.fft2(p)
+    la = np.log(np.abs(f) + 1e-6)
+    res = la - cv2.blur(la, (3, 3))
+    s = np.abs(np.fft.ifft2(np.exp(res + 1j * np.angle(f)))) ** 2
+    s = cv2.GaussianBlur(s.astype(np.float32), (9, 9), 2.5)
+    s = cv2.resize(s, (gris.shape[1], gris.shape[0]))
+    return s / (s.max() + 1e-9)
+
+
+MODELE = Path(__file__).resolve().parent.parent / "modeles" / "yunet.onnx"   # YuNet (opencv_zoo, MIT), 230 Ko figé
+
+
+def visages(fr):
+    """Rectangles (x, y, w, h) des visages ; liste vide si le détecteur manque (jamais d'exception)."""
+    global _VISAGES
+    try:
+        if _VISAGES is None: _VISAGES = cv2.FaceDetectorYN.create(str(MODELE), "", (320, 320), 0.7)
+        h, w = fr.shape[:2]; k = 480 / w
+        petit = cv2.resize(fr, (480, int(h * k)))
+        _VISAGES.setInputSize((petit.shape[1], petit.shape[0]))
+        _, f = _VISAGES.detect(petit)
+        return [] if f is None else [tuple(int(v / k) for v in x[:4]) for x in f]
+    except Exception:
+        _VISAGES = False if _VISAGES is None else _VISAGES
+        return []
+
+
+def cout_bandes(fr):
+    """Coût de chaque bande pour le texte : saillance moyenne + forte pénalité si un visage est dessous."""
+    g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
+    k = g.shape[0] / H
+    s = saillance(g)
+    vs = visages(fr) if _VISAGES is not False else []
+    out = {}
+    for nom, y in BANDES.items():
+        a, b = int((y - DEMI) * k), int((y + DEMI) * k)
+        c = float(s[a:b, int(g.shape[1] * .08):int(g.shape[1] * .92)].mean())
+        for (x, yv, w, h) in vs:
+            if yv < b and yv + h > a: c += 1.0               # jamais de texte sur un visage
+        out[nom] = c
+    return out
+
+
+def mesurer(fond, plans, duree):
+    """→ {"net": [netteté par 0,5 s], "y": {indice du plan: centre px}} et pose p["_y"] sur chaque plan."""
+    cap = cv2.VideoCapture(str(fond))
+    net, t = [], 0.25
+    while t < duree:
+        fr = _image(cap, t)
+        if fr is None: break
+        net.append(round(nettete(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)), 1)); t += 0.5
+    ys = {}
+    for i, p in enumerate(plans):
+        a, b = p.get("_debut", 0), p.get("_fin", 0)
+        if b - a < 0.3: continue
+        cout = {n: 0.0 for n in BANDES}
+        for u in (0.2, 0.5, 0.8):
+            fr = _image(cap, a + u * (b - a))
+            if fr is None: continue
+            for n, c in cout_bandes(fr).items(): cout[n] += c / 3
+        # le milieu reste préféré : on n'en sort que s'il cache nettement plus que l'autre choix
+        meilleur = min(cout, key=cout.get)
+        if meilleur != "milieu" and cout["milieu"] < cout[meilleur] * 1.35 + 0.04: meilleur = "milieu"
+        p["_y"] = ys[i] = BANDES[meilleur]
+    cap.release()
+    return {"net": net, "y": ys}
+
+
+def ouverture_floue(net):
+    """Les 2 premières secondes sont-elles floues par rapport au reste de la vidéo ? → texte du problème ou None."""
+    if len(net) < 8: return None
+    debut, reste = net[:4], sorted(net[4:])
+    ref = reste[len(reste) // 2]
+    pire = min(debut)
+    if ref > 0 and (pire < 0.4 * ref or pire < 25):
+        return f"début flou : netteté {pire:.0f} dans les 2 premières secondes contre {ref:.0f} pour le reste"
+    return None

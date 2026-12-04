@@ -103,6 +103,9 @@ def controler(v, mp4, ia=False):
         if len(flous) > 0.2 * len(im):
             pb.append({"gravite": GRAVE if len(flous) > 0.4 * len(im) else MOYEN, "quoi": "images floues",
                        "ou": ", ".join(f"{x['t']:g} s" for x in flous[:8])})
+        # 04/12 (créateur) : les 2 premières secondes sont les plus importantes, jamais floues (mesure sur le fond sans texte)
+        ouv = (v.get("mesures_fond") or {}).get("ouverture")
+        if ouv: pb.append({"gravite": GRAVE, "quoi": ouv, "ou": "0-2 s"})
         blancs = [x for x in im if x["blanc"]]
         if blancs: pb.append({"gravite": MOYEN, "quoi": "image blanche / flash", "ou": ", ".join(f"{x['t']:g} s" for x in blancs[:5])})
     l = lufs(mp4)
