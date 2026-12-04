@@ -490,9 +490,23 @@ def test_prononciation_noms_etrangers(monkeypatch, tmp_path):
     if d: assert yaml.safe_load(open(f"{d}/data/prononciation.yaml"))["fr"]["Al-Nassr"] == "Al-Nasser"
 
 
+def test_bouton_anime_contraste():
+    """04/12 (créateur : « des boutons plus animés ») : bouton animé (appui, éclat, changement d'état) ; l'éclat prend la
+    couleur la PLUS contrastée avec le fond (essai : vert sur la pelouse, jaune sur un maillot jaune)."""
+    from squabot import appel
+    from squabot.habillage_html import _ecart, _rgb
+    pelouse, maillot = (60, 140, 50), (230, 210, 40)
+    for fond in (pelouse, maillot):
+        c = max(appel.ECLATS, key=lambda h: _ecart(_rgb(h), fond))
+        assert _ecart(_rgb(c), fond) >= 0.35, (fond, c)
+    avant, apres = appel.image_anim("abonne", 0.6, 2.6), appel.image_anim("abonne", 1.3, 2.6)
+    assert avant.size == (appel.CW, appel.CH) and avant.tobytes() != apres.tobytes()
+    assert (Path(appel.__file__).resolve().parent.parent / "sons" / "sfx" / "click.mp3").exists()
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

@@ -69,6 +69,119 @@ def image_appel(chemin, action="abonne"):
     return im.size
 
 
+# ---------------------------------------------------------------- bouton animé (04/12, créateur : « des boutons plus animés »)
+# Inspiré de Sakuga VFX (finktheartist/sakuga-vfx, MIT) : écrasement à l'appui, image inversée d'un instant, éclat d'impact
+# derrière, rebond sur ressort. Dessiné image par image (PIL), posé par ffmpeg avec un « clic ».
+import math
+
+APRES = {"abonne": "ABONNÉ", "like": "LIKÉ", "commente": "COMMENTE", "partage": "PARTAGÉ"}
+CW, CH = 1000, 560                       # toile du calque (le bouton au centre, l'éclat autour)
+T_APPUI = 0.95                            # instant de l'appui (s après l'apparition)
+
+
+def _ressort(t, f=7.0, amort=5.5):
+    """0 → 1 avec dépassement (ressort amorti)."""
+    return 1 - math.exp(-amort * t) * math.cos(f * t) if t > 0 else 0.0
+
+
+def _bouton(action, etat, inverse=False):
+    """Image RGBA du bouton seul. etat 0 = avant l'appui, 1 = après."""
+    texte = (APRES if etat else ACTIONS)[action] if etat else ACTIONS[action][1]
+    if etat and action == "abonne": texte = "ABONNÉ"
+    f = police("noir", 64)
+    tw = int(ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength(texte, font=f))
+    ic = 58; bw, bh = tw + 64 + 96 + (60 if etat else 0), 128
+    im = Image.new("RGBA", (bw + 24, bh + 30), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    if action == "abonne": fond, encre = ((70, 70, 78) if etat else ROUGE), (255, 255, 255)
+    elif action == "like" and etat: fond, encre = ROUGE, (255, 255, 255)
+    else: fond, encre = (255, 255, 255), (16, 16, 20)
+    if inverse: fond, encre = encre, fond
+    icone = (255, 255, 255) if fond != (255, 255, 255) else (ROUGE if action == "like" else (16, 16, 20))
+    d.rounded_rectangle((12, 20, 12 + bw, 20 + bh), bh // 2, fill=(0, 0, 0, 110))
+    d.rounded_rectangle((12, 8, 12 + bw, 8 + bh), bh // 2, fill=fond + (255,))
+    _icone(d, action, 12 + 44, 8 + bh // 2 - ic // 2 - 2, ic, icone + (255,))
+    d.text((12 + 44 + ic + 26, 8 + bh // 2), texte, font=f, fill=encre, anchor="lm")
+    if etat:                                     # coche « c'est fait »
+        x = 12 + 44 + ic + 26 + tw + 22; y = 8 + bh // 2
+        d.line([(x, y), (x + 14, y + 14), (x + 40, y - 18)], fill=encre + (255,), width=9, joint="curve")
+    return im
+
+
+def _eclat(d, cx, cy, k, couleur=(255, 229, 0)):
+    """Éclat d'impact : étoile à pointes + traits de vitesse, k = 0..1 depuis l'appui."""
+    if k <= 0 or k >= 1: return
+    a = 255 if k < 0.35 else int(255 * (1 - (k - .35) / .65) ** 1.5)
+    r1, r2 = 150 + 330 * _ressort(k * 1.2, 4, 6), 90 + 170 * k
+    pts = []
+    for i in range(24):
+        ang = i * math.pi / 12 + 0.1
+        r = r1 if i % 2 == 0 else r2
+        pts.append((cx + r * math.cos(ang), cy + 0.55 * r * math.sin(ang)))
+    d.polygon(pts, fill=couleur + (a,), outline=(255, 255, 255, a), width=6)
+    if k < 0.25:                                 # éclair blanc au cœur de l'impact
+        rr = 120 + 200 * k; d.ellipse((cx - rr, cy - .55 * rr, cx + rr, cy + .55 * rr), fill=(255, 255, 255, int(255 * (1 - k / .25))))
+    for i in range(16):                          # traits de vitesse
+        ang = i * math.pi / 8 + 0.3
+        ra, rb = 220 + 260 * k, 300 + 300 * k
+        d.line([(cx + ra * math.cos(ang), cy + .6 * ra * math.sin(ang)), (cx + rb * math.cos(ang), cy + .6 * rb * math.sin(ang))],
+               fill=(255, 255, 255, a), width=7)
+
+
+def _particules(d, action, cx, cy, k, graine=3):
+    """Ce qui jaillit du bouton : cœurs (like), notes de cloche (abonne), points (commente), flèches (partage)."""
+    if k <= 0 or k >= 1: return
+    import random
+    r = random.Random(graine); a = int(255 * (1 - k))
+    for i in range(10):
+        ang = -math.pi / 2 + r.uniform(-1.3, 1.3); v = r.uniform(260, 520)
+        x, y = cx + math.cos(ang) * v * k, cy + math.sin(ang) * v * k + 380 * k * k
+        s = r.uniform(26, 44) * (1 - .4 * k)
+        c = {"like": ROUGE, "abonne": (255, 229, 0), "commente": (60, 200, 255), "partage": (120, 255, 140)}[action]
+        if action == "like": _icone(d, "like", x - s / 2, y - s / 2, s, c + (a,))
+        elif action == "partage": _icone(d, "partage", x - s / 2, y - s / 2, s, c + (a,))
+        else: d.ellipse((x - s / 3, y - s / 3, x + s / 3, y + s / 3), fill=c + (a,))
+
+
+def _main(d, x, y, a=255, onde=-1.0):
+    """Doigt stylisé (gros rond + ombre) qui vient appuyer ; `onde` 0..1 : cercle qui s'élargit à l'appui."""
+    if 0 <= onde < 1:
+        r = 50 + 120 * onde; d.ellipse((x - r, y - r, x + r, y + r), outline=(255, 255, 255, int(255 * (1 - onde))), width=8)
+    d.ellipse((x - 44, y - 34, x + 52, y + 56), fill=(0, 0, 0, a // 3))
+    d.ellipse((x - 48, y - 48, x + 48, y + 48), fill=(255, 255, 255, a), outline=(20, 20, 24, a), width=7)
+
+
+def image_anim(action, t, duree, fin_video=False, eclat=(255, 229, 0)):
+    """Image RGBA (CW x CH) du calque animé à l'instant t (s depuis l'apparition). `eclat` : couleur de l'impact."""
+    im = Image.new("RGBA", (CW, CH), (0, 0, 0, 0)); d = ImageDraw.Draw(im, "RGBA")
+    cx, cy = CW // 2, CH // 2 + 40
+    k = t - T_APPUI
+    etat = 1 if k >= 0.03 else 0
+    _eclat(d, cx, cy, k / 0.55 if k >= 0 else -1, eclat)
+    b = _bouton(action, etat, inverse=0 <= k < 0.05)
+    # échelle : arrivée sur ressort, écrasement à l'appui, rebond après, sortie (sauf en fin de vidéo)
+    s = _ressort(t * 1.6, 9, 6) if t < T_APPUI else 1.0
+    sx = sy = s
+    if -0.12 <= k < 0: sx, sy = 1 + 0.1 * (k + .12) / .12, 1 - 0.16 * (k + .12) / .12
+    elif k >= 0: rb = 1 + 0.18 * math.exp(-6 * k) * math.cos(14 * k); sx, sy = rb, 2 - rb
+    sortie = duree - t
+    if not fin_video and sortie < 0.3: sx = sy = max(0.01, sx * sortie / 0.3)
+    if action == "abonne" and etat:              # la cloche sonne : le bouton oscille un peu
+        ang = 9 * math.exp(-3 * k) * math.sin(22 * k)
+    else: ang = 0
+    w, h = max(1, int(b.width * sx)), max(1, int(b.height * sy))
+    bb = b.resize((w, h), Image.LANCZOS)
+    if ang: bb = bb.rotate(ang, resample=Image.BICUBIC, expand=True)
+    im.alpha_composite(bb, (cx - bb.width // 2, cy - bb.height // 2))
+    _particules(d, action, cx, cy - 40, k / 0.9 if k >= 0 else -1)
+    if 0.45 <= t < T_APPUI + 0.35:              # le doigt arrive en bas à droite, appuie, repart
+        if t < T_APPUI: u = min(1, (t - .45) / (T_APPUI - .45)); u = 1 - (1 - u) ** 3
+        else: u = max(0, 1 - (t - T_APPUI) / .35)
+        x = cx + 90 + (1 - u) * 260; y = cy + 30 + (1 - u) * 240
+        if -0.12 <= k < 0.05: y += 10
+        _main(d, x, y, int(255 * min(1, u * 1.5)), k / .3 if k >= 0 else -1)
+    return im
+
+
 def _moment(t, mots, d):
     """(début, fin) d'affichage du bouton."""
     mots = [m for m in (mots or []) if m.get("w")]
@@ -90,27 +203,63 @@ def _deja_dit(v):
     return {"action": min(trouves)[1], "dit": True, "ou": "fin"} if trouves else None
 
 
+ECLATS = ["#FFE500", "#FFFFFF", "#2EE6FF", "#FF3DAE"]      # jaune, blanc, cyan, rose : couleurs d'impact franches
+
+
+def _couleur_eclat(mp4, t):
+    """Couleur de l'impact qui tranche avec le fond sous le bouton (jamais jaune sur un maillot jaune)."""
+    try:
+        import numpy as np
+        from .habillage_html import _ecart, _rgb
+        r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", str(mp4), "-frames:v", "1",
+                            "-vf", f"crop={W}:500:0:{int(1920 * .66) - 250},scale=54:25", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                           capture_output=True)
+        moy = np.frombuffer(r.stdout, np.uint8).reshape(-1, 3).mean(0)
+        fond = tuple(int(x) for x in moy)
+        c = max(ECLATS, key=lambda h: _ecart(_rgb(h), fond)).lstrip("#")       # la PLUS contrastée, pas la première
+        return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+    except Exception:
+        return (255, 229, 0)
+
+
 def ajouter(mp4, v=None, mots=None):
-    """Pose le bouton tiré pour la vidéo (v["appel"]), sinon un tirage sans voix, figé par l'identifiant."""
+    """Pose le bouton tiré pour la vidéo (v["appel"]), ANIMÉ (arrivée, doigt, écrasement, éclat, changement d'état)
+    avec un « clic », sinon un tirage sans voix, figé par l'identifiant."""
     mp4 = Path(mp4)
     d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
                              capture_output=True, text=True).stdout or 0)
     if d < 6: return mp4
     t = (v or {}).get("appel") or _deja_dit(v) or {**tirer(random.Random(str((v or {}).get("id", mp4)))), "dit": False}
     a, b = _moment(t, mots, d)
+    b = max(b, min(d, a + 2.2))                  # le temps de voir l'appui et le changement d'état
+    fin = b >= d - 0.1
+    eclat = _couleur_eclat(mp4, a + T_APPUI)
+    from .rendu import FPS, H
     with tempfile.TemporaryDirectory() as tmp:
-        png = Path(tmp) / "appel.png"; image_appel(png, t["action"])
-        x = f"({W}-w)/2"
-        # monte du bas avec rebond, flotte, puis redescend (sauf en toute fin)
-        y = (f"if(lt(t,{a}+0.4),H*0.66+(H*0.34)*pow(1-(t-{a})/0.4,3)-40*sin(PI*(t-{a})/0.4),"
-             f"if(gt(t,{b}-0.25)*lt({b},{d - .05}),H*0.66+(H*0.34)*pow((t-{b}+0.25)/0.25,2),H*0.66+6*sin(2*PI*(t-{a})*1.4)))")
+        mov = Path(tmp) / "appel.mov"
+        enc = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
+                                "-s", f"{CW}x{CH}", "-r", str(FPS), "-i", "-", "-c:v", "qtrle", str(mov)], stdin=subprocess.PIPE)
+        for i in range(int((b - a) * FPS) + 1):
+            enc.stdin.write(image_anim(t["action"], i / FPS, b - a, fin, eclat).tobytes())
+        enc.stdin.close(); enc.wait()
+        clic = Path(__file__).resolve().parent.parent / "sons" / "sfx" / "click.mp3"
+        ms = int((a + T_APPUI) * 1000)
+        y = int(H * 0.66) - CH // 2
+        filtre = (f"[1:v]setpts=PTS+{a:.3f}/TB[b];[0:v][b]overlay=x=({W}-{CW})/2:y={y}:eof_action=pass:"
+                  f"enable='between(t,{a:.3f},{b:.3f})'[v]")
+        entrees = ["-i", str(mp4), "-i", str(mov)]
+        cartes = ["-map", "[v]"]
+        if clic.exists():
+            entrees += ["-i", str(clic)]
+            filtre += f";[2:a]adelay={ms}|{ms},volume=0.55[c];[0:a][c]amix=inputs=2:duration=first:normalize=0[a]"
+            cartes += ["-map", "[a]", "-c:a", "aac", "-b:a", "192k"]
+        else: cartes += ["-map", "0:a?", "-c:a", "copy"]
         sortie = mp4.with_name(mp4.stem + "-appel.mp4")
-        r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-loop", "1", "-i", str(png),
-                            "-filter_complex", f"[0:v][1:v]overlay=x='{x}':y='{y}':enable='between(t,{a},{b})':shortest=1[v]",
-                            "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p",
-                            "-c:a", "copy", "-movflags", "+faststart", str(sortie)], capture_output=True, text=True)
+        r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *entrees, "-filter_complex", filtre, *cartes,
+                            "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                            str(sortie)], capture_output=True, text=True)
         if r.returncode != 0 or not sortie.exists():
             print("  appel à l'action non posé :", r.stderr[-300:], flush=True); return mp4
         sortie.replace(mp4)
-    print(f"  appel : {t['action']} ({'dit' if t['dit'] else 'affiché'}) de {a:.1f} à {b:.1f} s", flush=True)
+    print(f"  appel : {t['action']} ({'dit' if t['dit'] else 'affiché'}, animé) de {a:.1f} à {b:.1f} s", flush=True)
     return mp4

@@ -8,3 +8,4 @@ usage gratuit, commercial compris, sans attribution obligatoire. Copiés depuis 
 - `impact-bass-1.mp3`, `impact-bass-2.mp3` : mot fort (tampon)
 - `riser.mp3` : montée avant la révélation (culmine vers 3,3 s)
 - `pop.mp3` : apparition d'un élément
+- `click.mp3` : appui sur le bouton d'appel à l'action

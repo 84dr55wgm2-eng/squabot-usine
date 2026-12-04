@@ -455,5 +455,16 @@
   "motif": "prononc|se dit|mal (dit|lu)",
   "depuis": "2026-12-05 01:00",
   "statut": "reglee"
+ },
+ "bouton-anime-contraste": {
+  "id": "bouton-anime-contraste",
+  "date": "2026-12-04",
+  "symptome": "bouton d'appel figé (simple pilule qui monte) ; à l'essai de l'animation, éclat vert sur la pelouse et jaune sur un maillot jaune",
+  "regle": "le bouton d'appel est animé (arrivée sur ressort, doigt qui appuie, écrasement, éclat, changement d'état, clic) et l'éclat prend la couleur la plus contrastée avec le fond",
+  "garde": "appel.image_anim + appel._couleur_eclat (max de contraste parmi ECLATS) + clic sons/sfx/click.mp3",
+  "etape": "montage",
+  "motif": "bouton (fig|pas animé|se confond)|abonne.*(fig|moche)",
+  "depuis": "2026-12-05 01:30",
+  "statut": "reglee"
  }
 }
