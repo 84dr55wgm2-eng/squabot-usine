@@ -529,6 +529,7 @@ def rediger(jours=3, max_par_chaine=3):
     ecrites = []
     for cid, compte in config.comptes().items():
         if not compte.get("actif", True): continue
+        if compte.get("theme") == "drama-objets": continue      # séries drama : écrites par drama.py (pilote, 04/12)
         theme = config.themes().get(compte.get("theme"), {})
         libres = creneaux_libres(cid, compte, vids, jours)
         print(f"{cid} : {len(libres)} créneau(x) libre(s) sur {jours} jours", flush=True)

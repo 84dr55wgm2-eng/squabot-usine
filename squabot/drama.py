@@ -1,0 +1,299 @@
+"""Frigodrama en pilote automatique (créateur, 04/12 : « on peut le faire »).
+
+Une série par chaîne drama (data/series/<chaîne>.json, la « bible ») : mêmes persos d'un épisode à l'autre (fiches
+dessinées une fois, réutilisées), arcs de 3 à 5 épisodes qui se suivent (rappel 2 s au début, suspense à la fin),
+puis nouvel arc avec la même bande.
+
+Chaque épisode avance tout seul (python -m squabot drama tour, lancé par le cœur toutes les 2 h) :
+    écrit (statut « dessins ») → dessins Cloudflare (fiches copiées) → « a_fabriquer » (voix + montage plans fixes,
+    fabriquer.yml) → « prete » → clips H3 (drama-h3.yml, Kaggle puis relais) → video_h3.mp4.
+Secours (jamais de jour vide) : si les clips H3 ne sont pas là 3 h avant le créneau, la version plans fixes part
+(publier.attend_h3). Leçons appliquées dès l'écriture : le perso qui parle est à l'image (parleur-hors-champ).
+"""
+import datetime as dt, json, re, shutil, unicodedata
+from pathlib import Path
+from . import config
+
+PARIS = dt.timezone(dt.timedelta(hours=1))
+THEME = "drama-objets"
+VOIX_HOMMES = ["Charon", "Puck", "Orus", "Fenrir", "Algenib", "Iapetus", "Umbriel", "Enceladus", "Algieba", "Schedar"]
+VOIX_FEMMES = ["Kore", "Aoede", "Leda", "Zephyr", "Despina", "Callirrhoe", "Autonoe", "Erinome", "Laomedeia", "Vindemiatrix"]
+EDGE = {"homme": "fr-FR-HenriNeural", "femme": "fr-FR-DeniseNeural"}
+MOTS_MIN, MOTS_MAX = 105, 185           # ≈ 45 à 75 s de dialogue
+PLANS_MIN, PLANS_MAX = 16, 30
+HORS_CHAMP_MAX = 0.25                   # au plus 1 plan sur 4 où celui qui parle n'est pas dessiné
+
+
+def _slug(t):
+    t = unicodedata.normalize("NFKD", t.lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:40] or "episode"
+
+
+def _fbible(cid): return config.RACINE / "data" / "series" / f"{cid}.json"
+
+
+def bible(cid):
+    f = _fbible(cid)
+    return json.loads(f.read_text()) if f.exists() else None
+
+
+def sauver_bible(cid, b):
+    f = _fbible(cid); f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(b, ensure_ascii=False, indent=1))
+
+
+def comptes_drama():
+    return {cid: c for cid, c in config.comptes().items() if c.get("theme") == THEME}
+
+
+def _videos(cid):
+    out = []
+    for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json")):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v.get("compte") == cid: v.setdefault("id", f.parent.name); out.append(v)
+    return out
+
+
+# ---------------------------------------------------------------- écriture ---------------------------------------
+
+def _consigne(cid, b, n_ep, creneau):
+    from . import lecons
+    recette = (config.RACINE / "docs" / "recette-drama-objets.md")
+    recette = recette.read_text()[:7000] if recette.exists() else ""
+    persos = "\n".join(f"- {k} : {p['qui']} (voix : {p['voix']['jeu']})" for k, p in b["persos"].items())
+    eps = b.get("episodes") or []
+    arc = b.get("arc") or {}
+    passe = "\n".join(f"  Épisode {e['n']} « {e['titre']} » : {e['resume']} FIN : {e['suspense']}" for e in eps[-6:])
+    suite = (f"C'est l'épisode {arc.get('episode', 0) + 1} de l'arc « {arc.get('nom', '')} » (arc de {arc.get('longueur', 4)} épisodes). "
+             f"Il reprend EXACTEMENT là où le précédent s'arrête." if arc and arc.get("episode", 0) < arc.get("longueur", 4)
+             else "L'arc précédent est fini : commence un NOUVEL arc (nouvelle situation, même bande de persos, 3 à 5 épisodes).")
+    try: regles = lecons.regles("ecriture,montage")[:2500]
+    except Exception: regles = ""
+    return f"""Tu écris l'épisode {n_ep} de la série « {b['serie']} » (chaîne YouTube Shorts {cid}), pour le {creneau}.
+
+RECETTE DE LA CHAÎNE (à respecter) :
+{recette}
+
+PERSONNAGES RÉCURRENTS (garde-les ; tu peux en ajouter UN nouveau au plus) :
+{persos}
+
+ÉPISODES DÉJÀ SORTIS :
+{passe or '  (aucun)'}
+
+{suite}
+
+LEÇONS DÉJÀ APPRISES (règles absolues, jamais de régression) :
+{regles}
+
+FORMAT DE L'ÉPISODE :
+- Dialogue en français oral, 12 à 18 répliques courtes, {MOTS_MIN} à {MOTS_MAX} mots au total (45 à 75 s).
+- Réplique 1 = rappel éclair de l'épisode précédent dit par un perso (une phrase, pas de narrateur), sauf 1er épisode d'arc.
+- Au moins 2 moments absurdes « WTF » lisibles en une image ; la dernière réplique = suspense qui donne envie de la suite
+  (sauf dernier épisode d'arc : chute « QUOI ?! »).
+- Tout public : pas de mineurs, pas de gore, pas de marque, pas de célébrité.
+- {PLANS_MIN} à {PLANS_MAX} plans. Chaque plan commence au mot « a » (2 à 4 premiers mots EXACTS d'un passage du
+  dialogue, dans l'ordre). Dans chaque plan, celui qui PARLE doit être dans « persos » (dessiné à l'image) : on ne voit
+  jamais bouger la bouche d'un autre. 60 % de gros plans de visage (« medium close-up, head and shoulders »).
+- « decor » : description EN ANGLAIS de l'image (action, lieu, émotion, cadrage), sans décrire l'apparence des persos
+  (les fiches s'en chargent), en les nommant « the potato man », « the pineapple man »… comme dans leur fiche.
+  Pour une tête de fruit/objet en gros plan, rappeler « his head is entirely a real <fruit> ».
+
+Réponds en JSON seulement :
+{{"titre": "titre YouTube accrocheur (≤ 70 caractères, 1 émoji max)",
+ "description": "2 phrases, finit par « Histoire inventée, personnages originaux. »",
+ "resume": "l'épisode en 1 phrase", "suspense": "ce qui reste en suspens (1 phrase)",
+ "arc": {{"nom": "nom court de l'arc", "longueur": 4}},
+ "nouveau_perso": null ou {{"NOM": {{"qui": "description française courte", "fiche": "fiche anglaise complète comme les autres (corps entier, de face, fond gris uni)", "genre": "homme|femme", "jeu": "comment il parle"}}}},
+ "dialogue": [{{"qui": "NOM", "dit": "…"}}],
+ "plans": [{{"a": "premiers mots", "persos": ["NOM"], "decor": "english image description"}}]}}"""
+
+
+def valider(ep, b):
+    """Liste des problèmes (vide = bon). Mêmes règles que la consigne, vérifiées pour de vrai."""
+    pb = []
+    persos = set(b["persos"]) | set((ep.get("nouveau_perso") or {}).keys())
+    if len(ep.get("nouveau_perso") or {}) > 1: pb.append("un seul nouveau perso par épisode")
+    dia = ep.get("dialogue") or []
+    if not 8 <= len(dia) <= 22: pb.append(f"{len(dia)} répliques (il en faut 12 à 18)")
+    inconnus = {l.get("qui") for l in dia} - persos
+    if inconnus: pb.append(f"persos inconnus dans le dialogue : {sorted(inconnus)}")
+    mots = sum(len(str(l.get("dit", "")).split()) for l in dia)
+    if not MOTS_MIN <= mots <= MOTS_MAX: pb.append(f"{mots} mots (il en faut {MOTS_MIN} à {MOTS_MAX})")
+    plans = ep.get("plans") or []
+    if not PLANS_MIN <= len(plans) <= PLANS_MAX: pb.append(f"{len(plans)} plans (il en faut {PLANS_MIN} à {PLANS_MAX})")
+    script = " ".join(str(l.get("dit", "")) for l in dia)
+    qui_mot = [l.get("qui") for l in dia for _ in str(l.get("dit", "")).split()]
+    pos, hors, debuts = 0, 0, []
+    for p in plans:
+        c = script.find(str(p.get("a", "")), pos) if p.get("a") else -1
+        if c < 0: pb.append(f"plan « {p.get('a')} » : ces mots ne sont pas dans le dialogue (dans l'ordre)"); continue
+        debuts.append((len(script[:c].split()), p)); pos = c + len(p["a"])
+        if set(p.get("persos") or []) - persos: pb.append(f"plan « {p['a']} » : persos inconnus {p.get('persos')}")
+        if not p.get("decor"): pb.append(f"plan « {p['a']} » : pas de décor")
+    if debuts and debuts[0][0] != 0: pb.append("le premier plan doit commencer au premier mot")
+    for i, (k, p) in enumerate(debuts):
+        fin = debuts[i + 1][0] if i + 1 < len(debuts) else len(qui_mot)
+        parle = [qui_mot[t] for t in range(k, min(fin, len(qui_mot)))]
+        if parle and max(set(parle), key=parle.count) not in (p.get("persos") or []): hors += 1
+    if debuts and hors / len(debuts) > HORS_CHAMP_MAX:
+        pb.append(f"{hors} plans sur {len(debuts)} montrent un autre perso que celui qui parle (leçon parleur-hors-champ)")
+    if re.search(r"\b(enfant|bébé|gamin|écolier|collège|lycée)\b", script, re.I): pb.append("pas de mineurs (règle maison)")
+    if not ep.get("titre") or not ep.get("suspense") or not ep.get("resume"): pb.append("titre, résumé ou suspense manquant")
+    return pb
+
+
+def _voix_libre(b, genre):
+    prises = {p["voix"]["gemini"] for p in b["persos"].values()}
+    return next((v for v in (VOIX_FEMMES if genre == "femme" else VOIX_HOMMES) if v not in prises), "Puck")
+
+
+def ecrire(cid, creneau, essais=3):
+    """Écrit l'épisode suivant de la série → data/videos/<id>/video.json (statut « dessins ») + lots/<id>.json."""
+    from . import llm
+    b = bible(cid)
+    if not b: raise SystemExit(f"pas de bible de série pour {cid} (data/series/{cid}.json)")
+    n_ep = len(b.get("episodes") or []) + 1
+    messages = [{"role": "user", "content": _consigne(cid, b, n_ep, creneau)}]
+    ep, pb = None, ["pas encore écrit"]
+    for k in range(essais):
+        try:
+            texte, qui = llm.demander(messages, json_attendu=True, temperature=0.9, max_tokens=6000)
+            ep = llm.extraire_json(texte)
+        except Exception as e:
+            print("  écriture impossible :", str(e)[:300], flush=True); continue
+        pb = valider(ep, b)
+        print(f"  essai {k + 1} ({qui}) : {'bon' if not pb else ' ; '.join(pb)[:400]}", flush=True)
+        if not pb: break
+        messages += [{"role": "assistant", "content": texte},
+                     {"role": "user", "content": "Corrige ces problèmes et renvoie tout le JSON : " + " ; ".join(pb)}]
+    if pb: return None
+    return _ranger(cid, b, ep, n_ep, creneau)
+
+
+def _ranger(cid, b, ep, n_ep, creneau):
+    for nom, p in (ep.get("nouveau_perso") or {}).items():
+        genre = p.get("genre", "homme")
+        b["persos"][nom] = {"qui": p["qui"], "fiche": p["fiche"], "image": None,
+                            "voix": {"gemini": _voix_libre(b, genre), "edge": EDGE.get(genre, EDGE["homme"]), "jeu": p.get("jeu", "")}}
+    vid = f"{creneau[:10]}-drama-{_slug(ep['titre'])}"
+    dossier = f"data/dessins/{vid}"
+    images = {f"fiche_{n.lower()}": {"p": p["fiche"]} for n, p in b["persos"].items()}
+    decors, plans = {}, []
+    for i, p in enumerate(ep["plans"], 1):
+        cle = f"p{i:02d}"
+        refs = [f"fiche_{n.lower()}" for n in (p.get("persos") or [])][:4]
+        meme = " same characters as in the reference images" if len(refs) > 1 else (" same character as in the reference image" if refs else "")
+        images[cle] = {"p": p["decor"].rstrip(". ") + ("," + meme if meme else ""), **({"refs": refs} if refs else {})}
+        decors[cle] = {"fichier": f"{dossier}/{cle}.jpg"}
+        z = [1.0, 1.1] if i % 2 else [1.1, 1.0]
+        plans.append({"a": p["a"], "type": "illustration", "scene": {"decor": cle, "camera": {"zoom": z, "centre": [0.5, 0.4]}}})
+    lot = {"modele": "klein", "taille": [768, 1344], "style": b.get("style_images", ""), "images": images,
+           "fiches_de": {f"fiche_{n.lower()}": p["image"] for n, p in b["persos"].items() if p.get("image")}}
+    (config.RACINE / "lots").mkdir(exist_ok=True)
+    (config.RACINE / "lots" / f"{vid}.json").write_text(json.dumps(lot, ensure_ascii=False, indent=1))
+    arc = ep.get("arc") or {}
+    ancien = b.get("arc") or {}
+    if ancien and ancien.get("nom") == arc.get("nom") and ancien.get("episode", 0) < ancien.get("longueur", 4):
+        b["arc"] = {**ancien, "episode": ancien.get("episode", 0) + 1}
+    else:
+        b["arc"] = {"nom": arc.get("nom") or ep["titre"], "longueur": max(3, min(5, int(arc.get("longueur") or 4))), "episode": 1}
+    v = {"id": vid, "compte": cid, "theme": THEME, "statut": "dessins", "format": "short", "format_visuel": "anime",
+         "verite": "fiction", "titre": ep["titre"], "description": ep["description"],
+         "dialogue": ep["dialogue"], "script": " ".join(l["dit"] for l in ep["dialogue"]),
+         "voix_persos": {n: p["voix"] for n, p in b["persos"].items() if n in {l["qui"] for l in ep["dialogue"]}},
+         "decors": decors, "plans": plans, "sources": [], "hashtags": ["#histoire", "#animation", "#drama", "#serie"],
+         "niveau": "tout-public", "date_prevue": creneau, "h3_attendu": True,
+         "serie": {"nom": b["serie"], "episode": n_ep, "arc": b["arc"]["nom"], "partie": b["arc"]["episode"]},
+         "ecrite_le": dt.datetime.now(PARIS).strftime("%Y-%m-%d %H:%M")}
+    v["titre"] = f"{v['titre']} (Partie {b['arc']['episode']})"[:95]          # série : on suit la chaîne pour la suite
+    d = config.RACINE / "data" / "videos" / vid; d.mkdir(parents=True, exist_ok=True)
+    (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+    b.setdefault("episodes", []).append({"n": n_ep, "id": vid, "titre": ep["titre"], "resume": ep["resume"],
+                                         "suspense": ep["suspense"], "arc": b["arc"]["nom"]})
+    sauver_bible(cid, b)
+    print(f"  écrit : {vid} ({len(plans)} plans, {len(ep['dialogue'])} répliques) pour {creneau}", flush=True)
+    return vid
+
+
+# ---------------------------------------------------------------- étapes -----------------------------------------
+
+def prochain_creneau(cid, c, vids, maintenant=None):
+    """Prochain créneau libre au rythme de la chaîne (tous_les_n_jours), au moins 20 h devant (dessins + clips)."""
+    maintenant = maintenant or dt.datetime.now(PARIS)
+    r = c.get("rythme") or {}
+    n = int(r.get("tous_les_n_jours") or 1)
+    h = (r.get("creneaux") or ["19:00"])[0]
+    pris = {str(v.get("date_prevue", ""))[:10] for v in vids if v.get("statut") not in ("rejete", "perimee")}
+    jour = (maintenant + dt.timedelta(hours=20)).date()
+    while jour.isoformat() in pris or jour.toordinal() % n: jour += dt.timedelta(days=1)   # même règle que publier
+    return f"{jour} {h}"
+
+
+def en_route(vids):
+    """Épisodes pas encore publiés (dessins, à fabriquer, prêts sans envoi)."""
+    return [v for v in vids if v.get("statut") in ("dessins", "a_fabriquer", "prete", "a_valider") and not v.get("youtube_id")]
+
+
+def dessiner(vid):
+    """Fiches reprises de la bible (mêmes persos), puis les plans. Tout dessiné → « a_fabriquer »."""
+    from . import dessin
+    d = config.RACINE / "data" / "videos" / vid
+    v = json.loads((d / "video.json").read_text())
+    lotf = config.RACINE / "lots" / f"{vid}.json"
+    lot = json.loads(lotf.read_text())
+    sortie = config.RACINE / "data" / "dessins" / vid; sortie.mkdir(parents=True, exist_ok=True)
+    for cle, src in (lot.get("fiches_de") or {}).items():
+        s = config.RACINE / src
+        if s.exists() and not (sortie / f"{cle}.jpg").exists(): shutil.copy(s, sortie / f"{cle}.jpg")
+    for essai in range(2):
+        dessin.lot(str(lotf), str(sortie))
+        manque = [k for k in lot["images"] if not (sortie / f"{k}.jpg").exists()]
+        if not manque: break
+        for k in manque:                          # refus « flagged » ou panne : autre graine au 2e passage
+            lot["images"][k]["graine"] = 7 + essai * 31
+        lotf.write_text(json.dumps(lot, ensure_ascii=False, indent=1))
+    # nouvelles fiches dessinées → gardées dans la bible pour les épisodes suivants
+    b = bible(v["compte"])
+    for n, p in b["persos"].items():
+        f = sortie / f"fiche_{n.lower()}.jpg"
+        if not p.get("image") and f.exists(): p["image"] = str(f.relative_to(config.RACINE))
+    sauver_bible(v["compte"], b)
+    manque = [k for k in lot["images"] if not k.startswith("fiche_") and not (sortie / f"{k}.jpg").exists()]
+    if len(manque) > 2:
+        v["alerte_dessins"] = f"plans non dessinés : {', '.join(manque)}"; print(f"  {vid} : {v['alerte_dessins']}", flush=True)
+    else:
+        if manque:                                # 1 ou 2 plans ratés : le plan d'avant reste à l'image plus longtemps
+            premier = v["plans"][0]
+            v["plans"] = [p for p in v["plans"] if p["scene"]["decor"] not in manque]
+            if premier["scene"]["decor"] in manque: v["plans"][0]["a"] = premier["a"]     # le 1er plan démarre au 1er mot
+            for k in manque: v["decors"].pop(k, None)
+        v["statut"] = "a_fabriquer"; v.pop("alerte_dessins", None)
+        print(f"  {vid} : dessiné ({len(v['decors'])} plans) → à fabriquer", flush=True)
+    (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+    return v["statut"]
+
+
+def tour(maintenant=None):
+    """Une passe du pilote : écrit ce qui manque, dessine, et dit quels épisodes envoyer aux clips H3.
+    Affiche « H3 <id> » (le workflow lance drama-h3.yml) ; renvoie la liste des actions faites."""
+    fait = []
+    en_cours_h3 = (config.RACINE / "data" / "drama_h3" / "en_cours.json").exists()
+    for cid, c in comptes_drama().items():
+        if not bible(cid): print(f"{cid} : pas de bible de série", flush=True); continue
+        vids = _videos(cid)
+        route = en_route(vids)
+        print(f"{cid} : {len(route)} épisode(s) en route : " + ", ".join(f"{v['id']} [{v['statut']}]" for v in route), flush=True)
+        if len(route) < 2:                        # un d'avance + celui en cours : le créneau n'est jamais vide
+            cr = prochain_creneau(cid, c, vids, maintenant)
+            vid = ecrire(cid, cr)
+            if vid: fait.append(f"écrit {vid}"); vids = _videos(cid)
+        for v in en_route(vids):
+            if v["statut"] == "dessins":
+                fait.append(f"dessins {v['id']} → {dessiner(v['id'])}")
+        for v in sorted(en_route(_videos(cid)), key=lambda v: v.get("date_prevue", "")):
+            if (v["statut"] in ("prete", "a_valider") and v.get("h3_attendu") and v.get("video_url") and not v.get("video_h3_url")
+                    and not v.get("h3_lance") and not en_cours_h3):
+                print(f"H3 {v['id']}", flush=True); fait.append(f"H3 {v['id']}"); en_cours_h3 = True
+    return fait

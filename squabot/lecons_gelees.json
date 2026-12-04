@@ -279,5 +279,16 @@
   "motif": "queued|file d'attente|coincé",
   "depuis": "2026-12-04 11:00",
   "statut": "reglee"
+ },
+ "chaine-sans-pilote": {
+  "id": "chaine-sans-pilote",
+  "date": "2026-12-04",
+  "symptome": "Frigodrama créée le 02/12 n'a rien publié en 2 jours, son épisode test jamais fini ni signalé (créateur, 04/12)",
+  "regle": "toute chaîne active a un rédacteur automatique (rédacteur, ou pilote drama pour les séries) et un rythme tenu par la garantie",
+  "garde": "drama.tour (cœur toutes les 2 h + garantie) ; redacteur laisse les séries au pilote ; publier.attend_h3 (secours plans fixes 3 h avant)",
+  "etape": "systeme",
+  "motif": "ne poste (rien|pas)|jamais post|chaîne oubliée|4e chaîne",
+  "depuis": "2026-12-04 11:30",
+  "statut": "reglee"
  }
 }

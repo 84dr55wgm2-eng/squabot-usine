@@ -1,0 +1,46 @@
+# Frigodrama en pilote automatique (04/12) : écrit l'épisode suivant de la série, le dessine, le passe à la
+# fabrication, puis envoie les épisodes prêts aux clips H3. Lancé par le cœur toutes les 2 h. Voir squabot/drama.py.
+name: Drama (pilote automatique)
+on:
+  workflow_dispatch:
+permissions: {contents: read, actions: write, models: read}
+concurrency: {group: drama-auto, cancel-in-progress: false}
+jobs:
+  tour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SQUABOT_DONNEES: donnees
+      GITHUB_TOKEN: ${{ github.token }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - name: Écrire, dessiner, envoyer aux clips
+        run: python -m squabot drama tour 2>&1 | tee /tmp/tour.log
+      - name: Enregistrer et lancer la suite
+        if: always()
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          for v in $(grep -oE '^H3 \S+' /tmp/tour.log | cut -d' ' -f2); do
+            gh workflow run drama-h3.yml -f video="$v" && python -c "
+          import json,sys,time;f='donnees/data/videos/$v/video.json';d=json.load(open(f));d['h3_lance']=time.strftime('%Y-%m-%d %H:%M',time.gmtime());json.dump(d,open(f,'w'),ensure_ascii=False,indent=1)"
+          done
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A data/videos data/series data/dessins lots 2>/dev/null || true
+          git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
+          git commit -qm "Drama : pilote automatique [skip ci]"
+          for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done
+          grep -q "à fabriquer" /tmp/tour.log && cd .. && gh workflow run fabriquer.yml || true

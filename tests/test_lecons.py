@@ -289,9 +289,34 @@ def test_gpu_file_coincee():
     assert "relancer)" in wf and "git rm -q data/drama_h3/en_cours.json" in wf.split("abandon)")[1]
 
 
+def test_chaine_sans_pilote():
+    """04/12 (créateur) : la 4e chaîne ne postait jamais. Chaque chaîne active a un rédacteur automatique ; une série
+    drama attend ses clips H3 mais part en plans fixes 3 h avant ; le rythme « 1 jour sur n » est tenu par la garantie."""
+    import datetime as dt
+    from squabot import publier, drama
+    themes = config.themes()
+    for cid, c in config.comptes().items():
+        if c.get("actif") is False: continue
+        assert c.get("theme") == drama.THEME or c.get("theme") in themes, f"{cid} : aucun rédacteur automatique"
+        if c.get("theme") == drama.THEME: assert drama.bible(cid), f"{cid} : série sans bible (data/series/{cid}.json)"
+    assert 'compte.get("theme") == "drama-objets": continue' in (ICI / "squabot/redacteur.py").read_text()
+    m = dt.datetime(2026, 12, 4, 12, 0, tzinfo=publier.PARIS)
+    v = {"h3_attendu": True, "date_prevue": "2026-12-04 19:00"}
+    assert publier.attend_h3(v, m) and not publier.attend_h3(v, m + dt.timedelta(hours=4.5))
+    assert not publier.attend_h3({**v, "video_h3_url": "x"}, m)
+    c2 = {"rythme": {"tous_les_n_jours": 2}}
+    assert [publier.jour_de_publication(c2, f"2026-12-0{j}") for j in (4, 5)].count(True) == 1
+    b = {"persos": {"A": {}, "B": {}}}
+    dia = [{"qui": "A", "dit": " ".join(["mot"] * 10)}, {"qui": "B", "dit": " ".join(["autre"] * 10)}] * 6
+    plans = [{"a": "mot mot", "persos": ["B"], "decor": "x"}] * 1 + [{"a": "autre autre", "persos": ["B"], "decor": "x"}]
+    pb = drama.valider({"dialogue": dia, "plans": plans, "titre": "t", "resume": "r", "suspense": "s"}, b)
+    assert any("parleur-hors-champ" in x for x in pb)
+    assert "drama-auto.yml" in (ICI / ".github/workflows/coeur.yml").read_text()
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'clips-trop-courts', 'debut-flou', 'double-publication', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

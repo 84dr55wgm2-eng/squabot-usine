@@ -145,6 +145,11 @@ def main(a):
         ok = ecrire(sortie)
         if ok: medias(Path(sortie).parent / "medias")
         sys.exit(0 if ok else 1)
+    elif cmd == "drama":                            # pilote Frigodrama : drama tour | drama ecrire <chaîne> <créneau> | drama dessiner <id>
+        from . import drama
+        if sys.argv[2] == "tour": print(drama.tour())
+        elif sys.argv[2] == "ecrire": print(drama.ecrire(sys.argv[3], sys.argv[4]))
+        elif sys.argv[2] == "dessiner": print(drama.dessiner(sys.argv[3]))
     elif cmd == "calcul":                          # répartiteur GPU : calcul decider <noyau> "<statut kaggle>" "<lancé UTC>"
         from . import calcul
         d = calcul.decider(sys.argv[4], sys.argv[5], None, *(sys.argv[6:8]))

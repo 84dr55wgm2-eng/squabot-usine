@@ -198,6 +198,20 @@ def _jour_couvert(cid, jour, pretes):
     return any(v["compte"] == cid and v.get("statut") == "prete" and str(v.get("date_prevue", "")).startswith(jour) for _, v in pretes)
 
 
+def attend_h3(v, maintenant):
+    """04/12 : un épisode drama part avec ses clips H3 ; s'ils ne sont pas là 3 h avant le créneau, la version plans
+    fixes part quand même (jamais de jour vide)."""
+    if not v.get("h3_attendu") or v.get("video_h3_url") or v.get("youtube_id"): return False
+    q = _date(v)
+    return bool(q and q - maintenant > datetime.timedelta(hours=3))
+
+
+def jour_de_publication(compte, jour):
+    """Chaîne au ralenti (rythme.tous_les_n_jours) : un jour sur n seulement (même règle que le rédacteur)."""
+    n = int(((compte or {}).get("rythme") or {}).get("tous_les_n_jours") or 1)
+    return datetime.date.fromisoformat(str(jour)[:10]).toordinal() % n == 0
+
+
 def combler(pretes, maintenant, jours=2):
     """03/12 (créateur) : 1 vidéo par jour minimum et par chaîne. Pour aujourd'hui ET demain (04/12) : si une chaîne n'a
     rien qui sort ce jour-là, sa prochaine vidéo prête (plus tard) est avancée à ce jour : au créneau s'il n'est pas passé,
@@ -206,7 +220,7 @@ def combler(pretes, maintenant, jours=2):
     for k in range(jours):
         jour = (maintenant + datetime.timedelta(days=k)).strftime("%Y-%m-%d")
         for cid in {v["compte"] for _, v in pretes}:
-            if _jour_couvert(cid, jour, pretes): continue
+            if _jour_couvert(cid, jour, pretes) or not jour_de_publication(comptes.get(cid), jour): continue
             plus_tard = sorted((x for x in pretes if x[1]["compte"] == cid and x[1].get("statut") == "prete"
                                 and str(x[1].get("date_prevue", "")) > jour + " 23:59"), key=lambda x: x[1].get("date_prevue", ""))
             if not plus_tard: continue
@@ -255,7 +269,7 @@ def garantie(maintenant=None, jours=2):
         if c.get("actif") is False or "youtube" not in (c.get("publier_sur") or {"youtube": 1}): continue
         for k in range(jours):
             jour = (maintenant + datetime.timedelta(days=k)).strftime("%Y-%m-%d")
-            if not _jour_couvert(cid, jour, pretes): trous.append((cid, jour))
+            if jour_de_publication(c, jour) and not _jour_couvert(cid, jour, pretes): trous.append((cid, jour))
     (config.RACINE / "data" / "analyse").mkdir(parents=True, exist_ok=True)
     (config.RACINE / "data" / "analyse" / "garantie.json").write_text(json.dumps(
         {"date": maintenant.strftime("%Y-%m-%d %H:%M"), "trous": trous}, ensure_ascii=False))
@@ -287,6 +301,8 @@ def publier():
                 v.update(statut="rejete", rejet="recontrôle avant publication : " + " ; ".join(bloq)[:400])
                 f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
                 print(f"{v['id']} : {v['rejet'][:160]}", flush=True); continue
+        if attend_h3(v, maintenant):                             # drama : on attend les vrais clips, sauf créneau proche
+            print(f"{v['id']} : attend ses clips H3 (version plans fixes en secours 3 h avant)", flush=True); continue
         th = config.themes().get(c.get("theme"), {})
         if th.get("relecture_obligatoire") and not v.get("relue"):     # actu : la planche doit avoir été relue
             print(f"{v['id']} : en attente de relecture de la planche", flush=True); continue
