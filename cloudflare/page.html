@@ -95,6 +95,7 @@ function dans(q) { const d = depuisParis(q); if (!d) return ""; const ms = d - D
 function ilya(q) { const d = depuisParis(q); if (!d) return ""; const m = Math.round((Date.now() - d) / 6e4);
   return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m/60)} h` : `il y a ${Math.floor(m/1440)} j`; }
 
+const vieux = () => { const d = depuisParis(E && E.maj); return d && Date.now() - d > 2 * 36e5; };   // l'état se refait toutes les 30 min
 const ch = id => (E?.chaines || []).find(c => c.id === id);
 const image = u => !u ? "" : /^https:\/\//.test(u) ? u : /^[\w\/.-]+$/.test(u) ? ETAT + u : "";
 function av(c) { const u = image(c?.avatar); return `<span class="av" style="${u ? `background-image:url('${esc(u)}')` : `background:${esc(c?.couleur || "#333")}`}"></span>`; }
@@ -149,8 +150,8 @@ function rendre() {
   const nbTraiter = (E.a_traiter || []).length;
   n.hidden = false;
   n.innerHTML = ONGLETS.map(([id, t]) => `<button data-onglet="${id}" ${id === onglet ? 'aria-current="page"' : ""}>${ico(id)}${t}${id === "traiter" && nbTraiter ? `<span class="rond">${nbTraiter}</span>` : ""}</button>`).join("");
-  p.innerHTML = `<div class="tete"><div class="logo">S</div><div><h1>Squabot</h1><div class="sous">À jour ${esc(ilya(E.maj))} · publication ${E.publication === "auto" ? "automatique" : "en pause"} · heure d'Ottawa</div></div><button class="btn" id="maj" aria-label="Actualiser">↻</button></div>
-    ${erreur ? `<p class="alerte">${esc(erreur)}</p>` : ""}${(VUES[onglet] || VUES.accueil)()}`;
+  p.innerHTML = `<div class="tete"><div class="logo">S</div><div><h1>Squabot</h1><div class="sous" style="${vieux() ? "color:var(--orange)" : ""}">${vieux() ? "⚠ " : ""}À jour ${esc(ilya(E.maj))} · publication ${E.publication === "auto" ? "automatique" : "en pause"} · heure d'Ottawa</div></div><button class="btn" id="maj" aria-label="Actualiser">↻</button></div>
+    ${erreur ? `<p class="alerte">${esc(erreur)}</p>` : ""}${(VUES[onglet] || VUES.accueil)()}<p class="sous" style="text-align:center;margin-top:28px">Squabot · version __VERSION__</p>`;
 }
 
 async function dechiffrer(b64, code) {

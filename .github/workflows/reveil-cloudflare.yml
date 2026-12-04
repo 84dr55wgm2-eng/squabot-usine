@@ -1,6 +1,10 @@
 # Déploie le réveil Squabot sur Cloudflare Workers (gratuit, sans carte) : un minuteur fiable qui relance le cœur.
 name: Déployer le réveil (Cloudflare)
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:                     # 05/12 (créateur) : la page iPhone doit TOUJOURS être la dernière version
+    branches: [main]
+    paths: ["cloudflare/**", ".github/workflows/reveil-cloudflare.yml"]
 permissions: {contents: read}
 jobs:
   deployer:
@@ -19,7 +23,7 @@ jobs:
           [ -z "$REVEIL" ] && { echo "Secret REVEIL_TOKEN absent"; exit 1; }
           U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/squabot-reveil"
           echo '{"main_module":"reveil.js","compatibility_date":"2026-11-01"}' > meta.json
-          python3 -c "import json,base64;print('export const PAGE='+json.dumps(open('cloudflare/page.html').read())+';\nexport const ICONE='+json.dumps(base64.b64encode(open('cloudflare/icone.png','rb').read()).decode())+';')" > page.js
+          python3 -c "import json,base64;print('export const PAGE='+json.dumps(open('cloudflare/page.html').read().replace('__VERSION__','${GITHUB_SHA::7}'))+';\nexport const ICONE='+json.dumps(base64.b64encode(open('cloudflare/icone.png','rb').read()).decode())+';')" > page.js
           echo "== script"; curl -s -X PUT "$U" -H "Authorization: Bearer $T" \
             -F "metadata=@meta.json;type=application/json" -F "reveil.js=@cloudflare/reveil.js;type=application/javascript+module" -F "page.js=@page.js;type=application/javascript+module" | head -c 400; echo
           echo "== secret"; curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
