@@ -5,14 +5,18 @@ on:
   workflow_dispatch:
     inputs:
       taille: {description: "LxH", default: "576x1024"}
-permissions: {contents: read}
+permissions: {contents: write}
 jobs:
   essai:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: sdcache
+        with: {path: /tmp/sd/build/bin, key: sdcpp-5fdf590}
       - name: Compiler stable-diffusion.cpp (commit figé)
+        if: steps.sdcache.outputs.cache-hit != 'true'
         run: |
           nproc; free -g
           git clone -q https://github.com/leejet/stable-diffusion.cpp /tmp/sd && cd /tmp/sd && git checkout -q 5fdf590 && git submodule -q update --init --recursive
@@ -37,5 +41,9 @@ jobs:
           echo "IMAGE SEULE : $(( $(date +%s) - d )) s"; d=$(date +%s)
           $SD $M --sampling-method euler -r kaggle/h3-test/p01.jpg -p "same character, now sitting on a park bench at sunset, cinematic wide shot, detailed park behind" -o /tmp/o/ref.png 2>&1 | tail -5
           echo "AVEC RÉFÉRENCE : $(( $(date +%s) - d )) s"
-      - uses: actions/upload-artifact@v4
-        with: {name: images-cpu, path: /tmp/o}
+      - name: Images sur la branche essais-images (les artefacts ne sont pas lisibles depuis Claude)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd /tmp/o && for f in *.png; do python3 -c "from PIL import Image;Image.open('$f').convert('RGB').save('${f%.png}.jpg',quality=88)" 2>/dev/null || true; done; rm -f *.png
+          git init -q -b essais-images && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A && git commit -qm "essai images CPU" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" essais-images
