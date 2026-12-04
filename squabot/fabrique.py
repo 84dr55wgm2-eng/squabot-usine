@@ -275,6 +275,15 @@ class PassageInvalide(Exception):
     """Le clip n'a aucun passage montrable (tout noir, flou, carton…) : le plan prend un autre visuel."""
 
 
+# 04/12 (lot 2) : une teinte propre à chaque chaîne sur les vrais clips, discrète (jamais de filtre « Instagram »)
+ETALONNAGES = {
+    "punch": "eq=contrast=1.06:saturation=1.16,colorbalance=rm=.025:bm=-.02",                  # WTF Club : vif, chaud
+    "cine": "eq=contrast=1.08:saturation=1.07,colorbalance=rs=-.03:bs=.035:rh=.04:bh=-.035",   # Story2fou : ciné orange/bleu
+    "neon": "eq=contrast=1.05:saturation=1.22,colorbalance=bs=.04:bm=.02:bh=.025",             # Glitch2fou : froid, saturé
+}
+ETALONNAGE = [None]          # réglé par preparer_images selon le thème de la vidéo
+
+
 def rythme(duree, graine="", tf=None, z=1.0):
     """04/12 (créateur : « une image nouvelle toutes les 2 s ») : sur un clip long, recadrage sec toutes les ~2,2 s
     (plan large → serré → moyen…), comme un monteur qui coupe entre deux caméras. Au mot fort : on resserre.
@@ -330,7 +339,7 @@ def vertical(f, d, vis, duree):
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
-    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}.mp4"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}.mp4"
     if not sortie.exists():
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
@@ -357,6 +366,7 @@ def vertical(f, d, vis, duree):
             filtre += f",setpts={lent:.3f}*PTS"
             if lent > 1.1:      # 04/12 : ralenti FLUIDE (images intermédiaires calculées, ffmpeg minterpolate) au lieu d'images doublées
                 filtre += f",minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+        if ETALONNAGE[0] in ETALONNAGES: filtre += "," + ETALONNAGES[ETALONNAGE[0]]
         if vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
@@ -537,6 +547,7 @@ def preparer_images(v, theme, dossier):
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
     DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear()
+    ETALONNAGE[0] = style.get("etalonnage")
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
     prets, attente = {}, {}                  # (plan, k) -> (fichier, générée, crédit) ; futur -> (plan, k, vis)
     file = ThreadPoolExecutor(max_workers=1)
