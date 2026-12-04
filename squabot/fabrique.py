@@ -227,6 +227,11 @@ def preparer_clip(vis, cache, duree):
     if f.suffix.lower() != ".mp4": return {"photo": str(f)}
     if (vis.get("zoom") or 1) > 1 and not isinstance(vis.get("centre"), list):
         vis = {**vis, "centre": centre_score(vis)}
+    try:                                  # textes lus à l'écran par la veille 𝕏 (repérer les sous-titres anglais)
+        vu = config.RACINE / "data" / "x" / "vus" / vis["x"].rstrip("/").split("/")[-1].split("?")[0] / "vu.json"
+        m = json.loads(vu.read_text()).get("medias", []) if vu.exists() else []
+        vis = {**vis, "_textes": (m[int(vis.get("media", 1)) - 1] if len(m) >= int(vis.get("media", 1)) else {}).get("textes_ecran") or []}
+    except Exception: pass
     try: return {"clip": vertical(f, d, vis, duree)}
     except PassageInvalide as e: print("  clip écarté :", e, flush=True); return None
 
@@ -279,7 +284,7 @@ def vertical(f, d, vis, duree):
     # 04/12 (refonte) : tri des passages AVANT montage — jamais un morceau noir, blanc, uni (carton de fin) ou flou
     from . import passages
     vit0 = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
-    debut, evite = passages.corriger(str(f), debut, duree * vit0, deja)
+    debut, evite = passages.corriger(str(f), debut, duree * vit0, deja, vis.get("_textes") or ())
     if evite == "aucun": raise PassageInvalide(f"{Path(f).name} : aucun passage propre de {duree * vit0:.1f} s")
     if evite: print(f"  passage corrigé ({evite} évité) : {Path(f).name} part de {debut:g} s", flush=True)
     debut = debut_net(str(f), debut, duree)

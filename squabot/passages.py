@@ -4,14 +4,18 @@ Chaque clip source est profilé une fois (2 images/s) : image noire, blanche ou 
 titre), image floue par rapport au reste du clip. Une fenêtre (début, durée) n'est valide que si sa 1re seconde est
 propre et qu'au plus 10 % de ses images sont mauvaises. Sinon on prend la fenêtre valide la plus proche.
 """
+import re
 import cv2, numpy as np
+
+# sous-titre anglais incrusté (lu par l'OCR de la veille 𝕏) : au moins 4 mots dont 2 mots-outils anglais
+ANGLAIS = re.compile(r"\b(the|you|and|to|is|it|that|what|this|of|my|your|are|was|i'm|don't|unless|just|we|he|she)\b", re.I)
 
 PAS = 0.5
 _PROFILS = {}
 
 
-def profil(mp4):
-    """[(t, défaut ou None)] pour tout le clip, en cache."""
+def profil(mp4, textes=()):
+    """[(t, défaut ou None)] pour tout le clip, en cache. `textes` : [{"t", "texte"}] lus à l'écran (OCR de la veille)."""
     if mp4 in _PROFILS: return _PROFILS[mp4]
     from .placement import nettete
     cap = cv2.VideoCapture(mp4)
@@ -32,11 +36,15 @@ def profil(mp4):
     out = []
     for t, m, sd, n in brut:
         if m < 25: d = "noir"
-        elif m > 230: d = "blanc"
+        elif m > 230 or (m > 210 and sd < 60): d = "blanc"            # écran blanc, même avec du texte dessus
         elif sd < 14: d = "uni"                     # carton de couleur, fondu
         elif ref and n < 0.35 * ref: d = "flou"
         else: d = None
         out.append((t, d))
+    sous = [x["t"] for x in textes or () if len(str(x.get("texte", "")).split()) >= 4
+            and len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2]
+    if sous:
+        out = [(t, d or ("sous-titres anglais" if any(a - 0.5 <= t <= a + 2.0 for a in sous) else None)) for t, d in out]
     _PROFILS[mp4] = out
     return out
 
@@ -48,11 +56,11 @@ def valide(prof, debut, duree):
     return not any(tete) and sum(1 for d in f if d) <= 0.1 * len(f)
 
 
-def corriger(mp4, debut, duree, deja=()):
+def corriger(mp4, debut, duree, deja=(), textes=()):
     """Début propre le plus proche de `debut` (fenêtre de `duree` secondes de source), hors passages déjà montrés.
     Rend (début, défauts évités) ; si aucun passage du clip n'est propre, rend (début, "aucun")."""
     try:
-        prof = profil(mp4)
+        prof = profil(mp4, textes)
     except Exception:
         return debut, None
     if not prof or valide(prof, debut, duree): return debut, None
