@@ -44,7 +44,7 @@ def envoyer_youtube(v, fichier, quand):
     quand = max(quand or maintenant, maintenant + datetime.timedelta(minutes=12))
     statut = {"privacyStatus": "private", "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}
-    meta = {"snippet": {"title": v["titre"][:100], "description": v.get("description", "")[:4900],
+    meta = {"snippet": {"title": v["titre"][:100], "description": (v.get("description", "") + ("\n\nÉmojis : Twemoji (CC-BY 4.0)" if any("Twemoji" in c for c in v.get("credits_images") or []) else ""))[:4900],
                         "tags": [], "categoryId": "20" if v.get("theme") == "jeux-video" else "24",
                         "defaultLanguage": "fr", "defaultAudioLanguage": "fr"},
             "status": statut}
