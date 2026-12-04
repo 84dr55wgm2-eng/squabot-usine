@@ -44,6 +44,6 @@ jobs:
       - name: Images sur la branche essais-images (les artefacts ne sont pas lisibles depuis Claude)
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          cd /tmp/o && for f in *.png; do python3 -c "from PIL import Image;Image.open('$f').convert('RGB').save('${f%.png}.jpg',quality=88)" 2>/dev/null || true; done; rm -f *.png
+          cd /tmp/o && ls -la && for f in *.png; do ffmpeg -loglevel error -y -i "$f" -q:v 3 "${f%.png}.jpg" && rm -f "$f"; done   # PIL absent du runner (essai v2 perdu)
           git init -q -b essais-images && git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git add -A && git commit -qm "essai images CPU" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" essais-images
