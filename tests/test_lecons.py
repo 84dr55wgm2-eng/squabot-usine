@@ -71,7 +71,7 @@ def test_texte_illisible():
     src = (ICI / "squabot" / "habillage_html.py").read_text()
     assert "text-stroke" in src and "#ffd23f" in src                                     # contour épais, mots forts jaunes
     fr = np.full((1920, 1080, 3), 128, np.uint8)
-    assert set(placement.cout_bandes(fr)) == {"milieu", "bas", "haut"}
+    assert {"milieu", "bas", "haut"} <= set(placement.cout_bandes(fr))
 
 
 def test_h3_saut_image():
@@ -164,3 +164,14 @@ def test_upscale_ia_deforme():
     src = (ICI / "squabot/fabrique.py").read_text()
     assert "renfort(str(f), z, b)" in src and "esrgan" not in src.lower()
     assert fabrique.renfort("/inexistant.mp4") == ""
+
+
+def test_texte_sur_texte():
+    """04/12 (créateur : « l'IA doit positionner le texte et sa taille selon ce qui est à l'écran »)."""
+    import cv2
+    fr = np.full((1920, 1080, 3), 90, np.uint8)
+    cv2.putText(fr, "HELLO WORLD", (120, 990), cv2.FONT_HERSHEY_SIMPLEX, 4, (255, 255, 255), 12)   # texte au milieu
+    if not placement.textes(fr): pytest.skip("RapidOCR absent")
+    c = placement.cout_bandes(fr)
+    assert c["milieu"] >= 1 and min(c, key=c.get) != "milieu"
+    assert "_echelle" in (ICI / "squabot/habillage_html.py").read_text()

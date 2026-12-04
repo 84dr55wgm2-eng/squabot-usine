@@ -10,9 +10,10 @@ import cv2, numpy as np
 
 H = 1920
 # centres possibles du sous-titre (px). Le milieu (jonction des clips) reste le choix par défaut du créateur (03/12).
-BANDES = {"milieu": 960, "bas": 1440, "haut": 560}
+BANDES = {"milieu": 960, "bas": 1440, "haut": 560, "mi-bas": 1200, "mi-haut": 760}
 DEMI = 95          # demi-hauteur occupée par 1-2 lignes de sous-titre (62 px + contour)
 _VISAGES = None
+_OCR = None
 
 
 def _image(cap, t):
@@ -56,18 +57,37 @@ def visages(fr):
         return []
 
 
-def cout_bandes(fr):
-    """Coût de chaque bande pour le texte : saillance moyenne + forte pénalité si un visage est dessous."""
+def textes(fr):
+    """Rectangles (x, y, w, h) du texte DÉJÀ écrit dans le clip (sous-titres d'origine, score, filigrane) : détection seule
+    de RapidOCR (Apache-2.0, ~0,4 s/image). Liste vide si indisponible."""
+    global _OCR
+    try:
+        if _OCR is None:
+            from rapidocr import RapidOCR
+            _OCR = RapidOCR()
+        r = _OCR(fr, use_det=True, use_cls=False, use_rec=False)
+        if getattr(r, "boxes", None) is None: return []
+        return [(int(b[:, 0].min()), int(b[:, 1].min()), int(np.ptp(b[:, 0])), int(np.ptp(b[:, 1]))) for b in r.boxes]
+    except Exception:
+        _OCR = False if _OCR is None else _OCR
+        return []
+
+
+def cout_bandes(fr, avec_texte=True):
+    """Coût de chaque bande pour le texte : saillance moyenne + forte pénalité si un visage ou un texte déjà incrusté
+    (04/12, créateur : « l'IA doit savoir positionner le texte selon ce qui est affiché ») est dessous.
+    → {bande: coût} ; une bande dont le coût dépasse 1 recouvre un visage ou un texte."""
     g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
     k = g.shape[0] / H
     s = saillance(g)
-    vs = visages(fr) if _VISAGES is not False else []
+    gene = [(b, 1.0) for b in (visages(fr) if _VISAGES is not False else [])]       # jamais de texte sur un visage
+    if avec_texte and _OCR is not False: gene += [(b, 1.0) for b in textes(fr) if b[3] > 12 * k]   # ni sur un texte
     out = {}
     for nom, y in BANDES.items():
         a, b = int((y - DEMI) * k), int((y + DEMI) * k)
         c = float(s[a:b, int(g.shape[1] * .08):int(g.shape[1] * .92)].mean())
-        for (x, yv, w, h) in vs:
-            if yv < b and yv + h > a: c += 1.0               # jamais de texte sur un visage
+        for (x, yv, w, h), poids in gene:
+            if yv < b and yv + h > a: c += poids
         out[nom] = c
     return out
 
@@ -95,6 +115,8 @@ def mesurer(fond, plans, duree):
         meilleur = min(cout, key=cout.get)
         if meilleur != "milieu" and cout["milieu"] < cout[meilleur] * 1.35 + 0.04: meilleur = "milieu"
         p["_y"] = ys[i] = BANDES[meilleur]
+        # aucune bande libre (visage ou texte partout) : sous-titre plus petit pour cacher moins
+        if cout[meilleur] >= 0.5: p["_echelle"] = 0.8
     cap.release()
     return {"net": net, "y": ys}
 

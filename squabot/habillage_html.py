@@ -262,7 +262,9 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             serif_avant = classe == "serif"
             # 04/12 : hauteur choisie par plan sur le fond sans texte (ne cache ni visage ni sujet ; milieu par défaut)
             y = next((q.get("_y") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None) or 960
-            pos = f' style="top:{y}px"' if y != 960 else ""
+            k = next((q.get("_echelle") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None)
+            pos = ";".join(x for x in (f"top:{y}px" if y != 960 else "", f"transform:translateY(-50%) scale({k})" if k else "") if x)
+            pos = f' style="{pos}"' if pos else ""
             corps.append(f'<div class="sous {classe}" id="g{g}"{pos}><span class="boite">{spans}</span></div>')
             b = min(b, b - 0.066) if g + 1 < len(groupes) else b       # le suivant arrive 2 images en avance : jamais 2 boîtes à la fois
             js.append(f'tl.set("#g{g}",{{opacity:1}},{max(0, a - 0.066):.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')   # changement sec, 2 images en avance
