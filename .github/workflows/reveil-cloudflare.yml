@@ -35,3 +35,11 @@ jobs:
             --data '{"enabled":true,"previews_enabled":false}' | head -c 300; echo
           echo "== test"; sleep 20; sleep 5; A="https://squabot-reveil.squabot-reveil-${COMPTE:0:6}.workers.dev"
           curl -s "$A"; echo; curl -s -X POST "$A/decision" -d '{"code":"FAUX","id":"test-x","action":"valider"}' -w " HTTP %{http_code}\n"
+      - name: Vérifier la page iPhone (05/12)
+        run: |
+          U=$(curl -s "https://api.cloudflare.com/client/v4/accounts/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/workers/subdomain" -H "Authorization: Bearer $(echo "${{ secrets.CLOUDFLARE_API_TOKEN }}" | grep -oE '[A-Za-z0-9_.-]{30,}' | tail -1)" | python3 -c "import json,sys;print('https://squabot-reveil.'+json.load(sys.stdin)['result']['subdomain']+'.workers.dev')")
+          for i in 1 2 3 4 5 6; do curl -s "$U/" | grep -q "<title>Squabot</title>" && break; sleep 10; done
+          curl -s "$U/" | grep -q "<title>Squabot</title>" || { echo "::error::page iPhone absente"; exit 1; }
+          curl -s -o /dev/null -w "icône %{http_code} %{content_type}\n" "$U/icone.png"
+          curl -s "$U/manifest.json" | head -c 100; echo
+          echo "PAGE OK : $U"
