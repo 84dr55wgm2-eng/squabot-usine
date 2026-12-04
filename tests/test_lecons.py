@@ -207,3 +207,19 @@ def test_clips_trop_courts_fabrication():
     pl = [{"type": "illustration", "_debut": 0, "_fin": 3, "_cles": ["1.0"]}, {"type": "photo", "_debut": 3, "_fin": 6, "_cles": []}]
     fabrique.decouper(pl, 2.2, {"1.0": ("c.mp4", "x")})
     assert pl[1]["_sous"] and pl[1]["_sous"][0]["cle"] == "1.0" and pl[1]["_sous"][0]["decalage"] == 3
+
+
+def test_double_publication(monkeypatch):
+    """04/12 (Michael Caine publiée 2 fois) : envoi réussi mais git perdu → le passage suivant renvoyait."""
+    from squabot import publier
+    env = [("nzo", "Michael Caine", 1, "public", None), ("12f", "Michael Caine", 93, "public", None), ("aut", "Autre", 5, "public", None)]
+    monkeypatch.setattr(publier, "envois_recents", lambda c, n=50: env)
+    assert publier.deja_envoyee({"compte": "x", "titre": "Michael Caine"}) == "nzo"
+    assert publier.deja_envoyee({"compte": "x", "titre": "Michael Caine", "remplace": "nzo"}) == "12f"
+    assert publier.deja_envoyee({"compte": "x", "titre": "Neuve"}) is None
+    retires = []
+    monkeypatch.setattr(publier.coffre, "branches", lambda: {"x": ["youtube"]})
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, i: retires.append(i))
+    monkeypatch.setattr(publier, "VIDEOS", Path(os.environ.get("TMPDIR", "/tmp")) / "vides_doublons")
+    publier.doublons()
+    assert retires == ["nzo"]                                    # la moins vue repasse en privé, rien n'est supprimé

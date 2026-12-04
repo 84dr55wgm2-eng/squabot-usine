@@ -73,6 +73,62 @@ def envoyer_youtube(v, fichier, quand):
     return vid
 
 
+def _get(url, jeton):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
+        return json.load(r)
+
+
+def envois_recents(compte, n=50):
+    """[(id, titre, vues)] des derniers envois de la chaîne (liste « uploads », privés et programmés compris)."""
+    jeton = _jeton(compte)
+    pl = _get("https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true", jeton)["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    it = _get(f"https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults={n}&playlistId={pl}", jeton).get("items", [])
+    ids = [x["snippet"]["resourceId"]["videoId"] for x in it]
+    vues = {}
+    if ids:
+        for x in _get("https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=" + ",".join(ids), jeton).get("items", []):
+            vues[x["id"]] = (int(x["statistics"].get("viewCount", 0)), x["status"].get("privacyStatus"), x["status"].get("publishAt"))
+    return [(i, x["snippet"]["title"], *vues.get(i, (0, None, None))) for i, x in zip(ids, it)]
+
+
+def deja_envoyee(v):
+    """04/12 (doublon Michael Caine) : un envoi réussi dont l'enregistrement git a échoué ne doit pas repartir.
+    → identifiant d'une vidéo de même titre déjà sur la chaîne, sinon None."""
+    try:
+        return next((i for i, t, *_ in envois_recents(v["compte"]) if t == v["titre"][:100] and i != v.get("remplace")), None)
+    except Exception as e:
+        print("  vérification des envois impossible :", e, flush=True); return None
+
+
+def doublons():
+    """Même titre envoyé 2 fois sur une chaîne : on garde la plus vue (ou celle notée dans video.json), l'autre repasse
+    en privé (réversible, rien n'est supprimé)."""
+    connus, anciens = {}, set()          # anciennes versions remplacées : jamais gardées
+    for f in VIDEOS.glob("*/video.json"):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v.get("youtube_id"): connus[v["youtube_id"]] = v
+        anciens.update(x for x in (v.get("remplace"), v.get("supprimee")) if x)
+    for cid, br in coffre.branches().items():
+        if "youtube" not in br: continue
+        try: env = envois_recents(cid)
+        except Exception as e: print(f"{cid} : liste des envois impossible : {e}", flush=True); continue
+        par = {}
+        for i, t, vues, priv, quand in env: par.setdefault(t, []).append((i, vues, priv, quand))
+        for t, l in par.items():
+            vivants = [x for x in l if x[2] != "private" or x[3]]          # public ou programmée
+            if len(vivants) < 2: continue
+            garde = max(vivants, key=lambda x: (x[0] not in anciens, x[1], x[0] in connus))
+            for i, *_ in vivants:
+                if i == garde[0]: continue
+                try: retirer_youtube(cid, i); print(f"{cid} : doublon « {t} » {i} repassé en privé (gardé {garde[0]})", flush=True)
+                except Exception as e: print(f"{cid} : doublon {i} non retiré : {e}", flush=True)
+            for v in connus.values():
+                if v.get("compte") == cid and v.get("titre", "")[:100] == t and v["youtube_id"] != garde[0]:
+                    v["youtube_id"] = garde[0]
+                    (VIDEOS / v["id"] / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+
+
 def supprimer_youtube(compte, video_id):
     """Supprime définitivement une vidéo (ancienne version remplacée)."""
     req = urllib.request.Request(f"https://www.googleapis.com/youtube/v3/videos?id={video_id}", method="DELETE",
@@ -204,7 +260,9 @@ def publier():
             os.system(f"gh release download {v['id']} --repo {depot} --pattern {nom} --dir {d} --clobber")
         if not fichier.exists(): print(f"{v['id']} : vidéo introuvable", flush=True); continue
         try:
-            vid = envoyer_youtube(v, fichier, quand)
+            vid = deja_envoyee(v)
+            if vid: print(f"{v['id']} : déjà sur la chaîne ({vid}), pas de nouvel envoi", flush=True)
+            else: vid = envoyer_youtube(v, fichier, quand)
         except Exception as e:
             print(f"{v['id']} : envoi refusé : {e}", flush=True); continue
         v.update(statut="envoyee", youtube_id=vid, envoyee_le=maintenant.strftime("%Y-%m-%d %H:%M"))

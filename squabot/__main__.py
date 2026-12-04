@@ -157,6 +157,9 @@ def main(a):
         from . import outils
         for jeu in sys.argv[2:] or ["Enshrouded", "Red Dead Redemption 2", "Counter-Strike 2"]: print("Steam :", outils.steam(jeu))
         for q in ["Mona Lisa theft 1911", "Eiffel tower construction"]: print("Archives :", q, outils.archives(q, 3))
+    elif cmd == "doublons":                        # 04/12 : même vidéo envoyée 2 fois → la moins vue repasse en privé
+        from .publier import doublons
+        doublons()
     elif cmd == "sans-tags":
         from .publier import sans_tags
         sans_tags()
