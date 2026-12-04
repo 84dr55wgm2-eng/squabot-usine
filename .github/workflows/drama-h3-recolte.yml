@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: "*/20 * * * *"
   workflow_dispatch:
+    inputs:
+      remonter: {description: "Id d'une vidéo à remonter depuis ses clips déjà faits (sans Kaggle)", default: ""}
 permissions: {contents: read}
 concurrency: {group: kaggle-h3-recolte, cancel-in-progress: false}
 jobs:
@@ -24,7 +26,11 @@ jobs:
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - name: Un calcul attend-il ?
         id: etat
+        env: {REMONTE: "${{ inputs.remonter }}"}
         run: |
+          if [ -n "$REMONTE" ]; then       # 04/12 : remontage seul (ex. règle de montage changée), clips de clips_h3.tgz
+            echo "suite=oui" >> $GITHUB_OUTPUT; printf 'FOURNI=aucun\nVID=%s\nESSAI=non\nREMONTER=oui\n' "$REMONTE" >> $GITHUB_ENV; exit 0
+          fi
           f=donnees/data/drama_h3/en_cours.json
           [ -f $f ] || { echo "rien en cours"; echo "suite=non" >> $GITHUB_OUTPUT; exit 0; }
           pip install -q "kaggle>=1.8" six PyYAML==6.0.3
@@ -55,7 +61,7 @@ jobs:
             pip install -q modal==1.6.4
             kaggle datasets download squajv/squabot-drama-h3-entrees -p /tmp/w/entrees --unzip -q
             python -m modal run calcul/modal_job.py --script kaggle/drama-h3/drama.py --entrees /tmp/w/entrees --sortie /tmp/w/sortie
-          else
+          elif [ "$FOURNI" = kaggle ]; then
             kaggle kernels output squajv/squabot-drama-h3 -p /tmp/w/sortie || true
           fi
           grep -hoE '(FAIT|RATE) .{0,200}' /tmp/w/sortie/*.log 2>/dev/null | head -40; cat /tmp/w/sortie/rapport.json || true
@@ -80,6 +86,6 @@ jobs:
         if: always() && steps.etat.outputs.suite == 'oui'
         run: |
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git rm -q data/drama_h3/en_cours.json
+          [ "$REMONTER" = oui ] || git rm -q data/drama_h3/en_cours.json
           git add "data/videos/$VID/video.json" "data/videos/$VID/planche_h3.jpg" data/analyse/calcul.json 2>/dev/null || git add "data/videos/$VID/video.json" 2>/dev/null || true
           git commit -qm "Drama H3 récolté : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done

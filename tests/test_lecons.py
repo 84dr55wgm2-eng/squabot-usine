@@ -261,9 +261,25 @@ def test_jour_vide(monkeypatch, tmp_path):
 
 
 
+def test_parleur_hors_champ():
+    """04/12 (créateur) : Patate seul à l'écran bougeait la bouche pendant que l'Avocate parlait."""
+    from squabot import drama_h3
+    lot = {"p09": {"refs": ["fiche_patate"]}, "p10": {"refs": ["fiche_patate", "fiche_avocate"]}, "p15": {}}
+    assert not drama_h3.parleur_visible(lot, "p09", "AVOCATE")
+    assert drama_h3.parleur_visible(lot, "p10", "AVOCATE") and drama_h3.parleur_visible(lot, "p15", "AVOCATE")
+    assert "parleur_visible(lot, dec, qui)" in (ICI / "squabot/drama_h3.py").read_text()
+
+
+def test_voix_mauvais_perso():
+    """04/12 : une réplique dite avec la voix d'un autre perso → alerte, et une vidéo en alerte ne part jamais."""
+    src = (ICI / "squabot/drama_h3.py").read_text()
+    assert "verifier_voix(vid, src)" in src and '"mauvaise voix : "' in src
+    assert 'if v.get("alerte") or v.get("rejet"): continue' in (ICI / "squabot/publier.py").read_text()
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'clips-trop-courts', 'debut-flou', 'double-publication', 'fautes-orales', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme']
+LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'clips-trop-courts', 'debut-flou', 'double-publication', 'fautes-orales', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

@@ -176,26 +176,37 @@ def _ass(mots, f):
     Path(f).write_text(entete + "\n".join(lignes) + "\n")
 
 
+def parleur_visible(lot, decor, qui):
+    """Le perso qui parle est-il dessiné dans ce plan ? Sinon (voix hors champ), un clip H3 calé sur la voix ferait parler
+    le mauvais perso (loyer 04/12 : Patate seul sur le banc bouge la bouche pendant que l'Avocate parle)."""
+    refs = (lot.get(decor) or {}).get("refs") or []
+    persos = [r for r in refs if r.startswith("fiche_")]
+    return not persos or not qui or f"fiche_{qui.lower()}" in persos
+
+
 def monter(vid, sortie):
     """Clips H3 (sinon le plan fixe en zoom lent) → 1080x1920, son d'origine, sous-titres → video_h3.mp4 + planche."""
     d, v = _video(vid); sortie = Path(sortie)
     src = sortie.parent / f"{vid}.mp4"
     if not src.exists(): urllib.request.urlretrieve(v["video_url"], src)
-    morceaux, manquent = [], []
+    morceaux, manquent, muets = [], [], []
     plans_h3 = minutage(vid)
     recus = list(sortie.glob("h3_*.mp4"))
+    lot = _lot(vid)
     if len(recus) < 0.5 * len(plans_h3):      # 03/12 : Kaggle pas fini → on ne monte pas une vidéo sans clips
         raise SystemExit(f"seulement {len(recus)} clip(s) H3 reçus pour {len(plans_h3)} plans : montage annulé (relancer le calcul)")
     for n, (p, debut, fin, qui) in enumerate(plans_h3):
         dec = p["scene"]["decor"]; dur = max(0.5, fin - debut); m = sortie / f"m{n:02d}.mp4"
         clip = next(iter(sorted(sortie.glob(f"h3_{dec}*.mp4"))), None)
+        if clip and not parleur_visible(lot, dec, qui):
+            muets.append(dec); clip = None      # 04/12 : H3 fait bouger la bouche de qui est à l'écran → plan fixe
         echelle = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30"
         if clip:
             cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(clip), "-t", f"{dur:.3f}", "-an",
                    "-vf", f"{echelle},tpad=stop_mode=clone:stop_duration=2", "-t", f"{dur:.3f}"]
         else:
-            manquent.append(dec)
-            cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-loop", "1", "-i", str(config.RACINE / v["decors"][dec]["fichier"]),
+            if dec not in muets: manquent.append(dec)
+            cmd =["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-loop", "1", "-i", str(config.RACINE / v["decors"][dec]["fichier"]),
                    "-t", f"{dur:.3f}", "-vf", f"{echelle},zoompan=z='1+0.06*on/({dur:.3f}*30)':d=1:s=1080x1920:fps=30"]
         subprocess.run(cmd + ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(m)], check=True)
         morceaux.append(m)
@@ -210,7 +221,7 @@ def monter(vid, sortie):
     # planche : 12 images réparties
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(final), "-vf",
                     f"fps=12/{float(v['duree']):.2f},scale=270:480,tile=6x2", "-frames:v", "1", str(d / "planche_h3.jpg")], check=True)
-    print("monté :", final, "| plans sans clip H3 :", manquent or "aucun", flush=True)
+    print("monté :", final, "| plans sans clip H3 :", manquent or "aucun", "| voix hors champ (plan fixe) :", muets or "aucun", flush=True)
     # écoute automatique : minutage cohérent avec la piste, et chaque réplique dite par la voix de SON perso
     pb = []
     duree_son = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)],

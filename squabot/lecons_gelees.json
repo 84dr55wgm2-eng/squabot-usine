@@ -246,5 +246,27 @@
   "motif": "publier.*(plante|bloqu)|No module named",
   "depuis": "2026-12-04 14:20",
   "statut": "reglee"
+ },
+ "parleur-hors-champ": {
+  "id": "parleur-hors-champ",
+  "date": "2026-12-04",
+  "symptome": "loyer (Frigodrama) — Patate seul sur le banc bouge la bouche pendant que l'Avocate parle (plans p09, p21)",
+  "regle": "on ne voit bouger que la bouche du perso qui parle ; voix hors champ = plan sans bouche animée (plan fixe ou perso de dos)",
+  "garde": "drama_h3.parleur_visible (monter remplace le clip H3 par le plan fixe)",
+  "etape": "montage",
+  "motif": "bouche (bouge|parle).*(mauvais|autre)|hors champ|c'est .* qui parle",
+  "depuis": "2026-12-04 10:10",
+  "statut": "reglee"
+ },
+ "voix-mauvais-perso": {
+  "id": "voix-mauvais-perso",
+  "date": "2026-12-04",
+  "symptome": "loyer — l'homme change de voix par moments (réplique d'Ananas dite avec le timbre de Patate, 55 s)",
+  "regle": "chaque réplique a la voix de SON perso, du début à la fin de l'épisode ; une réplique douteuse bloque la publication auto",
+  "garde": "drama_h3.verifier_voix (empreinte de timbre par réplique) → alerte → publier ne l'envoie pas",
+  "etape": "montage",
+  "motif": "change de voix|mauvaise voix|sonne comme",
+  "depuis": "2026-12-04 10:10",
+  "statut": "reglee"
  }
 }
