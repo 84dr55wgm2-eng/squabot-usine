@@ -173,6 +173,10 @@ def regard_ia(v, planche):
     if not planche.exists(): return []
     regles = config.RACINE / "docs" / "exigences-montage.md"
     txt = regles.read_text()[:3500] if regles.exists() else ""
+    try:                                   # 04/12 : toutes les leçons apprises, règles absolues, sur toutes les chaînes
+        from . import lecons
+        txt += "\n\nLEÇONS DÉJÀ APPRISES (règles absolues, jamais de régression) :\n" + lecons.regles("montage,ecriture,controle")[:2500]
+    except Exception: pass
     b = "data:image/jpeg;base64," + base64.b64encode(planche.read_bytes()).decode()
     try:
         rep, _ = demander([{"role": "user", "content": [

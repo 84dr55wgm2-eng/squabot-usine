@@ -258,3 +258,31 @@ def test_jour_vide(monkeypatch, tmp_path):
     bloquee = [{"compte": "a", "statut": "a_verifier", "date_prevue": (dt.datetime.now(publier.PARIS) + dt.timedelta(hours=3)).strftime("%Y-%m-%d") + " 18:00"}]
     assert bloquee[0]["date_prevue"] in redacteur.creneaux_libres("a", cb, bloquee, jours=1, delai_h=0) or dt.datetime.now(publier.PARIS).hour >= 15
     assert "garantie" in (ICI / ".github/workflows/publier.yml").read_text()
+
+
+
+# --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
+# Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
+LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'clips-trop-courts', 'debut-flou', 'double-publication', 'fautes-orales', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme']
+
+
+def test_lecons_gelees(tmp_path, monkeypatch):
+    g = lecons.gelees()
+    manque = set(LECONS_MINIMUM) - set(g)
+    assert not manque, f"leçons gelées supprimées du registre : {manque}"
+    noms = {n for n in globals() if n.startswith("test_")}
+    sans_test = [i for i in g if "test_" + re.sub(r"[^a-z0-9]+", "_", i) not in noms]
+    assert not sans_test, f"leçons gelées sans test : {sans_test}"
+    assert all(l.get("regle") and l.get("statut") == "reglee" for l in g.values())
+    f = config.RACINE / "data" / "analyse" / "lecons.yaml"
+    if f.exists():                                      # chaque leçon réglée des données est gelée
+        import yaml
+        reglees = {l["id"] for l in (yaml.safe_load(f.read_text()) or {}).get("lecons") or [] if l.get("statut") == "reglee"}
+        assert not reglees - set(g), f"leçons réglées pas encore gelées (python -m squabot lecons-geler) : {reglees - set(g)}"
+    # suppression simulée : la leçon revient d'elle-même
+    (tmp_path / "data" / "analyse").mkdir(parents=True)
+    (tmp_path / "data" / "analyse" / "lecons.yaml").write_text("lecons: []\n")
+    monkeypatch.setattr(lecons.config, "RACINE", tmp_path)
+    assert {l["id"] for l in lecons.charger()} >= set(LECONS_MINIMUM)
+    assert lecons.regles("montage,ecriture")                  # règles servies au contrôle IA de toutes les chaînes
+    assert "LEÇONS DÉJÀ APPRISES" in (ICI / "squabot/controle.py").read_text()

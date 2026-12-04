@@ -1,0 +1,250 @@
+{
+ "debut-flou": {
+  "id": "debut-flou",
+  "date": "2026-12-04",
+  "symptome": "les 2 premières secondes sont floues (carton sur fond flouté, mise au point du clip)",
+  "regle": "le 1er plan montre tout de suite l'image la plus forte et NETTE du clip",
+  "garde": "fabrique.debut_net + passages.corriger + placement.ouverture_floue (défaut grave)",
+  "etape": "montage",
+  "motif": "début flou|flou au début|premières secondes.*flou",
+  "depuis": "2026-12-04 03:30",
+  "statut": "reglee"
+ },
+ "passage-noir-blanc-uni": {
+  "id": "passage-noir-blanc-uni",
+  "date": "2026-12-04",
+  "symptome": "carton de fin noir, écran blanc avec texte, fondu, écran de titre dans le montage (Iron Man, One Piece)",
+  "regle": "jamais un passage noir, blanc ou uni ; on prend un autre passage du clip ou un autre visuel",
+  "garde": "passages.corriger",
+  "etape": "montage",
+  "motif": "écran blanc|écran noir|carton de fin|boîte vide|image (blanche|noire)",
+  "depuis": "2026-12-04 03:30",
+  "statut": "reglee"
+ },
+ "sous-titres-anglais": {
+  "id": "sous-titres-anglais",
+  "date": "2026-12-04",
+  "symptome": "sous-titres anglais incrustés dans le clip alors que la voix est française",
+  "regle": "éviter les passages où l'OCR lit une phrase anglaise",
+  "garde": "passages.profil(textes=…)",
+  "etape": "montage",
+  "motif": "sous-titre[s]? (en )?anglais|anglais incrusté",
+  "depuis": "2026-12-04 03:30",
+  "statut": "reglee"
+ },
+ "bandes-noires": {
+  "id": "bandes-noires",
+  "date": "2026-12-03",
+  "symptome": "grandes bandes noires, l'image n'occupe qu'une partie de l'écran ; photo horizontale posée avec bandes noires (Teddy Riner, 04/12)",
+  "regle": "l'image remplit tout l'écran 9:16 ; les scènes sombres plein écran (jeux) ne sont pas des bandes",
+  "garde": "fabrique.vertical (recadrage plein écran) + controle (moyenne < 0,9) + images.preparer (photo recadrée plein écran sur le visage)",
+  "etape": "montage",
+  "motif": "bandes noires",
+  "depuis": "2026-12-04 04:05",
+  "statut": "reglee"
+ },
+ "brouillon-casse": {
+  "id": "brouillon-casse",
+  "date": "2026-12-04",
+  "symptome": "l'IA de secours rend un script coupé et sans plans (Slingshot) ; la fabrication plantait en boucle",
+  "regle": "au moins un plan, script terminé par une phrase complète",
+  "garde": "qualite.controler + fabrique.fabriquer (jeté et réécrit)",
+  "etape": "ecriture",
+  "motif": "brouillon cassé|aucun plan|script coupé|brouillon du modèle de secours|JSON illisible",
+  "depuis": "2026-12-04 03:30",
+  "statut": "reglee"
+ },
+ "carton-en-premier": {
+  "id": "carton-en-premier",
+  "date": "2026-12-02",
+  "symptome": "la vidéo commence par un carton de texte figé (1 vue)",
+  "regle": "le 1er plan est un clip en mouvement ; le texte se pose par-dessus",
+  "garde": "qualite.controler (premier plan = carton)",
+  "etape": "ecriture",
+  "motif": "premier plan = carton|carton de texte",
+  "statut": "reglee"
+ },
+ "fautes-orales": {
+  "id": "fautes-orales",
+  "date": "2026-12-04",
+  "symptome": "la voix dit « une verre » au lieu de « un verre »",
+  "regle": "la voix est réécoutée (Whisper) ; une faute de genre/nombre fait refaire la voix",
+  "garde": "voix.fautes_orales",
+  "etape": "montage",
+  "motif": "voix mal prononcée|faute (à l'oral|orale)|mal dit",
+  "depuis": "2026-12-04 03:30",
+  "statut": "reglee"
+ },
+ "images-fixes": {
+  "id": "images-fixes",
+  "date": "2026-12-03",
+  "symptome": "diaporama de photos zoomées au lieu de clips qui bougent",
+  "regle": "au plus 30 % du script sur des images fixes ; une actu avec clips se MONTRE",
+  "garde": "controle (part d'images fixes) + qualite (un tiers de plans en clips)",
+  "etape": "ecriture",
+  "motif": "images? fixes|diaporama|photos zoomées|image statique",
+  "statut": "reglee"
+ },
+ "un-seul-clip": {
+  "id": "un-seul-clip",
+  "date": "2026-12-03",
+  "symptome": "un seul clip répété toute la vidéo (jeux vidéo)",
+  "regle": "au moins 2 clips différents par vidéo de jeu",
+  "garde": "controle (sources < 2) + qualite.controler (dès l'écriture)",
+  "etape": "ecriture",
+  "motif": "seulement \\d+ clip|un seul clip",
+  "depuis": "2026-12-04 04:05",
+  "statut": "reglee"
+ },
+ "ancien-format": {
+  "id": "ancien-format",
+  "date": "2026-12-03",
+  "symptome": "compilation ou sujet froid de 60 s",
+  "regle": "un seul sujet chaud, 25-35 s",
+  "garde": "thèmes (mots 25-35 s) + qualite (script trop long)",
+  "etape": "ecriture",
+  "motif": "ancien format|compilation|script trop long",
+  "statut": "reglee"
+ },
+ "nudite-fausse-alerte": {
+  "id": "nudite-fausse-alerte",
+  "date": "2026-12-03",
+  "symptome": "maillot de bain ou torse de sportif pris pour de la nudité",
+  "regle": "seuil NudeNet 0,75 ; lire tout le contrôle avant de lever une alerte",
+  "garde": "surete.nudite(seuil=0.75)",
+  "etape": "controle",
+  "motif": "nudit",
+  "statut": "reglee"
+ },
+ "texte-illisible": {
+  "id": "texte-illisible",
+  "date": "2026-12-04",
+  "symptome": "petit texte bleu illisible, sous-titre blanc ou mot fort turquoise qui se confond avec le fond, texte sur un visage",
+  "regle": "sur-titre en pastille pleine, sous-titre contour épais + halo, mots forts en jaune, placement hors visages",
+  "garde": "habillage_html (styles net/net3d) + placement.mesurer",
+  "etape": "montage",
+  "motif": "illisible|se confond|texte (cache|sur le visage)",
+  "depuis": "2026-12-04 03:30",
+  "statut": "reglee"
+ },
+ "h3-sans-clips": {
+  "id": "h3-sans-clips",
+  "date": "2026-12-03",
+  "symptome": "drama monté sans clips H3 (calcul Kaggle pas fini)",
+  "regle": "pas de montage si moins de la moitié des clips sont reçus",
+  "garde": "drama_h3.monter",
+  "etape": "systeme",
+  "motif": "sans clip H3|clips? H3 reçus",
+  "statut": "reglee"
+ },
+ "h3-saut-image": {
+  "id": "h3-saut-image",
+  "date": "2026-12-04",
+  "symptome": "clip H3 où le visage ou les lunettes changent d'un coup (saccade)",
+  "regle": "note > 3 = refait avec une autre graine ; un plan relancé change de graine",
+  "garde": "kaggle/drama-h3/drama.py (2e passe)",
+  "etape": "montage",
+  "motif": "saccade|saut d'image|visage change",
+  "depuis": "2026-12-04 03:30",
+  "statut": "reglee"
+ },
+ "horaires-github": {
+  "id": "horaires-github",
+  "date": "2026-12-04",
+  "symptome": "rédacteur et récolte H3 ne tournaient plus (horaires « schedule » de GitHub qui ne partent pas)",
+  "regle": "tout ce qui doit tourner régulièrement est lancé par coeur.yml",
+  "garde": "coeur.yml",
+  "etape": "systeme",
+  "motif": "rédacteur (ne tourne|arrêté)|workflow (ne part|bloqué)",
+  "depuis": "2026-12-04 03:30",
+  "statut": "reglee"
+ },
+ "auto-redacteur-gratuit-faits-dates": {
+  "id": "auto-redacteur-gratuit-faits-dates",
+  "date": "2026-12-04",
+  "symptome": "rédacteur gratuit : faits datés / sujet suggestif",
+  "regle": "une actu = un fait des 5 derniers jours ; jamais « sort enfin » / « vient de » pour un fait ancien (album de 2019, fuites de 2022) ; matière périmée → refus",
+  "garde": "redacteur : date du jour + data/contexte.md + refus « périmé » + posts 𝕏 de moins de 5 jours",
+  "etape": "ecriture",
+  "motif": "rédacteur.*gratuit.*:.*faits.*datés",
+  "depuis": "2026-12-04 11:30",
+  "statut": "reglee"
+ },
+ "police-datee": {
+  "id": "police-datee",
+  "date": "2026-12-04",
+  "symptome": "polices « de 2016 » (Montserrat, Inter) qui ne donnent pas envie de rester",
+  "regle": "police moderne par chaîne, choisie parmi les 713 polices libres Google (tri épaisseur + essai sur image)",
+  "garde": "themes/*.yaml style_visuel.polices + habillage_html.rendre + rendu.police",
+  "etape": "montage",
+  "motif": "police (datée|vieille|de 2016)",
+  "depuis": "2026-12-04 05:00",
+  "statut": "reglee"
+ },
+ "gpu-un-seul-fournisseur": {
+  "id": "gpu-un-seul-fournisseur",
+  "date": "2026-12-04",
+  "symptome": "tout le calcul vidéo attend quand Kaggle fait la queue (relance H3 en file 2 h+)",
+  "regle": "chaque calcul GPU a des relais gratuits (Kaggle → Modal → secours sans GPU), comme llm.py pour l'écriture",
+  "garde": "squabot/calcul.py + calcul/modal_job.py + drama-h3-recolte.yml",
+  "etape": "systeme",
+  "motif": "file d'attente|queued|quota (gpu|kaggle)",
+  "depuis": "2026-12-04 05:30",
+  "statut": "reglee"
+ },
+ "upscale-ia-deforme": {
+  "id": "upscale-ia-deforme",
+  "date": "2026-12-04",
+  "symptome": "l'agrandissement par IA générative (type Real-ESRGAN) déformait les clips ; recadrage 16:9 → 9:16 = image agrandie x2,7 et molle",
+  "regle": "jamais d'upscaler génératif sur un clip réel ; lanczos + renfort léger (unsharp 0,6) quand l'agrandissement dépasse 1,3x",
+  "garde": "fabrique.renfort (mesuré, docs/upscale.md)",
+  "etape": "montage",
+  "motif": "(image|clip|vidéo) (floue?|molle|pixelis)|upscale|déform",
+  "depuis": "2026-12-04 07:00",
+  "statut": "reglee"
+ },
+ "texte-sur-texte": {
+  "id": "texte-sur-texte",
+  "date": "2026-12-04",
+  "symptome": "sous-titre posé sur un texte déjà écrit dans le clip (sous-titre d'origine, score, filigrane)",
+  "regle": "le sous-titre va dans la bande libre (5 hauteurs possibles, milieu préféré) ; aucune bande libre = sous-titre réduit à 80 %",
+  "garde": "placement.textes (RapidOCR détection) + placement.cout_bandes + habillage_html (_y, _echelle)",
+  "etape": "montage",
+  "motif": "texte (sur|par-dessus) (un )?(autre )?texte|sous-titres? (superpos|se chevauch)|chevauch",
+  "depuis": "2026-12-04 07:30",
+  "statut": "reglee"
+ },
+ "clips-trop-courts": {
+  "id": "clips-trop-courts",
+  "date": "2026-12-04",
+  "symptome": "6 s de clip pour 21 s de voix → 15 s d'écran noir sous les sous-titres (tir à l'arc, 04/12)",
+  "regle": "une vidéo 100 % clips a au moins 60 % de la durée de la voix en clips différents ; sinon ajouter des clips ou raccourcir",
+  "garde": "qualite.controler (durées lues par la veille, dès l'écriture) + fabrique.decouper (plan sans image = le clip continue, Odetari)",
+  "etape": "ecriture",
+  "motif": "clips trop courts|écran (totalement )?noir sous le texte|n'occupe que \\d+ % de la hauteur",
+  "depuis": "2026-12-04 08:00",
+  "statut": "reglee"
+ },
+ "double-publication": {
+  "id": "double-publication",
+  "date": "2026-12-04",
+  "symptome": "Michael Caine publiée 2 fois sur Story2fou (envoi réussi à 14:53 UTC le 03/12, enregistrement git raté → renvoyée à 15:22)",
+  "regle": "avant d'envoyer, on regarde la chaîne ; même titre déjà envoyé = on reprend son identifiant ; un doublon vivant repasse en privé",
+  "garde": "publier.yml « Enregistrer » toujours exécuté (cause, etat planté) + publier.deja_envoyee + publier.doublons",
+  "etape": "systeme",
+  "motif": "doublon|publiée? (2|deux) fois|en double",
+  "depuis": "2026-12-04 12:55",
+  "statut": "reglee"
+ },
+ "publication-bloquee": {
+  "id": "publication-bloquee",
+  "date": "2026-12-04",
+  "symptome": "publier.yml plantait à chaque passage depuis le matin (numpy absent pour le recontrôle) ; Glitch2fou sans vidéo",
+  "regle": "le passage de publication ne plante jamais pour une seule vidéo ; ses dépendances sont installées",
+  "garde": "publier.yml (numpy, soundfile, pillow) + publier (recontrôle en try)",
+  "etape": "systeme",
+  "motif": "publier.*(plante|bloqu)|No module named",
+  "depuis": "2026-12-04 14:20",
+  "statut": "reglee"
+ }
+}

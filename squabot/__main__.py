@@ -157,6 +157,9 @@ def main(a):
         from . import outils
         for jeu in sys.argv[2:] or ["Enshrouded", "Red Dead Redemption 2", "Counter-Strike 2"]: print("Steam :", outils.steam(jeu))
         for q in ["Mona Lisa theft 1911", "Eiffel tower construction"]: print("Archives :", q, outils.archives(q, 3))
+    elif cmd == "lecons-geler":                    # 04/12 : leçons réglées → registre gelé (jamais supprimées)
+        from .lecons import geler
+        print("gelées :", geler())
     elif cmd == "garantie":                        # 04/12 : code 3 s'il manque une vidéo aujourd'hui/demain sur une chaîne
         from .publier import garantie
         sys.exit(3 if garantie() else 0)

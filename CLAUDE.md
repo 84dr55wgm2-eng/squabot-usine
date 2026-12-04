@@ -31,6 +31,10 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
    (symptôme, règle, garde-fou, motif) + un test dans `tests/test_lecons.py` (dépôt squabot-usine). Le rédacteur relit les
    leçons d'écriture à chaque script et `lecons.apprendre()` signale les régressions et les nouveaux motifs de rejet
    (`lecons_etat.json`) : la ronde quotidienne les transforme en garde-fou + test.
+   **Une leçon est une règle absolue, pour TOUTES les chaînes et toutes les plateformes (YouTube, TikTok, à venir) ;
+   elle ne se supprime jamais** (créateur, 04/12) : chaque leçon réglée est gelée (`python -m squabot lecons-geler`,
+   registre `squabot/lecons_gelees.json` où l'on ne fait qu'ajouter, + liste `LECONS_MINIMUM` du test). Une leçon gelée
+   effacée ou rétrogradée est restaurée toute seule et le test casse. Le contrôle IA reçoit toutes les leçons.
 
 ## Contenu
 
