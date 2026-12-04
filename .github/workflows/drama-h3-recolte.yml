@@ -88,4 +88,5 @@ jobs:
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
           [ "$REMONTER" = oui ] || git rm -q data/drama_h3/en_cours.json
           git add "data/videos/$VID/video.json" "data/videos/$VID/planche_h3.jpg" data/analyse/calcul.json 2>/dev/null || git add "data/videos/$VID/video.json" 2>/dev/null || true
+          git diff --cached --quiet && { echo "rien de neuf à enregistrer"; exit 0; }
           git commit -qm "Drama H3 récolté : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done
