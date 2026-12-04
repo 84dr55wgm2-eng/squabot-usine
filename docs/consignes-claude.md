@@ -79,6 +79,9 @@ français correct, la conversion est automatique, et les sous-titres gardent le 
 - Durée : environ 2,6 mots par seconde. **Cible : 65 à 100 mots (25 à 38 s)** (décision du 01/12 après le flop des
   vidéos de 60-75 s : une vidéo courte vue en entier puis revue est poussée ; on ne publie pas sur TikTok).
 - Chiffres en lettres quand ils doivent être prononcés naturellement, sauf les années (« En 1911 »).
+- Boucle ouverte et relances (04/12, plan qualité lot 3) : la 1re ligne pose une question dont la réponse arrive à la
+  fin ; une relance toutes les 5 à 7 s (≈ 15 mots : détail précis ou rebondissement) ; la dernière phrase répond à la
+  1re et peut s'enchaîner avec elle (la vidéo reboucle).
 - Appel à l'action (créateur, 04/12) : **UNE seule action par vidéo**, tirée au hasard par `appel.tirer()` —
   abonne-toi (40 %), like (25 %), commente (20 %), partage (15 %) ; au milieu (dans un creux du récit) ou à la fin ;
   dite par la voix (≈ 60 %) ou seulement affichée. Le rédacteur reçoit la consigne ; le moteur pose UN bouton au

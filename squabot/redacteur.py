@@ -302,6 +302,9 @@ Public 18-30 ans, tutoiement, phrases très courtes, une phrase par ligne. Écri
 « franchement » une fois max), jamais de tics d'IA (« Et le pire ? », « Accrochez-vous », « Plot twist », « Imaginez »).
 Première ligne = accroche choc de 12 mots max, sans salutation : un enjeu fort (danger, perte, surprise).
 Récit en 4 actes : l'idée/la situation → l'échec ou le problème → la solution ou le retournement → la preuve, satisfaisante.
+Boucle ouverte : la 1re ligne pose une question (ou un mystère) dont la réponse n'arrive qu'à la toute fin.
+Relance toutes les 5 à 7 secondes (≈ 15 mots) : un détail précis (chiffre, nom, lieu, heure) ou un nouveau rebondissement,
+jamais deux phrases d'explication à la suite. La dernière phrase répond à la 1re et peut s'enchaîner avec elle (la vidéo boucle).
 Une expression imagée et drôle qu'on retient. Zéro phrase de remplissage. Plans courts : 1 à 2 s (4 à 6 mots par plan).
 Script de {mots_min} à {mots_max} mots. Nombres en lettres sauf les années.
 {appel}
