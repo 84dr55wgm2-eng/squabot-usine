@@ -90,6 +90,8 @@ def test_carton_en_premier():
 
 def test_images_fixes():
     assert "images fixes" in (ICI / "squabot/controle.py").read_text()
+    from squabot import controle                     # 04/12 : fausse alerte IA (Yamal) — la mesure réelle fait foi
+    assert controle.FIXE_IA.search("(IA) Utilisation d'images fixes successives") and "part_fixe <= 0.3 and total_fige < 3" in (ICI / "squabot/controle.py").read_text()
     assert "un tiers" in (ICI / "squabot/qualite.py").read_text()
 
 
@@ -118,6 +120,7 @@ def test_h3_sans_clips():
 def test_horaires_github():
     c = (ICI / ".github/workflows/coeur.yml").read_text()
     assert "redacteur.yml" in c and "drama-h3-recolte.yml" in c
+    assert "] && sleep" not in c                                   # 04/12 : dernier tour en faux échec
 
 
 # --- le registre lui-même ----------------------------------------------------------------------------------------

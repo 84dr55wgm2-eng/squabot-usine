@@ -150,11 +150,20 @@ def controler(v, mp4, ia=False):
         if w.get("compte") == v.get("compte") and w.get("id") != v.get("id") and w.get("credit_musique"): autres.append(w["credit_musique"])
     if v.get("credit_musique") and v["credit_musique"] in autres[-8:]:
         pb.append({"gravite": MOYEN, "quoi": "musique déjà entendue récemment sur la chaîne", "ou": v["credit_musique"]})
-    if ia: pb += regard_ia(v, Path(mp4).parent / "planche.jpg")
+    if ia:
+        vus = regard_ia(v, Path(mp4).parent / "planche.jpg")
+        # 04/12 (fausse alerte Yamal, Iron Man, Laylow) : l'IA lit la planche (1 image/s) et prend un clip peu mobile pour
+        # des « images fixes ». La mesure réelle fait foi : peu de photos et rien de figé → l'avis IA ne peut pas être grave.
+        if part_fixe <= 0.3 and total_fige < 3:
+            vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
+        pb += vus
     note = max(0, 10 - sum({GRAVE: 3, MOYEN: 1.5, CONSEIL: 0.5}[p["gravite"]] for p in pb))
     return {"note": round(note, 1), "problemes": pb, "le": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
             "mesures": {"duree": round(duree, 1), "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip,
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
+
+
+FIXE_IA = re.compile(r"images? fixes?|diaporama|image statique|photos? zoom", re.I)
 
 
 def regard_ia(v, planche):

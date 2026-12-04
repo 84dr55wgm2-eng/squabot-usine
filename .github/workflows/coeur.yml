@@ -35,7 +35,7 @@ jobs:
             # 04/12 : les horaires « schedule » de GitHub ne partent pas → le cœur lance aussi le rédacteur (2 h) et la récolte H3
             [ "$(age_h redacteur.yml)" -ge 2 ] && lance redacteur.yml
             lance drama-h3-recolte.yml
-            [ "$i" -lt 12 ] && sleep 1740
+            if [ "$i" -lt 12 ]; then sleep 1740; fi      # 04/12 : test-et-sleep au 12e tour = code 1 = faux échec
           done
       - name: Se relancer
         if: always()
