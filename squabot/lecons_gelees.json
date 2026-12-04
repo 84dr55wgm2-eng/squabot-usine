@@ -389,5 +389,16 @@
   "motif": "remontada|aucun effet|slow motion|ralenti|pause sur",
   "depuis": "2026-12-04 22:00",
   "statut": "reglee"
+ },
+ "compteur-powerpoint": {
+  "id": "compteur-powerpoint",
+  "date": "2026-12-04",
+  "symptome": "compteurs de chiffres et fiches « DIAGNOSTIC » qui font PowerPoint (créateur) ; en habillage HTML ils n'apparaissaient même plus",
+  "regle": "compteur = chiffre géant blanc contour noir qui monte vite (expo), abrégé (12 M), unité jaune, légende en boîte blanche ; fiche = bandeau nom qui glisse depuis la gauche ; jamais de fiche papier ni de compteur PIL",
+  "garde": "habillage_html : .cpt / .fic (compteur et fiche) dans tous les styles HTML",
+  "etape": "montage",
+  "motif": "powerpoint|compteur (moche|ringard)|fiche (papier|diagnostic)",
+  "depuis": "2026-12-04 22:30",
+  "statut": "reglee"
  }
 }

@@ -123,7 +123,19 @@ OUTILS_CSS = (".badge{position:absolute;left:50%;top:560px;width:250px;height:25
               ".gl{display:flex;align-items:center;gap:18px;margin:16px 0}.gn{width:200px;font-size:40px;text-transform:uppercase}"
               ".gb{flex:1;height:58px;border-radius:14px;background:rgba(255,255,255,.12);overflow:hidden}"
               ".gb i{display:block;height:100%;background:#3de0c8;transform-origin:left center;transform:scaleX(0)}"
-              ".gl b{min-width:170px;text-align:right;font-size:46px}")
+              ".gl b{min-width:170px;text-align:right;font-size:46px}"
+              # 04/12 (lot 1) : compteur et fiche en style viral (plus de « PowerPoint » PIL) : chiffre géant blanc, unité
+              # jaune, légende en boîte blanche ; fiche = bandeau nom qui glisse depuis la gauche
+              ".cpt{position:absolute;left:30px;right:30px;top:360px;text-align:center;opacity:0;font-family:Mont,sans-serif}"
+              ".cpt b{display:block;font-size:210px;line-height:1;color:#fff;-webkit-text-stroke:12px #000;paint-order:stroke fill;"
+              "text-shadow:0 10px 0 #000;letter-spacing:-.02em;white-space:nowrap}.cpt b u{text-decoration:none;color:#FFE500;font-size:.5em;text-transform:uppercase}"
+              ".cpt i{display:inline-block;margin-top:22px;font:900 44px Mont,sans-serif;font-style:normal;color:#000;background:#fff;"
+              "padding:10px 24px;border-radius:14px;text-transform:uppercase;opacity:0}"
+              ".fic{position:absolute;left:0;top:1180px;opacity:0;font-family:Mont,sans-serif;max-width:900px}"
+              ".fic small{display:inline-block;font:900 30px Mont,sans-serif;color:#000;background:#FFE500;padding:8px 18px 8px 50px;"
+              "text-transform:uppercase}.fic b{display:block;font:900 68px/1.05 Mont,sans-serif;color:#000;background:#fff;"
+              "padding:14px 30px 14px 50px;text-transform:uppercase}.fic em{display:block;font:800 36px Mont,sans-serif;font-style:normal;"
+              "color:#fff;background:rgba(0,0,0,.78);padding:10px 30px 12px 50px}")
 
 
 RELIEF = ",".join(f"{k}px {k}px 0 #0b5f55" for k in range(1, 9)) + ",10px 14px 22px rgba(0,0,0,.55)"
@@ -195,6 +207,29 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             else: js.append(f'tl.fromTo("#t{i}",{{opacity:0,y:30,scale:.9}},{{opacity:1,y:0,scale:1,duration:.3,ease:"back.out(2)"}},{t + .05:.2f});')
             js += [
                    f'tl.to("#t{i}",{{opacity:0,duration:.2}},{max(t + .4, fin - .2):.2f});']
+        if p.get("type") == "compteur" and p.get("a_valeur") is not None and not p.get("texte"):
+            de, a = float(p.get("de", 0)), float(p["a_valeur"]); pre, un = _e(p.get("prefixe", "")), _e(p.get("unite", ""))
+            ech, suf = (1e6, " M") if a >= 1e6 else (1e3, " k") if a >= 1e5 else (1, "")    # 12 000 000 → « 12 M »
+            de, a = de / ech, a / ech
+            dec = 1 if ech > 1 and a < 10 and a != int(a) else 0
+            larg = len(f"{a:,.{dec}f}{suf}") + (len(p.get("prefixe", "")) + 0.5 * len(p.get("unite", "")) + 1 if un else 0)
+            fs = int(min(210, 1500 / max(1, larg)))
+            corps.append(f'<div class="cpt" id="k{i}"><b style="font-size:{fs}px">{pre}<span id="kv{i}">{de:.{dec}f}</span>{suf}' + (f' <u>{un}</u>' if un else "")
+                         + "</b>" + (f'<i id="kl{i}">{_e(p["legende"])}</i>' if p.get("legende") else "") + "</div>")
+            dur = max(.5, min(1.4, (fin - t) * .55))
+            js += [f'tl.fromTo("#k{i}",{{opacity:0,scale:.6}},{{opacity:1,scale:1,duration:.25,ease:"back.out(2.4)"}},{t + .05:.2f});',
+                   f'(function(){{const o={{v:{de}}},e=document.getElementById("kv{i}");tl.to(o,{{v:{a},duration:{dur:.2f},ease:"expo.out",'
+                   f'onUpdate:()=>{{e.textContent=o.v.toLocaleString("fr-FR",{{maximumFractionDigits:{dec},minimumFractionDigits:{dec}}})}}}},{t + .1:.2f});}})();',
+                   f'tl.fromTo("#k{i}",{{scale:1}},{{scale:1.08,duration:.12,yoyo:true,repeat:1}},{t + .1 + dur:.2f});',
+                   f'tl.to("#k{i}",{{opacity:0,duration:.2}},{max(t + .6, fin - .2):.2f});']
+            if p.get("legende"): js.append(f'tl.fromTo("#kl{i}",{{opacity:0,y:20}},{{opacity:1,y:0,duration:.25}},{t + .2 + dur:.2f});')
+        if p.get("type") == "fiche" and p.get("lignes") and not p.get("texte"):
+            L = [str(x) for x in p["lignes"]] + ["", "", ""]
+            corps.append(f'<div class="fic" id="h{i}">' + (f'<small>{_e(L[0])}</small>' if L[0] else "") + f'<b>{_e(L[1])}</b>'
+                         + (f'<em>{_e(L[2])}</em>' if L[2] else "") + "</div>")
+            js += [f'tl.fromTo("#h{i} > *",{{x:-1000}},{{x:0,duration:.35,ease:"power4.out",stagger:.08}},{t + .05:.2f});',
+                   f'tl.set("#h{i}",{{opacity:1}},{t + .05:.2f});',
+                   f'tl.to("#h{i} > *",{{x:-1000,duration:.25,ease:"power3.in",stagger:.05}},{max(t + .8, fin - .3):.2f});']
         f = p.get("fleche")
         if isinstance(f, dict):              # flèche rouge qui guide le regard vers LE détail (x, y : 0-1 de l'image)
             x, y = float(f.get("x", .5)) * 1080, float(f.get("y", .45)) * 1920
