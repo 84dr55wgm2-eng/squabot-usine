@@ -519,6 +519,10 @@ def test_lancement_verifie():
     assert "CLAUDE_CODE_OAUTH_TOKEN" in l.secrets_utilises("cerveau.yml")
     for f in (racine / ".github" / "workflows").glob("*.yml"):     # 04/12 : YAML invalide poussé deux fois
         yaml.safe_load(f.read_text())
+    import os                                                    # 05/12 : thème gaming-tech cassé par une règle avec « : »
+    donnees = Path(os.environ.get("SQUABOT_DONNEES", racine.parent / "squabot"))
+    for f in list(donnees.glob("*.yaml")) + list(donnees.glob("themes/*.yaml")) + list(donnees.glob("comptes/*.yaml")) + list(donnees.glob("data/*.yaml")):
+        yaml.safe_load(f.read_text())
 
 
 def test_cerveau_lance_par_bot():
