@@ -147,7 +147,7 @@ def main(a):
         sys.exit(0 if ok else 1)
     elif cmd == "calcul":                          # répartiteur GPU : calcul decider <noyau> "<statut kaggle>" "<lancé UTC>"
         from . import calcul
-        d = calcul.decider(sys.argv[4], sys.argv[5])
+        d = calcul.decider(sys.argv[4], sys.argv[5], None, *(sys.argv[6:8]))
         if d != "attendre": calcul.noter(sys.argv[3], d, sys.argv[4], sys.argv[5])
         print(d)
     elif cmd == "bilan":                           # taux de rejet par chaîne et motifs (refonte 04/12)

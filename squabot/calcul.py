@@ -13,6 +13,8 @@ from . import config
 ATTENTE_MAX_MIN = 45        # Kaggle en file d'attente plus longtemps → relais
 CALCUL_MAX_H = 6            # Kaggle « running » plus longtemps (bloqué) → relais
 ABANDON_H = 10              # plus aucun espoir : le module appelant passe à son secours
+RELANCE_MIN = 120           # 04/12 : Kaggle coincé « queued » 13 h sans rien d'autre en cours → on renvoie le même noyau
+RELANCES_MAX = 4            # (une nouvelle version remplace celle coincée dans la file)
 
 
 def fournisseurs():
@@ -20,7 +22,7 @@ def fournisseurs():
             {"nom": "modal", "actif": bool(os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET"))}]
 
 
-def decider(statut_kaggle, lance, maintenant=None):
+def decider(statut_kaggle, lance, maintenant=None, relances=0, premier=None):
     """statut_kaggle : texte de `kaggle kernels status` ; lance : 'AAAA-MM-JJ HH:MM' (UTC).
     → 'recolter' | 'attendre' | 'modal' | 'abandon'."""
     s = (statut_kaggle or "").lower()
@@ -30,7 +32,9 @@ def decider(statut_kaggle, lance, maintenant=None):
     relais = next((f["nom"] for f in fournisseurs()[1:] if f["actif"]), None)
     bloque = ("queued" in s and age >= ATTENTE_MAX_MIN) or ("running" in s and age >= CALCUL_MAX_H * 60)
     if bloque and relais: return relais
-    if age >= ABANDON_H * 60: return "abandon"
+    total = (maintenant - dt.datetime.strptime(premier or lance, "%Y-%m-%d %H:%M")).total_seconds() / 60
+    if "queued" in s and age >= RELANCE_MIN and int(relances) < RELANCES_MAX and total < ABANDON_H * 60: return "relancer"
+    if total >= ABANDON_H * 60: return "abandon"
     return "attendre"
 
 

@@ -277,9 +277,21 @@ def test_voix_mauvais_perso():
     assert 'if v.get("alerte") or v.get("rejet"): continue' in (ICI / "squabot/publier.py").read_text()
 
 
+def test_gpu_file_coincee():
+    """04/12 : H3 coincé 13 h dans la file Kaggle (quota restant, rien d'autre en cours) et place jamais libérée."""
+    import datetime as dt
+    from squabot import calcul
+    m = dt.datetime(2026, 12, 4, 16, 0)
+    assert calcul.decider("QUEUED", "2026-12-04 13:00", m) == "relancer"
+    assert calcul.decider("QUEUED", "2026-12-04 15:30", m) == "attendre"
+    assert calcul.decider("QUEUED", "2026-12-04 13:00", m, 1, "2026-12-04 02:00") == "abandon"
+    wf = (ICI / ".github/workflows/drama-h3-recolte.yml").read_text()
+    assert "relancer)" in wf and "git rm -q data/drama_h3/en_cours.json" in wf.split("abandon)")[1]
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'clips-trop-courts', 'debut-flou', 'double-publication', 'fautes-orales', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'clips-trop-courts', 'debut-flou', 'double-publication', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

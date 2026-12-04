@@ -268,5 +268,16 @@
   "motif": "change de voix|mauvaise voix|sonne comme",
   "depuis": "2026-12-04 10:10",
   "statut": "reglee"
+ },
+ "gpu-file-coincee": {
+  "id": "gpu-file-coincee",
+  "date": "2026-12-04",
+  "symptome": "calcul H3 « queued » 13 h sur Kaggle alors que le quota restait (8 h) et qu'aucun autre noyau ne tournait ; en_cours.json jamais libéré",
+  "regle": "un calcul coincé dans une file est renvoyé (2 h), puis basculé ailleurs ; abandonné il libère la place, jamais de blocage silencieux",
+  "garde": "calcul.decider (relancer / relais / abandon) + drama-h3-recolte.yml (renvoi du noyau, en_cours retiré à l'abandon)",
+  "etape": "systeme",
+  "motif": "queued|file d'attente|coincé",
+  "depuis": "2026-12-04 11:00",
+  "statut": "reglee"
  }
 }
