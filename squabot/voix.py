@@ -128,6 +128,9 @@ def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
             return synthese_gemini(texte, sortie, reglage.get("voix_gemini", "Charon"), reglage.get("consigne", "")), "gemini"
         except Exception as e:
             print("  voix Gemini indisponible, repli :", str(e)[:200], flush=True)
+            # 04/12 (créateur) : UNE voix par chaîne — le secours clone la voix Gemini de la chaîne (référence enregistrée)
+            clone = Path(__file__).resolve().parent.parent / "voix" / "references" / f"gemini-{reglage.get('voix_gemini', 'Charon')}.wav"
+            if clone.exists(): reglage = {**reglage, "profil": clone.stem}
             if reglage.get("pocket"):
                 try: return synthese_pocket(texte, sortie, reglage["pocket"]), "pocket"
                 except Exception as e2: print("  Pocket TTS indisponible :", str(e2)[:200], flush=True)

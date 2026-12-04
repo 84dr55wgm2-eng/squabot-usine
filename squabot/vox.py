@@ -81,7 +81,7 @@ def generer(texte, sortie, profil, registre="jeune"):
     ref = str(ref) if ref.exists() else None
     desc = PROFILS.get(profil, PROFILS["jeune-homme-energique"])
     morceaux, t0 = [], time.time()
-    if profil in BLOCS and ref:
+    if (profil in BLOCS or profil.startswith("gemini-")) and ref:   # gemini-<Voix> : clone la voix principale de la chaîne
         texte_ref = REFS / f"{profil}.txt"
         prompt = texte_ref.read_text().strip() if texte_ref.exists() else None
         juge = Juge()

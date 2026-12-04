@@ -132,6 +132,9 @@ def hommes():
     for voix in ("Fenrir", "Puck", "Charon", "Sadachbia", "Orus"):
         try:
             synthese_gemini(TEXTE_SPORT, "/tmp/h.wav", voix, ENERGIE)
+            ref = SORTIE.parent / "references" / f"gemini-{voix}"     # timbre de secours : VoxCPM2 clone cette voix
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/h.wav", "-ar", "16000", "-ac", "1", f"{ref}.wav"], check=True)
+            Path(f"{ref}.txt").write_text(TEXTE_SPORT)
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/h.wav", "-filter:a", "atempo=1.08", "/tmp/h2.wav"], check=True)
             mp3("/tmp/h2.wav", f"homme-{voix}")
         except Exception as e: print(voix, e, flush=True)
