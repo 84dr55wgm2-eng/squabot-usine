@@ -27,6 +27,10 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 8. **Besoin d'illustrer quelque chose de nouveau** (la Terre, une carte, un graphique, un objet qui parle…) : chercher
    d'abord l'outil le plus simple déjà sur GitHub (gratuit, licence libre), l'ajouter à `docs/outils-illustration.md`
    (dépôt squabot), puis l'utiliser. Ne pas réinventer ce qui existe.
+9. **Une erreur réglée ne revient jamais** : chaque problème résolu devient une leçon dans `data/analyse/lecons.yaml`
+   (symptôme, règle, garde-fou, motif) + un test dans `tests/test_lecons.py` (dépôt squabot-usine). Le rédacteur relit les
+   leçons d'écriture à chaque script et `lecons.apprendre()` signale les régressions et les nouveaux motifs de rejet
+   (`lecons_etat.json`) : la ronde quotidienne les transforme en garde-fou + test.
 
 ## Contenu
 

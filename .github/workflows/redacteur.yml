@@ -59,7 +59,7 @@ jobs:
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git add -A data/avatars 2>/dev/null || true
-          git add -A data/videos data/journal data/x/vus data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/lecons data/analyse/experiences.json data/analyse/consignes 2>/dev/null || git add -A data/videos data/journal data/x/vus data/etat.json
+          git add -A data/videos data/journal data/x/vus data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes 2>/dev/null || git add -A data/videos data/journal data/x/vus data/etat.json
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
           git commit -m "Rédacteur : vidéos écrites [skip ci]"
           for i in 1 2 3 4 5; do git pull --rebase -X theirs origin main && git push && break; sleep $((i * 6)); done

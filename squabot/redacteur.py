@@ -392,6 +392,11 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
             b = planche_b64(o)
             if b: corps.append({"type": "image_url", "image_url": {"url": b, "detail": "high"}})
     # 04/12 : boîte à outils d'illustration (règle 8) — à utiliser seulement quand ça aide à COMPRENDRE
+    try:
+        from . import lecons
+        rl = lecons.regles("ecriture")
+        if rl: corps[0]["text"] += "\n\nLEÇONS DÉJÀ APPRISES (erreurs passées, à ne jamais refaire) :\n" + rl
+    except Exception as e: print("  leçons :", e, flush=True)
     corps[0]["text"] += ("\n\nLES 2 PREMIÈRES SECONDES (les plus importantes) : le 1er plan montre tout de suite l'image la plus "
                          "forte et NETTE du clip (pas de mise au point, pas de flou de bougé, pas de fondu) ; un début flou est "
                          "rejeté par le contrôle. Le texte se place tout seul là où il ne cache ni visage ni sujet.")
@@ -508,6 +513,11 @@ def mode_de(cid, theme):
 
 
 def rediger(jours=3, max_par_chaine=3):
+    try:                                  # le bot apprend de ses rejets avant d'écrire (leçons, régressions)
+        from . import lecons
+        e = lecons.apprendre()
+        if e["regressions"] or e["nouvelles"]: print("leçons :", e, flush=True)
+    except Exception as e: print("leçons :", e, flush=True)
     vids = videos()
     utilises = deja_utilises(vids)
     ecrites = []

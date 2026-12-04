@@ -830,6 +830,10 @@ def fabriquer(dossier, planche_seule=False):
         if not manuel and deja < 3:
             v["statut_force"] = "rejete"; v["rejet"] = "contrôle auto : " + v.pop("alerte")
             v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
+            try:
+                from . import lecons
+                v["lecon"] = lecons.classer(v["rejet"])
+            except Exception: pass
             with (config.RACINE / "data" / "analyse" / "apprentissages.md").open("a") as fh:
                 fh.write(f"\n- {time.strftime('%d/%m/%Y')} · contrôle auto ({v.get('compte')}) : « {v.get('titre')} » refusée — "
                          + v["rejet"][15:300] + ". Ne pas refaire ce montage.\n")

@@ -1,0 +1,127 @@
+"""Une leçon apprise = un garde-fou + un test ici (règle 9, 04/12). Si un test casse, une erreur déjà réglée revient.
+
+Lancer : SQUABOT_DONNEES=../squabot python -m pytest -q tests/test_lecons.py
+Chaque leçon « reglee » de data/analyse/lecons.yaml doit avoir sa fonction test_<id avec _> (vérifié par le dernier test).
+"""
+import os, re, subprocess, sys
+from pathlib import Path
+import numpy as np, pytest
+
+ICI = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ICI))
+from squabot import placement, passages, qualite, voix, lecons, config  # noqa: E402
+
+
+def _clip(tmp, segments):
+    """Clip synthétique : segments [(durée, 'bruit'|'noir'|'blanc')], 2 s par défaut ; texture nette = bruit."""
+    import cv2
+    p = str(tmp / "c.mp4"); w = cv2.VideoWriter(p, cv2.VideoWriter_fourcc(*"mp4v"), 10, (320, 240))
+    rng = np.random.default_rng(0)
+    for d, k in segments:
+        for _ in range(int(d * 10)):
+            if k == "noir": fr = np.zeros((240, 320, 3), np.uint8)
+            elif k == "blanc": fr = np.full((240, 320, 3), 250, np.uint8)
+            else: fr = rng.integers(40, 220, (240, 320, 3), dtype=np.uint8)
+            w.write(fr)
+    w.release(); passages._PROFILS.clear()
+    return p
+
+
+# --- montage ---------------------------------------------------------------------------------------------------
+def test_debut_flou():
+    assert placement.ouverture_floue([10, 12, 15, 200] + [200] * 10)                   # vrai début flou
+    assert placement.ouverture_floue([-1, 200, 200, 200] + [200] * 10) is None         # 1 image noire (Iron Man)
+    assert placement.ouverture_floue([20, 200, 200, 200] + [200] * 10) is None         # 1 seule image de transition
+
+
+def test_passage_noir_blanc_uni(tmp_path):
+    mp4 = _clip(tmp_path, [(4, "bruit"), (3, "noir"), (4, "bruit"), (3, "blanc"), (4, "bruit")])
+    d, ev = passages.corriger(mp4, 4.0, 2.0)
+    assert ev and "noir" in ev and passages.valide(passages.profil(mp4), d, 2.0)
+    d, ev = passages.corriger(mp4, 11.0, 2.0)
+    assert ev and "blanc" in ev
+    assert passages.corriger(mp4, 0.0, 2.0) == (0.0, None)
+
+
+def test_sous_titres_anglais(tmp_path):
+    mp4 = _clip(tmp_path, [(10, "bruit")])
+    d, ev = passages.corriger(mp4, 2.0, 2.0, textes=[{"t": 2.0, "texte": "what are you doing to my car"}])
+    assert ev == "sous-titres anglais" and not (1.5 <= d <= 4.0)
+
+
+def test_bandes_noires():
+    src = (ICI / "squabot" / "controle.py").read_text()
+    assert "grandes bandes noires" in src and "GRAVE" in src
+
+
+def test_fautes_orales():
+    assert ("un", "une") in voix.fautes_orales("il casse un verre", entendu=["il casse une verre"])
+    assert voix.fautes_orales("il casse un verre", entendu=["il casse un verre"]) == []
+
+
+def test_texte_illisible():
+    from squabot import habillage_html as h
+    assert "net3d" in h.STYLES and "net" in h.STYLES
+    src = (ICI / "squabot" / "habillage_html.py").read_text()
+    assert "text-stroke" in src and "#ffd23f" in src                                     # contour épais, mots forts jaunes
+    fr = np.full((1920, 1080, 3), 128, np.uint8)
+    assert set(placement.cout_bandes(fr)) == {"milieu", "bas", "haut"}
+
+
+def test_h3_saut_image():
+    assert "note" in (ICI / "kaggle/drama-h3/drama.py").read_text() and '"graines"' in (ICI / "squabot/drama_h3.py").read_text()
+
+
+# --- écriture --------------------------------------------------------------------------------------------------
+def test_brouillon_casse():
+    b, _ = qualite.controler({"script": "Il était une fois un homme qui", "plans": []})
+    assert any(x.startswith("aucun plan") for x in b) and any(x.startswith("script coupé") for x in b)
+
+
+def test_carton_en_premier():
+    assert "premier plan = carton" in (ICI / "squabot/qualite.py").read_text()
+
+
+def test_images_fixes():
+    assert "images fixes" in (ICI / "squabot/controle.py").read_text()
+    assert "un tiers" in (ICI / "squabot/qualite.py").read_text()
+
+
+def test_un_seul_clip():
+    assert "il en faut au moins 2" in (ICI / "squabot/controle.py").read_text()
+
+
+def test_ancien_format():
+    assert "script trop long" in (ICI / "squabot/qualite.py").read_text()
+
+
+# --- contrôle / système ----------------------------------------------------------------------------------------
+def test_nudite_fausse_alerte():
+    import inspect
+    from squabot import surete
+    assert inspect.signature(surete.nudite).parameters["seuil"].default == 0.75
+
+
+def test_h3_sans_clips():
+    assert "0.5 * len(plans_h3)" in (ICI / "squabot/drama_h3.py").read_text()
+
+
+def test_horaires_github():
+    c = (ICI / ".github/workflows/coeur.yml").read_text()
+    assert "redacteur.yml" in c and "drama-h3-recolte.yml" in c
+
+
+# --- le registre lui-même ----------------------------------------------------------------------------------------
+def test_classer():
+    ls = [{"id": "x", "motif": "écran blanc|carton de fin"}]
+    assert lecons.classer("contrôle auto : 0-2 s Écran blanc avec texte", ls) == "x"
+    assert lecons.classer("autre chose", ls) is None
+
+
+def test_chaque_lecon_a_son_test():
+    f = config.RACINE / "data" / "analyse" / "lecons.yaml"
+    if not f.exists(): pytest.skip("données privées absentes")
+    noms = {n for n in globals() if n.startswith("test_")}
+    manque = [l["id"] for l in lecons.charger() if l.get("statut") == "reglee"
+              and "test_" + re.sub(r"[^a-z0-9]+", "_", l["id"]) not in noms]
+    assert not manque, f"leçons réglées sans test : {manque}"
