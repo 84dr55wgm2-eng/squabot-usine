@@ -168,6 +168,36 @@ STYLES["viral"] = {**STYLES["net"], "mots_max": 2, "css": STYLES["net"]["css"] +
 .carton b{{background:#fff;color:#000;border:0}}
 .gb i{{background:{JAUNE}}}"""}
 
+# 04/12 (créateur) : couleurs des mots forts variées d'une vidéo à l'autre, et jamais confondues avec le fond du clip
+PALETTE = ["#FFE500", "#3BFF6E", "#FFE500", "#2EE6FF", "#FF8A00", "#FFE500", "#FF3DAE", "#B78CFF"]   # jaune (validé) le plus fréquent
+
+
+def _rgb(h):
+    h = h.lstrip("#"); return tuple(int(h[k:k + 2], 16) for k in (0, 2, 4))
+
+
+def _ecart(c1, c2):
+    """Écart perçu entre deux couleurs (teinte + luminosité), 0 à ~1."""
+    import colorsys
+    h1, l1, s1 = colorsys.rgb_to_hls(*[x / 255 for x in c1]); h2, l2, s2 = colorsys.rgb_to_hls(*[x / 255 for x in c2])
+    dh = min(abs(h1 - h2), 1 - abs(h1 - h2)) * 2 * min(1, (s1 + s2) * 1.5)
+    return max(dh, abs(l1 - l2) * 1.4)
+
+
+def couleur_mot(fond_rgb, base=0):
+    """Couleur du mot fort : celle de la vidéo (base) si elle ressort sur le fond, sinon la plus éloignée de la palette."""
+    ordre = PALETTE[base:] + PALETTE[:base]
+    if not fond_rgb: return ordre[0]
+    for c in ordre:
+        if _ecart(_rgb(c), fond_rgb) >= 0.35: return c
+    return max(ordre, key=lambda c: _ecart(_rgb(c), fond_rgb))
+
+
+def _base(v):
+    import hashlib
+    return int(hashlib.md5(str(v.get("id", "")).encode()).hexdigest(), 16) % len(PALETTE)
+
+
 def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS X · LIVE", sources=None):
     """Le HTML de l'habillage. sources : [(début, fin, « @compte »)] pour les badges de source."""
     st = STYLES[style]
@@ -267,7 +297,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
                        f'onUpdate:()=>{{e.textContent=(Math.round(o.v*10)/10).toLocaleString("fr-FR")+"{u}"}}}},{d0:.2f});}})();']
             js.append(f'tl.to("#gr{i}",{{opacity:0,duration:.25}},{max(t + 1.5, fin - .25):.2f});')
         if p.get("_tampon_t") is not None:
-            corps.append(f'<div class="tampon" id="p{i}">{_e(p["tampon"]["texte"])}</div>')
+            tc = f' style="color:{couleur_mot(p.get("_fond_rgb"), _base(v))}"' if style == "viral" else ""
+            corps.append(f'<div class="tampon" id="p{i}"{tc}>{_e(p["tampon"]["texte"])}</div>')
             tt = p["_tampon_t"]
             js += [f'tl.fromTo("#p{i}",{{opacity:0,scale:2}},{{opacity:1,scale:1,duration:.18,ease:"power4.in"}},{tt:.2f});',
                    f'tl.to("#p{i}",{{opacity:0,duration:.2}},{min(max(tt + .5, fin - .2), tt + 1.6):.2f});']
@@ -284,6 +315,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
     DOUX = {"et", "mais", "sauf", "puis", "enfin", "alors", "bref", "que", "qui", "le", "la", "les", "un", "une", "de", "du",
             "des", "à", "au", "en", "il", "elle", "on", "ce", "cette", "son", "sa", "ses", "avec", "pour", "par"}
     serif_avant = False
+    base = _base(v)
     for g, idx in enumerate(groupes):
         spans = "".join(f'<span class="{"cle" if _n(mots[i]["w"]) in cles else ""}" id="w{i}">{_e(mots[i]["w"].strip(".,!?;:…«»"))}</span>' for i in idx)
         a = mots[idx[0]]["s"]; b = mots[groupes[g + 1][0]]["s"] if g + 1 < len(groupes) else duree
@@ -299,7 +331,11 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             k = next((q.get("_echelle") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None)
             pos = ";".join(x for x in (f"top:{y}px" if y != 960 else "", f"transform:translateY(-50%) scale({k})" if k else "") if x)
             pos = f' style="{pos}"' if pos else ""
-            corps.append(f'<div class="sous {classe}" id="g{g}"{pos}><span class="boite">{spans}</span></div>')
+            coul = ""
+            if classe == "cle" and style == "viral":
+                fr = next((q.get("_fond_rgb") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None)
+                coul = f' style="color:{couleur_mot(fr, base)}"'
+            corps.append(f'<div class="sous {classe}" id="g{g}"{pos}><span class="boite"{coul}>{spans}</span></div>')
             b = min(b, b - 0.066) if g + 1 < len(groupes) else b       # le suivant arrive 2 images en avance : jamais 2 boîtes à la fois
             js.append(f'tl.set("#g{g}",{{opacity:1}},{max(0, a - 0.066):.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')   # changement sec, 2 images en avance
             continue

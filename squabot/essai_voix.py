@@ -119,8 +119,9 @@ def gemini():
 
 
 # 04/12 (créateur) : voix d'HOMME partout, une voix fixe par chaîne, énergique et rapide (Shorts sportifs, WTF).
-ENERGIE = ("Lis ce texte en français de France comme un commentateur de Shorts survolté mais naturel : débit RAPIDE, "
-           "énergie haute du début à la fin, voix qui monte sur les moments forts, aucun temps mort, jamais endormi ni récité")
+ENERGIE = ("Lis ce texte en français de France avec une voix GRAVE d'homme adulte de 30 à 35 ans, posée et assurée, "
+           "comme un commentateur de Shorts captivant : rythme vif mais sans précipitation, énergie qui monte sur les "
+           "moments forts, aucun temps mort, jamais endormi ni récité, jamais aigu ni enfantin")
 TEXTE_SPORT = ("Elle part dernière. Sept ans, des rollers aux pieds, et tout le groupe devant elle. "
                "Et là, dernier virage : elle prend l'intérieur. Une, deux, trois… elle les double TOUTES. "
                "Remontada totale. Franchement, elle a quel âge déjà ?")
@@ -129,13 +130,13 @@ TEXTE_SPORT = ("Elle part dernière. Sept ans, des rollers aux pieds, et tout le
 def hommes():
     import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from squabot.voix import synthese_gemini
-    for voix in ("Fenrir", "Puck", "Charon", "Sadachbia", "Orus"):
+    for voix in ("Charon", "Orus", "Algenib", "Alnilam", "Iapetus", "Rasalgethi"):
         try:
             synthese_gemini(TEXTE_SPORT, "/tmp/h.wav", voix, ENERGIE)
             ref = SORTIE.parent / "references" / f"gemini-{voix}"     # timbre de secours : VoxCPM2 clone cette voix
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/h.wav", "-ar", "16000", "-ac", "1", f"{ref}.wav"], check=True)
             Path(f"{ref}.txt").write_text(TEXTE_SPORT)
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/h.wav", "-filter:a", "atempo=1.08", "/tmp/h2.wav"], check=True)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/h.wav", "-filter:a", "atempo=1.04", "/tmp/h2.wav"], check=True)
             mp3("/tmp/h2.wav", f"homme-{voix}")
         except Exception as e: print(voix, e, flush=True)
         time.sleep(7)

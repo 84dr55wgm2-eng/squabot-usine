@@ -121,6 +121,11 @@ def mesurer(fond, plans, duree):
         meilleur = min(cout, key=cout.get)
         if meilleur != "milieu" and cout["milieu"] < cout[meilleur] * 1.35 + 0.04: meilleur = "milieu"
         p["_y"] = ys[i] = BANDES[meilleur]
+        fr = _image(cap, a + 0.5 * (b - a))          # 04/12 : couleur du fond derrière le texte (le mot fort ne s'y confond pas)
+        if fr is not None:
+            yy = int(BANDES[meilleur] * fr.shape[0] / 1920); hh = max(1, int(110 * fr.shape[0] / 1920))
+            zone = fr[max(0, yy - hh):yy + hh, int(fr.shape[1] * .1):int(fr.shape[1] * .9)]
+            if zone.size: p["_fond_rgb"] = [int(x) for x in zone.reshape(-1, 3).mean(0)[::-1]]
         # aucune bande libre (visage ou texte partout) : sous-titre plus petit pour cacher moins
         if cout[meilleur] >= 0.5: p["_echelle"] = 0.8
     cap.release()
