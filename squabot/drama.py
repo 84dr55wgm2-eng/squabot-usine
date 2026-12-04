@@ -30,6 +30,37 @@ def _slug(t):
     return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:40] or "episode"
 
 
+APPARENCE = re.compile(r"\b(glasses|sunglasses|wearing|wears|vest|suit|cardigan|sweater|hair|bun|tie|dress|jacket|shirt|blouse|"
+                       r"moustache|mustache|beard|outfit|clothes|trousers|pants|slippers|necklace|chain)\b", re.I)
+CADRAGE = {"gros plan": "medium close-up, head and shoulders, of", "plan moyen": "medium shot, waist up, of",
+           "plan large": "wide shot, full scene, of"}
+
+
+def nom_fiche(fiche):
+    """« an elderly anthropomorphic potato man: … » → « potato man »."""
+    m = re.match(r"an? (?:[a-z]+ )*?anthropomorphic ([a-z ]+?)(?::|,)", fiche or "")
+    return m.group(1).strip() if m else ""
+
+
+def tete(fiche):
+    """La phrase de la fiche qui dit la tête (« his whole head is a real brown potato with tiny sprouts… ») : rappelée
+    dans chaque gros plan, sinon le modèle redessine une tête humaine (ananas, 02/12)."""
+    m = re.search(r"(?:his|her) whole head is [^,]+", fiche or "")
+    return m.group(0) if m else ""
+
+
+def composer(plan, lieux, persos):
+    """Prompt d'image d'un plan, assemblé par le code (pas par l'IA) : cadrage + action + lieu fixe de l'épisode +
+    rappel de la tête des persos + « mêmes persos que les références ». Jamais de fond de studio."""
+    cad = CADRAGE.get(str(plan.get("cadrage", "")).lower(), CADRAGE["gros plan"])
+    noms = [persos[n] for n in plan.get("persos") or [] if n in persos]
+    tetes = "; ".join(t for t in (tete(p.get("fiche")) for p in noms) if t)
+    meme = ("same characters as in the reference images" if len(noms) > 1 else "same character as in the reference image") if noms else ""
+    return ", ".join(x for x in (f"{cad} {plan['action'].rstrip('. ')}", f"in {lieux[plan['lieu']].rstrip('. ')}", tetes,
+                                 "rich detailed cinematic environment behind them, not a studio backdrop, not a plain background",
+                                 meme) if x)
+
+
 def _fbible(cid): return config.RACINE / "data" / "series" / f"{cid}.json"
 
 
@@ -96,9 +127,13 @@ FORMAT DE L'ÉPISODE :
 - {PLANS_MIN} à {PLANS_MAX} plans. Chaque plan commence au mot « a » (2 à 4 premiers mots EXACTS d'un passage du
   dialogue, dans l'ordre). Dans chaque plan, celui qui PARLE doit être dans « persos » (dessiné à l'image) : on ne voit
   jamais bouger la bouche d'un autre. 60 % de gros plans de visage (« medium close-up, head and shoulders »).
-- « decor » : description EN ANGLAIS de l'image (action, lieu, émotion, cadrage), sans décrire l'apparence des persos
-  (les fiches s'en chargent), en les nommant « the potato man », « the pineapple man »… comme dans leur fiche.
-  Pour une tête de fruit/objet en gros plan, rappeler « his head is entirely a real <fruit> ».
+- Lieux : 2 à 4 lieux pour tout l'épisode (« lieux »), décrits EN ANGLAIS avec précision (endroit, époque, lumière,
+  météo), réutilisés d'un plan à l'autre pour que le décor reste le même.
+- Pour chaque plan : « cadrage » (gros plan / plan moyen / plan large), « lieu » (une clé de « lieux »), « action » EN
+  ANGLAIS : ce que font les persos à l'image et leur émotion, en les nommant comme dans leur fiche (« the potato man »,
+  « the pineapple man »…). JAMAIS leur apparence (vêtements, lunettes, cheveux, couleurs) : la fiche s'en charge,
+  sinon le perso change d'allure. Tout perso nommé dans l'action doit être dans « persos ».
+- 1 image impossible (WTF) au moins : décrite clairement dans l'action, lisible en une image.
 
 Réponds en JSON seulement :
 {{"titre": "titre YouTube accrocheur (≤ 70 caractères, 1 émoji max)",
@@ -107,13 +142,16 @@ Réponds en JSON seulement :
  "arc": {{"nom": "nom court de l'arc", "longueur": 4}},
  "nouveau_perso": null ou {{"NOM": {{"qui": "description française courte", "fiche": "fiche anglaise complète comme les autres (corps entier, de face, fond gris uni)", "genre": "homme|femme", "jeu": "comment il parle"}}}},
  "dialogue": [{{"qui": "NOM", "dit": "…"}}],
- "plans": [{{"a": "premiers mots", "persos": ["NOM"], "decor": "english image description"}}]}}"""
+ "lieux": {{"cle": "english detailed location, time of day, lighting"}},
+ "plans": [{{"a": "premiers mots", "persos": ["NOM"], "cadrage": "gros plan", "lieu": "cle", "action": "english: what they do, emotion"}}]}}"""
 
 
 def valider(ep, b):
     """Liste des problèmes (vide = bon). Mêmes règles que la consigne, vérifiées pour de vrai."""
     pb = []
     persos = set(b["persos"]) | set((ep.get("nouveau_perso") or {}).keys())
+    noms = {n: nom_fiche(p.get("fiche", "")) for n, p in {**b["persos"], **(ep.get("nouveau_perso") or {})}.items()}
+    if not 2 <= len(ep.get("lieux") or {}) <= 5: pb.append("il faut 2 à 4 lieux")
     if len(ep.get("nouveau_perso") or {}) > 1: pb.append("un seul nouveau perso par épisode")
     dia = ep.get("dialogue") or []
     if not 8 <= len(dia) <= 22: pb.append(f"{len(dia)} répliques (il en faut 12 à 18)")
@@ -131,7 +169,12 @@ def valider(ep, b):
         if c < 0: pb.append(f"plan « {p.get('a')} » : ces mots ne sont pas dans le dialogue (dans l'ordre)"); continue
         debuts.append((len(script[:c].split()), p)); pos = c + len(p["a"])
         if set(p.get("persos") or []) - persos: pb.append(f"plan « {p['a']} » : persos inconnus {p.get('persos')}")
-        if not p.get("decor"): pb.append(f"plan « {p['a']} » : pas de décor")
+        if not p.get("action"): pb.append(f"plan « {p['a']} » : pas d'action")
+        if p.get("lieu") not in (ep.get("lieux") or {}): pb.append(f"plan « {p['a']} » : lieu « {p.get('lieu')} » absent de « lieux »")
+        if APPARENCE.search(str(p.get("action", ""))):
+            pb.append(f"plan « {p['a']} » : l'action décrit l'apparence ({APPARENCE.search(p['action']).group(0)}) — la fiche s'en charge")
+        nommes = {n for n, nom in noms.items() if nom and nom in str(p.get("action", "")).lower()}
+        if nommes - set(p.get("persos") or []): pb.append(f"plan « {p['a']} » : {sorted(nommes - set(p.get('persos') or []))} à l'image mais pas dans « persos »")
     if debuts and debuts[0][0] != 0: pb.append("le premier plan doit commencer au premier mot")
     for i, (k, p) in enumerate(debuts):
         fin = debuts[i + 1][0] if i + 1 < len(debuts) else len(qui_mot)
@@ -183,9 +226,8 @@ def _ranger(cid, b, ep, n_ep, creneau):
     decors, plans = {}, []
     for i, p in enumerate(ep["plans"], 1):
         cle = f"p{i:02d}"
-        refs = [f"fiche_{n.lower()}" for n in (p.get("persos") or [])][:4]
-        meme = " same characters as in the reference images" if len(refs) > 1 else (" same character as in the reference image" if refs else "")
-        images[cle] = {"p": p["decor"].rstrip(". ") + ("," + meme if meme else ""), **({"refs": refs} if refs else {})}
+        refs = [f"fiche_{n.lower()}" for n in (p.get("persos") or [])][:3]
+        images[cle] = {"p": composer(p, ep["lieux"], b["persos"]), **({"refs": refs} if refs else {})}
         decors[cle] = {"fichier": f"{dossier}/{cle}.jpg"}
         z = [1.0, 1.1] if i % 2 else [1.1, 1.0]
         plans.append({"a": p["a"], "type": "illustration", "scene": {"decor": cle, "camera": {"zoom": z, "centre": [0.5, 0.4]}}})
@@ -236,6 +278,16 @@ def en_route(vids):
     return [v for v in vids if v.get("statut") in ("dessins", "a_fabriquer", "prete", "a_valider") and not v.get("youtube_id")]
 
 
+def fond_studio(f):
+    """Plan qui recopie la fiche (fond gris uni ou vide noir, sans décor) : coins de l'image presque sans couleur.
+    Mesuré le 04/12 : épisode 2 raté 11 plans sur 17 sous 10, épisode 1 (bon) 1 plan sur 23."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(f).convert("RGB").resize((96, 168))).astype(float)
+    c = np.concatenate([a[:30, :18].reshape(-1, 3), a[:30, -18:].reshape(-1, 3), a[-40:-10, :12].reshape(-1, 3), a[-40:-10, -12:].reshape(-1, 3)])
+    return float((c.max(1) - c.min(1)).mean()) < 10
+
+
 def dessiner(vid):
     """Fiches reprises de la bible (mêmes persos), puis les plans. Tout dessiné → « a_fabriquer »."""
     from . import dessin
@@ -247,12 +299,18 @@ def dessiner(vid):
     for cle, src in (lot.get("fiches_de") or {}).items():
         s = config.RACINE / src
         if s.exists() and not (sortie / f"{cle}.jpg").exists(): shutil.copy(s, sortie / f"{cle}.jpg")
-    for essai in range(2):
+    for essai in range(3):
         dessin.lot(str(lotf), str(sortie))
         manque = [k for k in lot["images"] if not (sortie / f"{k}.jpg").exists()]
-        if not manque: break
-        for k in manque:                          # refus « flagged » ou panne : autre graine au 2e passage
-            lot["images"][k]["graine"] = 7 + essai * 31
+        studio = [k for k in lot["images"] if not k.startswith("fiche_") and k not in manque and fond_studio(sortie / f"{k}.jpg")]
+        if studio: print(f"  fond de fiche (sans décor) redessiné : {', '.join(studio)}", flush=True)
+        if not manque and not studio or essai == 2: break
+        for k in manque + studio:                 # refus « flagged », panne ou fiche recopiée : autre graine
+            lot["images"][k]["graine"] = 7 + essai * 31 + len(k)
+            if k in studio:
+                (sortie / f"{k}.jpg").unlink()
+                if not lot["images"][k]["p"].startswith("cinematic film scene"):
+                    lot["images"][k]["p"] = "cinematic film scene with a fully detailed setting, " + lot["images"][k]["p"]
         lotf.write_text(json.dumps(lot, ensure_ascii=False, indent=1))
     # nouvelles fiches dessinées → gardées dans la bible pour les épisodes suivants
     b = bible(v["compte"])

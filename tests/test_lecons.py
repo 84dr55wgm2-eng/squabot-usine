@@ -314,9 +314,26 @@ def test_chaine_sans_pilote():
     assert "drama-auto.yml" in (ICI / ".github/workflows/coeur.yml").read_text()
 
 
+def test_drama_fiche_recopiee():
+    """04/12 : épisode 2 auto, 11 plans sur 17 = fiche recopiée sur fond gris ; persos dessinés sans référence."""
+    import glob
+    from squabot import drama
+    fiche = "an elderly anthropomorphic potato man: his whole head is a real brown potato with tiny sprouts, big eyes, grey cardigan"
+    p = drama.composer({"cadrage": "gros plan", "persos": ["PATATE"], "lieu": "hall", "action": "the potato man smiles"},
+                       {"hall": "an old Paris lobby at night"}, {"PATATE": {"fiche": fiche}})
+    assert "old Paris lobby" in p and "whole head is a real brown potato" in p and "not a studio backdrop" in p
+    b = {"persos": {"PATATE": {"fiche": fiche}, "ANANAS": {"fiche": "a smug anthropomorphic pineapple man: his whole head is a pineapple"}}}
+    ep = {"lieux": {"hall": "x", "rue": "y"}, "dialogue": [{"qui": "PATATE", "dit": "bonjour mon ami"}],
+          "plans": [{"a": "bonjour mon", "persos": ["PATATE"], "lieu": "hall", "action": "the potato man wearing glasses next to the pineapple man"}]}
+    pb = " ".join(drama.valider(ep, b))
+    assert "apparence" in pb and "ANANAS" in pb
+    fiches = glob.glob(str(config.RACINE / "data/dessins/drama-loyer/fiche_*.jpg"))
+    if fiches: assert all(drama.fond_studio(f) for f in fiches)
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

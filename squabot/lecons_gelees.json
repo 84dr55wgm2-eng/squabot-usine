@@ -290,5 +290,16 @@
   "motif": "ne poste (rien|pas)|jamais post|chaîne oubliée|4e chaîne",
   "depuis": "2026-12-04 11:30",
   "statut": "reglee"
+ },
+ "drama-fiche-recopiee": {
+  "id": "drama-fiche-recopiee",
+  "date": "2026-12-04",
+  "symptome": "épisode 2 auto — 11 plans sur 17 recopient la fiche du perso (en pied, fond gris), patate et avocat « bruts » dans un plan, mauvais perso au dernier",
+  "regle": "chaque plan a un lieu fixe de l'épisode, un cadrage, et jamais l'apparence d'un perso dans le prompt (la fiche s'en charge) ; tout perso à l'image est dans les références ; un plan sans décor est redessiné",
+  "garde": "drama.composer (prompt assemblé par le code) + drama.valider (APPARENCE, persos nommés) + drama.fond_studio (redessin)",
+  "etape": "montage",
+  "motif": "fond (gris|uni)|recopie la fiche|change d'allure|lunettes",
+  "depuis": "2026-12-04 12:30",
+  "statut": "reglee"
  }
 }
