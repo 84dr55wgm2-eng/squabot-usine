@@ -118,6 +118,26 @@ def gemini():
         time.sleep(7)
 
 
+# 04/12 (créateur) : voix d'HOMME partout, une voix fixe par chaîne, énergique et rapide (Shorts sportifs, WTF).
+ENERGIE = ("Lis ce texte en français de France comme un commentateur de Shorts survolté mais naturel : débit RAPIDE, "
+           "énergie haute du début à la fin, voix qui monte sur les moments forts, aucun temps mort, jamais endormi ni récité")
+TEXTE_SPORT = ("Elle part dernière. Sept ans, des rollers aux pieds, et tout le groupe devant elle. "
+               "Et là, dernier virage : elle prend l'intérieur. Une, deux, trois… elle les double TOUTES. "
+               "Remontada totale. Franchement, elle a quel âge déjà ?")
+
+
+def hommes():
+    import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from squabot.voix import synthese_gemini
+    for voix in ("Fenrir", "Puck", "Charon", "Sadachbia", "Orus"):
+        try:
+            synthese_gemini(TEXTE_SPORT, "/tmp/h.wav", voix, ENERGIE)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/h.wav", "-filter:a", "atempo=1.08", "/tmp/h2.wav"], check=True)
+            mp3("/tmp/h2.wav", f"homme-{voix}")
+        except Exception as e: print(voix, e, flush=True)
+        time.sleep(7)
+
+
 def edge():
     import asyncio, edge_tts
     for v in ("fr-FR-RemyMultilingualNeural", "fr-FR-VivienneMultilingualNeural", "fr-FR-HenriNeural", "fr-FR-DeniseNeural",
@@ -184,5 +204,5 @@ def voxcpm2_bloc():
 
 
 if __name__ == "__main__":
-    {"voxcpm": voxcpm, "voxcpm2": voxcpm2, "supertonic": supertonic, "gemini": gemini, "edge": edge,
+    {"voxcpm": voxcpm, "voxcpm2": voxcpm2, "supertonic": supertonic, "gemini": gemini, "hommes": hommes, "edge": edge,
      "cloudflare": cloudflare, "kokoro": kokoro, "chatterbox": chatterbox, "voxcpm2-bloc": voxcpm2_bloc, "voxcpm2-final": voxcpm2_final}[sys.argv[1]]()
