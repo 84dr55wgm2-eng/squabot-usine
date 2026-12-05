@@ -1102,5 +1102,13 @@
   "motif": "créneau|heure de (sortie|publication)",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "dialogue-secours-expressif": {
+  "id": "dialogue-secours-expressif",
+  "symptome": "Quand Gemini était à court, le dialogue drama passait en voix Edge par personnage : lu à plat, sans émotion (étendue mélodique 21 demi-tons).",
+  "regle": "Secours du dialogue = VoxCPM2 sur le timbre Gemini de chaque personnage, avec le ton de la réplique (31 demi-tons, +6 dB de nuances, 0 consigne lue) ; une femme n'est jamais jouée sur un timbre d'homme ; Edge seulement si VoxCPM2 manque.",
+  "motif": "voix (plate|monotone|robot)|sans émotion|lu à plat",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
