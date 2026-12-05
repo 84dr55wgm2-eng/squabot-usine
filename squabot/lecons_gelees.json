@@ -554,5 +554,27 @@
   "motif": "quota.*(épuisé|epuise)|daily free allocation|bloqué sur (cloudflare|le quota)",
   "depuis": "2026-12-05 06:00",
   "statut": "reglee"
+ },
+ "sujet-repete": {
+  "id": "sujet-repete",
+  "date": "2026-12-05",
+  "symptome": "Glitch2fou : GTA dans presque toutes les vidéos (« l'histoire est nulle et toujours GTA », créateur 05/12)",
+  "regle": "un même nom propre (jeu, studio, personne) au plus dans 1 des 4 dernières vidéos d'une chaîne ; au-delà, il est exclu des sujets jusqu'à ce qu'il sorte des 4 dernières",
+  "garde": "redacteur.sujet_varie : noms propres présents dans 2 des 4 dernières vidéos → ajoutés à « exclure » du thème pour la rédaction",
+  "etape": "ecriture",
+  "motif": "toujours (le m[eê]me|gta)|encore gta|sujet r[ée]p[ée]t",
+  "depuis": "2026-12-05 06:40",
+  "statut": "reglee"
+ },
+ "logo-coupe": {
+  "id": "logo-coupe",
+  "date": "2026-12-05",
+  "symptome": "Glitch2fou (Justice, GTA 6) : logo « VI » coupé par le recadrage vertical d'un clip horizontal",
+  "regle": "un logo, un titre ou un texte du clip n'est jamais coupé par le bord du cadre ; sinon cadrage serré sur autre chose ou plan jeté",
+  "garde": "controle.regard_ia : défaut GRAVE « logo/texte coupé par le bord du cadre »",
+  "etape": "controle",
+  "motif": "logo (mal )?cadr|logo coup|texte coup[ée] par le bord",
+  "depuis": "2026-12-05 06:40",
+  "statut": "reglee"
  }
 }

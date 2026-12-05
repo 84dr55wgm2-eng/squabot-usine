@@ -624,9 +624,36 @@ def test_service_bloque_relais(tmp_path, monkeypatch):
     assert 'print(f"KAGGLE-DESSINS' in d and "dessins-kaggle.yml" in w and (ICI / "kaggle/dessins/dessins.py").exists()
 
 
+def test_sujet_repete():
+    """05/12 (créateur, Glitch2fou : « l'histoire est nulle et toujours GTA ») : un nom propre déjà dans 2 des 4 dernières
+    vidéos de la chaîne est exclu des sujets suivants."""
+    from squabot import redacteur
+    vids = [{"compte": "g", "statut": "envoyee", "date_prevue": f"2026-12-0{i}", "titre": t} for i, t in enumerate(
+        ["Ce robot boxe un ours", "GTA 6 : La vraie Lucia", "Quand Jason oublie la gravité dans GTA 6", "Rayman et Daft Punk"], 1)]
+    th = redacteur.sujet_varie("g", {"exclure": ["x"]}, vids)
+    assert "GTA" in th["exclure"] and "x" in th["exclure"] and "Quand" not in th["exclure"] and "Ce" not in th["exclure"]
+    assert redacteur.sujet_varie("autre", {}, vids) == {}
+
+
+def test_source_filmee_ecran_question_dediee(tmp_path, monkeypatch):
+    """05/12 (Justice, GTA 6) : clip filmé sur une télé passé malgré la consigne → question dédiée par clip, gardée."""
+    from squabot import redacteur
+    from PIL import Image; Image.new("RGB", (40, 40)).save(tmp_path / "planche_1.jpg")
+    o = {"url": "u", "dossier": tmp_path, "vu": {}}
+    monkeypatch.setattr(redacteur, "demander", lambda *a, **k: ('{"ecran": true, "pourquoi": "moiré"}', "t"))
+    assert redacteur.sans_ecran([o]) == [] and o["vu"]["ecran"] is True
+    monkeypatch.setattr(redacteur, "demander", lambda *a, **k: (_ for _ in ()).throw(AssertionError("redemandé")))
+    assert redacteur.ecran_filme(o) is True                      # réponse gardée : jamais redemandée
+
+
+def test_logo_coupe():
+    """05/12 (Justice, GTA 6) : logo « VI » coupé par le recadrage vertical → défaut grave du contrôle IA."""
+    assert "COUPÉ par le bord du cadre" in (ICI / "squabot/controle.py").read_text()
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

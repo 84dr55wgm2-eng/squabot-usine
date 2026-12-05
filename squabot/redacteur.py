@@ -105,7 +105,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     if exclus:
         rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I)
         out = [o for o in out if not rx.search(o["texte"])]
-    return sorted(out, key=lambda o: -o["vues"])
+    return sans_ecran(sorted(out, key=lambda o: -o["vues"]))
 
 
 def resume_clip(o, n=1):
@@ -205,9 +205,59 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
     def score_visible(o):
         return any(t.get("score") for m in o["vu"].get("medias", []) for t in m.get("textes_ecran") or [])
     out.sort(key=lambda o: not score_visible(o))
-    out = out[:n]
+    out = sans_ecran(out, n + 3)[:n]
     print(f"  {len(out)} clip(s) de l'événement retenu(s), dont {sum(map(score_visible, out))} avec le score à l'écran", flush=True)
     return out
+
+
+def ecran_filme(o):
+    """05/12 (Glitch2fou, Justice) : un clip filmé sur une télé est passé malgré la consigne. Question DÉDIÉE (oui/non)
+    à une IA qui voit la planche, une fois par clip (réponse gardée dans vu.json). True = à jeter."""
+    vu = o.setdefault("vu", {}) if isinstance(o.get("vu"), dict) else {}
+    if "ecran" in vu: return bool(vu["ecran"])
+    b = planche_b64(o)
+    if not b: return False
+    try:
+        rep, _ = demander([{"role": "user", "content": [
+            {"type": "text", "text": "Planche d'un clip vidéo (une vignette par seconde). Ce clip est-il FILMÉ SUR UN ÉCRAN : une "
+                                     "télé, un ordinateur ou un téléphone filmés par une autre caméra (moiré, trames ou lignes, "
+                                     "reflets, bords ou cadre d'écran, image penchée, couleurs délavées) ? Un vrai enregistrement "
+                                     "direct (capture du jeu, retransmission) = non. JSON : {\"ecran\": true|false, \"pourquoi\": \"…\"}"},
+            {"type": "image_url", "image_url": {"url": b, "detail": "high"}}]}], json_attendu=True, vision=True, leger=True,
+            temperature=0.1, max_tokens=300)
+        r = extraire_json(rep)
+        e = bool(r.get("ecran"))
+    except Exception as ex:
+        print("  écran filmé ? question impossible :", str(ex)[:100], flush=True); return False
+    vu["ecran"] = e; vu["ecran_pourquoi"] = str(r.get("pourquoi", ""))[:200]
+    try: (o["dossier"] / "vu.json").write_text(json.dumps(vu, ensure_ascii=False, indent=1))
+    except Exception: pass
+    if e: print(f"  clip filmé sur un écran, écarté : {o['url']} ({vu['ecran_pourquoi'][:80]})", flush=True)
+    return e
+
+
+def sans_ecran(clips, n=8):
+    """Retire les clips filmés sur un écran parmi les n premiers (leçon source-filmee-ecran)."""
+    return [o for k, o in enumerate(clips) if k >= n or not ecran_filme(o)]
+
+
+MOTS_DE_TITRE = {"le", "la", "les", "ce", "cette", "ces", "quand", "il", "elle", "ils", "un", "une", "des", "pourquoi", "comment",
+                 "voici", "sans", "avec", "on", "et", "en", "son", "sa", "ses", "mon", "ma", "tu", "je", "ça", "qui", "que", "dans"}
+
+
+def sujet_varie(cid, theme, vids, derniers=4):
+    """05/12 (créateur : « encore GTA, toujours GTA ») : un nom propre présent dans 2 des 4 dernières vidéos de la chaîne
+    (GTA, Rockstar…) est exclu des prochains sujets. Renvoie le thème avec « exclure » complété."""
+    recents = sorted((v for v in vids if v.get("compte") == cid and v.get("statut") in ("envoyee", "publiee", "prete", "a_fabriquer", "a_verifier")),
+                     key=lambda v: v.get("date_prevue", ""))[-derniers:]
+    compte = {}
+    for v in recents:
+        for m in {m for m in re.findall(r"\b[A-Z][A-Za-z0-9]{1,}\b", v.get("titre", "")) if m.lower() not in MOTS_DE_TITRE}:
+            compte[m] = compte.get(m, 0) + 1
+    trop = sorted(m for m, n in compte.items() if n >= 2)
+    if not trop: return theme
+    print(f"{cid} : sujets trop répétés, exclus pour cette fois : {', '.join(trop)}", flush=True)
+    return {**theme, "exclure": list(theme.get("exclure") or []) + trop}
 
 
 def planche_b64(o):
@@ -589,7 +639,7 @@ def rediger(jours=3, max_par_chaine=3):
     for cid, compte in config.comptes().items():
         if not compte.get("actif", True): continue
         if compte.get("theme") == "drama-objets": continue      # séries drama : écrites par drama.py (pilote, 04/12)
-        theme = config.themes().get(compte.get("theme"), {})
+        theme = sujet_varie(cid, config.themes().get(compte.get("theme"), {}), vids)
         libres = creneaux_libres(cid, compte, vids, jours)
         print(f"{cid} : {len(libres)} créneau(x) libre(s) sur {jours} jours", flush=True)
         if not libres: continue

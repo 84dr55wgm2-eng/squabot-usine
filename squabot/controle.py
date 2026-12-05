@@ -202,7 +202,7 @@ def regard_ia(v, planche):
             {"type": "text", "text": f"Tu contrôles un Short avant publication, image par image (planche : 1 image par seconde).\n"
                                      f"Titre : {v.get('titre')}\nScript : {v.get('script', '')[:900]}\n\nEXIGENCES DU CRÉATEUR :\n{txt}\n\n"
                                      "Défaut GRAVE toujours : une image filmée sur un écran (télé, ordi, téléphone : reflets, moiré, bords d'écran) "
-                                     "ou pixelisée / très basse qualité.\n"
+                                     "ou pixelisée / très basse qualité ; un logo, un titre ou un texte du clip COUPÉ par le bord du cadre (recadrage vertical mal centré).\n"
                                      'Liste UNIQUEMENT les défauts visibles, précis, avec la seconde. JSON : {"problemes": '
                                      '[{"gravite": "grave|moyen|conseil", "quoi": "…", "ou": "12 s"}]}'},
             {"type": "image_url", "image_url": {"url": b, "detail": "high"}}]}], json_attendu=True, vision=True, leger=True,
