@@ -609,5 +609,16 @@
   "motif": "(on )?(ne )?voit pas (le|la|les) (gars|mec|type|personne|perso)|trop zoom|fl[eè]che (montre|pointe) .*(au lieu|pas le|mauvais)|d[ée]zoom",
   "depuis": "2026-12-05 09:30",
   "statut": "reglee"
+ },
+ "remplacee-fantome": {
+  "id": "remplacee-fantome",
+  "date": "2026-12-05",
+  "symptome": "appli : Yamal et « manège » programmés deux fois au même créneau ; la v1 avait été supprimée de YouTube par la v2 mais sa fiche restait « envoyee », donc comptée dans l'usine, le programme et la « prochaine sortie »",
+  "regle": "une ancienne version supprimée de YouTube n'existe plus nulle part (programme, comptes, stats, analyse)",
+  "garde": "publier.marquer_remplacee (statut « remplacee » dès la suppression réussie) + etat.ecrire ignore toute vidéo dont le youtube_id figure dans un « supprimee » + analyste exclut « remplacee »",
+  "etape": "publication",
+  "motif": "programm[ée]e? (deux|2) fois|en double|doublon.*(appli|programme)|appara[iî]t deux fois",
+  "depuis": "2026-12-05 10:30",
+  "statut": "reglee"
  }
 }

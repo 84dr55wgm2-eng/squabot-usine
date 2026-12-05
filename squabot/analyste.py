@@ -27,7 +27,7 @@ def analyser():
     vids = [json.loads(f.read_text()) for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json"))]
     maintenant = datetime.datetime.now(datetime.timezone.utc)
     for cid in config.comptes():
-        mes = [v for v in vids if v.get("compte") == cid and v.get("youtube_id") and v.get("statut") != "rejete"]
+        mes = [v for v in vids if v.get("compte") == cid and v.get("youtube_id") and v.get("statut") not in ("rejete", "remplacee")]
         if not mes: continue
         try: j = publier._jeton(cid)
         except Exception as e: print(f"  analyste {cid} : {e}", flush=True); continue

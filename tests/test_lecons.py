@@ -678,6 +678,22 @@ def test_recherche_github_profonde():
     assert "sort=stars" in s and "range(1, 6)" in s and "topic:" in s and "VAGUE 2" in s
 
 
+def test_remplacee_fantome(tmp_path, monkeypatch):
+    """Leçon remplacee-fantome : la v1 supprimée de YouTube ne reste pas « envoyee »."""
+    import json
+    from squabot import publier
+    for i, d in (("v1", {"id": "v1", "statut": "envoyee", "youtube_id": "AAA"}), ("v2", {"id": "v2", "statut": "envoyee", "youtube_id": "BBB", "supprimee": "AAA"})):
+        (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps(d))
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    publier.marquer_remplacee("AAA", "v2")
+    v1 = json.loads((tmp_path / "v1" / "video.json").read_text())
+    assert v1["statut"] == "remplacee" and v1["remplacee_par"] == "v2"
+    assert json.loads((tmp_path / "v2" / "video.json").read_text())["statut"] == "envoyee"
+    src = (Path(publier.__file__).parent / "etat.py").read_text()
+    assert "supprimees" in src and '"remplacee"' in src
+    assert "marquer_remplacee(v[\"supprimee\"]" in Path(publier.__file__).read_text()
+
+
 def test_designe_visible(tmp_path):
     """05/12 (créateur, robot Unitree de Glitch2fou) : « le gars en noir bouge » mais le recadrage vertical le coupait et la
     flèche pointait le robot. Flèche ou personne désignée → cadre large (image entière sur fond flou), flèche recalée."""
@@ -699,7 +715,7 @@ def test_designe_visible(tmp_path):
     assert 'vis.get("cadre") == "large"' in (ICI / "squabot/fabrique.py").read_text()
 
 
-LECONS_MINIMUM = ['designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

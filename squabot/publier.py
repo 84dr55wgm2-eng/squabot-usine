@@ -136,6 +136,16 @@ def supprimer_youtube(compte, video_id):
     urllib.request.urlopen(req, timeout=30).read()
 
 
+def marquer_remplacee(video_id, par):
+    """Leçon remplacee-fantome (05/12) : l'ancienne version supprimée de YouTube passe en « remplacee », sinon elle restait
+    « envoyee » et l'appli la montrait programmée en double (Yamal, manège)."""
+    for f in VIDEOS.glob("*/video.json"):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v.get("youtube_id") == video_id and v.get("id") != par and v.get("statut") != "remplacee":
+            v.update(statut="remplacee", remplacee_par=par); f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+
+
 def retirer_youtube(compte, video_id):
     """Repasse une vidéo en privé (sans programmation)."""
     jeton = _jeton(compte)
@@ -370,6 +380,7 @@ def publier():
         if v.get("remplace"):                      # ancienne version : supprimée (demande du créateur, pas de doublon en privé)
             try:
                 supprimer_youtube(v["compte"], v["remplace"]); v["supprimee"] = v.pop("remplace")
+                marquer_remplacee(v["supprimee"], v["id"])
             except Exception as e:
                 print(f"  ancienne version {v['remplace']} non retirée : {e}", flush=True)
         (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")

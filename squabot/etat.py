@@ -62,9 +62,13 @@ def ecrire():
     vids, alertes = [], []
     try: suivi = json.loads((config.RACINE / "data" / "analyse" / "suivi.json").read_text())
     except Exception: suivi = {}
+    fiches = []
     for f in sorted(VIDEOS.glob("*/video.json")):
-        try: v = json.loads(f.read_text())
+        try: fiches.append((f, json.loads(f.read_text())))
         except ValueError: continue
+    supprimees = {v.get("supprimee") for _, v in fiches if v.get("supprimee")}   # leçon remplacee-fantome
+    for f, v in fiches:
+        if v.get("statut") == "remplacee" or (v.get("youtube_id") in supprimees and not v.get("supprimee") == v.get("youtube_id")): continue
         v.setdefault("id", f.parent.name)            # 03/12 : une vidéo sans « id » faisait planter tout publier.yml
         if v["id"].startswith("zz-"): continue
         etape = ETAPES.get(v.get("statut"), v.get("statut"))
