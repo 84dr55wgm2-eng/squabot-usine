@@ -23,6 +23,8 @@ PERTINENT = re.compile(r"video|audio|voice|speech|tts|sound|music|sfx|anim|motio
                        r"short|tiktok|youtube|reel|clip|edit|render|remotion|ffmpeg|avatar|lip|talking|dub|story|comic|cartoon|"
                        r"character|scene|camera|gaussian|nerf|upscal|interpol|matting|segment|whisper|transcri|podcast|faceless|viral|"
                        r"social|twitter|x-|scrap|agent-skill|claude|skills|kaggle|colab|gpu|text-to|image-to|generat", re.I)
+# Recherche sur un autre sujet (ex. remplaçants de Kaggle) : FOUILLE_PERTINENT="gpu|colab|notebook" et FOUILLE_MAX=40
+if os.environ.get("FOUILLE_PERTINENT"): PERTINENT = re.compile(os.environ["FOUILLE_PERTINENT"], re.I)
 
 def appel(t, page):
     while True:
@@ -53,7 +55,7 @@ for t in globals().get("_DEPART", DEPART):
 c = collections.Counter()
 for l in OUT.read_text().splitlines():
     for tp in json.loads(l)["tp"]: c[tp] += 1
-voisins = [t for t, k in c.most_common() if k >= 4 and t not in faits and PERTINENT.search(t)][:120]
+voisins = [t for t, k in c.most_common() if k >= 4 and t not in faits and PERTINENT.search(t)][:int(os.environ.get("FOUILLE_MAX", 120))]
 print("VAGUE 2 :", len(voisins), "topics :", " ".join(voisins), flush=True)
 for t in voisins: topic(t)
 print("FINI", flush=True)
