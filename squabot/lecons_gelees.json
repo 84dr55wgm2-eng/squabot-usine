@@ -521,5 +521,16 @@
   "motif": "version p[ée]rim[ée]e|ancien script fabriqu|modifi[ée] pendant la fabrication",
   "depuis": "2026-12-05 03:30",
   "statut": "reglee"
+ },
+ "carton-score-invisible": {
+  "id": "carton-score-invisible",
+  "date": "2026-12-05",
+  "symptome": "Yamal v2 : les plans « score » (1-0 penalty, 2-0) n'apparaissaient pas (l'habillage HTML ne les dessinait pas) et la vidéo d'avant restait figée dessous : image figée 8 s, rejet",
+  "regle": "chaque type de plan a son dessin dans l'habillage HTML ; un carton (score, titre, compteur) peut porter son propre passage de clip, qui joue derrière au lieu d'une image figée",
+  "garde": "habillage_html : bloc « score » (tableau viral, gagnant en jaune) ; fabrique.decouper : carton avec visuels → son clip joue derrière ; REGLES_ACTU le demande au rédacteur",
+  "etape": "fabrication",
+  "motif": "score (invisible|absent|n'appara)|tableau de score|image fig[ée]e.*carton",
+  "depuis": "2026-12-05 04:10",
+  "statut": "reglee"
  }
 }
