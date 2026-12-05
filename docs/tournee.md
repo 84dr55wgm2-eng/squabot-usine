@@ -37,6 +37,12 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    `{"compte": …, "type": "sondage" | "question" | "teaser", "texte": "…", "options": ["…", "…"] (sondage, 2 à 4),
    "video": "<id de la vidéo du jour si teaser>"}`. Court, dans le ton de la chaîne, lié aux vidéos du jour ou aux
    commentaires reçus (un sondage qui fait réagir booste la chaîne). Pas de post si le fichier du jour existe déjà.
+0 quinquies. **Apprendre des refus du jour (chaque tournée, leçon `lecons`)** : liste les vidéos passées à `rejete` ou
+   `a_verifier` depuis ta dernière tournée (`rejet`, `alerte`, `controle.problemes`). Pour chaque cause qui n'est couverte
+   par aucune leçon de `data/analyse/lecons.yaml` (champ `motif`), ajoute une leçon `statut: a_regler` (symptôme, règle,
+   motif) : la session Claude du créateur la transforme en garde-fou + test. Une alerte qui contredit la planche (ex.
+   « stade vide » sur un dessin animé) est une FAUSSE alerte : note-la aussi, c'est la règle du contrôle qu'il faut changer.
+   Ne supprime ni ne modifie jamais une leçon existante.
 1. **Relecture obligatoire des thèmes `relecture_obligatoire: true` (Story2fou)** : aucune de leurs vidéos `prete` ne part
    sans `"relue": true`. Ouvre chaque `planche.jpg` : chaque personne nommée doit être la VRAIE personne (sinon c'est
    faux), aucune image hors sujet (animal, enfants, autre club, autre époque, image historique), rien de choquant.
@@ -128,6 +134,9 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    - transforme chaque reproche qui revient (avis du créateur, contrôle, commentaires) en **règle vérifiable** ajoutée à
      `docs/exigences-montage.md` (la grille du contrôle automatique) ou aux `regles:` du thème concerné (`themes/*.yaml`).
      N'ajoute que des règles ; ne touche jamais à `niveau`, `plateformes`, `verite`, aux comptes ni aux secrets ;
+   - **une règle chiffrée ou une interdiction** (« tel sujet au plus 1 vidéo sur 5 », « jamais de titre comparatif ») ne
+     va PAS seulement dans `regles:` (l'IA l'oublie, leçon `limites-du-theme`) : écris-la dans `limites:` ou
+     `titre_interdit:` du thème, que le code du contrôle applique (format : voir `themes/gaming-tech.yaml`) ;
    - supprime des leçons d'`apprentissages.md` celles que les chiffres de la semaine contredisent (note pourquoi) ;
    - écris `data/journal/bilan-<AAAA-MM-JJ>.md` en 8 lignes maximum : par chaîne, la meilleure et la pire vidéo et
      pourquoi, les règles ajoutées, l'expérience en cours, ce qui sera essayé la semaine prochaine. Ce fichier est envoyé
