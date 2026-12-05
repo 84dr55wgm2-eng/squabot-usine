@@ -543,5 +543,16 @@
   "motif": "remplaçante (repoussée|décalée)|remplace.*lendemain",
   "depuis": "2026-12-05 04:40",
   "statut": "reglee"
+ },
+ "service-bloque-relais": {
+  "id": "service-bloque-relais",
+  "date": "2026-12-05",
+  "symptome": "Quota Cloudflare (images) épuisé depuis le 04/12 : Frigodrama bloqué (épisodes 2 et 3 en « dessins ») alors que le GPU Kaggle gratuit était libre ; le créateur a dû le signaler",
+  "regle": "un service gratuit bloqué (quota, panne) bascule TOUT DE SUITE et tout seul sur le relais gratuit suivant (Kaggle, puis CPU) ; on n'attend jamais la remise à zéro d'un quota, et on ne laisse jamais un GPU gratuit inutilisé pendant qu'une chaîne attend",
+  "garde": "drama.tour : dessin.PLEIN → « KAGGLE-DESSINS <id> » → drama-auto.yml lance dessins-kaggle.yml (FLUX.2 klein 4B sur Kaggle, mêmes fiches) → images rangées → tournée relancée",
+  "etape": "fabrication",
+  "motif": "quota.*(épuisé|epuise)|daily free allocation|bloqué sur (cloudflare|le quota)",
+  "depuis": "2026-12-05 06:00",
+  "statut": "reglee"
  }
 }

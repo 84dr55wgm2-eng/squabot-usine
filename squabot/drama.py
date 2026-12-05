@@ -361,6 +361,12 @@ def dessiner(vid):
         manque = [k for k in lot["images"] if not (sortie / f"{k}.jpg").exists()]
         studio = [k for k in lot["images"] if not k.startswith("fiche_") and k not in manque and fond_studio(sortie / f"{k}.jpg")]
         if studio: print(f"  fond de fiche (sans décor) redessiné : {', '.join(studio)}", flush=True)
+        if dessin.PLEIN:                          # quota épuisé : le relais Kaggle dessine le reste (leçon service-bloque-relais)
+            for k in studio: (sortie / f"{k}.jpg").unlink()
+            if manque or studio:
+                print(f"  {vid} : {len(manque) + len(studio)} plan(s) pour le relais Kaggle", flush=True)
+                return v["statut"]
+            break
         if not manque and not studio or essai == 2: break
         for k in manque + studio:                 # refus « flagged », panne ou fiche recopiée : autre graine
             lot["images"][k]["graine"] = 7 + essai * 31 + len(k)
@@ -407,6 +413,9 @@ def tour(maintenant=None):
         for v in en_route(vids):
             if v["statut"] == "dessins":
                 fait.append(f"dessins {v['id']} → {dessiner(v['id'])}")
+                from . import dessin
+                if dessin.PLEIN and json.loads((config.RACINE / "data" / "videos" / v["id"] / "video.json").read_text())["statut"] == "dessins":
+                    print(f"KAGGLE-DESSINS {v['id']}", flush=True); fait.append(f"relais Kaggle {v['id']}")
         for v in sorted(en_route(_videos(cid)), key=lambda v: v.get("date_prevue", "")):
             if (v["statut"] in ("prete", "a_valider") and v.get("h3_attendu") and v.get("video_url") and not v.get("video_h3_url")
                     and not v.get("h3_lance") and not en_cours_h3):

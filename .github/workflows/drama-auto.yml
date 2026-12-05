@@ -44,4 +44,10 @@ jobs:
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
           git commit -qm "Drama : pilote automatique [skip ci]"
           for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done
-          grep -q "à fabriquer" /tmp/tour.log && cd .. && gh workflow run fabriquer.yml || true
+          cd ..
+          # 05/12 (leçon service-bloque-relais) : quota Cloudflare épuisé → les dessins passent sur le GPU Kaggle
+          if grep -q '^KAGGLE-DESSINS ' /tmp/tour.log; then
+            n=$(gh api "repos/${{ github.repository }}/actions/workflows/dessins-kaggle.yml/runs?per_page=5" --jq '[.workflow_runs[]|select(.status!="completed")]|length')
+            [ "$n" = "0" ] && gh workflow run dessins-kaggle.yml || echo "dessins Kaggle déjà en cours"
+          fi
+          grep -q "à fabriquer" /tmp/tour.log && gh workflow run fabriquer.yml || true

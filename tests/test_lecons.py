@@ -604,9 +604,29 @@ def test_remplacante_garde_creneau(tmp_path, monkeypatch):
     assert v["date_prevue"] == "2026-12-05 12:30"
 
 
+def test_service_bloque_relais(tmp_path, monkeypatch):
+    """05/12 (créateur : « pourquoi Kaggle n'est pas utilisé sachant qu'on est bloqué sur Cloudflare ? ») : un service
+    gratuit bloqué passe aussitôt au relais gratuit suivant. Quota Cloudflare épuisé → dessins sur le GPU Kaggle."""
+    from PIL import Image
+    from squabot import dessin_kaggle
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    (tmp_path / "data/videos/e1").mkdir(parents=True); (tmp_path / "lots").mkdir(); (tmp_path / "data/dessins/e1").mkdir(parents=True)
+    (tmp_path / "data/videos/e1/video.json").write_text(json.dumps({"id": "e1", "statut": "dessins"}))
+    (tmp_path / "lots/e1.json").write_text(json.dumps({"style": "pixar", "taille": [768, 1344], "images": {
+        "fiche_juge": {"p": "juge"}, "p01": {"p": "salle", "refs": ["fiche_juge", "fiche_patate"]}}}))
+    Image.new("RGB", (600, 900), "red").save(tmp_path / "data/dessins/e1/fiche_patate.jpg")
+    tr = {x["cle"]: x for x in dessin_kaggle.travaux()}
+    assert set(tr) == {"fiche_juge", "p01"} and tr["p01"]["prompt"] == "salle, pixar"
+    assert tr["p01"]["refs"][0] == {"cle": "fiche_juge"} and tr["p01"]["refs"][1].get("b64")    # fiche dessinée dans le lot
+    (tmp_path / "out/e1").mkdir(parents=True); Image.new("RGB", (8, 8)).save(tmp_path / "out/e1/p01.jpg")
+    assert dessin_kaggle.ranger(tmp_path / "out") == 1 and (tmp_path / "data/dessins/e1/p01.jpg").exists()
+    d = (ICI / "squabot/drama.py").read_text(); w = (ICI / ".github/workflows/drama-auto.yml").read_text()
+    assert 'print(f"KAGGLE-DESSINS' in d and "dessins-kaggle.yml" in w and (ICI / "kaggle/dessins/dessins.py").exists()
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

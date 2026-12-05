@@ -1,0 +1,54 @@
+# Relais Kaggle des dessins du drama (leçon « service-bloque-relais », 05/12) : quand le quota Cloudflare est épuisé,
+# la tournée drama lance cet atelier ; il dessine sur le GPU gratuit de Kaggle tous les plans manquants des épisodes
+# en « dessins », les range dans les données privées, puis relance la tournée (épisode → à fabriquer).
+name: Dessins (Kaggle)
+on:
+  workflow_dispatch:
+permissions: {contents: read, actions: write}
+concurrency: {group: kaggle-dessins, cancel-in-progress: false}
+jobs:
+  dessins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      SQUABOT_DONNEES: donnees
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+      GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q "kaggle>=1.8" six PyYAML==6.0.3 pillow numpy
+      - name: Préparer (plans manquants + fiches)
+        id: prep
+        run: |
+          python -m squabot.dessin_kaggle preparer /tmp/w && echo "suite=oui" >> $GITHUB_OUTPUT || echo "suite=non" >> $GITHUB_OUTPUT
+      - name: Calcul sur Kaggle
+        if: steps.prep.outputs.suite == 'oui'
+        run: |
+          kaggle datasets version -p /tmp/w/entrees -m "dessins" -r zip -q 2>&1 | tail -2 || true
+          kaggle datasets status squajv/squabot-dessins-entrees 2>&1 | grep -qi ready || kaggle datasets create -p /tmp/w/entrees -r zip -q 2>&1 | tail -2
+          for i in $(seq 1 20); do kaggle datasets status squajv/squabot-dessins-entrees 2>&1 | grep -qi ready && break; sleep 15; done
+          sleep 30
+          kaggle kernels push -p /tmp/w/k
+          sleep 60
+          for i in $(seq 1 270); do
+            s=$(kaggle kernels status squajv/squabot-dessins 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
+            echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60
+          done
+          mkdir -p /tmp/w/sortie && kaggle kernels output squajv/squabot-dessins -p /tmp/w/sortie -q || true
+          tail -c 4000 /tmp/w/sortie/*.log 2>/dev/null | tail -40 || true
+      - name: Ranger et relancer la tournée drama
+        if: steps.prep.outputs.suite == 'oui'
+        run: |
+          python -m squabot.dessin_kaggle ranger /tmp/w/sortie
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A data/dessins data/analyse/conso 2>/dev/null || true
+          git diff --cached --quiet && { echo "::warning::Kaggle n'a rendu aucune image"; exit 1; }
+          git commit -qm "Dessins Kaggle [skip ci]"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && break; sleep $((i * 6)); done
+          cd .. && GH_TOKEN=${{ github.token }} gh workflow run drama-auto.yml --repo ${{ github.repository }}
