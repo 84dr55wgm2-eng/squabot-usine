@@ -550,6 +550,19 @@ def test_action_dite_montree():
     t = (ICI / "squabot/redacteur.py").read_text()
     assert "CHAQUE action racontée" in t and "Jamais une action dite posée sur une autre" in t
     assert "def clips_actu(sujet, arts, utilises, n=5" in t and "Donne 5 recherches" in t
+    from squabot import redacteur
+    dribble = {"post": {"texte": "C'EST INJOUABLE"}, "medias": [{"paroles": [], "textes_ecran": []}]}
+    joie = {"post": {"texte": "La joie de Lamine YAMAL après la victoire"}, "medias": [{}]}
+    assert redacteur.clip_montre("Penalty, Raphinha marque.", dribble) == "PENALTY"
+    assert redacteur.clip_montre("Yamal enroule une frappe parfaite.", joie) == "LE BUT"
+    assert redacteur.clip_montre("il attrape l'arrière de sa cuisse", joie) == "BLESSÉ"
+    assert redacteur.clip_montre("il fait danser la défense", dribble) is None
+    assert redacteur.clip_montre("Penalty transformé !", {"post": {"texte": "Le penalty de Raphinha"}, "medias": [{}]}) == ""
+    v = {"script": "Penalty, Raphinha marque.\nEt il fête ça.", "plans": [
+        {"a": "Penalty, Raphinha", "type": "illustration", "visuels": [{"x": "u1", "debut": 3}]},
+        {"a": "Et il", "type": "illustration", "visuels": [{"x": "u1", "debut": 5}]}]}
+    redacteur.actions_sans_image(v, {"u1": dribble})
+    assert v["plans"][0]["type"] == "titre" and v["plans"][0]["grand"] == "PENALTY" and v["plans"][1]["visuels"]
 
 
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---

@@ -477,6 +477,49 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
     return None
 
 
+# Garde-fou « action-dite-montree » (05/12, Yamal : « penalty » dit sur le dribble, la frappe dite sur la fête d'après-match).
+# Une action de match dite sur un clip dont le post, les paroles et les textes à l'écran n'en parlent pas devient un
+# carton animé : on ne la pose jamais sur une autre image.
+ACTIONS_VUES = {
+    "PENALTY": (("penalty", "penalti", "pénalty", "tir au but"), ("penalty", "penalti", "pénalty", "penal")),
+    "LE BUT": (("enroule", "frappe", "reprise", "lucarne", "tête plongeante", "ciseau"), ("but", "goal", "gol", "golazo", "⚽", "frappe", "enroul")),
+    "BLESSÉ": (("cuisse", "ischio", "se tient", "blessé", "blessure", "civière", "sort sur"), ("bless", "injur", "lesi", "lésion", "cuisse", "🤕", "civière")),
+    "CARTON ROUGE": (("carton rouge", "expulsé", "exclu"), ("rouge", "red card", "roja", "expuls", "🟥")),
+}
+
+
+def clip_montre(phrase, vu):
+    """None si la phrase ne dit aucune action de match ; sinon l'action dite que le clip ne montre pas (ou "")."""
+    _norm = _norm_slug                                   # minuscules sans accents, espaces gardés
+    ph = _norm(phrase)
+    m0 = (vu.get("medias") or [{}])[0]
+    preuve = _norm(" ".join([str((vu.get("post") or {}).get("texte", ""))] + [x.get("texte", "") for x in m0.get("paroles") or []]
+                            + [x.get("texte", "") for x in m0.get("textes_ecran") or []]))
+    dite = None
+    for nom, (dits, preuves) in ACTIONS_VUES.items():
+        if any(_norm(d) in ph for d in dits):
+            dite = ""
+            if not any(re.search(r"(?<![a-z])" + re.escape(_norm(x)), preuve) for x in preuves if _norm(x)): return nom
+    return dite
+
+
+def actions_sans_image(v, vus):
+    """Remplace par un carton les plans où une action dite n'est pas dans le clip choisi. vus : {url: vu.json}."""
+    lignes = [l for l in str(v.get("script") or "").split("\n") if l.strip()]
+    from .voix import _norm
+    for p in v.get("plans") or []:
+        w = next((w for w in p.get("visuels") or [] if w.get("x")), None)
+        if not w or w["x"] not in vus: continue
+        debut = _norm(p.get("a", ""))
+        phrase = next((l for l in lignes if debut and _norm(l).startswith(debut[:20])), p.get("a", ""))
+        manque = clip_montre(phrase, vus[w["x"]])
+        if manque:
+            print(f"  action « {manque} » dite sur un clip qui ne la montre pas → carton ({phrase[:50]})")
+            p.clear(); p.update({"a": " ".join(phrase.split()[:3]), "type": "titre", "grand": manque,
+                                 "petit": " ".join(phrase.split()[:7])})
+    return v
+
+
 def completer(v, cid, theme, mode, matiere, creneau):
     """Champs fixes, nettoyage des plans (mots « a » retrouvés dans le script, débuts des clips dans la durée)."""
     from .voix import _norm
@@ -508,6 +551,7 @@ def completer(v, cid, theme, mode, matiere, creneau):
     if plans and mini and not plans[0].get("texte") and len(mini.split()) <= 4 and not v.get("dialogue"):
         plans[0]["texte"] = mini.upper()        # 1re image = vraie miniature d'un Short dans le fil : 2-3 mots énormes
     v["plans"] = plans
+    if matiere.get("clips"): actions_sans_image(v, {o["url"]: o["vu"] for o in matiere["clips"]})
     v.update({"compte": cid, "date_prevue": creneau, "statut": "a_fabriquer", "format": "short",
               "niveau": theme.get("niveau", "tout-public"),
               "verite": theme.get("verite", "virale-non-verifiee") if mode == "actu" else "virale-non-verifiee"})
