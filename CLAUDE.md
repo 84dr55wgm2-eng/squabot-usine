@@ -10,6 +10,8 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 - Tout gratuit : pas de service payant ni de clé à acheter. L'abonnement Claude est la seule dépense.
 - Ne jamais annoncer un niveau visuel sans l'avoir vérifié sur une image réellement produite.
 - Discuter de la direction avant un gros chantier.
+- **Le créateur ne monte jamais à la main** (05/12) : aucune proposition « retouche dans Final Cut / Resolve ». Tout
+  format (Short, long) sort monté, contrôlé et publié par l'usine ; on cherche des skills/agents de montage automatique.
 
 ## Règles fixes de publication (créateur, 03/12/2026 — ne plus les rediscuter, Claude les fait respecter seul)
 
