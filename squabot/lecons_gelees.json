@@ -598,5 +598,16 @@
   "motif": "pas (exploré|cherché|vérifié) en profondeur|topics",
   "depuis": "2026-12-05 08:00",
   "statut": "reglee"
+ },
+ "designe-visible": {
+  "id": "designe-visible",
+  "date": "2026-12-05",
+  "symptome": "robot Unitree (Glitch2fou) : la voix dit « le gars en noir bouge, le robot copie » mais le recadrage vertical (trop zoomé) coupe le gars, et la flèche rouge pointe le robot",
+  "regle": "quand la voix désigne quelqu'un ou quelque chose à l'image, il est visible à ce moment ; on dézoome un instant (image entière) ou on prend un passage où on le voit ; la flèche pointe ce que la voix nomme, jamais un autre",
+  "garde": "fabrique.vertical cadre \"large\" (image entière sur fond flou, automatique sur un plan avec flèche, flèche recalée sur l'image entière) + redacteur.REGLES_CLIP (« cible », x/y lus sur la planche) + contrôle IA (défaut grave)",
+  "etape": "montage",
+  "motif": "(on )?(ne )?voit pas (le|la|les) (gars|mec|type|personne|perso)|trop zoom|fl[eè]che (montre|pointe) .*(au lieu|pas le|mauvais)|d[ée]zoom",
+  "depuis": "2026-12-05 09:30",
+  "statut": "reglee"
  }
 }

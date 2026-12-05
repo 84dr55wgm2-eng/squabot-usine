@@ -272,6 +272,7 @@ def sans_personnes(requete):
 
 DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
+LARGE = {}        # clip vertical en cadre large → part de la hauteur 9:16 occupée par l'image entière (pour placer la flèche)
 SONS = {}         # clé de visuel → volume du son d'origine à garder sous la voix
 VOIX_SEULES = set()   # clés dont on ne garde que les voix (Demucs), quand le clip porte une musique protégée
 
@@ -344,7 +345,30 @@ def vertical(f, d, vis, duree):
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
-    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}.mp4"
+    large = vis.get("cadre") == "large"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}.mp4"
+    if large:
+        # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
+        # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
+        # sur un fond flou d'elle-même (pas de bande noire ni d'assombrissement). La flèche se place sur l'image entière.
+        b = bords_noirs(str(f), debut, duree)
+        if b: lw, lh = b[2], b[3]
+        else:
+            lw, lh = (int(x) for x in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                      "stream=width,height", "-of", "csv=p=0:s=x", str(f)], capture_output=True, text=True).stdout.split()[0].split("x")[:2])
+        LARGE[str(sortie)] = min(1.0, W * lh / lw / H)
+    if not sortie.exists() and large:
+        filtre = ((f"[0:v]crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else "[0:v]") +
+                  f"split[fa][fb];[fa]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=28[fond];"
+                  f"[fb]scale={W}:-2:flags=lanczos[av];[fond][av]overlay=0:(H-h)/2,setsar=1,fps={FPS}")
+        reste = (duree_media(str(f)) - debut) / vit
+        if vit > 1: filtre += f",setpts=PTS/{vit:g}"
+        elif 0.5 < reste < duree + 0.3: filtre += f",setpts={min(1.5, (duree + 0.3) / reste):.3f}*PTS"
+        if ETALONNAGE[0] in ETALONNAGES: filtre += "," + ETALONNAGES[ETALONNAGE[0]]
+        filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
+                        "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
+                        "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True)
     if not sortie.exists():
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
@@ -565,7 +589,13 @@ def preparer_images(v, theme, dossier):
                 if p.get("_tampon_t") is not None and n_clips == 1:
                     # 04/12 (créateur, « remontada ») : le temps fort passe au RALENTI fluide et change de couleur à l'instant du mot
                     vis = {**vis, "temps_fort": round(max(0.0, p["_tampon_t"] - p["_debut"]), 2)}
+                if n_clips == 1 and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p:
+                    vis = {**vis, "cadre": "large"}      # 05/12 (leçon designe-visible) : flèche = image entière
                 r = preparer_clip(vis, cache, (p["_fin"] - p["_debut"]) / n_clips)
+                if r and r.get("clip") in LARGE and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p:
+                    # x/y de la flèche = position dans l'image ORIGINALE du clip (vue par le rédacteur sur la planche)
+                    fr = LARGE[r["clip"]]; fl = p["fleche"]
+                    p["fleche"] = {**fl, "y": round(0.5 + (float(fl.get("y", .45)) - 0.5) * fr, 3)}; p["_fleche_large"] = True
                 if r and r.get("clip"):
                     import numpy as np
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])

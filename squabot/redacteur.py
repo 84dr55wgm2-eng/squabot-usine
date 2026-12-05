@@ -380,7 +380,7 @@ Règles des plans : un plan par phrase ou idée (1,5 à 4 s, ~4 à 10 mots), le 
 de la phrase où le plan commence, recopiés du script, dans l'ordre. Le premier plan commence au premier mot.
 {regles_plans}"""
 
-PLAN_CLIP = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien du clip", "debut": 0}], "texte": "1-3 MOTS (facultatif)", "tampon": {"texte": "WTF", "a": "mot du script"}, "fleche": {"x": 0.5, "y": 0.45} (facultatif : pointe LE détail à regarder, x/y de 0 à 1)}'
+PLAN_CLIP = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien du clip", "debut": 0}], "texte": "1-3 MOTS (facultatif)", "tampon": {"texte": "WTF", "a": "mot du script"}, "fleche": {"x": 0.5, "y": 0.45, "cible": "le gars en noir"} (facultatif : pointe CE QUE LA VOIX NOMME, x/y de 0 à 1 dans l’image ENTIÈRE du clip telle que sur la planche)}'
 PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{"x": "lien exact d\'un CLIP fourni", "debut": 12.5, "zoom": 1.5, "centre": [0.2, 0.15]}], "texte": "1-3 MOTS (facultatif)"} ou {"a": "…", "type": "photo", "visuels": [{"recherche": "Prénom Nom de la personne", "decrit": "portrait of …"}]} ou {"a": "…", "type": "score", "equipes": ["FRANCE", "AFRIQUE DU SUD"], "score": [40, 34], "legende": "FINALE"}'
 
 REGLES_CLIP = """- "vitesse" (facultatif, 2 à 4) dans un visuel : pour un geste LONG (fabrication, chantier, trajet, cuisson), le clip est
@@ -393,6 +393,10 @@ REGLES_CLIP = """- "vitesse" (facultatif, 2 à 4) dans un visuel : pour un geste
   se tait à la fin de la phrase et le clip continue avec son son jusqu'à la fin de l'action (calcule-la avec la planche :
   le spectateur doit VOIR le résultat en entier, jamais coupé). Puis une réaction courte.
 - Chaque clip est montré du début de l'action jusqu'au résultat ; pas d'action coupée avant la fin.
+- Quand la voix DÉSIGNE quelqu'un ou quelque chose à l'image (« le gars en noir », « celui de gauche », « regarde sa
+  main »), il doit être VISIBLE à ce moment : mets une "fleche" SUR LUI (pas sur un autre), avec "cible" = ce que la voix
+  nomme et x/y lus sur la planche (image entière) ; le plan passe alors en cadre large (image entière, dézoomée). Sans
+  flèche, ajoute "cadre": "large" dans le visuel. Choisis un "debut" où il est bien dans l'image.
 - "texte" (gros titre) et "tampon" sur 2 ou 3 plans seulement. {compil}
 - Un clip FILMÉ SUR UN ÉCRAN (télé, ordinateur, téléphone : reflets, moiré, bords ou cadre d'écran visibles, image penchée) ou pixelisé : ne JAMAIS l'utiliser, sur aucune chaîne."""
 REGLES_ACTU = """- ON MONTRE L'ÉVÉNEMENT, on ne le raconte pas sur des images fixes. Des CLIPS de l'événement sont fournis (planches
