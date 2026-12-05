@@ -631,5 +631,27 @@
   "motif": "ModuleNotFoundError|No module named",
   "depuis": "2026-12-05 11:00",
   "statut": "reglee"
+ },
+ "auto-recontrole-avant-publication-plusieurs": {
+  "id": "auto-recontrole-avant-publication-plusieurs",
+  "date": "2026-12-04",
+  "symptome": "recontrôle avant publication : plusieurs appels à l'action (abonne, commente) : une seule action par vidéo",
+  "regle": "une seule action par vidéo (même règle que appel-unique-aleatoire) ; une vidéo fabriquée avant la règle repasse le contrôle du jour avant de partir et est jetée puis réécrite si elle en a plusieurs (mécanisme voulu, pas un défaut)",
+  "garde": "appel.tirer + qualite (bloque plusieurs actions) + publier.recontrôle avant publication",
+  "etape": "ecriture",
+  "motif": "recontrôle.*avant.*publication.*:.*plusieurs",
+  "depuis": "2026-12-05 11:00",
+  "statut": "reglee"
+ },
+ "auto-rejetee-depuis-l-appli": {
+  "id": "auto-rejetee-depuis-l-appli",
+  "date": "2026-12-05",
+  "symptome": "rejetée depuis l'appli",
+  "regle": "un rejet décidé par le créateur dans l'appli est sa décision, pas un défaut de l'usine ; il est rangé ici pour ne pas créer de fausse leçon ; le créneau est réécrit comme pour tout rejet (règle 2)",
+  "garde": "decision.py (rejet sans heure de rejet auto → jamais compté comme régression) + rédacteur toutes les 2 h",
+  "etape": "decision",
+  "motif": "rejetée.*depuis.*l.*appli",
+  "depuis": "2026-12-05 11:00",
+  "statut": "reglee"
  }
 }

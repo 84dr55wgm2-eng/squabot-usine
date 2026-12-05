@@ -688,6 +688,20 @@ def test_gpu_file_coincee_dessins():
     assert calcul.decider("KernelWorkerStatus.QUEUED", "2026-12-05 05:17", __import__("datetime").datetime(2026, 12, 5, 7, 30), 0, "2026-12-05 05:17") == "relancer"
 
 
+def test_auto_recontrole_avant_publication_plusieurs():
+    """Une vidéo ancienne avec plusieurs appels à l'action est rattrapée au recontrôle avant publication."""
+    src = (Path(__file__).parent.parent / "squabot" / "publier.py").read_text()
+    assert "recontrôle avant publication" in src
+    l = next(x for x in lecons.charger() if x["id"] == "auto-recontrole-avant-publication-plusieurs") if (config.RACINE / "data/analyse/lecons.yaml").exists() else None
+    if l: assert lecons.classer("recontrôle avant publication : plusieurs appels à l'action (abonne, commente)", lecons.charger()) == l["id"]
+
+
+def test_auto_rejetee_depuis_l_appli():
+    """Un rejet du créateur (decision.py) n'a pas d'heure de rejet auto : jamais compté comme régression d'une leçon."""
+    src = (Path(__file__).parent.parent / "squabot" / "decision.py").read_text()
+    assert "rejetée depuis l'appli" in src and "rejet_auto" not in src
+
+
 def test_etat_sans_coffre():
     """Leçon etat-sans-coffre : l'état de l'appli ne fait jamais planter un atelier (veille X sans cryptography, 05/12)."""
     src = (Path(__file__).parent.parent / "squabot" / "etat.py").read_text()
@@ -733,7 +747,7 @@ def test_designe_visible(tmp_path):
     assert 'vis.get("cadre") == "large"' in (ICI / "squabot/fabrique.py").read_text()
 
 
-LECONS_MINIMUM = ['etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
