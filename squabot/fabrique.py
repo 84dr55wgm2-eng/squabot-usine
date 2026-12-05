@@ -341,7 +341,8 @@ def vertical(f, d, vis, duree):
     # 04/12 (refonte) : tri des passages AVANT montage — jamais un morceau noir, blanc, uni (carton de fin) ou flou
     from . import passages
     vit0 = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
-    debut, evite = passages.corriger(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or ())
+    debut, evite = passages.corriger(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or (),
+                                     explicite=vis.get("debut", "auto") != "auto")
     lent_repli = ral
     if evite == "aucun":
         r = passages.repli(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or ())

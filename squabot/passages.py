@@ -56,21 +56,28 @@ def valide(prof, debut, duree):
     return not any(tete) and sum(1 for d in f if d) <= 0.1 * len(f)
 
 
-def corriger(mp4, debut, duree, deja=(), textes=()):
+def corriger(mp4, debut, duree, deja=(), textes=(), explicite=False):
     """Début propre le plus proche de `debut` (fenêtre de `duree` secondes de source), hors passages déjà montrés.
-    Rend (début, défauts évités) ; si aucun passage du clip n'est propre, rend (début, "aucun")."""
+    Rend (début, défauts évités) ; si aucun passage du clip n'est propre, rend (début, "aucun").
+    05/12 (manège v4, leçon flou-action) : `explicite` = seconde choisie par le rédacteur sur la planche. Le « flou » est
+    relatif à la médiane du clip : dans une vidéo au téléphone, l'ACTION (bougé) paraît floue face aux plans calmes et
+    tous les plans étaient repoussés après elle. Pour un début explicite, le flou ne compte pas et on ne bouge que de 3 s
+    au plus (noir, blanc, carton, sous-titres restent interdits)."""
     try:
         prof = profil(mp4, textes)
     except Exception:
         return debut, None
+    if explicite: prof = [(t, None if d == "flou" else d) for t, d in prof]
     if not prof or valide(prof, debut, duree): return debut, None
     fin_clip = prof[-1][0] + PAS
     deja_vu = lambda d: any(d < b and d + duree > a for a, b in deja)
-    candidats = sorted((abs(t - debut), t) for t, _ in prof if t + duree <= fin_clip + 0.3 and not deja_vu(t))
+    candidats = sorted((abs(t - debut), t) for t, _ in prof if t + duree <= fin_clip + 0.3 and not deja_vu(t)
+                       and (not explicite or abs(t - debut) <= 3.0))
     for _, t in candidats:
         if valide(prof, t, duree):
             evites = sorted({d for x, d in prof if debut <= x < debut + duree and d})
             return t, ", ".join(evites)
+    if explicite and not any(d for x, d in prof if debut <= x < debut + 1.0): return debut, None
     return debut, "aucun"
 
 

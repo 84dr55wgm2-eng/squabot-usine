@@ -928,5 +928,16 @@
   "motif": "powerpoint|diaporama|bouge(nt)? pas|immobile",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "flou-action": {
+  "id": "flou-action",
+  "date": "2026-12-05",
+  "symptome": "manège v4, le rédacteur avait placé chaque plan sur la planche (sauts à 10 s, harnais à 19 s) mais le tri des passages jugeait les 17 premières secondes « floues » (bougé du téléphone pendant l'action, comparé aux plans calmes) et repoussait tout après 17 s ; l'action dite n'était plus montrée",
+  "regle": "une seconde choisie sur la planche n'est jamais déplacée pour du flou, et de 3 s au plus pour un vrai défaut (noir, blanc, carton, sous-titres) ; le flou ne départage que les choix automatiques",
+  "garde": "passages.corriger(explicite) appelé par fabrique.vertical + test",
+  "etape": "montage",
+  "motif": "passage corrigé \\(flou",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
