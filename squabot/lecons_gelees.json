@@ -587,5 +587,16 @@
   "motif": "voix (de secours|pocket|écorch|robot|accent)|problème.*voix|mal prononc",
   "depuis": "2026-12-05 06:00",
   "statut": "reglee"
+ },
+ "recherche-github-profonde": {
+  "id": "recherche-github-profonde",
+  "date": "2026-12-05",
+  "symptome": "recherches GitHub faites en 2-3 requêtes ; le créateur a dû insister pour fouiller les topics, et c'est là que sont sorties les pépites (cartoon-3d-short, rea-video, MOSS-TTS-Nano, last30days)",
+  "regle": "chercher un outil = fouiller les topics GitHub liés, triés par étoiles, 5 pages de 100 par topic, puis les topics voisins trouvés dans les résultats ; trier ensuite par pertinence, lire le README avant d'en parler",
+  "garde": "outils/fouille_topics.py (squabot-usine) + règle 8 de CLAUDE.md",
+  "etape": "recherche",
+  "motif": "pas (exploré|cherché|vérifié) en profondeur|topics",
+  "depuis": "2026-12-05 08:00",
+  "statut": "reglee"
  }
 }

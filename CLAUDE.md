@@ -26,7 +26,8 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 6. Le créateur n’entend parler que de ce qu'il doit décider lui-même (clé, compte, direction). Le reste, Claude le gère.
 8. **Besoin d'illustrer quelque chose de nouveau** (la Terre, une carte, un graphique, un objet qui parle…) : chercher
    d'abord l'outil le plus simple déjà sur GitHub (gratuit, licence libre), l'ajouter à `docs/outils-illustration.md`
-   (dépôt squabot), puis l'utiliser. Ne pas réinventer ce qui existe.
+   (dépôt squabot), puis l'utiliser. Ne pas réinventer ce qui existe. Chercher = fouiller les topics GitHub triés par
+   étoiles, 5 pages chacun + topics voisins (`python outils/fouille_topics.py <topics>`, leçon recherche-github-profonde).
 9. **Une erreur réglée ne revient jamais** : chaque problème résolu devient une leçon dans `data/analyse/lecons.yaml`
    (symptôme, règle, garde-fou, motif) + un test dans `tests/test_lecons.py` (dépôt squabot-usine). Le rédacteur relit les
    leçons d'écriture à chaque script et `lecons.apprendre()` signale les régressions et les nouveaux motifs de rejet
