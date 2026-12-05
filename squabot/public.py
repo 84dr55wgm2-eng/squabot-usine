@@ -55,3 +55,32 @@ def medias(dossier):
         if su.get("id"): petit(config.RACINE / "data" / "x" / "vus" / su["id"] / "vignette.jpg", dossier / "s" / f"{su['id']}.jpg")
     for c in etat.get("chaines") or []:
         petit(config.RACINE / "data" / "avatars" / f"{c['id']}.jpg", dossier / "a" / f"{c['id']}.jpg", 240)
+    apercus(etat, dossier)
+
+
+ETAT_PUBLIC = "https://raw.githubusercontent.com/84dr55wgm2-eng/squabot-usine/etat/"
+
+
+def apercus(etat, dossier, hauteur=640):
+    """05/12 (créateur : « je n'arrive même pas à voir la vidéo » dans À régler) : aperçu léger (360×640, ~2 Mo) de chaque
+    vidéo à régler ou à venir, servi par le réveil Cloudflare (/v/<id>.mp4). Un aperçu déjà publié est repris tel quel."""
+    import shutil, subprocess, tempfile, urllib.request
+    from pathlib import Path
+    ids = [x["id"] for l in ("a_traiter", "a_venir") for x in etat.get(l) or [] if x.get("apercu")]
+    if not ids: return
+    if not shutil.which("ffmpeg"): print("  aperçus : ffmpeg absent", flush=True); return
+    (Path(dossier) / "v").mkdir(parents=True, exist_ok=True)
+    depot = os.environ.get("SQUABOT_DEPOT_DONNEES", "84dr55wgm2-eng/squabot")
+    for vid in dict.fromkeys(ids):
+        dst = Path(dossier) / "v" / f"{vid}.mp4"
+        try:
+            dst.write_bytes(urllib.request.urlopen(ETAT_PUBLIC + f"v/{vid}.mp4", timeout=30).read()); continue
+        except Exception: pass
+        with tempfile.TemporaryDirectory() as tmp:
+            r = subprocess.run(["gh", "release", "download", vid, "-R", depot, "-p", "video.mp4", "-D", tmp], capture_output=True, text=True)
+            src = Path(tmp) / "video.mp4"
+            if r.returncode or not src.exists(): print("  aperçu", vid, ": vidéo introuvable", r.stderr[-120:], flush=True); continue
+            r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vf", f"scale=-2:{hauteur}", "-c:v", "libx264", "-preset", "veryfast",
+                                "-crf", "30", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", str(dst)], capture_output=True, text=True)
+            print("  aperçu", vid, "ok" if r.returncode == 0 else r.stderr[-200:], flush=True)
+

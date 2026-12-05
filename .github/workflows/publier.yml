@@ -50,6 +50,7 @@ jobs:
         if: always()
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
+          which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null) || true   # aperçus vidéo de l'appli
           mkdir -p /tmp/pub && python -m squabot etat-public /tmp/pub/etat.chiffre || exit 0
           [ -d /tmp/pub/medias ] && mv /tmp/pub/medias/* /tmp/pub/ 2>/dev/null; rmdir /tmp/pub/medias 2>/dev/null
           cd /tmp/pub && git init -q -b etat

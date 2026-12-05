@@ -675,5 +675,16 @@
   "motif": "PerDay|exceeded your current quota",
   "depuis": "2026-12-05 12:30",
   "statut": "reglee"
+ },
+ "apercu-video-appli": {
+  "id": "apercu-video-appli",
+  "date": "2026-12-05",
+  "symptome": "dans « À régler » de l'appli iPhone, le créateur ne pouvait pas voir la vidéo bloquée ni pourquoi elle l'était, donc pas décider Publier ou Jeter ; les chaînes n'avaient pas de détail par vidéo",
+  "regle": "toute vidéo à régler ou à venir a un aperçu lisible dans l'appli (v/<id>.mp4, 360×640) et la liste des défauts du contrôle ; chaque chaîne a son studio (vues, j'aime, commentaires par vidéo)",
+  "garde": "etat.py (apercu, note, problemes) + public.apercus + réveil Cloudflare /v/ (type vidéo, plages) + page.html (lecteur, studio) + test",
+  "etape": "appli",
+  "motif": "voir la vidéo|aperçu.*appli",
+  "depuis": "2026-12-05 16:20",
+  "statut": "reglee"
  }
 }

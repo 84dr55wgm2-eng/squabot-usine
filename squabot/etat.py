@@ -85,6 +85,12 @@ def ecrire():
                                  and v.get("statut") in ("prete", "a_valider", "a_verifier"),
                      "regarde_pct": (suivi.get(yid) or {}).get("pourcentage_regarde"),
                      "duree_vue_s": (suivi.get(yid) or {}).get("duree_moyenne_s")})
+        c = v.get("controle") or {}           # 05/12 (créateur) : l'appli montre pourquoi une vidéo est bloquée
+        if etape != "publiee" and c:
+            vids[-1]["note"] = c.get("note")
+            vids[-1]["problemes"] = [(p.get("gravite", "") + " · " + str(p.get("quoi", ""))[:160] + (f" ({p['ou']})" if p.get("ou") else ""))
+                                     for p in (c.get("problemes") or [])[:6] if isinstance(p, dict)]
+        if v.get("video_url"): vids[-1]["_video"] = v["video_url"]
         if v.get("alerte") and v.get("statut") not in ("rejete", "perimee"):
             alertes.append({"id": v["id"], "compte": v.get("compte"), "texte": v["alerte"]})
     a_venir = sorted((x for x in vids if x["etape"] == "programmee" and x["quand"] >= maintenant.strftime("%Y-%m-%d %H:%M")),
@@ -165,7 +171,7 @@ def ecrire():
                   "programmee": compte("programmee"), "publiee": compte("publiee")},
         "revenus": [round(sum(c["revenus"][0] for c in chaines), 2), round(sum(c["revenus"][1] for c in chaines), 2)],
         "vues": sum(c["vues_total"] or 0 for c in chaines), "abonnes": sum(c["abonnes"] or 0 for c in chaines),
-        "chaines": chaines, "a_venir": a_venir[:20], "dernieres": publiees[:30], "a_poster": a_poster[:30],
+        "chaines": chaines, "a_venir": a_venir[:20], "dernieres": [x for x in publiees if sum(1 for y in publiees[:publiees.index(x) + 1] if y["compte"] == x["compte"]) <= 30], "a_poster": a_poster[:30],
         "a_traiter": a_traiter[:30], "alertes": alertes[:10], "sujets": sujets[:40], "tendances": tendances,
         "decision_url": ((__import__("yaml").safe_load((config.RACINE / "cerveau.yaml").read_text()) or {}).get("appli") or {}).get("decision_url")
                         if (config.RACINE / "cerveau.yaml").exists() else None,
@@ -175,6 +181,8 @@ def ecrire():
         for x in etat[liste] or []:
             if (VIDEOS / x["id"] / "miniature.jpg").exists(): x["image"] = f"m/{x['id']}.jpg"
             if x["etape"] != "publiee" and (VIDEOS / x["id"] / "planche.jpg").exists(): x["planche"] = f"p/{x['id']}.jpg"   # toutes les vidéos à venir
+            # 05/12 (créateur : « je ne peux même pas voir la vidéo ») : aperçu léger lisible dans l'appli (branche etat, v/<id>.mp4)
+            if x.pop("_video", None) and liste in ("a_traiter", "a_venir") and x["etape"] != "publiee": x["apercu"] = f"v/{x['id']}.mp4"
     if etat["prochaine"] and (VIDEOS / etat["prochaine"]["id"] / "miniature.jpg").exists():
         etat["prochaine"]["image"] = f"m/{etat['prochaine']['id']}.jpg"
     EUR_CAD = 1.5

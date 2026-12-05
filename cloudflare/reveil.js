@@ -36,6 +36,16 @@ export default {
     if (req.method === "GET" && url.pathname === "/manifest.json")
       return Response.json({ name: "Squabot", short_name: "Squabot", start_url: "/", display: "standalone", background_color: "#07070c",
         theme_color: "#07070c", icons: [{ src: "/icone.png", sizes: "180x180", type: "image/png" }] }, { headers: sur });
+    // 05/12 : aperçu vidéo de l'appli (branche etat publique), servi avec le bon type et les plages (Safari les exige)
+    const av = url.pathname.match(/^\/v\/([a-z0-9-]{5,100})\.mp4$/);
+    if (req.method === "GET" && av) {
+      const h = {}; if (req.headers.get("Range")) h.Range = req.headers.get("Range");
+      const r = await fetch("https://raw.githubusercontent.com/84dr55wgm2-eng/squabot-usine/etat/v/" + av[1] + ".mp4", { headers: h });
+      if (!r.ok) return new Response("Aperçu pas encore prêt", { status: 404, headers: sur });
+      const o = { ...sur, "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "max-age=600" };
+      for (const k of ["Content-Length", "Content-Range"]) if (r.headers.get(k)) o[k] = r.headers.get(k);
+      return new Response(r.body, { status: r.status, headers: o });
+    }
     // TikTok (API officielle) : la page demande un lien d'accord signé, TikTok revient ici, on lance le branchement.
     if (url.pathname === "/tiktok/lien" && req.method === "POST") {
       let d; try { d = await req.json(); } catch { return new Response("JSON invalide", { status: 400 }); }
