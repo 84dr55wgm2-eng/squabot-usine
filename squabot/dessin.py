@@ -148,9 +148,11 @@ def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
     sortie = Path(sortie)
     if sortie.exists(): return str(sortie)
     if not refs and nvidia(prompt, sortie, largeur, hauteur): return str(sortie)    # sans référence : NVIDIA d'abord (gratuit)
-    if PLEIN: return nvidia(prompt, sortie, largeur, hauteur)                        # Cloudflare plein : NVIDIA sans référence
+    # 05/12 (Frigo ép. 5 : la patate, l'avocate et l'ananas dessinés en VRAIS HOMMES) : une image avec des fiches de
+    # personnages n'est JAMAIS dessinée sans elles. Service plein ou absent → None, et le relais Kaggle (avec fiches) s'en charge.
+    if PLEIN: return _sans_ref(prompt, sortie, refs, largeur, hauteur)
     compte, jeton = _cles()
-    if not (compte and jeton): print("  dessin : secrets Cloudflare absents", flush=True); return nvidia(prompt, sortie, largeur, hauteur)
+    if not (compte and jeton): print("  dessin : secrets Cloudflare absents", flush=True); return _sans_ref(prompt, sortie, refs, largeur, hauteur)
     fichiers = {f"input_image_{i}": _petite(r) for i, r in enumerate(list(refs)[:4])}
     for modele in KLEIN:
         neurons = cout(modele, largeur, hauteur, refs=len(fichiers))
@@ -178,8 +180,20 @@ def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
                 time.sleep(10 * (k + 1))
             except Exception as e:
                 print(f"  {modele} :", e, flush=True); time.sleep(10 * (k + 1))
+    if refs: return _sans_ref(prompt, sortie, refs, largeur, hauteur)
     print("  repli FLUX.1 sans référence", flush=True)
     return dessiner(prompt, sortie, graine)
+
+
+RELAIS = False      # True : des images à fiches attendent le relais Kaggle (jamais dessinées sans leurs fiches)
+
+
+def _sans_ref(prompt, sortie, refs, largeur, hauteur):
+    global RELAIS
+    if refs:
+        print(f"  {Path(sortie).name} : personnages à reprendre des fiches, pas de dessin sans référence → relais Kaggle", flush=True)
+        RELAIS = True; return None
+    return nvidia(prompt, sortie, largeur, hauteur)
 
 
 def dessiner(prompt, sortie, graine=1, etapes=4):

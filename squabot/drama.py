@@ -418,7 +418,7 @@ def dessiner(vid):
         manque = [k for k in lot["images"] if not (sortie / f"{k}.jpg").exists()]
         studio = [k for k in lot["images"] if not k.startswith("fiche_") and k not in manque and fond_studio(sortie / f"{k}.jpg")]
         if studio: print(f"  fond de fiche (sans décor) redessiné : {', '.join(studio)}", flush=True)
-        if dessin.PLEIN:                          # quota épuisé : le relais Kaggle dessine le reste (leçon service-bloque-relais)
+        if dessin.PLEIN or dessin.RELAIS:         # quota épuisé : le relais Kaggle dessine le reste (leçon service-bloque-relais)
             for k in studio: (sortie / f"{k}.jpg").unlink()
             if manque or studio:
                 print(f"  {vid} : {len(manque) + len(studio)} plan(s) pour le relais Kaggle", flush=True)

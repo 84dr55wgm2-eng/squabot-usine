@@ -974,5 +974,13 @@
   "motif": "ne correspond pas exactement|sans qu.on (ne )?distingue",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "drama-jamais-sans-fiche": {
+  "id": "drama-jamais-sans-fiche",
+  "symptome": "Frigo ép. 5 : la patate, l'avocate et l'ananas dessinés en vrais hommes (Cloudflare plein → NVIDIA sans les fiches).",
+  "regle": "Une image avec des personnages à fiches n'est jamais dessinée sans ses fiches : service plein → relais Kaggle avec fiches.",
+  "motif": "vrais? (hommes?|humains?)|sans référence",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
