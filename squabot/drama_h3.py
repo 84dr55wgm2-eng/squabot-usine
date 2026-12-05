@@ -240,7 +240,13 @@ def monter(vid, sortie):
     if manquent:
         n_plans = len(v.get("plans") or []) or 1
         (pb if len(manquent) > max(2, int(0.2 * n_plans)) else info).append(f"plans sans clip H3 : {', '.join(manquent)}")
-    v["controle_h3"] = {"problemes": pb, "voix_fausses": faux, "info": info}
+    # 05/12 (créateur : « un PowerPoint de merde ») : des clips H3 où les personnages ne bougent presque pas restent un
+    # diaporama → mesure réelle du mouvement sur la vidéo montée, sous le seuil l'épisode ne part pas
+    from . import controle
+    mvt = controle.mouvement_local(final)
+    if mvt is not None and mvt < controle.SEUIL_MOUVEMENT:
+        pb.append(f"personnages quasi immobiles (mouvement {mvt:g} < {controle.SEUIL_MOUVEMENT:g}) : diaporama, pas un dessin animé")
+    v["controle_h3"] = {"problemes": pb, "voix_fausses": faux, "info": info, "mouvement": mvt}
     if pb: v["alerte"] = "clips H3 : " + " | ".join(pb)[:500]; print("  " + v["alerte"], flush=True)
     else:
         v.pop("alerte", None); print("  écoute automatique : voix et minutage OK", flush=True)

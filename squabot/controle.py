@@ -179,6 +179,10 @@ def controler(v, mp4, ia=False):
         if part_fixe <= 0.3 and total_fige < 3:
             vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
         pb += vus
+    mvt = mouvement_local(mp4)
+    if v.get("theme") == "drama-objets" and v.get("video_h3_url") and mvt is not None and mvt < SEUIL_MOUVEMENT:
+        pb.append({"gravite": GRAVE, "quoi": f"personnages quasi immobiles (mouvement {mvt:g} < {SEUIL_MOUVEMENT:g}) : un diaporama, "
+                   "pas un dessin animé (leçon drama-mouvement-mesure)", "ou": "toute la vidéo"})
     if v.get("theme") == "drama-objets" and v.get("h3_attendu") and not v.get("video_h3_url"):
         # 05/12 : version plans fixes d'un drama = étape avant les clips H3 ; ce qui ne vient que des images fixes
         # (figé, diaporama, image fixe vue par l'IA) attend les clips au lieu de faire jeter l'épisode.
@@ -186,8 +190,39 @@ def controler(v, mp4, ia=False):
               else x for x in pb]
     note = max(0, 10 - sum({GRAVE: 3, MOYEN: 1.5, CONSEIL: 0.5}.get(p["gravite"], 0) for p in pb))
     return {"note": round(note, 1), "problemes": pb, "le": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "mesures": {"duree": round(duree, 1), "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip,
+            "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip,
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
+
+
+def mouvement_local(mp4, pas=0.5, dt=0.2):
+    """05/12 (créateur, Frigo Drama : « un PowerPoint de merde ») : mouvement PROPRE de ce qu'on filme, zoom et panoramique
+    retirés (flux optique moins le mouvement global de caméra), 95e centile par instant. Étalonné le 05/12 : images fixes
+    animées 0,4 ; clips H3 quasi immobiles 2,8 ; vrais clips (manège, robot) 9 à 17. Rend la médiane (None si illisible)."""
+    try:
+        import cv2, numpy as np
+    except Exception:
+        return None
+    c = cv2.VideoCapture(str(mp4)); fps = c.get(5) or 30; n = int(c.get(7)); res, t = [], 0.3
+    while (t + dt) * fps < n - 1:
+        fr = []
+        for u in (t, t + dt):
+            c.set(cv2.CAP_PROP_POS_FRAMES, int(u * fps)); ok, f = c.read()
+            if not ok: break
+            fr.append(cv2.cvtColor(cv2.resize(f, (270, 480)), cv2.COLOR_BGR2GRAY)[40:330])    # sans les sous-titres
+        if len(fr) < 2: break
+        fl = cv2.calcOpticalFlowFarneback(fr[0], fr[1], None, 0.5, 3, 15, 3, 5, 1.2, 0)
+        h, w = fr[0].shape; ys, xs = np.mgrid[0:h:6, 0:w:6]
+        p0 = np.stack([xs.ravel(), ys.ravel()], 1).astype(np.float32); d = fl[ys.ravel(), xs.ravel()]
+        M, _ = cv2.estimateAffinePartial2D(p0, p0 + d, ransacReprojThreshold=1.0)
+        if M is not None:
+            r = np.linalg.norm(d - (p0 @ M[:, :2].T + M[:, 2] - p0), axis=1)
+            res.append(float(np.percentile(r, 95)))
+        t += pas
+    c.release()
+    return round(float(np.median(res)), 2) if res else None
+
+
+SEUIL_MOUVEMENT = 5.0       # drama : en dessous, personnages quasi immobiles = diaporama (grave)
 
 
 FIXE_IA = re.compile(r"images? fixes?|diaporama|image statique|photos? zoom", re.I)

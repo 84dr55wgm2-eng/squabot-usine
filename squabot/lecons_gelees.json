@@ -917,5 +917,16 @@
   "motif": "plans? (repouss|décal)",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "drama-mouvement-mesure": {
+  "id": "drama-mouvement-mesure",
+  "date": "2026-12-05",
+  "symptome": "Frigo Drama ép. 2 publié en « PowerPoint » (créateur) ; la version clips H3 était acceptée sans mesure, ses personnages gardaient la même pose 3 s par plan ; le défaut diaporama était retiré dès que les clips existaient",
+  "regle": "un drama ne part que si le mouvement propre des personnages (zoom retiré) dépasse le seuil, mesuré sur la vidéo montée ; sinon il est refusé et la chaîne reste en pause tant qu'aucun épisode ne passe",
+  "garde": "controle.mouvement_local + SEUIL_MOUVEMENT (drama_h3.monter et controle.controler) + test",
+  "etape": "controle",
+  "motif": "powerpoint|diaporama|bouge(nt)? pas|immobile",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
