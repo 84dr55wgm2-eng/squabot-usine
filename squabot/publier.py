@@ -239,9 +239,11 @@ def etaler(pretes, maintenant):
     deuxième passe au premier jour libre suivant. Une vidéo par jour, pas deux d'un coup."""
     comptes = config.comptes()
     pris = set()
-    for f in VIDEOS.glob("*/video.json"):
+    remplacees = {v.get("remplace") for _, v in pretes if v.get("remplace")}     # 05/12 (Yamal v2) : la remplaçante garde
+    for f in VIDEOS.glob("*/video.json"):                                         # le créneau de la vidéo qu'elle remplace
         try: v = json.loads(f.read_text())
         except Exception: continue
+        if v.get("youtube_id") and v["youtube_id"] in remplacees: continue
         if v.get("statut") in ("envoyee", "publie"): pris.add((v.get("compte"), str(v.get("date_prevue", ""))[:10]))
     for d, v in sorted(pretes, key=lambda x: x[1].get("date_prevue", "")):
         if v.get("statut") != "prete" or not v.get("date_prevue"): continue

@@ -3,7 +3,7 @@
 Lancer : SQUABOT_DONNEES=../squabot python -m pytest -q tests/test_lecons.py
 Chaque leçon « reglee » de data/analyse/lecons.yaml doit avoir sa fonction test_<id avec _> (vérifié par le dernier test).
 """
-import os, re, subprocess, sys
+import json, os, re, subprocess, sys
 from pathlib import Path
 import numpy as np, pytest
 
@@ -590,9 +590,23 @@ def test_carton_score_invisible():
     assert "y = max(y, 1250)" in (ICI / "squabot/habillage_html.py").read_text()      # sous-titres sous le tableau
 
 
+def test_remplacante_garde_creneau(tmp_path, monkeypatch):
+    """05/12 (Yamal v2) : la version refaite était repoussée au lendemain car l'ancienne occupait le jour."""
+    import datetime as _dt
+    from squabot import publier
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    (tmp_path / "a/video.json").write_text(json.dumps({"id": "a", "compte": "c", "statut": "envoyee", "youtube_id": "Y1",
+                                                       "date_prevue": "2026-12-05 12:30"}))
+    v = {"id": "b", "compte": "c", "statut": "prete", "remplace": "Y1", "date_prevue": "2026-12-05 12:30"}
+    (tmp_path / "b/video.json").write_text(json.dumps(v))
+    publier.etaler([(tmp_path / "b", v)], _dt.datetime(2026, 12, 5, 3, 0))
+    assert v["date_prevue"] == "2026-12-05 12:30"
+
+
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['ancien-format', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

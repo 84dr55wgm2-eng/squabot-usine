@@ -532,5 +532,16 @@
   "motif": "score (invisible|absent|n'appara)|tableau de score|image fig[ée]e.*carton",
   "depuis": "2026-12-05 04:10",
   "statut": "reglee"
+ },
+ "remplacante-garde-creneau": {
+  "id": "remplacante-garde-creneau",
+  "date": "2026-12-05",
+  "symptome": "Yamal v2 (remplace aCiCMl_ywug) repoussée au 06/12 par publier.etaler : l'ancienne vidéo occupait déjà le 05/12",
+  "regle": "une vidéo qui en remplace une autre garde le créneau de celle qu'elle remplace",
+  "garde": "publier.etaler : les vidéos dont le youtube_id est remplacé ne comptent pas comme jour pris",
+  "etape": "publication",
+  "motif": "remplaçante (repoussée|décalée)|remplace.*lendemain",
+  "depuis": "2026-12-05 04:40",
+  "statut": "reglee"
  }
 }
