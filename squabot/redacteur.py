@@ -395,8 +395,9 @@ REGLES_CLIP = """- "vitesse" (facultatif, 2 à 4) dans un visuel : pour un geste
 - Chaque clip est montré du début de l'action jusqu'au résultat ; pas d'action coupée avant la fin.
 - Quand la voix DÉSIGNE quelqu'un ou quelque chose à l'image (« le gars en noir », « celui de gauche », « regarde sa
   main »), il doit être VISIBLE à ce moment : mets une "fleche" SUR LUI (pas sur un autre), avec "cible" = ce que la voix
-  nomme et x/y lus sur la planche (image entière) ; le plan passe alors en cadre large (image entière, dézoomée). Sans
-  flèche, ajoute "cadre": "large" dans le visuel. Choisis un "debut" où il est bien dans l'image.
+  nomme et x/y lus sur la planche (image entière) ; la caméra GLISSE alors vers lui (plein écran) et la flèche arrive
+  dessus. Pour montrer ENSEMBLE deux choses éloignées (le gars ET le robot), ajoute "cadre": "large" dans le visuel
+  (image entière, dézoomée un instant). Choisis un "debut" où il est bien dans l'image.
 - "texte" (gros titre) et "tampon" sur 2 ou 3 plans seulement. {compil}
 - Un clip FILMÉ SUR UN ÉCRAN (télé, ordinateur, téléphone : reflets, moiré, bords ou cadre d'écran visibles, image penchée) ou pixelisé : ne JAMAIS l'utiliser, sur aucune chaîne."""
 REGLES_ACTU = """- ON MONTRE L'ÉVÉNEMENT, on ne le raconte pas sur des images fixes. Des CLIPS de l'événement sont fournis (planches

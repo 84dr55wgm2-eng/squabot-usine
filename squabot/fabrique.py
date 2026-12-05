@@ -272,6 +272,7 @@ def sans_personnes(requete):
 
 DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
+SUIVI = {}        # clip vertical qui glisse vers la cible de la flèche → abscisse (0-1) de la cible dans le cadre final
 LARGE = {}        # clip vertical en cadre large → part de la hauteur 9:16 occupée par l'image entière (pour placer la flèche)
 SONS = {}         # clé de visuel → volume du son d'origine à garder sous la voix
 VOIX_SEULES = set()   # clés dont on ne garde que les voix (Demucs), quand le clip porte une musique protégée
@@ -346,7 +347,7 @@ def vertical(f, d, vis, duree):
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
     large = vis.get("cadre") == "large"
-    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}.mp4"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
@@ -374,9 +375,24 @@ def vertical(f, d, vis, duree):
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
         ax = cx if isinstance(vis.get("centre"), list) else centre_action(str(f), debut, duree)
         b = bords_noirs(str(f), debut, duree)
+        axe = ax
+        cible = vis.get("cible_x")
+        if cible is not None and z == 1:
+            # 05/12 (créateur : « décaler la vidéo progressivement à l'endroit où est l'autre perso, même ratio ») : la caméra
+            # GLISSE en 0,6 s du centre de l'action vers ce que la voix désigne (flèche), puis s'arrête dessus. Plein écran.
+            bx = min(1.0, max(0.0, float(cible)))
+            u = "(1-cos(PI*min(1,t/0.6)))/2"
+            axe = f"({ax}+({bx}-{ax})*{u})"
+            if b: lw, lh = b[2], b[3]
+            else:
+                lw, lh = (int(x) for x in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=width,height", "-of", "csv=p=0:s=x", str(f)], capture_output=True, text=True).stdout.split()[0].split("x")[:2])
+            cw = min(lw, lh * W / H); gauche = min(max(0, lw * bx - cw / 2), lw - cw)
+            SUIVI[str(sortie)] = round((lw * bx - gauche) / cw, 3)
+            vis = {**vis, "rythme": False}          # pas de saut de zoom pendant le glissement
         filtre = ((f"[0:v]crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else "[0:v]") +
                   f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
-                  f"'min(max(0,iw*{ax}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
+                  f"'min(max(0,iw*{axe}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
                   f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
                   f"scale={W}:{H}:flags=lanczos{renfort(str(f), z, b)},setsar=1,fps={FPS}")
         # clip trop court : on le ralentit (jusqu'à ×1,5) plutôt que de figer la dernière image
@@ -589,13 +605,16 @@ def preparer_images(v, theme, dossier):
                 if p.get("_tampon_t") is not None and n_clips == 1:
                     # 04/12 (créateur, « remontada ») : le temps fort passe au RALENTI fluide et change de couleur à l'instant du mot
                     vis = {**vis, "temps_fort": round(max(0.0, p["_tampon_t"] - p["_debut"]), 2)}
-                if n_clips == 1 and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p:
-                    vis = {**vis, "cadre": "large"}      # 05/12 (leçon designe-visible) : flèche = image entière
+                if n_clips == 1 and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p and vis.get("cadre") != "large":
+                    # 05/12 (leçon designe-visible) : la caméra glisse vers ce que la flèche montre (x lu sur l'image entière)
+                    vis = {**vis, "cible_x": float(p["fleche"].get("x", .5))}
                 r = preparer_clip(vis, cache, (p["_fin"] - p["_debut"]) / n_clips)
-                if r and r.get("clip") in LARGE and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p:
-                    # x/y de la flèche = position dans l'image ORIGINALE du clip (vue par le rédacteur sur la planche)
-                    fr = LARGE[r["clip"]]; fl = p["fleche"]
-                    p["fleche"] = {**fl, "y": round(0.5 + (float(fl.get("y", .45)) - 0.5) * fr, 3)}; p["_fleche_large"] = True
+                if r and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p:
+                    fl = p["fleche"]
+                    if r.get("clip") in LARGE:       # cadre large (deux choses éloignées à montrer ensemble) : image entière
+                        p["fleche"] = {**fl, "y": round(0.5 + (float(fl.get("y", .45)) - 0.5) * LARGE[r["clip"]], 3)}; p["_fleche_large"] = True
+                    elif r.get("clip") in SUIVI:     # caméra qui glisse : la flèche arrive quand le cadre est posé sur la cible
+                        p["fleche"] = {**fl, "x": SUIVI[r["clip"]], "retard": 0.6}; p["_fleche_large"] = True
                 if r and r.get("clip"):
                     import numpy as np
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])

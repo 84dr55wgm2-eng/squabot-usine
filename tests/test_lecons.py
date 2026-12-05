@@ -691,7 +691,10 @@ def test_designe_visible(tmp_path):
     wh = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                          "-of", "csv=p=0:s=x", out], capture_output=True, text=True).stdout.strip()
     assert wh == "1080x1920"
-    assert "DÉSIGNE" in redacteur.REGLES_CLIP and '"cible"' in redacteur.PLAN_CLIP
+    # par défaut : la caméra glisse vers la cible de la flèche, plein écran, et la flèche est recalée dans le cadre final
+    out2 = fabrique.vertical(f, tmp_path, {"debut": 0.5, "cible_x": 0.1}, 1.5)
+    assert 0 <= fabrique.SUIVI[out2] < 0.5 and "cible_x" in (ICI / "squabot/fabrique.py").read_text()
+    assert "DÉSIGNE" in redacteur.REGLES_CLIP and '"cible"' in redacteur.PLAN_CLIP and "GLISSE" in redacteur.REGLES_CLIP
     assert "DÉSIGNE" in (ICI / "squabot/controle.py").read_text()
     assert '"cadre": "large"' in (ICI / "squabot/fabrique.py").read_text()
 

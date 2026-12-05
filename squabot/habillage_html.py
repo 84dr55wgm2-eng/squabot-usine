@@ -287,8 +287,9 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             corps.append(f'<svg class="fleche" id="f{i}" viewBox="0 0 100 100" style="left:{x - 190:.0f}px;top:{y - 190:.0f}px">'
                          '<path d="M8 8 L70 70 M70 70 L70 34 M70 70 L34 70" stroke="#ff2e4d" stroke-width="13" stroke-linecap="round" '
                          'stroke-linejoin="round" fill="none"/></svg>')
-            js += [f'tl.fromTo("#f{i}",{{opacity:0,x:-60,y:-60}},{{opacity:1,x:0,y:0,duration:.25,ease:"back.out(2)"}},{t + .1:.2f});',
-                   f'tl.to("#f{i}",{{x:12,y:12,duration:.3,repeat:3,yoyo:true,ease:"sine.inOut"}},{t + .4:.2f});',
+            r = float(f.get("retard", 0))      # 05/12 : caméra qui glisse vers la cible → la flèche arrive après
+            js += [f'tl.fromTo("#f{i}",{{opacity:0,x:-60,y:-60}},{{opacity:1,x:0,y:0,duration:.25,ease:"back.out(2)"}},{t + .1 + r:.2f});',
+                   f'tl.to("#f{i}",{{x:12,y:12,duration:.3,repeat:3,yoyo:true,ease:"sine.inOut"}},{t + .4 + r:.2f});',
                    f'tl.to("#f{i}",{{opacity:0,duration:.2}},{max(t + .6, fin - .2):.2f});']
         b = outils.badge(p.get("badge"))       # logo de marque, drapeau ou émoji (boîte à outils, règle 8)
         if b:
