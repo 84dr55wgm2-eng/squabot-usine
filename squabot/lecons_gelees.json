@@ -1086,5 +1086,13 @@
   "motif": "créneau|heure de sortie",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "compilation-publiee": {
+  "id": "compilation-publiee",
+  "symptome": "La compilation longue du dimanche plantait (KeyError theme_detail) et, même fabriquée, n'était jamais publiée (rangée hors de data/videos, puis jetée par le recontrôle « aucun plan »).",
+  "regle": "Le format long hebdomadaire est rangé dans data/videos (type compilation, format long, dimanche 15 h Paris), avec chapitres YouTube ; il sort EN PLUS des Shorts : ni créneau de Short, ni comblement, ni recontrôle par plan.",
+  "motif": "compilation|format long",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

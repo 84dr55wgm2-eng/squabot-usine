@@ -210,11 +210,16 @@ def replanifier(pretes, maintenant):
     pretes[:] = [(d, v) for d, v in pretes if v.get("statut") != "perimee"]
 
 
+def _longue(v):
+    return v.get("type") == "compilation" or v.get("format") == "long"
+
+
 def _jour_couvert(cid, jour, pretes):
+    pretes = [x for x in pretes if not _longue(x[1])]
     for f in VIDEOS.glob("*/video.json"):
         try: v = json.loads(f.read_text())
         except Exception: continue
-        if v.get("compte") == cid and v.get("statut") in ("envoyee", "publie") and str(v.get("date_prevue", "")).startswith(jour): return True
+        if v.get("compte") == cid and v.get("statut") in ("envoyee", "publie") and not _longue(v) and str(v.get("date_prevue", "")).startswith(jour): return True
     return any(v["compte"] == cid and v.get("statut") == "prete" and str(v.get("date_prevue", "")).startswith(jour) for _, v in pretes)
 
 
@@ -409,7 +414,9 @@ def publier():
             print(f"{v['id']} : attend la validation du créateur dans l'appli", flush=True); continue
         # 03/12 (créateur) : une vidéo fabriquée avant une nouvelle règle repasse le contrôle d'aujourd'hui avant de
         # partir (ex. verre WTF du 29/11 : début flou, interdit depuis le 02/12). Ratée → jetée, le rédacteur réécrit.
-        if not v.get("youtube_id") and not str(c.get("validation", "auto")).startswith("manuel"):
+        # 05/12 (leçon compilation-publiee) : une compilation n'a pas de plans, elle n'assemble que des Shorts déjà
+        # contrôlés et publiés : pas de recontrôle par plan (sinon « aucun plan » la jette).
+        if not v.get("youtube_id") and not str(c.get("validation", "auto")).startswith("manuel") and not _longue(v):
             from . import qualite
             try: bloq, _ = qualite.controler(v)
             except Exception as e:      # 04/12 : un recontrôle qui plante ne bloque plus toute la publication
@@ -430,9 +437,14 @@ def publier():
         print(f"Mode manuel : {len(pretes)} vidéo(s) dans data/A-POSTER.md", flush=True)
         return
     branches = coffre.branches()
+    # 05/12 (leçon compilation-publiee) : la compilation longue du dimanche sort EN PLUS des Shorts : elle ne prend pas
+    # de créneau de Short, ne comble pas un jour vide et n'est pas tassée.
+    longues = [x for x in pretes if _longue(x[1])]
+    pretes = [x for x in pretes if not _longue(x[1])]
     replanifier(pretes, maintenant)
     combler(pretes, maintenant)
     etaler(pretes, maintenant)
+    pretes += longues
     pretes.sort(key=lambda x: x[1].get("date_prevue", ""))
     for d, v in pretes:
         quand = _date(v)

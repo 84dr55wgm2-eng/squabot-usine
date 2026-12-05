@@ -44,9 +44,9 @@ jobs:
           GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
           GH_REPO: 84dr55wgm2-eng/squabot
         run: |
-          printf 'data/compilations/*/video.mp4\ndata/compilations/*/travail/\ndata/videos/*/video.mp4\n' >> donnees/.git/info/exclude
+          printf 'data/videos/*/video.mp4\ndata/videos/*/travail/\n' >> donnees/.git/info/exclude
           python -m squabot compilations 8
-          for d in donnees/data/compilations/*/; do
+          for d in donnees/data/videos/*-compilation-*/; do
             id=$(basename "$d"); [ -f "$d/video.mp4" ] || continue
             gh release view "$id" >/dev/null 2>&1 && continue
             gh release create "$id" --title "$id" --notes "Compilation longue YouTube" --prerelease "$d/video.mp4"
@@ -56,7 +56,7 @@ jobs:
         run: |
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add -A data tableau comptes 2>/dev/null || git add -A data
+          git add -A data tableau 2>/dev/null || git add -A data
           git diff --cached --quiet && exit 0
           git commit -m "Compilations [skip ci]"
           for i in 1 2 3 4; do git pull --rebase -X theirs origin main && git push && exit 0; sleep $((i * 5)); done

@@ -28,11 +28,18 @@ def en_paysage(src, sortie):
                     "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-c:a", "aac", "-ar", "48000", "-ac", "2", str(sortie)], check=True)
 
 
-def compiler(compte_id, titre, videos, sortie, travail):
+def duree(f):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)],
+                       capture_output=True, text=True)
+    try: return float(r.stdout.strip())
+    except ValueError: return 0.0
+
+
+def compiler(compte_id, titre, videos, sortie, travail, sous=None):
     c = config.compte(compte_id); coul = c["theme_detail"]["style_visuel"]["couleurs"]
     travail = Path(travail); travail.mkdir(parents=True, exist_ok=True)
     morceaux = [travail / "00-ouverture.mp4"]
-    carton(titre, c["nom"], coul, morceaux[0], 3.5)
+    carton(titre, sous or c["nom"], coul, morceaux[0], 3.5)
     for i, (t, f) in enumerate(videos, 1):
         cart = travail / f"{i:02d}a.mp4"; carton(f"N°{i}", t, coul, cart, 2.0)
         corps = travail / f"{i:02d}b.mp4"; en_paysage(f, corps)

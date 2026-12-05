@@ -72,37 +72,57 @@ def index():
     print(f"{len(vids)} vidéo(s) dans data/index.json")
 
 
-def compilations(minimum=8):
-    """Pour chaque compte ayant assez de vidéos prêtes et pas encore compilées : une vidéo longue YouTube."""
+def compilations(minimum=8, maintenant=None):
+    """Format long hebdomadaire (05/12, leçon compilation-publiee) : pour chaque chaîne active ayant assez de Shorts
+    sortis et pas encore compilés, une vidéo 16:9 rangée dans data/videos (type compilation, format long) : le
+    publieur l'envoie comme les autres, le dimanche à 15 h Paris (9 h Ottawa), en plus des Shorts du jour.
+    Les Shorts sont classés par audience (indice du palmarès) : les meilleurs ouvrent la compilation."""
     import datetime as dt, subprocess
-    from .compilation import compiler
-    for cid, c in config.comptes().items():
-        if not c.get("actif"): continue
+    from zoneinfo import ZoneInfo
+    from .compilation import compiler, duree
+    maintenant = maintenant or dt.datetime.now(ZoneInfo("Europe/Paris"))
+    try: pal = json.loads((config.RACINE / "data" / "analyse" / "palmares.json").read_text())
+    except Exception: pal = {}
+    for cid, c0 in config.comptes().items():
+        if not c0.get("actif"): continue
+        c = config.compte(cid)
+        indice = {x.get("id"): x.get("indice") or 0 for x in pal.get(cid) or []}
         prets = []
         for f in sorted(VIDEOS.glob("*/video.json")):
             v = json.loads(f.read_text())
-            if v.get("compte") == cid and v.get("statut") in ("a_valider", "prete", "envoyee", "valide", "publie") and not v.get("compilee"):
+            if (v.get("compte") == cid and v.get("statut") in ("envoyee", "publie") and not v.get("compilee")
+                    and v.get("format", "short") != "long" and v.get("type") != "compilation" and not v.get("rejet")):
                 prets.append((f.parent, v))
         if len(prets) < minimum: print(f"{cid} : {len(prets)}/{minimum} vidéos, pas encore de compilation"); continue
-        lot = prets[:12]
-        ident = f"{dt.date.today().isoformat()}-compilation-{cid}"
-        dossier = config.RACINE / "data" / "compilations" / ident; dossier.mkdir(parents=True, exist_ok=True)
+        lot = sorted(prets, key=lambda x: -indice.get(x[1]["id"], 0))[:12]
+        ident = f"{maintenant.date().isoformat()}-compilation-{cid}"
+        dossier = VIDEOS / ident; dossier.mkdir(parents=True, exist_ok=True)
         fichiers = []
         for d, v in lot:
             mp4 = d / "video.mp4"
             if not mp4.exists():
                 subprocess.run(["gh", "release", "download", v["id"], "-p", "video.mp4", "-D", str(d)], check=False)
-            if mp4.exists(): fichiers.append((v["titre"], mp4))
-        if len(fichiers) < minimum: print(f"{cid} : vidéos introuvables"); continue
-        th = c["theme_detail"]["nom"]
-        titre = f"{len(fichiers)} histoires incroyables · {th}"
-        compiler(cid, titre, fichiers, dossier / "video.mp4", dossier / "travail")
-        (dossier / "video.json").write_text(json.dumps({"id": ident, "compte": cid, "type": "compilation", "titre": titre,
-            "format": "long", "reseaux": ["youtube"], "statut": "prete", "contenu": [v["id"] for _, v in lot]},
-            ensure_ascii=False, indent=2))
-        for d, v in lot:
-            v["compilee"] = ident; (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
-        print(f"{cid} : compilation {ident} ({len(fichiers)} histoires)")
+            if mp4.exists(): fichiers.append((v, mp4))
+        if len(fichiers) < minimum: print(f"{cid} : vidéos introuvables ({len(fichiers)})"); continue
+        th = (c.get("theme_detail") or {}).get("nom") or c.get("theme", "")
+        titre = f"{len(fichiers)} histoires qui rendent fou · {c.get('nom', cid)} (compilation)"
+        compiler(cid, f"{len(fichiers)} histoires qui rendent fou", [(v["titre"], m) for v, m in fichiers],
+                 dossier / "video.mp4", dossier / "travail", sous=f"La semaine de {c.get('nom', cid)}")
+        # chapitres YouTube : 00:00 en premier, ≥ 3 chapitres de ≥ 10 s
+        t, chap = 3.5, ["00:00 Ouverture"]
+        for i, (v, m) in enumerate(fichiers, 1):
+            chap.append(f"{int(t // 60):02d}:{int(t % 60):02d} {i}. {v['titre'][:80]}"); t += 2.0 + duree(m)
+        sources = sorted({s for v, _ in fichiers for s in (v.get("sources") or []) if isinstance(s, str)})[:30]
+        desc = (f"Les {len(fichiers)} histoires de la semaine sur {c.get('nom', cid)} ({th}), à la suite.\n\n"
+                + "\n".join(chap) + ("\n\nSources :\n" + "\n".join(sources) if sources else ""))
+        (dossier / "video.json").write_text(json.dumps({
+            "id": ident, "compte": cid, "theme": c.get("theme"), "type": "compilation", "format": "long", "titre": titre[:100],
+            "description": desc, "reseaux": ["youtube"], "statut": "prete", "relue": True,
+            "date_prevue": f"{maintenant.date().isoformat()} 15:00", "contenu": [v["id"] for v, _ in fichiers],
+            "duree_s": round(t)}, ensure_ascii=False, indent=1) + "\n")
+        for v, _ in fichiers:
+            v["compilee"] = ident; (VIDEOS / v["id"] / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+        print(f"{cid} : compilation {ident} ({len(fichiers)} histoires, {round(t) // 60} min)")
 
 
 def main(a):
