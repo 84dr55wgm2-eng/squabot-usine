@@ -44,7 +44,7 @@ PLEIN = []          # 05/12 : quota du jour épuisé → plus aucun appel dans c
 def _plein():
     if not PLEIN:
         PLEIN.append(1)
-        print("  dessin : quota Cloudflare du jour épuisé (10 000 neurones, toujours épuisé le 05/12 de 00:01 à 02:56 UTC : remise à zéro pas à minuit UTC) : arrêt des dessins", flush=True)
+        print("  dessin : quota Cloudflare du jour épuisé (10 000 neurones ; le 05/12 il est resté épuisé de 00:01 à 13:10 UTC alors que Squabot n'avait réussi aucun appel : consommé hors Squabot ou bloqué côté compte) : arrêt des dessins", flush=True)
         from .conso import noter; noter("image:cloudflare", refus=True, jour=True)
     return None
 
