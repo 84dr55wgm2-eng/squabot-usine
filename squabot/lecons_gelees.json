@@ -1046,5 +1046,13 @@
   "motif": "bible|épisode effacé",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "sous-titres-toutes-langues": {
+  "id": "sous-titres-toutes-langues",
+  "symptome": "Pedro Pascal (Story2fou) : extrait Brut avec ses sous-titres français incrustés, mêlés aux nôtres ; seuls les sous-titres ANGLAIS étaient écartés.",
+  "regle": "Tout sous-titre incrusté de la source (≥ 2 mots centrés au milieu ou en bas, ou phrase anglaise), quelle que soit la langue, rend le passage inutilisable ; on prend un autre passage ou un autre visuel.",
+  "motif": "sous-titres? (incrust|se chevauch|superpos)|texte sur texte",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

@@ -10,6 +10,18 @@ import cv2, numpy as np
 # sous-titre anglais incrusté (lu par l'OCR de la veille 𝕏) : au moins 4 mots dont 2 mots-outils anglais
 ANGLAIS = re.compile(r"\b(the|you|and|to|is|it|that|what|this|of|my|your|are|was|i'm|don't|unless|just|we|he|she)\b", re.I)
 
+
+
+def sous_titre(x):
+    """Texte lu à l'écran qui est un sous-titre incrusté de la source, quelle que soit sa langue (05/12 : extrait Brut
+    sous-titré en français mêlé à nos sous-titres, Pedro Pascal) : phrase anglaise, ou ≥ 2 mots centrés dans la
+    moitié basse / le milieu de l'image (là où vont nos sous-titres)."""
+    txt = str(x.get("texte", "")); mots = txt.split()
+    if len(mots) >= 4 and len(ANGLAIS.findall(txt)) >= 2: return True
+    pos = x.get("pos")
+    return bool(pos and len(mots) >= 2 and 0.3 <= pos[0] <= 0.7 and 0.4 <= pos[1] <= 0.88)
+
+
 PAS = 0.5
 _PROFILS = {}
 
@@ -41,10 +53,13 @@ def profil(mp4, textes=()):
         elif ref and n < 0.35 * ref: d = "flou"
         else: d = None
         out.append((t, d))
-    sous = [x["t"] for x in textes or () if len(str(x.get("texte", "")).split()) >= 4
-            and len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2]
-    if sous:
-        out = [(t, d or ("sous-titres anglais" if any(a - 0.5 <= t <= a + 2.0 for a in sous) else None)) for t, d in out]
+    ang = [x["t"] for x in textes or () if len(str(x.get("texte", "")).split()) >= 4
+           and len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2]
+    sous = [x["t"] for x in textes or () if sous_titre(x)]
+    def marque(t):
+        if any(a - 0.5 <= t <= a + 2.0 for a in ang): return "sous-titres anglais"
+        if any(a - 0.5 <= t <= a + 2.0 for a in sous): return "sous-titres incrustés"
+    if sous: out = [(t, d or marque(t)) for t, d in out]
     _PROFILS[mp4] = out
     return out
 
