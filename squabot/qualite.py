@@ -148,6 +148,23 @@ def controler(v, autres=()):
     pos = sorted(set(pos)) + [n]
     for a, b in zip(pos, pos[1:]):
         if (b - a) / MOTS_SECONDE > 6: cons.append(f"plan de ~{(b - a) / MOTS_SECONDE:.0f} s vers « {' '.join(mots[a:a + 4])} » : couper en deux"); break
+    # 05/12 (leçon clip-montrable-avant-ecriture) : un clip 𝕏 dont presque rien n'est montrable (sous-titres incrustés,
+    # noir, flou) est refusé dès l'écriture ; un début qui tombe sur un passage abîmé est signalé.
+    for p in v.get("plans") or []:
+        for w in p.get("visuels") or []:
+            if not isinstance(w, dict) or not w.get("x"): continue
+            pid = str(w["x"]).rstrip("/").split("/")[-1].split("?")[0]
+            f = config.RACINE / "data" / "x" / "vus" / pid / "vu.json"
+            try: m = [x for x in json.loads(f.read_text()).get("medias", []) if x.get("type") == "video"]
+            except Exception: continue
+            k = int(w.get("media", 1)) - 1
+            mo = (m[k] if 0 <= k < len(m) else {}).get("montrable") or {}
+            if "plus_long_s" not in mo: continue
+            if mo["plus_long_s"] < 3:
+                bloq.append(f"clip {pid} : presque rien de montrable ({mo.get('defauts')}) — prends un autre clip"); continue
+            d0 = float(w.get("debut") or 0)
+            if mo.get("propres") and not any(a - 0.01 <= d0 < b - 1 for a, b in mo["propres"]):
+                cons.append(f"clip {pid} : début {d0:g} s sur un passage abîmé ; passages propres : {mo['propres']}")
     # variété (politique contenu inauthentique) : voir variete.py
     from .variete import comparer
     b2, c2 = comparer(v, autres); bloq += b2; cons += c2

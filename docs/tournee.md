@@ -62,7 +62,9 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    Pour regarder un autre post : `python -m squabot x regarder <lien>`. Un thème `images_ia: false` (jeux vidéo)
    n'utilise QUE des clips réels. Suis la section « Vidéos faites de clips réels » de `docs/consignes-claude.md`.
    **Comprendre avant d'écrire** : lis TOUT `vu.json` — `post.texte`, `post.reponses` (ce que les gens en disent,
-   corrections, moqueries), `post.note_communaute`, `coupes`, `textes_ecran`, `paroles` — et la planche. Écris en une
+   corrections, moqueries), `post.note_communaute`, `coupes`, `textes_ecran`, `paroles`, `montrable` — et la planche.
+   **`montrable`** (05/12) : `propres` = les seules fenêtres sans sous-titres incrustés, noir ni flou. Un clip dont
+   `plus_long_s` < 3 ne sert à rien (le contrôle le refuse) ; place chaque `debut` DANS une fenêtre propre. Écris en une
    phrase ce qui se passe et pourquoi c'est intéressant. **Si tu ne peux pas l'écrire clairement, ou si le clip ne
    montre pas ce que le post raconte, n'en fais pas de vidéo** (note-le au journal). Un clip trop court pour tenir
    ~45 s se combine avec d'autres clips du même sujet, ou s'écarte.

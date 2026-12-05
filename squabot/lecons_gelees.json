@@ -1062,5 +1062,13 @@
   "motif": "HTTP 410|end of life|no longer available",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "clip-montrable-avant-ecriture": {
+  "id": "clip-montrable-avant-ecriture",
+  "symptome": "GTA Vice City, Avengers, Pedro Pascal : 3 vidéos jetées le même jour APRÈS fabrication pour un clip source abîmé (sous-titres incrustés, écran noir).",
+  "regle": "Chaque clip regardé reçoit sa part montrable (fenêtres sans sous-titres incrustés, noir ni flou) ; un clip à moins de 3 s montrables est refusé dès l'écriture, un début hors fenêtre propre est signalé.",
+  "motif": "presque rien de montrable|passage abîmé",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

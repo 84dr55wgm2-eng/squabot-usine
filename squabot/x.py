@@ -375,7 +375,7 @@ def regarder(url):
             interet = {"erreur": str(e)[:120]}; print("  intérêt :", e, flush=True)
         vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "pas": pas,
                              "planche": f"planche_{k}.jpg", "paroles": dit, "coupes": coupes, "textes_ecran": textes,
-                             "interet": interet})
+                             "interet": interet, "montrable": montrable(f, textes)})
     try: vu["post"] = contexte(url)
     except Exception as e: vu["post"] = {"erreur": str(e)[:160]}
     (d / "vu.json").write_text(json.dumps(vu, ensure_ascii=False, indent=1))
@@ -384,6 +384,27 @@ def regarder(url):
 
 
 SCORE = re.compile(r"\b\d{1,3}\s*[-–:]\s*\d{1,3}\b|^[A-Z]{2,4}\s*\d{1,3}$|^\d{1,3}\s*[A-Z]{2,4}$")
+
+
+def montrable(mp4, textes=()):
+    """05/12 (3 vidéos jetées le même jour pour un clip source abîmé : sous-titres incrustés, écran noir) : ce qu'on peut
+    vraiment montrer du clip, mesuré AVANT d'écrire. {"part": 0-1, "plus_long_s", "propres": [[de, à], …] (≥ 3 s)}."""
+    try:
+        from .passages import profil, PAS
+        prof = profil(str(mp4), textes)
+    except Exception as e:
+        return {"erreur": str(e)[:100]}
+    if not prof: return {"part": 0, "plus_long_s": 0, "propres": []}
+    fen, a = [], None
+    for t, d in prof + [(prof[-1][0] + PAS, "fin")]:
+        if d is None and a is None: a = t
+        elif d is not None and a is not None: fen.append([a, round(t, 1)]); a = None
+    defauts = {}
+    for _, d in prof:
+        if d: defauts[d] = defauts.get(d, 0) + 1
+    return {"part": round(sum(1 for _, d in prof if d is None) / len(prof), 2),
+            "plus_long_s": round(max((b - a for a, b in fen), default=0), 1),
+            "propres": [f for f in fen if f[1] - f[0] >= 3][:8], "defauts": defauts}
 
 
 def coupes_et_textes(mp4, duree):
