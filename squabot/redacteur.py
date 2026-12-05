@@ -133,7 +133,7 @@ def resume_clip(o, n=1):
     return "\n".join(lignes)
 
 
-def clips_actu(sujet, arts, utilises, n=3, quand=None):
+def clips_actu(sujet, arts, utilises, n=5, quand=None):
     """Actu : les vraies images de l'événement (action du match, but, score, réaction) cherchées sur 𝕏, regardées
     (planche + paroles) pour que le texte colle aux images. Créateur, 02/12 : « je veux voir le match, le score, des
     choses qui bougent », plus jamais une actu racontée sur des photos qui défilent."""
@@ -143,12 +143,14 @@ def clips_actu(sujet, arts, utilises, n=3, quand=None):
     for _essai in range(3):
       try:
         rep, _ = demander([{"role": "user", "content":
-            f"Sujet d'actu : {sujet}\nArticles :\n{titres}\n\nDonne 3 recherches 𝕏 courtes (3 à 5 mots, sans guillemets "
+            f"Sujet d'actu : {sujet}\nArticles :\n{titres}\n\nDonne 5 recherches 𝕏 courtes (3 à 5 mots, sans guillemets "
             "ni hashtag) pour trouver des VIDÉOS de cet événement précis (l'action, le moment clé, le score, la réaction) : "
             "une en français, une en anglais, une avec le nom du joueur ou de l'artiste principal ; pour un match, "
-            "l'une contient « résumé » ou « highlights » (images télé avec le score incrusté). "
+            "l'une contient « résumé » ou « highlights » (images télé avec le score incrusté) ; "
+            "05/12 : les autres visent CHACUN un moment clé différent (le but, le penalty, la blessure, la sortie, la "
+            "réaction…), pour avoir une image de CHAQUE action racontée. "
             'Réponds en JSON : {"recherches": ["…", "…", "…"]}'}], json_attendu=True, temperature=0.3, max_tokens=1500, leger=True)
-        requetes = [str(q) for q in extraire_json(rep).get("recherches", [])][:3]
+        requetes = [str(q) for q in extraire_json(rep).get("recherches", [])][:5]
         if requetes: break
       except Exception as e:
         print("  recherches 𝕏 : réponse illisible, nouvel essai :", str(e)[:100], flush=True)
@@ -346,7 +348,11 @@ REGLES_CLIP = """- "vitesse" (facultatif, 2 à 4) dans un visuel : pour un geste
 REGLES_ACTU = """- ON MONTRE L'ÉVÉNEMENT, on ne le raconte pas sur des images fixes. Des CLIPS de l'événement sont fournis (planches
   minutées jointes) : la majorité des plans sont ces clips, au bon moment ({"x": lien, "debut": seconde}) : l'action
   dite (l'essai, le but, le geste, la réaction) doit être VISIBLE à l'image pendant qu'on la dit. "debut" croissant dans
-  un même clip ; 15 s maximum montrées par clip. Un clip flou, hors sujet ou d'un autre match : ne pas l'utiliser.
+  un même clip ; 15 s maximum montrées par clip.
+  05/12 (créateur, Yamal : « on dit penalty, on ne voit pas le penalty ; on parle d'une autre action, on le voit
+  danser ») : CHAQUE action racontée (but, penalty, dribble, blessure, sortie, geste) a SON passage dans un clip, vu
+  sur la planche à la seconde choisie. Une action qu'AUCUNE planche ne montre ne se raconte pas comme si on la voyait :
+  une phrase courte sur un plan "score" ou "compteur", ou on la retire. Jamais une action dite posée sur une autre. Un clip flou, hors sujet ou d'un autre match : ne pas l'utiliser.
   Un clip FILMÉ SUR UN ÉCRAN (télé, ordinateur, téléphone : reflets, moiré, bords ou cadre d'écran visibles, image penchée) ou pixelisé : ne JAMAIS l'utiliser, sur aucune chaîne.
 - Le score se montre DANS le clip (l'incrustation de la télé) : sur la phrase qui donne le score, prends un passage
   où le score est visible et ajoute au visuel "zoom": 1.3 à 1.8 et "centre": [x, y] (0 à 1 dans l'image d'origine) pour

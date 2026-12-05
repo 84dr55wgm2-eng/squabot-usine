@@ -499,5 +499,16 @@
   "motif": "daily free allocation|neurons",
   "depuis": "2026-12-05 02:00",
   "statut": "reglee"
+ },
+ "action-dite-montree": {
+  "id": "action-dite-montree",
+  "date": "2026-12-05",
+  "symptome": "Yamal (Story2fou) : la voix dit « penalty, Raphinha marque » puis une autre action, mais l'image reste sur le dribble puis la danse ; seulement 2 clips trouvés",
+  "regle": "chaque action racontée (but, penalty, blessure, sortie…) a SON passage de clip visible pendant qu'on la dit ; sans clip, une phrase courte sur un plan score/compteur ou on la retire ; jamais une action dite posée sur une autre",
+  "garde": "redacteur.REGLES_ACTU + clips_actu (5 recherches, une par moment clé, 5 clips) ; le contrôle IA reçoit cette leçon",
+  "etape": "ecriture",
+  "motif": "on (ne )?voit pas|pas l'action|action.*pas montr|dit .* mais on voit",
+  "depuis": "2026-12-05 02:30",
+  "statut": "reglee"
  }
 }
