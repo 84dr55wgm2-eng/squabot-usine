@@ -785,5 +785,27 @@
   "motif": "Erreur 502|Server Error \\(HTTP 502\\)|GitHub en panne",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "mains-nettes": {
+  "id": "mains-nettes",
+  "date": "2026-12-05",
+  "symptome": "le créateur voit des mains déformées sur un dessin du drama (juge Poire) ; rien ne demandait des mains nettes au dessin et le contrôle IA ne regardait pas les mains",
+  "regle": "chaque dessin de personnage demande des mains de dessin animé à quatre doigts nets ; une main déformée au premier plan est un défaut grave du contrôle",
+  "garde": "drama.MAINS (dans chaque plan et dans le style des lots) + consigne du contrôle IA + test",
+  "etape": "montage",
+  "motif": "main(s)? déformée|doigts en trop|doigts fondus",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
+ },
+ "relance-reessaie": {
+  "id": "relance-reessaie",
+  "date": "2026-12-05",
+  "symptome": "GitHub a répondu 502 pendant quelques minutes ; les relances entre ateliers (« gh workflow run … || true ») et lancer.py abandonnaient au premier refus, en silence (garantie, refus vers rédacteur, H3)",
+  "regle": "toute relance d'atelier réessaie sur une panne passagère de GitHub (5 essais espacés) avant d'abandonner, et l'abandon laisse un avertissement visible",
+  "garde": "outils/relancer.sh dans tous les ateliers + boucle dans coeur.yml + lancer.py (HTTP 5xx) + test",
+  "etape": "publication",
+  "motif": "HTTP 502|HTTP 503|Server Error",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

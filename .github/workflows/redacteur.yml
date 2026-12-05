@@ -64,4 +64,4 @@ jobs:
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
           git commit -m "Rédacteur : vidéos écrites [skip ci]"
           for i in 1 2 3 4 5; do git pull --rebase -X theirs origin main && git push && break; sleep $((i * 6)); done
-          cd .. && gh workflow run fabriquer.yml
+          cd .. && bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml

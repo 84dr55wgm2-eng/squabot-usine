@@ -69,6 +69,12 @@ def evoluer(fiche, tenue):
     return fiche[:m.start(2)] + tenue.strip().rstrip(".") + fiche[m.end(2):]
 
 
+# 05/12 (créateur : « les mains sont vraiment déformées », juge Poire) : chaque dessin demande des mains de dessin animé
+# simples et nettes ; le contrôle IA les regarde (controle.py).
+MAINS = ("clean simple Pixar cartoon hands with exactly four fingers each, well-formed fingers, no extra, missing or "
+         "merged fingers, hands relaxed or holding a prop")
+
+
 def composer(plan, lieux, persos):
     """Prompt d'image d'un plan, assemblé par le code (pas par l'IA) : cadrage + action + lieu fixe de l'épisode +
     rappel de la tête des persos + « mêmes persos que les références ». Jamais de fond de studio."""
@@ -78,7 +84,7 @@ def composer(plan, lieux, persos):
     meme = ("same characters as in the reference images" if len(noms) > 1 else "same character as in the reference image") if noms else ""
     return ", ".join(x for x in (f"{cad} {plan['action'].rstrip('. ')}", f"in {lieux[plan['lieu']].rstrip('. ')}", tetes,
                                  "rich detailed cinematic environment behind them, not a studio backdrop, not a plain background",
-                                 meme) if x)
+                                 meme, MAINS) if x)
 
 
 def _fbible(cid): return config.RACINE / "data" / "series" / f"{cid}.json"
@@ -288,7 +294,7 @@ def _ranger(cid, b, ep, n_ep, creneau):
         decors[cle] = {"fichier": f"{dossier}/{cle}.jpg"}
         z = [1.0, 1.1] if i % 2 else [1.1, 1.0]
         plans.append({"a": p["a"], "type": "illustration", "scene": {"decor": cle, "camera": {"zoom": z, "centre": [0.5, 0.4]}}})
-    lot = {"modele": "klein", "taille": [768, 1344], "style": b.get("style_images", ""), "images": images,
+    lot = {"modele": "klein", "taille": [768, 1344], "style": ", ".join(x for x in (b.get("style_images", ""), MAINS) if x), "images": images,
            "fiches_de": {**{f"fiche_{n.lower()}": p["image"] for n, p in b["persos"].items() if p.get("image")}, **avant}}
     (config.RACINE / "lots").mkdir(exist_ok=True)
     (config.RACINE / "lots" / f"{vid}.json").write_text(json.dumps(lot, ensure_ascii=False, indent=1))

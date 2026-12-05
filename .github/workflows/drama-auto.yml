@@ -34,7 +34,7 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           for v in $(grep -oE '^H3 \S+' /tmp/tour.log | cut -d' ' -f2); do
-            gh workflow run drama-h3.yml -f video="$v" && python -c "
+            bash "$GITHUB_WORKSPACE/outils/relancer.sh" drama-h3.yml -f video="$v" && python -c "
           import json,sys,time;f='donnees/data/videos/$v/video.json';d=json.load(open(f));d['h3_lance']=time.strftime('%Y-%m-%d %H:%M',time.gmtime());json.dump(d,open(f,'w'),ensure_ascii=False,indent=1)"
           done
           cd donnees
@@ -48,6 +48,6 @@ jobs:
           # 05/12 (leçon service-bloque-relais) : quota Cloudflare épuisé → les dessins passent sur le GPU Kaggle
           if grep -q '^KAGGLE-DESSINS ' /tmp/tour.log; then
             n=$(gh api "repos/${{ github.repository }}/actions/workflows/dessins-kaggle.yml/runs?per_page=5" --jq '[.workflow_runs[]|select(.status!="completed")]|length')
-            [ "$n" = "0" ] && gh workflow run dessins-kaggle.yml || echo "dessins Kaggle déjà en cours"
+            [ "$n" = "0" ] && bash "$GITHUB_WORKSPACE/outils/relancer.sh" dessins-kaggle.yml || echo "dessins Kaggle déjà en cours"
           fi
-          grep -q "à fabriquer" /tmp/tour.log && gh workflow run fabriquer.yml || true
+          grep -q "à fabriquer" /tmp/tour.log && bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml || true

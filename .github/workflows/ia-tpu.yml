@@ -50,7 +50,7 @@ jobs:
               if [ "$pret" = oui ]; then
                 d=$(gh api "repos/$R/actions/workflows/redacteur.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at')
                 age=$(( ( $(date -u +%s) - $(date -u -d "${d:-2000-01-01}" +%s) ) / 60 ))
-                if [ "$age" -ge 60 ]; then gh workflow run redacteur.yml --repo "$R" -f max=3; gh workflow run drama-auto.yml --repo "$R"; echo "→ rédacteur + drama lancés sur le TPU"; fi
+                if [ "$age" -ge 60 ]; then bash "$GITHUB_WORKSPACE/outils/relancer.sh" redacteur.yml --repo "$R" -f max=3; bash "$GITHUB_WORKSPACE/outils/relancer.sh" drama-auto.yml --repo "$R"; echo "→ rédacteur + drama lancés sur le TPU"; fi
               fi
               exit 0 ;;
           esac

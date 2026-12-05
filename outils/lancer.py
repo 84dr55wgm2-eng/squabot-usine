@@ -105,7 +105,11 @@ def lancer(atelier, entrees, attendre=True, forcer=False):
         print("LANCEMENT REFUSÉ :\n  - " + "\n  - ".join(pb)); return 2
     t0 = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     opts = ["-X", "POST", "-f", "ref=main"] + [x for k, v in entrees.items() for x in ("-f", f"inputs[{k}]={v}")]
-    r = _sh("gh", "api", *opts, f"repos/{DEPOT}/actions/workflows/{atelier}/dispatches")
+    for essai in range(5):          # 05/12 (leçon relance-reessaie) : panne passagère de GitHub (502/503) → on réessaie
+        r = _sh("gh", "api", *opts, f"repos/{DEPOT}/actions/workflows/{atelier}/dispatches")
+        if r.returncode == 0 or not re.search(r"HTTP 5\d\d", r.stderr or ""): break
+        print(f"GitHub en panne passagère ({r.stderr.strip()[:60]}), nouvel essai dans {20 * (essai + 1)} s", flush=True)
+        time.sleep(20 * (essai + 1))
     if r.returncode != 0:
         print("LANCEMENT REFUSÉ par GitHub :", r.stderr.strip()); return 2
     run = None

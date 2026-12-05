@@ -18,7 +18,8 @@ jobs:
     steps:
       - name: Battre toutes les 30 min pendant ~5 h 50
         run: |
-          lance() { gh workflow run "$1" --repo "$R" && echo "$(date -u +%H:%M) → $1" || echo "échec $1"; }
+          gr() { for i in 1 2 3 4 5; do gh workflow run "$@" && return 0; sleep $((i * 20)); done; return 1; }   # leçon relance-reessaie
+          lance() { gr "$1" --repo "$R" && echo "$(date -u +%H:%M) → $1" || echo "échec $1"; }
           age_h() {   # heures depuis le dernier lancement d'un workflow (999 si jamais)
             d=$(gh api "repos/$R/actions/workflows/$1/runs?per_page=1" --jq '.workflow_runs[0].created_at' 2>/dev/null)
             [ -z "$d" ] && { echo 999; return; }
@@ -41,4 +42,4 @@ jobs:
           done
       - name: Se relancer
         if: always()
-        run: gh workflow run coeur.yml --repo "$R"
+        run: for i in 1 2 3 4 5; do gh workflow run coeur.yml --repo "$R" && exit 0; sleep $((i * 20)); done; exit 1   # leçon relance-reessaie

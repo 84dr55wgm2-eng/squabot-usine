@@ -579,7 +579,7 @@ def test_fabrique_version_perimee():
     t = (ICI / ".github/workflows/fabriquer.yml").read_text()
     assert "empreinte_$ID" in t and "Script modifié pendant la fabrication" in t
     assert t.index("empreinte_$ID") < t.index("python -m squabot fabriquer")
-    assert 'gh workflow run fabriquer.yml --repo ${{ github.repository }} -f seul="$ID"' in t
+    assert 'relancer.sh" fabriquer.yml --repo ${{ github.repository }} -f seul="$ID"' in t
 
 
 def test_carton_score_invisible():
@@ -819,7 +819,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ['decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
@@ -930,3 +930,26 @@ def test_decision_reessaie():
     js = (ICI / "cloudflare/reveil.js").read_text()
     assert "for (let i = 0; i < 4; i++)" in js and "r.status < 500" in js
     assert "GitHub en panne" in (ICI / "cloudflare/page.html").read_text()
+
+
+def test_mains_nettes():
+    """05/12 (créateur, juge Poire) : mains déformées sur les dessins du drama. Chaque dessin demande des mains de dessin
+    animé à quatre doigts nets, et le contrôle IA regarde les mains."""
+    from squabot import drama
+    p = drama.composer({"action": "he waves", "lieu": "a", "cadrage": "gros plan"}, {"a": "a courtroom"}, {})
+    assert "four fingers" in p
+    assert "MAINS" in (ICI / "squabot/controle.py").read_text()
+    assert 'b.get("style_images", ""), MAINS' in (ICI / "squabot/drama.py").read_text()
+
+
+def test_relance_reessaie():
+    """05/12 : GitHub a répondu 502 aux lancements ; les relances entre ateliers (« gh workflow run … || true »)
+    se perdaient en silence (garantie, refus → rédacteur). Toute relance passe par un réessai."""
+    import glob
+    for f in glob.glob(str(ICI / ".github/workflows/*.yml")):
+        t = open(f).read()
+        for l in t.splitlines():
+            if "gh workflow run" in l and not l.strip().startswith("#"):
+                assert "for i in 1 2 3 4 5" in l or "relancer.sh" in l, f"{f} : relance sans réessai : {l.strip()[:80]}"
+    assert "HTTP 5" in (ICI / "outils/lancer.py").read_text()
+    assert (ICI / "outils/relancer.sh").exists()

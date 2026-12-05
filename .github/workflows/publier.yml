@@ -43,9 +43,9 @@ jobs:
           # 04/12 (créateur) : jamais un jour vide. Il manque une vidéo → on réécrit et on fabrique tout de suite,
           # sans attendre le prochain battement du cœur.
           python -m squabot garantie | tee /tmp/garantie.log; [ "${PIPESTATUS[0]}" = 0 ] && exit 0
-          gh workflow run redacteur.yml --repo "${{ github.repository }}" && echo "rédacteur relancé" || true
-          gh workflow run fabriquer.yml --repo "${{ github.repository }}" && echo "fabrication relancée" || true
-          gh workflow run drama-auto.yml --repo "${{ github.repository }}" && echo "pilote drama relancé" || true
+          bash "$GITHUB_WORKSPACE/outils/relancer.sh" redacteur.yml --repo "${{ github.repository }}" && echo "rédacteur relancé" || true
+          bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml --repo "${{ github.repository }}" && echo "fabrication relancée" || true
+          bash "$GITHUB_WORKSPACE/outils/relancer.sh" drama-auto.yml --repo "${{ github.repository }}" && echo "pilote drama relancé" || true
       - name: État chiffré pour l'appli (branche etat, lisible sans compte)
         if: always()
         env: {GH_TOKEN: "${{ github.token }}", JETON_VIDEOS: "${{ secrets.SQUABOT_TOKEN }}"}   # aperçus : releases du dépôt privé

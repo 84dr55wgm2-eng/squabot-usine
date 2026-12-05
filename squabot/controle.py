@@ -209,6 +209,8 @@ def regard_ia(v, planche):
         rep, _ = demander([{"role": "user", "content": [
             {"type": "text", "text": f"Tu contrôles un Short avant publication, image par image (planche : 1 image par seconde).\n"
                                      f"Titre : {v.get('titre')}\nScript : {v.get('script', '')[:900]}\n\nEXIGENCES DU CRÉATEUR :\n{txt}\n\n"
+                                     "Images dessinées ou générées par IA : regarde les MAINS et les doigts ; main déformée au premier plan "
+                                     "(doigts en trop, fondus, tordus, main en bouillie) = défaut GRAVE ; petite main floue au loin = moyen.\n"
                                      "Défaut GRAVE toujours : une image filmée sur un écran (télé, ordi, téléphone : reflets, moiré, bords d'écran) "
                                      "ou pixelisée / très basse qualité ; un logo, un titre ou un texte du clip COUPÉ par le bord du cadre (recadrage vertical mal centré) ; "
                                      "la voix DÉSIGNE quelqu'un ou quelque chose à l'image (« le gars en noir », « celui de gauche ») et on ne le voit pas "

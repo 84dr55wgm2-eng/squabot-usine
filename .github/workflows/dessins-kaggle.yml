@@ -60,4 +60,4 @@ jobs:
           git diff --cached --quiet && { echo "::warning::Kaggle n'a rendu aucune image"; exit 1; }
           git commit -qm "Dessins Kaggle [skip ci]"
           for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && break; sleep $((i * 6)); done
-          cd .. && GH_TOKEN=${{ github.token }} gh workflow run drama-auto.yml --repo ${{ github.repository }}
+          cd .. && GH_TOKEN=${{ github.token }} bash "$GITHUB_WORKSPACE/outils/relancer.sh" drama-auto.yml --repo ${{ github.repository }}

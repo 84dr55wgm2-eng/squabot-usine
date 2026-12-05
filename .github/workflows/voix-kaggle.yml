@@ -43,4 +43,4 @@ jobs:
           git add data/voix-pretes && git diff --cached --quiet && exit 0
           git commit -qm "Voix prêtes (Kaggle) [skip ci]"
           for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done
-          cd .. && gh workflow run fabriquer.yml
+          cd .. && bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml

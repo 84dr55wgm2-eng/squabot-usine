@@ -171,7 +171,7 @@ jobs:
           e=$(git show "origin/main:data/videos/$ID/video.json" | python -c "import json,sys,hashlib;v=json.load(sys.stdin);print(hashlib.sha1(json.dumps([v.get('script'),v.get('plans')],ensure_ascii=False).encode()).hexdigest())")
           if [ -f "$RUNNER_TEMP/empreinte_$ID" ] && [ "$e" != "$(cat "$RUNNER_TEMP/empreinte_$ID")" ]; then
             echo "Script modifié pendant la fabrication : version périmée jetée, nouvelle fabrication"
-            GH_TOKEN=${{ github.token }} gh workflow run fabriquer.yml --repo ${{ github.repository }} -f seul="$ID" || true; exit 0
+            GH_TOKEN=${{ github.token }} bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml --repo ${{ github.repository }} -f seul="$ID" || true; exit 0
           fi
           # rejetée pendant la fabrication ? on ne l'écrase pas
           git show "origin/main:data/videos/$ID/video.json" 2>/dev/null | grep -q '"statut": "rejete"' && { echo "Rejetée entre-temps : non enregistrée"; exit 0; }
@@ -183,11 +183,11 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           [ -f refaire.flag ] || exit 0
-          echo "Refusée par le contrôle : $(cat refaire.flag)"; gh workflow run redacteur.yml --repo ${{ github.repository }} -f max=1 || true
+          echo "Refusée par le contrôle : $(cat refaire.flag)"; bash "$GITHUB_WORKSPACE/outils/relancer.sh" redacteur.yml --repo ${{ github.repository }} -f max=1 || true
   publier:
     needs: fabriquer
     if: always() && needs.fabriquer.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
       - env: {GH_TOKEN: "${{ github.token }}"}
-        run: gh workflow run publier.yml --repo ${{ github.repository }}
+        run: bash "$GITHUB_WORKSPACE/outils/relancer.sh" publier.yml --repo ${{ github.repository }}
