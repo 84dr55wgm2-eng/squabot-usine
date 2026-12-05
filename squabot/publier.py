@@ -244,8 +244,10 @@ def combler(pretes, maintenant, jours=2):
 
 def etaler(pretes, maintenant):
     """Deux vidéos prêtes au même créneau sur une chaîne (remplaçante écrite pendant qu'une autre était bloquée) : la
-    deuxième passe au créneau libre suivant. 05/12 (créateur : « 2 vidéos par jour ») : une chaîne a autant de vidéos par
-    jour que de créneaux (rythme.creneaux), jamais deux au même créneau, jamais plus que ses créneaux le même jour."""
+    deuxième passe au créneau libre suivant. 05/12 (créateur : « 2 vidéos par jour », « 13 h c'est tard ») : les vidéos
+    prêtes d'une chaîne sont TASSÉES, dans leur ordre, sur ses prochains créneaux libres (rythme.creneaux) : jamais deux
+    au même créneau, jamais plus que ses créneaux le même jour, jamais restées à une ancienne heure ni à un jour lointain
+    alors qu'un créneau plus proche est libre. Une remplaçante garde le créneau de la vidéo qu'elle remplace."""
     comptes = config.comptes()
     pris = set()                                                                  # (chaîne, "AAAA-MM-JJ HH:MM")
     remplacees = {v.get("remplace") for _, v in pretes if v.get("remplace")}     # 05/12 (Yamal v2) : la remplaçante garde
@@ -254,20 +256,28 @@ def etaler(pretes, maintenant):
         except Exception: continue
         if v.get("youtube_id") and v["youtube_id"] in remplacees: continue
         if v.get("statut") in ("envoyee", "publie"): pris.add((v.get("compte"), str(v.get("date_prevue", ""))[:16]))
+    for _, v in pretes:
+        if v.get("remplace") and v.get("statut") == "prete" and v.get("date_prevue"):
+            pris.add((v["compte"], str(v["date_prevue"])[:16]))
     def nb_jour(cid, jour): return sum(1 for c, q in pris if c == cid and q.startswith(jour))
+    depart = (maintenant + datetime.timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M")
     for d, v in sorted(pretes, key=lambda x: x[1].get("date_prevue", "")):
-        if v.get("statut") != "prete" or not v.get("date_prevue"): continue
+        if v.get("statut") != "prete" or not v.get("date_prevue") or v.get("remplace"): continue
         cid, q = v["compte"], str(v["date_prevue"])[:16]
-        creneaux = sorted(((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or ["19:00"])
-        if (cid, q) not in pris and nb_jour(cid, q[:10]) < len(creneaux): pris.add((cid, q)); continue
-        j, apres = datetime.date.fromisoformat(q[:10]), max(q, maintenant.strftime("%Y-%m-%d %H:%M"))
+        rythme = (comptes.get(cid) or {}).get("rythme") or {}
+        creneaux = sorted(rythme.get("creneaux") or ["19:00"]); n = int(rythme.get("tous_les_n_jours") or 1)
+        j = maintenant.date()
         while True:
-            libre = next((f"{j} {h}" for h in creneaux if f"{j} {h}" > apres and (cid, f"{j} {h}") not in pris), None)
-            if libre and nb_jour(cid, str(j)) < len(creneaux): break
+            libre = None
+            if j.toordinal() % n == 0 and nb_jour(cid, str(j)) < len(creneaux):
+                libre = next((f"{j} {h}" for h in creneaux if f"{j} {h}" > depart and (cid, f"{j} {h}") not in pris), None)
+            if libre: break
             j += datetime.timedelta(days=1)
-        print(f"{v['id']} : créneau {q} déjà pris sur {cid} → {libre}", flush=True)
-        v["date_prevue"] = libre; pris.add((cid, libre))
-        (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+        pris.add((cid, libre))
+        if libre != q:
+            print(f"{v['id']} : {q} → {libre} (créneaux de {cid})", flush=True)
+            v["date_prevue"] = libre
+            (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
 
 
 def garantie(maintenant=None, jours=2):

@@ -857,6 +857,11 @@ def test_deux_videos_par_jour(tmp_path, monkeypatch):
         (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps(v)); pretes.append((tmp_path / i, v))
     publier.etaler(pretes, _dt.datetime(2026, 12, 6, 6, 0, tzinfo=publier.PARIS))
     assert [v["date_prevue"] for _, v in pretes] == ["2026-12-06 10:00", "2026-12-06 17:30", "2026-12-07 10:00"]
+    # tassées : une vidéo restée à une ancienne heure ou loin dans le temps prend le prochain créneau libre
+    v = {"id": "w", "compte": "a", "statut": "prete", "date_prevue": "2026-12-09 18:00"}
+    (tmp_path / "w").mkdir(); (tmp_path / "w" / "video.json").write_text(json.dumps(v))
+    publier.etaler([(tmp_path / "w", v)], _dt.datetime(2026, 12, 6, 12, 0, tzinfo=publier.PARIS))
+    assert v["date_prevue"] == "2026-12-06 17:30"
 
 
 def test_drama_attend_ses_clips():
