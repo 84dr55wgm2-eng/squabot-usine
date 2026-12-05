@@ -243,6 +243,10 @@ def sans_apparence(a):
     if not APPARENCE.search(a): return re.sub(r"\s{2,}", " ", a).strip(" ,.")
     morceaux = [m for m in re.split(r",\s*|\s+and\s+|\s+while\s+", a) if m.strip()]
     garde = [m for m in morceaux if not APPARENCE.search(m)]
+    if not garde:                                   # « takes off his sunglasses » : on retire juste l'objet
+        a = re.sub(r"\b(?:his|her|their|the|a|an)\s+(?:[\w-]+\s){0,2}" + mot + r"s?\b", "", a, flags=re.I)
+        a = re.sub(r"\b" + mot + r"s?\b", "", a, flags=re.I)
+        return re.sub(r"\s{2,}", " ", a).strip(" ,.")
     return re.sub(r"\s{2,}", " ", (" and ".join(garde) if garde else a)).strip(" ,.")
 
 
@@ -342,7 +346,7 @@ def repete(ep, b):
     (titre sur le même sujet, résumé presque identique) est refusé."""
     noms = {_n(w) for k, p in (b.get("persos") or {}).items() for w in [k, *str(p.get("qui", "")).split()[:3]]}
     pb, t, r = [], _cles(ep.get("titre")) - noms, _cles(ep.get("resume")) - noms
-    for e in (b.get("episodes") or [])[-8:]:
+    for e in [e for e in b.get("episodes") or [] if not e.get("rejete")][-8:]:
         communs = t & (_cles(e.get("titre")) - noms)
         if communs:
             pb.append(f"titre trop proche de l'épisode {e.get('n')} « {e.get('titre')} » (mots repris : {', '.join(sorted(communs))}) : "
@@ -384,11 +388,37 @@ def ecrire(cid, creneau, essais=8):
     return _ranger(cid, b, ep, n_ep, creneau)
 
 
+def consigne_claude(cid, maintenant=None):
+    """05/12 (8 essais refusés par la critique, les IA gratuites fortes saturées) : la tournée de Claude (cerveau.yml)
+    écrit l'épisode elle-même. Renvoie la consigne complète, ou « rien à écrire »."""
+    b, c = bible(cid), comptes_drama().get(cid)
+    if not b or not c: return f"{cid} : pas de série drama"
+    vids = _videos(cid)
+    if len(en_route(vids)) >= 2: return f"{cid} : rien à écrire (2 épisodes en route)"
+    n_ep = len([e for e in b.get("episodes") or [] if not e.get("rejete")]) + 1
+    return (_consigne(cid, b, n_ep, prochain_creneau(cid, c, vids, maintenant))
+            + f"\n\nÉcris ce JSON dans un fichier puis lance : python -m squabot drama deposer {cid} <fichier>")
+
+
+def deposer(cid, fichier, maintenant=None):
+    """Valide un épisode écrit par Claude (mêmes règles et même critique que le rédacteur gratuit) puis le range."""
+    from . import llm
+    b, c = bible(cid), comptes_drama().get(cid)
+    ep = llm.extraire_json(Path(fichier).read_text())
+    if isinstance(ep, dict) and "dialogue" not in ep:
+        ep = next((x for x in ep.values() if isinstance(x, dict) and "dialogue" in x), ep)
+    pb = valider(ep, b) or relire_redite(ep, b)
+    if pb: return "À CORRIGER puis redéposer : " + " ; ".join(pb)
+    vids = _videos(cid)
+    n_ep = len([e for e in b.get("episodes") or [] if not e.get("rejete")]) + 1
+    return "RANGÉ : " + str(_ranger(cid, b, ep, n_ep, prochain_creneau(cid, c, vids, maintenant)))
+
+
 def relire_redite(ep, b):
     """05/12 (créateur : Frigo ép. 2 = « la même histoire repostée ») : relecture par l'IA, comme un spectateur qui a vu
     les épisodes précédents. Une redite (même situation, scène déjà vue rejouée, aucun fait nouveau) est refusée."""
     from . import llm
-    eps = b.get("episodes") or []
+    eps = [e for e in b.get("episodes") or [] if not e.get("rejete")]   # 05/12 : la critique lisait les épisodes jetés
     passe = "\n".join(f"- Épisode {e['n']} « {e['titre']} » : {e['resume']}" for e in eps[-6:]) or "(aucun)"
     dia = "\n".join(f"{l.get('qui')} : {l.get('dit')}" for l in ep.get("dialogue") or [])
     q = (f"Épisodes déjà sortis d'une série de Shorts :\n{passe}\n\nNouvel épisode proposé, titre « {ep.get('titre')} » :\n{dia}\n\n"

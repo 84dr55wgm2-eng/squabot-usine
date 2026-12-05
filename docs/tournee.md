@@ -125,6 +125,13 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    écris des sujets d'une même série quand c'est naturel, pour qu'elle se regarde d'une traite.
 6 ter. **Variété** : lance `python -m squabot variete` ; si une chaîne dépasse 35, écris ses prochaines vidéos dans
    des formes et accroches qu'elle n'a pas utilisées récemment.
+6 quater. **Séries drama (Frigo Drama)** : pour chaque chaîne drama, lance `python -m squabot drama consigne <chaîne>`
+   (`frigodrama`). Si elle répond « rien à écrire », passe. Sinon c'est TOI qui écris l'épisode (les IA gratuites
+   écrivent des histoires incohérentes) : suis la consigne à la lettre (méthode courts dramas : choc à 0-3 s, un fait
+   NOUVEAU qui découle logiquement des épisodes sortis, répliques ≤ 12 mots avec un ton, actions qui bougent, sans
+   décrire l'apparence), écris le JSON dans `donnees/brouillon-<chaîne>.json`, puis
+   `python -m squabot drama deposer <chaîne> donnees/brouillon-<chaîne>.json`. « À CORRIGER » → corrige et
+   redépose (3 fois au plus) ; « RANGÉ » → fini, le pilote dessine et fabrique seul. Ne touche à rien d'autre de la série.
 7. **Journal** : écris `data/journal/<date>.md` en 5 lignes maximum (vidéos écrites, corrigées, sujets écartés et pourquoi).
 
 8. **Le dimanche seulement : bilan de la semaine (remplace l'audit du créateur)**. Lis `data/analyse/palmares.md`,

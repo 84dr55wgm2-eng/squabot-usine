@@ -71,7 +71,7 @@ jobs:
           claude_args: >-
             --model ${{ steps.reglages.outputs.modele }}
             --max-turns ${{ steps.reglages.outputs.tours }}
-            --allowedTools "Read,Write,Edit,Glob,Grep,WebFetch,WebSearch,Bash(python -m squabot verifier),Bash(python -m squabot variete),Bash(python -m squabot x regarder:*),Bash(ls:*),Bash(date:*)"
+            --allowedTools "Read,Write,Edit,Glob,Grep,WebFetch,WebSearch,Bash(python -m squabot verifier),Bash(python -m squabot variete),Bash(python -m squabot drama consigne:*),Bash(python -m squabot drama deposer:*),Bash(python -m squabot x regarder:*),Bash(ls:*),Bash(date:*)"
       - name: Enregistrer et lancer la fabrication
         if: steps.jeton.outputs.ok == 'oui'
         env: {GH_TOKEN: "${{ github.token }}"}
@@ -79,7 +79,7 @@ jobs:
           python -m squabot etat || true          # l'appli voit tout de suite les vidéos écrites
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add -A data themes docs/exigences-montage.md 2>/dev/null || git add -A data
+          git add -A data themes lots docs/exigences-montage.md 2>/dev/null || git add -A data lots
           if ! git diff --cached --quiet; then
             git commit -m "Tournée de nuit : vidéos écrites [skip ci]"
             for i in 1 2 3 4; do git pull --rebase -X theirs origin main && git push && break; sleep $((i * 5)); done

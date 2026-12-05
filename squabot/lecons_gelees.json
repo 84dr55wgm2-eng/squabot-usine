@@ -1022,5 +1022,13 @@
   "motif": "écran noir|image .*noire|passage noir",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "drama-ecrit-par-claude": {
+  "id": "drama-ecrit-par-claude",
+  "symptome": "Frigo ép. 3 : 16 essais refusés « logique 4/10 » ; la critique lisait les épisodes jetés (Ananas en frigo, espace) et les IA fortes gratuites étaient saturées (flash-lite écrivait).",
+  "regle": "La critique et l'anti-redite ne lisent que les épisodes sortis ; la tournée de Claude (abonnement) écrit l'épisode drama elle-même (drama consigne → drama deposer, mêmes règles et même critique), le rédacteur gratuit reste en secours.",
+  "motif": "logique [0-5]/10",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
