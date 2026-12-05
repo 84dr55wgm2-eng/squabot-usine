@@ -33,6 +33,8 @@ def test_debut_flou():
     assert placement.ouverture_floue([-1, 200, 200, 200] + [200] * 10) is None         # 1 image noire (Iron Man)
     assert placement.ouverture_floue([20, 200, 200, 200] + [200] * 10) is None         # 1 seule image de transition
     assert placement.ouverture_floue([700, 710, 700, 702] + [2573] * 10) is None       # Slingshot : scène peu détaillée, nette
+    assert placement.ouverture_floue([32, 33, 32, 34] + [41] * 10) is None             # 4x4 WTF : crue boueuse partout, pas un début flou
+    assert placement.ouverture_floue([12, 12, 13, 14] + [43] * 10)                     # JB Mpiana : vrai début flou
     import cv2                                                                          # ciel uni + tour nette (Slingshot)
     rng = np.random.default_rng(2); tex = rng.integers(0, 255, (1920, 1080), dtype=np.uint8)
     ciel = np.full((1920, 1080), 170, np.uint8); ciel[:, 500:580] = tex[:, 500:580]

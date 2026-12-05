@@ -140,7 +140,9 @@ def ouverture_floue(net):
     if not reste: return None
     ref = reste[len(reste) // 2]
     debut = [x for x in net[:4] if x >= 0]
-    flous = [x for x in debut if x < 60 or (x < 0.4 * ref and x < NET_SUR)]
+    # 05/12 : le seuil absolu (60) ne vaut que si le reste est nettement plus net ; une scène peu contrastée d'un bout à
+    # l'autre (crue boueuse du 4x4 WTF : 32 contre 41) n'est pas un début flou.
+    flous = [x for x in debut if (x < 60 and x < 0.6 * ref) or (x < 0.4 * ref and x < NET_SUR)]
     if ref > 0 and len(flous) >= 2:
         return f"début flou : netteté {min(flous):.0f} dans les 2 premières secondes contre {ref:.0f} pour le reste"
     return None
