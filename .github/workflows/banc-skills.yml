@@ -1,0 +1,102 @@
+# 05/12 (créateur : « je ne touche à aucun montage ») : banc d'essai des skills de montage 100 % automatique.
+# Même commande pour chacun : un long format Story2fou (4-6 min, 16:9) fait par Claude seul (abonnement, comme le cerveau),
+# avec le skill choisi ; « aucun » = Claude sans skill (témoin). Chaque skill est figé sur la version relue le 05/12.
+# Sécurité : code tiers → aucun secret de l'usine dans cet atelier (ni données privées, ni YouTube, ni clés), seulement Claude.
+name: Banc d'essai des skills de montage
+on:
+  workflow_dispatch:
+    inputs:
+      skills: {description: "liste séparée par des virgules", required: false, default: "openmontage,recap,podcastmaker,explainroo,aucun"}
+      modele: {description: "modèle Claude", required: false, default: "opus"}
+permissions: {contents: read, id-token: write}   # id-token : demandé par claude-code-action
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    outputs: {m: "${{ steps.m.outputs.m }}"}
+    steps:
+      - id: m
+        env: {S: "${{ inputs.skills }}"}
+        run: python3 -c "import json,os;print('m='+json.dumps([s.strip() for s in os.environ['S'].split(',') if s.strip()]))" >> $GITHUB_OUTPUT
+  essai:
+    needs: liste
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 1                      # un à la fois : ne pas épuiser l'abonnement d'un coup
+      matrix: {skill: "${{ fromJson(needs.liste.outputs.m) }}"}
+    steps:
+      - uses: actions/checkout@v4          # dépôt public seulement (claude-code-action travaille dans un dépôt git)
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Outils de base (gratuits)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu fonts-noto-color-emoji >/dev/null
+          pip install -q edge-tts==7.2.3 yt-dlp
+          mkdir -p sortie travail
+      - name: Skill (version figée)
+        env: {SKILL: "${{ matrix.skill }}"}
+        run: |
+          case "$SKILL" in
+            openmontage)  R=OpenMontageInc/OpenMontage;          C=ba0f204eabf9e9e7ecbc7ad2f14a0c4988e39745 ;;
+            recap)        R=zenstory-ai/video-recap-skills;      C=f3412c9ffe726395b73754e25de1e4906313060a ;;
+            podcastmaker) R=Agents365-ai/video-podcast-maker;    C=fca9b97f5e30fccd1b97c598f288a625e21e11b5 ;;
+            explainroo)   R=vincentsch/explainroo;               C=5dbd3af80c278d3646afd0da0a4e524032cf52d8 ;;
+            aucun)        exit 0 ;;
+            *) echo "skill inconnu"; exit 1 ;;
+          esac
+          git clone -q --filter=blob:limit=20m https://github.com/$R skill && git -C skill checkout -q $C
+          echo "Skill $R @ $C"
+      - name: Commande
+        env: {SKILL: "${{ matrix.skill }}"}
+        run: |
+          cat > travail/COMMANDE.md <<'EOF'
+          # Commande : un long format pour la chaîne YouTube « Story2fou » (récits vrais, en français)
+
+          Sujet : **Apollo 13 — « Houston, on a eu un problème »** : l'explosion du 13 avril 1970 et le retour de l'équipage.
+
+          - Durée 4 à 6 minutes, 1920×1080, 30 i/s, MP4 H.264 + AAC, son à -14 LUFS environ.
+          - Narration en français, ton conteur, phrases courtes, accroche forte dans les 5 premières secondes.
+            Voix : edge-tts, voix `fr-FR-HenriNeural` (gratuite, déjà installée) pour toutes les versions.
+          - Images : VRAIES images d'archives libres (NASA = domaine public, Archive.org, Wikimedia Commons), en mouvement
+            dès que possible ; pas de diaporama de photos fixes ; une image nouvelle à chaque plan ; jamais d'écran noir.
+          - Sous-titres français mot à mot lisibles, musique libre de droits discrète, sources citées à la fin.
+          - Faits vérifiés (sources lues et citées) ; aucune invention.
+          - **Tout gratuit** : aucune clé d'API payante, aucun service payant, aucune inscription. Si le skill propose un
+            fournisseur payant, prendre son équivalent gratuit ou local. Ne jamais lancer d'installateur « curl … | sh ».
+          - Aucune question à un humain : personne ne répondra. Décider seul, aller jusqu'au bout.
+
+          Livrer dans `sortie/` : `video.mp4`, et `NOTES.md` (étapes suivies, outils utilisés, durée de chaque étape,
+          problèmes rencontrés, ce que tu améliorerais). Vérifier la vidéo finie avant de s'arrêter (ffprobe + quelques
+          images extraites regardées).
+          EOF
+          if [ "$SKILL" = aucun ]; then echo "Pas de skill : fais au mieux avec les outils installés." >> travail/COMMANDE.md
+          else echo "Utilise le skill installé dans \`skill/\` : lis d'abord son README / AGENT_GUIDE / SKILL.md et suis sa méthode." >> travail/COMMANDE.md; fi
+          date -u +%s > travail/debut
+      - name: Montage par Claude
+        uses: anthropics/claude-code-action@v1
+        continue-on-error: true
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Lis travail/COMMANDE.md et exécute-la entièrement, seul, jusqu'à sortie/video.mp4 vérifiée.
+          claude_args: >-
+            --model ${{ inputs.modele }}
+            --max-turns 250
+            --allowedTools "Read,Write,Edit,Glob,Grep,WebFetch,WebSearch,Bash"
+      - name: Bilan
+        if: always()
+        env: {SKILL: "${{ matrix.skill }}"}
+        run: |
+          echo "skill=$SKILL minutes=$(( ($(date -u +%s) - $(cat travail/debut)) / 60 ))" | tee sortie/temps.txt
+          if [ -f sortie/video.mp4 ]; then
+            ffprobe -v error -show_entries format=duration:stream=codec_name,width,height -of compact sortie/video.mp4 | tee -a sortie/temps.txt
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 sortie/video.mp4 | cut -d. -f1)
+            ffmpeg -v error -i sortie/video.mp4 -vf "fps=24/${d:-60},scale=320:-1,tile=6x4" -frames:v 1 -y sortie/planche.jpg || true
+          else echo "PAS DE VIDÉO" | tee -a sortie/temps.txt; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "banc-${{ matrix.skill }}", path: sortie, retention-days: 7}
