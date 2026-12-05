@@ -6,7 +6,8 @@ Puis montage : clips bout à bout, son d'origine (voix + musique), sous-titres.
     python -m squabot drama-h3 monter <id> /tmp/sortie   → data/videos/<id>/video_h3.mp4 + planche_h3.jpg
 
 Leçons des essais (02/12, créateur) : p01 = 8,5/10 ; jeu trop appuyé à la fin d'un plan et bouche un peu saccadée →
-consigne « jeu retenu, gestes discrets », et pas de texte écrit dans le prompt (sinon H3 refait sa propre voix)."""
+consigne « jeu retenu, gestes discrets » (05/12 : ABANDONNÉE, elle donnait des personnages immobiles, « un PowerPoint »
+selon le créateur → jeu expressif, corps en mouvement, mesuré par controle.mouvement_local), et pas de texte écrit dans le prompt (sinon H3 refait sa propre voix)."""
 import base64, io, json, re, subprocess, unicodedata, urllib.request
 from pathlib import Path
 from . import config
@@ -82,10 +83,12 @@ def prompt(lot, decor, qui):
     visible = qui and f"fiche_{qui.lower()}" in refs
     if visible:
         parle = (f"The {_perso(lot, qui).split(' ', 1)[1]} is speaking with natural lip movements synchronized. "
-                 "Restrained, subtle acting: small natural head movements, soft blinking, no exaggerated gestures, "
-                 "the emotion stays in the eyes.")
+                 "Lively, expressive Pixar acting (05/12, créateur : « un PowerPoint ») : the whole body moves while "
+                 "talking - hand gestures, leaning forward, turning the head and shoulders, shifting weight, a step; "
+                 "facial expression changes with the words. Clear visible motion in every second.")
     else:
-        parle = "Nobody on screen speaks; mouths stay closed. Only slight natural motion: breathing, blinking, light."
+        parle = ("Nobody on screen speaks; mouths stay closed, but the characters react visibly: they turn their heads, "
+                 "shrug, cross their arms, step, look at each other. Clear visible motion in every second.")
     pluie = re.search(r"\brain", scene, re.I)
     son = "Rain falling, quiet night street." if pluie else "Quiet room tone."
     return ("For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n"
@@ -102,8 +105,8 @@ def prompt_ref(lot, decor, qui, fiches):
     defs = "\n".join(f"<Subject {i + 1}> is the {_perso(lot, q).split(' ', 1)[1]} from <Picture {i + 2}>." for i, q in enumerate(fiches))
     garde = " ".join(f"<Subject {i + 1}>: fully_preserved - exact same face, head, skin texture and clothes as <Picture {i + 2}>."
                      for i in range(len(fiches)))
-    parle = (f"The {_perso(lot, qui).split(' ', 1)[1]} speaks with natural lip movements that follow the soundtrack; restrained acting, "
-             "small head movements, soft blinking." if qui in fiches else "Nobody on screen speaks; mouths stay closed.")
+    parle = (f"The {_perso(lot, qui).split(' ', 1)[1]} speaks with natural lip movements that follow the soundtrack; lively expressive "
+             "acting, hand gestures, head and shoulders moving, body turning, clear visible motion in every second." if qui in fiches else "Nobody on screen speaks; mouths stay closed.")
     return (f"subject_definitions: {defs}\nsummary: [reference generation] 3D Pixar-style animation, the exact scene and "
             f"framing of <Picture 1>: {scene}.\nretention_analysis: <Picture 1>: scene layout, lighting and framing kept. {garde}\n"
             f"detailed_description: [Shot 1] {scene}. {parle} The camera slowly and smoothly pushes in.\n"

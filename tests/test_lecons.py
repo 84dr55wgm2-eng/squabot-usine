@@ -1081,3 +1081,5 @@ def test_drama_mouvement_mesure(tmp_path):
     assert m is not None and m < controle.SEUIL_MOUVEMENT
     assert "mouvement_local(final)" in (ICI / "squabot/drama_h3.py").read_text()
     assert "personnages quasi immobiles" in (ICI / "squabot/controle.py").read_text()
+    h3 = (ICI / "squabot/drama_h3.py").read_text()
+    assert "Restrained, subtle" not in h3 and "restrained acting" not in h3 and h3.count("clear visible motion") + h3.count("Clear visible motion") >= 3
