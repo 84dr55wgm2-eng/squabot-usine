@@ -11,3 +11,12 @@ usage gratuit, commercial compris, sans attribution obligatoire. Copiés depuis 
 - `click.mp3` : appui sur le bouton d'appel à l'action
 
 Fichiers SoundKit (github.com/soundza/soundkit), audio CC0 1.0, ajoutés par l'atelier bruitages.yml :
+- `book-page-flip.mp3` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/book-page-flip
+- `paper-3.mp3` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/paper-3
+- `money-bag-jingle.mp3` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/money-bag-jingle
+- `cash-register-closing.mp3` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/cash-register-closing
+- `metallic-grate-hit.mp3` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/metallic-grate-hit
+- `bah-dum-tss-sting.mp3` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/bah-dum-tss-sting
+- `horn-fail-wah-wah-low.mp3` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/horn-fail-wah-wah-low
+- `typewriter-ding.mp3` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/typewriter-ding
+- `cartoon-pop-up-appearance.mp3` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/cartoon-pop-up-appearance
