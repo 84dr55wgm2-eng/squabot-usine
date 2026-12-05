@@ -950,5 +950,21 @@
   "motif": "m[êe]me histoire|repost|r[ée]p[ée]t[ée]e?|redite",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "type-plan-nettoye": {
+  "id": "type-plan-nettoye",
+  "symptome": "Plan 4 : type «  illustration » inconnu (espace en trop venu du rédacteur) : 10 fabrications de suite ratées, vidéo bloquée.",
+  "regle": "Le type d'un plan est nettoyé (espaces, majuscules) avant la fabrication ; un plan avec des visuels ou une scène reste une illustration.",
+  "motif": "type .* inconnu",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
+ },
+ "telechargement-sans-blocage": {
+  "id": "telechargement-sans-blocage",
+  "symptome": "gallery-dl bloqué (TimeoutExpired) : toute la fabrication du robot plantait au lieu d'essayer yt-dlp.",
+  "regle": "Un outil de téléchargement qui dépasse son délai ne fait jamais planter la fabrication : on passe au suivant (gallery-dl puis yt-dlp).",
+  "motif": "TimeoutExpired",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

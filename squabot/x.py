@@ -294,14 +294,21 @@ def telecharger(url, dossier):
     gallery-dl, puis yt-dlp (« bv*+ba/b », la variante au plus fort débit) ; on garde la meilleure des deux."""
     dossier = Path(dossier); dossier.mkdir(parents=True, exist_ok=True)
     conf = _conf()
-    subprocess.run(["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
-                   capture_output=True, text=True, timeout=600)
+    bloque = False
+    try:    # 05/12 : un gallery-dl bloqué (TimeoutExpired) faisait planter toute la fabrication ; yt-dlp prend le relais
+        subprocess.run(["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
+                       capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        print("  gallery-dl : délai dépassé, on passe à yt-dlp", flush=True); bloque = True
     videos = sorted(f for f in dossier.iterdir() if f.suffix.lower() == ".mp4")
-    if videos or "/video/" in url or "tiktok.com" in url:
+    if videos or "/video/" in url or "tiktok.com" in url or bloque:
         tmp = Path(tempfile.mkdtemp())
-        r = subprocess.run(["yt-dlp", "--cookies", _cookies_netscape(), "-f", "bv*+ba/b", "--merge-output-format", "mp4",
-                            "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--no-playlist" if ("/video/" in url or "tiktok.com" in url) else "--yes-playlist",
-                            "--quiet", "--no-warnings", url], capture_output=True, text=True, timeout=600)
+        try:
+            r = subprocess.run(["yt-dlp", "--cookies", _cookies_netscape(), "-f", "bv*+ba/b", "--merge-output-format", "mp4",
+                                "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--no-playlist" if ("/video/" in url or "tiktok.com" in url) else "--yes-playlist",
+                                "--quiet", "--no-warnings", url], capture_output=True, text=True, timeout=600)
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess([], 1, "", "yt-dlp : délai dépassé")
         meilleures = sorted(tmp.glob("*.mp4"))
         for k, f in enumerate(meilleures):
             cible = videos[k] if k < len(videos) else dossier / f"{url.rstrip('/').split('/status/')[-1].split('/')[0].split('?')[0]}_{k + 1}.mp4"

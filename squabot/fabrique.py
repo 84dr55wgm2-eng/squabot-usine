@@ -17,6 +17,9 @@ def ecrire(dossier, v):
     (Path(dossier) / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
 
 
+TYPES_PLAN = ("titre", "photo", "illustration", "fiche", "compteur", "score", "video")
+
+
 def verifier(v):
     c = config.compte(v["compte"])
     niveau = v.setdefault("niveau", c["theme_detail"].get("niveau", "tout-public"))
@@ -27,7 +30,12 @@ def verifier(v):
     if not config.reseaux_autorises(v["compte"], niveau):
         raise SystemExit(f"Aucun réseau du compte {v['compte']} n'accepte le niveau {niveau}.")
     for i, p in enumerate(v["plans"]):
-        if p.get("type") not in ("titre", "photo", "illustration", "fiche", "compteur", "score", "video"):
+        # 05/12 : « Plan 4 : type «  illustration » inconnu » (espace en trop venu du rédacteur) bloquait toute la
+        # fabrication. Le type est nettoyé ; un plan avec des visuels ou une scène reste une illustration.
+        t = str(p.get("type") or "").strip().lower()
+        if t not in TYPES_PLAN and (p.get("visuels") or p.get("scene")): t = "illustration"
+        if t: p["type"] = t
+        if p.get("type") not in TYPES_PLAN:
             raise SystemExit(f"Plan {i + 1} : type « {p.get('type')} » inconnu.")
         if "a" not in p:
             raise SystemExit(f"Plan {i + 1} : il manque « a » (les mots du script où le plan commence).")
