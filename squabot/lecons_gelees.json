@@ -686,5 +686,16 @@
   "motif": "voir la vidéo|aperçu.*appli",
   "depuis": "2026-12-05 16:20",
   "statut": "reglee"
+ },
+ "dessin-nvidia-premier": {
+  "id": "dessin-nvidia-premier",
+  "date": "2026-12-05",
+  "symptome": "tous les dessins passaient par Cloudflare (10 000 neurons/jour partagés) ; quota vidé, dessins refusés, et les images SANA de secours montraient mains, cravate et yeux déformés ; NVIDIA flux.1 restait muet 5 min (504)",
+  "regle": "le dessinateur gratuit sans quota partagé passe en premier (NVIDIA FLUX.2 klein 4B, 768×1344, ~1 min, vérifié sur image) ; Cloudflare n'est qu'un relais ou sert aux images avec référence ; un service plein n'est plus rappelé",
+  "garde": "dessin.nvidia + dessiner/dessiner_ref (NVIDIA d'abord, NVIDIA_PLEIN) + NVIDIA_API_KEY dans fabriquer/dessins + test",
+  "etape": "dessin",
+  "motif": "daily free allocation|HTTP 504|neurons",
+  "depuis": "2026-12-05 17:00",
+  "statut": "reglee"
  }
 }

@@ -794,7 +794,32 @@ def test_apercu_video_appli():
     assert "/^\\/v\\/" in reveil and '"Content-Type": "video/mp4"' in reveil and "Range" in reveil
 
 
-LECONS_MINIMUM = ['apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+def test_dessin_nvidia_premier(monkeypatch, tmp_path):
+    """Leçon dessin-nvidia-premier : NVIDIA (gratuit) dessine d'abord ; refusé → relais Cloudflare sans le rappeler."""
+    import base64, io, json, urllib.error
+    from squabot import dessin
+    appels = []
+    class R(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    def faux(req, timeout=0):
+        appels.append(req.full_url)
+        if "nvidia" in req.full_url: return R(json.dumps({"artifacts": [{"base64": base64.b64encode(b"jpg").decode()}]}).encode())
+        raise AssertionError("Cloudflare appelé alors que NVIDIA a dessiné")
+    monkeypatch.setenv("NVIDIA_API_KEY", "x"); monkeypatch.setattr(dessin, "NVIDIA_PLEIN", []); monkeypatch.setattr(dessin, "PLEIN", [])
+    monkeypatch.setattr("urllib.request.urlopen", faux)
+    assert dessin.dessiner("chat", tmp_path / "a.jpg") and len(appels) == 1
+    assert dessin.dessiner_ref("chat", tmp_path / "b.jpg") and "flux.2-klein-4b" in appels[-1]
+    def refus(req, timeout=0):
+        appels.append(req.full_url)
+        if "nvidia" in req.full_url: raise urllib.error.HTTPError(req.full_url, 429, "x", {}, io.BytesIO(b"too many"))
+        raise RuntimeError("cloudflare")
+    monkeypatch.setattr("urllib.request.urlopen", refus); monkeypatch.setattr(dessin, "_budget", lambda n: False); appels.clear()
+    dessin.dessiner("chat", tmp_path / "c.jpg"); dessin.dessiner("chat", tmp_path / "d.jpg")
+    assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
+
+
+LECONS_MINIMUM = ['dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

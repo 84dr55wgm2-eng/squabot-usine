@@ -104,13 +104,53 @@ def _plein():
     return None
 
 
+NVIDIA_PLEIN = []
+
+
+def nvidia(prompt, sortie, largeur=1024, hauteur=1024):
+    """05/12 : FLUX.2 [klein] 4B hébergé par NVIDIA (build.nvidia.com, gratuit avec NVIDIA_API_KEY) : ~1 min par image,
+    768×1344 accepté, net (vérifié sur image : yeux et mains propres). Ne touche pas au quota Cloudflare.
+    Pas d'image de référence (l'aperçu NVIDIA n'accepte que ses images d'exemple) ni de « seed »."""
+    k = (os.environ.get("NVIDIA_API_KEY") or "").strip()
+    if not k or NVIDIA_PLEIN: return None
+    corps = json.dumps({"prompt": prompt[:2048], "width": largeur, "height": hauteur, "steps": 4}).encode()
+    for essai in range(2):
+        try:
+            req = urllib.request.Request("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b", data=corps, method="POST",
+                                         headers={"Authorization": f"Bearer {k}", "Accept": "application/json", "Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=180) as r:
+                d = json.load(r)
+            b = ((d.get("artifacts") or [{}])[0].get("base64") or d.get("image"))
+            if not b: print("  nvidia : réponse vide", str(d)[:200], flush=True); return None
+            sortie = Path(sortie); sortie.parent.mkdir(parents=True, exist_ok=True); sortie.write_bytes(base64.b64decode(b))
+            try:
+                from .conso import noter; noter("image:nvidia")
+            except Exception: pass
+            return str(sortie)
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode(errors="replace")[:200]
+            print(f"  nvidia : HTTP {e.code} {msg}", flush=True)
+            if e.code in (401, 402, 403, 429):           # clé refusée ou crédits / débit épuisés : relais Cloudflare pour ce lancement
+                NVIDIA_PLEIN.append(1)
+                try:
+                    from .conso import noter; noter("image:nvidia", refus=True, jour=e.code != 429)
+                except Exception: pass
+                return None
+            if e.code in (400, 404, 422): return None
+            time.sleep(15)
+        except Exception as e:
+            print("  nvidia :", e, flush=True); time.sleep(15)
+    return None
+
+
 def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
     """Image FLUX.2 [klein] (verticale), avec jusqu'à 4 images de référence. Repli sur FLUX.1 sans référence."""
     sortie = Path(sortie)
     if sortie.exists(): return str(sortie)
-    if PLEIN: return None
+    if not refs and nvidia(prompt, sortie, largeur, hauteur): return str(sortie)    # sans référence : NVIDIA d'abord (gratuit)
+    if PLEIN: return nvidia(prompt, sortie, largeur, hauteur)                        # Cloudflare plein : NVIDIA sans référence
     compte, jeton = _cles()
-    if not (compte and jeton): print("  dessin : secrets Cloudflare absents", flush=True); return None
+    if not (compte and jeton): print("  dessin : secrets Cloudflare absents", flush=True); return nvidia(prompt, sortie, largeur, hauteur)
     fichiers = {f"input_image_{i}": _petite(r) for i, r in enumerate(list(refs)[:4])}
     for modele in KLEIN:
         neurons = cout(modele, largeur, hauteur, refs=len(fichiers))
@@ -143,9 +183,11 @@ def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
 
 
 def dessiner(prompt, sortie, graine=1, etapes=4):
-    """Une image (1024×1024, JPEG). Renvoie le chemin, ou None si refusé / quota atteint."""
+    """Une image (1024×1024, JPEG). Renvoie le chemin, ou None si refusé / quota atteint.
+    05/12 : NVIDIA (FLUX.2 klein 4B, gratuit) d'abord, Cloudflare (quota partagé) seulement en relais."""
     sortie = Path(sortie)
     if sortie.exists(): return str(sortie)
+    if nvidia(prompt, sortie): return str(sortie)
     if PLEIN: return None
     compte, jeton = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "").strip(), (os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip()
     import re
