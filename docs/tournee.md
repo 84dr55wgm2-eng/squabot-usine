@@ -127,8 +127,8 @@ de rétention et de sujets des plateformes), puis fais, dans l'ordre :
    des formes et accroches qu'elle n'a pas utilisées récemment.
 6 quater. **Séries drama (Frigo Drama)** : pour chaque chaîne drama, lance `python -m squabot drama consigne <chaîne>`
    (`frigodrama`). Si elle répond « rien à écrire », passe. Sinon c'est TOI qui écris l'épisode (les IA gratuites
-   écrivent des histoires incohérentes) : suis la consigne à la lettre (méthode courts dramas : choc à 0-3 s, un fait
-   NOUVEAU qui découle logiquement des épisodes sortis, répliques ≤ 12 mots avec un ton, actions qui bougent, sans
+   écrivent des épisodes plats) : suis la consigne à la lettre (méthode courts dramas : choc à 0-3 s, un fait NOUVEAU,
+   BRAINROT volontairement illogique — absurde de cuisine, aucune logique cherchée (créateur 05/12), répliques ≤ 12 mots avec un ton, actions qui bougent, sans
    décrire l'apparence), écris le JSON dans `donnees/brouillon-<chaîne>.json`, puis
    `python -m squabot drama deposer <chaîne> donnees/brouillon-<chaîne>.json`. « À CORRIGER » → corrige et
    redépose (3 fois au plus) ; « RANGÉ » → fini, le pilote dessine et fabrique seul. Ne touche à rien d'autre de la série.

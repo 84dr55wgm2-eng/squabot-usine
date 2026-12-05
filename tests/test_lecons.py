@@ -820,7 +820,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ['drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
@@ -1179,9 +1179,9 @@ def test_drama_methode_courts_dramas(monkeypatch):
           "chute": "fin heureuse", "titre": "t", "resume": "r", "suspense": "s"}
     pb = " ".join(drama.valider(ep, b))
     assert "plus de 16 mots" in pb and "« ton »" in pb and "« chute »" in pb and "plan_arc" in pb
-    monkeypatch.setattr(llm, "demander", lambda *a, **k: ('{"redite": false, "accroche": 4, "logique": 3, "surprise": 8, "a_corriger": "x"}', "e"))
+    monkeypatch.setattr(llm, "demander", lambda *a, **k: ('{"redite": false, "accroche": 4, "brainrot": 3, "surprise": 8, "a_corriger": "x"}', "e"))
     r = " ".join(drama.relire_redite({"titre": "x", "dialogue": []}, b))
-    assert "accroche 4/10" in r and "logique 3/10" in r and "surprise" not in r
+    assert "accroche 4/10" in r and "brainrot 3/10" in r and "surprise" not in r   # 05/12 : brainrot, pas logique
     src = (ICI / "squabot/voix.py").read_text()
     assert "Ne lis jamais ces indications" in src and "jamais à lire" in src
 
@@ -1242,3 +1242,16 @@ def test_drama_ecrit_par_claude():
         assert 'rejete' in inspect.getsource(f)
     assert "relire_redite" in inspect.getsource(drama.deposer)
     assert drama.sans_apparence("Ananas slowly takes off his dark sunglasses") == "Ananas slowly takes off"
+
+
+def test_frigo_brainrot_sans_logique(monkeypatch):
+    """Leçon frigo-brainrot-sans-logique (créateur 05/12) : Frigo Drama est du brainrot volontairement illogique ; la
+    critique note « brainrot » et ne pénalise jamais le manque de logique ; une « logique » basse ne bloque rien."""
+    import inspect
+    from squabot import drama, llm
+    src = inspect.getsource(drama)
+    assert "on ne cherche PAS de logique" in src and "pépins" in src and "limonade" in src
+    assert "NE PÉNALISE JAMAIS le manque de logique" in inspect.getsource(drama.relire_redite)
+    b = {"persos": {}, "episodes": [], "arc": {}}
+    monkeypatch.setattr(llm, "demander", lambda *a, **k: ('{"redite": false, "accroche": 9, "logique": 0, "brainrot": 9, "surprise": 9}', "e"))
+    assert drama.relire_redite({"titre": "x", "dialogue": []}, b) == []

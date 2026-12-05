@@ -132,12 +132,12 @@ def _consigne(cid, b, n_ep, creneau):
     prevu = next((e for e in arc.get("plan") or [] if int(e.get("n", 0)) == arc.get("episode", 0) + 1), None) if not nouvel_arc else None
     suite = (f"C'est l'épisode {arc.get('episode', 0) + 1} de l'arc « {arc.get('nom', '')} » (arc de {arc.get('longueur', 4)} épisodes). "
              f"Il reprend EXACTEMENT là où le précédent s'arrête."
-             + (f" Règle du monde de l'arc (à respecter) : {arc['regle']}." if arc.get("regle") else "")
+             + (f" Idée absurde de l'arc : {arc['regle']}." if arc.get("regle") else "")
              + (f" Événement prévu pour cet épisode : {prevu.get('evenement')} — fin prévue : {prevu.get('fin')}." if prevu else "")
              if not nouvel_arc else
              "L'arc précédent est fini : commence un NOUVEL arc (nouvelle situation, même bande de persos, 3 à 5 épisodes). "
-             "Écris d'abord son PLAN (« plan_arc ») : pour chaque épisode, un événement NOUVEAU et sa fin, de plus en plus fort, "
-             "et la « regle_du_monde » de l'arc (une seule idée absurde, posée dès le début, que tout l'arc respecte).")
+             "Écris d'abord son PLAN (« plan_arc ») : pour chaque épisode, un événement NOUVEAU et sa fin, de plus en plus fou "
+             "(« regle_du_monde » : facultatif, l'idée absurde de départ).")
     try: regles = lecons.regles("ecriture,montage")[:2500]
     except Exception: regles = ""
     return f"""Tu écris l'épisode {n_ep} de la série « {b['serie']} » (chaîne YouTube Shorts {cid}), pour le {creneau}.
@@ -190,7 +190,11 @@ MÉTHODE COURT-DRAMA (ateliers chinois de 短剧, chiffres de leurs plateformes 
   la voix le joue.
 - Chaque « action » de plan contient un MOUVEMENT visible (slams, jumps back, points, throws, falls, runs…) : la vidéo
   doit bouger, jamais deux persos figés qui se regardent.
-- Logique : l'absurde suit la règle du monde de l'arc ; pas d'idées folles empilées sans lien.
+- BRAINROT (créateur, 05/12) : on ne cherche PAS de logique. L'histoire est volontairement illogique, « ça n'a pas de
+  sens » : c'est le but. L'absurde vient de la nature d'aliment des persos, traitée comme une chose normale et cruelle :
+  un ananas qui doit manger ses propres pépins pour grandir, quelqu'un qui séquestre une orange pour vendre de la
+  limonade pressée avec SON jus, se faire éplucher, mixer, mettre au frigo, pourrir, germer, finir en salade… Plus
+  c'est absurde et assumé avec sérieux, mieux c'est. Seule exigence : lisible en une image (qui fait quoi à qui).
 - Anti-clichés interdits : amnésie, faux mort, jumeaux, « j'attends ce jour depuis 30 ans », héritage secret, « c'était un rêve ».
 - Fin (« chute ») : une des formes qui font rester — verite-coupee (la vérité à moitié dite, coupé), danger-imminent,
   nouveau-perso (quelqu'un entre, on voit son visage), replique-coupee (« En fait, je… »), gros-plan-fige, et en fin
@@ -325,8 +329,8 @@ def valider(ep, b):
     arc = b.get("arc") or {}
     if not (arc and arc.get("episode", 0) < arc.get("longueur", 4)):
         pa = ep.get("plan_arc") or []
-        if not (isinstance(pa, list) and 3 <= len(pa) <= 5) or not ep.get("regle_du_monde"):
-            pb.append("nouvel arc : il faut « plan_arc » (3 à 5 épisodes, un événement nouveau chacun) et « regle_du_monde »")
+        if not (isinstance(pa, list) and 3 <= len(pa) <= 5):
+            pb.append("nouvel arc : il faut « plan_arc » (3 à 5 épisodes, un événement nouveau chacun)")
     cl = [c for c in CLICHES if c in script.lower()]
     if cl: pb.append(f"cliché interdit : {cl[0]}")
     pb += repete(ep, b)
@@ -425,9 +429,11 @@ def relire_redite(ep, b):
          "1) Un spectateur qui a vu les épisodes précédents aurait-il l'impression de revoir la même histoire (même situation "
          "redite, scène déjà montrée rejouée, aucun fait vraiment nouveau, titre qui annonce le même sujet) ?\n"
          "2) Note sévèrement, comme un critique de courts dramas : « accroche » (les 3 premières secondes donnent-elles envie "
-         "de rester ? choc, geste, conflit = haut ; présentation calme = bas), « logique » (l'absurde suit-il une règle "
-         "claire, ou est-ce des idées empilées sans lien ?), « surprise » (devine-t-on la fin dès le début ?).\n"
-         'Réponds en JSON seulement : {"redite": true|false, "pourquoi": "1 phrase", "accroche": 0-10, "logique": 0-10, '
+         "de rester ? choc, geste, conflit = haut ; présentation calme = bas), « brainrot » (c'est une série BRAINROT voulue "
+         "illogique : l'absurde de cuisine fait-il dire « QUOI ?! » — aliments pressés, épluchés, mixés, pépins, jus, frigo — "
+         "et se lit-il en une image ? Histoire sage ou raisonnable = bas ; NE PÉNALISE JAMAIS le manque de logique), "
+         "« surprise » (devine-t-on la fin dès le début ?).\n"
+         'Réponds en JSON seulement : {"redite": true|false, "pourquoi": "1 phrase", "accroche": 0-10, "brainrot": 0-10, '
          '"surprise": 0-10, "a_corriger": "1 phrase"}')
     try:
         texte, _ = llm.demander([{"role": "user", "content": q}], json_attendu=True, temperature=0, max_tokens=300)
@@ -437,7 +443,8 @@ def relire_redite(ep, b):
     pb = [f"redite d'un épisode déjà sorti : {r.get('pourquoi', '')} — raconte un NOUVEL événement (leçon serie-sans-repetition)"] \
         if r.get("redite") and eps else []
     # 05/12 (méthode courts dramas, ép. 5 « immeuble dans l'espace » = idées empilées) : note critique minimale
-    for k, mini in (("accroche", 7), ("logique", 6), ("surprise", 6)):
+    # 05/12 (créateur : « on ne cherche vraiment pas de logique ») : « logique » remplacé par « brainrot »
+    for k, mini in (("accroche", 7), ("brainrot", 6), ("surprise", 6)):
         try: n = float(r.get(k))
         except (TypeError, ValueError): continue
         if n < mini: pb.append(f"critique : {k} {n:g}/10 (minimum {mini}) — {r.get('a_corriger', '')}")

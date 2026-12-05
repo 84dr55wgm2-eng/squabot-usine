@@ -1030,5 +1030,13 @@
   "motif": "logique [0-5]/10",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "frigo-brainrot-sans-logique": {
+  "id": "frigo-brainrot-sans-logique",
+  "symptome": "Créateur 05/12 : Frigo Drama est du brainrot, « on ne cherche vraiment pas de logique » (ananas qui mange ses pépins pour grandir, orange séquestrée pressée en limonade) ; la critique refusait les épisodes pour « logique 4/10 ».",
+  "regle": "Frigo Drama = absurde de cuisine volontairement illogique, assumé avec sérieux ; la critique note « brainrot » (≥ 6) et ne pénalise jamais le manque de logique ; seule exigence, lisible en une image et tout public.",
+  "motif": "logique [0-9]+/10",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
