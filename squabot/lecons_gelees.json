@@ -620,5 +620,16 @@
   "motif": "programm[ée]e? (deux|2) fois|en double|doublon.*(appli|programme)|appara[iî]t deux fois",
   "depuis": "2026-12-05 10:30",
   "statut": "reglee"
+ },
+ "etat-sans-coffre": {
+  "id": "etat-sans-coffre",
+  "date": "2026-12-05",
+  "symptome": "la veille 𝕏 échouait à chaque passage depuis le 04/12 au soir (ModuleNotFoundError cryptography) car l'état de l'appli importait le coffre des réseaux",
+  "regle": "une partie annexe (état, affichage) ne fait jamais planter un atelier ; chaque atelier installe ce que son code importe",
+  "garde": "etat.ecrire attrape l'absence du coffre (réseaux vides) + x.yml installe cryptography + test",
+  "etape": "atelier",
+  "motif": "ModuleNotFoundError|No module named",
+  "depuis": "2026-12-05 11:00",
+  "statut": "reglee"
  }
 }

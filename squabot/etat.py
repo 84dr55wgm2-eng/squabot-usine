@@ -105,8 +105,11 @@ def ecrire():
                 if isinstance(e, (list, tuple)) and len(e) == 2: lo += e[0]; hi += e[1]
         return [round(lo, 2), round(hi, 2)]
     chaines = []
-    from . import coffre
-    coffre_branches = coffre.branches()
+    try:                                  # leçon etat-sans-coffre (05/12) : un atelier sans « cryptography » ne plante plus
+        from . import coffre
+        coffre_branches = coffre.branches()
+    except Exception as e:
+        print("  réseaux des chaînes indisponibles :", e, flush=True); coffre_branches = {}
     for cid, c in comptes.items():
         y = st.get(cid, {})       # 03/12 : les chaînes en préparation figurent aussi dans l'appli, marquées
         nom = (y.get("titre") or c.get("nom", cid)) + ("" if c.get("actif", True) else " · en préparation")
