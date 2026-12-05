@@ -659,6 +659,10 @@ def decouper(plans, densite=2.2, clips=None):
         cles = p.get("_cles", [])
         if p["type"] in ("titre", "fiche", "compteur", "score"):
             p["_fond"] = cles[0] if cles else (dernier or (tous[0] if tous else None))
+            propre = [c for c in cles if c in clips]
+            if propre:                   # 05/12 (Yamal) : le carton a son propre passage de clip → il joue derrière, jamais figé
+                p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": propre[0], "decalage": 0}]
+                dernier, joue = propre[0], p["_fin"] - p["_debut"]; continue
             if dernier not in clips:     # carton AVANT tout clip (souvent le tout début) : le 1er clip démarre déjà derrière,
                 suivant = next((c for c in tous if c in clips), None)        # jamais une image figée (02/12, 1 vue)
                 if suivant: dernier, joue = suivant, 0.0

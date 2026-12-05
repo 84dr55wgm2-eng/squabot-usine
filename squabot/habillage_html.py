@@ -135,7 +135,17 @@ OUTILS_CSS = (".badge{position:absolute;left:50%;top:560px;width:250px;height:25
               ".fic small{display:inline-block;font:900 30px Mont,sans-serif;color:#000;background:#FFE500;padding:8px 18px 8px 50px;"
               "text-transform:uppercase}.fic b{display:block;font:900 68px/1.05 Mont,sans-serif;color:#000;background:#fff;"
               "padding:14px 30px 14px 50px;text-transform:uppercase}.fic em{display:block;font:800 36px Mont,sans-serif;font-style:normal;"
-              "color:#fff;background:rgba(0,0,0,.78);padding:10px 30px 12px 50px}")
+              "color:#fff;background:rgba(0,0,0,.78);padding:10px 30px 12px 50px}"
+              # 05/12 (Yamal) : tableau de score (plan "score") en style viral, posé sur un clip qui bouge
+              ".sco{position:absolute;left:60px;right:60px;top:430px;opacity:0;font-family:Mont,sans-serif;text-align:center}"
+              ".sco i{display:inline-block;font:900 46px Mont,sans-serif;font-style:normal;color:#000;background:#FFE500;"
+              "padding:10px 28px;border-radius:14px;text-transform:uppercase;margin-bottom:20px}"
+              ".sco .bd{display:flex;align-items:center;justify-content:center;background:rgba(10,10,14,.88);border-radius:40px;"
+              "padding:34px 16px 30px;box-shadow:0 18px 50px rgba(0,0,0,.55);border:6px solid #fff}"
+              ".sco .eq{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}"
+              ".sco .eq b{font-size:230px;line-height:1;color:#fff;font-weight:900}.sco .eq.gagne b{color:#FFE500}"
+              ".sco .eq span{font:900 50px Mont,sans-serif;color:#fff;text-transform:uppercase;white-space:nowrap}"
+              ".sco .tr{font:900 150px Mont,sans-serif;color:#fff;padding:0 6px 40px}")
 
 
 RELIEF = ",".join(f"{k}px {k}px 0 #0b5f55" for k in range(1, 9)) + ",10px 14px 22px rgba(0,0,0,.55)"
@@ -260,6 +270,17 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             js += [f'tl.fromTo("#h{i} > *",{{x:-1000}},{{x:0,duration:.35,ease:"power4.out",stagger:.08}},{t + .05:.2f});',
                    f'tl.set("#h{i}",{{opacity:1}},{t + .05:.2f});',
                    f'tl.to("#h{i} > *",{{x:-1000,duration:.25,ease:"power3.in",stagger:.05}},{max(t + .8, fin - .3):.2f});']
+        if p.get("type") == "score" and p.get("score") and not p.get("texte"):
+            eq = [str(e) for e in (p.get("equipes") or ["", ""])][:2] + ["", ""]
+            sc = [int(x) for x in p["score"]][:2] + [0, 0]
+            g = 0 if sc[0] > sc[1] else 1 if sc[1] > sc[0] else -1
+            corps.append(f'<div class="sco" id="s{i}">' + (f'<i>{_e(p["legende"])}</i>' if p.get("legende") else "") + '<div class="bd">'
+                         + "".join(f'<div class="eq{" gagne" if g == j else ""}"><b id="s{i}_{j}">{sc[j]}</b>'
+                                   f'<span style="font-size:{int(min(50, 700 / max(1, len(eq[j]))))}px">{_e(eq[j])}</span></div>'
+                                   + ('<div class="tr">-</div>' if j == 0 else "") for j in range(2)) + "</div></div>")
+            js += [f'tl.fromTo("#s{i}",{{opacity:0,y:-260,scale:.85}},{{opacity:1,y:0,scale:1,duration:.4,ease:"back.out(1.8)"}},{t + .05:.2f});',
+                   f'tl.fromTo("#s{i} .gagne b",{{scale:1.6}},{{scale:1,duration:.45,ease:"elastic.out(1,.5)"}},{t + .4:.2f});',
+                   f'tl.to("#s{i}",{{opacity:0,y:-60,duration:.25}},{max(t + .8, fin - .25):.2f});']
         f = p.get("fleche")
         if isinstance(f, dict):              # flèche rouge qui guide le regard vers LE détail (x, y : 0-1 de l'image)
             x, y = float(f.get("x", .5)) * 1080, float(f.get("y", .45)) * 1920

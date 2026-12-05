@@ -352,7 +352,7 @@ REGLES_ACTU = """- ON MONTRE L'ÉVÉNEMENT, on ne le raconte pas sur des images 
   05/12 (créateur, Yamal : « on dit penalty, on ne voit pas le penalty ; on parle d'une autre action, on le voit
   danser ») : CHAQUE action racontée (but, penalty, dribble, blessure, sortie, geste) a SON passage dans un clip, vu
   sur la planche à la seconde choisie. Une action qu'AUCUNE planche ne montre ne se raconte pas comme si on la voyait :
-  une phrase courte sur un plan "score" ou "compteur", ou on la retire. Jamais une action dite posée sur une autre. Un clip flou, hors sujet ou d'un autre match : ne pas l'utiliser.
+  une phrase courte sur un plan "score" ou "compteur" (avec "visuels" : un autre passage de clip qui BOUGE derrière, foule ou joueurs, jamais une image figée), ou on la retire. Jamais une action dite posée sur une autre. Un clip flou, hors sujet ou d'un autre match : ne pas l'utiliser.
   Un clip FILMÉ SUR UN ÉCRAN (télé, ordinateur, téléphone : reflets, moiré, bords ou cadre d'écran visibles, image penchée) ou pixelisé : ne JAMAIS l'utiliser, sur aucune chaîne.
 - Le score se montre DANS le clip (l'incrustation de la télé) : sur la phrase qui donne le score, prends un passage
   où le score est visible et ajoute au visuel "zoom": 1.3 à 1.8 et "centre": [x, y] (0 à 1 dans l'image d'origine) pour

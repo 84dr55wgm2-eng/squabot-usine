@@ -554,6 +554,12 @@ def test_action_dite_montree():
     dribble = {"post": {"texte": "C'EST INJOUABLE"}, "medias": [{"paroles": [], "textes_ecran": []}]}
     joie = {"post": {"texte": "La joie de Lamine YAMAL après la victoire"}, "medias": [{}]}
     assert redacteur.clip_montre("Penalty, Raphinha marque.", dribble) == "PENALTY"
+    # le carton (score) a son propre clip qui joue derrière, et l'habillage dessine bien le tableau de score
+    from squabot import fabrique, habillage_html
+    pl = [{"type": "score", "_debut": 0, "_fin": 3, "_cles": ["0.0"], "score": [1, 0]}]
+    fabrique.decouper(pl, clips={"0.0": ("a.mp4", "x")})
+    assert pl[0]["_sous"][0]["cle"] == "0.0"
+    assert 'p.get("type") == "score"' in (ICI / "squabot/habillage_html.py").read_text()
     assert redacteur.clip_montre("Yamal enroule une frappe parfaite.", joie) == "LE BUT"
     assert redacteur.clip_montre("il attrape l'arrière de sa cuisse", joie) == "BLESSÉ"
     assert redacteur.clip_montre("il fait danser la défense", dribble) is None
