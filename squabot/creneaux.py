@@ -64,7 +64,7 @@ def choisir(mesure, n, jour, actuels=()):
 def calculer(par, maintenant=None):
     """par = palmarès {chaîne: lignes avec indice} → écrit creneaux.json ; renvoie les lignes markdown du palmarès."""
     maintenant = maintenant or datetime.datetime.now(PARIS)
-    sortie, md = {}, ["# Créneaux choisis sur les vraies vues", ""]
+    sortie, md = {}, ["## Créneaux choisis sur les vraies vues (1 heure testée par jour tant que tout n’est pas mesuré)", ""]
     for cid, c in config._lire("comptes").items():
         r = c.get("rythme") or {}
         actuels = r.get("creneaux") or []
