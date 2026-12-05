@@ -1357,3 +1357,12 @@ def test_creneaux_sur_vues():
     plein = {c: [1, 1, 1] for c in CANDIDATS}; plein["15:00"] = [5, 5, 5]; plein["07:00"] = [3, 3, 3]
     assert choisir(plein, 2, jours[0]) == (["07:00", "15:00"], None)
     assert proche("08:00") == "07:00" and proche("23:00") is None
+
+
+def test_creneau_fixe_du_createur():
+    import datetime
+    from squabot.creneaux import choisir, CANDIDATS
+    m = {c: [] for c in CANDIDATS}; m["07:00"] = [9, 9, 9]
+    for k in range(5):
+        cr, e = choisir(m, 2, datetime.date(2026, 12, 6) + datetime.timedelta(k), fixe="12:30")
+        assert "12:30" in cr and len(set(cr)) == 2 and e != "12:30"

@@ -43,11 +43,13 @@ def mesurer(lignes):
     return par
 
 
-def choisir(mesure, n, jour, actuels=()):
+def choisir(mesure, n, jour, actuels=(), fixe=None):
     """n créneaux : les meilleurs mesurés + (tant que tout n'est pas mesuré) 1 heure à tester, qui tourne chaque jour.
     Toujours n créneaux distincts (jamais moins de vidéos par jour) ; faute de mesure, les heures actuelles complètent."""
     med = {c: statistics.median(v) for c, v in mesure.items() if v}
     rang = sorted(med, key=lambda c: -med[c])
+    if fixe:                                                # heure imposée par le créateur : toujours gardée
+        rang = [fixe] + [c for c in rang if c != fixe]
     if all(len(mesure[c]) >= MINI for c in CANDIDATS):
         return sorted(rang[:n]), None
     garder = rang[:n - 1]
@@ -70,7 +72,8 @@ def calculer(par, maintenant=None):
         actuels = r.get("creneaux") or []
         if not c.get("actif") or len(actuels) < 2 or r.get("creneaux_auto") is False: continue
         mesure = mesurer(par.get(cid) or [])
-        cr, essai = choisir(mesure, min(len(actuels), len(CANDIDATS)), maintenant.date(), actuels)
+        fixe = proche(r["creneau_fixe"]) if r.get("creneau_fixe") else None
+        cr, essai = choisir(mesure, min(len(actuels), len(CANDIDATS)), maintenant.date(), actuels, fixe)
         sortie[cid] = {"creneaux": cr, "essai": essai, "mesure": {h: [len(v), round(statistics.median(v), 2) if v else None]
                                                                   for h, v in mesure.items()}}
         md.append(f"- **{cid}** : {', '.join(ottawa(h) for h in cr)} Ottawa"
