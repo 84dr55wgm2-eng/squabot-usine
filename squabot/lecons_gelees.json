@@ -730,5 +730,27 @@
   "motif": "ne d[ée]colle pas|0 vue|floppe",
   "depuis": "2026-12-05 19:00",
   "statut": "reglee"
+ },
+ "palmares-fiches-vides": {
+  "id": "palmares-fiches-vides",
+  "date": "2026-12-05",
+  "symptome": "le rédacteur recevait des listes « ce qui a marché » vides (fiche sans courbe = chaîne vide, erreur de parenthèses) et, depuis le 04/12, plus rien du tout (un avis du créateur stocké en objet faisait planter le palmarès)",
+  "regle": "chaque fiche de vidéo est écrite même sans courbe ; un avis du créateur peut être un texte ou un objet {note, texte}",
+  "garde": "palmares._fiche (courbe ajoutée à part) + palmares._avis + test",
+  "etape": "ecriture",
+  "motif": "palmarès indisponible|sequence item 0",
+  "depuis": "2026-12-05 19:30",
+  "statut": "reglee"
+ },
+ "succes-croises": {
+  "id": "succes-croises",
+  "date": "2026-12-05",
+  "symptome": "Glitch2fou et Frigo Drama floppent pendant que Story2fou et WTF Club font des milliers de vues ; chaque rédacteur ne voyait que sa propre chaîne (médiane 2 vues) et apprenait sur du vide",
+  "regle": "chaque rédacteur reçoit les principes mesurés sur toutes nos chaînes (émotion + enjeu humain, chute gardée pour la fin, 25-40 s, pas de compilation sans lien, sujet compris par tous) et les cartons des autres chaînes, à transposer",
+  "garde": "palmares.succes_croises (dans pour_redacteur) + gaming-tech.yaml (cap émotion) + test",
+  "etape": "ecriture",
+  "motif": "floppe|médiane [0-9] vues",
+  "depuis": "2026-12-05 19:30",
+  "statut": "reglee"
  }
 }

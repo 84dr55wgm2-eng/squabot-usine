@@ -98,7 +98,7 @@ def lignes():
             "heure_ottawa": JOURS[pub.astimezone(OTTAWA).weekday()] + pub.astimezone(OTTAWA).strftime(" %H h") if pub else None,
             "musique": v.get("credit_musique"), "note_controle": (v.get("controle") or {}).get("note"),
             "decrochage": decrochage(s, v), "experience": v.get("experience"), "consigne": v.get("consigne_version"),
-            "avis_createur": " ".join(x for x in (v.get("note_createur"), v.get("avis_pouce"), v.get("avis_createur")) if x) or None,
+            "avis_createur": " ".join(_avis(x) for x in (v.get("note_createur"), v.get("avis_pouce"), v.get("avis_createur")) if x) or None,
         })
     return out
 
@@ -137,14 +137,26 @@ def palmares():
     return par
 
 
+def _avis(a):
+    """05/12 : un avis du créateur peut être un objet {note, texte} (appli) : le palmarès entier plantait dessus (depuis
+    le 04/12, le rédacteur ne recevait plus l'audience de sa chaîne)."""
+    if isinstance(a, dict): return (f"{a['note']}/10 " if a.get("note") is not None else "") + str(a.get("texte") or "")
+    return str(a)
+
+
 def _fiche(x):
-    return (f"« {x['titre']} » : {x['vues']} vues ({x['verdict']}, ×{x['indice']} la médiane), {x['likes']} likes, "
-            f"{x['commentaires']} commentaires" + (f", regardée à {round(x['regarde_pct'])} %" if x.get("regarde_pct") else "")
-            + f" ; format {x['format'] or '?'}, {x['duree_s']} s, {x['clips']} plans de clips / {x['plans']}, publiée {x['heure_ottawa']} (Ottawa)"
-            + (f" ; avis du créateur : {x['avis_createur']}" if x.get("avis_createur") else "")
-            + (lambda d: f" ; COURBE : {d['reste_3s']} % encore là à 3 s, plus forte chute −{d['chute_pts']} pts à {d['chute_a_s']} s"
-               + (f" sur {d['plan_chute']}" if d.get("plan_chute") else "") + (f", revisionnée vers {d['revu_a_s']} s" if d["revu_a_s"] else "")
-               + f", {d['fin']} % à la fin")(x["decrochage"]) if x.get("decrochage") else "")
+    # 05/12 : la courbe est ajoutée à part — avant, faute de parenthèses, toute fiche sans courbe de décrochage sortait
+    # VIDE (le rédacteur ne voyait pas ses meilleures vidéos)
+    t = (f"« {x['titre']} » : {x['vues']} vues ({x['verdict']}, ×{x['indice']} la médiane), {x['likes']} likes, "
+         f"{x['commentaires']} commentaires" + (f", regardée à {round(x['regarde_pct'])} %" if x.get("regarde_pct") else "")
+         + f" ; format {x['format'] or '?'}, {x['duree_s']} s, {x['clips']} plans de clips / {x['plans']}, publiée {x['heure_ottawa']} (Ottawa)"
+         + (f" ; avis du créateur : {x['avis_createur']}" if x.get("avis_createur") else ""))
+    d = x.get("decrochage")
+    if d:
+        t += (f" ; COURBE : {d['reste_3s']} % encore là à 3 s, plus forte chute −{d['chute_pts']} pts à {d['chute_a_s']} s"
+              + (f" sur {d['plan_chute']}" if d.get("plan_chute") else "") + (f", revisionnée vers {d['revu_a_s']} s" if d.get("revu_a_s") else "")
+              + f", {d['fin']} % à la fin")
+    return t
 
 
 def lecons(cid, par=None, forcer=False):
@@ -193,12 +205,41 @@ def pour_redacteur(cid):
     try: le = lecons(cid, par)
     except Exception as e: le = ""; print("  leçons :", e, flush=True)
     if le: morceaux.append("LEÇONS TIRÉES DES CHIFFRES :\n" + re.sub(r"^_.*_\n+", "", le).strip())
+    try: x = succes_croises(cid, par)                # 05/12 (créateur) : ce qui marche sur NOS AUTRES chaînes
+    except Exception as e: x = ""; print("  succès croisés :", e, flush=True)
+    if x: morceaux.append(x)
     try:                                         # ce qui explose en ce moment dans la niche (radar, decortiquer.py)
         rad = json.loads((A() / "viraux.json").read_text()).get(cid) or []
         if rad: morceaux.append("CE QUI EXPLOSE EN CE MOMENT DANS LA NICHE (s'inspirer du FORMAT et de l'angle, jamais copier) :\n"
                                 + "\n".join(f"- ×{x.get('multiplicateur', '?')} la moyenne de sa chaîne, {x['vues']:,} vues : « {x['titre']} »" for x in rad[:5]))
     except Exception: pass
     return "\n\n".join(morceaux)
+
+
+PRINCIPES_SHORTS = (
+    "PRINCIPES MESURÉS SUR NOS 4 CHAÎNES (05/12, 4 semaines de données) :\n"
+    "- Les cartons racontent UNE histoire avec une ÉMOTION et un ENJEU humain ou animal (la gamine de 7 ans partie dernière "
+    "qui double tout le monde, le chien qui attend le bus, la France qui gagne à la dernière seconde, la mort d'un acteur "
+    "aimé). Les flops donnent de l'INFO (fiche technique, comparatif, liste de faits) sans personne à qui s'attacher.\n"
+    "- On ne dévoile JAMAIS la chute dans le titre ni dans la 1re phrase : la 1re phrase pose l'enjeu (« elle part avec un "
+    "énorme retard »), la chute arrive à la fin (« elle les a tous doublés »). Exemple raté : « Ce robot boxe un ours… "
+    "piloté par un humain » (réponse donnée à la 1re seconde → 2 vues).\n"
+    "- 25 à 40 s. Au-delà de 50 s, presque tout a floppé.\n"
+    "- Une compilation de clips SANS LIEN (« le chat, le phoque et 2 autres ») floppe ; 2 clips qui se répondent "
+    "(même émotion) ou un seul moment fort marchent.\n"
+    "- Sujet que TOUT LE MONDE comprend sans connaître la niche (un ado ET sa grand-mère).")
+
+
+def succes_croises(cid, par=None):
+    """Les meilleures vidéos de nos AUTRES chaînes (même formule d'écriture à transposer) + les principes mesurés."""
+    par = par or palmares()
+    autres = sorted((x for c, l in par.items() if c != cid for x in l if x.get("vues", 0) >= 300),
+                    key=lambda x: -x.get("vues", 0))[:5]
+    t = PRINCIPES_SHORTS
+    if autres:
+        t += ("\nNOS CARTONS SUR LES AUTRES CHAÎNES (transpose la RECETTE à ton thème, jamais le sujet) :\n"
+              + "\n".join(f"- [{x['compte']}] " + _fiche(x) for x in autres))
+    return t
 
 
 def _racines(t):

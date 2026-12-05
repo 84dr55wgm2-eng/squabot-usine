@@ -819,7 +819,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ['deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
@@ -879,3 +879,24 @@ def test_diagnostic_chaines():
     src = (ICI / "squabot/analyste.py").read_text()
     assert "def diagnostic" in src and "insightTrafficSourceType" in src and "regionRestriction" in src
     assert "squabot diagnostic" in (ICI / ".github/workflows/publier.yml").read_text()
+
+
+def test_palmares_fiches_vides():
+    """05/12 : toute fiche sans courbe de décrochage sortait vide, et un avis du créateur en objet faisait planter tout le
+    palmarès : depuis le 04/12 le rédacteur ne voyait plus ce qui marchait sur sa chaîne."""
+    from squabot import palmares
+    x = {"titre": "T", "vues": 10, "verdict": "bon", "indice": 2, "likes": 1, "commentaires": 0, "format": "actu",
+         "duree_s": 30, "clips": 3, "plans": 5, "heure_ottawa": "lun 06 h"}
+    assert palmares._fiche(x).startswith("« T »")
+    assert palmares._avis({"note": 8, "texte": "ok"}) == "8/10 ok"
+
+
+def test_succes_croises():
+    """05/12 (créateur : « regarder ce qui marche sur les 2 autres chaînes et l'adapter ») : chaque rédacteur reçoit les
+    principes mesurés + les cartons des AUTRES chaînes."""
+    from squabot import palmares
+    par = {"a": [], "b": [{"compte": "b", "titre": "Carton", "vues": 900, "verdict": "carton", "indice": 9, "likes": 9,
+                           "commentaires": 1, "format": "actu", "duree_s": 26, "clips": 4, "plans": 6, "heure_ottawa": "mer 06 h"}]}
+    t = palmares.succes_croises("a", par)
+    assert "ÉMOTION" in t and "chute" in t and "Carton" in t
+    assert "succes_croises(cid, par)" in (ICI / "squabot/palmares.py").read_text()
