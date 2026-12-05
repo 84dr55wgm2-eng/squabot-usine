@@ -91,6 +91,16 @@ def horde(sortie):
         print(f"horde : {e}", flush=True)
 
 
+def cloudflare(sortie):
+    """Un seul appel FLUX.1-schnell : le compte dessine-t-il de nouveau ? (affiche le code d'erreur exact sinon)."""
+    from . import dessin
+    t0 = time.time()
+    r = dessin.dessiner(PROMPT, sortie / "cloudflare.jpg", etapes=4)
+    print(f"cloudflare : {'ok' if r else 'refusé'} en {time.time() - t0:.0f} s", flush=True)
+
+
 if __name__ == "__main__":
     s = Path(sys.argv[1] if len(sys.argv) > 1 else "essai_images"); s.mkdir(parents=True, exist_ok=True)
+    import sys as _s
+    if "cloudflare" in _s.argv: cloudflare(s); raise SystemExit
     nvidia(s); horde(s); gemini(s); pollinations(s)
