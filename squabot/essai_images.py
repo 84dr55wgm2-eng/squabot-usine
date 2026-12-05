@@ -16,21 +16,23 @@ def nvidia(sortie):
     k = os.environ.get("NVIDIA_API_KEY")
     if not k: return print("nvidia : pas de clé")
     # 05/12 : l'hébergé refuse « seed » (422) et ne sert que 1024×1024 (doc : « Only width=1024 is supported ») → recadré en 9:16
-    for modele, corps in (("flux.1-schnell", {"steps": 4}), ("flux.1-dev", {"mode": "base", "cfg_scale": 3.5, "steps": 28}),
-                          ("flux.1-kontext-dev", None)):
-        if corps is None: continue
+    # 05/12 : flux.1 schnell/dev → 504 au bout de 300 s (service muet) ; on essaie klein 4B et FLUX.3 klein, délai 150 s
+    for modele, corps, taille in (("flux.2-klein-4b", {"steps": 4}, (768, 1344)), ("flux.2-klein-4b", {"steps": 4}, (1024, 1024)),
+                                  ("flux.3-image-klein", {"steps": 28, "cfg_scale": 3.5}, (768, 1344)),
+                                  ("flux.3-image-klein", {"steps": 28, "cfg_scale": 3.5}, (1024, 1024)),
+                                  ("flux.1-schnell", {"steps": 4}, (1024, 1024))):
         t0 = time.time()
         try:
             r = _post(f"https://ai.api.nvidia.com/v1/genai/black-forest-labs/{modele}",
-                      {"prompt": PROMPT, "width": 1024, "height": 1024, **corps},
-                      {"Authorization": f"Bearer {k}", "Accept": "application/json"}, t=400)
+                      {"prompt": PROMPT, "width": taille[0], "height": taille[1], **corps},
+                      {"Authorization": f"Bearer {k}", "Accept": "application/json"}, t=150)
             b = (r.get("artifacts") or [{}])[0].get("base64") or r.get("image")
-            (sortie / f"nvidia-{modele}.jpg").write_bytes(base64.b64decode(b))
-            print(f"nvidia {modele} : ok en {time.time() - t0:.0f} s", flush=True)
+            (sortie / f"nvidia-{modele}-{taille[0]}x{taille[1]}.jpg").write_bytes(base64.b64decode(b))
+            print(f"nvidia {modele} {taille} : ok en {time.time() - t0:.0f} s", flush=True)
         except urllib.error.HTTPError as e:
-            print(f"nvidia {modele} : HTTP {e.code} {e.read()[:300]}", flush=True)
+            print(f"nvidia {modele} {taille} : HTTP {e.code} {e.read()[:300]} ({time.time() - t0:.0f} s)", flush=True)
         except Exception as e:
-            print(f"nvidia {modele} : {e}", flush=True)
+            print(f"nvidia {modele} {taille} : {e} ({time.time() - t0:.0f} s)", flush=True)
 
 
 def gemini(sortie):
