@@ -423,6 +423,20 @@ def _gemini_multi(lignes, sortie, voix_persos, consigne):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
 
 
+def _vox_repliques(dialogue, voix_persos, tmp):
+    """05/12 (leçon dialogue-secours-expressif) : secours expressif du dialogue (VoxCPM2, timbre Gemini de chaque perso
+    + ton de la réplique) avant la voix Edge plate. [] si VoxCPM2 n'est pas installé ou échoue."""
+    import json, os, subprocess
+    py = os.environ.get("SQUABOT_VOX_PYTHON")
+    if not py or not Path(py).exists(): return []
+    entree = tmp / "repliques.json"; dossier = tmp / "vox"
+    entree.write_text(json.dumps([{"texte": r["dit"], "voix": (voix_persos.get(r["qui"]) or {}).get("gemini", "Charon"),
+                                   "ton": r.get("ton") or ""} for r in dialogue], ensure_ascii=False))
+    r = subprocess.run([py, "-m", "squabot.vox", "repliques", str(entree), str(dossier)], cwd=Path(__file__).resolve().parent.parent)
+    out = [dossier / f"r{i}.wav" for i in range(len(dialogue))]
+    return out if r.returncode == 0 and all(f.exists() for f in out) else []
+
+
 def synthese_dialogue(dialogue, sortie, voix_persos, consigne=""):
     """Dialogue joué à plusieurs voix : Gemini multi-voix par morceaux de 2 personnages ; si Gemini refuse (quota),
     chaque réplique en voix Edge propre au personnage. Renvoie (durée, moteur)."""
@@ -439,9 +453,11 @@ def synthese_dialogue(dialogue, sortie, voix_persos, consigne=""):
         for i, m in enumerate(_morceaux(dialogue) if not parts else []):
             f = tmp / f"m{i}.wav"; _gemini_multi(m, f, voix_persos, consigne); parts.append(f)
     except Exception as e:
-        print("  dialogue Gemini indisponible, voix Edge par personnage :", str(e)[:200], flush=True)
-        parts, moteur = [], "edge-multi"
-        for i, r in enumerate(dialogue):
+        print("  dialogue Gemini indisponible :", str(e)[:200], flush=True)
+        parts = _vox_repliques(dialogue, voix_persos, tmp)
+        moteur = "voxcpm-multi" if parts else "edge-multi"
+        if not parts: print("  VoxCPM2 indisponible, voix Edge par personnage", flush=True)
+        for i, r in enumerate(dialogue if not parts else []):
             vp = voix_persos.get(r["qui"]) or {}
             f = tmp / f"r{i}.wav"
             try: synthese_edge(r["dit"], f, vp.get("edge", "fr-FR-HenriNeural"), vp.get("vitesse", 1.05))

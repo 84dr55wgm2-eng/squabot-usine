@@ -207,6 +207,33 @@ def voxcpm2_bloc():
         sf.write("/tmp/vb.wav", w, m.tts_model.sample_rate); mp3("/tmp/vb.wav", f"voxcpm2-bloc-{nom}")
 
 
+def drama():
+    """05/12 : secours expressif du dialogue drama (VoxCPM2 par perso + ton) comparé à l'ancien secours Edge."""
+    import asyncio, tempfile, edge_tts
+    from .vox import repliques
+    d = [("JUGE", "Quarante ans de loyer impayés ? Tu paieras en jus !", "en hurlant, solennel", "Charon", "fr-FR-HenriNeural"),
+         ("ANANAS", "En jus ?! Je suis un ananas, pas une boisson !", "paniqué", "Fenrir", "fr-FR-RemyMultilingualNeural"),
+         ("PATATE", "Un verre par jour, mon grand. Pendant quarante ans.", "calme et malicieux", "Algenib", "fr-FR-HenriNeural"),
+         ("AVOCATE", "Bar à jus d'Ananas, ouvert ! Pressé à froid ce matin !", "enjouée, en criant", "Kore", "fr-FR-VivienneMultilingualNeural"),
+         ("ANANAS", "Doucement avec la presse ! C'est ma couronne, ça !", "en râlant", "Fenrir", "fr-FR-RemyMultilingualNeural")]
+    tmp = Path(tempfile.mkdtemp())
+    (tmp / "r.json").write_text(json.dumps([{"texte": t, "voix": g, "ton": ton} for _, t, ton, g, _ in d], ensure_ascii=False))
+    repliques(tmp / "r.json", tmp / "vox")
+    for k, (_, t, _, _, e) in enumerate(d):
+        asyncio.run(edge_tts.Communicate(t, e).save(str(tmp / f"e{k}.mp3")))
+    for nom, fichiers in (("drama-secours-voxcpm", [tmp / "vox" / f"r{k}.wav" for k in range(len(d))]),
+                          ("drama-secours-edge-ancien", [tmp / f"e{k}.mp3" for k in range(len(d))])):
+        liste = tmp / f"{nom}.txt"; norm = []
+        for k, f in enumerate(fichiers):
+            q = tmp / f"{nom}{k}.wav"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(f), "-af", "apad=pad_dur=0.3", "-ar", "24000", "-ac", "1", str(q)], check=True)
+            norm.append(q)
+        liste.write_text("".join(f"file '{q}'\n" for q in norm))
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(liste), str(tmp / f"{nom}.wav")], check=True)
+        mp3(tmp / f"{nom}.wav", nom)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "drama": drama(); sys.exit(0)
     {"voxcpm": voxcpm, "voxcpm2": voxcpm2, "supertonic": supertonic, "gemini": gemini, "hommes": hommes, "edge": edge,
      "cloudflare": cloudflare, "kokoro": kokoro, "chatterbox": chatterbox, "voxcpm2-bloc": voxcpm2_bloc, "voxcpm2-final": voxcpm2_final}[sys.argv[1]]()

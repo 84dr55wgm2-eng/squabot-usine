@@ -128,6 +128,45 @@ def generer(texte, sortie, profil, registre="jeune"):
     Path(str(sortie) + ".brut.wav").unlink()
 
 
+FEMMES = ["Kore", "Aoede", "Leda", "Zephyr", "Despina", "Callirrhoe", "Autonoe", "Erinome", "Laomedeia", "Vindemiatrix",
+          "Achernar", "Gacrux", "Pulcherrima", "Sulafat"]
+
+
+def timbre(voix):
+    """Référence du timbre : la voix Gemini enregistrée, sinon une voix du même genre (jamais un homme pour une femme)."""
+    f = REFS / f"gemini-{voix}.wav"
+    if f.exists(): return f
+    if voix in FEMMES:
+        dispo = [REFS / f"{n}.wav" for n in ("femme-chaleureuse", "jeune-femme-fun", "femme-naturelle") if (REFS / f"{n}.wav").exists()]
+        if dispo: return dispo[FEMMES.index(voix) % len(dispo)]
+    return REFS / "gemini-Charon.wav"
+
+
+def repliques(fichier_json, dossier):
+    """05/12 (leçon dialogue-secours-expressif) : secours du dialogue drama quand Gemini est à court. Chaque réplique
+    est jouée sur le timbre Gemini du personnage (voix/references/gemini-<Voix>.wav) avec son émotion (« ton ») ;
+    réécoutée, 2e tirage si des mots manquent. Entrée : [{"texte", "voix", "ton"}] → dossier/r<i>.wav"""
+    import json, torch
+    from voxcpm import VoxCPM
+    lignes = json.loads(Path(fichier_json).read_text())
+    m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False, device=os.environ.get("SQUABOT_VOX_DEVICE", "cpu"))
+    sr = m.tts_model.sample_rate; juge = Juge(); Path(dossier).mkdir(parents=True, exist_ok=True)
+    for i, l in enumerate(lignes):
+        ref = str(timbre(l.get("voix") or "Charon"))
+        style = "expressive French cartoon voice actor, big emotions" + (f", {l['ton']}" if l.get("ton") else "")
+        meilleur = None
+        for essai in range(2):
+            torch.manual_seed(11 + i + 100 * essai)
+            w = np.asarray(m.generate(text=f"({style}){l['texte']}", reference_wav_path=ref, cfg_value=2.0,
+                                      inference_timesteps=12), dtype=np.float32)
+            note, manque = juge.noter(w, sr, l["texte"])
+            if meilleur is None or note > meilleur[0]: meilleur = (note, w)
+            if note >= 0.9: break
+        print(f"  réplique {i + 1} : {meilleur[0]:.0%} des mots entendus", flush=True)
+        sf.write(str(Path(dossier) / f"r{i}.wav"), meilleur[1], sr)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
+    if a and a[0] == "repliques": repliques(a[1], a[2]); sys.exit(0)
     generer(Path(a[0]).read_text(), a[1], a[2], a[3] if len(a) > 3 else "jeune")
