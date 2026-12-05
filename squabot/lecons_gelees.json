@@ -966,5 +966,13 @@
   "motif": "TimeoutExpired",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "controle-ia-tolere-une-seconde": {
+  "id": "controle-ia-tolere-une-seconde",
+  "symptome": "Le contrôle IA a jeté le manège v5 : « le saut ne correspond pas » et « on ne distingue pas le passager », alors que les deux sont visibles une seconde plus tôt.",
+  "regle": "Avant de signaler une action ou une personne absente, l'IA regarde aussi 1 s avant et après ; un plan large où l'action se voit en petit compte comme montré.",
+  "motif": "ne correspond pas exactement|sans qu.on (ne )?distingue",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
