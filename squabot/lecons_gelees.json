@@ -752,5 +752,16 @@
   "motif": "floppe|médiane [0-9] vues",
   "depuis": "2026-12-05 19:30",
   "statut": "reglee"
+ },
+ "drama-clips-remplacent-controle": {
+  "id": "drama-clips-remplacent-controle",
+  "date": "2026-12-05",
+  "symptome": "épisode 2 du loyer bloqué « à vérifier » alors que ses clips H3 étaient bons (planche vérifiée) ; 2 plans sur 14 sans clip comptaient comme défaut bloquant, et les remarques (IA) de la version plans fixes (« stade vide », « logo du diffuseur » sur un dessin animé) restaient des défauts graves de la version clips",
+  "regle": "quand les clips H3 remplacent la version plans fixes, les remarques (IA) de cette version tombent ; quelques plans sans clip (au plus 2 ou 20 % des plans) sont un défaut mineur, pas un blocage",
+  "garde": "drama_h3.monter (seuil max(2, 20 %) + remarques IA de la version fixe retirées) + test",
+  "etape": "drama",
+  "motif": "plans sans clip H3|stade vide|logo du diffuseur",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

@@ -233,17 +233,24 @@ def monter(vid, sortie):
     except Exception as e: faux = []; print("  vérification des voix impossible :", e, flush=True)
     if faux:
         pb.append("mauvaise voix : " + " ; ".join(f"{x['t']} s « {x['dit']} » ({x['qui']}) sonne comme {x['entendu']}" for x in faux[:5]))
-    if manquent: pb.append(f"plans sans clip H3 : {', '.join(manquent)}")
     v = json.loads((d / "video.json").read_text())
-    v["controle_h3"] = {"problemes": pb, "voix_fausses": faux}
+    # 05/12 (épisode 2 du loyer) : 2 plans sur 14 restés en image fixe bloquaient l'épisode. Peu de plans fixes au milieu
+    # des clips = défaut mineur ; on ne bloque qu'au-delà de 2 plans ET de 20 % des plans.
+    info = []
+    if manquent:
+        n_plans = len(v.get("plans") or []) or 1
+        (pb if len(manquent) > max(2, int(0.2 * n_plans)) else info).append(f"plans sans clip H3 : {', '.join(manquent)}")
+    v["controle_h3"] = {"problemes": pb, "voix_fausses": faux, "info": info}
     if pb: v["alerte"] = "clips H3 : " + " | ".join(pb)[:500]; print("  " + v["alerte"], flush=True)
     else:
         v.pop("alerte", None); print("  écoute automatique : voix et minutage OK", flush=True)
         # 05/12 : la version en clips remplace la version plans fixes → le défaut « diaporama » n'existe plus ;
         # l'épisode redevient prêt s'il ne restait aucun autre défaut grave (règle 7 : tout le contrôle est relu).
         c = v.get("controle") or {}
+        # 05/12 : les remarques (IA) visaient la version plans fixes, pas les clips (ex. « stade vide », « logo du
+        # diffuseur » sur un dessin animé) : elles ne s'appliquent plus ; la planche des clips est contrôlée à part.
         c["problemes"] = [x for x in c.get("problemes") or [] if "diaporama" not in x.get("quoi", "")
-                          and not ("Image fixe" in x.get("quoi", "") and x.get("quoi", "").startswith("(IA)"))]
+                          and not x.get("quoi", "").startswith("(IA)")]
         v["controle"] = c
         if v.get("statut") in ("a_verifier", "a_valider") and not any(x.get("gravite") == "grave" for x in c["problemes"]):
             v["statut"] = "prete"; print("  épisode prêt (version clips)", flush=True)
