@@ -21,7 +21,7 @@ jobs:
                "a black judge robe, sitting at a wooden courtroom bench, warm cinematic lighting")
           for nom in ("Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers", "Efficient-Large-Model/Sana_Sprint_1.6B_1024px_diffusers"):
               t = time.time(); pipe = SanaSprintPipeline.from_pretrained(nom, torch_dtype=torch.bfloat16); print("chargé", nom, round(time.time() - t), "s", flush=True)
-              for (l, h), etapes in (((768, 1344), 2), ((576, 1024), 1)):
+              for (l, h), etapes in (((768, 1344), 2), ((576, 1024), 2)):
                   t = time.time()
                   im = pipe(prompt=P, num_inference_steps=etapes, width=l, height=h, generator=torch.Generator().manual_seed(7)).images[0]
                   print(f"TEMPS {nom.split('/')[1][:16]} {l}x{h} {etapes} étape(s) : {time.time() - t:.0f} s", flush=True)
