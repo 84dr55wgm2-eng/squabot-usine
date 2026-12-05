@@ -1038,5 +1038,13 @@
   "motif": "logique [0-9]+/10",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "bible-jamais-ecrasee": {
+  "id": "bible-jamais-ecrasee",
+  "symptome": "Frigo ép. 3 écrit par Claude effacé de data/series/frigodrama.json par le pilote drama-auto lancé en même temps (git pull --rebase -X theirs garde une seule version) ; un 2e ép. 3 (frigo cosmique) écrit à sa place.",
+  "regle": "Avant tout envoi, le pilote et la tournée fusionnent la bible distante (union des épisodes par id, un rejet l'emporte, arc du dernier épisode écrit).",
+  "motif": "bible|épisode effacé",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

@@ -39,6 +39,7 @@ jobs:
           done
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git fetch -q origin main && python "$GITHUB_WORKSPACE/outils/fusion_bible.py" . || true   # 05/12 : bible jamais écrasée
           git add -A data/videos data/series data/dessins lots 2>/dev/null || true
           git add -A data/analyse/conso 2>/dev/null || true
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
