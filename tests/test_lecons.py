@@ -696,7 +696,7 @@ def test_designe_visible(tmp_path):
     assert 0 <= fabrique.SUIVI[out2] < 0.5 and "cible_x" in (ICI / "squabot/fabrique.py").read_text()
     assert "DÉSIGNE" in redacteur.REGLES_CLIP and '"cible"' in redacteur.PLAN_CLIP and "GLISSE" in redacteur.REGLES_CLIP
     assert "DÉSIGNE" in (ICI / "squabot/controle.py").read_text()
-    assert '"cadre": "large"' in (ICI / "squabot/fabrique.py").read_text()
+    assert 'vis.get("cadre") == "large"' in (ICI / "squabot/fabrique.py").read_text()
 
 
 LECONS_MINIMUM = ['designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
