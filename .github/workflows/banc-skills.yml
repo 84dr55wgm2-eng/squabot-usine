@@ -81,6 +81,7 @@ jobs:
         continue-on-error: true
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "github-actions"   # leçon cerveau-lance-par-bot
           prompt: |
             Lis travail/COMMANDE.md et exécute-la entièrement, seul, jusqu'à sortie/video.mp4 vérifiée.
           claude_args: >-
