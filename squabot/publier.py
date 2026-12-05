@@ -279,9 +279,37 @@ def garantie(maintenant=None, jours=2):
     return trous
 
 
+def revoir_programmees(maintenant):
+    """05/12 (leçon voix-secours-programmee) : une vidéo déjà envoyée et programmée, fabriquée avant une règle, repasse
+    aussi le contrôle. Voix de secours → refabriquée avec la voix de la chaîne (v2 qui remplace l'envoi, même créneau)."""
+    from . import qualite
+    remplacees = set()
+    for f in VIDEOS.glob("*/video.json"):
+        try: remplacees.add(json.loads(f.read_text()).get("remplace"))
+        except Exception: pass
+    for f in sorted(VIDEOS.glob("*/video.json")):
+        v = json.loads(f.read_text())
+        yid = v.get("youtube_id")
+        if v.get("statut") != "envoyee" or not yid or yid in remplacees or v.get("remplacee_par"): continue
+        try:
+            if _date(v) <= maintenant: continue
+        except Exception: continue
+        if v.get("voix_utilisee") not in qualite.VOIX_SECOURS or v.get("dialogue"): continue
+        nid = v["id"] + "-v2"
+        d = VIDEOS / nid
+        if d.exists(): continue
+        garder = {k: v[k] for k in v if k not in ("youtube_id", "envoyee_le", "voix_utilisee", "video_url", "controle", "minutage",
+                                                    "rejet_leve", "fabriquee_le", "mesures_fond", "duree", "alerte", "rejet")}
+        garder.update(id=nid, statut="a_fabriquer", remplace=yid, refaire=f"voix de secours « {v['voix_utilisee']} » → voix de la chaîne")
+        d.mkdir(parents=True); (d / "video.json").write_text(json.dumps(garder, ensure_ascii=False, indent=1) + "\n")
+        v["remplacee_par"] = nid; f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+        print(f"{v['id']} : voix de secours sur une vidéo programmée → {nid} à fabriquer (remplace {yid})", flush=True)
+
+
 def publier():
     mode = reglages()["mode"]
     maintenant = datetime.datetime.now(PARIS)
+    revoir_programmees(maintenant)
     pretes = []
     for f in sorted(VIDEOS.glob("*/video.json")):
         v = json.loads(f.read_text())

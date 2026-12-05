@@ -576,5 +576,16 @@
   "motif": "logo (mal )?cadr|logo coup|texte coup[ée] par le bord",
   "depuis": "2026-12-05 06:40",
   "statut": "reglee"
+ },
+ "voix-secours-programmee": {
+  "id": "voix-secours-programmee",
+  "date": "2026-12-05",
+  "symptome": "WTF Club (manège « Ses potes sautent du manège ») fabriquée le 04/12 avec la voix de secours Pocket, mots écorchés (« tour de chute » → « tournent de chuis », « harnais » → « armée ») et pas la voix de la chaîne ; déjà programmée sur YouTube avant la leçon voix-homme-unique, donc jamais recontrôlée",
+  "regle": "une voix de secours (Pocket, Edge, Kokoro) ne sort jamais ; une vidéo déjà envoyée mais pas encore publique repasse aussi le contrôle, et une voix de secours y est refaite avec la voix de la chaîne (v2 qui remplace l'envoi, même créneau)",
+  "garde": "qualite.controler (VOIX_SECOURS bloquant) + publier.revoir_programmees (envoyée programmée → v2 « remplace »)",
+  "etape": "voix",
+  "motif": "voix (de secours|pocket|écorch|robot|accent)|problème.*voix|mal prononc",
+  "depuis": "2026-12-05 06:00",
+  "statut": "reglee"
  }
 }

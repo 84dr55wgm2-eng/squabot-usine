@@ -653,7 +653,25 @@ def test_logo_coupe():
 
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
 # Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
-LECONS_MINIMUM = ['ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+def test_voix_secours_programmee(tmp_path, monkeypatch):
+    """05/12 (créateur : « problème au niveau de la voix ») : manège WTF Club en voix Pocket, déjà programmée avant la
+    leçon voix-homme-unique. Voix de secours = bloquante, et la vidéo programmée est refaite en v2 qui la remplace."""
+    import datetime as _dt
+    from squabot import publier, qualite
+    v = {"id": "m", "compte": "wtfclub", "statut": "envoyee", "youtube_id": "Y9", "voix_utilisee": "pocket",
+         "date_prevue": "2026-12-05 19:00", "script": "Une tour de chute.", "plans": [{"a": "Une tour", "type": "illustration"}]}
+    assert any("voix de secours" in b for b in qualite.controler(v)[0])
+    assert not any("voix de secours" in b for b in qualite.controler({**v, "voix_utilisee": "gemini"})[0])
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    (tmp_path / "m").mkdir(); (tmp_path / "m/video.json").write_text(json.dumps(v))
+    publier.revoir_programmees(_dt.datetime(2026, 12, 5, 8, 0, tzinfo=publier.PARIS))
+    n = json.loads((tmp_path / "m-v2/video.json").read_text())
+    assert n["statut"] == "a_fabriquer" and n["remplace"] == "Y9" and "youtube_id" not in n and "voix_utilisee" not in n
+    publier.revoir_programmees(_dt.datetime(2026, 12, 5, 8, 0, tzinfo=publier.PARIS))       # une seule v2
+    assert len(list(tmp_path.glob("*/video.json"))) == 2
+
+
+LECONS_MINIMUM = ['voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

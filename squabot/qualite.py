@@ -24,6 +24,9 @@ def duree_clip(url):
     except Exception: return None
 
 
+VOIX_SECOURS = ("pocket", "edge", "kokoro")
+
+
 def controler(v, autres=()):
     """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
     bloq, cons = [], []
@@ -41,6 +44,10 @@ def controler(v, autres=()):
         if n > hi + 25: bloq.append(f"script trop long : {n} mots (maximum {hi})")
         elif n > hi: cons.append(f"script un peu long : {n} mots (cible {lo}-{hi})")
     plans = v.get("plans") or []
+    # 05/12 (leçon voix-secours-programmee, manège WTF Club) : voix de secours (Pocket, Edge, Kokoro) = pas la voix de la
+    # chaîne et mots écorchés (« harnais » → « armée ») → on refait la voix, même pour une vidéo déjà programmée
+    if v.get("voix_utilisee") in VOIX_SECOURS and not v.get("dialogue"):
+        bloq.append(f"voix de secours « {v['voix_utilisee']} » : ce n'est pas la voix de la chaîne, refaire la voix")
     # 04/12 (refonte) : brouillon cassé de l'IA de secours (Slingshot : 0 plan, script coupé « Abonne-toi pour d »)
     if not plans: bloq.append("aucun plan : renvoyer la liste « plans » complète")
     # 04/12 (leçon un-seul-clip, régression Iron Man) : vérifié dès l'écriture, pas après fabrication
