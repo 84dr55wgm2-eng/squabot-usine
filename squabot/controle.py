@@ -56,7 +56,8 @@ def images(mp4, duree):
         # empreinte de l'image (hors titres et sous-titres) : repère une même image qui revient plus loin
         z2 = cv2.resize(g[int(g.shape[0] * .15):int(g.shape[0] * .62)], (9, 8), interpolation=cv2.INTER_AREA)
         emp = int("".join("1" if b else "0" for b in (z2[:, 1:] > z2[:, :-1]).flatten()), 2)
-        res.append({"t": round(t, 1), "utile": round(utile, 2), "net": round(net), "blanc": float(g.mean()) > 225, "emp": emp})
+        res.append({"t": round(t, 1), "utile": round(utile, 2), "net": round(net), "blanc": float(g.mean()) > 225,
+                    "noir": float((g < 22).mean()) > 0.95, "emp": emp})
         t += 1.0
     cap.release()
     return res
@@ -127,6 +128,10 @@ def controler(v, mp4, ia=False):
                        "ou": ", ".join(f"{a:g}→{b:g} s" for a, b in rev[:5])})
         blancs = [x for x in im if x["blanc"]]
         if blancs: pb.append({"gravite": MOYEN, "quoi": "image blanche / flash", "ou": ", ".join(f"{x['t']:g} s" for x in blancs[:5])})
+        # 05/12 (Avengers : écran noir avec texte 1 s, vu seulement par l'IA) : leçon passage-noir-blanc-uni mesurée
+        noirs = [x for x in im if x.get("noir")]
+        if noirs: pb.append({"gravite": GRAVE, "quoi": "écran noir (avec ou sans texte) : jamais de passage uni",
+                             "ou": ", ".join(f"{x['t']:g} s" for x in noirs[:5])})
     l = lufs(mp4)
     if l is not None and not -17.5 <= l <= -10.5:
         pb.append({"gravite": MOYEN, "quoi": f"volume {l:.1f} LUFS (cible -14)", "ou": "toute la vidéo"})

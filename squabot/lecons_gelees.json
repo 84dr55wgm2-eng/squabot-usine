@@ -1014,5 +1014,13 @@
   "motif": "persos inconnus|plans \\(il en faut|décrit l.apparence|pas dans le dialogue \\(dans l.ordre\\)",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "ecran-noir-mesure": {
+  "id": "ecran-noir-mesure",
+  "symptome": "Avengers Doomsday : écran noir avec texte « DÉCEMBRE PROCHAIN » pendant 1 s, vu seulement par l'IA (à la mauvaise seconde).",
+  "regle": "Une image à plus de 95 % noire (texte compris) est un défaut grave mesuré, sans attendre l'IA (scène sombre la plus noire mesurée = 88 %).",
+  "motif": "écran noir|image .*noire|passage noir",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
