@@ -1070,5 +1070,13 @@
   "motif": "presque rien de montrable|passage abîmé",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "voix-gemini-espacee": {
+  "id": "voix-gemini-espacee",
+  "symptome": "Gemini TTS : 211 refus « limite par minute » en un jour pour 63 répliques réussies ; chaque refus coûte 35 s d'attente à la fabrication.",
+  "regle": "Après une limite par minute, les appels Gemini TTS suivants sont espacés (21 à 40 s) au lieu de buter à nouveau.",
+  "motif": "limite par minute",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

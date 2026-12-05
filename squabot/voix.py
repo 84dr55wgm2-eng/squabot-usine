@@ -67,6 +67,9 @@ GEMINI_PLEINS = set()       # 05/12 (leçon quota-jour-memorise) : modèle à sa
                             # (avant : 68 refus en un jour, chaque morceau de voix réessayait les 3 modèles)
 
 
+_RYTHME = {"dernier": 0.0, "ecart": 0.0}   # 05/12 : 211 refus « par minute » en un jour → on s'espace après le 1er
+
+
 def _gemini_audio(corps):
     """Appel Gemini TTS → PCM 24 kHz. Limite par minute (429) : on attend et on relance plutôt que de changer de moteur ;
     limite du jour atteinte : modèle suivant. Une réponse sans audio est relancée une fois."""
@@ -77,6 +80,9 @@ def _gemini_audio(corps):
     for modele in GEMINI_TTS:
         if modele in GEMINI_PLEINS: err.append(f"{modele}: limite du jour"); continue
         for essai in range(4):
+            attente = _RYTHME["dernier"] + _RYTHME["ecart"] - time.time()
+            if attente > 0: time.sleep(attente)
+            _RYTHME["dernier"] = time.time()
             req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
                                          json.dumps(corps).encode(), {"Content-Type": "application/json", "x-goog-api-key": cle})
             try:
@@ -93,6 +99,7 @@ def _gemini_audio(corps):
                 if e.code == 429:
                     from .conso import noter; noter("voix:gemini-tts", refus=True, jour="PerDay" in corps_err)
                     if "PerDay" in corps_err: GEMINI_PLEINS.add(modele)
+                if e.code == 429 and "PerDay" not in corps_err: _RYTHME["ecart"] = min(40.0, max(21.0, _RYTHME["ecart"] * 1.5))
                 if e.code == 429 and "PerDay" not in corps_err and essai < 3:
                     print(f"  Gemini {modele} : limite par minute, attente 35 s", flush=True); time.sleep(35); continue
                 break
