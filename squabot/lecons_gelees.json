@@ -982,5 +982,13 @@
   "motif": "vrais? (hommes?|humains?)|sans référence",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "alerte-contre-verifiee": {
+  "id": "alerte-contre-verifiee",
+  "symptome": "Des vidéos correctes jetées par une alerte IA lue sur la petite planche (manège v5, robot), à lever à la main.",
+  "regle": "Tout défaut grave vu par l'IA est revu de près (images toutes les 0,5 s autour de la seconde signalée) avant de jeter ; non confirmé → moyen.",
+  "motif": "\\(IA\\)",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

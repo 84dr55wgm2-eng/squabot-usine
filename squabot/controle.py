@@ -178,6 +178,7 @@ def controler(v, mp4, ia=False):
         # des « images fixes ». La mesure réelle fait foi : peu de photos et rien de figé → l'avis IA ne peut pas être grave.
         if part_fixe <= 0.3 and total_fige < 3:
             vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
+        vus = contre_verifier(v, mp4, vus)
         pb += vus
     mvt = mouvement_local(mp4)
     if v.get("theme") == "drama-objets" and v.get("video_h3_url") and mvt is not None and mvt < SEUIL_MOUVEMENT:
@@ -266,6 +267,50 @@ def regard_ia(v, planche):
                 if isinstance(p, dict) and p.get("gravite") in (GRAVE, MOYEN, CONSEIL)][:8]
     except Exception as e:
         print("  regard IA impossible :", str(e)[:120], flush=True); return []
+
+
+def contre_verifier(v, mp4, vus, maxi=3):
+    """05/12 (créateur : « toutes ces fausses alertes qui nous empêchent d'avancer ») : un défaut GRAVE vu par l'IA sur la
+    planche (1 image/s, petite) est revu DE PRÈS avant de jeter la vidéo : images toutes les 0,5 s autour de la seconde
+    signalée, en grand. Non confirmé → « moyen » (la vidéo n'est plus jetée pour ça). Confirmé ou doute → reste grave."""
+    import base64, re, subprocess, tempfile
+    from .llm import demander, extraire_json
+    sortie, n = [], 0
+    for x in vus:
+        if x.get("gravite") != GRAVE or n >= maxi:
+            sortie.append(x); continue
+        ts = [float(t.replace(",", ".")) for t in re.findall(r"(\d+(?:[.,]\d+)?)\s*s", str(x.get("ou", "")))]
+        if not ts:
+            sortie.append(x); continue
+        n += 1
+        a, b = max(0.0, min(ts) - 1.5), max(ts) + 1.5
+        pas = max(0.5, round((b - a) / 8, 2)); nb = max(2, min(8, int((b - a) / pas + 0.999)))
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                img = Path(d) / "zoom.jpg"
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a:.2f}", "-t", f"{b - a:.2f}", "-i", str(mp4), "-vf",
+                                f"fps=1/{pas},scale=300:-1,drawtext=text='%{{pts\\:hms}}':x=4:y=4:fontsize=18:fontcolor=yellow:box=1:boxcolor=black,tile={nb}x1",
+                                "-frames:v", "1", str(img)], check=True, capture_output=True, timeout=120)
+                url = "data:image/jpeg;base64," + base64.b64encode(img.read_bytes()).decode()
+            rep, _ = demander([{"role": "user", "content": [
+                {"type": "text", "text": f"Contre-vérification d'un défaut signalé sur un Short (images toutes les {pas} s, à partir de {a:.1f} s ; "
+                                         f"le temps affiché part de 0 = {a:.1f} s).\nScript : {v.get('script', '')[:700]}\n"
+                                         f"Défaut signalé : {x.get('quoi')} (à {x.get('ou')}).\n"
+                                         "Décris d'abord ce que montrent ces images, puis dis si le défaut est RÉEL. Une action ou une "
+                                         "personne visible dans une de ces images, même en petit ou 1 s plus tôt/tard, n'est PAS un défaut. "
+                                         'JSON : {"vu": "…", "confirme": true|false}'},
+                {"type": "image_url", "image_url": {"url": url, "detail": "high"}}]}], json_attendu=True, vision=True,
+                temperature=0.1, max_tokens=600)
+            r = extraire_json(rep)
+            if r.get("confirme") is False:
+                print(f"  contre-vérification : non confirmé ({x.get('ou')}) — {str(r.get('vu', ''))[:120]}", flush=True)
+                x = dict(x, gravite=MOYEN, quoi=str(x.get("quoi")) + " [contre-vérifié de près : non confirmé]")
+            else:
+                x = dict(x, quoi=str(x.get("quoi")) + " [contre-vérifié de près : confirmé]")
+        except Exception as e:
+            print("  contre-vérification impossible :", str(e)[:120], flush=True)
+        sortie.append(x)
+    return sortie
 
 
 def resume(c):
