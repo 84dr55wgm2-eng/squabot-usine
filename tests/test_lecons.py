@@ -680,6 +680,14 @@ def test_recherche_github_profonde():
     assert "sort=stars" in s and "range(1, 6)" in s and "topic:" in s and "VAGUE 2" in s
 
 
+def test_gpu_file_coincee_dessins():
+    """Leçon gpu-file-coincee : l'atelier des dessins Kaggle passe par calcul.decider (renvoi, abandon), comme H3."""
+    w = (Path(__file__).parent.parent / ".github/workflows/dessins-kaggle.yml").read_text()
+    assert "calcul.decider" in w and "relancer)" in w
+    from squabot import calcul
+    assert calcul.decider("KernelWorkerStatus.QUEUED", "2026-12-05 05:17", __import__("datetime").datetime(2026, 12, 5, 7, 30), 0, "2026-12-05 05:17") == "relancer"
+
+
 def test_etat_sans_coffre():
     """Leçon etat-sans-coffre : l'état de l'appli ne fait jamais planter un atelier (veille X sans cryptography, 05/12)."""
     src = (Path(__file__).parent.parent / "squabot" / "etat.py").read_text()

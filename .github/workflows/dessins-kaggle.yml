@@ -34,10 +34,19 @@ jobs:
           for i in $(seq 1 20); do kaggle datasets status squajv/squabot-dessins-entrees 2>&1 | grep -qi ready && break; sleep 15; done
           sleep 30
           kaggle kernels push -p /tmp/w/k
+          # leçon gpu-file-coincee (05/12 : 4 h 30 « queued » sans démarrer) : calcul.decider renvoie le noyau après 2 h
+          # de file, abandonne au bout du compte ; jamais 270 min d'attente muette.
+          lance=$(date -u "+%Y-%m-%d %H:%M"); premier="$lance"; relances=0
           sleep 60
           for i in $(seq 1 270); do
             s=$(kaggle kernels status squajv/squabot-dessins 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
-            echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60
+            d=$(python -c "import sys; from squabot import calcul; print(calcul.decider(sys.argv[1], sys.argv[2], relances=int(sys.argv[3]), premier=sys.argv[4]))" "$s" "$lance" "$relances" "$premier")
+            case "$d" in
+              recolter) break ;;
+              relancer) echo "::warning::Kaggle en file depuis 2 h : noyau renvoyé"; kaggle kernels push -p /tmp/w/k; lance=$(date -u "+%Y-%m-%d %H:%M"); relances=$((relances+1)) ;;
+              abandon|modal) echo "::warning::Kaggle bloqué ($d) : on rend la main à la tournée drama"; break ;;
+            esac
+            sleep 60
           done
           mkdir -p /tmp/w/sortie && kaggle kernels output squajv/squabot-dessins -p /tmp/w/sortie -q || true
           tail -c 4000 /tmp/w/sortie/*.log 2>/dev/null | tail -40 || true
