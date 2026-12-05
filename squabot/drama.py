@@ -525,7 +525,7 @@ def tour(maintenant=None):
             if v["statut"] == "dessins":
                 fait.append(f"dessins {v['id']} → {dessiner(v['id'])}")
                 from . import dessin
-                if dessin.PLEIN and json.loads((config.RACINE / "data" / "videos" / v["id"] / "video.json").read_text())["statut"] == "dessins":
+                if (dessin.PLEIN or dessin.RELAIS) and json.loads((config.RACINE / "data" / "videos" / v["id"] / "video.json").read_text())["statut"] == "dessins":
                     print(f"KAGGLE-DESSINS {v['id']}", flush=True); fait.append(f"relais Kaggle {v['id']}")
         # 05/12 : « à vérifier » compris (un épisode refusé pour « diaporama » attendait des clips jamais lancés)
         for v in sorted((x for x in _videos(cid) if not x.get("youtube_id")), key=lambda v: v.get("date_prevue", "")):
