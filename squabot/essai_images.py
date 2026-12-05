@@ -64,6 +64,33 @@ def pollinations(sortie):
         print(f"pollinations : {e}", flush=True)
 
 
+def horde(sortie):
+    """AI Horde avec la clé du compte (AI_HORDE_KEY) : mesure l'attente réelle et les kudos."""
+    k = os.environ.get("AI_HORDE_KEY")
+    if not k: return print("horde : pas de clé")
+    H = {"apikey": k, "Content-Type": "application/json", "Client-Agent": "squabot:1:squabot", "User-Agent": "squabot/1.0"}
+    def req(m, u, d=None):
+        r = urllib.request.Request("https://aihorde.net/api/v2" + u, data=json.dumps(d).encode() if d else None, headers=H, method=m)
+        return json.loads(urllib.request.urlopen(r, timeout=60).read())
+    try:
+        moi = req("GET", "/find_user"); print("horde compte :", moi.get("username"), "kudos", moi.get("kudos"), flush=True)
+        t0 = time.time()
+        j = req("POST", "/generate/async", {"prompt": PROMPT, "models": ["Flux.1-Schnell fp8 (Compact)"], "r2": True, "nsfw": False,
+                 "censor_nsfw": True, "params": {"width": 576, "height": 1024, "steps": 6, "cfg_scale": 1, "sampler_name": "k_euler", "n": 1}})
+        while time.time() - t0 < 1500:
+            s = req("GET", f"/generate/check/{j['id']}")
+            if s.get("done") or s.get("faulted"): break
+            print(f"horde {time.time() - t0:.0f} s : file {s.get('queue_position')}, attente {s.get('wait_time')} s", flush=True); time.sleep(30)
+        for g in req("GET", f"/generate/status/{j['id']}").get("generations", []):
+            rq = urllib.request.Request(g["img"], headers={"User-Agent": "squabot/1.0"})
+            (sortie / "horde.webp").write_bytes(urllib.request.urlopen(rq, timeout=60).read())
+        print(f"horde : fini en {time.time() - t0:.0f} s", flush=True)
+    except urllib.error.HTTPError as e:
+        print(f"horde : HTTP {e.code} {e.read()[:300]}", flush=True)
+    except Exception as e:
+        print(f"horde : {e}", flush=True)
+
+
 if __name__ == "__main__":
     s = Path(sys.argv[1] if len(sys.argv) > 1 else "essai_images"); s.mkdir(parents=True, exist_ok=True)
-    nvidia(s); gemini(s); pollinations(s)
+    nvidia(s); horde(s); gemini(s); pollinations(s)

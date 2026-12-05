@@ -5,7 +5,7 @@ permissions: {contents: read}
 jobs:
   essai:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,5 +14,6 @@ jobs:
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AI_HORDE_KEY: ${{ secrets.AI_HORDE_KEY }}
       - uses: actions/upload-artifact@v4
         with: {name: essai-images, path: sortie, retention-days: 3}
