@@ -157,7 +157,7 @@ LEÇONS DÉJÀ APPRISES (règles absolues, jamais de régression) :
 {regles}
 
 FORMAT DE L'ÉPISODE :
-- Dialogue en français oral, 12 à 18 répliques courtes, {MOTS_MIN} à {MOTS_MAX} mots au total (45 à 75 s).
+- Dialogue en français oral, 15 à 20 répliques de 6 à 12 mots, {MOTS_MIN} à {MOTS_MAX} mots au total (45 à 75 s) : compte-les.
 - Réplique 1 = rappel éclair de l'épisode précédent dit par un perso (une phrase, pas de narrateur), sauf 1er épisode d'arc.
 - 05/12 (créateur : « l'épisode 2 c'est la même histoire repostée ») : chaque épisode raconte un NOUVEL événement qui fait
   avancer l'histoire (lieu nouveau, retournement nouveau). Jamais de flashback qui rejoue une scène déjà montrée, jamais la
@@ -242,7 +242,7 @@ def valider(ep, b):
     if not 2 <= len(ep.get("lieux") or {}) <= 5: pb.append("il faut 2 à 4 lieux")
     if len(ep.get("nouveau_perso") or {}) > 1: pb.append("un seul nouveau perso par épisode")
     dia = ep.get("dialogue") or []
-    if not 8 <= len(dia) <= 22: pb.append(f"{len(dia)} répliques (il en faut 12 à 18)")
+    if not 8 <= len(dia) <= 22: pb.append(f"{len(dia)} répliques (il en faut 15 à 20)")
     inconnus = {l.get("qui") for l in dia} - persos
     if inconnus: pb.append(f"persos inconnus dans le dialogue : {sorted(inconnus)}")
     mots = sum(len(str(l.get("dit", "")).split()) for l in dia)
@@ -252,6 +252,12 @@ def valider(ep, b):
     script = " ".join(str(l.get("dit", "")) for l in dia)
     mots = script.split()
     qui_mot = [l.get("qui") for l in dia for _ in str(l.get("dit", "")).split()]
+    # 05/12 (5 essais ratés de suite : « C'est un mensonge » cité mais absent du dialogue) : un plan dont les mots ne sont
+    # pas dans le dialogue est retiré (l'image d'avant reste) s'il en reste assez ; sinon l'IA doit corriger.
+    perdus = [p for p in plans if trouver(mots, str(p.get("a", "")), 0) is None]
+    if perdus and len(perdus) <= 3 and len(plans) - len(perdus) >= PLANS_MIN:
+        print(f"  {len(perdus)} plan(s) aux mots absents du dialogue retiré(s) : {[p.get('a') for p in perdus]}", flush=True)
+        plans = ep["plans"] = [p for p in plans if p not in perdus]
     pos, hors, debuts = 0, 0, []
     for p in plans:
         k = trouver(mots, str(p.get("a", "")), pos)

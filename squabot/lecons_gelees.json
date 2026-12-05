@@ -998,5 +998,13 @@
   "motif": "logique|accroche|empil",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "plan-hors-dialogue-retire": {
+  "id": "plan-hors-dialogue-retire",
+  "symptome": "Rédacteur drama : 5 essais ratés de suite, 2 plans citaient des mots absents du dialogue ; aucun épisode écrit.",
+  "regle": "Un plan aux mots absents du dialogue est retiré (l'image d'avant reste) s'il en reste assez ; la consigne demande 15 à 20 répliques de 6 à 12 mots.",
+  "motif": "pas dans le dialogue",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
