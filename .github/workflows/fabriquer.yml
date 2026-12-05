@@ -190,4 +190,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - env: {GH_TOKEN: "${{ github.token }}"}
-        run: bash "$GITHUB_WORKSPACE/outils/relancer.sh" publier.yml --repo ${{ github.repository }}
+        # pas de copie de l'usine dans cette tâche : réessai en ligne (leçon relance-reessaie)
+        run: for i in 1 2 3 4 5; do gh workflow run publier.yml --repo ${{ github.repository }} && exit 0; sleep $((i * 10)); done; exit 1

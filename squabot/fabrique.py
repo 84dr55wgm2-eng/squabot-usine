@@ -317,32 +317,43 @@ def rythme(duree, graine="", tf=None, z=1.0):
 def vertical(f, d, vis, duree):
     """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
     debut = vis.get("debut", "auto")
-    deja = DEJA_VU.setdefault(str(f), [])
+    deja_clip = DEJA_VU.setdefault(str(f), [])
+    # 05/12 (robot, leçon rappel-moteur) : un RAPPEL ("rappel": true, « l'ours, c'est un pote ») ou la FIN remontre
+    # exprès un passage déjà vu : on ne le repousse pas après ce qui a déjà été montré
+    rappel = bool(vis.get("rappel")) and debut != "auto"
+    deja = [] if rappel else deja_clip
     if debut == "auto": debut = moment_fort(str(f), duree, deja)
     else:
         debut = float(debut)
-        fin_prec = max((b for a, b in deja), default=0)
-        if deja and debut < fin_prec: debut = fin_prec        # jamais de retour en arrière sur un passage déjà montré
+        # 05/12 (manège v3) : on ne REMONTRE jamais un passage déjà montré, mais l'ordre est libre (l'accroche prend souvent
+        # la fin du clip : avant, tous les plans suivants étaient repoussés après elle et ne montraient plus ce qu'on dit)
+        lng = duree * max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
+        for _ in range(len(deja) + 1):
+            chev = [b for a, b in deja if debut < b - 0.2 and debut + lng > a + 0.2]
+            if not chev: break
+            debut = max(chev)
     # 03/12 : on ne démarre pas une demi-seconde avant un changement de plan (flash d'un plan coupé net) : on part du
     # nouveau plan
+    # "ralenti" (×1 à ×5, rappel d'un instant court comme l'ours de 0,5 s) : on lit duree/ralenti secondes de source
+    ral = max(1.0, min(5.0, float(vis.get("ralenti") or 1)))
     c = [t for t in coupes(str(f)) if debut < t <= debut + 0.7]
-    if c: debut = c[0] + 0.05
+    if c and not rappel: debut = c[0] + 0.05
     # 04/12 (refonte) : tri des passages AVANT montage — jamais un morceau noir, blanc, uni (carton de fin) ou flou
     from . import passages
     vit0 = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
-    debut, evite = passages.corriger(str(f), debut, duree * vit0, deja, vis.get("_textes") or ())
-    lent_repli = 1.0
+    debut, evite = passages.corriger(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or ())
+    lent_repli = ral
     if evite == "aucun":
-        r = passages.repli(str(f), debut, duree * vit0, deja, vis.get("_textes") or ())
+        r = passages.repli(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or ())
         if r is None: raise PassageInvalide(f"{Path(f).name} : aucun passage propre de {duree * vit0:.1f} s")
         debut, lent_repli, mode = r; evite = None
         if mode == "replay": vis = {**vis, "zoom": max(float(vis.get("zoom") or 1), 1.25)}     # le replay, plus serré
         print(f"  repli : {mode} (×{lent_repli:g}) à {debut:g} s plutôt qu'une image figée", flush=True)
     if evite: print(f"  passage corrigé ({evite} évité) : {Path(f).name} part de {debut:g} s", flush=True)
-    debut = debut_net(str(f), debut, duree)
+    if not rappel: debut = debut_net(str(f), debut, duree)
     # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
     vit = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
-    deja.append((debut, debut + duree * vit))
+    deja_clip.append((debut, debut + duree * vit / (ral if vit == 1 else 1)))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
@@ -364,6 +375,8 @@ def vertical(f, d, vis, duree):
                   f"[fb]scale={W}:-2:flags=lanczos[av];[fond][av]overlay=0:(H-h)/2,setsar=1,fps={FPS}")
         reste = (duree_media(str(f)) - debut) / vit
         if vit > 1: filtre += f",setpts=PTS/{vit:g}"
+        elif lent_repli > 1:        # ralenti fluide (rappel court, repli) aussi en cadre large
+            filtre += f",setpts={lent_repli:.3f}*PTS,minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
         elif 0.5 < reste < duree + 0.3: filtre += f",setpts={min(1.5, (duree + 0.3) / reste):.3f}*PTS"
         if ETALONNAGE[0] in ETALONNAGES: filtre += "," + ETALONNAGES[ETALONNAGE[0]]
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"

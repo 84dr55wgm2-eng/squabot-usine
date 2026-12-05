@@ -884,5 +884,38 @@
   "motif": "manque de saveur|n'accroche pas|trop basique",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "relance-sans-copie": {
+  "id": "relance-sans-copie",
+  "date": "2026-12-05",
+  "symptome": "les ateliers de fabrication finissaient en échec, la tâche finale qui relance la publication appelait outils/relancer.sh alors qu'elle n'a pas de copie de l'usine (fichier introuvable)",
+  "regle": "une tâche d'atelier qui appelle relancer.sh copie d'abord l'usine à la racine ; sinon boucle de réessai en ligne",
+  "garde": "test sur tous les ateliers",
+  "etape": "ateliers",
+  "motif": "relancer.sh. No such file",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
+ },
+ "rappel-moteur": {
+  "id": "rappel-moteur",
+  "date": "2026-12-05",
+  "symptome": "robot v2, « l'ours, c'est juste un pote » montrait le pont et pas l'ours ; le plan demandait la seconde 0 du clip mais le moteur le repoussait après le passage déjà montré, sur une coupe et sur une image plus nette",
+  "regle": "un visuel \"rappel\" true garde son début (pas de décalage) ; \"ralenti\" 2 à 5 fait tenir un instant court ; vérifier l'image à la seconde du rappel sur la vidéo produite",
+  "garde": "fabrique.vertical (rappel, ralenti, aussi en cadre large) + REGLES_CLIP + test",
+  "etape": "montage",
+  "motif": "(rappel|remontre).*(pas|jamais)",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
+ },
+ "ordre-libre": {
+  "id": "ordre-libre",
+  "date": "2026-12-05",
+  "symptome": "manège v3, l'accroche prise à 35 s du clip a repoussé tous les plans suivants après 35 s (règle « jamais de retour en arrière ») ; les sauts des potes et la nacelle qui monte ne tombaient plus sur leurs phrases",
+  "regle": "un passage n'est jamais montré deux fois, mais l'ordre des plans dans un clip est libre",
+  "garde": "fabrique.vertical (décalage seulement en cas de chevauchement) + test",
+  "etape": "montage",
+  "motif": "plans? (repouss|décal)",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

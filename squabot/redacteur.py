@@ -386,9 +386,11 @@ PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{
 REGLES_CLIP = """- "vitesse" (facultatif, 2 à 4) dans un visuel : pour un geste LONG (fabrication, chantier, trajet, cuisson), le clip est
   ACCÉLÉRÉ pour montrer le début ET le résultat pendant la phrase (ex. un objet taillé dans une bûche : "vitesse": 3).
 - "visuels": [{{"x": lien exact du clip, "debut": seconde du clip où commence ce qu'on dit}}] ; "debut" sur une coupe ou au
-  début de l'action dite, croissant dans un même clip (le clip joue en continu), SAUF deux cas où on remontre un passage
-  déjà vu : un RAPPEL (la voix reparle de quelqu'un ou quelque chose déjà montré : « l'ours, c'est juste un pote » →
-  on remontre l'ours) et la FIN (on reprend le moment fort).
+  début de l'action dite ; l'ordre est libre (l'accroche peut prendre le moment fort de la fin) mais un même passage
+  n'est jamais montré deux fois (le moteur décale sinon), SAUF deux cas où on remontre exprès un passage déjà vu : un RAPPEL (la voix reparle de quelqu'un ou quelque chose déjà montré : « l'ours, c'est juste un pote » →
+  on remontre l'ours) et la FIN (on reprend le moment fort) : ces deux visuels portent "rappel": true (sinon le
+  moteur les repousse après ce qui a déjà été montré). Si l'instant rappelé est court (l'ours n'est visible que 0,5 s),
+  ajoute "ralenti": 2 à 5 pour qu'il tienne toute la phrase.
 - 05/12 (créateur, manège WTF + robot) : CHAQUE ACTION dite (« ils sautent de leur siège », « l'employé vient bloquer son
   harnais », « la nacelle monte ») a SON passage à l'image PENDANT qu'on la dit : lis la seconde exacte sur la planche.
   Action au bord de l'image ou à plusieurs : "cadre": "large". Une action qu'aucune planche ne montre ne se dit pas.
