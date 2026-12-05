@@ -510,5 +510,16 @@
   "motif": "on (ne )?voit pas|pas l'action|action.*pas montr|dit .* mais on voit",
   "depuis": "2026-12-05 02:30",
   "statut": "reglee"
+ },
+ "fabrique-version-perimee": {
+  "id": "fabrique-version-perimee",
+  "date": "2026-12-05",
+  "symptome": "Yamal v2 corrigée à 01:03 UTC, mais une fabrication automatique partie à 01:01 a fabriqué l'ancien script puis écrasé le statut (rejete) : la version corrigée n'a jamais été fabriquée",
+  "regle": "une fabrication ne garde son résultat que si le script et les plans n'ont pas changé pendant qu'elle tournait ; sinon elle jette sa vidéo et relance la fabrication de la nouvelle version",
+  "garde": "fabriquer.yml : empreinte (script + plans) prise au départ, comparée à origin/main avant d'enregistrer ; différente → rien d'enregistré, fabriquer.yml seul=<id> relancé",
+  "etape": "fabrication",
+  "motif": "version p[ée]rim[ée]e|ancien script fabriqu|modifi[ée] pendant la fabrication",
+  "depuis": "2026-12-05 03:30",
+  "statut": "reglee"
  }
 }

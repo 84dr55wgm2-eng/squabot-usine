@@ -149,6 +149,7 @@ jobs:
           dossier="donnees/data/videos/$ID"
           st=$(python -c "import json;print(json.load(open('$dossier/video.json')).get('statut'))")
           [ "$st" != "a_fabriquer" ] && { echo "Déjà faite ($st)"; exit 0; }
+          python -c "import json,hashlib;v=json.load(open('$dossier/video.json'));print(hashlib.sha1(json.dumps([v.get('script'),v.get('plans')],ensure_ascii=False).encode()).hexdigest())" > "$RUNNER_TEMP/empreinte_$ID"
           python -m squabot fabriquer "$dossier"
           gh release create "$ID" --title "$ID" --notes "Vidéo fabriquée par squabot" --prerelease \
             "$dossier/video.mp4" "$dossier/miniature.jpg" 2>/dev/null \
@@ -164,8 +165,15 @@ jobs:
           git add -A data/analyse/conso 2>/dev/null || true
           git add -A "data/videos/$ID" data/etat.json
           git diff --cached --quiet && exit 0
+          # script ou plans modifiés pendant la fabrication (leçon fabrique-version-perimee) : on n'écrase pas, on refait
+          git fetch -q origin main
+          e=$(git show "origin/main:data/videos/$ID/video.json" | python -c "import json,sys,hashlib;v=json.load(sys.stdin);print(hashlib.sha1(json.dumps([v.get('script'),v.get('plans')],ensure_ascii=False).encode()).hexdigest())")
+          if [ -f "$RUNNER_TEMP/empreinte_$ID" ] && [ "$e" != "$(cat "$RUNNER_TEMP/empreinte_$ID")" ]; then
+            echo "Script modifié pendant la fabrication : version périmée jetée, nouvelle fabrication"
+            GH_TOKEN=${{ github.token }} gh workflow run fabriquer.yml --repo ${{ github.repository }} -f seul="$ID" || true; exit 0
+          fi
           # rejetée pendant la fabrication ? on ne l'écrase pas
-          git fetch -q origin main && git show "origin/main:data/videos/$ID/video.json" 2>/dev/null | grep -q '"statut": "rejete"' && { echo "Rejetée entre-temps : non enregistrée"; exit 0; }
+          git show "origin/main:data/videos/$ID/video.json" 2>/dev/null | grep -q '"statut": "rejete"' && { echo "Rejetée entre-temps : non enregistrée"; exit 0; }
           git commit -m "Vidéo fabriquée : $ID [skip ci]"
           for i in 1 2 3 4 5 6; do git pull --rebase --autostash -X theirs origin main && git push && exit 0; sleep $((i * 7)); done
           exit 1
