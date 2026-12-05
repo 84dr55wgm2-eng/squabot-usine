@@ -77,7 +77,8 @@ def apercus(etat, dossier, hauteur=640):
             dst.write_bytes(urllib.request.urlopen(ETAT_PUBLIC + f"v/{vid}.mp4", timeout=30).read()); continue
         except Exception: pass
         with tempfile.TemporaryDirectory() as tmp:
-            r = subprocess.run(["gh", "release", "download", vid, "-R", depot, "-p", "video.mp4", "-D", tmp], capture_output=True, text=True)
+            env = {**os.environ, "GH_TOKEN": os.environ.get("JETON_VIDEOS") or os.environ.get("GH_TOKEN", "")}   # 05/12 : jeton qui voit le dépôt privé
+            r = subprocess.run(["gh", "release", "download", vid, "-R", depot, "-p", "video.mp4", "-D", tmp], capture_output=True, text=True, env=env)
             src = Path(tmp) / "video.mp4"
             if r.returncode or not src.exists(): print("  aperçu", vid, ": vidéo introuvable", r.stderr[-120:], flush=True); continue
             r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vf", f"scale=-2:{hauteur}", "-c:v", "libx264", "-preset", "veryfast",

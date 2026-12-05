@@ -48,7 +48,7 @@ jobs:
           gh workflow run drama-auto.yml --repo "${{ github.repository }}" && echo "pilote drama relancé" || true
       - name: État chiffré pour l'appli (branche etat, lisible sans compte)
         if: always()
-        env: {GH_TOKEN: "${{ github.token }}"}
+        env: {GH_TOKEN: "${{ github.token }}", JETON_VIDEOS: "${{ secrets.SQUABOT_TOKEN }}"}   # aperçus : releases du dépôt privé
         run: |
           which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null) || true   # aperçus vidéo de l'appli
           mkdir -p /tmp/pub && python -m squabot etat-public /tmp/pub/etat.chiffre || exit 0

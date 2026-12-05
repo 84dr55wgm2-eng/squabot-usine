@@ -789,6 +789,7 @@ def test_apercu_video_appli():
     page = (racine / "cloudflare/page.html").read_text(); reveil = (racine / "cloudflare/reveil.js").read_text()
     assert 'x["apercu"] = f"v/{x[\'id\']}.mp4"' in etat and '"problemes"' in etat
     assert "def apercus(" in pub and "apercus(etat, dossier)" in pub
+    assert "JETON_VIDEOS" in pub and "JETON_VIDEOS" in (racine / ".github/workflows/publier.yml").read_text()   # jeton du dépôt privé
     assert "data-voir" in page and '"/v/"' in page and "v.problemes" in page and "data-studio" in page
     assert "/^\\/v\\/" in reveil and '"Content-Type": "video/mp4"' in reveil and "Range" in reveil
 
