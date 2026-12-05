@@ -147,6 +147,10 @@ LEÇONS DÉJÀ APPRISES (règles absolues, jamais de régression) :
 FORMAT DE L'ÉPISODE :
 - Dialogue en français oral, 12 à 18 répliques courtes, {MOTS_MIN} à {MOTS_MAX} mots au total (45 à 75 s).
 - Réplique 1 = rappel éclair de l'épisode précédent dit par un perso (une phrase, pas de narrateur), sauf 1er épisode d'arc.
+- 05/12 (créateur : « l'épisode 2 c'est la même histoire repostée ») : chaque épisode raconte un NOUVEL événement qui fait
+  avancer l'histoire (lieu nouveau, retournement nouveau). Jamais de flashback qui rejoue une scène déjà montrée, jamais la
+  même situation redite. Le TITRE annonce ce nouvel événement avec d'autres mots que les titres déjà sortis (pas le même
+  sujet répété : « loyer », « loyer », « loyer » = refusé).
 - Au moins 2 moments absurdes « WTF » lisibles en une image ; la dernière réplique = suspense qui donne envie de la suite
   (sauf dernier épisode d'arc : chute « QUOI ?! »).
 - Tout public : pas de mineurs, pas de gore, pas de marque, pas de célébrité.
@@ -238,6 +242,31 @@ def valider(ep, b):
         pb.append(f"{hors} plans sur {len(debuts)} montrent un autre perso que celui qui parle (leçon parleur-hors-champ)")
     if re.search(r"\b(enfant|bébé|gamin|écolier|collège|lycée)\b", script, re.I): pb.append("pas de mineurs (règle maison)")
     if not ep.get("titre") or not ep.get("suspense") or not ep.get("resume"): pb.append("titre, résumé ou suspense manquant")
+    pb += repete(ep, b)
+    return pb
+
+
+VIDES = set("avec dans pour plus mais elle elles leur leurs tout tous toute cette celui quand alors comme sans sous chez "
+            "devient fait faire veut être avoir encore très".split())
+
+
+def _cles(t):
+    return {w for w in (_n(x) for x in re.findall(r"[\wÀ-ÿ']+", str(t or ""))) if len(w) > 3 and w not in VIDES}
+
+
+def repete(ep, b):
+    """05/12 (créateur : Frigo ép. 2 = « la même histoire repostée ») : un épisode qui redit un épisode déjà sorti
+    (titre sur le même sujet, résumé presque identique) est refusé."""
+    noms = {_n(w) for k, p in (b.get("persos") or {}).items() for w in [k, *str(p.get("qui", "")).split()[:3]]}
+    pb, t, r = [], _cles(ep.get("titre")) - noms, _cles(ep.get("resume")) - noms
+    for e in (b.get("episodes") or [])[-8:]:
+        communs = t & (_cles(e.get("titre")) - noms)
+        if communs:
+            pb.append(f"titre trop proche de l'épisode {e.get('n')} « {e.get('titre')} » (mots repris : {', '.join(sorted(communs))}) : "
+                      "annonce un NOUVEL événement (leçon serie-sans-repetition)")
+        er = _cles(e.get("resume")) - noms
+        if r and er and len(r & er) / len(r | er) >= 0.2:
+            pb.append(f"résumé presque identique à l'épisode {e.get('n')} : l'histoire doit avancer, pas se répéter")
     return pb
 
 
@@ -261,12 +290,34 @@ def ecrire(cid, creneau, essais=5):
         except Exception as e:
             print("  écriture impossible :", str(e)[:300], flush=True); continue
         pb = valider(ep, b)
+        if not pb: pb = relire_redite(ep, b)
         print(f"  essai {k + 1} ({qui}) : {'bon' if not pb else ' ; '.join(pb)[:400]}", flush=True)
         if not pb: break
         messages += [{"role": "assistant", "content": texte},
                      {"role": "user", "content": "Corrige ces problèmes et renvoie tout le JSON : " + " ; ".join(pb)}]
     if pb: return None
     return _ranger(cid, b, ep, n_ep, creneau)
+
+
+def relire_redite(ep, b):
+    """05/12 (créateur : Frigo ép. 2 = « la même histoire repostée ») : relecture par l'IA, comme un spectateur qui a vu
+    les épisodes précédents. Une redite (même situation, scène déjà vue rejouée, aucun fait nouveau) est refusée."""
+    from . import llm
+    eps = b.get("episodes") or []
+    if not eps: return []
+    passe = "\n".join(f"- Épisode {e['n']} « {e['titre']} » : {e['resume']}" for e in eps[-6:])
+    dia = "\n".join(f"{l.get('qui')} : {l.get('dit')}" for l in ep.get("dialogue") or [])
+    q = (f"Épisodes déjà sortis d'une série de Shorts :\n{passe}\n\nNouvel épisode proposé, titre « {ep.get('titre')} » :\n{dia}\n\n"
+         "Un spectateur qui a vu les épisodes précédents aurait-il l'impression de revoir la même histoire (même situation "
+         "redite, scène déjà montrée rejouée, aucun fait vraiment nouveau, titre qui annonce le même sujet) ? "
+         'Réponds en JSON seulement : {"redite": true|false, "pourquoi": "1 phrase"}')
+    try:
+        texte, _ = llm.demander([{"role": "user", "content": q}], json_attendu=True, temperature=0, max_tokens=300)
+        r = llm.extraire_json(texte)
+    except Exception as e:
+        print("  relecture « redite » impossible :", str(e)[:200], flush=True); return []
+    return [f"redite d'un épisode déjà sorti : {r.get('pourquoi', '')} — raconte un NOUVEL événement (leçon serie-sans-repetition)"] \
+        if r.get("redite") else []
 
 
 def _ranger(cid, b, ep, n_ep, creneau):

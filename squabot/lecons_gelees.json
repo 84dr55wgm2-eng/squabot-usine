@@ -939,5 +939,16 @@
   "motif": "passage corrigé \\(flou",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "serie-sans-repetition": {
+  "id": "serie-sans-repetition",
+  "date": "2026-12-05",
+  "symptome": "Frigo Drama, l'épisode 2 du loyer est perçu par le créateur comme « la même histoire repostée » (mêmes scènes de pluie et de photo rejouées, même sujet) ; les titres des épisodes 2, 3 et 4 tournaient tous autour du loyer",
+  "regle": "chaque épisode raconte un nouvel événement, jamais de scène déjà montrée rejouée ; le titre annonce ce nouvel événement avec d'autres mots que les titres déjà sortis",
+  "garde": "drama.repete (titre et résumé contre les épisodes sortis) + drama.relire_redite (relecture IA) + consigne + test",
+  "etape": "ecriture",
+  "motif": "m[êe]me histoire|repost|r[ée]p[ée]t[ée]e?|redite",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
