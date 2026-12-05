@@ -1054,5 +1054,13 @@
   "motif": "sous-titres? (incrust|se chevauch|superpos)|texte sur texte",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "modele-retire-remplace": {
+  "id": "modele-retire-remplace",
+  "symptome": "Rédacteur : nvidia/meta/llama-3.3-70b-instruct répond HTTP 410 « end of life 26/08 » à chaque appel ; une IA forte gratuite perdue sans que personne le voie.",
+  "regle": "Les modèles NVIDIA et OpenRouter sont choisis dans le catalogue vivant du fournisseur (liste de préférés) ; un 404/410 met le modèle de côté pour la journée.",
+  "motif": "HTTP 410|end of life|no longer available",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

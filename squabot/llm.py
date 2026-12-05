@@ -49,6 +49,35 @@ def tpu_adresse():
     return url
 
 
+_CATALOGUES = {}
+# 05/12 (meta/llama-3.3-70b-instruct retiré par NVIDIA le 26/08 : HTTP 410 à chaque appel) : on ne fige plus le nom du
+# modèle, on lit le catalogue du fournisseur (une fois par passe) et on prend le premier préféré qui existe encore.
+PREFERES = {
+    "nvidia": ("deepseek-ai/deepseek-v3", "qwen/qwen3", "moonshotai/kimi-k2", "mistralai/mistral-large",
+               "meta/llama-4-maverick", "nvidia/llama-3.3-nemotron-super", "meta/llama-3.3-70b-instruct"),
+    "openrouter": ("deepseek/deepseek-chat", "deepseek/deepseek-v3", "qwen/qwen3", "moonshotai/kimi-k2",
+                   "meta-llama/llama-4-maverick", "meta-llama/llama-3.3-70b-instruct"),
+}
+
+
+def choisir_modele(nom, url_modeles, cle, defaut, gratuit=False):
+    """Premier modèle préféré présent au catalogue du fournisseur (le plus récent si plusieurs) ; `defaut` si illisible."""
+    if nom not in _CATALOGUES:
+        ids = []
+        try:
+            req = urllib.request.Request(url_modeles, headers={"Authorization": f"Bearer {cle}", "User-Agent": "squabot"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                ids = [m.get("id", "") for m in json.loads(r.read()).get("data", [])]
+        except Exception as e:
+            print(f"  {nom} : catalogue illisible ({str(e)[:80]})", flush=True)
+        _CATALOGUES[nom] = ids
+    ids = [i for i in _CATALOGUES[nom] if not gratuit or i.endswith(":free")]
+    for pref in PREFERES.get(nom, ()):
+        trouves = sorted((i for i in ids if i.startswith(pref) and not re.search(r"(vl|vision|embed|guard|reward|coder)", i)), reverse=True)
+        if trouves: return trouves[0]
+    return defaut
+
+
 def fournisseurs(vision=False):
     """Liste (nom, url, clé, modèle) dans l'ordre d'essai. Les modèles « vision » acceptent une image."""
     l = []
@@ -79,10 +108,12 @@ def fournisseurs(vision=False):
         l.append(("mistral", "https://api.mistral.ai/v1/chat/completions", k, "mistral-medium-latest" if vision else "mistral-large-latest"))
     k = _env("NVIDIA_API_KEY")
     if k and not vision:
-        l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k, "meta/llama-3.3-70b-instruct"))
+        l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k,
+                  choisir_modele("nvidia", "https://integrate.api.nvidia.com/v1/models", k, "meta/llama-3.3-70b-instruct")))
     k = _env("OPENROUTER_API_KEY")
     if k and not vision:
-        l.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", k, "deepseek/deepseek-chat-v3-0324:free"))
+        l.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", k,
+                  choisir_modele("openrouter", "https://openrouter.ai/api/v1/models", k, "deepseek/deepseek-chat-v3-0324:free", gratuit=True)))
     # 05/12 (leçon quota-jour-memorise) : Cloudflare n'écrit plus. Un texte de 3 500 mots-jetons sur llama-3.3-70b coûte
     # ~700 neurons, pris sur les 10 000 du jour réservés aux dessins ; les autres IA d'écriture suffisent.
     return l
@@ -167,6 +198,8 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:1500]
             erreurs.append(f"{ident} : HTTP {e.code} {msg[:200]}")
+            if e.code in (404, 410):                       # modèle retiré : on ne le redemande plus de la passe
+                PAUSE[ident] = time.time() + 86400; _CATALOGUES.pop(nom, None)
             if e.code in (429, 503):
                 from .conso import noter; noter("ia:" + ident, refus=True, jour=_pause_refus(ident, e.code, msg) >= 3600)
                 PAUSE[ident] = time.time() + _pause_refus(ident, e.code, msg)
