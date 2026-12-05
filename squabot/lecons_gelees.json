@@ -818,5 +818,16 @@
   "motif": "trop de «|titre refusé sur cette chaîne",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "sous-titres-etrangers": {
+  "id": "sous-titres-etrangers",
+  "date": "2026-12-05",
+  "symptome": "Short Story2fou sur Manchester United dont toute la 2e moitié est un présentateur BBC immobile avec des sous-titres anglais incrustés sous les nôtres ; le contrôle IA ne le notait que « moyen »",
+  "regle": "sous-titres étrangers incrustés qui se superposent aux nôtres, ou même présentateur / plateau immobile plus de 8 s, sont des défauts graves ; on prend un autre clip (images de l'événement)",
+  "garde": "consigne du contrôle IA (controle.py) + test",
+  "etape": "montage",
+  "motif": "sous-titres? (anglais|étrangers)|présentateur (fixe|immobile)|même plan fixe",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
