@@ -27,7 +27,7 @@ def noter(service, refus=False, jour=False, n=1):
 
 def _ecrire():
     try:
-        if not _C: return
+        if not _C or not os.environ.get("GITHUB_ACTIONS"): return      # seuls les vrais ateliers comptent (pas les essais locaux)
         from . import config
         d = config.RACINE / "data" / "analyse" / "conso" / datetime.datetime.now(PARIS).strftime("%Y-%m-%d")
         if not (config.RACINE / "data").exists(): return
