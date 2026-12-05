@@ -807,5 +807,16 @@
   "motif": "HTTP 502|HTTP 503|Server Error",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "limites-du-theme": {
+  "id": "limites-du-theme",
+  "date": "2026-12-05",
+  "symptome": "Glitch2fou avait 6 vidéos GTA de suite dans sa file alors que la consigne disait « GTA au plus 1 sur 5 », et le rédacteur écrivait encore des comparatifs (« Red Dead 2 humilie GTA 6 ») après le nouveau cap ; WTF Club écrivait du GTA. Une règle laissée à l'IA seule n'est pas respectée",
+  "regle": "toute limite chiffrée ou interdiction d'un thème (sujet au plus N sur M, titres interdits) est écrite dans le thème (limites, titre_interdit) et appliquée par le code du contrôle, à l'écriture et avant publication",
+  "garde": "qualite.controler (limites + titre_interdit du thème) + themes/gaming-tech.yaml + themes/insolite-wtf.yaml + test",
+  "etape": "ecriture",
+  "motif": "trop de «|titre refusé sur cette chaîne",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

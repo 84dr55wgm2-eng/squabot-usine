@@ -44,6 +44,21 @@ def controler(v, autres=()):
         if n > hi + 25: bloq.append(f"script trop long : {n} mots (maximum {hi})")
         elif n > hi: cons.append(f"script un peu long : {n} mots (cible {lo}-{hi})")
     plans = v.get("plans") or []
+    # 05/12 (leçon limites-du-theme, Glitch2fou : 6 vidéos GTA de suite alors que la consigne disait « au plus 1 sur 5 »,
+    # et des comparatifs « X humilie Y » qui floppent) : les limites du thème sont appliquées par le code, pas par l'IA.
+    th = config.themes().get(c.get("theme"), {}) or {}
+    texte = f"{v.get('titre', '')} {script[:300]}"
+    if th.get("titre_interdit") and re.search(th["titre_interdit"], v.get("titre", ""), re.I):
+        bloq.append(f"titre refusé sur cette chaîne (comparatif / fiche d'info qui floppe) : « {v.get('titre')} » — un humain et un enjeu")
+    for lim in th.get("limites") or []:
+        if not re.search(lim["motif"], texte, re.I): continue
+        sur, mx = int(lim.get("sur", 5)), int(lim.get("max", 1))
+        vivants = [a for a in autres if a.get("id") != v.get("id") and a.get("compte") == v.get("compte")
+                   and a.get("statut") not in ("rejete", "perimee", "remplacee")]
+        recents = sorted(vivants, key=lambda a: str(a.get("date_prevue") or ""))[-(sur - 1):] if sur > 1 else []
+        n_m = sum(1 for a in recents if re.search(lim["motif"], f"{a.get('titre', '')} {(a.get('script') or '')[:300]}", re.I))
+        if n_m >= mx:
+            bloq.append(f"trop de « {lim.get('nom', lim['motif'])} » : déjà {n_m} sur les {len(recents)} dernières vidéos (max {mx} sur {sur}) : autre sujet")
     # 05/12 (leçon voix-secours-programmee, manège WTF Club) : voix de secours (Pocket, Edge, Kokoro) = pas la voix de la
     # chaîne et mots écorchés (« harnais » → « armée ») → on refait la voix, même pour une vidéo déjà programmée
     if v.get("voix_utilisee") in VOIX_SECOURS and not v.get("dialogue"):
