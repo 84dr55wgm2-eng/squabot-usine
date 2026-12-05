@@ -7,7 +7,7 @@ Réglage : `publication.mode` dans cerveau.yaml.
 
     python -m squabot publier
 """
-import datetime, json, os, urllib.request, urllib.parse
+import datetime, json, os, re, urllib.request, urllib.parse
 from zoneinfo import ZoneInfo
 import yaml
 from . import config, coffre
@@ -358,10 +358,45 @@ def revoir_programmees(maintenant):
         print(f"{v['id']} : voix de secours sur une vidéo programmée → {nid} à fabriquer (remplace {yid})", flush=True)
 
 
+def _version_suivante(vid):
+    m = re.match(r"^(.*)-v(\d+)$", vid)
+    return f"{m.group(1)}-v{int(m.group(2)) + 1}" if m else vid + "-v2"
+
+
+def refaire_audites():
+    """05/12 (leçon audit-applique, créateur : « je l'avais moi-même auditée avec toi et elle est restée pareille ») :
+    une leçon réglée qui cite des vidéos (`videos:`) fait refaire CES vidéos avec le moteur corrigé : prête → refabriquée ;
+    déjà envoyée ou en ligne → nouvelle version qui la remplace. Une fois par leçon et par vidéo."""
+    from . import lecons
+    for l in lecons.charger():
+        if l.get("statut") != "reglee": continue
+        for vid in l.get("videos") or []:
+            f = VIDEOS / vid / "video.json"
+            if not f.exists(): continue
+            v = json.loads(f.read_text())
+            if v.get("remplacee_par") or l["id"] in (v.get("refaite_pour") or []) or v.get("statut") in ("rejete", "remplacee"): continue
+            raison = f"leçon {l['id']} : {str(l.get('regle', ''))[:200]}"
+            if v.get("statut") in ("prete", "a_valider", "a_verifier") and not v.get("youtube_id"):
+                v.update(statut="a_fabriquer", refaire=raison); v.setdefault("refaite_pour", []).append(l["id"])
+                f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n"); print(f"{vid} : refabriquée ({raison[:80]})", flush=True)
+                continue
+            if v.get("youtube_id") and v.get("statut") in ("envoyee", "publie"):
+                nid = _version_suivante(vid); d = VIDEOS / nid
+                if d.exists(): continue
+                garder = {k: v[k] for k in v if k not in ("youtube_id", "envoyee_le", "voix_utilisee", "video_url", "controle", "minutage",
+                                                            "rejet_leve", "fabriquee_le", "mesures_fond", "duree", "alerte", "rejet", "refaite_pour")}
+                garder.update(id=nid, statut="a_fabriquer", remplace=v["youtube_id"], refaire=raison, refaite_pour=[l["id"]])
+                d.mkdir(parents=True); (d / "video.json").write_text(json.dumps(garder, ensure_ascii=False, indent=1) + "\n")
+                v["remplacee_par"] = nid; f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+                print(f"{vid} : auditée ({l['id']}) → {nid} à fabriquer (remplace {v['youtube_id']})", flush=True)
+
+
 def publier():
     mode = reglages()["mode"]
     maintenant = datetime.datetime.now(PARIS)
     revoir_programmees(maintenant)
+    try: refaire_audites()
+    except Exception as e: print("refaire_audites :", e, flush=True)
     pretes = []
     for f in sorted(VIDEOS.glob("*/video.json")):
         v = json.loads(f.read_text())

@@ -386,7 +386,14 @@ PLAN_ACTU = '{"a": "premiers mots exacts", "type": "illustration", "visuels": [{
 REGLES_CLIP = """- "vitesse" (facultatif, 2 à 4) dans un visuel : pour un geste LONG (fabrication, chantier, trajet, cuisson), le clip est
   ACCÉLÉRÉ pour montrer le début ET le résultat pendant la phrase (ex. un objet taillé dans une bûche : "vitesse": 3).
 - "visuels": [{{"x": lien exact du clip, "debut": seconde du clip où commence ce qu'on dit}}] ; "debut" sur une coupe ou au
-  début de l'action dite, croissant dans un même clip (le clip joue en continu, jamais deux fois le même passage).
+  début de l'action dite, croissant dans un même clip (le clip joue en continu), SAUF deux cas où on remontre un passage
+  déjà vu : un RAPPEL (la voix reparle de quelqu'un ou quelque chose déjà montré : « l'ours, c'est juste un pote » →
+  on remontre l'ours) et la FIN (on reprend le moment fort).
+- 05/12 (créateur, manège WTF + robot) : CHAQUE ACTION dite (« ils sautent de leur siège », « l'employé vient bloquer son
+  harnais », « la nacelle monte ») a SON passage à l'image PENDANT qu'on la dit : lis la seconde exacte sur la planche.
+  Action au bord de l'image ou à plusieurs : "cadre": "large". Une action qu'aucune planche ne montre ne se dit pas.
+- La FIN montre le moment fort (le gars qui s'envole, le but, la chute), jamais un plan vide ou un clip qui s'arrête :
+  choisis un "debut" qui laisse assez de clip pour toute la dernière phrase (le contrôle le calcule et refuse sinon).
 - Le texte raconte CE QU'ON VOIT dans l'image (planche jointe : une vignette minutée toutes les {pas} s) et ce que disent
   le post et les réponses. Rien d'inventé.
 - Le son d'origine du clip est gardé sous la voix. Sur le plan du résultat, ajoute "pause": secondes (1 à 8) : la voix

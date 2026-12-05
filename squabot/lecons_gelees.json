@@ -840,5 +840,49 @@
   "motif": "avancée du .* → .* \\(créneaux de|rien le .* sur",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "audit-applique": {
+  "id": "audit-applique",
+  "date": "2026-12-05",
+  "symptome": "le créateur avait audité le Short du robot Unitree avec Claude (voir l'humain qui pilote, voir l'ours) ; la leçon designe-visible a corrigé le moteur pour les vidéos suivantes, mais la vidéo auditée, déjà fabriquée, est sortie telle quelle",
+  "regle": "une leçon née de l'audit d'une vidéo cite cette vidéo (`videos:`) ; elle est refaite avec le moteur corrigé avant de sortir, ou remplacée par une nouvelle version si elle est déjà en ligne",
+  "garde": "publier.refaire_audites (à chaque passage de publication) + champ videos des leçons + test",
+  "etape": "publication",
+  "motif": "(audit|auditée?).*(rest[ée]e?|pareille|pas (été )?(appliqu|corrig))",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
+ },
+ "actions-visibles": {
+  "id": "actions-visibles",
+  "date": "2026-12-05",
+  "symptome": "Short du manège (WTF Club) ; la voix dit « ses potes sautent de leur siège » et « l'employé vient bloquer son harnais » mais l'image ne les montre pas à ce moment ; la règle ne couvrait que les personnes désignées",
+  "regle": "chaque action dite a son passage visible à l'image pendant qu'on la dit (seconde lue sur la planche, cadre large si elle est au bord) ; un rappel (« l'ours, c'est un pote ») remontre le passage déjà vu",
+  "garde": "redacteur.REGLES_CLIP (actions, rappel) + contrôle IA (action dite non montrée = grave) + test",
+  "etape": "montage",
+  "motif": "on (ne )?(voit|le voit) (même )?pas (ses|les|l')|action (dite )?(pas|non) montrée",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
+ },
+ "fin-moment-fort": {
+  "id": "fin-moment-fort",
+  "date": "2026-12-05",
+  "symptome": "Short du manège ; la fin montre la tour vide et le clip s'arrête avant la fin de la dernière phrase (« le clip coupe trop tôt »), au lieu de revoir le gars remonter dans le ciel",
+  "regle": "la fin montre le moment fort, en entier ; chaque plan de clip a assez de clip après son début pour toute sa phrase (calculé), sinon le contrôle refuse",
+  "garde": "qualite.controler (durée de clip restante par plan) + REGLES_CLIP (fin) + contrôle IA + test",
+  "etape": "montage",
+  "motif": "coupe trop tôt|le clip s'arrête|fin.*(vide|coup)",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
+ },
+ "sujet-avec-chute": {
+  "id": "sujet-avec-chute",
+  "date": "2026-12-05",
+  "symptome": "le créateur trouve le sujet du manège « basique », « ça n'accroche pas » ; une petite farce sans vrai moment fort",
+  "regle": "WTF Club ne retient qu'un sujet avec un moment fort qu'on veut revoir, montré en entier ; sinon pas de vidéo",
+  "garde": "themes/insolite-wtf.yaml (règle en tête) + test",
+  "etape": "ecriture",
+  "motif": "manque de saveur|n'accroche pas|trop basique",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

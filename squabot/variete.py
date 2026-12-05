@@ -107,7 +107,9 @@ def risque(videos):
 def comparer(v, autres):
     """Une nouvelle vidéo contre les 10 dernières de la chaîne : (bloquants, conseils)."""
     bloq, cons = [], []
-    autres = list(autres)[-10:]
+    # 05/12 : les anciennes versions d'une vidéo refaite (même histoire, même clip) ne comptent pas comme doublon
+    autres = [o for o in autres if not (o.get("remplacee_par") or o.get("statut") == "remplacee"
+                                        or (v.get("remplace") and o.get("youtube_id") == v["remplace"]))][-10:]
     if not autres: return bloq, cons
     p = profil(v); A = [profil(o) for o in autres]
     for o, a in zip(autres, A):

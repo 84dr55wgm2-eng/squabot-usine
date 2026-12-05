@@ -76,6 +76,23 @@ def controler(v, autres=()):
         if 0 < dispo < 0.6 * besoin:
             bloq.append(f"clips trop courts : {dispo:.0f} s de clip pour ~{besoin:.0f} s de voix : ajouter des clips différents ou raccourcir")
     if script and not re.search(r"[.!?…»\"')]\s*$", script): bloq.append("script coupé en plein milieu : finir la dernière phrase")
+    # 05/12 (leçon fin-moment-fort, manège WTF : « le clip coupe trop tôt à la fin ») : chaque plan de clip doit avoir
+    # assez de clip après son "debut" pour toute sa phrase (+ pause), sinon l'image s'arrête avant la voix.
+    mots_s = [_n for _n in re.findall(r"[\wÀ-ÿ'’-]+", script.lower())]
+    def _pos(a):
+        c = re.findall(r"[\wÀ-ÿ'’-]+", str(a or "").lower())[:4]
+        return next((i for i in range(len(mots_s)) if c and mots_s[i:i + len(c)] == c), None)
+    reperes = [(_pos(p.get("a")), i, p) for i, p in enumerate(plans)]
+    reperes = [r for r in reperes if r[0] is not None]
+    for k, (pos, i, p) in enumerate(reperes):
+        fin_mots = reperes[k + 1][0] if k + 1 < len(reperes) else len(mots_s)
+        besoin_p = max(0, fin_mots - pos) / MOTS_SECONDE + float(p.get("pause") or 0)
+        for w in p.get("visuels") or []:
+            if not (w or {}).get("x") or w.get("debut") is None: continue
+            d = duree_clip(w["x"])
+            if d and float(w["debut"]) + besoin_p / float(w.get("vitesse") or 1) > d + 0.3:
+                bloq.append(f"plan {i + 1} : le clip s'arrête à {d:.0f} s mais la phrase va jusqu'à ~{float(w['debut']) + besoin_p:.0f} s : "
+                            "prendre un \"debut\" plus tôt (le moment fort en entier)")
     if v.get("verite") == "verifiee" and any("x.com/" in str(s) for s in v.get("sources") or []) and plans:
         # 02/12 (créateur) : une actu avec des clips de l'événement se MONTRE, elle ne défile pas en photos
         n_clip = sum(1 for p in plans if any((w or {}).get("x") for w in p.get("visuels") or []))
@@ -139,6 +156,8 @@ def controler(v, autres=()):
         if debut and _debut(o.get("script") or "") == debut: cons.append(f"même début d'accroche que « {o.get('titre', '?')} » : varier"); break
     if v.get("forme") and v["forme"] not in STRATEGIE["formats"]: cons.append(f"forme « {v['forme']} » inconnue")
     for o in autres:
+        if o.get("remplacee_par") or o.get("statut") == "remplacee" or (v.get("remplace") and o.get("youtube_id") == v["remplace"]):
+            continue                                   # 05/12 : une version corrigée garde le titre de celle qu'elle remplace
         if o.get("titre", "").strip().lower() == titre.strip().lower(): bloq.append(f"titre identique à une vidéo existante"); break
     return bloq, cons
 

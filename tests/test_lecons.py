@@ -819,7 +819,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ['combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
@@ -1000,3 +1000,40 @@ def test_combler_dans_l_ordre(tmp_path, monkeypatch):
     (tmp_path / "z").mkdir(); (tmp_path / "z" / "video.json").write_text(json.dumps(v))
     publier.etaler([(tmp_path / "z", v)], m)
     assert v["date_prevue"] == "2026-12-05 20:10"
+
+
+def test_audit_applique(tmp_path, monkeypatch):
+    """05/12 : la vidéo du robot, auditée par le créateur, est sortie sans ses corrections (la leçon ne corrigeait que les
+    suivantes). Une leçon qui cite des vidéos les fait refaire."""
+    from squabot import publier, lecons
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(lecons, "charger", lambda: [{"id": "l", "statut": "reglee", "regle": "r", "videos": ["a", "b"]}])
+    for i, k in (("a", {"statut": "envoyee", "youtube_id": "Y"}), ("b", {"statut": "prete"})):
+        (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps({"id": i, "compte": "c", **k}))
+    publier.refaire_audites(); publier.refaire_audites()
+    n = json.loads((tmp_path / "a-v2" / "video.json").read_text())
+    assert n["remplace"] == "Y" and n["statut"] == "a_fabriquer" and not (tmp_path / "a-v3").exists()
+    assert json.loads((tmp_path / "b" / "video.json").read_text())["statut"] == "a_fabriquer"
+
+
+def test_actions_visibles():
+    from squabot import redacteur
+    assert "CHAQUE ACTION dite" in redacteur.REGLES_CLIP and "RAPPEL" in redacteur.REGLES_CLIP
+    assert "la voix décrit une ACTION" in (ICI / "squabot/controle.py").read_text()
+
+
+def test_fin_moment_fort(monkeypatch):
+    """05/12 : manège WTF, le clip s'arrêtait avant la fin de la dernière phrase."""
+    from squabot import qualite
+    monkeypatch.setattr(qualite, "duree_clip", lambda x: 45.0)
+    v = {"id": "z", "compte": "?", "titre": "t", "script": "Un deux trois. Dis-moi en commentaire, t'aurais sauté avec eux ou pas ?",
+         "plans": [{"a": "Un deux trois", "visuels": [{"x": "u", "debut": 1}]},
+                   {"a": "Dis-moi en commentaire", "visuels": [{"x": "u", "debut": 43}]}]}
+    assert any("le clip s'arrête" in b for b in qualite.controler(v)[0])
+    v["plans"][1]["visuels"][0]["debut"] = 38
+    assert not any("le clip s'arrête" in b for b in qualite.controler(v)[0])
+
+
+def test_sujet_avec_chute():
+    from squabot import config
+    assert any("MOMENT FORT" in r for r in config.themes()["insolite-wtf"]["regles"])
