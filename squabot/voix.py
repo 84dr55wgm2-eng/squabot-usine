@@ -352,7 +352,11 @@ def _voix_fixes(dialogue, voix_persos, tmp):
     fichiers = {}
     for q, idx in par.items():
         vp = voix_persos.get(q) or {}; textes = [dialogue[i]["dit"].strip() for i in idx]
-        consigne = (f"Tu es un comédien de doublage français. Tu joues {nom(q)} : {vp.get('jeu', '')}. Voici ses répliques "
+        tons = [str(dialogue[i].get("ton") or "").strip() for i in idx]
+        # 05/12 (méthode courts dramas) : chaque réplique a son ton, donné à part pour qu'il soit joué et jamais lu
+        jeu_tons = ("Le ton de chaque réplique, dans l'ordre : " + " ; ".join(f"{k + 1}) {t}" for k, t in enumerate(tons) if t)
+                    + ". Ne lis jamais ces indications. ") if any(tons) else ""
+        consigne = (f"Tu es un comédien de doublage français. Tu joues {nom(q)} : {vp.get('jeu', '')}. {jeu_tons}Voici ses répliques "
                     "dans l'ordre de l'histoire, une par ligne. Joue chacune avec sa vraie émotion, en français de France, et "
                     "laisse un silence d'une seconde entre deux répliques. Ne lis pas les numéros")
         meilleur = None
@@ -366,7 +370,10 @@ def _voix_fixes(dialogue, voix_persos, tmp):
                 print(f"  {q} : découpage incertain, une réplique par appel (même voix)", flush=True)
                 out = []
                 for k, t in enumerate(textes):
-                    g = tmp / f"{q}_{essai}_{k}.wav"; synthese_gemini(t, g, vp.get("gemini", "Charon"), consigne.split(". Voici")[0]); out.append(g)
+                    g = tmp / f"{q}_{essai}_{k}.wav"
+                    une = f"Tu es un comédien de doublage français. Tu joues {nom(q)} : {vp.get('jeu', '')}" + \
+                          (f". Dis cette réplique {tons[k]}, sans lire cette indication" if tons[k] else "")
+                    synthese_gemini(t, g, vp.get("gemini", "Charon"), une); out.append(g)
             else:
                 out = []
                 for k, m in enumerate(c[0]):
@@ -397,7 +404,8 @@ def _gemini_multi(lignes, sortie, voix_persos, consigne):
     nom = lambda q: re.sub(r"[^A-Za-z]", "", unicodedata.normalize("NFKD", q).encode("ascii", "ignore").decode()).capitalize() or "Perso"
     texte = "\n".join(f"{nom(r['qui'])}: {r['dit']}" for r in lignes)
     styles = "\n".join(f"- {nom(q)} : {(voix_persos.get(q) or {}).get('jeu', '')}" for q in qui)
-    invite = f"{consigne}\n{styles}\n\n{texte}"
+    tons = "; ".join(f"{k + 1}) {r['ton']}" for k, r in enumerate(lignes) if r.get("ton"))
+    invite = f"{consigne}\n{styles}\n" + (f"Ton de chaque réplique dans l'ordre (à jouer, jamais à lire) : {tons}\n" if tons else "") + f"\n{texte}"
     vg = lambda q: (voix_persos.get(q) or {}).get("gemini", "Charon")
     if len(qui) == 1: sc = {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vg(qui[0])}}}
     else: sc = {"multiSpeakerVoiceConfig": {"speakerVoiceConfigs": [

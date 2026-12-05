@@ -990,5 +990,13 @@
   "motif": "\\(IA\\)",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "drama-methode-courts-dramas": {
+  "id": "drama-methode-courts-dramas",
+  "symptome": "Frigo : ép. 2 redite, ép. 5 « immeuble autour de Saturne » = idées folles empilées sans lien, ouverture calme, voix au ton uniforme.",
+  "regle": "Méthode des courts dramas chinois : plan d'arc (un événement nouveau par épisode) + règle du monde, choc à 0-3 s, ≥ 3 coups d'éclat/min, répliques ≤ 12 mots avec un ton joué par la voix, action qui bouge, chute choisie, anti-clichés, critique accroche ≥ 7 / logique ≥ 6 / surprise ≥ 6.",
+  "motif": "logique|accroche|empil",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

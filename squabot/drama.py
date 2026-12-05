@@ -19,7 +19,11 @@ THEME = "drama-objets"
 VOIX_HOMMES = ["Charon", "Puck", "Orus", "Fenrir", "Algenib", "Iapetus", "Umbriel", "Enceladus", "Algieba", "Schedar"]
 VOIX_FEMMES = ["Kore", "Aoede", "Leda", "Zephyr", "Despina", "Callirrhoe", "Autonoe", "Erinome", "Laomedeia", "Vindemiatrix"]
 EDGE = {"homme": "fr-FR-HenriNeural", "femme": "fr-FR-DeniseNeural"}
-MOTS_MIN, MOTS_MAX = 105, 185           # ≈ 45 à 75 s de dialogue
+MOTS_MIN, MOTS_MAX = 105, 185
+# 05/12 : méthode des ateliers chinois de courts dramas (OnlyShot, ai-manju-skills, MIT), adaptée aux Shorts de 45-75 s
+CHUTES = ("verite-coupee", "danger-imminent", "nouveau-perso", "replique-coupee", "gros-plan-fige", "revanche", "boucle")
+CLICHES = ("amnés", "amnes", "faux mort", "fausse mort", "jumeau", "jumelle", "depuis trente ans", "depuis 30 ans",
+           "héritage secret", "c'était un rêve", "tout ça n'était qu'un rêve")           # ≈ 45 à 75 s de dialogue
 PLANS_MIN, PLANS_MAX = 14, 30
 HORS_CHAMP_MAX = 0.25                   # au plus 1 plan sur 4 où celui qui parle n'est pas dessiné
 
@@ -122,10 +126,18 @@ def _consigne(cid, b, n_ep, creneau):
     persos = "\n".join(f"- {k} : {p['qui']} (voix : {p['voix']['jeu']})" for k, p in b["persos"].items())
     eps = b.get("episodes") or []
     arc = b.get("arc") or {}
-    passe = "\n".join(f"  Épisode {e['n']} « {e['titre']} » : {e['resume']} FIN : {e['suspense']}" for e in eps[-6:])
+    passe = "\n".join(f"  Épisode {e['n']} « {e['titre']} » : {e['resume']} FIN : {e['suspense']}"
+                      for e in [e for e in eps if not e.get("rejete")][-6:])      # un épisode jeté n'est pas « sorti »
+    nouvel_arc = not (arc and arc.get("episode", 0) < arc.get("longueur", 4))
+    prevu = next((e for e in arc.get("plan") or [] if int(e.get("n", 0)) == arc.get("episode", 0) + 1), None) if not nouvel_arc else None
     suite = (f"C'est l'épisode {arc.get('episode', 0) + 1} de l'arc « {arc.get('nom', '')} » (arc de {arc.get('longueur', 4)} épisodes). "
-             f"Il reprend EXACTEMENT là où le précédent s'arrête." if arc and arc.get("episode", 0) < arc.get("longueur", 4)
-             else "L'arc précédent est fini : commence un NOUVEL arc (nouvelle situation, même bande de persos, 3 à 5 épisodes).")
+             f"Il reprend EXACTEMENT là où le précédent s'arrête."
+             + (f" Règle du monde de l'arc (à respecter) : {arc['regle']}." if arc.get("regle") else "")
+             + (f" Événement prévu pour cet épisode : {prevu.get('evenement')} — fin prévue : {prevu.get('fin')}." if prevu else "")
+             if not nouvel_arc else
+             "L'arc précédent est fini : commence un NOUVEL arc (nouvelle situation, même bande de persos, 3 à 5 épisodes). "
+             "Écris d'abord son PLAN (« plan_arc ») : pour chaque épisode, un événement NOUVEAU et sa fin, de plus en plus fort, "
+             "et la « regle_du_monde » de l'arc (une seule idée absurde, posée dès le début, que tout l'arc respecte).")
     try: regles = lecons.regles("ecriture,montage")[:2500]
     except Exception: regles = ""
     return f"""Tu écris l'épisode {n_ep} de la série « {b['serie']} » (chaîne YouTube Shorts {cid}), pour le {creneau}.
@@ -167,16 +179,36 @@ FORMAT DE L'ÉPISODE :
   nouvelle allure reste ensuite dans tous les épisodes suivants. Un seul changement par épisode, jamais gratuit.
 - 1 image impossible (WTF) au moins : décrite clairement dans l'action, lisible en une image.
 
+MÉTHODE COURT-DRAMA (ateliers chinois de 短剧, chiffres de leurs plateformes ; 05/12) :
+- 0-3 s : la 1re réplique et le 1er plan sont DÉJÀ un choc : geste extrême (frapper la table, claquer une porte, jeter un
+  objet), contraste énorme, ou déclaration de guerre. Jamais un plan calme, jamais une explication.
+- Premier coup d'éclat avant 10 s ; ensuite au moins 3 retournements ou coups d'éclat par minute.
+- Chaque réplique ≤ 12 mots, avec UN but : faire avancer, montrer un caractère ou créer le conflit. On MONTRE par un geste
+  au lieu d'expliquer (« il est furieux » → il renverse la table). Pas de monologue intérieur. Deux persos ne
+  s'échangent pas plus de 3 répliques de suite : un 3e entre ou l'action coupe.
+- Chaque réplique a un « ton » en français (en hurlant, en sanglotant, en chuchotant, en ricanant, paniqué, solennel…) :
+  la voix le joue.
+- Chaque « action » de plan contient un MOUVEMENT visible (slams, jumps back, points, throws, falls, runs…) : la vidéo
+  doit bouger, jamais deux persos figés qui se regardent.
+- Logique : l'absurde suit la règle du monde de l'arc ; pas d'idées folles empilées sans lien.
+- Anti-clichés interdits : amnésie, faux mort, jumeaux, « j'attends ce jour depuis 30 ans », héritage secret, « c'était un rêve ».
+- Fin (« chute ») : une des formes qui font rester — verite-coupee (la vérité à moitié dite, coupé), danger-imminent,
+  nouveau-perso (quelqu'un entre, on voit son visage), replique-coupee (« En fait, je… »), gros-plan-fige, et en fin
+  d'arc : revanche ou boucle vers la 1re réplique.
+
 Réponds en JSON seulement :
 {{"titre": "titre YouTube accrocheur (≤ 70 caractères, 1 émoji max)",
  "description": "2 phrases, finit par « Histoire inventée, personnages originaux. »",
  "resume": "l'épisode en 1 phrase", "suspense": "ce qui reste en suspens (1 phrase)",
  "arc": {{"nom": "nom court de l'arc", "longueur": 4}},
+ "regle_du_monde": "1 phrase (nouvel arc seulement, sinon null)",
+ "plan_arc": null ou [{{"n": 1, "evenement": "ce qui arrive de NOUVEAU", "fin": "comment il finit"}}] (nouvel arc seulement, 3 à 5 épisodes),
+ "chute": "verite-coupee|danger-imminent|nouveau-perso|replique-coupee|gros-plan-fige|revanche|boucle",
  "nouveau_perso": null ou {{"NOM": {{"qui": "description française courte", "genre": "homme|femme", "jeu": "comment il parle",
    "nom_anglais": "watermelon judge", "age": "elderly|middle-aged|young", "tete": "a real giant watermelon with dark green striped rind (EN ANGLAIS, la matière de la tête)",
    "visage": "big stern Pixar eyes, bushy eyebrows (EN ANGLAIS)", "tenue": "black judicial robe with a white jabot (EN ANGLAIS, couleurs précises)"}}}},
  "evolution": null ou {{"NOM": {{"tenue": "nouvelle tenue EN ANGLAIS (couleurs précises)", "pourquoi": "ce qui l'a changé dans l'histoire"}}}},
- "dialogue": [{{"qui": "NOM", "dit": "…"}}],
+ "dialogue": [{{"qui": "NOM", "dit": "…", "ton": "en hurlant"}}],
  "lieux": {{"cle": "english detailed location, time of day, lighting"}},
  "plans": [{{"a": "premiers mots", "persos": ["NOM"], "cadrage": "gros plan", "lieu": "cle", "action": "english: what they do, emotion"}}]}}"""
 
@@ -242,6 +274,17 @@ def valider(ep, b):
         pb.append(f"{hors} plans sur {len(debuts)} montrent un autre perso que celui qui parle (leçon parleur-hors-champ)")
     if re.search(r"\b(enfant|bébé|gamin|écolier|collège|lycée)\b", script, re.I): pb.append("pas de mineurs (règle maison)")
     if not ep.get("titre") or not ep.get("suspense") or not ep.get("resume"): pb.append("titre, résumé ou suspense manquant")
+    longues = [l.get("dit") for l in dia if len(str(l.get("dit", "")).split()) > 16]
+    if longues: pb.append(f"{len(longues)} réplique(s) de plus de 16 mots (≤ 12 visé) : {str(longues[0])[:60]}…")
+    if dia and sum(1 for l in dia if str(l.get("ton") or "").strip()) < 0.8 * len(dia): pb.append("il manque le « ton » de chaque réplique")
+    if ep.get("chute") not in CHUTES: pb.append(f"« chute » doit être une de : {', '.join(CHUTES)}")
+    arc = b.get("arc") or {}
+    if not (arc and arc.get("episode", 0) < arc.get("longueur", 4)):
+        pa = ep.get("plan_arc") or []
+        if not (isinstance(pa, list) and 3 <= len(pa) <= 5) or not ep.get("regle_du_monde"):
+            pb.append("nouvel arc : il faut « plan_arc » (3 à 5 épisodes, un événement nouveau chacun) et « regle_du_monde »")
+    cl = [c for c in CLICHES if c in script.lower()]
+    if cl: pb.append(f"cliché interdit : {cl[0]}")
     pb += repete(ep, b)
     return pb
 
@@ -280,7 +323,7 @@ def ecrire(cid, creneau, essais=5):
     from . import llm
     b = bible(cid)
     if not b: raise SystemExit(f"pas de bible de série pour {cid} (data/series/{cid}.json)")
-    n_ep = len(b.get("episodes") or []) + 1
+    n_ep = len([e for e in b.get("episodes") or [] if not e.get("rejete")]) + 1
     messages = [{"role": "user", "content": _consigne(cid, b, n_ep, creneau)}]
     ep, pb = None, ["pas encore écrit"]
     for k in range(essais):
@@ -304,20 +347,29 @@ def relire_redite(ep, b):
     les épisodes précédents. Une redite (même situation, scène déjà vue rejouée, aucun fait nouveau) est refusée."""
     from . import llm
     eps = b.get("episodes") or []
-    if not eps: return []
-    passe = "\n".join(f"- Épisode {e['n']} « {e['titre']} » : {e['resume']}" for e in eps[-6:])
+    passe = "\n".join(f"- Épisode {e['n']} « {e['titre']} » : {e['resume']}" for e in eps[-6:]) or "(aucun)"
     dia = "\n".join(f"{l.get('qui')} : {l.get('dit')}" for l in ep.get("dialogue") or [])
     q = (f"Épisodes déjà sortis d'une série de Shorts :\n{passe}\n\nNouvel épisode proposé, titre « {ep.get('titre')} » :\n{dia}\n\n"
-         "Un spectateur qui a vu les épisodes précédents aurait-il l'impression de revoir la même histoire (même situation "
-         "redite, scène déjà montrée rejouée, aucun fait vraiment nouveau, titre qui annonce le même sujet) ? "
-         'Réponds en JSON seulement : {"redite": true|false, "pourquoi": "1 phrase"}')
+         "1) Un spectateur qui a vu les épisodes précédents aurait-il l'impression de revoir la même histoire (même situation "
+         "redite, scène déjà montrée rejouée, aucun fait vraiment nouveau, titre qui annonce le même sujet) ?\n"
+         "2) Note sévèrement, comme un critique de courts dramas : « accroche » (les 3 premières secondes donnent-elles envie "
+         "de rester ? choc, geste, conflit = haut ; présentation calme = bas), « logique » (l'absurde suit-il une règle "
+         "claire, ou est-ce des idées empilées sans lien ?), « surprise » (devine-t-on la fin dès le début ?).\n"
+         'Réponds en JSON seulement : {"redite": true|false, "pourquoi": "1 phrase", "accroche": 0-10, "logique": 0-10, '
+         '"surprise": 0-10, "a_corriger": "1 phrase"}')
     try:
         texte, _ = llm.demander([{"role": "user", "content": q}], json_attendu=True, temperature=0, max_tokens=300)
         r = llm.extraire_json(texte)
     except Exception as e:
         print("  relecture « redite » impossible :", str(e)[:200], flush=True); return []
-    return [f"redite d'un épisode déjà sorti : {r.get('pourquoi', '')} — raconte un NOUVEL événement (leçon serie-sans-repetition)"] \
-        if r.get("redite") else []
+    pb = [f"redite d'un épisode déjà sorti : {r.get('pourquoi', '')} — raconte un NOUVEL événement (leçon serie-sans-repetition)"] \
+        if r.get("redite") and eps else []
+    # 05/12 (méthode courts dramas, ép. 5 « immeuble dans l'espace » = idées empilées) : note critique minimale
+    for k, mini in (("accroche", 7), ("logique", 6), ("surprise", 6)):
+        try: n = float(r.get(k))
+        except (TypeError, ValueError): continue
+        if n < mini: pb.append(f"critique : {k} {n:g}/10 (minimum {mini}) — {r.get('a_corriger', '')}")
+    return pb
 
 
 def _ranger(cid, b, ep, n_ep, creneau):
@@ -354,7 +406,9 @@ def _ranger(cid, b, ep, n_ep, creneau):
     if ancien and ancien.get("nom") == arc.get("nom") and ancien.get("episode", 0) < ancien.get("longueur", 4):
         b["arc"] = {**ancien, "episode": ancien.get("episode", 0) + 1}
     else:
-        b["arc"] = {"nom": arc.get("nom") or ep["titre"], "longueur": max(3, min(5, int(arc.get("longueur") or 4))), "episode": 1}
+        pa = ep.get("plan_arc") or []
+        b["arc"] = {"nom": arc.get("nom") or ep["titre"], "longueur": max(3, min(5, len(pa) or int(arc.get("longueur") or 4))), "episode": 1,
+                    "plan": pa, "regle": ep.get("regle_du_monde") or ""}
     v = {"id": vid, "compte": cid, "theme": THEME, "statut": "dessins", "format": "short", "format_visuel": "anime",
          "verite": "fiction", "titre": ep["titre"], "description": ep["description"],
          "dialogue": ep["dialogue"], "script": " ".join(l["dit"] for l in ep["dialogue"]),
