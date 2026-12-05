@@ -763,5 +763,16 @@
   "motif": "plans sans clip H3|stade vide|logo du diffuseur",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "drama-longueur-propre": {
+  "id": "drama-longueur-propre",
+  "date": "2026-12-05",
+  "symptome": "épisode 2 du loyer (clips H3 bons, 70 s) jeté au recontrôle avant publication « script trop long, 146 mots (maximum 100) » ; le thème drama n'avait pas de longueur à lui et prenait celle d'un Short narré",
+  "regle": "un épisode drama dialogué a sa propre longueur (thème drama-objets, mots 90-150 ≈ 55-70 s) ; chaque thème au format différent déclare ses mots",
+  "garde": "themes/drama-objets.yaml (mots) + test",
+  "etape": "controle",
+  "motif": "script trop long.*drama|drama.*script trop long",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
