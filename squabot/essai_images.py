@@ -15,13 +15,14 @@ def _post(url, corps, entetes, t=180):
 def nvidia(sortie):
     k = os.environ.get("NVIDIA_API_KEY")
     if not k: return print("nvidia : pas de clé")
-    for modele, corps in (("flux.1-schnell", {"steps": 4}), ("flux.1-dev", {"mode": "base", "cfg_scale": 3.5, "steps": 30, "seed": 7}),
+    # 05/12 : l'hébergé refuse « seed » (422) et ne sert que 1024×1024 (doc : « Only width=1024 is supported ») → recadré en 9:16
+    for modele, corps in (("flux.1-schnell", {"steps": 4}), ("flux.1-dev", {"mode": "base", "cfg_scale": 3.5, "steps": 28}),
                           ("flux.1-kontext-dev", None)):
         if corps is None: continue
         t0 = time.time()
         try:
             r = _post(f"https://ai.api.nvidia.com/v1/genai/black-forest-labs/{modele}",
-                      {"prompt": PROMPT, "width": 768, "height": 1344, **corps},
+                      {"prompt": PROMPT, "width": 1024, "height": 1024, **corps},
                       {"Authorization": f"Bearer {k}", "Accept": "application/json"}, t=400)
             b = (r.get("artifacts") or [{}])[0].get("base64") or r.get("image")
             (sortie / f"nvidia-{modele}.jpg").write_bytes(base64.b64decode(b))
