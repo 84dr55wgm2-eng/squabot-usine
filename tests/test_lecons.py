@@ -763,7 +763,25 @@ def test_quota_cloudflare_klein(monkeypatch):
     assert dessin._budget(160) is True
 
 
-LECONS_MINIMUM = ['quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+def test_quota_jour_memorise(monkeypatch):
+    """Leçon quota-jour-memorise : modèle Gemini TTS « limite du jour » plus rappelé ; Cloudflare n'écrit plus."""
+    import io, urllib.error
+    from squabot import voix, llm
+    appels = []
+    def faux(req, timeout=0):
+        appels.append(req.full_url)
+        raise urllib.error.HTTPError(req.full_url, 429, "x", {}, io.BytesIO(b'{"quotaId": "GenerateRequestsPerDayPerProject"}'))
+    monkeypatch.setenv("GEMINI_API_KEY", "x"); monkeypatch.setattr(voix, "GEMINI_PLEINS", set())
+    monkeypatch.setattr("urllib.request.urlopen", faux)
+    for _ in range(3):
+        try: voix._gemini_audio({})
+        except RuntimeError: pass
+    assert len(appels) == len(voix.GEMINI_TTS)                 # une seule fois chaque modèle, pas 3 × 3
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "x"); monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "y")
+    assert all(f[0] != "cloudflare" for f in llm.fournisseurs())
+
+
+LECONS_MINIMUM = ['quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):

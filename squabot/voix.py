@@ -63,6 +63,8 @@ def _tempo(wav, reglage):
 
 
 GEMINI_TTS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts"]
+GEMINI_PLEINS = set()       # 05/12 (leçon quota-jour-memorise) : modèle à sa limite du JOUR → plus rappelé dans ce lancement
+                            # (avant : 68 refus en un jour, chaque morceau de voix réessayait les 3 modèles)
 
 
 def _gemini_audio(corps):
@@ -73,6 +75,7 @@ def _gemini_audio(corps):
     if not cle: raise RuntimeError("GEMINI_API_KEY absente")
     err = []
     for modele in GEMINI_TTS:
+        if modele in GEMINI_PLEINS: err.append(f"{modele}: limite du jour"); continue
         for essai in range(4):
             req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
                                          json.dumps(corps).encode(), {"Content-Type": "application/json", "x-goog-api-key": cle})
@@ -89,6 +92,7 @@ def _gemini_audio(corps):
                 err.append(f"{modele}: HTTP {e.code}")
                 if e.code == 429:
                     from .conso import noter; noter("voix:gemini-tts", refus=True, jour="PerDay" in corps_err)
+                    if "PerDay" in corps_err: GEMINI_PLEINS.add(modele)
                 if e.code == 429 and "PerDay" not in corps_err and essai < 3:
                     print(f"  Gemini {modele} : limite par minute, attente 35 s", flush=True); time.sleep(35); continue
                 break

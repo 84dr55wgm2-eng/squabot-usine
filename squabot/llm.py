@@ -83,12 +83,8 @@ def fournisseurs(vision=False):
     k = _env("OPENROUTER_API_KEY")
     if k and not vision:
         l.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", k, "deepseek/deepseek-chat-v3-0324:free"))
-    cf, compte = _env("CLOUDFLARE_API_TOKEN"), _env("CLOUDFLARE_ACCOUNT_ID")
-    m = re.search(r"Bearer\s+([A-Za-z0-9_.\-]+)", cf)
-    if m: cf = m.group(1)
-    if cf and compte and not vision:
-        l.append(("cloudflare", f"https://api.cloudflare.com/client/v4/accounts/{compte}/ai/v1/chat/completions", cf,
-                  "@cf/meta/llama-3.3-70b-instruct-fp8-fast"))
+    # 05/12 (leçon quota-jour-memorise) : Cloudflare n'écrit plus. Un texte de 3 500 mots-jetons sur llama-3.3-70b coûte
+    # ~700 neurons, pris sur les 10 000 du jour réservés aux dessins ; les autres IA d'écriture suffisent.
     return l
 
 

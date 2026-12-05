@@ -664,5 +664,16 @@
   "motif": "daily free allocation|used up your daily",
   "depuis": "2026-12-05 12:00",
   "statut": "reglee"
+ },
+ "quota-jour-memorise": {
+  "id": "quota-jour-memorise",
+  "date": "2026-12-05",
+  "symptome": "le 05/12, 68 refus Gemini TTS et 0 réussite (chaque morceau de voix réessayait les 3 modèles déjà à leur limite du jour) ; l'écriture se rabattait sur Cloudflare (llama 70B), qui mange le quota réservé aux dessins",
+  "regle": "un service qui annonce sa limite du JOUR n'est plus rappelé dans le lancement ; un quota partagé (Cloudflare) est réservé à l'usage où il n'a pas de remplaçant (les dessins)",
+  "garde": "voix.GEMINI_PLEINS (modèle sauté après « PerDay ») + llm.fournisseurs sans Cloudflare + test",
+  "etape": "voix",
+  "motif": "PerDay|exceeded your current quota",
+  "depuis": "2026-12-05 12:30",
+  "statut": "reglee"
  }
 }
