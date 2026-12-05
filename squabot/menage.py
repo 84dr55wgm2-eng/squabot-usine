@@ -40,6 +40,11 @@ def menage(maintenant=None, racine=None):
         p = f.parent / "planche.jpg"
         if p.exists() and maintenant - quand > datetime.timedelta(days=JOURS_PLANCHES):
             octets += p.stat().st_size; p.unlink(); retire += 1
+    import shutil
+    for d in (racine / "data" / "analyse" / "conso").glob("*"):      # compteurs de services : 14 jours suffisent
+        try: vieux = maintenant.date() - datetime.date.fromisoformat(d.name) > datetime.timedelta(days=14)
+        except ValueError: continue
+        if vieux: shutil.rmtree(d, ignore_errors=True); retire += 1
     print(f"ménage : {retire} fichier(s) retiré(s), {octets / 1e6:.0f} Mo de moins à télécharger par atelier")
     return retire, octets
 

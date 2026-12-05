@@ -330,8 +330,11 @@ def publier():
         try:
             vid = deja_envoyee(v)
             if vid: print(f"{v['id']} : déjà sur la chaîne ({vid}), pas de nouvel envoi", flush=True)
-            else: vid = envoyer_youtube(v, fichier, quand)
+            else:
+                vid = envoyer_youtube(v, fichier, quand)
+                from .conso import noter; noter("youtube:envoi")
         except Exception as e:
+            from .conso import noter; noter("youtube:envoi", refus=True, jour="quota" in (str(e) + str(getattr(e, 'reason', ''))).lower() or getattr(e, 'code', 0) == 403)
             print(f"{v['id']} : envoi refusé : {e}", flush=True); continue
         v.update(statut="envoyee", youtube_id=vid, envoyee_le=maintenant.strftime("%Y-%m-%d %H:%M"))
         if v.get("remplace"):                      # ancienne version : supprimée (demande du créateur, pas de doublon en privé)

@@ -172,6 +172,11 @@ def ecrire():
         etat["prochaine"]["image"] = f"m/{etat['prochaine']['id']}.jpg"
     EUR_CAD = 1.5
     etat["devise"] = "$ CA"
+    try:                                     # 05/12 : carte « Capacité » (services gratuits consommés et refus)
+        from . import conso
+        etat["capacite"] = conso.carte(config.RACINE)
+    except Exception as e:
+        print("capacité illisible :", e)
     etat["revenus"] = [round(x * EUR_CAD, 2) for x in etat["revenus"]]
     for c in etat["chaines"]: c["revenus"] = [round(x * EUR_CAD, 2) for x in c["revenus"]]
     (config.RACINE / "data" / "etat.json").write_text(json.dumps(etat, ensure_ascii=False, indent=1) + "\n")

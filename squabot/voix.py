@@ -40,6 +40,7 @@ def synthese_auto(texte, sortie, reglage, langue="fr", registre="jeune", accent=
         import subprocess
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(pret), "-ar", "48000", "-ac", "1", str(sortie)], check=True)
         print("  voix prête (Kaggle)", flush=True)
+        from .conso import noter; noter("voix:voxcpm-kaggle")
         _tempo(sortie, reglage)
         return sf.info(str(sortie)).duration, "voxcpm-kaggle"
     duree, moteur = _synthese(texte, sortie, reglage, langue, registre)
@@ -47,6 +48,7 @@ def synthese_auto(texte, sortie, reglage, langue="fr", registre="jeune", accent=
     import shutil
     resserrer(sortie, str(sortie) + ".tmp.wav"); shutil.move(str(sortie) + ".tmp.wav", sortie)
     _tempo(sortie, reglage)
+    from .conso import noter; noter("voix:" + str(moteur).split(" ")[0])
     return sf.info(str(sortie)).duration, moteur
 
 
@@ -85,6 +87,8 @@ def _gemini_audio(corps):
             except urllib.error.HTTPError as e:
                 corps_err = e.read().decode(errors="ignore")[:600]
                 err.append(f"{modele}: HTTP {e.code}")
+                if e.code == 429:
+                    from .conso import noter; noter("voix:gemini-tts", refus=True, jour="PerDay" in corps_err)
                 if e.code == 429 and "PerDay" not in corps_err and essai < 3:
                     print(f"  Gemini {modele} : limite par minute, attente 35 s", flush=True); time.sleep(35); continue
                 break

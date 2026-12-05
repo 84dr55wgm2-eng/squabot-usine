@@ -161,6 +161,7 @@ jobs:
           printf 'data/videos/*/video.mp4\ndata/videos/*/*.wav\ndata/videos/*/cache/\n' >> .git/info/exclude
           (cd .. && python -m squabot etat) || true
           git add -A data/avatars 2>/dev/null || true
+          git add -A data/analyse/conso 2>/dev/null || true
           git add -A "data/videos/$ID" data/etat.json
           git diff --cached --quiet && exit 0
           # rejetée pendant la fabrication ? on ne l'écrase pas

@@ -163,11 +163,13 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
                 try: extraire_json(texte)
                 except ValueError: raise RuntimeError(f"JSON illisible ({len(texte)} car.)")
             CACHE[cle_cache] = (texte, ident)
+            from .conso import noter; noter("ia:" + ident)
             return texte, ident
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:1500]
             erreurs.append(f"{ident} : HTTP {e.code} {msg[:200]}")
             if e.code in (429, 503):
+                from .conso import noter; noter("ia:" + ident, refus=True, jour=_pause_refus(ident, e.code, msg) >= 3600)
                 PAUSE[ident] = time.time() + _pause_refus(ident, e.code, msg)
                 print(f"  {ident} saturé (HTTP {e.code}) : laissé au repos {PAUSE[ident] - time.time():.0f} s", flush=True)
                 continue

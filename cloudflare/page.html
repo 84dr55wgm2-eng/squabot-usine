@@ -96,6 +96,20 @@ function ilya(q) { const d = depuisParis(q); if (!d) return ""; const m = Math.r
   return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m/60)} h` : `il y a ${Math.floor(m/1440)} j`; }
 
 const vieux = () => { const d = depuisParis(E && E.maj); return d && Date.now() - d > 2 * 36e5; };   // l'état se refait toutes les 30 min
+// Capacité (05/12) : ce que chaque service gratuit a servi aujourd'hui, et s'il a dit « plein » (limite du jour).
+const NOMS = {ia:"IA", voix:"Voix", youtube:"YouTube", tiktok:"TikTok"};
+function nomService(s) { const [f, r] = String(s).split(":"); return (NOMS[f] || f) + " · " + String(r || "").replace(/^[a-z]+\//, "").replace(/-/g, " "); }
+function capacite() {
+  const c = E.capacite; if (!c || !(c.services || []).length) return `<h2>Capacité</h2><div class="carte sous">Mesure en cours : les premiers chiffres arrivent avec les prochaines vidéos.</div>`;
+  const jour = String(E.maj || "").slice(0, 10), l = [...c.services].sort((a, b) => (b.plein_a ? 2 : b.refus ? 1 : 0) - (a.plein_a ? 2 : a.refus ? 1 : 0) || b.ok - a.ok);
+  const pleins = l.filter(s => s.plein_a), souvent = l.filter(s => s.jours_pleins_7j >= 3);
+  const resume = pleins.length ? `<b style="color:var(--rose)">Plein aujourd'hui : ${pleins.map(s => esc(nomService(s.service))).join(", ")}</b> — le bot passe au service suivant.`
+    : `<b style="color:var(--vert)">Aucun service plein aujourd'hui</b> : de la marge pour de nouvelles chaînes.`;
+  return `<h2>Capacité · aujourd'hui</h2><div class="carte"><div style="margin-bottom:6px">${resume}</div>
+    ${souvent.length ? `<div class="alerte">Plein 3 jours ou plus cette semaine : ${souvent.map(s => esc(nomService(s.service))).join(", ")}</div>` : ""}
+    ${l.map(s => `<div class="ligne"><span>${s.plein_a ? "🔴" : s.refus ? "🟠" : "🟢"} ${esc(nomService(s.service))}</span><em>${s.ok}</em></div>${s.plein_a ? `<div class="sous" style="margin:-4px 0 4px 26px">plein depuis ${esc(heure(jour + " " + s.plein_a).replace(/^\S+\s/, ""))}</div>` : ""}`).join("")}
+    <div class="sous" style="margin-top:6px">Nombre d'utilisations aujourd'hui · ${c.jours_mesures} jour(s) mesuré(s) · 🟠 = limite par minute touchée</div></div>`;
+}
 const ch = id => (E?.chaines || []).find(c => c.id === id);
 const image = u => !u ? "" : /^https:\/\//.test(u) ? u : /^[\w\/.-]+$/.test(u) ? ETAT + u : "";
 function av(c) { const u = image(c?.avatar); return `<span class="av" style="${u ? `background-image:url('${esc(u)}')` : `background:${esc(c?.couleur || "#333")}`}"></span>`; }
@@ -123,6 +137,7 @@ const VUES = {
       <h2>L'usine</h2><div class="usine">${puces.map(([t, n, o, c]) => `<button class="puce" data-onglet="${o}"><b style="color:${c}">${n || 0}</b><small>${t}</small></button>`).join("")}</div>
       ${p ? `<h2>Prochaine publication · ${esc(dans(p.quand))}</h2>${video(p)}` : ""}
       ${(E.alertes || []).length ? `<h2>À surveiller</h2><div class="carte">${E.alertes.map(a => `<div class="alerte">• ${esc(ch(a.compte)?.nom || a.compte)} : ${esc(a.texte)}</div>`).join("")}<div class="sous" style="margin-top:6px">Le bot jette et remplace tout seul ; rien à faire sauf avis contraire.</div></div>` : ""}
+      ${capacite()}
       <h2>Par chaîne · 30 jours</h2><div class="carte">${(E.chaines || []).filter(c => c.actif !== false).map(c => `<div class="ligne">${av(c)}<span>${esc(c.nom)}</span><em style="color:var(--cyan)">${nb(c.vues_30j)} vues</em></div>`).join("")}</div>`;
   },
   avenir() { const l = [...(E.a_venir || []), ...(E.a_poster || []).filter(v => !(E.a_venir || []).some(a => a.id === v.id))];

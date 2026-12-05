@@ -35,6 +35,7 @@ jobs:
         run: |
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A data/analyse/conso 2>/dev/null || true
           git add -A data/avatars 2>/dev/null; git add -A data/x data/etat.json && git diff --cached --quiet && exit 0
           git commit -m "Veille X [skip ci]"
           for i in 1 2 3 4; do git pull --rebase -X theirs origin main && git push && exit 0; sleep $((i * 5)); done

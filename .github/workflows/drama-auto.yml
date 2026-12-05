@@ -40,6 +40,7 @@ jobs:
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git add -A data/videos data/series data/dessins lots 2>/dev/null || true
+          git add -A data/analyse/conso 2>/dev/null || true
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
           git commit -qm "Drama : pilote automatique [skip ci]"
           for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done

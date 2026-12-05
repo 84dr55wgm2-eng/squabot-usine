@@ -104,6 +104,7 @@ def envoyer_brouillon(compte, fichier):
                                           "Content-Range": f"bytes 0-{taille - 1}/{taille}"})
     with urllib.request.urlopen(req, timeout=300) as rep:
         if rep.status not in (200, 201): raise RuntimeError(f"envoi du fichier : HTTP {rep.status}")
+    from .conso import noter; noter("tiktok:brouillon")
     return d["publish_id"]
 
 
