@@ -488,5 +488,16 @@
   "motif": "non-human actor",
   "depuis": "2026-12-05 02:00",
   "statut": "reglee"
+ },
+ "dessin-quota-epuise": {
+  "id": "dessin-quota-epuise",
+  "date": "2026-12-05",
+  "symptome": "Frigodrama épisode 2 bloqué en « dessins » : quota Cloudflare du jour épuisé, et chaque tournée insistait 96 fois (toutes les 30 min)",
+  "regle": "au premier refus « daily free allocation », plus aucun dessin dans le lancement ; le refus est compté dans la carte Capacité",
+  "garde": "dessin.PLEIN / dessin._plein() ; conso image:cloudflare",
+  "etape": "images",
+  "motif": "daily free allocation|neurons",
+  "depuis": "2026-12-05 02:00",
+  "statut": "reglee"
  }
 }

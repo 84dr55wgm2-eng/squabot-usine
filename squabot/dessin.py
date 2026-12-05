@@ -38,10 +38,22 @@ def _petite(chemin):
     buf = io.BytesIO(); im.save(buf, "JPEG", quality=92); return buf.getvalue()
 
 
+PLEIN = []          # 05/12 : quota du jour épuisé → plus aucun appel dans ce lancement (avant : 96 refus par tournée)
+
+
+def _plein():
+    if not PLEIN:
+        PLEIN.append(1)
+        print("  dessin : quota Cloudflare du jour épuisé (10 000 neurones, remis à zéro à minuit UTC = 19 h Ottawa) : arrêt des dessins", flush=True)
+        from .conso import noter; noter("image:cloudflare", refus=True, jour=True)
+    return None
+
+
 def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
     """Image FLUX.2 [klein] (verticale), avec jusqu'à 4 images de référence. Repli sur FLUX.1 sans référence."""
     sortie = Path(sortie)
     if sortie.exists(): return str(sortie)
+    if PLEIN: return None
     compte, jeton = _cles()
     if not (compte and jeton): print("  dessin : secrets Cloudflare absents", flush=True); return None
     fichiers = {f"input_image_{i}": _petite(r) for i, r in enumerate(list(refs)[:4])}
@@ -59,11 +71,12 @@ def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
                     img = base64.b64decode(res.get("image") or "") if isinstance(res, dict) else b""
                 if not img: print(f"  {modele} : réponse vide", str(brut)[:200], flush=True); break
                 sortie.parent.mkdir(parents=True, exist_ok=True); sortie.write_bytes(img)
+                from .conso import noter; noter("image:cloudflare")
                 return str(sortie)
             except urllib.error.HTTPError as e:
                 msg = e.read().decode(errors='replace')[:300]
                 print(f"  {modele} : HTTP {e.code} {msg}", flush=True)
-                if e.code == 429 and "daily free allocation" in msg: return None     # quota du jour épuisé : inutile d'insister
+                if e.code == 429 and "daily free allocation" in msg: return _plein()     # quota du jour épuisé : inutile d'insister
                 if e.code in (400, 401, 403, 404): break
                 time.sleep(10 * (k + 1))
             except Exception as e:
@@ -76,6 +89,7 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
     """Une image (1024×1024, JPEG). Renvoie le chemin, ou None si refusé / quota atteint."""
     sortie = Path(sortie)
     if sortie.exists(): return str(sortie)
+    if PLEIN: return None
     compte, jeton = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "").strip(), (os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip()
     import re
     m = re.search(r"Bearer\s+([A-Za-z0-9_.\-]+)", jeton)       # secret collé avec la ligne d'exemple « curl … Bearer <jeton> »
@@ -99,7 +113,7 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:300]
             print(f"  dessin : HTTP {e.code} {msg}", flush=True)
-            if e.code == 429 and "daily free allocation" in msg: return None
+            if e.code == 429 and "daily free allocation" in msg: return _plein()
             if e.code in (401, 403): diagnostic(jeton, compte)
             if e.code in (400, 401, 403): return None
             time.sleep(10 * (k + 1))
