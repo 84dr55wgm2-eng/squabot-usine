@@ -234,9 +234,43 @@ def trouver(mots, a, depuis=0):
     return cherche(cible[:1])
 
 
+def sans_apparence(a):
+    """Retire de l'action les bouts qui décrivent l'apparence (la fiche du perso s'en charge)."""
+    mot = APPARENCE.pattern[2:].rstrip("\\b").rstrip(")") + ")"
+    a = re.sub(r"\b(?:in|with|wearing|in his|in her|with his|with her)\s+(?:his |her |their |a |an |the )?(?:[\w-]+\s){0,2}"
+               + mot + r"s?\b", "", a, flags=re.I)
+    a = re.sub(r"\s*,\s*(?:,\s*)+", " ", a)
+    if not APPARENCE.search(a): return re.sub(r"\s{2,}", " ", a).strip(" ,.")
+    morceaux = [m for m in re.split(r",\s*|\s+and\s+|\s+while\s+", a) if m.strip()]
+    garde = [m for m in morceaux if not APPARENCE.search(m)]
+    return re.sub(r"\s{2,}", " ", (" and ".join(garde) if garde else a)).strip(" ,.")
+
+
+def reparer(ep, b):
+    """05/12 (essais gâchés sur des détails : « ANanas », 31 plans, « suit » dans une action) : ce qui est mécanique est
+    corrigé ici, les essais de l'IA servent à l'histoire."""
+    persos = list(b["persos"]) + list((ep.get("nouveau_perso") or {}).keys())
+    haut = {_n(n): n for n in persos}
+    for l in ep.get("dialogue") or []:
+        q = str(l.get("qui", ""))
+        if q not in persos and _n(q) in haut: l["qui"] = haut[_n(q)]
+    for p in ep.get("plans") or []:
+        p["persos"] = [haut.get(_n(str(q)), q) for q in p.get("persos") or []]
+        if p.get("action") and APPARENCE.search(str(p["action"])): p["action"] = sans_apparence(str(p["action"]))
+    # plans remis dans l'ordre du dialogue (essais ratés pour un plan cité trop tôt)
+    mots = " ".join(str(l.get("dit", "")) for l in ep.get("dialogue") or []).split()
+    pl = ep.get("plans") or []
+    pos = [trouver(mots, str(p.get("a", "")), 0) for p in pl]
+    if all(k is not None for k in pos) and pos != sorted(pos):
+        ep["plans"] = [p for _, _, p in sorted(zip(pos, range(len(pl)), pl), key=lambda t: (t[0], t[1]))]
+    if len(ep.get("plans") or []) > PLANS_MAX: ep["plans"] = ep["plans"][:PLANS_MAX]
+    return ep
+
+
 def valider(ep, b):
     """Liste des problèmes (vide = bon). Mêmes règles que la consigne, vérifiées pour de vrai."""
     pb = []
+    reparer(ep, b)
     persos = set(b["persos"]) | set((ep.get("nouveau_perso") or {}).keys())
     noms = {n: nom_fiche(p.get("fiche") or fiche_de(p)) for n, p in {**b["persos"], **(ep.get("nouveau_perso") or {})}.items()}
     if not 2 <= len(ep.get("lieux") or {}) <= 5: pb.append("il faut 2 à 4 lieux")
@@ -324,7 +358,7 @@ def _voix_libre(b, genre):
     return next((v for v in (VOIX_FEMMES if genre == "femme" else VOIX_HOMMES) if v not in prises), "Puck")
 
 
-def ecrire(cid, creneau, essais=5):
+def ecrire(cid, creneau, essais=8):
     """Écrit l'épisode suivant de la série → data/videos/<id>/video.json (statut « dessins ») + lots/<id>.json."""
     from . import llm
     b = bible(cid)
@@ -334,8 +368,10 @@ def ecrire(cid, creneau, essais=5):
     ep, pb = None, ["pas encore écrit"]
     for k in range(essais):
         try:
-            texte, qui = llm.demander(messages, json_attendu=True, temperature=0.9, max_tokens=6000)
+            texte, qui = llm.demander(messages, json_attendu=True, temperature=0.9, max_tokens=6000, gros=True)
             ep = llm.extraire_json(texte)
+            if isinstance(ep, dict) and "dialogue" not in ep:          # {"episode": {...}} (gemini-3.8, 05/12)
+                ep = next((x for x in ep.values() if isinstance(x, dict) and "dialogue" in x), ep)
         except Exception as e:
             print("  écriture impossible :", str(e)[:300], flush=True); continue
         pb = valider(ep, b)

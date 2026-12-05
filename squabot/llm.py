@@ -125,7 +125,8 @@ def _pause_refus(ident, code, msg):
     return 600
 
 
-def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False, forts_seulement=True, leger=False):
+def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False, forts_seulement=True, leger=False,
+             gros=False):
     """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué.
     leger=True : petite tâche (mots-clés, tri) → petits modèles d'abord, les gros restent libres pour l'écriture."""
     import hashlib
@@ -135,6 +136,8 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
     erreurs = []
     liste = fournisseurs(vision=vision) + ([] if not vision else [f for f in fournisseurs(False) if f not in fournisseurs(True)])
     if leger: liste.sort(key=lambda f: not f"{f[0]}/{f[3]}".startswith(LEGERS))
+    # gros=True (05/12, drama : 4 essais sur 5 écrits par flash-lite, histoire incohérente) : les petits modèles en dernier
+    if gros: liste.sort(key=lambda f: f"{f[0]}/{f[3]}".startswith(LEGERS))
     for nom, url, cle, modele in liste:
         ident = f"{nom}/{modele}"
         if forts_seulement and not leger and not ident.startswith(FORTS): continue      # un texte médiocre vaut moins que pas de texte

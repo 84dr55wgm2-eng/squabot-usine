@@ -338,7 +338,8 @@ def test_drama_fiche_recopiee():
     ep = {"lieux": {"hall": "x", "rue": "y"}, "dialogue": [{"qui": "PATATE", "dit": "bonjour mon ami"}],
           "plans": [{"a": "bonjour mon", "persos": ["PATATE"], "lieu": "hall", "action": "the potato man wearing glasses next to the pineapple man"}]}
     pb = " ".join(drama.valider(ep, b))
-    assert "apparence" in pb and "ANANAS" in pb
+    # 05/12 (drama-reparations-mecaniques) : l'apparence est retirée de l'action au lieu de faire rater l'essai
+    assert ("apparence" in pb or not drama.APPARENCE.search(ep["plans"][0]["action"])) and "ANANAS" in pb
     nf = drama.evoluer("a potato man: his whole head is a real brown potato, adult human body, grey cardigan, character design reference, plain grey", "ragged coat")
     assert "whole head is a real brown potato" in nf and "ragged coat" in nf and "grey cardigan" not in nf   # évolution durable, même tête
     fiches = glob.glob(str(config.RACINE / "data/dessins/drama-loyer/fiche_*.jpg"))
@@ -819,7 +820,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ['plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
@@ -1194,3 +1195,20 @@ def test_plan_hors_dialogue_retire():
     ep = {"dialogue": dia, "plans": plans, "lieux": {"a": "x", "b": "y"}, "titre": "t", "resume": "r", "suspense": "s", "chute": "boucle"}
     pb = drama.valider(ep, {"persos": {"PATATE": {"qui": "Monsieur Patate"}}, "episodes": [], "arc": {"episode": 1, "longueur": 4}})
     assert not any("pas dans le dialogue" in x for x in pb) and len(ep["plans"]) == 16
+
+
+def test_drama_reparations_mecaniques():
+    """Leçon drama-reparations-mecaniques : la casse d'un nom, l'apparence dans une action, l'ordre ou le nombre de plans
+    sont corrigés sans gâcher un essai ; l'écriture passe d'abord par les gros modèles."""
+    from squabot import drama, llm
+    import inspect
+    b = {"persos": {"ANANAS": {}, "PATATE": {}}}
+    ep = {"dialogue": [{"qui": "ANanas", "dit": "Touche pas à mon frigo"}, {"qui": "PATATE", "dit": "Trop tard mon vieux"}],
+          "plans": [{"a": "Trop tard", "persos": ["patate"], "action": "the potato adjusts his glasses and runs"},
+                    {"a": "Touche pas", "persos": ["ANANAS"], "action": "the pineapple in his golden suit slams the table"}]}
+    drama.reparer(ep, b)
+    assert ep["dialogue"][0]["qui"] == "ANANAS" and ep["plans"][1]["persos"] == ["PATATE"]
+    assert [p["a"] for p in ep["plans"]] == ["Touche pas", "Trop tard"]
+    assert not any(drama.APPARENCE.search(p["action"]) for p in ep["plans"])
+    assert "gros" in inspect.signature(llm.demander).parameters
+    assert "gros=True" in inspect.getsource(drama.ecrire)

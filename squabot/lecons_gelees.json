@@ -1006,5 +1006,13 @@
   "motif": "pas dans le dialogue",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "drama-reparations-mecaniques": {
+  "id": "drama-reparations-mecaniques",
+  "symptome": "drama-auto : 10 essais gâchés sur des détails (« ANanas », 31 plans, « suit » dans une action, plan cité trop tôt) et 4 essais sur 5 écrits par flash-lite → critique « logique 4/10 »",
+  "regle": "Ce qui est mécanique est corrigé par le code (casse des noms, apparence retirée de l'action, plans remis dans l'ordre du dialogue, plans en trop coupés, JSON emballé déballé) ; l'écriture passe d'abord par les gros modèles (llm.demander gros=True), 8 essais.",
+  "motif": "persos inconnus|plans \\(il en faut|décrit l.apparence|pas dans le dialogue \\(dans l.ordre\\)",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
