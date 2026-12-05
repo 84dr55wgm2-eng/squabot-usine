@@ -78,8 +78,14 @@ export default {
       return new Response("Demande invalide", { status: 400 });
     const h = { "Authorization": "Bearer " + env.REVEIL_TOKEN, "Accept": "application/vnd.github+json",
                 "User-Agent": "squabot-reveil", "X-GitHub-Api-Version": "2022-11-28" };
-    const r = await fetch(DEPOT + "decision.yml/dispatches", { method: "POST", headers: h,
-      body: JSON.stringify({ ref: "main", inputs: { id: d.id, action: d.action, avis: String(d.avis || "").slice(0, 500) } }) });
+    // 05/12 : GitHub répond parfois 502/503 quelques minutes → 4 essais espacés avant de dire « erreur » au créateur
+    let r;
+    for (let i = 0; i < 4; i++) {
+      r = await fetch(DEPOT + "decision.yml/dispatches", { method: "POST", headers: h,
+        body: JSON.stringify({ ref: "main", inputs: { id: d.id, action: d.action, avis: String(d.avis || "").slice(0, 500) } }) });
+      if (r.ok || r.status < 500) break;
+      await new Promise(f => setTimeout(f, 2000 * (i + 1)));
+    }
     return new Response(r.ok ? "OK" : "GitHub : " + r.status, { status: r.ok ? 200 : 502 });
   }
 };

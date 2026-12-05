@@ -774,5 +774,16 @@
   "motif": "script trop long.*drama|drama.*script trop long",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "decision-reessaie": {
+  "id": "decision-reessaie",
+  "date": "2026-12-05",
+  "symptome": "les boutons Valider / Jeter de l'appli affichaient « Erreur » à chaque appui ; GitHub refusait le lancement (erreur 502, panne passagère) et le relais Cloudflare abandonnait au premier refus",
+  "regle": "une action du créateur n'est jamais perdue sur une panne passagère ; le relais réessaie (4 fois, espacées) et l'appli dit clairement « GitHub en panne, réessaie » au lieu d'« Erreur »",
+  "garde": "cloudflare/reveil.js (4 essais) + page.html (message clair, bouton réactivé) + test",
+  "etape": "appli",
+  "motif": "Erreur 502|Server Error \\(HTTP 502\\)|GitHub en panne",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

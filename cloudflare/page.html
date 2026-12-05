@@ -253,7 +253,8 @@ document.addEventListener("click", async e => {
   const d = e.target.closest("[data-dec]"); if (!d) return;
   e.preventDefault(); d.disabled = true; const avant = d.textContent; d.textContent = "…";
   try { const r = await fetch("/decision", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({code:lire("squabot-code"), id:d.dataset.id, action:d.dataset.dec})});
-    d.textContent = r.ok ? "Envoyé ✓" : (r.status === 401 ? "Code refusé" : "Erreur " + r.status); }
+    d.textContent = r.ok ? "Envoyé ✓" : (r.status === 401 ? "Code refusé" : r.status === 502 ? "GitHub en panne, réessaie dans 5 min" : "Erreur " + r.status);
+    if (!r.ok && r.status !== 401) setTimeout(() => { d.textContent = avant; d.disabled = false; }, 8000); }
   catch (x) { d.textContent = avant; d.disabled = false; }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
