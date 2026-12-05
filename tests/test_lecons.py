@@ -587,6 +587,7 @@ def test_carton_score_invisible():
     pl = [{"type": "score", "_debut": 0, "_fin": 3, "_cles": ["0.0"], "score": [2, 0]}]
     fabrique.decouper(pl, clips={"0.0": ("a.mp4", "x")})
     assert pl[0]["_sous"][0]["cle"] == "0.0" and pl[0]["_sous"][0]["decalage"] == 0
+    assert "y = max(y, 1250)" in (ICI / "squabot/habillage_html.py").read_text()      # sous-titres sous le tableau
 
 
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---

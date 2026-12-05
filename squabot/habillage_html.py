@@ -349,6 +349,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             serif_avant = classe == "serif"
             # 04/12 : hauteur choisie par plan sur le fond sans texte (ne cache ni visage ni sujet ; milieu par défaut)
             y = next((q.get("_y") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None) or 960
+            if any(q.get("type") == "score" and q.get("_debut", 0) <= a < q.get("_fin", 0) for q in plans):
+                y = max(y, 1250)                     # 05/12 (Yamal) : sous le tableau de score, jamais dedans (texte-sur-texte)
             k = next((q.get("_echelle") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None)
             pos = ";".join(x for x in (f"top:{y}px" if y != 960 else "", f"transform:translateY(-50%) scale({k})" if k else "") if x)
             pos = f' style="{pos}"' if pos else ""
