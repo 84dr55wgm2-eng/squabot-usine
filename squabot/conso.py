@@ -25,6 +25,15 @@ def noter(service, refus=False, jour=False, n=1):
         pass
 
 
+def evenement(service, n):
+    """Note une dépense horodatée (ex. neurons Cloudflare) : sert aux plafonds sur 24 h glissantes."""
+    try:
+        s = _C.setdefault(service, {"ok": 0, "refus": 0})
+        s.setdefault("ev", []).append([round(time.time()), n]); s["ok"] += n
+    except Exception:
+        pass
+
+
 def _ecrire():
     try:
         if not _C or not os.environ.get("GITHUB_ACTIONS"): return      # seuls les vrais ateliers comptent (pas les essais locaux)

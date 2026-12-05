@@ -7,9 +7,63 @@ import base64, hashlib, json, os, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 MODELE = "@cf/black-forest-labs/flux-1-schnell"
-# FLUX.2 [klein] 9B ≈ 340 crédits par image 768×1344 (mesuré le 02/12) : ~29 images par jour, quota partagé par toutes les chaînes.
-# FLUX.2 [klein] : accepte jusqu'à 4 images de référence (input_image_0..3, < 512 px) → même personnage d'un plan à l'autre
-KLEIN = ["@cf/black-forest-labs/flux-2-klein-9b", "@cf/black-forest-labs/flux-2-klein-4b"]
+# FLUX.2 [klein] : accepte jusqu'à 4 images de référence (input_image_0..3, < 512 px) → même personnage d'un plan à l'autre.
+# 05/12 (leçon quota-cloudflare-klein) : au tarif actuel le 9B coûte ~1 400 neurons par image 768×1344, le 4B ~160 :
+# un épisode drama de 17 plans en 9B (~24 000) a vidé 2 jours de quota. Le 4B (même modèle que le relais Kaggle) passe en premier.
+KLEIN = ["@cf/black-forest-labs/flux-2-klein-4b", "@cf/black-forest-labs/flux-2-klein-9b"]
+QUOTA_JOUR = 10_000          # neurons offerts par jour
+PLAFOND = 9_000              # ne jamais dépasser sur 24 h glissantes (le dépassement du 04/12 a bloqué le compte >24 h)
+
+
+def cout(modele, largeur=1024, hauteur=1024, etapes=4, refs=0):
+    """Neurons estimés d'un appel, d'après la grille officielle (developers.cloudflare.com/workers-ai/platform/pricing)."""
+    import math
+    tuiles = math.ceil(largeur / 512) * math.ceil(hauteur / 512)
+    mp = largeur * hauteur / 1_048_576
+    if modele.endswith("flux-1-schnell"): return round(4.8 * tuiles + 9.6 * etapes)
+    if modele.endswith("klein-4b"): return round(26.05 * tuiles + 5.37 * refs)
+    if modele.endswith("klein-9b"): return round(1363.64 + 181.82 * max(0.0, mp - 1) + 181.82 * 0.25 * refs)
+    return 500                   # modèle inconnu : prudence
+
+
+DEPENSE = []                 # (horodatage, neurons) des appels réussis de CE lancement
+
+
+def depense_24h(maintenant=None):
+    """Neurons dépensés sur les 24 dernières heures : ce lancement + ceux notés par les autres ateliers (data/analyse/conso)."""
+    import datetime
+    maintenant = maintenant or time.time()
+    total = sum(n for t, n in DEPENSE if maintenant - t < 86_400)
+    try:
+        from . import config
+        racine = config.RACINE / "data" / "analyse" / "conso"
+        jours = {datetime.datetime.fromtimestamp(maintenant - k * 86_400, datetime.timezone.utc).strftime("%Y-%m-%d") for k in (0, 1, 2)}
+        for j in jours:
+            for f in (racine / j).glob("*.json") if (racine / j).exists() else []:
+                try: d = json.loads(f.read_text()).get("neurons:cloudflare") or {}
+                except Exception: continue
+                total += sum(n for t, n in d.get("ev", []) if maintenant - t < 86_400)
+    except Exception:
+        pass
+    return total
+
+
+def _budget(neurons):
+    """False (et arrêt des dessins Cloudflare de ce lancement) si l'appel ferait dépasser le plafond sur 24 h."""
+    if depense_24h() + neurons <= PLAFOND: return True
+    if not PLEIN:
+        PLEIN.append(1)
+        print(f"  dessin : plafond Cloudflare atteint ({depense_24h()} + {neurons} > {PLAFOND} neurons sur 24 h) : relais", flush=True)
+    return False
+
+
+def _paye(modele, neurons):
+    DEPENSE.append((time.time(), neurons))
+    try:
+        from .conso import noter, evenement
+        noter("image:cloudflare"); evenement("neurons:cloudflare", neurons)
+    except Exception:
+        pass
 
 
 def _cles():
@@ -44,7 +98,8 @@ PLEIN = []          # 05/12 : quota du jour épuisé → plus aucun appel dans c
 def _plein():
     if not PLEIN:
         PLEIN.append(1)
-        print("  dessin : quota Cloudflare du jour épuisé (10 000 neurones ; le 05/12 il est resté épuisé de 00:01 à 13:10 UTC alors que Squabot n'avait réussi aucun appel : consommé hors Squabot ou bloqué côté compte) : arrêt des dessins", flush=True)
+        print("  dessin : quota Cloudflare épuisé (10 000 neurons ; le 04/12 un épisode en klein 9B en a dépensé ~22 500 et le compte "
+              "est resté bloqué plus de 24 h) : arrêt des dessins, relais", flush=True)
         from .conso import noter; noter("image:cloudflare", refus=True, jour=True)
     return None
 
@@ -58,6 +113,8 @@ def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
     if not (compte and jeton): print("  dessin : secrets Cloudflare absents", flush=True); return None
     fichiers = {f"input_image_{i}": _petite(r) for i, r in enumerate(list(refs)[:4])}
     for modele in KLEIN:
+        neurons = cout(modele, largeur, hauteur, refs=len(fichiers))
+        if not _budget(neurons): return None
         corps, ctype = _multipart({"prompt": prompt[:2048], "width": largeur, "height": hauteur, "seed": graine}, fichiers)
         url = f"https://api.cloudflare.com/client/v4/accounts/{compte}/ai/run/{modele}"
         for k in range(3):
@@ -71,7 +128,7 @@ def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
                     img = base64.b64decode(res.get("image") or "") if isinstance(res, dict) else b""
                 if not img: print(f"  {modele} : réponse vide", str(brut)[:200], flush=True); break
                 sortie.parent.mkdir(parents=True, exist_ok=True); sortie.write_bytes(img)
-                from .conso import noter; noter("image:cloudflare")
+                _paye(modele, neurons)
                 return str(sortie)
             except urllib.error.HTTPError as e:
                 msg = e.read().decode(errors='replace')[:300]
@@ -85,7 +142,7 @@ def dessiner_ref(prompt, sortie, refs=(), largeur=768, hauteur=1344, graine=1):
     return dessiner(prompt, sortie, graine)
 
 
-def dessiner(prompt, sortie, graine=1, etapes=8):
+def dessiner(prompt, sortie, graine=1, etapes=4):
     """Une image (1024×1024, JPEG). Renvoie le chemin, ou None si refusé / quota atteint."""
     sortie = Path(sortie)
     if sortie.exists(): return str(sortie)
@@ -98,6 +155,8 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
         manque = [n for n, v in (("CLOUDFLARE_ACCOUNT_ID", compte), ("CLOUDFLARE_API_TOKEN", jeton)) if not v]
         print("  dessin : secret(s) GitHub absent(s) ou vide(s) :", ", ".join(manque), flush=True); return None
     corps = json.dumps({"prompt": prompt[:2048], "steps": etapes}).encode()   # ce modèle refuse le paramètre « seed »
+    neurons = cout(MODELE, 1024, 1024, etapes)     # 4 étapes = réglage normal de FLUX schnell (8 doublait le prix pour rien)
+    if not _budget(neurons): return None
     url = f"https://api.cloudflare.com/client/v4/accounts/{compte}/ai/run/{MODELE}"
     for k in range(4):
         try:
@@ -109,6 +168,7 @@ def dessiner(prompt, sortie, graine=1, etapes=8):
             if not img: print("  dessin : réponse vide", str(d)[:200], flush=True); return None
             sortie.parent.mkdir(parents=True, exist_ok=True)
             sortie.write_bytes(base64.b64decode(img))
+            _paye(MODELE, neurons)
             return str(sortie)
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:300]

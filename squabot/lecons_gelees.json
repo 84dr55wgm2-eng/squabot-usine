@@ -653,5 +653,16 @@
   "motif": "rejetée.*depuis.*l.*appli",
   "depuis": "2026-12-05 11:00",
   "statut": "reglee"
+ },
+ "quota-cloudflare-klein": {
+  "id": "quota-cloudflare-klein",
+  "date": "2026-12-05",
+  "symptome": "le 04/12 un seul épisode de Frigo Drama (17 plans en FLUX.2 klein 9B, ~1 400 neurons chacun au tarif actuel) a dépensé ~22 500 neurons pour un quota gratuit de 10 000 ; Cloudflare a ensuite refusé tous les dessins plus de 24 h (tableau de bord du créateur). J'avais conclu à tort à une consommation « hors Squabot »",
+  "regle": "chaque appel payant en quota est chiffré AVANT d'être fait ; on ne dépasse jamais 9 000 neurons sur 24 h glissantes ; le modèle le moins cher qui suffit passe en premier (klein 4B, FLUX schnell en 4 étapes)",
+  "garde": "dessin.cout (grille officielle) + dessin._budget (plafond 9 000 / 24 h, sinon relais) + conso.evenement (dépenses horodatées partagées entre ateliers) + KLEIN 4B en premier + schnell 4 étapes + test",
+  "etape": "dessin",
+  "motif": "daily free allocation|used up your daily",
+  "depuis": "2026-12-05 12:00",
+  "statut": "reglee"
  }
 }

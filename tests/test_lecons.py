@@ -747,7 +747,23 @@ def test_designe_visible(tmp_path):
     assert 'vis.get("cadre") == "large"' in (ICI / "squabot/fabrique.py").read_text()
 
 
-LECONS_MINIMUM = ['auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+def test_quota_cloudflare_klein(monkeypatch):
+    """Leçon quota-cloudflare-klein : on chiffre chaque dessin et on s'arrête avant 9 000 neurons sur 24 h."""
+    from squabot import dessin
+    assert dessin.KLEIN[0].endswith("klein-4b")                                   # le moins cher d'abord
+    assert dessin.cout(dessin.KLEIN[0], 768, 1344, refs=4) < 250
+    assert dessin.cout("@cf/black-forest-labs/flux-2-klein-9b", 768, 1344) > 1000
+    assert dessin.cout(dessin.MODELE, 1024, 1024, 4) < 70
+    import inspect
+    assert inspect.signature(dessin.dessiner).parameters["etapes"].default == 4
+    monkeypatch.setattr(dessin, "PLEIN", []); monkeypatch.setattr(dessin, "DEPENSE", [])
+    monkeypatch.setattr(dessin, "depense_24h", lambda maintenant=None: 8_950)
+    assert dessin._budget(100) is False and dessin.PLEIN                         # 9 050 > 9 000 : arrêt et relais
+    monkeypatch.setattr(dessin, "PLEIN", []); monkeypatch.setattr(dessin, "depense_24h", lambda maintenant=None: 1_000)
+    assert dessin._budget(160) is True
+
+
+LECONS_MINIMUM = ['quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
