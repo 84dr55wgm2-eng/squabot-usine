@@ -55,7 +55,7 @@ def poser(piste, son, debut_s, sr, gain):
     return L > 0
 
 
-def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=None, fichier_musique=None, coupes=()):
+def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=None, fichier_musique=None, coupes=(), bruits=()):
     v, sr = sf.read(voix_wav)
     if v.ndim > 1: v = v.mean(1)
     actif = v[np.abs(v) > 0.01]                                      # la voix d'abord : niveau fixe, quel que soit le moteur
@@ -112,6 +112,9 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
         largeur = int(6 + 40 * (1 - k.mean()))
         bruit = np.convolve(bruit, np.ones(largeur) / largeur, "same")         # souffle doux (passe-bas)
         coups[i:i + L] += bruit * np.sin(np.pi * k) ** 2 * 0.6     # ≈ -11 dB sous la voix
+    # bruitage d'action calé sur son mot (CC0, sons/sfx) : la pièce sur « paie », la porte de cellule sur « Alcatraz »…
+    for t, nom, gain in bruits:
+        if not poser(coups, sfx(nom, sr), t - 0.03, sr, gain): print(f"  bruitage « {nom} » absent", flush=True)
     vv = np.pad(v, (0, max(0, n - len(v))))[:n]
     enveloppe = np.convolve(np.abs(vv), np.ones(2400) / 2400, "same")
     parle = np.clip(enveloppe / 0.04, 0, 1)                          # 1 quand la voix parle

@@ -9,3 +9,5 @@ usage gratuit, commercial compris, sans attribution obligatoire. Copiés depuis 
 - `riser.mp3` : montée avant la révélation (culmine vers 3,3 s)
 - `pop.mp3` : apparition d'un élément
 - `click.mp3` : appui sur le bouton d'appel à l'action
+
+Fichiers SoundKit (github.com/soundza/soundkit), audio CC0 1.0, ajoutés par l'atelier bruitages.yml :

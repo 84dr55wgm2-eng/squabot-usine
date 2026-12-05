@@ -1,0 +1,29 @@
+# Bruitages libres (CC0) ajoutés à sons/sfx : SoundKit de Soundza (github.com/soundza/soundkit, audio CC0 1.0).
+# Le site n'est pas joignable depuis les sessions Claude : l'atelier les télécharge et les range ici.
+name: Bruitages (CC0)
+on:
+  workflow_dispatch:
+    inputs:
+      noms: {description: "noms SoundKit séparés par des espaces", required: true}
+permissions: {contents: write}
+jobs:
+  bruitages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Télécharger et convertir
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          for n in ${{ inputs.noms }}; do
+            echo "$n" | grep -qE '^[a-z0-9-]+$' || { echo "nom refusé : $n"; continue; }
+            curl -sfL -m 60 -o "/tmp/$n.wav" "https://soundza.com/soundkit/$n.wav" || { echo "::warning::$n introuvable"; continue; }
+            ffmpeg -loglevel error -y -i "/tmp/$n.wav" -ac 1 -b:a 128k "sons/sfx/$n.mp3" && echo "ok $n"
+            grep -q "^- \`$n.mp3\`" sons/sfx/CREDITS.md || echo "- \`$n.mp3\` : SoundKit (Soundza), CC0 1.0 — https://soundza.com/sound/$n" >> sons/sfx/CREDITS.md
+          done
+      - name: Enregistrer
+        run: |
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add sons/sfx && git diff --cached --quiet && exit 0
+          git commit -qm "Bruitages CC0 (SoundKit)"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 5; done

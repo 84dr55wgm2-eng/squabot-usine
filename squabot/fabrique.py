@@ -51,6 +51,11 @@ def resoudre_plans(v, mots, duree):
                 try: j = voix.trouver(mots, frag, 0)      # mot placé un plan trop tôt
                 except ValueError: j = idx; print(f"  tampon « {frag} » introuvable : au début du plan", flush=True)
             q["_tampon_t"] = mots[j]["s"]
+        # 05/12 (créateur, modèle G6HDa6MDVDA : « un bruitage à chaque action ») : {"bruit": {"son": "money-bag-jingle", "a": "paie"}}
+        for br in ([p["bruit"]] if isinstance(p.get("bruit"), dict) else p.get("bruit") or []):
+            try: j = voix.trouver(mots, br.get("a") or p["a"], idx)
+            except ValueError: j = idx
+            q.setdefault("_bruits", []).append((mots[j]["s"], br["son"], float(br.get("gain", 0.45))))
         plans.append(q)
     for a, b in zip(plans, plans[1:]): a["_fin"] = b["_debut"]
     plans[-1]["_fin"] = duree
@@ -832,7 +837,7 @@ def fabriquer(dossier, planche_seule=False):
         if w.get("compte") == v["compte"] and w.get("id") != v["id"] and w.get("credit_musique"): recents.append(w["credit_musique"])
     fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])
     son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
-              coupes=[p["_debut"] for p in v["_plans"][1:]])
+              coupes=[p["_debut"] for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])])
     son_des_clips(v["_plans"], clips, dossier / "mix.wav")
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")
