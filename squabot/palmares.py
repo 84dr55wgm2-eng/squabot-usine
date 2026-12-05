@@ -103,6 +103,31 @@ def lignes():
     return out
 
 
+TRANCHES = ((0, 5, "nuit (0-5 h)"), (6, 9, "matin (6-9 h)"), (10, 13, "midi (10-13 h)"), (14, 17, "après-midi (14-17 h)"),
+            (18, 23, "soir (18-23 h)"))
+
+
+def horaires(l):
+    """05/12 (créneaux choisis sur des chiffres) : indice médian des vidéos par tranche d'heure de sortie (Ottawa).
+    Une tranche ne compte qu'à partir de 3 vidéos ; « meilleure » seulement si elle fait ≥ 2× la suivante."""
+    par = {}
+    for x in l:
+        if x.get("jeune") or not x.get("heure_ottawa"): continue
+        h = int(x["heure_ottawa"].split()[1])
+        nom = next(n for a, b, n in TRANCHES if a <= h <= b)
+        par.setdefault(nom, []).append(x["indice"])
+    if not par: return []
+    rang = sorted(((statistics.median(v), n, len(v)) for n, v in par.items()), reverse=True)
+    md = ["| Heure de sortie (Ottawa) | Vidéos | Indice médian |", "|---|---|---|"]
+    md += [f"| {n} | {k} | ×{m:.2f} |" for m, n, k in rang]
+    fiables = [r for r in rang if r[2] >= 3]
+    if len(fiables) >= 2 and fiables[0][0] >= 2 * fiables[1][0]:
+        md.append(f"\n**Meilleure tranche : {fiables[0][1]}** (×{fiables[0][0]:.2f} contre ×{fiables[1][0]:.2f}) — à proposer au créateur pour les créneaux.")
+    else:
+        md.append("\n_Pas encore assez de vidéos par tranche pour conclure (il en faut 3 par tranche et un écart du simple au double)._")
+    return md + [""]
+
+
 def palmares():
     ls = lignes()
     par = {}
@@ -126,6 +151,7 @@ def palmares():
                       f"{'' if x['regarde_pct'] is None else round(x['regarde_pct'])} | {x['format'] or ''} | {x['duree_s']} s | "
                       f"{x['heure_ottawa'] or ''} | {(x['titre'] or '')[:70].replace('|', '/')} |")
         md.append("")
+        md += horaires(l)
     A().mkdir(parents=True, exist_ok=True)
     (A() / "palmares.json").write_text(json.dumps(par, ensure_ascii=False, indent=1) + "\n")
     (A() / "palmares.md").write_text("\n".join(md) + "\n")
