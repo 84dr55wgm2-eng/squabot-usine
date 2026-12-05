@@ -136,6 +136,9 @@ def main(a):
         from . import affinage                      # consigne qui s'améliore seule (garde ou annule selon les vues)
         for cid, c in __import__("squabot.config", fromlist=["comptes"]).comptes().items():
             if c.get("actif", True): affinage.affiner(cid, par, forcer="--forcer" in a)
+    elif cmd == "diagnostic":                       # 05/12 : pourquoi une chaîne floppe (trafic, blocages, pays)
+        from .analyste import diagnostic
+        diagnostic(forcer="--forcer" in a)
     elif cmd == "analyser":
         from .analyste import analyser
         analyser()        # posts communauté : arrêtés (le créateur ne les publie pas, l'API YouTube ne le permet pas)

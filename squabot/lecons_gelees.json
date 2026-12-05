@@ -697,5 +697,38 @@
   "motif": "daily free allocation|HTTP 504|neurons",
   "depuis": "2026-12-05 17:00",
   "statut": "reglee"
+ },
+ "deux-videos-par-jour": {
+  "id": "deux-videos-par-jour",
+  "date": "2026-12-05",
+  "symptome": "le créateur passe à 2 vidéos par jour (vues trop faibles) ; publier.etaler repoussait au lendemain toute 2e vidéo du même jour (« une vidéo par jour, pas deux d'un coup »)",
+  "regle": "une chaîne a autant de vidéos par jour que de créneaux (rythme.creneaux) ; jamais deux au même créneau ; une vidéo en trop passe au créneau libre suivant. Premier créneau le matin (heure de Paris), jamais 19 h seulement",
+  "garde": "publier.etaler (créneau par créneau) + comptes/*.yaml (2 créneaux) + test",
+  "etape": "publication",
+  "motif": "une (seule )?vidéo par jour|deux d'un coup|repouss[ée]+ au lendemain",
+  "depuis": "2026-12-05 19:00",
+  "statut": "reglee"
+ },
+ "drama-attend-ses-clips": {
+  "id": "drama-attend-ses-clips",
+  "date": "2026-12-05",
+  "symptome": "Frigo Drama sans vidéo depuis le 04/12 ; épisodes 2 et 3 bloqués « à vérifier » pour « diaporama » alors que leurs clips H3 n'étaient jamais lancés (le pilote ne les lançait que pour un épisode prêt) — impasse",
+  "regle": "la version plans fixes d'un drama est une étape, jamais un rendu final ; elle attend ses clips (défaut « attente », pas grave), n'est jamais publiée telle quelle, et le pilote lance H3 même pour un épisode « à vérifier » ; une fois les clips montés et écoutés sans défaut grave, l'épisode redevient prêt",
+  "garde": "controle (gravite attente si h3_attendu) + publier.attend_h3 + drama.tour (a_verifier compris) + drama_h3.monter (statut prete) + test",
+  "etape": "drama",
+  "motif": "diaporama.*H3|clips H3 obligatoires",
+  "depuis": "2026-12-05 19:00",
+  "statut": "reglee"
+ },
+ "diagnostic-chaines": {
+  "id": "diagnostic-chaines",
+  "date": "2026-12-05",
+  "symptome": "Glitch2fou à 0-5 vues par vidéo depuis 7 jours sans qu'on sache si YouTube la montre dans le fil Shorts, la bloque (droits d'auteur) ou la limite ; on changeait le contenu à l'aveugle",
+  "regle": "avant de changer une chaîne qui floppe, lire diagnostic.md (sources de trafic, pays bloqués, limite d'âge, pays et âge du public) ; une vidéo sans vue « SHORTS » n'a jamais été montrée",
+  "garde": "analyste.diagnostic (toutes les 6 h dans publier.yml) → data/analyse/diagnostic.md + test",
+  "etape": "analyse",
+  "motif": "ne d[ée]colle pas|0 vue|floppe",
+  "depuis": "2026-12-05 19:00",
+  "statut": "reglee"
  }
 }

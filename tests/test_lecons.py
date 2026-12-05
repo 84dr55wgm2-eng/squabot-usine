@@ -314,7 +314,7 @@ def test_chaine_sans_pilote():
     assert 'compte.get("theme") == "drama-objets": continue' in (ICI / "squabot/redacteur.py").read_text()
     m = dt.datetime(2026, 12, 4, 12, 0, tzinfo=publier.PARIS)
     v = {"h3_attendu": True, "date_prevue": "2026-12-04 19:00"}
-    assert publier.attend_h3(v, m) and not publier.attend_h3(v, m + dt.timedelta(hours=4.5))
+    assert publier.attend_h3(v, m) and publier.attend_h3(v, m + dt.timedelta(hours=4.5))   # 05/12 : plus de plans fixes
     assert not publier.attend_h3({**v, "video_h3_url": "x"}, m)
     c2 = {"rythme": {"tous_les_n_jours": 2}}
     assert [publier.jour_de_publication(c2, f"2026-12-0{j}") for j in (4, 5)].count(True) == 1
@@ -819,7 +819,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ['dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
@@ -842,3 +842,40 @@ def test_lecons_gelees(tmp_path, monkeypatch):
     assert {l["id"] for l in lecons.charger()} >= set(LECONS_MINIMUM)
     assert lecons.regles("montage,ecriture")                  # règles servies au contrôle IA de toutes les chaînes
     assert "LEÇONS DÉJÀ APPRISES" in (ICI / "squabot/controle.py").read_text()
+
+
+def test_deux_videos_par_jour(tmp_path, monkeypatch):
+    """05/12 (créateur : « 2 vidéos par jour ») : une chaîne à 2 créneaux garde ses 2 vidéos le même jour, chacune à son
+    créneau ; une 3e passe au lendemain."""
+    import datetime as _dt
+    from squabot import publier
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(publier.config, "comptes", lambda: {"a": {"rythme": {"creneaux": ["10:00", "17:30"]}}})
+    pretes = []
+    for i in "xyz":
+        v = {"id": i, "compte": "a", "statut": "prete", "date_prevue": "2026-12-06 10:00"}
+        (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps(v)); pretes.append((tmp_path / i, v))
+    publier.etaler(pretes, _dt.datetime(2026, 12, 6, 6, 0, tzinfo=publier.PARIS))
+    assert [v["date_prevue"] for _, v in pretes] == ["2026-12-06 10:00", "2026-12-06 17:30", "2026-12-07 10:00"]
+
+
+def test_drama_attend_ses_clips():
+    """05/12 : Frigo Drama bloqué — la version plans fixes était refusée (« diaporama ») AVANT que les clips H3 soient
+    lancés, et les clips n'étaient lancés que pour un épisode prêt : impasse. Désormais : la version plans fixes attend
+    ses clips (jamais jetée pour ça, jamais publiée telle quelle), le pilote lance H3 même « à vérifier »."""
+    import datetime as _dt
+    from squabot import publier
+    m = _dt.datetime(2026, 12, 5, 18, 0, tzinfo=publier.PARIS)
+    assert publier.attend_h3({"h3_attendu": True, "date_prevue": "2026-12-05 18:30"}, m)       # même créneau proche
+    assert not publier.attend_h3({"h3_attendu": True, "video_h3_url": "u"}, m)
+    src = (ICI / "squabot/controle.py").read_text()
+    assert '"attente" if v.get("h3_attendu") else GRAVE' in src and '.get(p["gravite"], 0)' in src
+    assert '"a_verifier") and v.get("h3_attendu")' in (ICI / "squabot/drama.py").read_text()
+    assert 'v["statut"] = "prete"' in (ICI / "squabot/drama_h3.py").read_text()
+
+
+def test_diagnostic_chaines():
+    """05/12 (créateur : « 2 chaînes floppent ») : le bot mesure POURQUOI (fil Shorts ou non, blocages, pays, âge)."""
+    src = (ICI / "squabot/analyste.py").read_text()
+    assert "def diagnostic" in src and "insightTrafficSourceType" in src and "regionRestriction" in src
+    assert "squabot diagnostic" in (ICI / ".github/workflows/publier.yml").read_text()

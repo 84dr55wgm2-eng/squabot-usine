@@ -237,7 +237,16 @@ def monter(vid, sortie):
     v = json.loads((d / "video.json").read_text())
     v["controle_h3"] = {"problemes": pb, "voix_fausses": faux}
     if pb: v["alerte"] = "clips H3 : " + " | ".join(pb)[:500]; print("  " + v["alerte"], flush=True)
-    else: v.pop("alerte", None); print("  écoute automatique : voix et minutage OK", flush=True)
+    else:
+        v.pop("alerte", None); print("  écoute automatique : voix et minutage OK", flush=True)
+        # 05/12 : la version en clips remplace la version plans fixes → le défaut « diaporama » n'existe plus ;
+        # l'épisode redevient prêt s'il ne restait aucun autre défaut grave (règle 7 : tout le contrôle est relu).
+        c = v.get("controle") or {}
+        c["problemes"] = [x for x in c.get("problemes") or [] if "diaporama" not in x.get("quoi", "")
+                          and not ("Image fixe" in x.get("quoi", "") and x.get("quoi", "").startswith("(IA)"))]
+        v["controle"] = c
+        if v.get("statut") in ("a_verifier", "a_valider") and not any(x.get("gravite") == "grave" for x in c["problemes"]):
+            v["statut"] = "prete"; print("  épisode prêt (version clips)", flush=True)
     (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
     return final
 

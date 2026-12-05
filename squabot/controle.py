@@ -154,8 +154,11 @@ def controler(v, mp4, ia=False):
         pb.append({"gravite": GRAVE, "quoi": f"seulement {len(sources)} clip(s) différent(s) : il en faut au moins 2",
                    "ou": "toute la vidéo"})
     if v.get("theme") == "drama-objets" and not v.get("video_h3_url"):
-        # 03/12 (créateur) : images fixes animées = « stop motion, un PowerPoint littéralement », banni pour le drama
-        pb.append({"gravite": GRAVE, "quoi": "drama en images fixes animées (diaporama) : vrais clips H3 obligatoires",
+        # 03/12 (créateur) : images fixes animées = « stop motion, un PowerPoint littéralement », banni pour le drama.
+        # 05/12 : la version plans fixes est une ÉTAPE (la voix et le minutage servent aux clips H3) : si les clips sont
+        # attendus, elle n'est pas refusée (sinon les clips ne sont jamais lancés) ; elle ne part JAMAIS telle quelle.
+        pb.append({"gravite": "attente" if v.get("h3_attendu") else GRAVE,
+                   "quoi": "drama en images fixes animées (diaporama) : vrais clips H3 obligatoires",
                    "ou": "toute la vidéo"})
     if v.get("verite") == "verifiee" and plans and n_clip == 0:
         pb.append({"gravite": GRAVE, "quoi": "actu racontée sans aucun clip de l'événement (photos qui défilent)", "ou": "tous les plans"})
@@ -176,7 +179,12 @@ def controler(v, mp4, ia=False):
         if part_fixe <= 0.3 and total_fige < 3:
             vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
         pb += vus
-    note = max(0, 10 - sum({GRAVE: 3, MOYEN: 1.5, CONSEIL: 0.5}[p["gravite"]] for p in pb))
+    if v.get("theme") == "drama-objets" and v.get("h3_attendu") and not v.get("video_h3_url"):
+        # 05/12 : version plans fixes d'un drama = étape avant les clips H3 ; ce qui ne vient que des images fixes
+        # (figé, diaporama, image fixe vue par l'IA) attend les clips au lieu de faire jeter l'épisode.
+        pb = [dict(x, gravite="attente") if x["gravite"] == GRAVE and (FIXE_IA.search(x["quoi"]) or re.search(r"fig[ée]|bouge|clip", x["quoi"], re.I))
+              else x for x in pb]
+    note = max(0, 10 - sum({GRAVE: 3, MOYEN: 1.5, CONSEIL: 0.5}.get(p["gravite"], 0) for p in pb))
     return {"note": round(note, 1), "problemes": pb, "le": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
             "mesures": {"duree": round(duree, 1), "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip,
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}

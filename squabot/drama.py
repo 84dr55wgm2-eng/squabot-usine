@@ -416,8 +416,9 @@ def tour(maintenant=None):
                 from . import dessin
                 if dessin.PLEIN and json.loads((config.RACINE / "data" / "videos" / v["id"] / "video.json").read_text())["statut"] == "dessins":
                     print(f"KAGGLE-DESSINS {v['id']}", flush=True); fait.append(f"relais Kaggle {v['id']}")
-        for v in sorted(en_route(_videos(cid)), key=lambda v: v.get("date_prevue", "")):
-            if (v["statut"] in ("prete", "a_valider") and v.get("h3_attendu") and v.get("video_url") and not v.get("video_h3_url")
+        # 05/12 : « à vérifier » compris (un épisode refusé pour « diaporama » attendait des clips jamais lancés)
+        for v in sorted((x for x in _videos(cid) if not x.get("youtube_id")), key=lambda v: v.get("date_prevue", "")):
+            if (v["statut"] in ("prete", "a_valider", "a_verifier") and v.get("h3_attendu") and v.get("video_url") and not v.get("video_h3_url")
                     and not v.get("h3_lance") and not en_cours_h3):
                 print(f"H3 {v['id']}", flush=True); fait.append(f"H3 {v['id']}"); en_cours_h3 = True
     return fait

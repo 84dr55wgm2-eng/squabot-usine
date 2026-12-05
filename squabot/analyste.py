@@ -118,3 +118,64 @@ def posts():
         if p.get("options"): texte += "\n\nSondage :\n" + "\n".join(f"• {o}" for o in p["options"])
         if envoyer(f"Post du jour à publier — {nom}", texte + "\n\n(YouTube Studio → chaîne → Posts → copier-coller)", 3, "memo"):
             p["envoye"] = True; f.write_text(json.dumps(p, ensure_ascii=False, indent=1))
+
+
+def diagnostic(forcer=False, toutes_les_h=6):
+    """05/12 (créateur : « 2 chaînes floppent, je veux des vues ») : POURQUOI une chaîne ne décolle pas, mesuré et non
+    deviné. Par vidéo : d'où viennent les vues (fil Shorts, recherche, chaîne…), blocage droits d'auteur (pays bloqués,
+    contenu sous licence), limite d'âge, « conçue pour les enfants ». Par chaîne (28 j) : sources de trafic, pays, âge.
+    → data/analyse/diagnostic.json + diagnostic.md (lus par le cerveau et le rédacteur). Au plus toutes les 6 h."""
+    from . import publier
+    dossier = config.RACINE / "data" / "analyse"; f = dossier / "diagnostic.json"
+    maintenant = datetime.datetime.now(datetime.timezone.utc)
+    ancien = json.loads(f.read_text()) if f.exists() else {}
+    if not forcer and ancien.get("le") and (maintenant - datetime.datetime.fromisoformat(ancien["le"])).total_seconds() < toutes_les_h * 3600:
+        return ancien
+    vids = [json.loads(x.read_text()) for x in sorted((config.RACINE / "data" / "videos").glob("*/video.json"))]
+    debut, fin = (maintenant - datetime.timedelta(days=28)).strftime("%Y-%m-%d"), maintenant.strftime("%Y-%m-%d")
+    out = {"le": maintenant.isoformat(timespec="minutes"), "chaines": {}}
+    def rapport(j, **p):
+        try: return _api("https://youtubeanalytics.googleapis.com/v2/reports?" + urllib.parse.urlencode(
+                {"ids": "channel==MINE", "startDate": debut, "endDate": fin, **p}), j)
+        except Exception as e: return {"erreur": f"{e} {getattr(e, 'read', lambda: b'')()[:200]!r}"}
+    for cid in config.comptes():
+        mes = {v["youtube_id"]: v for v in vids if v.get("compte") == cid and v.get("youtube_id")
+               and v.get("statut") not in ("rejete", "remplacee")}
+        if not mes: continue
+        try: j = publier._jeton(cid)
+        except Exception as e: out["chaines"][cid] = {"erreur": str(e)[:200]}; continue
+        c = out["chaines"][cid] = {"videos": {}}
+        for k, (dim, met) in {"trafic": ("insightTrafficSourceType", "views"), "pays": ("country", "views"),
+                              "age": ("ageGroup", "viewerPercentage")}.items():
+            r = rapport(j, dimensions=dim, metrics=met, sort=f"-{met}", maxResults=10)
+            c[k] = {a: b for a, b in r.get("rows", [])} if "rows" in r else r.get("erreur", "aucune donnée")
+        ids = list(mes)
+        for k in range(0, len(ids), 50):
+            try: items = _api("https://www.googleapis.com/youtube/v3/videos?part=contentDetails,status,statistics&id="
+                              + ",".join(ids[k:k + 50]), j).get("items", [])
+            except Exception as e: c["erreur_videos"] = str(e)[:200]; items = []
+            for it in items:
+                cd, st = it.get("contentDetails", {}), it.get("status", {})
+                bloque = (cd.get("regionRestriction") or {}).get("blocked") or []
+                d = {"titre": mes[it["id"]].get("titre"), "vues": int(it.get("statistics", {}).get("viewCount", 0)),
+                     "sous_licence": cd.get("licensedContent"), "pays_bloques": len(bloque), "bloque_fr": "FR" in bloque,
+                     "limite_age": (cd.get("contentRating") or {}).get("ytRating") == "ytAgeRestricted",
+                     "enfants": st.get("madeForKids"), "statut": st.get("uploadStatus"), "refus": st.get("rejectionReason"),
+                     "duree": cd.get("duration")}
+                r = rapport(j, dimensions="insightTrafficSourceType", metrics="views", filters=f"video=={it['id']}")
+                d["trafic"] = {a: b for a, b in r.get("rows", [])} if "rows" in r else None
+                c["videos"][it["id"]] = d
+    f.write_text(json.dumps(out, ensure_ascii=False, indent=1))
+    lignes = [f"# Diagnostic des chaînes ({out['le'][:16]} UTC)", "_Sources de trafic 28 j ; SHORTS = fil Shorts. Une vidéo "
+              "sans vues « SHORTS » n'a jamais été montrée dans le fil._", ""]
+    for cid, c in out["chaines"].items():
+        lignes += [f"## {cid}", f"- trafic : {c.get('trafic')}", f"- pays : {c.get('pays')}", f"- âge : {c.get('age')}"]
+        for vid, d in (c.get("videos") or {}).items():
+            alertes = [x for x, ok in (("BLOQUÉE EN FRANCE", d["bloque_fr"]), (f"bloquée dans {d['pays_bloques']} pays", d["pays_bloques"]),
+                                       ("limite d'âge", d["limite_age"]), ("conçue pour enfants", d["enfants"]),
+                                       (f"refus {d['refus']}", d["refus"])) if ok]
+            lignes.append(f"- {d['vues']} vues · trafic {d.get('trafic')} · {' · '.join(alertes) or 'rien de bloquant'} · « {d['titre']} »")
+        lignes.append("")
+    (dossier / "diagnostic.md").write_text("\n".join(lignes))
+    print("\n".join(lignes)[:6000], flush=True)
+    return out
