@@ -829,5 +829,16 @@
   "motif": "sous-titres? (anglais|étrangers)|présentateur (fixe|immobile)|même plan fixe",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "combler-dans-l-ordre": {
+  "id": "combler-dans-l-ordre",
+  "date": "2026-12-05",
+  "symptome": "Frigo Drama sans vidéo le 05/12 ; publier.combler avançait l'épisode 3 (prêt) à ce soir alors que l'épisode 2 était déjà envoyé et programmé le lendemain, puis publier.etaler le remettait à son créneau (jour vide quand même)",
+  "regle": "un jour vide se comble d'abord avec la vidéo déjà envoyée et programmée le plus tôt (heure de sortie avancée sur YouTube), ce qui garde l'ordre d'une série ; ce que combler avance aujourd'hui, etaler n'y touche pas",
+  "garde": "publier.combler (reprogrammer_youtube d'abord) + publier.etaler (avancee_de du jour gardée) + test",
+  "etape": "publication",
+  "motif": "avancée du .* → .* \\(créneaux de|rien le .* sur",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }

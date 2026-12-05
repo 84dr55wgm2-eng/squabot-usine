@@ -146,6 +146,16 @@ def marquer_remplacee(video_id, par):
             v.update(statut="remplacee", remplacee_par=par); f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
 
 
+def reprogrammer_youtube(compte, video_id, quand):
+    """Change l'heure de sortie d'une vidéo déjà envoyée (privée programmée). 05/12 (leçon combler-dans-l-ordre)."""
+    jeton = _jeton(compte)
+    corps = json.dumps({"id": video_id, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False,
+                        "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}}).encode()
+    req = urllib.request.Request("https://www.googleapis.com/youtube/v3/videos?part=status", data=corps, method="PUT",
+                                 headers={"Authorization": f"Bearer {jeton}", "Content-Type": "application/json"})
+    urllib.request.urlopen(req, timeout=60).read()
+
+
 def retirer_youtube(compte, video_id):
     """Repasse une vidéo en privé (sans programmation)."""
     jeton = _jeton(compte)
@@ -229,14 +239,31 @@ def combler(pretes, maintenant, jours=2):
         jour = (maintenant + datetime.timedelta(days=k)).strftime("%Y-%m-%d")
         for cid in {v["compte"] for _, v in pretes}:
             if _jour_couvert(cid, jour, pretes) or not jour_de_publication(comptes.get(cid), jour): continue
-            plus_tard = sorted((x for x in pretes if x[1]["compte"] == cid and x[1].get("statut") == "prete"
-                                and str(x[1].get("date_prevue", "")) > jour + " 23:59"), key=lambda x: x[1].get("date_prevue", ""))
-            if not plus_tard: continue
-            d, v = plus_tard[0]
             creneaux = ((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or ["19:00"]
             quand = next((f"{jour} {h}" for h in sorted(creneaux)
                           if datetime.datetime.strptime(f"{jour} {h}", "%Y-%m-%d %H:%M").replace(tzinfo=PARIS) > maintenant + datetime.timedelta(minutes=30)),
                          None) or (maintenant + datetime.timedelta(minutes=40)).strftime("%Y-%m-%d %H:%M")
+            # 05/12 (leçon combler-dans-l-ordre, Frigo Drama) : d'abord la vidéo DÉJÀ ENVOYÉE et programmée plus tard
+            # (sinon l'épisode 3 passait avant l'épisode 2) ; on change son heure de sortie sur YouTube.
+            envoyees = []
+            for f in VIDEOS.glob("*/video.json"):
+                try: e = json.loads(f.read_text())
+                except Exception: continue
+                if (e.get("compte") == cid and e.get("statut") == "envoyee" and e.get("youtube_id")
+                        and str(e.get("date_prevue", "")) > jour + " 23:59"): envoyees.append((f, e))
+            if envoyees:
+                f, e = min(envoyees, key=lambda x: str(x[1].get("date_prevue", "")))
+                try:
+                    reprogrammer_youtube(cid, e["youtube_id"], datetime.datetime.strptime(quand, "%Y-%m-%d %H:%M").replace(tzinfo=PARIS))
+                    print(f"{e['id']} : rien le {jour} sur {cid} → déjà envoyée, sortie avancée du {e.get('date_prevue')} au {quand}", flush=True)
+                    e["avancee_de"] = e.get("date_prevue"); e["date_prevue"] = quand
+                    f.write_text(json.dumps(e, ensure_ascii=False, indent=1) + "\n"); continue
+                except Exception as x:
+                    print(f"{e['id']} : sortie non avancée ({x}) ; on avance une vidéo prête", flush=True)
+            plus_tard = sorted((x for x in pretes if x[1]["compte"] == cid and x[1].get("statut") == "prete"
+                                and str(x[1].get("date_prevue", "")) > jour + " 23:59"), key=lambda x: x[1].get("date_prevue", ""))
+            if not plus_tard: continue
+            d, v = plus_tard[0]
             print(f"{v['id']} : rien le {jour} sur {cid} → avancée du {v.get('date_prevue')} au {quand}", flush=True)
             v["avancee_de"] = v.get("date_prevue"); v["date_prevue"] = quand
             (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
@@ -264,6 +291,8 @@ def etaler(pretes, maintenant):
     for d, v in sorted(pretes, key=lambda x: x[1].get("date_prevue", "")):
         if v.get("statut") != "prete" or not v.get("date_prevue") or v.get("remplace"): continue
         cid, q = v["compte"], str(v["date_prevue"])[:16]
+        if v.get("avancee_de") and q[:10] == maintenant.strftime("%Y-%m-%d"):     # avancée par combler (jour vide) :
+            pris.add((cid, q)); continue                                          # on n'y touche pas (bug du 05/12)
         rythme = (comptes.get(cid) or {}).get("rythme") or {}
         creneaux = sorted(rythme.get("creneaux") or ["19:00"]); n = int(rythme.get("tous_les_n_jours") or 1)
         j = maintenant.date()

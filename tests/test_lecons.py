@@ -819,7 +819,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ['sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
@@ -974,3 +974,29 @@ def test_sous_titres_etrangers():
     sous les nôtres ; le contrôle IA ne le classait que « moyen »."""
     t = (ICI / "squabot/controle.py").read_text()
     assert "sous-titres étrangers incrustés" in t and "plus de 8 s" in t
+
+
+def test_combler_dans_l_ordre(tmp_path, monkeypatch):
+    """05/12 (Frigo Drama) : jour vide → combler avançait l'épisode 3 (prêt) avant l'épisode 2 (déjà envoyé, programmé
+    demain), puis etaler le remettait à son créneau. Désormais : la vidéo déjà envoyée est avancée d'abord (heure de
+    sortie changée sur YouTube), et etaler ne défait pas ce que combler a avancé."""
+    import datetime as _dt
+    from squabot import publier
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(publier.config, "comptes", lambda: {"f": {"rythme": {"creneaux": ["12:00"]}}})
+    monkeypatch.setattr(publier, "jour_de_publication", lambda c, j: True)
+    appels = []
+    monkeypatch.setattr(publier, "reprogrammer_youtube", lambda c, yid, q: appels.append((yid, q)))
+    def ecrire(i, **k):
+        v = {"id": i, "compte": "f", **k}; (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps(v)); return (tmp_path / i, v)
+    ecrire("ep2", statut="envoyee", youtube_id="Y2", date_prevue="2026-12-06 12:00")
+    ep3 = ecrire("ep3", statut="prete", date_prevue="2026-12-07 12:00")
+    m = _dt.datetime(2026, 12, 5, 19, 30, tzinfo=publier.PARIS)
+    publier.combler([ep3], m, jours=1)
+    assert appels and appels[0][0] == "Y2"
+    assert json.loads((tmp_path / "ep2" / "video.json").read_text())["date_prevue"].startswith("2026-12-05")
+    assert ep3[1]["date_prevue"] == "2026-12-07 12:00"
+    v = {"id": "z", "compte": "f", "statut": "prete", "date_prevue": "2026-12-05 20:10", "avancee_de": "2026-12-08 12:00"}
+    (tmp_path / "z").mkdir(); (tmp_path / "z" / "video.json").write_text(json.dumps(v))
+    publier.etaler([(tmp_path / "z", v)], m)
+    assert v["date_prevue"] == "2026-12-05 20:10"
