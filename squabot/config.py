@@ -22,7 +22,9 @@ def themes():
 
 
 def comptes():
-    return _lire("comptes")
+    """05/12 (leçon creneaux-sur-vues) : les créneaux du jour viennent des vraies vues (creneaux.py), pas du yaml."""
+    from .creneaux import appliquer
+    return appliquer(_lire("comptes"))
 
 
 def compte(nom):

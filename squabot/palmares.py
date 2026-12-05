@@ -95,6 +95,7 @@ def lignes():
             "jeune": v48 is None and age < 48,
             "format": v.get("format_visuel") or v.get("forme") or v.get("format"), "verite": v.get("verite"),
             "duree_s": round(v.get("duree") or 0), "clips": clips, "plans": len(plans),
+            "heure_paris": pub.astimezone(ZoneInfo("Europe/Paris")).strftime("%H:%M") if pub else None,
             "heure_ottawa": JOURS[pub.astimezone(OTTAWA).weekday()] + pub.astimezone(OTTAWA).strftime(" %H h") if pub else None,
             "musique": v.get("credit_musique"), "note_controle": (v.get("controle") or {}).get("note"),
             "decrochage": decrochage(s, v), "experience": v.get("experience"), "consigne": v.get("consigne_version"),
@@ -152,6 +153,10 @@ def palmares():
                       f"{x['heure_ottawa'] or ''} | {(x['titre'] or '')[:70].replace('|', '/')} |")
         md.append("")
         md += horaires(l)
+    try:
+        from .creneaux import calculer
+        md += calculer(par)
+    except Exception as e: print("  créneaux :", e, flush=True)
     A().mkdir(parents=True, exist_ok=True)
     (A() / "palmares.json").write_text(json.dumps(par, ensure_ascii=False, indent=1) + "\n")
     (A() / "palmares.md").write_text("\n".join(md) + "\n")

@@ -1,0 +1,94 @@
+"""Créneaux choisis d'après les vraies vues de chaque chaîne (créateur, 05/12 : « choisir les créneaux d'après les
+vraies vues de chaque chaîne »).
+
+Chaque chaîne active à 2 créneaux ou plus garde ses meilleures heures (« exploiter ») et en consacre UNE par jour à
+tester une heure encore peu mesurée (« explorer »), jusqu'à ce que chaque heure candidate ait 3 vidéos sur 30 jours.
+Ensuite elle prend simplement ses meilleures heures ; quand les mesures vieillissent (> 30 jours), le test reprend.
+Mesure : indice du palmarès (vues à 48 h ÷ médiane de la chaîne), donc une heure n'est pas jugée sur un seul sujet.
+Résultat : data/analyse/creneaux.json, lu par config.comptes() à la place de rythme.creneaux.
+Une chaîne se met hors du test avec rythme.creneaux_auto: false (ex. Frigo Drama, réglée sur les clips H3)."""
+import datetime, json, statistics
+from zoneinfo import ZoneInfo
+from . import config
+
+PARIS, OTTAWA = ZoneInfo("Europe/Paris"), ZoneInfo("America/Toronto")
+# Heure de Paris (celle du bot) = Ottawa 01 h, 04 h, 06 h 30, 09 h, 11 h 30 : pas après 13 h Ottawa (créateur, 05/12)
+CANDIDATS = ["07:00", "10:00", "12:30", "15:00", "17:30"]
+MINI, JOURS = 3, 30
+
+
+def _m(h):
+    a, b = map(int, h.split(":")); return a * 60 + b
+
+
+def proche(h):
+    """« HH:MM » (Paris) → l'heure candidate à 90 min au plus, sinon None."""
+    c = min(CANDIDATS, key=lambda c: abs(_m(c) - _m(h)))
+    return c if abs(_m(c) - _m(h)) <= 90 else None
+
+
+def ottawa(h, jour=None):
+    jour = jour or datetime.date.today()
+    t = datetime.datetime.combine(jour, datetime.time(*map(int, h.split(":"))), PARIS).astimezone(OTTAWA)
+    return t.strftime("%H h %M").replace(" h 00", " h")
+
+
+def mesurer(lignes):
+    """{heure candidate: [indices]} pour les vidéos mûres (≥ 48 h) des 30 derniers jours."""
+    par = {c: [] for c in CANDIDATS}
+    for x in lignes:
+        if x.get("jeune") or not x.get("heure_paris") or (x.get("age_h") or 0) > JOURS * 24 or x.get("indice") is None: continue
+        c = proche(x["heure_paris"])
+        if c: par[c].append(x["indice"])
+    return par
+
+
+def choisir(mesure, n, jour, actuels=()):
+    """n créneaux : les meilleurs mesurés + (tant que tout n'est pas mesuré) 1 heure à tester, qui tourne chaque jour.
+    Toujours n créneaux distincts (jamais moins de vidéos par jour) ; faute de mesure, les heures actuelles complètent."""
+    med = {c: statistics.median(v) for c, v in mesure.items() if v}
+    rang = sorted(med, key=lambda c: -med[c])
+    if all(len(mesure[c]) >= MINI for c in CANDIDATS):
+        return sorted(rang[:n]), None
+    garder = rang[:n - 1]
+    for h in list(actuels) + CANDIDATS:                     # pas assez de mesures : les heures actuelles d'abord
+        p = proche(h) or h
+        if len(garder) >= n - 1: break
+        if p in CANDIDATS and p not in garder: garder.append(p)
+    reste = [c for c in CANDIDATS if c not in garder]
+    k = jour.toordinal()
+    essai = min(reste, key=lambda c: (len(mesure[c]) >= MINI, len(mesure[c]), (CANDIDATS.index(c) - k) % len(CANDIDATS)))
+    return sorted(garder + [essai]), essai
+
+
+def calculer(par, maintenant=None):
+    """par = palmarès {chaîne: lignes avec indice} → écrit creneaux.json ; renvoie les lignes markdown du palmarès."""
+    maintenant = maintenant or datetime.datetime.now(PARIS)
+    sortie, md = {}, ["# Créneaux choisis sur les vraies vues", ""]
+    for cid, c in config._lire("comptes").items():
+        r = c.get("rythme") or {}
+        actuels = r.get("creneaux") or []
+        if not c.get("actif") or len(actuels) < 2 or r.get("creneaux_auto") is False: continue
+        mesure = mesurer(par.get(cid) or [])
+        cr, essai = choisir(mesure, min(len(actuels), len(CANDIDATS)), maintenant.date(), actuels)
+        sortie[cid] = {"creneaux": cr, "essai": essai, "mesure": {h: [len(v), round(statistics.median(v), 2) if v else None]
+                                                                  for h, v in mesure.items()}}
+        md.append(f"- **{cid}** : {', '.join(ottawa(h) for h in cr)} Ottawa"
+                  + (f" (dont {ottawa(essai)} en test)" if essai else " (toutes les heures mesurées)") + " — "
+                  + " · ".join(f"{ottawa(h)} : {v[0]} vid." + (f" ×{v[1]}" if v[1] is not None else "")
+                               for h, v in sortie[cid]["mesure"].items()))
+    f = config.RACINE / "data" / "analyse" / "creneaux.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"date": maintenant.strftime("%Y-%m-%d %H:%M"), "comptes": sortie}, ensure_ascii=False, indent=1) + "\n")
+    return md + [""]
+
+
+def appliquer(comptes):
+    """Remplace rythme.creneaux par le choix du jour (creneaux.json) pour les chaînes concernées."""
+    try: d = json.loads((config.RACINE / "data" / "analyse" / "creneaux.json").read_text()).get("comptes") or {}
+    except Exception: return comptes
+    for cid, x in d.items():
+        c = comptes.get(cid)
+        if not c or (c.get("rythme") or {}).get("creneaux_auto") is False or not x.get("creneaux"): continue
+        c["rythme"] = {**(c.get("rythme") or {}), "creneaux": list(x["creneaux"]), "creneaux_yaml": (c.get("rythme") or {}).get("creneaux")}
+    return comptes

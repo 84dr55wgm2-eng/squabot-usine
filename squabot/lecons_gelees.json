@@ -1094,5 +1094,13 @@
   "motif": "compilation|format long",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "creneaux-sur-vues": {
+  "id": "creneaux-sur-vues",
+  "symptome": "Les créneaux restaient fixés à l'intuition (yaml) alors que les vues montraient de gros écarts selon l'heure (Story2fou : ×10 à 06 h 30 Ottawa).",
+  "regle": "Chaque chaîne active à 2 créneaux garde sa meilleure heure mesurée (indice médian du palmarès, 30 jours) et teste une autre heure par jour tant que chaque heure candidate n'a pas 3 vidéos ; jamais moins de créneaux qu'avant, jamais après 13 h Ottawa.",
+  "motif": "créneau|heure de (sortie|publication)",
+  "depuis": "2026-12-05",
+  "statut": "reglee"
  }
 }
