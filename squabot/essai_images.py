@@ -102,7 +102,22 @@ def cloudflare(sortie):
     print(f"cloudflare : {'ok' if r else 'refusé'} en {time.time() - t0:.0f} s", flush=True)
 
 
+def fiches(sortie):
+    """06/12 : fiches Frigo avec le visage dessiné sur le fruit (consigne VISAGE_FRUIT), vérifiées sur l'image."""
+    from . import dessin
+    from .drama import avec_visage
+    for nom, f in (("juge", "an elderly anthropomorphic watermelon judge: his whole head is a real round watermelon with dark green "
+                    "striped rind, stern frowning eyes, bushy grey cartoon eyebrows, adult human body, strict black judicial robe with "
+                    "a white jabot, character design reference, single full body standing front view, neutral pose, plain light grey studio background"),
+                   ("ananas", "a smug anthropomorphic pineapple man: his whole head is a real golden pineapple with spiky green leaves "
+                    "on top, a cartoon black moustache drawn on the pineapple, adult human body, tattered grey janitor jumpsuit stained "
+                    "with dirt, character design reference, single full body standing front view, neutral pose, plain light grey studio background")):
+        r = dessin.dessiner_ref(avec_visage(f), sortie / f"fiche_{nom}.jpg")
+        print(nom, "ok" if r else "refusé", flush=True)
+
+
 if __name__ == "__main__":
+    if "fiches" in sys.argv: fiches(Path(sys.argv[1])); raise SystemExit
     s = Path(sys.argv[1] if len(sys.argv) > 1 else "essai_images"); s.mkdir(parents=True, exist_ok=True)
     import sys as _s
     if "cloudflare" in _s.argv: cloudflare(s); raise SystemExit

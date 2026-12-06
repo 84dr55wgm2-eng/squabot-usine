@@ -79,6 +79,19 @@ MAINS = ("clean simple Pixar cartoon hands with exactly four fingers each, well-
          "merged fingers, hands relaxed or holding a prop")
 
 
+# 06/12 (créateur : « M. Ananas… je n'ai pas compris ; le juge Pastèque, je ne comprends pas son visage ») : le modèle
+# collait un visage HUMAIN réaliste sur le fruit (masque d'ananas sur une tête barbue, vieil homme incrusté dans la
+# pastèque). Le visage est dessiné SUR le fruit, en dessin animé, sans nez ni peau humaine.
+VISAGE_FRUIT = ("the face is a simple cute cartoon face drawn directly on the fruit skin itself: big round glossy Pixar eyes "
+                "and an expressive cartoon mouth, no human nose, no human skin, no beard or stubble on the head, not a mask, "
+                "not a realistic human face, Pixar 3D animated movie style")
+VISAGE_COURT = "cartoon faces drawn directly on the fruit skin, no human nose, no human skin on the heads"
+
+
+def avec_visage(fiche):
+    return fiche if not fiche or "drawn directly on the fruit skin" in fiche else f"{fiche}, {VISAGE_FRUIT}"
+
+
 def composer(plan, lieux, persos):
     """Prompt d'image d'un plan, assemblé par le code (pas par l'IA) : cadrage + action + lieu fixe de l'épisode +
     rappel de la tête des persos + « mêmes persos que les références ». Jamais de fond de studio."""
@@ -88,7 +101,7 @@ def composer(plan, lieux, persos):
     meme = ("same characters as in the reference images" if len(noms) > 1 else "same character as in the reference image") if noms else ""
     return ", ".join(x for x in (f"{cad} {plan['action'].rstrip('. ')}", f"in {lieux[plan['lieu']].rstrip('. ')}", tetes,
                                  "rich detailed cinematic environment behind them, not a studio backdrop, not a plain background",
-                                 meme, MAINS) if x)
+                                 VISAGE_COURT if noms else "", meme, MAINS) if x)
 
 
 def _fbible(cid): return config.RACINE / "data" / "series" / f"{cid}.json"
@@ -465,7 +478,7 @@ def _ranger(cid, b, ep, n_ep, creneau):
         if p.get("image"): avant[f"fiche_{nom.lower()}_avant"] = p["image"]
         p.update(fiche=nf, image=None, evolue_a=n_ep, evolution=e.get("pourquoi", ""))
     dossier = f"data/dessins/{vid}"
-    images = {f"fiche_{n.lower()}": {"p": p["fiche"] + (", exact same face and head as in the reference image" if f"fiche_{n.lower()}_avant" in avant else ""),
+    images = {f"fiche_{n.lower()}": {"p": avec_visage(p["fiche"]) + (", exact same face and head as in the reference image" if f"fiche_{n.lower()}_avant" in avant else ""),
                                      **({"refs": [f"fiche_{n.lower()}_avant"]} if f"fiche_{n.lower()}_avant" in avant else {})}
               for n, p in b["persos"].items()}
     decors, plans = {}, []
