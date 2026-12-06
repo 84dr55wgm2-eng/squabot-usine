@@ -142,6 +142,26 @@ def hommes():
         time.sleep(7)
 
 
+def references():
+    """06/12 (leçon toujours-la-meme-voix) : enregistre une fois chaque voix Gemini des dramas qui n'a pas encore de
+    référence (voix de femmes surtout) : le secours VoxCPM2 la clonera à l'identique."""
+    import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from squabot.voix import synthese_gemini
+    from squabot.drama import VOIX_HOMMES, VOIX_FEMMES
+    texte = ("Attends, tu ne vas jamais croire ce qui vient de se passer. Il est entré, il a tout renversé, "
+             "et franchement, personne n'a rien vu venir. Alors maintenant, tu m'écoutes bien.")
+    for voix in VOIX_FEMMES + VOIX_HOMMES:
+        ref = SORTIE.parent / "references" / f"gemini-{voix}"
+        if Path(f"{ref}.wav").exists(): continue
+        try:
+            synthese_gemini(texte, "/tmp/r.wav", voix, "Joue ce texte en français de France comme une comédienne ou un comédien "
+                            "de doublage : naturel, vivant, émotion vraie")
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/r.wav", "-ar", "16000", "-ac", "1", f"{ref}.wav"], check=True)
+            Path(f"{ref}.txt").write_text(texte); print("référence", voix, flush=True)
+        except Exception as e: print(voix, str(e)[:150], flush=True)
+        time.sleep(22)
+
+
 def edge():
     import asyncio, edge_tts
     for v in ("fr-FR-RemyMultilingualNeural", "fr-FR-VivienneMultilingualNeural", "fr-FR-HenriNeural", "fr-FR-DeniseNeural",
@@ -235,5 +255,6 @@ def drama():
 
 if __name__ == "__main__":
     if sys.argv[1] == "drama": drama(); sys.exit(0)
+    if sys.argv[1] == "references": references(); sys.exit(0)
     {"voxcpm": voxcpm, "voxcpm2": voxcpm2, "supertonic": supertonic, "gemini": gemini, "hommes": hommes, "edge": edge,
      "cloudflare": cloudflare, "kokoro": kokoro, "chatterbox": chatterbox, "voxcpm2-bloc": voxcpm2_bloc, "voxcpm2-final": voxcpm2_final}[sys.argv[1]]()

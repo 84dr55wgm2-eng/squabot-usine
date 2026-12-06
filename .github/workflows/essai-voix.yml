@@ -31,12 +31,12 @@ jobs:
             voxcpm|voxcpm2|voxcpm2-bloc|voxcpm2-final) pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install "voxcpm @ git+https://github.com/OpenBMB/VoxCPM" soundfile faster-whisper==1.2.1 ;;
             supertonic) pip install supertonic soundfile numpy ;;
             edge) pip install edge-tts==7.3.1 ;;
-            hommes) pip install soundfile numpy PyYAML ;;
+            hommes|references) pip install soundfile numpy PyYAML ;;
             gemini) [ -n "$GEMINI_API_KEY" ] || { echo "Pas de clé GEMINI_API_KEY : moteur sauté."; exit 0; } ;;
           esac
       - name: Voix
         run: |
-          if [ "${{ matrix.moteur }}" = gemini -o "${{ matrix.moteur }}" = hommes ] && [ -z "$GEMINI_API_KEY" ]; then exit 0; fi
+          if [ "${{ matrix.moteur }}" = gemini -o "${{ matrix.moteur }}" = hommes -o "${{ matrix.moteur }}" = references ] && [ -z "$GEMINI_API_KEY" ]; then exit 0; fi
           python -m squabot.essai_voix ${{ matrix.moteur }}
       - name: Enregistrer
         run: |
