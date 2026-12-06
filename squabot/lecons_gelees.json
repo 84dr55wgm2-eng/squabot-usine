@@ -1110,5 +1110,13 @@
   "motif": "voix (plate|monotone|robot)|sans émotion|lu à plat",
   "depuis": "2026-12-05",
   "statut": "reglee"
+ },
+ "toujours-la-meme-voix": {
+  "id": "toujours-la-meme-voix",
+  "symptome": "La voix de secours pouvait être une autre voix que la voix principale : Pocket/Edge sur les Shorts, Edge par personnage et timbre de femme générique sur les dramas, clone VoxCPM2 trop éloigné quand on forçait l'émotion (ananas paniqué : plus proche d'une autre voix que de la sienne).",
+  "regle": "Principale ou secours, c'est toujours la même voix : le secours clone la voix Gemini (clonage complet avec texte exact), chaque réplique est comparée à toutes les voix enregistrées et doit ressembler d'abord à la sienne (2e tirage sinon) ; toute autre voix (Pocket, Edge, Kokoro, clone raté) bloque la vidéo, drama compris, et la voix est refaite.",
+  "motif": "(pas|plus) la même voix|autre voix|voix (différente|change)|timbre",
+  "depuis": "2026-12-06",
+  "statut": "reglee"
  }
 }
