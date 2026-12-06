@@ -103,17 +103,29 @@ def cloudflare(sortie):
 
 
 def fiches(sortie):
-    """06/12 : fiches Frigo avec le visage dessiné sur le fruit (consigne VISAGE_FRUIT), vérifiées sur l'image."""
+    """06/12 : fiches Frigo, 2 designs comparés avec le style de la série (comme en production) :
+    A = tête-fruit sur corps humain, peau du fruit partout (cou, mains) ; B = le fruit entier est le corps (bras et jambes)."""
     from . import dessin
-    from .drama import avec_visage
-    for nom, f in (("juge", "an elderly anthropomorphic watermelon judge: his whole head is a real round watermelon with dark green "
-                    "striped rind, stern frowning eyes, bushy grey cartoon eyebrows, adult human body, strict black judicial robe with "
-                    "a white jabot, character design reference, single full body standing front view, neutral pose, plain light grey studio background"),
-                   ("ananas", "a smug anthropomorphic pineapple man: his whole head is a real golden pineapple with spiky green leaves "
-                    "on top, a cartoon black moustache drawn on the pineapple, adult human body, tattered grey janitor jumpsuit stained "
-                    "with dirt, character design reference, single full body standing front view, neutral pose, plain light grey studio background")):
-        r = dessin.dessiner_ref(avec_visage(f), sortie / f"fiche_{nom}.jpg")
-        print(nom, "ok" if r else "refusé", flush=True)
+    from .drama import avec_visage, MAINS
+    style = ("3D Pixar animation movie still, cinematic lighting, shallow depth of field, highly detailed textures, vibrant colors, "
+             "vertical composition, no text, no letters, no watermark")
+    fond = "character design reference, single full body standing front view, neutral pose, plain light grey studio background"
+    A = {"juge": "an elderly anthropomorphic watermelon judge: his whole head is a real round watermelon with dark green striped rind, "
+                 "stern frowning cartoon eyes, bushy grey cartoon eyebrows, his neck and hands have the same green watermelon rind texture, "
+                 "no human skin anywhere, strict black judicial robe with a white jabot",
+         "ananas": "a smug anthropomorphic pineapple man: his whole head is a real golden pineapple with spiky green leaves on top, "
+                   "a cartoon black moustache drawn on the pineapple, his neck and hands have the same golden pineapple skin texture, "
+                   "no human skin anywhere, tattered grey janitor jumpsuit stained with dirt"}
+    B = {"juge": "a cute Pixar cartoon character that is an entire whole watermelon with a face, small cartoon arms and legs, "
+                 "stern frowning eyes and bushy grey eyebrows on the rind, wearing a tiny black judge robe with a white jabot",
+         "ananas": "a cute Pixar cartoon character that is an entire whole pineapple with a face, small cartoon arms and legs, "
+                   "smug eyes and a black cartoon moustache on the pineapple skin, spiky green leaves on top, wearing a tiny tattered grey janitor jumpsuit"}
+    for lettre, d in (("A", A), ("B", B)):
+        for nom, f in d.items():
+            p = ", ".join((avec_visage(f) if lettre == "A" else f + ", " + "the face is drawn directly on the fruit skin, no human nose, no human skin",
+                           fond, MAINS, style))
+            r = dessin.dessiner_ref(p, sortie / f"{lettre}_{nom}.jpg")
+            print(lettre, nom, "ok" if r else "refusé", flush=True)
 
 
 if __name__ == "__main__":
