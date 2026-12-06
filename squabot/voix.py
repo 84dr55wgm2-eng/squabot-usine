@@ -145,8 +145,8 @@ def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
             print("  voix Gemini indisponible, repli :", str(e)[:200], flush=True)
             # 04/12 (créateur) : UNE voix par chaîne — le secours clone la voix Gemini de la chaîne (référence enregistrée)
             clone = Path(__file__).resolve().parent.parent / "voix" / "references" / f"gemini-{reglage.get('voix_gemini', 'Charon')}.wav"
-            if clone.exists(): reglage = {**reglage, "profil": clone.stem}
-            if reglage.get("pocket"):
+            if clone.exists(): reglage = {**reglage, "profil": clone.stem, "timbre": reglage.get("voix_gemini", "Charon")}
+            if reglage.get("pocket") and not clone.exists():       # 06/12 : Pocket = une autre voix, seulement sans clone
                 try: return synthese_pocket(texte, sortie, reglage["pocket"]), "pocket"
                 except Exception as e2: print("  Pocket TTS indisponible :", str(e2)[:200], flush=True)
             reglage = {**reglage, "modele": "voxcpm"}
@@ -155,10 +155,18 @@ def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
         py = os.environ.get("SQUABOT_VOX_PYTHON")
         if py and Path(py).exists():
             f = tempfile.mktemp(suffix=".txt"); Path(f).write_text(texte)
-            r = subprocess.run([py, "-m", "squabot.vox", f, str(sortie), reglage.get("profil", "jeune-homme-energique"), registre],
-                               cwd=Path(__file__).resolve().parent.parent)
+            for essai in range(2):
+                if essai: os.environ["SQUABOT_VOX_GRAINE"] = str(int(os.environ.get("SQUABOT_VOX_GRAINE") or 0) + 5000)
+                r = subprocess.run([py, "-m", "squabot.vox", f, str(sortie), reglage.get("profil", "jeune-homme-energique"), registre],
+                                   cwd=Path(__file__).resolve().parent.parent)
+                if r.returncode != 0 or not Path(sortie).exists(): break
+                if not reglage.get("timbre"):              # pas d'enregistrement de la voix Gemini : ce n'est pas la même voix
+                    return sf.info(str(sortie)).duration, "voxcpm-autre"
+                ok, sim, autre = meme_timbre(sortie, reglage["timbre"])
+                print(f"  timbre du secours : {sim} (meilleure autre voix {autre})", flush=True)
+                if ok: return sf.info(str(sortie)).duration, "voxcpm"
             if r.returncode == 0 and Path(sortie).exists():
-                return sf.info(str(sortie)).duration, "voxcpm"
+                return sf.info(str(sortie)).duration, "voxcpm-timbre"
             print("  VoxCPM2 indisponible, repli sur Edge", flush=True)
         else:
             print("  VoxCPM2 non installé ici, repli sur Edge", flush=True)
@@ -390,6 +398,9 @@ def _voix_fixes(dialogue, voix_persos, tmp):
             if meilleur is None or pire > meilleur[0]: meilleur = (pire, out)
             if pire >= 0.88: break
         for k, i in enumerate(idx): fichiers[i] = meilleur[1][k]
+        if meilleur[0] >= 0.88:
+            try: garder_reference(vp.get("gemini", "Charon"), meilleur[1], textes)
+            except Exception as e: print("  référence non enregistrée :", str(e)[:120], flush=True)
     return [fichiers[i] for i in range(len(dialogue))]
 
 
@@ -423,6 +434,47 @@ def _gemini_multi(lignes, sortie, voix_persos, consigne):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
 
 
+def meme_timbre(wav, voix):
+    """06/12 (créateur : « que ce soit la voix principale ou de secours, toujours la même voix ») : la voix de secours
+    ressemble-t-elle à la voix Gemini `voix` plus qu'à toutes les autres voix enregistrées ? (ok, ressemblance, meilleure
+    autre). Les voix Gemini se ressemblent entre elles (0,75 à 0,94) : on juge le RANG, pas un seuil seul.
+    Sans référence ou sans modèle d'empreinte : (True, None, None) — rien pour juger, on ne bloque pas."""
+    from .vox import dossiers_refs
+    refs = {}
+    for d in dossiers_refs():
+        for f in sorted(d.glob("gemini-*.wav")): refs.setdefault(f.stem[7:], f)
+    if voix not in refs: return True, None, None
+    e = empreinte_vocale(wav)
+    if e is None: return True, None, None
+    sims = {}
+    for v, f in refs.items():
+        r = empreinte_vocale(f)
+        if r is not None: sims[v] = float(e @ r)
+    autre = max((x for v, x in sims.items() if v != voix), default=0.0)
+    return sims.get(voix, 0) >= autre - 0.02 and sims.get(voix, 0) >= 0.7, round(sims.get(voix, 0), 3), round(autre, 3)
+
+
+def garder_reference(voix, fichiers, textes, cible=12.0):
+    """Première voix Gemini réussie d'un perso : ses premières répliques (≈ 12 s) + leur texte exact deviennent sa
+    référence (données/voix-references) ; le secours VoxCPM2 la clone ensuite à l'identique."""
+    from .vox import ref_gemini
+    from . import config
+    if ref_gemini(voix): return None
+    morceaux, dits, sr, t = [], [], None, 0.0
+    for f, txt in zip(fichiers, textes):
+        a, r = sf.read(str(f), dtype="float32")
+        if a.ndim > 1: a = a.mean(1)
+        if sr and r != sr: continue
+        sr = r; morceaux += [a, np.zeros(int(0.2 * r), dtype=np.float32)]; dits.append(txt.strip()); t += len(a) / r
+        if t >= cible: break
+    if t < 3.0: return None
+    d = config.RACINE / "data" / "voix-references"; d.mkdir(parents=True, exist_ok=True)
+    sf.write(str(d / f"gemini-{voix}.wav"), np.concatenate(morceaux), sr)
+    (d / f"gemini-{voix}.txt").write_text(" ".join(dits) + "\n")
+    print(f"  référence de la voix {voix} enregistrée ({t:.0f} s)", flush=True)
+    return d / f"gemini-{voix}.wav"
+
+
 def _vox_repliques(dialogue, voix_persos, tmp):
     """05/12 (leçon dialogue-secours-expressif) : secours expressif du dialogue (VoxCPM2, timbre Gemini de chaque perso
     + ton de la réplique) avant la voix Edge plate. [] si VoxCPM2 n'est pas installé ou échoue."""
@@ -432,9 +484,21 @@ def _vox_repliques(dialogue, voix_persos, tmp):
     entree = tmp / "repliques.json"; dossier = tmp / "vox"
     entree.write_text(json.dumps([{"texte": r["dit"], "voix": (voix_persos.get(r["qui"]) or {}).get("gemini", "Charon"),
                                    "ton": r.get("ton") or ""} for r in dialogue], ensure_ascii=False))
-    r = subprocess.run([py, "-m", "squabot.vox", "repliques", str(entree), str(dossier)], cwd=Path(__file__).resolve().parent.parent)
-    out = [dossier / f"r{i}.wav" for i in range(len(dialogue))]
-    return out if r.returncode == 0 and all(f.exists() for f in out) else []
+    lignes = json.loads(entree.read_text())
+    for passage in range(2):        # 06/12 : chaque réplique vérifiée sur le timbre de SA voix Gemini, 2e tirage sinon
+        r = subprocess.run([py, "-m", "squabot.vox", "repliques", str(entree), str(dossier)], cwd=Path(__file__).resolve().parent.parent)
+        out = [dossier / f"r{i}.wav" for i in range(len(dialogue))]
+        if r.returncode != 0 or not all(f.exists() for f in out): return []
+        faux = []
+        for i, (l, f) in enumerate(zip(lignes, out)):
+            if l.get("garder") or sf.info(str(f)).duration < 2.0: l["garder"] = True; continue   # < 2 s : trop court pour juger
+            ok, sim, autre = meme_timbre(f, l["voix"])
+            if ok: l["garder"] = True
+            else: faux.append(i); l["graine"] = 1000 * (passage + 1); print(f"  réplique {i + 1} : timbre {sim} < autre voix {autre}", flush=True)
+        if not faux: return out
+        entree.write_text(json.dumps(lignes, ensure_ascii=False))
+    print("  secours VoxCPM2 : timbre différent de la voix Gemini du perso → pas de voix de secours", flush=True)
+    return []
 
 
 def synthese_dialogue(dialogue, sortie, voix_persos, consigne=""):
@@ -456,7 +520,7 @@ def synthese_dialogue(dialogue, sortie, voix_persos, consigne=""):
         print("  dialogue Gemini indisponible :", str(e)[:200], flush=True)
         parts = _vox_repliques(dialogue, voix_persos, tmp)
         moteur = "voxcpm-multi" if parts else "edge-multi"
-        if not parts: print("  VoxCPM2 indisponible, voix Edge par personnage", flush=True)
+        if not parts: print("  VoxCPM2 indisponible : voix Edge (autre voix → vidéo bloquée au contrôle, voix refaite)", flush=True)
         for i, r in enumerate(dialogue if not parts else []):
             vp = voix_persos.get(r["qui"]) or {}
             f = tmp / f"r{i}.wav"

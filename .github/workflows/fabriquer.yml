@@ -164,7 +164,7 @@ jobs:
           (cd .. && python -m squabot etat) || true
           git add -A data/avatars 2>/dev/null || true
           git add -A data/analyse/conso 2>/dev/null || true
-          git add -A "data/videos/$ID" data/etat.json
+          git add -A "data/videos/$ID" data/etat.json data/voix-references 2>/dev/null || git add -A "data/videos/$ID" data/etat.json
           git diff --cached --quiet && exit 0
           # script ou plans modifiés pendant la fabrication (leçon fabrique-version-perimee) : on n'écrase pas, on refait
           git fetch -q origin main

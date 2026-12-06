@@ -132,10 +132,27 @@ FEMMES = ["Kore", "Aoede", "Leda", "Zephyr", "Despina", "Callirrhoe", "Autonoe",
           "Achernar", "Gacrux", "Pulcherrima", "Sulafat"]
 
 
+def dossiers_refs():
+    """Références figées (usine) + références enregistrées automatiquement à chaque voix Gemini réussie (données)."""
+    d = [REFS]
+    if os.environ.get("SQUABOT_DONNEES"): d.append(Path(os.environ["SQUABOT_DONNEES"]).resolve() / "data" / "voix-references")
+    return d
+
+
+def ref_gemini(voix):
+    """(wav, texte exact ou None) de la voix Gemini enregistrée, ou None si elle n'a jamais été enregistrée."""
+    for d in dossiers_refs():
+        f = d / f"gemini-{voix}.wav"
+        if f.exists():
+            t = f.with_suffix(".txt")
+            return f, (t.read_text().strip() if t.exists() else None)
+    return None
+
+
 def timbre(voix):
     """Référence du timbre : la voix Gemini enregistrée, sinon une voix du même genre (jamais un homme pour une femme)."""
-    f = REFS / f"gemini-{voix}.wav"
-    if f.exists(): return f
+    r = ref_gemini(voix)
+    if r: return r[0]
     if voix in FEMMES:
         dispo = [REFS / f"{n}.wav" for n in ("femme-chaleureuse", "jeune-femme-fun", "femme-naturelle") if (REFS / f"{n}.wav").exists()]
         if dispo: return dispo[FEMMES.index(voix) % len(dispo)]
@@ -152,13 +169,21 @@ def repliques(fichier_json, dossier):
     m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False, device=os.environ.get("SQUABOT_VOX_DEVICE", "cpu"))
     sr = m.tts_model.sample_rate; juge = Juge(); Path(dossier).mkdir(parents=True, exist_ok=True)
     for i, l in enumerate(lignes):
-        ref = str(timbre(l.get("voix") or "Charon"))
+        if l.get("garder"): continue                         # 2e passage : seules les répliques au mauvais timbre
+        g = ref_gemini(l.get("voix") or "Charon")
+        ref = str(g[0] if g else timbre(l.get("voix") or "Charon")); prompt = g[1] if g else None
         style = "expressive French cartoon voice actor, big emotions" + (f", {l['ton']}" if l.get("ton") else "")
         meilleur = None
         for essai in range(2):
-            torch.manual_seed(11 + i + 100 * essai)
-            w = np.asarray(m.generate(text=f"({style}){l['texte']}", reference_wav_path=ref, cfg_value=2.0,
-                                      inference_timesteps=12), dtype=np.float32)
+            torch.manual_seed(11 + i + 100 * essai + int(l.get("graine") or 0))
+            # 06/12 (créateur : « toujours la même voix ») : clonage complet (la voix CONTINUE l'enregistrement Gemini du
+            # perso) dès que son texte exact est connu : timbre fidèle ; le ton écrit ne sert que sans enregistrement
+            if prompt:
+                w = m.generate(text=l["texte"], prompt_wav_path=ref, prompt_text=prompt, reference_wav_path=ref,
+                               cfg_value=2.0, inference_timesteps=12)
+            else:
+                w = m.generate(text=f"({style}){l['texte']}", reference_wav_path=ref, cfg_value=2.0, inference_timesteps=12)
+            w = np.asarray(w, dtype=np.float32)
             note, manque = juge.noter(w, sr, l["texte"])
             if meilleur is None or note > meilleur[0]: meilleur = (note, w)
             if note >= 0.9: break

@@ -351,7 +351,7 @@ def revoir_programmees(maintenant):
         try:
             if _date(v) <= maintenant: continue
         except Exception: continue
-        if v.get("voix_utilisee") not in qualite.VOIX_SECOURS or v.get("dialogue"): continue
+        if v.get("voix_utilisee") not in qualite.VOIX_SECOURS: continue
         nid = v["id"] + "-v2"
         d = VIDEOS / nid
         if d.exists(): continue

@@ -24,7 +24,7 @@ def duree_clip(url):
     except Exception: return None
 
 
-VOIX_SECOURS = ("pocket", "edge", "kokoro")
+VOIX_SECOURS = ("pocket", "edge", "kokoro", "edge-multi", "voxcpm-timbre", "voxcpm-autre")   # 06/12 : toute voix ≠ voix de la chaîne
 
 
 def controler(v, autres=()):
@@ -61,7 +61,8 @@ def controler(v, autres=()):
             bloq.append(f"trop de « {lim.get('nom', lim['motif'])} » : déjà {n_m} sur les {len(recents)} dernières vidéos (max {mx} sur {sur}) : autre sujet")
     # 05/12 (leçon voix-secours-programmee, manège WTF Club) : voix de secours (Pocket, Edge, Kokoro) = pas la voix de la
     # chaîne et mots écorchés (« harnais » → « armée ») → on refait la voix, même pour une vidéo déjà programmée
-    if v.get("voix_utilisee") in VOIX_SECOURS and not v.get("dialogue"):
+    # 06/12 (créateur : « toujours la même voix ») : drama compris (Edge par perso = d'autres voix)
+    if v.get("voix_utilisee") in VOIX_SECOURS:
         bloq.append(f"voix de secours « {v['voix_utilisee']} » : ce n'est pas la voix de la chaîne, refaire la voix")
     # 04/12 (refonte) : brouillon cassé de l'IA de secours (Slingshot : 0 plan, script coupé « Abonne-toi pour d »)
     if not plans: bloq.append("aucun plan : renvoyer la liste « plans » complète")
