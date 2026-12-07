@@ -75,7 +75,7 @@ FAMILLES = [("ecriture", "Écriture", ("ia:",)), ("voix", "Voix", ("voix:",)), (
             ("youtube", "YouTube", ("youtube:",)), ("tiktok", "TikTok", ("tiktok:",))]
 LIMITES_CONNUES = {"neurons:cloudflare": 9000}
 REPRISE = {"ia:gemini": "vers 3 h", "voix:gemini": "vers 3 h", "neurons:cloudflare": "au fil des heures"}   # heure d'Ottawa
-NOMS_SIMPLES = {"gemini-3.5-flash-lite": "Gemini léger", "gemini-3.6-flash": "Gemini rapide", "gemini-3.8-flash": "Gemini fort",
+NOMS_SIMPLES = {"gemini-4-hydrogen": "Gemini 4 rapide", "gemini-4-carbon": "Gemini 4 fort", "gemini-3.5-flash-lite": "Gemini léger", "gemini-3.6-flash": "Gemini rapide", "gemini-3.8-flash": "Gemini fort",
                 "gemini-tts": "Gemini (voix de secours)", "voxcpm": "VoxCPM (essai)", "nvidia": "NVIDIA",
                 "envoi": "envois", "gemini": "Gemini"}
 

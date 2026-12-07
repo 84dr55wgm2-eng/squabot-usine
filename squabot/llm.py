@@ -85,7 +85,10 @@ def fournisseurs(vision=False):
     if u: l.append(("tpu", u, tpu_ids()[1], "qwen3.8-27b"))     # notre IA (Kaggle TPU, gratuite, voit les images)
     g = _env("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if g:
-        for m in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemma-4-31b-it"):   # Flash : ~20 requêtes/jour gratuites, Lite et Gemma : bien plus
+        # 07/12 (créateur : « maximise ce que tu peux ») : chaque modèle a SON quota gratuit du jour → tous les modèles
+        # d'écriture ouverts à la clé gratuite (inventaire-google), Gemini 4 Hydrogen (le plus récent, 2,5× plus rapide) en tête.
+        for m in ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash",
+                  "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"):
             l.append(("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", g, m))
     # Sans clé ni compte : OVHcloud (France/UE, 2 requêtes/min par modèle) et la passerelle gratuite de Kilo.
     ovh = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
@@ -139,11 +142,11 @@ FORTS = ("tpu", "gemini", "geminipro", "groq", "openrouter", "nvidia", "ovh/Qwen
 # Ménager les IA gratuites (créateur, 02/12 : « évite de surcharger Gemini »), à la manière du Router de LiteLLM
 # (github.com/BerriAI/litellm) : écart minimum entre deux appels au même modèle, pause imposée après un refus
 # (429/503, durée lue dans la réponse), cache des réponses identiques, petites tâches envoyées aux petits modèles.
-ECART = {"tpu": 0, "gemini/gemini-3.8-flash": 7, "gemini/gemini-3.6-flash": 7, "gemini": 3, "ovh": 31, "groq": 2, "kilo": 4}
+ECART = {"tpu": 0, "gemini/gemini-4-hydrogen": 7, "gemini/gemini-3.8-flash": 7, "gemini/gemini-3.7-flash": 7, "gemini/gemini-3.6-flash": 7, "gemini/gemini-3.5-flash": 7, "gemini": 3, "ovh": 31, "groq": 2, "kilo": 4}
 DERNIER = {}         # modèle → heure du dernier appel
 PAUSE = {}           # modèle → heure jusqu'à laquelle on ne l'appelle plus
 CACHE = {}           # empreinte de la demande → (texte, modèle)
-LEGERS = ("gemini/gemini-3.5-flash-lite", "gemini/gemma-4-31b-it", "groq", "ovh/gpt-oss-120b", "kilo/nvidia/nemotron-3-ultra")
+LEGERS = ("gemini/gemini-3.5-flash-lite", "gemini/gemini-3.1-flash-lite", "gemini/gemma-4-31b-it", "gemini/gemma-4-26b-a4b-it", "groq", "ovh/gpt-oss-120b", "kilo/nvidia/nemotron-3-ultra")
 
 
 def _attendre(ident):
