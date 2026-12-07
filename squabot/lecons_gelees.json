@@ -1573,5 +1573,13 @@
   "motif": "s'abonner|icônes|bouton",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "cadre-sujet-large": {
+  "id": "cadre-sujet-large",
+  "symptome": "Créateur (07/12, silencieux X5L6xI9WZO8) : « le cadrage était dégueulasse, on voyait l'arme seulement à 50 %, ni le début ni la fin ». Source horizontale recadrée en 9:16 au centre : un sujet long et couché était coupé des deux côtés. Même essai : un clip sans piste son faisait échouer le mixage du son de tous les clips.",
+  "regle": "Un sujet long et couché qui déborde du cadre 9:16 se montre en entier (cadre large, image entière sur fond flou). Les sources verticales, les terrains et les jeux gardent leur cadrage. Un clip muet est sauté au mixage, jamais tout le son.",
+  "motif": "cadrage|on voit pas|coupé",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }

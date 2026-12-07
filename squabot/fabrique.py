@@ -297,6 +297,29 @@ def sur_les_coups(mp4, debut, duree, deja=(), marge=4.0, pas=0.1):
     return debut
 
 
+def sujet_large(f, debut, duree, n=5):
+    """(oui/non, mesures) : le sujet est une bande horizontale (≥ 55 % des contours dans 35 % de la hauteur) dont près
+    de la moitié (≥ 45 %) tombe hors du cadre 9:16 central. Faux pour une source verticale, un terrain, un jeu."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(str(f)); res = []
+    for k in range(n):
+        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + duree * (k + .5) / n) * 1000); ok, fr = cap.read()
+        if not ok: continue
+        h, w = fr.shape[:2]
+        if w / h < 1.2: cap.release(); return False, {}
+        g = cv2.cvtColor(cv2.resize(fr, (320, int(320 * h / w))), cv2.COLOR_BGR2GRAY)
+        e = cv2.Canny(cv2.GaussianBlur(g, (5, 5), 0), 60, 150).astype(np.float32) / 255
+        hh, ww = e.shape; tot = e.sum() + 1e-6
+        if tot < 50: continue
+        bh = int(hh * .35); c = np.convolve(e.sum(1), np.ones(bh), "valid"); i = int(c.argmax())
+        cols = e[i:i + bh].sum(0); cw = int(hh * 9 / 16); x0 = (ww - cw) // 2
+        res.append((c[i] / tot, 1 - cols[x0:x0 + cw].sum() / (cols.sum() + 1e-6)))
+    cap.release()
+    if not res: return False, {}
+    conc, dehors = float(np.median([r[0] for r in res])), float(np.median([r[1] for r in res]))
+    return bool(conc >= .55 and dehors >= .45), {"conc": round(conc, 2), "dehors": round(dehors, 2)}
+
+
 def preparer_clip(vis, cache, duree):
     """Vidéo (ou photo) d'un post 𝕏 : téléchargée, puis mise au format vertical 1080x1920 (image entière et nette,
     bandes noires, ou plein cadre avec « remplir »). Renvoie {"clip": mp4} ou {"photo": image}."""
@@ -436,6 +459,12 @@ def vertical(f, d, vis, duree):
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
     large = vis.get("cadre") == "large"
+    if not large and vis.get("cadre") != "serre" and not vis.get("remplir") and not isinstance(vis.get("centre"), list) \
+            and (vis.get("zoom") or 1) <= 1 and vis.get("cible_x") is None:
+        # 07/12 (créateur, silencieux X5L6xI9WZO8 : « on voyait l'arme à 50 %, ni le début ni la fin ») : un sujet long et
+        # couché (arme, voiture, planche…) dans une source horizontale déborde du cadre 9:16 → image entière (cadre large)
+        large, mesure = sujet_large(str(f), float(debut), duree)
+        if large: print(f"  cadre large : sujet plus large que le cadre ({mesure})", flush=True)
     sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
@@ -456,6 +485,10 @@ def vertical(f, d, vis, duree):
         elif lent_repli > 1:        # ralenti fluide (rappel court, repli) aussi en cadre large
             filtre += f",setpts={lent_repli:.3f}*PTS,minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
         elif 0.5 < reste < duree + 0.3: filtre += f",setpts={min(1.5, (duree + 0.3) / reste):.3f}*PTS"
+        if isinstance(vis.get("arret"), list):        # arrêt sur indice aussi en cadre large
+            t0, d0 = vis["arret"]
+            filtre += (f",loop=loop={int(d0 * FPS)}:size=1:start={int(t0 * FPS)},setpts=N/{FPS}/TB"
+                       f",eq=saturation=0.55:brightness=-0.04:enable='between(t,{t0:.2f},{t0 + d0:.2f})'")
         if ETALONNAGE[0] in ETALONNAGES: filtre += "," + ETALONNAGES[ETALONNAGE[0]]
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
@@ -886,6 +919,12 @@ def decouper(plans, densite=2.2, clips=None):
     return plans
 
 
+def a_du_son(mp4):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(mp4)],
+                       capture_output=True, text=True)
+    return bool(r.stdout.strip())
+
+
 def son_des_clips(plans, clips, mix, ratio=4, voix_seule=None):
     """Le son d'origine d'un clip (une chanson, un cri, une réplique) joué sous la voix pendant son passage,
     quand le plan le demande (`"son": true` ou un volume 0-1). Sinon les clips restent muets sous la voix."""
@@ -895,6 +934,8 @@ def son_des_clips(plans, clips, mix, ratio=4, voix_seule=None):
             cle = sp.get("cle")
             if cle not in SONS or cle not in clips: continue
             src, deb = ORIGINE.get(clips[cle][0], (None, 0))
+            if src and not a_du_son(src):           # 07/12 : un clip sans piste son faisait échouer tout le mixage
+                print(f"  clip muet (aucune piste son) : {Path(src).name}", flush=True); continue
             if src: pistes.append((src, deb + sp.get("decalage", 0), sp["debut"], sp["fin"] - sp["debut"], SONS[cle], cle in VOIX_SEULES))
     if not pistes: return
     entrees, filtres = ["-i", str(mix)], []
