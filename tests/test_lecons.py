@@ -427,7 +427,9 @@ def test_voix_homme_unique():
         if c.get("format_visuel") == "anime" or "drama" in f.stem: continue
         assert vx.get("voix_gemini") not in FEMMES, f.stem
         assert not vx.get("pocket"), f.stem
-        if vx.get("modele") == "gemini": assert 1.02 <= float(vx.get("tempo") or 1) <= 1.06, f.stem   # créateur : +8 % trop rapide, +4 % visé
+        # créateur : +8 % trop rapide, +4 % visé ; 07/12 : en 3.8 la voix parle déjà vite → 1.0 permis
+        bas = 0.98 if str(vx.get("modele_gemini", "")).startswith("gemini-3.8") else 1.02
+        if vx.get("modele") == "gemini": assert bas <= float(vx.get("tempo") or 1) <= 1.06, f.stem
     assert "gemini-{reglage.get('voix_gemini'" in (ICI / "squabot/voix.py").read_text()
 
 
