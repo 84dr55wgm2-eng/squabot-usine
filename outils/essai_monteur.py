@@ -17,6 +17,14 @@ def telecharger(v, mp4):
     with urllib.request.urlopen(req) as r: mp4.write_bytes(r.read())
 
 
+for nom, cle in (("gratuite", os.environ.get("GEMINI_API_KEY")), ("payante", os.environ.get("GEMINI_CLE_PRO"))):
+    try:   # 07/12 : « Gemini 4 » annoncé sur 𝕏 : est-il ouvert à nos clés ?
+        req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", headers={"x-goog-api-key": cle or ""})
+        noms = [m["name"].split("/")[1] for m in json.load(urllib.request.urlopen(req))["models"]]
+        print(f"::notice title=modèles clé {nom}::" + ", ".join(n for n in noms if n.startswith(("gemini-4", "gemini-3.8", "gemini-3.9"))))
+    except Exception as e: print(f"::warning title=modèles clé {nom}::{e}")
+if os.environ.get("SEULEMENT_MODELES"): sys.exit()
+
 vids = []
 for f in (config.RACINE / "data" / "videos").glob("*/video.json"):
     try: v = json.loads(f.read_text())
