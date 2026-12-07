@@ -252,6 +252,20 @@ def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 60))):
             p["buzz"] = noter(p)
             if etat[ps].get("chaine"): p["chaine"] = etat[ps]["chaine"]
             tout[p["id"]] = p
+    # 07/12 (créateur : « que le bot cherche lui-même des vidéos d'animaux sur 𝕏 ») : un thème peut lister ses propres
+    # recherches (recherches_x) ; 2 par passage, à tour de rôle, posts des 3 derniers jours, rangés pour sa chaîne
+    for cid, c in config.comptes().items():
+        th = config.themes().get(c.get("theme"), {}) or {}
+        qs = th.get("recherches_x") or []
+        if not c.get("actif", True) or not qs: continue
+        k = int(datetime.datetime.utcnow().timestamp() // 3600) % len(qs)
+        for q in (qs + qs)[k:k + 2]:
+            try: trouves = chercher(q, 25, conf=conf, depuis=f"{datetime.date.today() - datetime.timedelta(days=3)}")
+            except Exception as e: print(f"  recherche « {q} » : {str(e)[:80]}", flush=True); continue
+            for p in trouves:
+                p.update(theme=c.get("theme"), chaine=cid, theme_compte=c.get("theme"), buzz=noter(p))
+                tout.setdefault(p["id"], p)
+            print(f"  recherche {cid} « {q} » : {len(trouves)} post(s)", flush=True)
     tout = sorted(tout.values(), key=lambda p: -p["buzz"])
     sortie.write_text(json.dumps(tout, ensure_ascii=False, indent=1))
     etat_f.write_text(json.dumps(etat, ensure_ascii=False, indent=1, sort_keys=True))
