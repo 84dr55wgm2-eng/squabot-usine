@@ -10,7 +10,9 @@ from pathlib import Path
 from . import config, recette
 
 MODELES = tuple(os.environ.get("MONTEUR_MODELES", "").split(",")) if os.environ.get("MONTEUR_MODELES") else (
-    "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
+    # 07/12 (comparatif sur 3 vraies vidéos) : Gemini 4 Carbon voit les vrais défauts (voix « loup » sur des castors,
+    # bande noire, sous-titres sur les visages, nom prononcé de deux façons) là où 3.8 et Neon passaient à côté.
+    "gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
 ACTIONS = ("couper", "raccourcir", "zoom", "ralenti", "accelerer", "son", "musique", "sous-titres", "ordre", "accroche", "fin")
 GRAVITES = ("grave", "moyen", "conseil")
 ERREURS = []

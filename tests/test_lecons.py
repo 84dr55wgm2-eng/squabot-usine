@@ -1801,3 +1801,5 @@ def test_monteur_gemini(tmp_path, monkeypatch):
     assert monteur.regarder({}, mp4) is None                     # sans clé : planche en secours
     s = _src("controle")
     assert "monteur.regarder(v, mp4)" in s and "regard_ia(v, Path(mp4).parent" in s
+    assert "monteur Gemini avant publication" in _src("publier")       # stock fabriqué avant : regardé avant de partir
+    assert monteur.MODELES[0] == "gemini-4-carbon" or os.environ.get("MONTEUR_MODELES")

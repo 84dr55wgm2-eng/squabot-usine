@@ -519,6 +519,22 @@ def publier():
         if not fichier.exists(): print(f"{v['id']} : vidéo introuvable", flush=True); continue
         if _longue(v) and not (d / "miniature.jpg").exists():     # leçon compilation-controlee : jamais de longue sans miniature
             print(f"{v['id']} : pas de miniature, pas d'envoi", flush=True); continue
+        # 07/12 (leçon monteur-gemini, correctif rétroactif) : une vidéo fabriquée avant le monteur Gemini est regardée et
+        # écoutée en entier avant de partir ; un défaut grave confirmé de près → jetée, le rédacteur réécrit le créneau.
+        if not _longue(v) and not (v.get("controle") or {}).get("monteur"):
+            try:
+                from . import controle
+                c = controle.controler(v, fichier, ia=True)
+                if c.get("monteur"):
+                    v["controle"] = c
+                    graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave"]
+                    if graves and not v.get("statut_force"):
+                        v.update(statut="rejete", rejet="monteur Gemini avant publication : " + " ; ".join(graves)[:400])
+                    (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+                    if v["statut"] == "rejete":
+                        print(f"{v['id']} : {v['rejet'][:200]}", flush=True); continue
+            except Exception as e:
+                print(f"{v['id']} : monteur impossible ({e}), vidéo déjà contrôlée à la fabrication", flush=True)
         try:
             vid = deja_envoyee(v)
             if vid: print(f"{v['id']} : déjà sur la chaîne ({vid}), pas de nouvel envoi", flush=True)
