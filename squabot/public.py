@@ -38,8 +38,8 @@ def essai(mp4, titre, chaine="", note="", garder=10):
     from pathlib import Path
     d = config.RACINE / "data" / "essais" / "appli"; d.mkdir(parents=True, exist_ok=True)
     vid = "essai-" + datetime.datetime.utcnow().strftime("%m%d-%H%M%S") + "-" + "".join(c for c in Path(mp4).stem if c.isalnum())[:20]
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(mp4), "-vf", "scale=-2:640", "-c:v", "libx264", "-preset", "veryfast",
-                        "-crf", "30", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", str(d / f"{vid}.mp4")])
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(mp4), "-vf", "scale=-2:1080", "-c:v", "libx264", "-preset", "veryfast",
+                        "-crf", "24", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", str(d / f"{vid}.mp4")])
     if r.returncode: return None
     f = d / "essais.json"
     liste = json.loads(f.read_text()) if f.exists() else []
@@ -82,7 +82,7 @@ def medias(dossier):
 ETAT_PUBLIC = "https://raw.githubusercontent.com/84dr55wgm2-eng/squabot-usine/etat/"
 
 
-def apercus(etat, dossier, hauteur=640):
+def apercus(etat, dossier, hauteur=1080):   # 07/12 : le créateur voit la vraie qualité
     """05/12 (créateur : « je n'arrive même pas à voir la vidéo » dans À régler) : aperçu léger (360×640, ~2 Mo) de chaque
     vidéo à régler ou à venir, servi par le réveil Cloudflare (/v/<id>.mp4). Un aperçu déjà publié est repris tel quel."""
     import shutil, subprocess, tempfile, urllib.request

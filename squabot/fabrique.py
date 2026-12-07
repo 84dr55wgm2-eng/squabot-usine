@@ -1032,6 +1032,18 @@ def son_des_clips(plans, clips, mix, ratio=4, voix_seule=None):
     else: print("  son d'origine non mixé :", r.stderr[-200:], flush=True)
 
 
+def agrandir(mp4, hauteur=2560):
+    """07/12 (créateur : « j'ai l'impression de regarder de la 720p ») : export final en 1440×2560. Au-dessus de 1080p,
+    YouTube encode en VP9 : image plus nette même regardée en 1080p. Agrandissement classique (lanczos), jamais par IA
+    (leçon upscale-ia-deforme). Si ça échoue, la vidéo 1080p reste telle quelle."""
+    mp4 = Path(mp4); tmp = mp4.with_name(mp4.stem + "_1440.mp4")
+    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-vf", f"scale=-2:{hauteur}:flags=lanczos",
+                        "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "copy",
+                        "-movflags", "+faststart", str(tmp)])
+    if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000: tmp.replace(mp4); print("  export 1440×2560", flush=True)
+    else: tmp.unlink(missing_ok=True); print("  export 1440 raté : reste en 1080", flush=True)
+
+
 def planche_video(mp4, chemin, pas=1.0):
     """Planche-contact d'après la vidéo finale : une image par seconde, 8 par ligne."""
     from . import habillage_html
@@ -1220,6 +1232,7 @@ def fabriquer(dossier, planche_seule=False):
     if (config.compte(v["compte"]) or {}).get("appel_action", True):
         from . import appel                       # 04/12 : UN bouton tiré au hasard, au milieu ou à la fin
         appel.ajouter(sortie, v, mots)
+    agrandir(sortie)
     if html: planche_video(sortie, dossier / "planche.jpg")
     faire_miniature(v, dossier, fichiers, th, candidats)
     depot = os.environ.get("SQUABOT_DEPOT_DONNEES") or os.environ.get("GITHUB_REPOSITORY")

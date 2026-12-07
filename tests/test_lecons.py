@@ -2445,3 +2445,10 @@ def test_transitions_par_chaine():
         if c.get("actif", True): assert (config.themes().get(c.get("theme")) or {}).get("transitions"), cid
     src = (config.Path(__file__).resolve().parent.parent / "squabot" / "son.py").read_text() if hasattr(config, "Path") else open("squabot/son.py").read()
     assert "assortis" in src and "_transition" in open("squabot/fabrique.py").read()
+
+
+def test_export_1440():
+    """07/12 (créateur : « on dirait du 720p ») : export final 1440×2560 (VP9 chez YouTube), aperçus de l'appli en 1080."""
+    src = open("squabot/fabrique.py").read()
+    assert "agrandir(sortie)" in src and "scale=-2:{hauteur}:flags=lanczos" in src
+    assert "hauteur=1080" in open("squabot/public.py").read()
