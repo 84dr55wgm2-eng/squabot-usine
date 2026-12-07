@@ -920,6 +920,10 @@ def fabriquer(dossier, planche_seule=False):
     (dossier / "mots_montage.json").write_text(json.dumps({"mots": mots}, ensure_ascii=False))
     import soundfile as sf
     duree = round(sf.info(str(wav)).duration + 0.4, 2)
+    try:                                         # 07/12 : bruitages et zooms posés par Gemini avant le montage (realisateur.py)
+        from . import realisateur
+        realisateur.realiser(v)
+    except Exception as e: print("  réalisateur :", str(e)[:120], flush=True)
     v["_plans"] = resoudre_plans(v, mots, duree)
     # vidéos de clips : un plan sans image (carton « MAGIE ? »…) garde le clip en cours au lieu d'un écran noir
     dernier_clip = None

@@ -40,10 +40,29 @@ def lire_audio(chemin, sr):
 SFX = Path(__file__).resolve().parent.parent / "sons" / "sfx"
 
 
+KIT = SFX.parent / "kit"      # 07/12 : SFX Kit de Wyzowl (CC0, 320 sons, avec l'instant exact où chaque son doit tomber)
+GAIN_KIT = 2.0               # le kit est calé à -20,5 LUFS (effet moyen) : ×2 ≈ le niveau de nos anciens bruitages
+_CAT = {}
+
+
+def kit(nom=None):
+    """Fiche du son du kit (catalogue.json : catégorie, usage, sync_at, sous_voix_db) ; sans nom : tout le catalogue."""
+    if not _CAT:
+        import json
+        try: _CAT.update({x["id"]: x for x in json.loads((KIT / "catalogue.json").read_text())["sons"]})
+        except Exception: pass
+    return _CAT if nom is None else _CAT.get(nom)
+
+
 def sfx(nom, sr, hauteur=1.0):
-    """Vrai bruitage (Pixabay, licence libre) en mono, crête à 1 ; None s'il manque. `hauteur` > 1 : plus aigu et plus court."""
+    """Vrai bruitage (Pixabay, licence libre) en mono, crête à 1 ; None s'il manque. `hauteur` > 1 : plus aigu et plus court.
+    Son du kit : niveau du kit gardé (les intensités soft/hard restent distinctes)."""
     f = SFX / f"{nom}.mp3"
-    if not f.exists(): return None
+    if not f.exists():
+        f = KIT / f"{nom}.mp3"
+        if not f.exists(): return None
+        a = lire_audio(f, int(sr / hauteur))
+        return a * GAIN_KIT if len(a) else None
     a = lire_audio(f, int(sr / hauteur))
     return a / (np.max(np.abs(a)) + 1e-9) if len(a) else None
 
@@ -117,7 +136,9 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
         coups[i:i + L] += bruit * np.sin(np.pi * k) ** 2 * 0.6     # ≈ -11 dB sous la voix
     # bruitage d'action calé sur son mot (CC0, sons/sfx) : la pièce sur « paie », la porte de cellule sur « Alcatraz »…
     for t, nom, gain in bruits:
-        if not poser(coups, sfx(nom, sr), t - 0.03, sr, gain): print(f"  bruitage « {nom} » absent", flush=True)
+        k = kit(nom) or {}            # son du kit : son point de synchro tombe pile sur le mot, baissé sous la voix
+        g = gain * (10 ** ((k.get("sous_voix_db") or 0) / 20)) if k else gain
+        if not poser(coups, sfx(nom, sr), t - (k.get("sync_at") or 0.03), sr, g): print(f"  bruitage « {nom} » absent", flush=True)
     vv = np.pad(v, (0, max(0, n - len(v))))[:n]
     enveloppe = np.convolve(np.abs(vv), np.ones(2400) / 2400, "same")
     parle = np.clip(enveloppe / 0.04, 0, 1)                          # 1 quand la voix parle

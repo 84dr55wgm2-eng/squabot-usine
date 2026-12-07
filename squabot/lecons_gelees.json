@@ -1371,5 +1371,21 @@
   "regle": "Chaque vidéo finie est REGARDÉE ET ÉCOUTÉE en entier par Gemini avant publication : défauts graves = vidéo jetée et refaite ; il rend aussi la note du spectateur, la seconde où l'on décroche et 3 à 6 retouches de montage horodatées, gardées pour la ronde. La planche reste en secours si Gemini ne répond pas",
   "motif": "contrôle aveugle au son et au rythme",
   "statut": "reglee"
+ },
+ "bible-de-montage-virale": {
+  "id": "bible-de-montage-virale",
+  "date": "2026-12-07",
+  "symptome": "Nos Shorts n'avaient ni les bruitages, ni les effets, ni le rythme des chaînes à millions de vues (créateur, 07/12 : « il nous manque des effets, des sound effects et du montage 2026 ») ; les Shorts viraux n'étaient décortiqués que pour l'écriture",
+  "regle": "Chaque semaine, Gemini 4 regarde et écoute les Shorts hors norme de chaque niche et relève leur montage à la seconde (coupes, zooms, bruitages et sur quel moment, effets, sous-titres, musique) ; la bible de la chaîne qui en sort guide le montage. On copie la technique, jamais le contenu",
+  "motif": "montage sans référence virale",
+  "statut": "reglee"
+ },
+ "realisateur-gemini": {
+  "id": "realisateur-gemini",
+  "date": "2026-12-07",
+  "symptome": "16 bruitages seulement, posés à la main par le rédacteur ou jamais ; aucun zoom sur les moments forts ; les plans dont l'image ne colle pas à la voix n'étaient vus qu'après fabrication (essais ratés jetés)",
+  "regle": "Avant chaque montage, Gemini lit le script, ses plans et la bible de la chaîne, choisit dans 320 bruitages libres (SFX Kit, CC0, avec leur point de synchro) ceux qui tombent sur des mots précis, zoome les moments forts (jamais deux plans de suite) et signale les plans qui ne collent pas ; un son inconnu ou un mot absent du script est refusé",
+  "motif": "montage sans bruitages ni zooms",
+  "statut": "reglee"
  }
 }
