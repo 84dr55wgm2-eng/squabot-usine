@@ -94,7 +94,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
             lien = c.get("lien") or ""
             if "reddit.com" not in lien or _cle(lien) in utilises: continue
             vu, d = _vu(lien)
-            if vu is None and n < regarder_reddit:
+            if (vu is None or (not vu.get("medias") and vu.get("v", 1) < 2)) and n < regarder_reddit:   # 07/12 : 0 média → réessai yt-dlp
                 n += 1
                 try: vu = regarder(lien); d = _vu(lien)[1]
                 except Exception as e: print("  reddit illisible :", lien[:80], e, flush=True); continue

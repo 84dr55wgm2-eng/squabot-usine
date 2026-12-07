@@ -300,16 +300,20 @@ def telecharger(url, dossier):
     conf = _conf()
     bloque = False
     try:    # 05/12 : un gallery-dl bloqué (TimeoutExpired) faisait planter toute la fabrication ; yt-dlp prend le relais
-        subprocess.run(["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
-                       capture_output=True, text=True, timeout=600)
+        g = subprocess.run(["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
+                           capture_output=True, text=True, timeout=600)
+        if g.returncode and not any(dossier.iterdir()): print("  gallery-dl :", (g.stderr or "")[-160:], flush=True)
     except subprocess.TimeoutExpired:
         print("  gallery-dl : délai dépassé, on passe à yt-dlp", flush=True); bloque = True
     videos = sorted(f for f in dossier.iterdir() if f.suffix.lower() == ".mp4")
-    if videos or "/video/" in url or "tiktok.com" in url or bloque:
+    # 07/12 (leçon reddit-yt-dlp) : r/StupidFood donnait « 0 média regardé » — gallery-dl ne sort pas les vidéos Reddit
+    # (v.redd.it, image et son séparés) ; yt-dlp les assemble.
+    reddit = "reddit.com" in url or "redd.it" in url
+    if videos or "/video/" in url or "tiktok.com" in url or bloque or (reddit and not any(dossier.iterdir())):
         tmp = Path(tempfile.mkdtemp())
         try:
             r = subprocess.run(["yt-dlp", "--cookies", _cookies_netscape(), "-f", "bv*+ba/b", "--merge-output-format", "mp4",
-                                "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--no-playlist" if ("/video/" in url or "tiktok.com" in url) else "--yes-playlist",
+                                "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--no-playlist" if ("/video/" in url or "tiktok.com" in url or reddit) else "--yes-playlist",
                                 "--quiet", "--no-warnings", url], capture_output=True, text=True, timeout=600)
         except subprocess.TimeoutExpired:
             r = subprocess.CompletedProcess([], 1, "", "yt-dlp : délai dépassé")
@@ -336,7 +340,7 @@ def regarder(url):
     d = config.RACINE / "data" / "x" / "vus" / tid; d.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp())
     medias = telecharger(url, tmp)
-    vu = {"url": url, "medias": []}
+    vu = {"url": url, "medias": [], "v": 2}             # v2 : Reddit réessayé par yt-dlp (07/12)
     for k, f in enumerate(medias, 1):
         if not f.endswith(".mp4"):
             im = Image.open(f).convert("RGB"); im.thumbnail((720, 720)); im.save(d / f"photo_{k}.jpg", quality=85)
