@@ -1,0 +1,31 @@
+# Vérifie la clé payante GEMINI_CLE_PRO (texte + voix), résultat dans les données privées. Se lance aussi quand ce fichier change.
+name: Essai Gemini Pro
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/essai-gemini-pro.yml", "outils/essai_gemini_pro.py"]
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SQUABOT_DONNEES: donnees
+      GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Essai
+        run: python outils/essai_gemini_pro.py
+      - name: Enregistrer
+        if: always()
+        run: |
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A data/analyse/gemini_pro.json voix/essais 2>/dev/null; git diff --cached --quiet && exit 0
+          git commit -m "Essai clé Gemini Pro [skip ci]"
+          for i in 1 2 3 4; do git pull --rebase -X theirs origin main && git push && exit 0; sleep $((i * 5)); done; exit 1

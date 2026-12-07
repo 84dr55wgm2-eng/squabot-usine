@@ -1,0 +1,49 @@
+"""Vérifie la clé payante GEMINI_CLE_PRO (créateur, 07/12 : abonnement Google AI Pro + crédits Cloud).
+N'affiche jamais la clé. Écrit le résultat dans les données privées : data/analyse/gemini_pro.json + un court essai de voix."""
+import base64, json, os, sys, time, urllib.request, urllib.error, wave
+from pathlib import Path
+
+CLE = (os.environ.get("GEMINI_CLE_PRO") or "").strip()
+DON = Path(os.environ.get("SQUABOT_DONNEES", "donnees"))
+BASE = "https://generativelanguage.googleapis.com/v1beta"
+
+
+def appel(chemin, corps=None):
+    req = urllib.request.Request(f"{BASE}/{chemin}", json.dumps(corps).encode() if corps else None,
+                                 {"Content-Type": "application/json", "x-goog-api-key": CLE})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r: return 200, json.load(r)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode(errors="ignore")[:500]
+    except Exception as e:
+        return 0, str(e)[:300]
+
+
+res = {"date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "cle_presente": bool(CLE)}
+if CLE:
+    code, d = appel("models?pageSize=200")
+    res["modeles"] = {"code": code, "nb": len(d.get("models", [])) if code == 200 else 0,
+                      "pro_tts": sorted(m["name"] for m in d.get("models", []) if "tts" in m["name"]) if code == 200 else d}
+    code, d = appel("models/gemini-2.5-flash:generateContent",
+                    {"contents": [{"parts": [{"text": "Réponds seulement : OK"}]}]})
+    res["texte"] = {"code": code, "reponse": d["candidates"][0]["content"]["parts"][0]["text"][:40] if code == 200 else d}
+    phrase = ("Dis-le d'un ton de conteur captivant, rythmé, naturel : "
+              "Ce soir-là, personne n'aurait parié un centime sur lui. Et pourtant, en dix secondes, tout a basculé.")
+    for modele in ("gemini-2.5-pro-preview-tts", "gemini-2.5-flash-preview-tts"):
+        code, d = appel(f"models/{modele}:generateContent", {
+            "contents": [{"parts": [{"text": phrase}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"],
+                                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Charon"}}}}})
+        ok = code == 200 and any(p.get("inlineData") for p in d["candidates"][0]["content"]["parts"])
+        res[f"voix_{modele}"] = {"code": code, "ok": ok, "detail": None if ok else (d if code != 200 else "pas d'audio")}
+        if ok:
+            pcm = base64.b64decode(next(p["inlineData"]["data"] for p in d["candidates"][0]["content"]["parts"] if p.get("inlineData")))
+            f = DON / "voix" / "essais" / f"gemini-pro-{modele}.wav"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with wave.open(str(f), "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+            res[f"voix_{modele}"]["fichier"] = str(f.relative_to(DON)); res[f"voix_{modele}"]["secondes"] = round(len(pcm) / 48000, 1)
+(DON / "data" / "analyse").mkdir(parents=True, exist_ok=True)
+(DON / "data" / "analyse" / "gemini_pro.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
+print(json.dumps({k: (v if k != "modeles" else {"code": v["code"], "nb": v["nb"]}) for k, v in res.items()}, ensure_ascii=False, indent=1))
+sys.exit(0 if res.get("texte", {}).get("code") == 200 else 1)
