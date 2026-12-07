@@ -8,7 +8,8 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 - Répondre en français, court : l'essentiel d'abord. **Jamais d'anglais avec le créateur** (06/12), y compris dans les
   descriptions de commandes qu'il voit passer.
 - Le créateur vit à Ottawa : toujours donner les heures en heure d'Ottawa (les créneaux du bot sont en heure de Paris, +6 h).
-- Tout gratuit : pas de service payant ni de clé à acheter. L'abonnement Claude est la seule dépense.
+- Tout gratuit : pas de service payant ni de clé à acheter. Dépenses acceptées : l'abonnement Claude et Google AI Pro
+  + la clé Gemini payante `GEMINI_CLE_PRO` (créateur, 07/12 ; plafond prévu 14 $CA/mois). ChatGPT refusé.
 - Ne jamais annoncer un niveau visuel sans l'avoir vérifié sur une image réellement produite.
 - Discuter de la direction avant un gros chantier.
 - **Le créateur ne monte jamais à la main** (05/12) : aucune proposition « retouche dans Final Cut / Resolve ». Tout
