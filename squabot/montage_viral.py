@@ -14,7 +14,7 @@ MODELES = ("gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash")
 def regarder(yid):
     """Relevé de montage d'un Short YouTube (Gemini lit la vidéo directement depuis YouTube). Mis en cache."""
     f = config.RACINE / "data" / "analyse" / "montage_viral" / f"{yid}.json"
-    if f.exists(): return json.loads(f.read_text())
+    if f.exists() and "transitions" in (d := json.loads(f.read_text())): return d   # relevé ancien : refait une fois avec la consigne élargie
     corps = {"contents": [{"parts": [{"file_data": {"file_uri": f"https://www.youtube.com/shorts/{yid}", "mime_type": "video/*"}},
                                      {"text": recette.texte("montage_viral.CONSIGNE")}]}],
              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1, "maxOutputTokens": 6000}}
@@ -46,6 +46,8 @@ def synthese(releves):
     pos, mpe, anim, vol, couleurs, secrets, accroches = (collections.Counter(), [], collections.Counter(), collections.Counter(),
                                                         collections.Counter(), [], [])
     debut = collections.Counter()
+    autres = {k: collections.Counter() for k in ("transitions", "incrustations", "motion")}
+    consignes, etal = [], collections.Counter()
     for r in rel:
         d = _num(r["duree"]); n = len([c for c in r.get("coupes") or [] if _num(c) is not None])
         plans.append(d / (n + 1)); zooms.append(10 * len(r.get("zooms") or []) / d)
@@ -55,6 +57,11 @@ def synthese(releves):
             if (_num(b.get("t")) or 99) < 1.5: debut[b.get("type")] += 1
         for e in r.get("effets") or []:
             if isinstance(e, dict): eff[e.get("type")] += 1
+        for k, c in autres.items():
+            for e in r.get(k) or []:
+                if isinstance(e, dict) and e.get("type"): c[str(e["type"]).lower()] += 1
+        consignes += [str(c) for c in r.get("consignes") or [] if c]
+        if r.get("etalonnage"): etal[str(r["etalonnage"])] += 1
         st = r.get("sous_titres") or {}
         pos[st.get("position")] += 1; anim[st.get("animation")] += 1
         if _num(st.get("mots_par_ecran")): mpe.append(_num(st["mots_par_ecran"]))
@@ -74,6 +81,9 @@ def synthese(releves):
             "sous_titres": {"position": pos.most_common(1)[0][0], "mots_par_ecran": round(statistics.median(mpe)) if mpe else None,
                             "animation": anim.most_common(1)[0][0], "couleurs": [c for c, _ in couleurs.most_common(3)]},
             "musique_volume": vol.most_common(1)[0][0],
+            **{f"{k}_frequentes": [t for t, _ in c.most_common(8)] for k, c in autres.items()},
+            "etalonnage": [t for t, _ in etal.most_common(3)],
+            "consignes": list(dict.fromkeys(consignes))[:15],
             "secrets": secrets[:8], "accroches": accroches[:5]}
 
 
@@ -99,6 +109,8 @@ def bible(par_chaine=10):
                "- Par moment : " + " ; ".join(f"{m} → {', '.join(t)}" for m, t in s["bruitage_par_moment"].items()),
                f"- Effets : {', '.join(s['effets_frequents'])}",
                f"- Sous-titres : {s['sous_titres']} ; musique {s['musique_volume']}",
+               f"- Transitions : {', '.join(s['transitions_frequentes']) or '—'} ; incrustations : {', '.join(s['incrustations_frequentes']) or '—'} ; motion : {', '.join(s['motion_frequentes']) or '—'}",
+               *[f"  - {c}" for c in s["consignes"][:8]],
                "- Secrets : " + " / ".join(s["secrets"][:5]), ""]
     (config.RACINE / "data" / "analyse" / "montage_viral.yaml").write_text(yaml.safe_dump(out, allow_unicode=True, sort_keys=False))
     (config.RACINE / "data" / "analyse" / "montage_viral.md").write_text("\n".join(md) + "\n")
