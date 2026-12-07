@@ -1355,5 +1355,13 @@
   "regle": "Une réponse ne parle jamais d'IA, de ChatGPT, de bot, de tests ni de fabrication, ne demande jamais quel ton préférer ; reproche « ça fait IA » → réponse sur le fond seulement ; question sérieuse « es-tu un robot ? » → pas de réponse (jamais de mensonge)",
   "motif": "réponse qui trahit l'automatisation",
   "statut": "reglee"
+ },
+ "audience-lue-par-le-redacteur": {
+  "id": "audience-lue-par-le-redacteur",
+  "date": "2026-12-07",
+  "symptome": "L'âge, le sexe et le pays du public étaient mesurés (diagnostic) mais personne ne s'en servait pour écrire ; Story2fou est regardée à 61 % par des plus de 55 ans sans que le rédacteur le sache",
+  "regle": "Chaque script est écrit pour le public réel de sa chaîne (YouTube Analytics 28 j : âge, sexe, pays) : angle, références et mots adaptés, sans jamais nommer ce public",
+  "motif": "public ignoré",
+  "statut": "reglee"
  }
 }

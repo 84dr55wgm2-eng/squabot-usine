@@ -410,6 +410,13 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         rl = lecons.regles("ecriture")
         if rl: corps[0]["text"] += "\n\nLEÇONS DÉJÀ APPRISES (erreurs passées, à ne jamais refaire) :\n" + rl
     except Exception as e: print("  leçons :", e, flush=True)
+    # 07/12 (créateur) : adapter le sujet, les références et le ton au public RÉEL de la chaîne (YouTube Analytics, 28 j)
+    try:
+        from .analyste import audience
+        pub = audience(cid)
+        if pub: corps[0]["text"] += ("\n\nPUBLIC RÉEL DE LA CHAÎNE (YouTube, 28 derniers jours) : " + pub + ". Choisis l'angle, "
+                                     "les références et les mots qui parlent à CE public (sans jamais le nommer ni le dire).")
+    except Exception as e: print("  audience :", e, flush=True)
     corps[0]["text"] += ("\n\nLES 2 PREMIÈRES SECONDES (les plus importantes) : le 1er plan montre tout de suite l'image la plus "
                          "forte et NETTE du clip (pas de mise au point, pas de flou de bougé, pas de fondu) ; un début flou est "
                          "rejeté par le contrôle. Le texte se place tout seul là où il ne cache ni visage ni sujet.")

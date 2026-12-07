@@ -121,6 +121,35 @@ def posts():
             p["envoye"] = True; f.write_text(json.dumps(p, ensure_ascii=False, indent=1))
 
 
+AGES = {"age13-17": "13-17 ans", "age18-24": "18-24 ans", "age25-34": "25-34 ans", "age35-44": "35-44 ans",
+        "age45-54": "45-54 ans", "age55-64": "55-64 ans", "age65-": "65 ans et plus"}
+PAYS = {"FR": "France", "BE": "Belgique", "CA": "Canada", "CH": "Suisse", "CI": "Côte d'Ivoire", "SN": "Sénégal", "MA": "Maroc",
+        "DZ": "Algérie", "TN": "Tunisie", "CD": "RD Congo", "CM": "Cameroun", "RE": "La Réunion", "US": "États-Unis", "GA": "Gabon"}
+
+
+def audience(cid, diag=None):
+    """07/12 (créateur : « adapter les vidéos aux audiences, âge, pays ») : le public réel de la chaîne en une phrase,
+    lue par le rédacteur. "" si YouTube n'a pas encore assez de données."""
+    if diag is None:
+        f = config.RACINE / "data" / "analyse" / "diagnostic.json"
+        diag = json.loads(f.read_text()) if f.exists() else {}
+    c = (diag.get("chaines") or {}).get(cid) or {}
+    morceaux = []
+    age = c.get("age") if isinstance(c.get("age"), dict) else {}
+    if age:
+        tri = sorted(age.items(), key=lambda kv: -kv[1])
+        morceaux.append("âge : " + ", ".join(f"{AGES.get(k, k)} {v:.0f} %" for k, v in tri[:3]))
+    sexe = c.get("sexe") if isinstance(c.get("sexe"), dict) else {}
+    if sexe:
+        morceaux.append(" / ".join(f"{'hommes' if k == 'male' else 'femmes' if k == 'female' else k} {v:.0f} %"
+                                   for k, v in sorted(sexe.items(), key=lambda kv: -kv[1])))
+    pays = c.get("pays") if isinstance(c.get("pays"), dict) else {}
+    if pays and sum(pays.values()) >= 50:
+        tot = sum(pays.values())
+        morceaux.append("pays : " + ", ".join(f"{PAYS.get(k, k)} {100 * v / tot:.0f} %" for k, v in list(pays.items())[:4]))
+    return " ; ".join(morceaux)
+
+
 def diagnostic(forcer=False, toutes_les_h=6):
     """05/12 (créateur : « 2 chaînes floppent, je veux des vues ») : POURQUOI une chaîne ne décolle pas, mesuré et non
     deviné. Par vidéo : d'où viennent les vues (fil Shorts, recherche, chaîne…), blocage droits d'auteur (pays bloqués,
@@ -147,7 +176,7 @@ def diagnostic(forcer=False, toutes_les_h=6):
         except Exception as e: out["chaines"][cid] = {"erreur": str(e)[:200]}; continue
         c = out["chaines"][cid] = {"videos": {}}
         for k, (dim, met) in {"trafic": ("insightTrafficSourceType", "views"), "pays": ("country", "views"),
-                              "age": ("ageGroup", "viewerPercentage")}.items():
+                              "age": ("ageGroup", "viewerPercentage"), "sexe": ("gender", "viewerPercentage")}.items():
             r = rapport(j, dimensions=dim, metrics=met, sort=f"-{met}", maxResults=10)
             c[k] = {a: b for a, b in r.get("rows", [])} if "rows" in r else r.get("erreur", "aucune donnée")
         ids = list(mes)
@@ -170,7 +199,8 @@ def diagnostic(forcer=False, toutes_les_h=6):
     lignes = [f"# Diagnostic des chaînes ({out['le'][:16]} UTC)", "_Sources de trafic 28 j ; SHORTS = fil Shorts. Une vidéo "
               "sans vues « SHORTS » n'a jamais été montrée dans le fil._", ""]
     for cid, c in out["chaines"].items():
-        lignes += [f"## {cid}", f"- trafic : {c.get('trafic')}", f"- pays : {c.get('pays')}", f"- âge : {c.get('age')}"]
+        lignes += [f"## {cid}", f"- trafic : {c.get('trafic')}", f"- pays : {c.get('pays')}", f"- âge : {c.get('age')}",
+                   f"- sexe : {c.get('sexe')}", f"- résumé : {audience(cid, out)}"]
         for vid, d in (c.get("videos") or {}).items():
             alertes = [x for x, ok in (("BLOQUÉE EN FRANCE", d["bloque_fr"]), (f"bloquée dans {d['pays_bloques']} pays", d["pays_bloques"]),
                                        ("limite d'âge", d["limite_age"]), ("conçue pour enfants", d["enfants"]),
