@@ -335,6 +335,10 @@ def sujets_actu(cid, theme, utilises, vids):
         for c in sorted(json.loads(veille[-1].read_text()).get("candidats", []), key=lambda c: -(c.get("score") or 0)):
             t = (c.get("titre") or "").split(" - ")[0].strip()
             if not t or (rx and rx.search(t)) or _cle(c.get("lien", "")) in utilises: continue
+            # 07/12 soir (créateur : Pattinson, Burna Boy, le loup d'Intermarché écrits pour Story2fou, chaîne SPORT) :
+            # le sujet passe le même filtre de chaîne que le contrôle AVANT d'être écrit
+            if theme.get("mots_requis") and not re.search(theme["mots_requis"], t): continue
+            if theme.get("sujet_interdit") and re.search(theme["sujet_interdit"], t): continue
             mots = set(re.findall(r"\w{4,}", _norm_slug(t)))
             if len(mots & deja) >= 2: continue
             out.append(t)

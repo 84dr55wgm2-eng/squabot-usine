@@ -1541,5 +1541,13 @@
   "motif": "musique ringarde|musique guez",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "story2fou-sport-glitch2fou-sans-gta": {
+  "id": "story2fou-sport-glitch2fou-sans-gta",
+  "symptome": "Créateur (07/12 soir) : Story2fou a publié ou programmé Pattinson, Burna Boy, le loup d'Intermarché (« cette chaîne on fait du sport ») ; Glitch2fou a encore publié du GTA (Pay'n'Spray) (« tu veux me nuire ou quoi »).",
+  "regle": "Story2fou = sport uniquement (mots de sport obligatoires) ; GTA, Red Dead, Rockstar interdits sur Glitch2fou. Le filtre s'applique au sujet AVANT l'écriture et au contrôle ; les vidéos programmées hors sujet sont jetées et retirées.",
+  "motif": "hors sujet pour cette chaîne|sujet d'une autre chaîne",
+  "depuis": "2026-12-07 13:30",
+  "statut": "reglee"
  }
 }
