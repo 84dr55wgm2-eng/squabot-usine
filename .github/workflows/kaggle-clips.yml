@@ -1,0 +1,32 @@
+# Essai image → vidéo sur la carte graphique gratuite de Kaggle (Wan 2.2 5B / FastWan). Résultat en artefact.
+name: Clips (Kaggle, essai)
+on:
+  workflow_dispatch:
+    inputs:
+      dossier: {description: "dossier du calcul (ex. kaggle/clips-test)", required: true, default: "kaggle/clips-test"}
+permissions: {contents: read}
+jobs:
+  clips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+      DOSSIER: ${{ inputs.dossier }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "kaggle>=1.8"
+      - name: Calcul sur Kaggle
+        run: |
+          ID=$(python -c "import json;print(json.load(open('$DOSSIER/kernel-metadata.json'))['id'])")
+          bash "$GITHUB_WORKSPACE/outils/kaggle_pousser.sh" "$DOSSIER"
+          for i in $(seq 1 300); do
+            s=$(kaggle kernels status "$ID" 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
+            echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60
+          done
+          mkdir -p sortie && kaggle kernels output "$ID" -p sortie || true
+          ls -laR sortie | head -40
+          grep -hoE '(FAIT|RATE|RAPPORT|chargé|encodés|torch|Tesla|NVIDIA)[^"]*' sortie/*.log 2>/dev/null | head -60
+          tail -c 3000 sortie/*.log 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with: {name: clips, path: sortie, retention-days: 7}

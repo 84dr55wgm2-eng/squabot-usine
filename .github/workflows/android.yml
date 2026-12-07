@@ -1,0 +1,47 @@
+# Construit l'appli Android (tablette + widgets) et la publie dans la release « android » : lien d'installation fixe.
+name: Appli Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: android
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.11.1"}
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - name: Clé de signature stable (chiffrée dans les données privées, créée une seule fois)
+        env: {CLE: "${{ secrets.SQUABOT_CLE }}"}
+        run: |
+          MDP=$(printf '%s' "$CLE" | sha256sum | cut -c1-32)
+          F=donnees/android/squabot.jks.enc; mkdir -p donnees/android
+          if [ ! -f "$F" ]; then
+            keytool -genkeypair -keystore "$RUNNER_TEMP/squabot.jks" -alias squabot -keyalg RSA -keysize 4096 -validity 36500 \
+              -storepass "$MDP" -keypass "$MDP" -dname "CN=Squabot" -noprompt
+            openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/squabot.jks" -out "$F" -pass env:CLE
+            cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+            git add android && git commit -m "Clé de signature Android (chiffrée) [skip ci]" && git push && cd ..
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$F" -out "$RUNNER_TEMP/squabot.jks" -pass env:CLE
+          echo "SQUABOT_KEYSTORE=$RUNNER_TEMP/squabot.jks" >> "$GITHUB_ENV"
+          echo "::add-mask::$MDP"; echo "SQUABOT_KEYSTORE_MDP=$MDP" >> "$GITHUB_ENV"
+      - name: Construire
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+      - name: Publier
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Squabot.apk
+          gh release view android >/dev/null 2>&1 || gh release create android --title "Appli Android" --notes "Dernière version de l'appli Squabot pour Android : installer Squabot.apk."
+          echo "${{ github.run_number }}" > version.txt
+          gh release upload android Squabot.apk version.txt --clobber

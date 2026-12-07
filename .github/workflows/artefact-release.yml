@@ -1,0 +1,20 @@
+# Copie l'artefact d'un run dans une release du dépôt des données (pour regarder des fichiers d'essai).
+name: Artefact vers release
+on:
+  workflow_dispatch:
+    inputs:
+      run: {description: "Id du run", required: true}
+      nom: {description: "Nom de l'artefact", default: "clips"}
+      tag: {description: "Tag de la release (dépôt des données)", required: true}
+permissions: {contents: read, actions: read}
+jobs:
+  copier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: "${{ inputs.nom }}", run-id: "${{ inputs.run }}", github-token: "${{ github.token }}", path: a}
+      - env: {GH_TOKEN: "${{ secrets.SQUABOT_TOKEN }}", TAG: "${{ inputs.tag }}"}
+        run: |
+          find a -type f | head -50
+          gh release create "$TAG" -R 84dr55wgm2-eng/squabot -t "$TAG" -n "fichiers d'essai" --prerelease 2>/dev/null || true
+          find a -type f \( -name "*.mp4" -o -name "*.json" \) ! -name "* *" -exec gh release upload "$TAG" -R 84dr55wgm2-eng/squabot --clobber {} +

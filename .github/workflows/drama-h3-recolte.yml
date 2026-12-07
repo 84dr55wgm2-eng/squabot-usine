@@ -1,0 +1,101 @@
+# Récolte du calcul H3 lancé par drama-h3.yml : toutes les 20 min, regarde si Kaggle a fini ; si oui, récupère les clips
+# (+ ceux des lots précédents, gardés dans clips_h3.tgz), monte video_h3.mp4 et range. Rien n'est publié.
+name: Drama H3 — récolte
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+    inputs:
+      remonter: {description: "Id d'une vidéo à remonter depuis ses clips déjà faits (sans Kaggle)", default: ""}
+permissions: {contents: read}
+concurrency: {group: kaggle-h3-recolte, cancel-in-progress: false}
+jobs:
+  recolte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      SQUABOT_DONNEES: donnees
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+      GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}          # 04/12 : relais GPU si Kaggle fait la queue (inactif sans clé)
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - name: Un calcul attend-il ?
+        id: etat
+        env: {REMONTE: "${{ inputs.remonter }}"}
+        run: |
+          if [ -n "$REMONTE" ]; then       # 04/12 : remontage seul (ex. règle de montage changée), clips de clips_h3.tgz
+            echo "suite=oui" >> $GITHUB_OUTPUT; printf 'FOURNI=aucun\nVID=%s\nESSAI=non\nREMONTER=oui\n' "$REMONTE" >> $GITHUB_ENV; exit 0
+          fi
+          f=donnees/data/drama_h3/en_cours.json
+          [ -f $f ] || { echo "rien en cours"; echo "suite=non" >> $GITHUB_OUTPUT; exit 0; }
+          pip install -q "kaggle>=1.8" six PyYAML==6.0.3
+          s=$(kaggle kernels status squajv/squabot-drama-h3 2>&1 | tail -1); echo "$(cat $f) → $s"
+          lance=$(python -c "import json;print(json.load(open('$f'))['lance'])")
+          # 04/12 : répartiteur GPU (squabot/calcul.py) — Kaggle fini → récolte ; en file trop longtemps → relais Modal
+          read rel prem < <(python -c "import json;d=json.load(open('$f'));print(d.get('relances',0), d.get('premier',d['lance']))")
+          d=$(python -m squabot calcul decider drama-h3 "$s" "$lance" "$rel" "$prem" | tail -1); echo "décision : $d"
+          case "$d" in
+            recolter) echo "suite=oui" >> $GITHUB_OUTPUT; echo "FOURNI=kaggle" >> $GITHUB_ENV ;;
+            modal)    echo "suite=oui" >> $GITHUB_OUTPUT; echo "FOURNI=modal" >> $GITHUB_ENV ;;
+            relancer) echo "suite=non" >> $GITHUB_OUTPUT       # même noyau renvoyé : la nouvelle version remplace celle coincée
+                      mkdir -p /tmp/r && kaggle kernels pull squajv/squabot-drama-h3 -p /tmp/r -m && bash "$GITHUB_WORKSPACE/outils/kaggle_pousser.sh" /tmp/r \
+                      && python -c "import json,time;f='$f';d=json.load(open(f));d.setdefault('premier',d['lance']);d['relances']=d.get('relances',0)+1;d['lance']=time.strftime('%Y-%m-%d %H:%M',time.gmtime());json.dump(d,open(f,'w'))" \
+                      && (cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com \
+                      && git commit -qam "Drama H3 relancé (coincé dans la file Kaggle) [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done) ;;
+            abandon)  echo "suite=non" >> $GITHUB_OUTPUT; echo "::warning::H3 bloqué depuis plus de 10 h sans relais : $s"
+                      (cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com && git rm -q data/drama_h3/en_cours.json \
+                       && git commit -qm "Drama H3 abandonné (file Kaggle) : place libérée [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done)
+                      exit 0 ;;
+            *)        echo "suite=non" >> $GITHUB_OUTPUT ;;
+          esac
+          python -c "import json;d=json.load(open('$f'));print('VID='+d['video']);print('ESSAI='+d.get('essai','non'))" >> $GITHUB_ENV
+      - uses: actions/setup-python@v5
+        if: steps.etat.outputs.suite == 'oui'
+        with: {python-version: "3.13", cache: pip}
+      - name: Récupérer les clips
+        if: steps.etat.outputs.suite == 'oui'
+        run: |
+          pip install -q "kaggle>=1.8" six PyYAML==6.0.3 pillow numpy soundfile sherpa-onnx && (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg fonts-dejavu >/dev/null)
+          mkdir -p /tmp/w/sortie
+          if [ "$ESSAI" != oui ]; then      # lots précédents : on repart des clips déjà faits, les nouveaux les remplacent
+            gh release download "$VID" -R 84dr55wgm2-eng/squabot -p clips_h3.tgz -O /tmp/w/avant.tgz 2>/dev/null && tar xzf /tmp/w/avant.tgz -C /tmp/w/sortie || true
+          fi
+          gh release download "$VID" -R 84dr55wgm2-eng/squabot -p video.mp4 -O "/tmp/w/$VID.mp4"
+          if [ "$FOURNI" = modal ]; then      # même script, mêmes entrées, sur un GPU Modal
+            pip install -q modal==1.6.4
+            kaggle datasets download squajv/squabot-drama-h3-entrees -p /tmp/w/entrees --unzip -q
+            python -m modal run calcul/modal_job.py --script kaggle/drama-h3/drama.py --entrees /tmp/w/entrees --sortie /tmp/w/sortie
+          elif [ "$FOURNI" = kaggle ]; then
+            kaggle kernels output squajv/squabot-drama-h3 -p /tmp/w/sortie || true
+          fi
+          grep -hoE '(FAIT|RATE) .{0,200}' /tmp/w/sortie/*.log 2>/dev/null | head -40; cat /tmp/w/sortie/rapport.json || true
+      - name: Essai (clips seulement)
+        if: steps.etat.outputs.suite == 'oui' && env.ESSAI == 'oui'
+        run: |
+          mkdir -p /tmp/w/clips && cp /tmp/w/sortie/h3_*.mp4 /tmp/w/sortie/rapport.json /tmp/w/clips/ 2>/dev/null
+          (cd /tmp/w/clips && tar czf ../clips_essai.tgz .) && gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber /tmp/w/clips_essai.tgz
+      - name: Monter et ranger
+        if: steps.etat.outputs.suite == 'oui' && env.ESSAI != 'oui'
+        run: |
+          mkdir -p /tmp/w/clips && cp /tmp/w/sortie/h3_*.mp4 /tmp/w/clips/ 2>/dev/null && (cd /tmp/w/clips && tar czf ../clips_h3.tgz .) && gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber /tmp/w/clips_h3.tgz || true
+          python -m squabot drama-h3 monter "$VID" /tmp/w/sortie
+          gh release upload "$VID" -R 84dr55wgm2-eng/squabot --clobber "donnees/data/videos/$VID/video_h3.mp4"
+          python - <<'PY'
+          import json, os
+          f = f"donnees/data/videos/{os.environ['VID']}/video.json"; v = json.load(open(f))
+          v["video_h3_url"] = f"https://github.com/84dr55wgm2-eng/squabot/releases/download/{os.environ['VID']}/video_h3.mp4"
+          json.dump(v, open(f, "w"), ensure_ascii=False, indent=1)
+          PY
+      - name: Libérer la place
+        if: always() && steps.etat.outputs.suite == 'oui'
+        run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          [ "$REMONTER" = oui ] || git rm -q data/drama_h3/en_cours.json
+          git add "data/videos/$VID/video.json" "data/videos/$VID/planche_h3.jpg" data/analyse/calcul.json 2>/dev/null || git add "data/videos/$VID/video.json" 2>/dev/null || true
+          git diff --cached --quiet && { echo "rien de neuf à enregistrer"; exit 0; }
+          git commit -qm "Drama H3 récolté : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep $((i * 6)); done

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Squabot">
+<meta name="theme-color" content="#07070c">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="manifest" href="/manifest.json">
+<title>Squabot</title>
+<style>
+/* Suivi de l'usine sur iPhone (05/12). Lit l'état CHIFFRÉ publié par le bot (branche « etat » de squabot-usine),
+   le déchiffre dans le téléphone avec le code de l'appli. Heures affichées en heure d'Ottawa. */
+:root{--fond:#07070c;--verre:rgba(255,255,255,.07);--bord:rgba(255,255,255,.12);--texte:#f4f4f7;--doux:#a1a1aa;
+--rose:#ff375f;--orange:#ff9f0a;--violet:#5e5ce6;--vert:#30d158;--cyan:#64d2ff;--jaune:#ffd60a;--bleu:#0a84ff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));max-width:900px;margin:0 auto}
+h1{font:800 30px/1.1 -apple-system,system-ui,sans-serif;margin:0;letter-spacing:-.02em}
+h2{font:700 20px/1.2 -apple-system,system-ui,sans-serif;margin:24px 0 10px}
+.sous{color:var(--doux);font-size:13px}
+.tete{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font:800 23px system-ui;color:#fff;background:linear-gradient(135deg,var(--orange),var(--rose),var(--violet));flex:none}
+.tete>div:not(.logo){flex:1;min-width:0}
+.btn{all:unset;cursor:pointer;padding:8px 14px;border-radius:12px;background:var(--verre);border:1px solid var(--bord);font-weight:600;font-size:14px;text-align:center}
+.btn.rose{background:var(--rose);border-color:var(--rose);color:#fff}
+.btn.vert{background:rgba(48,209,88,.18);border-color:var(--vert);color:var(--vert)}
+.btn.rouge{background:rgba(255,55,95,.15);border-color:var(--rose);color:var(--rose)}
+.carte{background:var(--verre);border:1px solid var(--bord);border-radius:18px;padding:14px}
+.chiffres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.chiffres b{display:block;font:800 22px system-ui;font-variant-numeric:tabular-nums}
+.usine{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.puce{all:unset;cursor:pointer;text-align:center;background:var(--verre);border:1px solid var(--bord);border-radius:14px;padding:10px 2px}
+.puce b{display:block;font:800 21px system-ui;font-variant-numeric:tabular-nums}
+.puce small{color:var(--doux);font-size:10.5px}
+.liste{display:flex;flex-direction:column;gap:10px}
+.video{display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none}
+.vign{width:62px;aspect-ratio:9/16;border-radius:10px;background:#15151c center/cover;flex:none;position:relative}
+.video>div:not(.vign){min-width:0;flex:1}
+.video b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px;line-height:1.3}
+.etiq{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.05em;padding:2px 7px;border-radius:6px;color:#fff;margin-bottom:3px}
+.av{flex:none;width:20px;height:20px;border-radius:50%;display:inline-block;vertical-align:-5px;margin-right:5px;background:#333 center/cover}
+.ligne{display:flex;align-items:center;gap:10px;padding:5px 0}
+.ligne>span:not(.av){flex:1;min-width:0}
+.ligne em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.alerte{color:var(--orange);font-size:14px;padding:4px 0}
+.anneaux{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
+.anneau{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;min-width:0}
+.anneau b{font-size:15px}.anneau .phrase{font-size:13px;line-height:1.3;margin-top:2px}
+.actions{display:flex;gap:8px;margin-top:8px}
+.vide{color:var(--doux)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(16,16,22,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:1px solid var(--bord);padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));z-index:5}
+nav button{all:unset;flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--doux);padding:6px 0;cursor:pointer;position:relative}
+nav button svg{display:block;margin:0 auto 2px;width:24px;height:24px}
+nav button[aria-current]{color:var(--rose)}
+nav .rond{position:absolute;top:0;left:55%;background:var(--orange);color:#000;font-size:10px;border-radius:9px;padding:0 5px}
+.code{max-width:360px;margin:12vh auto 0;text-align:center}
+.code input{width:100%;font:600 20px ui-monospace,monospace;text-align:center;letter-spacing:.08em;padding:14px;border-radius:14px;border:1px solid var(--bord);background:var(--verre);color:var(--texte);margin:18px 0 12px;text-transform:uppercase}
+.lecteur{margin-top:10px}
+.lecteur video{display:block;width:100%;max-height:72vh;border-radius:14px;background:#000}
+.pb{margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.pb li{padding:3px 0 3px 10px;border-left:3px solid var(--doux);margin:4px 0;color:var(--texte)}
+.pb li.grave{border-color:var(--rose)}.pb li.moyen{border-color:var(--orange)}
+.onglets2{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-top:14px;scrollbar-width:none}
+.onglets2 button{all:unset;cursor:pointer;flex:none;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--verre);border:1px solid var(--bord);font-size:13.5px;font-weight:600}
+.onglets2 button[aria-pressed=true]{background:var(--c,var(--rose));border-color:var(--c,var(--rose));color:#000}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.kpi div{background:var(--verre);border:1px solid var(--bord);border-radius:14px;padding:10px 8px}
+.kpi b{display:block;font:800 19px system-ui;font-variant-numeric:tabular-nums}
+.kpi small{color:var(--doux);font-size:11.5px}
+.met{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--doux);font-variant-numeric:tabular-nums}
+.met b{color:var(--texte);display:inline;font-size:inherit}
+.liens{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.liens a{color:var(--cyan);font-size:13px;font-weight:600;text-decoration:none}
+@media (max-width:420px){.kpi{grid-template-columns:repeat(2,1fr)}}
+.jauge{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px}
+.jauge i{display:block;height:100%}
+</style></head>
+<body>
+<main id="page"><p class="vide">Chargement…</p></main>
+<nav id="nav" hidden></nav>
+<script>
+const ETAT = "https://raw.githubusercontent.com/84dr55wgm2-eng/squabot-usine/etat/";
+const IC = {
+ accueil:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ avenir:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ enligne:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>',
+ traiter:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+ chaines:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.3 4.3 2 5 5"/>'
+};
+const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+const ONGLETS = [["accueil","Accueil"],["avenir","À venir"],["enligne","En ligne"],["traiter","À régler"],["chaines","Chaînes"]];
+const ETAPE = {publiee:["EN LIGNE","var(--vert)"],programmee:["PROGRAMMÉE","#b8860b"],prete:["PRÊTE","var(--violet)"],fabrication:["EN FABRICATION","var(--bleu)"],a_verifier:["À VÉRIFIER","var(--orange)"]};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nb = n => n == null ? "—" : n >= 1e6 ? (n/1e6).toFixed(1).replace(".", ",") + " M" : n >= 1e4 ? Math.floor(n/1e3) + " k" : n >= 1e3 ? (n/1e3).toFixed(1).replace(".", ",") + " k" : String(n);
+let E = null, onglet = "accueil", erreur = "", chaineVue = null, triStudio = "recent";
+const lire = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+
+// Heures : le bot écrit en heure de Paris ; on affiche en heure d'Ottawa.
+function depuisParis(q) {
+  const m = String(q || "").match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); if (!m) return null;
+  const utc = Date.UTC(+m[1], m[2]-1, +m[3], +m[4], +m[5]);
+  const p = new Intl.DateTimeFormat("en-US", {timeZone:"Europe/Paris", hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"}).formatToParts(new Date(utc));
+  const g = t => +p.find(x => x.type === t).value;
+  const decalage = Date.UTC(g("year"), g("month")-1, g("day"), g("hour"), g("minute")) - utc;
+  return new Date(utc - decalage);
+}
+const OTT = new Intl.DateTimeFormat("fr-CA", {timeZone:"America/Toronto", weekday:"short", hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+const heure = q => { const d = depuisParis(q); return d ? OTT.format(d).replace(/\s?h\s?/, " h ").replace(":", " h ") : ""; };
+function dans(q) { const d = depuisParis(q); if (!d) return ""; const ms = d - Date.now(); if (ms < 0) return "maintenant";
+  const h = Math.floor(ms/36e5), m = Math.floor(ms/6e4) % 60; return h >= 24 ? `dans ${Math.floor(h/24)} j ${h%24} h` : h ? `dans ${h} h ${String(m).padStart(2,"0")}` : `dans ${m} min`; }
+function ilya(q) { const d = depuisParis(q); if (!d) return ""; const m = Math.round((Date.now() - d) / 6e4);
+  return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m/60)} h` : `il y a ${Math.floor(m/1440)} j`; }
+
+const vieux = () => { const d = depuisParis(E && E.maj); return d && Date.now() - d > 2 * 36e5; };   // l'état se refait toutes les 30 min
+// Capacité (05/12) : ce que chaque service gratuit a servi aujourd'hui, et s'il a dit « plein » (limite du jour).
+const NOMS = {ia:"IA", voix:"Voix", youtube:"YouTube", tiktok:"TikTok"};
+function nomService(s) { const [f, r] = String(s).split(":"); return (NOMS[f] || f) + " · " + String(r || "").replace(/^[a-z]+\//, "").replace(/-/g, " "); }
+// 06/12 (créateur : « des cercles avec le pourcentage dedans, comme sur Claude ; c'est trop nerd ») : un anneau par
+// famille (Écriture, Voix, Dessins, YouTube), le pourcentage au centre, une phrase simple dessous ; le détail est replié.
+function anneau(f) {
+  const pct = f.pct, coul = f.etat === "plein" ? "var(--rose)" : f.etat === "serre" ? "var(--orange)" : "var(--vert)";
+  const r = 30, L = 2 * Math.PI * r, plein = pct == null ? 0 : Math.max(0, Math.min(100, pct)) / 100 * L;
+  const centre = pct == null ? `<text x="40" y="44" text-anchor="middle" font-size="17" font-weight="700" fill="var(--texte)">${f.utilise}</text>`
+    : `<text x="40" y="45" text-anchor="middle" font-size="${pct >= 100 ? 15 : 18}" font-weight="800" fill="var(--texte)">${pct}%</text>`;
+  return `<div class="anneau"><svg viewBox="0 0 80 80" width="84" height="84" role="img" aria-label="${esc(f.nom)} ${pct == null ? f.utilise : pct + " %"}">
+      <circle cx="40" cy="40" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="8"/>
+      ${pct == null ? "" : `<circle cx="40" cy="40" r="${r}" fill="none" stroke="${coul}" stroke-width="8" stroke-linecap="round"
+        stroke-dasharray="${plein.toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 40 40)"/>`}${centre}</svg>
+    <b>${esc(f.nom)}</b><span class="sous">${pct == null ? "utilisations aujourd'hui" : "de la limite du jour"}</span>
+    <span class="phrase" style="color:${f.etat === "ok" ? "var(--doux)" : coul}">${esc(f.phrase)}</span></div>`;
+}
+function capacite() {
+  const c = E.capacite, fs = (c && c.familles) || [];
+  if (!fs.length) return `<h2>Capacité</h2><div class="carte sous">Mesure en cours : les premiers chiffres arrivent avec les prochaines vidéos.</div>`;
+  const detail = fs.map(f => `<div class="sous" style="margin-top:8px"><b style="color:var(--texte)">${esc(f.nom)}</b></div>` + (f.detail || []).map(d =>
+    `<div class="ligne"><span>${d.etat === "plein" ? "🔴" : d.etat === "serre" ? "🟠" : "🟢"} ${esc(d.nom)}</span><em>${d.plein ? "plein" : d.limite ? `${Math.round(100 * Math.min(d.ok, d.limite) / d.limite)} %` : `${d.ok} fois`}</em></div>`).join("")).join("");
+  return `<h2>Capacité · aujourd'hui</h2><div class="carte"><div class="anneaux">${fs.map(anneau).join("")}</div>
+    <details style="margin-top:10px"><summary class="sous">Voir le détail par service</summary>${detail}</details></div>`;
+}
+const ch = id => (E?.chaines || []).find(c => c.id === id);
+const image = u => !u ? "" : /^https:\/\//.test(u) ? u : /^[\w\/.-]+$/.test(u) ? ETAT + u : "";
+function av(c) { const u = image(c?.avatar); return `<span class="av" style="${u ? `background-image:url('${esc(u)}')` : `background:${esc(c?.couleur || "#333")}`}"></span>`; }
+function video(v, actions) {
+  const c = ch(v.compte), e = ETAPE[v.etape] || [String(v.etape || "").toUpperCase(), "var(--orange)"], m = image(v.miniature) || image(v.image);
+  const lien = v.youtube_id ? `href="https://youtube.com/shorts/${esc(v.youtube_id)}" target="_blank" rel="noopener"` : "";
+  const stats = v.vues != null ? ` · ${nb(v.vues)} vues${v.likes ? " · " + nb(v.likes) + " ♥" : ""}` : "";
+  const al = (E.alertes || []).filter(a => a.id === v.id).map(a => `<div class="alerte">${esc(a.texte)}</div>`).join("");
+  const voir = v.apercu ? `<button class="btn" data-voir="${esc(v.id)}">▶ Voir la vidéo</button>` : "";
+  const pl = v.planche && image(v.planche) ? `<a class="btn" href="${esc(image(v.planche))}" target="_blank" rel="noopener">Planche</a>` : "";
+  const pb = actions && (v.problemes || []).length ? `<div class="sous" style="margin-top:8px">Contrôle${v.note != null ? " · note " + esc(v.note) + "/10" : ""} :</div><ul class="pb">${v.problemes.map(t => `<li class="${esc(String(t).split(" ·")[0])}">${esc(t)}</li>`).join("")}</ul>` : "";
+  const bt0 = voir || pl ? `<div class="actions">${voir}${pl}</div><div class="lecteur" id="lect-${esc(v.id)}"></div>` : "";
+  const bt = actions ? `<div class="actions"><button class="btn vert" data-dec="valider" data-id="${esc(v.id)}">Publier quand même</button><button class="btn rouge" data-dec="rejeter" data-id="${esc(v.id)}">Jeter</button></div>` : "";
+  return `<div class="carte"><a class="video" ${lien}><div class="vign" style="${m ? `background-image:url('${esc(m)}')` : ""}"></div><div>
+    <span class="etiq" style="background:${e[1]}">${esc(e[0])}</span><b>${esc(v.titre)}</b>
+    <div class="sous">${av(c)}${esc(c?.nom || v.compte)}${v.quand ? " · " + esc(heure(v.quand)) : ""}${stats}</div></div></a>${al}${pb}${bt0}${bt}</div>`;
+}
+const liste = (l, actions) => l.length ? `<div class="liste">${l.map(v => video(v, actions)).join("")}</div>` : `<p class="vide">Rien pour l'instant.</p>`;
+
+const VUES = {
+  accueil() {
+    const u = E.usine || {}, p = E.prochaine;
+    const puces = [["Fabric.", u.fabrication, "avenir", "var(--bleu)"], ["À vérif.", u.a_verifier, "traiter", "var(--orange)"], ["Prêtes", u.prete, "avenir", "var(--violet)"], ["Progr.", u.programmee, "avenir", "var(--jaune)"], ["En ligne", u.publiee, "enligne", "var(--vert)"]];
+    const dev = E.devise || "$";
+    const rev = E.revenus && E.revenus[1] ? `${E.revenus[0].toFixed(2).replace(".", ",")}–${E.revenus[1].toFixed(2).replace(".", ",")} ${esc(dev)}` : `0 ${esc(dev)}`;
+    return `<div class="chiffres"><div class="carte"><b style="color:var(--cyan)">${nb(E.vues)}</b><span class="sous">vues</span></div>
+      <div class="carte"><b style="color:var(--rose)">${nb(E.abonnes)}</b><span class="sous">abonnés</span></div>
+      <div class="carte"><b style="color:var(--vert);font-size:17px">${rev}</b><span class="sous">revenus 30 j</span></div></div>
+      <h2>L'usine</h2><div class="usine">${puces.map(([t, n, o, c]) => `<button class="puce" data-onglet="${o}"><b style="color:${c}">${n || 0}</b><small>${t}</small></button>`).join("")}</div>
+      ${p ? `<h2>Prochaine publication · ${esc(dans(p.quand))}</h2>${video(p)}` : ""}
+      ${(E.alertes || []).length ? `<h2>À surveiller</h2><div class="carte">${E.alertes.map(a => `<div class="alerte">• ${esc(ch(a.compte)?.nom || a.compte)} : ${esc(a.texte)}</div>`).join("")}<div class="sous" style="margin-top:6px">Le bot jette et remplace tout seul ; rien à faire sauf avis contraire.</div></div>` : ""}
+      ${capacite()}
+      <h2>Par chaîne · 30 jours</h2><div class="carte">${(E.chaines || []).filter(c => c.actif !== false).map(c => `<div class="ligne">${av(c)}<span>${esc(c.nom)}</span><em style="color:var(--cyan)">${nb(c.vues_30j)} vues</em></div>`).join("")}</div>`;
+  },
+  avenir() { const l = [...(E.a_venir || []), ...(E.a_poster || []).filter(v => !(E.a_venir || []).some(a => a.id === v.id))];
+    const passe = v => { const d = depuisParis(v.quand); return d && d < Date.now() - 2 * 36e5 && v.youtube_id; };   // déjà en ligne : pas « à venir »
+    l.sort((a, b) => String(a.quand).localeCompare(String(b.quand))); return `<h2>À venir</h2>${liste(l.filter(v => !passe(v)))}`; },
+  studio() {
+    const cs = E.chaines || [], c = ch(chaineVue) || cs[0]; if (!c) return `<p class="vide">Aucune chaîne.</p>`;
+    const toutes = [...(E.dernieres || []), ...(E.a_venir || []), ...(E.a_poster || []), ...(E.a_traiter || [])];
+    const vus = new Set(), vids = toutes.filter(v => v.compte === c.id && !vus.has(v.id) && vus.add(v.id));
+    const pub = vids.filter(v => v.etape === "publiee"), prochaines = vids.filter(v => v.etape !== "publiee").sort((a, b) => String(a.quand).localeCompare(String(b.quand)));
+    const som = k => pub.reduce((a, v) => a + (v[k] || 0), 0), vues = som("vues"), likes = som("likes"), com = som("commentaires");
+    const cle = {recent: v => String(v.quand), vues: v => v.vues || 0, likes: v => v.likes || 0, commentaires: v => v.commentaires || 0}[triStudio];
+    pub.sort((a, b) => { const x = cle(a), y = cle(b); return x < y ? 1 : x > y ? -1 : 0; });
+    const pct = (a, b) => b ? (a / b * 100).toFixed(1).replace(".", ",") + " %" : "—";
+    const ligne = v => { const m = image(v.miniature) || image(v.image), yt = /^[\w-]{6,20}$/.test(v.youtube_id || "") ? v.youtube_id : null;
+      return `<div class="carte"><div class="video"><div class="vign" style="${m ? `background-image:url('${esc(m)}')` : ""}"></div><div>
+        <b>${esc(v.titre)}</b><div class="sous">${esc(heure(v.quand))}</div>
+        <div class="met"><span><b>${nb(v.vues)}</b> vues</span><span><b>${nb(v.likes)}</b> ♥</span><span><b>${nb(v.commentaires)}</b> 💬</span><span>j'aime ${pct(v.likes || 0, v.vues)}</span>${v.regarde_pct != null ? `<span><b>${Math.round(v.regarde_pct)} %</b> regardé</span>` : ""}${v.duree_vue_s != null ? `<span><b>${esc(v.duree_vue_s)} s</b> vues en moy.</span>` : ""}</div>
+        ${yt ? `<div class="liens"><a href="https://youtube.com/shorts/${esc(yt)}" target="_blank" rel="noopener">▶ Voir</a><a href="https://studio.youtube.com/video/${esc(yt)}/comments" target="_blank" rel="noopener">Commentaires</a><a href="https://studio.youtube.com/video/${esc(yt)}/analytics" target="_blank" rel="noopener">Statistiques</a></div>` : ""}</div></div></div>`; };
+    return `<div class="onglets2">${cs.map(x => `<button data-studio="${esc(x.id)}" aria-pressed="${x.id === c.id}" style="--c:${esc(x.couleur || "var(--rose)")}">${av(x)}${esc(x.nom)}</button>`).join("")}</div>
+      <h2 style="display:flex;align-items:center;gap:8px">${av(c)}${esc(c.nom)}</h2><div class="sous">${esc(c.handle || "")} · ${c.par_jour || 1} vidéo/jour${c.handle ? ` · <a style="color:var(--cyan)" href="https://youtube.com/${esc(String(c.handle).startsWith("@") ? c.handle : "@" + c.handle)}" target="_blank" rel="noopener">voir la chaîne</a>` : ""}</div>
+      <div class="kpi"><div><b>${nb(c.abonnes)}</b><small>abonnés</small></div><div><b>${nb(c.vues_30j)}</b><small>vues 30 j</small></div><div><b>${pub.length}</b><small>en ligne</small></div><div><b>${nb(pub.length ? Math.round(vues / pub.length) : 0)}</b><small>vues / vidéo</small></div>
+        <div><b>${nb(likes)}</b><small>j'aime</small></div><div><b>${nb(com)}</b><small>commentaires</small></div><div><b>${pct(likes, vues)}</b><small>taux j'aime</small></div><div><b>${prochaines.length}</b><small>à venir</small></div></div>
+      ${prochaines.length ? `<h2>À venir · ${prochaines.length}</h2>${liste(prochaines, false)}` : ""}
+      <h2>En ligne · ${pub.length}</h2><div class="onglets2" style="margin-top:0;margin-bottom:10px">${[["recent","Récentes"],["vues","Plus vues"],["likes","Plus aimées"],["commentaires","Plus commentées"]].map(([k, t]) => `<button data-tri="${k}" aria-pressed="${k === triStudio}">${t}</button>`).join("")}</div>
+      ${pub.length ? `<div class="liste">${pub.map(ligne).join("")}</div>` : `<p class="vide">Pas encore de vidéo en ligne.</p>`}`;
+  },
+  enligne() { return `<h2>En ligne</h2>${liste(E.dernieres || [])}`; },
+  traiter() { return `<h2>À régler</h2><p class="sous">Vidéos bloquées par le contrôle. Le bot les remplace seul ; ces boutons sont là si tu veux trancher toi-même.</p>${liste(E.a_traiter || [], true)}`; },
+  chaines() { return `<h2>Mes chaînes</h2><p class="sous">Touche une chaîne pour ouvrir son studio : chaque vidéo avec ses vues, j'aime et commentaires.</p><div class="liste">${(E.chaines || []).map(c => `<div class="carte"><div class="ligne" data-studio="${esc(c.id)}" style="cursor:pointer">${av(c)}<span><b>${esc(c.nom)}</b> <span class="sous">${esc(c.handle || "")}${c.actif === false ? " · en pause" : ""}</span></span><em style="color:var(--rose)">Studio ›</em></div>
+      <div class="chiffres" style="margin-top:6px"><div><b>${nb(c.abonnes)}</b><span class="sous">abonnés</span></div><div><b>${nb(c.vues_30j)}</b><span class="sous">vues 30 j</span></div><div><b>${c.publiees || 0}</b><span class="sous">en ligne</span></div></div>
+      <div class="ligne" style="margin-top:6px"><span class="sous">TikTok : ${(c.reseaux || []).includes("tiktok") ? '<b style="color:var(--vert)">branché ✓</b> (vidéos en brouillon)' : "pas branché"}</span>${(c.reseaux || []).includes("tiktok") ? "" : `<button class="btn" data-tiktok="${esc(c.id)}">Brancher TikTok</button>`}</div>
+      <div class="sous" style="margin-top:8px">Monétisation YouTube · ${nb(c.abonnes || 0)} / 1 000 abonnés</div><div class="jauge"><i style="width:${Math.min(100, (c.abonnes || 0) / 10)}%;background:${esc(c.couleur || "var(--rose)")}"></i></div></div>`).join("")}</div>`; }
+};
+
+const enLecture = () => [...document.querySelectorAll("video")].some(v => !v.paused && !v.ended);
+const rendreAuto = () => { if (!(enLecture() && E && lire("squabot-code"))) rendre(); };   // pas de rafraîchissement auto pendant une lecture
+function rendre() {
+  const p = document.getElementById("page"), n = document.getElementById("nav");
+  if (!lire("squabot-code")) { n.hidden = true;
+    p.innerHTML = `<div class="code"><div class="logo" style="margin:0 auto">S</div><h1 style="margin-top:14px">Squabot</h1>
+      <p class="sous">Entre le code de l'appli (il est dans cerveau.yaml, ligne « code »). Il reste sur ce téléphone.</p>
+      <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX">
+      <button class="btn rose" id="ok" style="display:block;width:100%;box-sizing:border-box">Ouvrir</button><p class="alerte">${esc(erreur)}</p>
+      <p class="sous">Astuce : Safari → bouton Partager → « Sur l'écran d'accueil » pour l'avoir comme une appli.</p></div>`;
+    document.getElementById("ok").onclick = () => { const v = document.getElementById("code").value.trim().toUpperCase().replace(/\s/g, ""); if (v) { ecrire("squabot-code", v); charger(); } };
+    return; }
+  if (!E) { p.innerHTML = `<p class="vide">${erreur ? esc(erreur) : "Chargement de l'état de l'usine…"}</p>`; return; }
+  const nbTraiter = (E.a_traiter || []).length;
+  n.hidden = false;
+  n.innerHTML = ONGLETS.map(([id, t]) => `<button data-onglet="${id}" ${id === onglet || (id === "chaines" && onglet === "studio") ? 'aria-current="page"' : ""}>${ico(id)}${t}${id === "traiter" && nbTraiter ? `<span class="rond">${nbTraiter}</span>` : ""}</button>`).join("");
+  p.innerHTML = `<div class="tete"><div class="logo">S</div><div><h1>Squabot</h1><div class="sous" style="${vieux() ? "color:var(--orange)" : ""}">${vieux() ? "⚠ " : ""}À jour ${esc(ilya(E.maj))} · publication ${E.publication === "auto" ? "automatique" : "en pause"} · heure d'Ottawa</div></div><button class="btn" id="maj" aria-label="Actualiser">↻</button></div>
+    ${erreur ? `<p class="alerte">${esc(erreur)}</p>` : ""}${(VUES[onglet] || VUES.accueil)()}<p class="sous" style="text-align:center;margin-top:28px">Squabot · version __VERSION__</p>`;
+}
+
+async function dechiffrer(b64, code) {
+  const brut = Uint8Array.from(atob(b64.trim()), c => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]);
+  const cle = await crypto.subtle.deriveKey({name:"PBKDF2", salt:new TextEncoder().encode("squabot-etat-v1"), iterations:120000, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv:brut.slice(0, 12)}, cle, brut.slice(12))));
+}
+async function charger() {
+  const code = lire("squabot-code"); if (!code) return rendreAuto();
+  erreur = ""; if (!E) { try { E = JSON.parse(lire("squabot-etat") || "null"); } catch (e) {} }
+  rendreAuto();
+  try {
+    const r = await fetch(ETAT + "etat.chiffre?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) throw new Error("réseau " + r.status);
+    const t = await r.text();
+    try { E = await dechiffrer(t, code); } catch (e) { ecrire("squabot-code", null); E = null; erreur = "Code refusé : vérifie-le."; return rendreAuto(); }
+    ecrire("squabot-etat", JSON.stringify(E));
+  } catch (e) { erreur = E ? "Hors ligne : dernier état connu." : "Impossible de lire l'état (" + e.message + ")."; }
+  rendreAuto();
+}
+document.addEventListener("click", async e => {
+  const o = e.target.closest("[data-onglet]"); if (o) { onglet = o.dataset.onglet; rendre(); scrollTo(0, 0); return; }
+  if (e.target.closest("#maj")) { charger(); return; }
+  const st = e.target.closest("[data-studio]"); if (st) { chaineVue = st.dataset.studio; onglet = "studio"; rendre(); scrollTo(0, 0); return; }
+  const tr = e.target.closest("[data-tri]"); if (tr) { triStudio = tr.dataset.tri; rendre(); return; }
+  const vo = e.target.closest("[data-voir]");
+  if (vo) { const z = document.getElementById("lect-" + vo.dataset.voir); if (!z) return;
+    if (z.firstChild) { z.innerHTML = ""; vo.textContent = "▶ Voir la vidéo"; return; }
+    const el = document.createElement("video"); el.controls = true; el.playsInline = true; el.preload = "auto"; el.src = "/v/" + encodeURIComponent(vo.dataset.voir) + ".mp4";
+    el.onerror = () => { z.innerHTML = `<p class="sous">Aperçu pas encore prêt : il arrive avec la prochaine mise à jour de l'état (toutes les 30 min).</p>`; };
+    z.appendChild(el); vo.textContent = "✕ Fermer la vidéo"; el.play().catch(() => {}); return; }
+  const tk = e.target.closest("[data-tiktok]");
+  if (tk) { tk.textContent = "…";
+    try { const r = await fetch("/tiktok/lien", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({code:lire("squabot-code"), compte:tk.dataset.tiktok})});
+      if (r.ok) { location.href = (await r.json()).url; return; }
+      tk.textContent = r.status === 503 ? "Clés TikTok à ajouter" : r.status === 401 ? "Code refusé" : "Erreur " + r.status; }
+    catch (x) { tk.textContent = "Hors ligne"; } return; }
+  const d = e.target.closest("[data-dec]"); if (!d) return;
+  e.preventDefault(); d.disabled = true; const avant = d.textContent; d.textContent = "…";
+  try { const r = await fetch("/decision", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({code:lire("squabot-code"), id:d.dataset.id, action:d.dataset.dec})});
+    d.textContent = r.ok ? "Envoyé ✓" : (r.status === 401 ? "Code refusé" : r.status === 502 ? "GitHub en panne, réessaie dans 5 min" : "Erreur " + r.status);
+    if (!r.ok && r.status !== 401) setTimeout(() => { d.textContent = avant; d.disabled = false; }, 8000); }
+  catch (x) { d.textContent = avant; d.disabled = false; }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
+setInterval(() => { if (!document.hidden) charger(); }, 5 * 60 * 1000);
+charger();
+</script>
+</body></html>

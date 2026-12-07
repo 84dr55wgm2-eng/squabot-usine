@@ -1,0 +1,13 @@
+{
+ "style": "full color hand-painted meme cartoon for 2D animation, loose pressure-varying black ink outlines with a few broken repassed strokes, broad matte gouache paint in rich warm colors, soft warm diffuse light, pale violet soft shadows, scrappy and funny storybook illustration, no text, no letters, no watermark",
+ "perso": "the character has an oversized asymmetric slightly flattened plain white head, heavy short eyelids, small low black pupils, uneven brows, off-center expressive mouth, sparse slightly crooked clothed torso, thin black single-stroke stick arms and legs, small dark simple hands and shoes, isolated full figure on a plain flat light grey background, nothing else",
+ "images": {
+  "galerie": {"p": "vertical interior of the Grande Galerie of the Louvre museum in 1911 at dawn, long vaulted corridor with glass skylight, old master paintings in gold frames on both walls, warm parquet floor, empty, nobody, deep one-point perspective", "perso": false},
+  "joconde": {"p": "the Mona Lisa painting redrawn in this cartoon style, a woman with a calm mysterious smile, dark hair and thin veil, hands folded, misty green landscape behind her, inside an ornate gold frame, front view, centered on a plain flat light grey background", "perso": false},
+  "voleur": {"p": "a sneaky thin Italian glazier from 1911 tiptoeing to the right, long loose white painter's work smock buttoned to the neck, flat grey cap, thin black curled mustache, sly greedy smirk, one finger on his lips"},
+  "voleur_course": {"p": "the same thin Italian glazier in a long white painter's work smock, flat grey cap and thin black curled mustache, running fast to the right with wide panicked eyes, a small framed painting tucked under his arm"},
+  "gardien": {"p": "a plump French museum guard from 1911 asleep on a wooden chair, dark blue uniform with brass buttons, kepi cap tilted over his eyes, huge bushy grey mustache, mouth open snoring, arms crossed on his belly, the chair is visible"},
+  "gardien_choc": {"p": "close-up head and shoulders of the plump French museum guard from 1911 utterly shocked, dark blue uniform, kepi cap, huge bushy grey mustache, eyes wide open, tiny pupils, mouth dropped open, sweat drops"},
+  "mur_vide": {"p": "close-up of a red damask museum wall in the Louvre in 1911 with an empty paler rectangle where a painting used to hang, only four small iron hooks remain, red velvet rope below, nobody", "perso": false}
+ }
+}

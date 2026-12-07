@@ -1,0 +1,1065 @@
+"""Fabrication d'une vidéo à partir de son fichier video.json : voix, calage, images, rendu, son, miniature."""
+import os
+import hashlib, json, re, subprocess, time
+from pathlib import Path
+from . import config, voix, images, son, miniature
+from .rendu import Rendu, W, H, FPS
+
+
+def lire(dossier):
+    v = json.loads((Path(dossier) / "video.json").read_text())
+    v.setdefault("id", Path(dossier).resolve().name)     # vidéo écrite à la main sans « id » (tournée de nuit, 03/12)
+    return v
+
+
+def ecrire(dossier, v):
+    v = {k: x for k, x in v.items() if not k.startswith("_")}
+    (Path(dossier) / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+
+
+TYPES_PLAN = ("titre", "photo", "illustration", "fiche", "compteur", "score", "video")
+
+
+def verifier(v):
+    c = config.compte(v["compte"])
+    niveau = v.setdefault("niveau", c["theme_detail"].get("niveau", "tout-public"))
+    if niveau not in config.NIVEAUX:
+        raise SystemExit(f"Niveau « {niveau} » inconnu ({', '.join(config.NIVEAUX)}).")
+    if not config.niveau_ok(niveau, config.niveau_max_compte(c)):
+        raise SystemExit(f"Vidéo « {niveau} » refusée : le compte {v['compte']} est réglé sur nsfw: {c.get('nsfw', 'non')}.")
+    if not config.reseaux_autorises(v["compte"], niveau):
+        raise SystemExit(f"Aucun réseau du compte {v['compte']} n'accepte le niveau {niveau}.")
+    for i, p in enumerate(v["plans"]):
+        # 05/12 : « Plan 4 : type «  illustration » inconnu » (espace en trop venu du rédacteur) bloquait toute la
+        # fabrication. Le type est nettoyé ; un plan avec des visuels ou une scène reste une illustration.
+        t = str(p.get("type") or "").strip().lower()
+        if t not in TYPES_PLAN and (p.get("visuels") or p.get("scene")): t = "illustration"
+        if t: p["type"] = t
+        if p.get("type") not in TYPES_PLAN:
+            raise SystemExit(f"Plan {i + 1} : type « {p.get('type')} » inconnu.")
+        if "a" not in p:
+            raise SystemExit(f"Plan {i + 1} : il manque « a » (les mots du script où le plan commence).")
+    return c
+
+
+def resoudre_plans(v, mots, duree):
+    """Place chaque plan sur la voix à partir des mots où il commence."""
+    pos, plans = 0, []
+    for i, p in enumerate(v["plans"]):
+        try: idx = voix.trouver(mots, p["a"], pos) if i else 0
+        except ValueError:                   # ancre introuvable : le plan démarre un peu après le précédent
+            print(f"  plan {i + 1} : « {p['a']} » introuvable, placé à la suite", flush=True)
+            idx = min(len(mots) - 1, pos + 3)
+        pos = idx
+        q = dict(p, _id=i, _idx=idx, _debut=0.0 if i == 0 else mots[idx]["s"])
+        if p.get("tampon"):
+            frag = p["tampon"].get("a", p["tampon"]["texte"])
+            try: j = voix.trouver(mots, frag, idx)
+            except ValueError:
+                try: j = voix.trouver(mots, frag, 0)      # mot placé un plan trop tôt
+                except ValueError: j = idx; print(f"  tampon « {frag} » introuvable : au début du plan", flush=True)
+            q["_tampon_t"] = mots[j]["s"]
+        # 05/12 (créateur, modèle G6HDa6MDVDA : « un bruitage à chaque action ») : {"bruit": {"son": "money-bag-jingle", "a": "paie"}}
+        for br in ([p["bruit"]] if isinstance(p.get("bruit"), dict) else p.get("bruit") or []):
+            try: j = voix.trouver(mots, br.get("a") or p["a"], idx)
+            except ValueError: j = idx
+            q.setdefault("_bruits", []).append((mots[j]["s"], br["son"], float(br.get("gain", 0.45))))
+        plans.append(q)
+    for a, b in zip(plans, plans[1:]): a["_fin"] = b["_debut"]
+    plans[-1]["_fin"] = duree
+    return plans
+
+
+def serrer_silences(mots, wav, dossier, laisser=0.25, seuil=0.4):
+    """Montage « ultra cut » (idée de Melvynx/video-agent-skills, MIT) : tout blanc de voix plus long que `seuil` est
+    ramené à `laisser` secondes, et le silence du début est retiré. On ne coupe que là où le son est vraiment bas.
+    Renvoie (wav, mots) décalés."""
+    import numpy as np, soundfile as sf
+    if not mots: return wav, mots
+    a, sr = sf.read(str(wav))
+    mono = a if a.ndim == 1 else a.mean(axis=1)
+    def calme(i, j):
+        z = mono[max(0, i):max(i + 1, j)]
+        return not len(z) or 20 * np.log10(np.sqrt((z ** 2).mean()) + 1e-9) < -35
+    trous = []                                    # (début, fin) à retirer, en secondes
+    if mots[0]["s"] > 0.15 and calme(0, int((mots[0]["s"] - 0.05) * sr)): trous.append((0.0, mots[0]["s"] - 0.05))
+    for m, n in zip(mots, mots[1:]):
+        g = n["s"] - m["e"]
+        if g > seuil:
+            d, f = m["e"] + laisser / 2, n["s"] - laisser / 2
+            if f - d > 0.05 and calme(int(d * sr), int(f * sr)): trous.append((d, f))
+    if not trous: return wav, mots
+    garde, pos = [], 0
+    for d, f in trous: garde.append(a[pos:int(d * sr)]); pos = int(f * sr)
+    garde.append(a[pos:])
+    def dec(t): return sum(min(f, t) - d for d, f in trous if t > d)
+    mots = [dict(m, s=round(m["s"] - dec(m["s"]), 3), e=round(m["e"] - dec(m["e"]), 3)) for m in mots]
+    sortie = Path(dossier) / "voix_serree.wav"
+    sf.write(str(sortie), np.concatenate(garde), sr)
+    print(f"  ultra cut : {len(trous)} blanc(s) retiré(s), {sum(f - d for d, f in trous):.1f} s gagnées", flush=True)
+    return sortie, mots
+
+
+def appliquer_pauses(v, mots, wav, dossier):
+    """`"pause": secondes` sur un plan : à la fin du plan, la voix se tait et le clip continue avec son son
+    d'origine (on laisse l'action se finir, la chute se voit et s'entend). Renvoie (wav, mots) décalés."""
+    import numpy as np, soundfile as sf
+    pauses, pos = [], 0
+    for i, p in enumerate(v["plans"]):
+        if i:
+            try: pos = voix.trouver(mots, p["a"], pos)
+            except ValueError: pass
+        if p.get("pause"):
+            nxt = None
+            if i + 1 < len(v["plans"]):
+                try: nxt = voix.trouver(mots, v["plans"][i + 1]["a"], pos)
+                except ValueError: nxt = None
+            if nxt: t = max(mots[nxt - 1]["s"] + 0.05, min(mots[nxt - 1]["e"] + 0.08, mots[nxt]["s"] - 0.02))
+            else: nxt, t = len(mots), mots[-1]["e"] + 0.1
+            pauses.append((t, min(8.0, max(0.5, float(p["pause"]))), nxt))
+    if not pauses: return wav, mots
+    a, sr = sf.read(str(wav))
+    morceaux, dernier, decal = [], 0, 0.0
+    mots = [dict(m) for m in mots]
+    pauses = sorted(pauses)
+    for t, d, _ in pauses:
+        i = int(t * sr); morceaux += [a[dernier:i], np.zeros((int(d * sr),) + a.shape[1:], a.dtype)]; dernier = i
+    morceaux.append(a[dernier:])
+    for k, m in enumerate(mots):         # décalage par POSITION du mot (Whisper fait chevaucher les mots voisins)
+        dec = sum(d for t, d, j in pauses if k >= j)
+        m["s"] += dec; m["e"] += dec
+    sortie = Path(dossier) / "voix_pauses.wav"
+    sf.write(str(sortie), np.concatenate(morceaux), sr)
+    print(f"  {len(pauses)} pause(s) : le clip respire avec son son d'origine", flush=True)
+    return sortie, mots
+
+
+def visuels(p):
+    """Les visuels d'un plan : liste « visuels », ou l'ancien format (fichier / prompt / recherche)."""
+    if p.get("visuels"): return p["visuels"]
+    v = {}
+    if p.get("fichier"): v["photo"] = p["fichier"]
+    if p.get("recherche"): v["recherche"] = p["recherche"]
+    if p.get("prompt"): v["prompt"] = p["prompt"]
+    return [v] if v else []
+
+
+SEUIL_PERTINENCE = 0.235
+
+
+MAUVAIS = ["wax", "tussaud", "calligram", "statue", "stamp", "timbre", "signature", "logo", "coat_of_arms", "blason",
+           "map", "carte", "autograph", "poster", "affiche", "caricature", "cartoon"]
+
+
+def _plat(x):
+    import unicodedata
+    return unicodedata.normalize("NFD", x.lower()).encode("ascii", "ignore").decode().replace(" ", "_")
+
+
+def ajuster(nom, recherche, score):
+    """CLIP ne reconnaît pas les visages : le nom de la personne dans le fichier compte, les faux portraits non."""
+    n = _plat(nom)
+    noms_propres = [_plat(m) for m in recherche.split() if m[:1].isupper() and len(m) > 2]
+    if noms_propres and all(m in n for m in noms_propres): score += 0.05
+    elif noms_propres and any(m in n for m in noms_propres): score += 0.025
+    if any(m in n for m in MAUVAIS): score -= 0.08
+    return score
+
+
+def choisir_archive(vis, cache, n=4):
+    """Photo d'archive libre (Library of Congress, « no known restrictions ») la plus proche du plan selon CLIP."""
+    from . import outils
+    import urllib.request
+    cands = []
+    for k, a in enumerate(outils.archives(vis.get("archive_recherche") or vis["recherche"], n)):
+        f = Path(cache) / f"archive_{abs(hash(a['url'])) % 10**10}.jpg"
+        try:
+            if not f.exists():
+                with urllib.request.urlopen(urllib.request.Request(a["url"], headers=outils.UA), timeout=30) as r: f.write_bytes(r.read())
+            cands.append((a, str(f)))
+        except Exception as e: print(f"  archive illisible : {e}"[:120], flush=True)
+    if not cands: return None, None
+    try:
+        from . import pertinence
+        sc = pertinence.scores([f for _, f in cands], [vis.get("decrit") or vis["recherche"]])[:, 0]
+        i = int(sc.argmax())
+        if sc[i] < SEUIL_PERTINENCE: return None, None
+    except Exception: i = 0
+    a, f = cands[i]
+    print(f"  archive : {a['titre'][:60]} ({a['source']})", flush=True)
+    return f, f"{a['source']} : {a['page']}"
+
+
+AUTRES = []      # autres photos pertinentes trouvées par le dernier choisir_photo (rechange pour varier les images)
+
+
+def choisir_photo(vis, cache, deja, n=4):
+    """Télécharge quelques photos candidates et garde celle que CLIP juge la plus proche du plan (ou aucune)."""
+    AUTRES.clear()
+    noms = images.chercher_photos(vis["recherche"], n * 2)[:n]     # la même photo peut revenir (ex. le même suspect)
+    cands = [(nom, images.photo_commons(nom, cache)) for nom in noms]
+    cands = [(nom, f) for nom, f in cands if f]
+    if not cands: return None, None
+    try:
+        from . import pertinence
+        texte = vis.get("decrit") or vis["recherche"]
+        sc = pertinence.scores([f for _, f in cands], [texte])[:, 0]
+        sc = [ajuster(nom, vis["recherche"], x) for (nom, _), x in zip(cands, sc)]
+        import numpy as np; sc = np.array(sc)
+        i = int(sc.argmax())
+        # 04/12 (créateur : « les mêmes images reviennent en boucle ») : les autres bonnes photos servent de rechange
+        AUTRES[:] = [(cands[j][1], cands[j][0]) for j in np.argsort(-sc) if j != i and sc[j] >= SEUIL_PERTINENCE
+                     and cands[j][0] not in deja and cands[j][0] != cands[i][0]]
+        print(f"  photos pour « {texte} » : " + ", ".join(f"{n[:30]} {x:.2f}" for (n, _), x in zip(cands, sc)), flush=True)
+        if sc[i] < SEUIL_PERTINENCE:
+            print("  aucune assez pertinente, illustration à la place", flush=True); return None, None
+        return cands[i][1], cands[i][0]
+    except Exception as e:
+        print("  analyse d'image impossible, première photo gardée :", e, flush=True)
+        return cands[0][1], cands[0][0]
+
+
+def centre_score(vis):
+    """Zoom demandé sans cadrage : on vise le score incrusté lu par l'OCR (le plus proche du passage montré)."""
+    tid = vis["x"].rstrip("/").split("/")[-1].split("?")[0]
+    f = config.RACINE / "data" / "x" / "vus" / tid / "vu.json"
+    try:
+        m = next(m for m in json.loads(f.read_text())["medias"] if m.get("type") == "video")
+        sc = [t for t in m.get("textes_ecran") or [] if t.get("score") and t.get("pos")]
+        t = min(sc, key=lambda t: abs(t["t"] - float(vis.get("debut") or 0)))
+        x, y = t["pos"]                   # on garde l'action : le centre glisse du score vers le milieu de l'image
+        return [round(0.5 + (x - 0.5) * 0.6, 2), round(0.5 + (y - 0.5) * 0.6, 2)]
+    except Exception:
+        return [0.5, 0.5]
+
+
+def preparer_clip(vis, cache, duree):
+    """Vidéo (ou photo) d'un post 𝕏 : téléchargée, puis mise au format vertical 1080x1920 (image entière et nette,
+    bandes noires, ou plein cadre avec « remplir »). Renvoie {"clip": mp4} ou {"photo": image}."""
+    from . import x
+    d = cache / ("x_" + vis["x"].rstrip("/").split("/")[-1].split("?")[0])
+    medias = sorted(f for f in d.glob("*") if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp")) if d.exists() else []
+    if not medias:
+        try: medias = [Path(f) for f in x.telecharger(vis["x"], d)]
+        except SystemExit as e: print(" ", e, flush=True); return None
+    if not medias: print(f"  rien à télécharger sur {vis['x']}", flush=True); return None
+    f = medias[min(len(medias), int(vis.get("media", 1))) - 1]
+    if f.suffix.lower() != ".mp4": return {"photo": str(f)}
+    if (vis.get("zoom") or 1) > 1 and not isinstance(vis.get("centre"), list):
+        vis = {**vis, "centre": centre_score(vis)}
+    try:                                  # textes lus à l'écran par la veille 𝕏 (repérer les sous-titres anglais)
+        vu = config.RACINE / "data" / "x" / "vus" / vis["x"].rstrip("/").split("/")[-1].split("?")[0] / "vu.json"
+        m = json.loads(vu.read_text()).get("medias", []) if vu.exists() else []
+        vis = {**vis, "_textes": (m[int(vis.get("media", 1)) - 1] if len(m) >= int(vis.get("media", 1)) else {}).get("textes_ecran") or []}
+    except Exception: pass
+    try: return {"clip": vertical(f, d, vis, duree)}
+    except PassageInvalide as e: print("  clip écarté :", e, flush=True); return None
+
+
+VIDES = set("a an the of in on at with to and his her their its into from by for is are while very huge giant big small".split())
+
+
+def mots_stock(texte, n=4):
+    """« a worker in a huge warehouse with a smartphone… » → « worker warehouse smartphone taped » : les banques
+    d'images cherchent par mots-clés, une phrase entière ne renvoie rien."""
+    mots = [m for m in re.findall(r"[a-zA-Z'-]+", texte.split(",")[0].lower()) if m not in VIDES and len(m) > 2]
+    return " ".join(mots[:n]) or texte[:40]
+
+
+PERSONNES = re.compile(r"\b(man|men|woman|women|girl|boy|guy|person|people|portrait|face|faces|singer|player|players|"
+                       r"footballer|coach|referee|actor|actress|athlete|celebrity|star|musician|rapper|fan|fans|elderly|"
+                       r"old|young|child|children|kid|kids|family|families|couple|wife|husband|mother|father|son|daughter|"
+                       r"crowd|team|teammates|driver|rider|politician|leader)\b", re.I)
+
+
+def sans_personnes(requete):
+    """Actu vérifiée : une banque d'images ne montrera jamais LA vraie personne de l'histoire. On n'y cherche donc
+    que des lieux, des objets et des ambiances (« football stadium night », « microphone press »)."""
+    return re.sub(r"\s+", " ", PERSONNES.sub(" ", requete)).strip()
+
+
+DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
+ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
+SUIVI = {}        # clip vertical qui glisse vers la cible de la flèche → abscisse (0-1) de la cible dans le cadre final
+LARGE = {}        # clip vertical en cadre large → part de la hauteur 9:16 occupée par l'image entière (pour placer la flèche)
+SONS = {}         # clé de visuel → volume du son d'origine à garder sous la voix
+VOIX_SEULES = set()   # clés dont on ne garde que les voix (Demucs), quand le clip porte une musique protégée
+
+
+class PassageInvalide(Exception):
+    """Le clip n'a aucun passage montrable (tout noir, flou, carton…) : le plan prend un autre visuel."""
+
+
+# 04/12 (lot 2) : une teinte propre à chaque chaîne sur les vrais clips, discrète (jamais de filtre « Instagram »)
+ETALONNAGES = {
+    "punch": "eq=contrast=1.06:saturation=1.16,colorbalance=rm=.025:bm=-.02",                  # WTF Club : vif, chaud
+    "cine": "eq=contrast=1.08:saturation=1.07,colorbalance=rs=-.03:bs=.035:rh=.04:bh=-.035",   # Story2fou : ciné orange/bleu
+    "neon": "eq=contrast=1.05:saturation=1.22,colorbalance=bs=.04:bm=.02:bh=.025",             # Glitch2fou : froid, saturé
+}
+ETALONNAGE = [None]          # réglé par preparer_images selon le thème de la vidéo
+
+
+def rythme(duree, graine="", tf=None, z=1.0):
+    """04/12 (créateur : « une image nouvelle toutes les 2 s ») : sur un clip long, recadrage sec toutes les ~2,2 s
+    (plan large → serré → moyen…), comme un monteur qui coupe entre deux caméras. Au mot fort : on resserre.
+    → filtre ffmpeg (zoompan, une image par image) ou "" si inutile."""
+    import random
+    if duree < 3.0 or z > 1.4: return ""
+    r = random.Random(str(graine)); t, bornes = 0.0, []
+    while True:
+        t += r.uniform(1.9, 2.5)
+        if t >= duree - 0.8: break
+        bornes.append(round(t, 2))
+    if not bornes and tf is None: return ""
+    cycle = [1.0, 1.15, 1.06, 1.2, 1.1]; d0 = r.randrange(len(cycle))
+    niveaux = [cycle[(d0 + j) % len(cycle)] for j in range(len(bornes) + 1)]
+    if tf is not None:      # pas de saut pendant le ralenti : un seul resserrement net à l'instant du mot fort
+        garde = [j for j, b in enumerate(bornes) if b < tf]
+        bornes, niveaux = [bornes[j] for j in garde] + [tf], [niveaux[j] for j in garde] + [niveaux[len(garde)], 1.18]
+    expr = f"{niveaux[-1]}"
+    for b, n in reversed(list(zip(bornes, niveaux))):
+        expr = f"if(lt(on/{FPS},{b}),{n},{expr})"
+    return (f",zoompan=z='{expr}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={W}x{H}:fps={FPS}")
+
+
+def vertical(f, d, vis, duree):
+    """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
+    debut = vis.get("debut", "auto")
+    deja_clip = DEJA_VU.setdefault(str(f), [])
+    # 05/12 (robot, leçon rappel-moteur) : un RAPPEL ("rappel": true, « l'ours, c'est un pote ») ou la FIN remontre
+    # exprès un passage déjà vu : on ne le repousse pas après ce qui a déjà été montré
+    rappel = bool(vis.get("rappel")) and debut != "auto"
+    deja = [] if rappel else deja_clip
+    if debut == "auto": debut = moment_fort(str(f), duree, deja)
+    else:
+        debut = float(debut)
+        # 05/12 (manège v3) : on ne REMONTRE jamais un passage déjà montré, mais l'ordre est libre (l'accroche prend souvent
+        # la fin du clip : avant, tous les plans suivants étaient repoussés après elle et ne montraient plus ce qu'on dit)
+        lng = duree * max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
+        for _ in range(len(deja) + 1):
+            chev = [b for a, b in deja if debut < b - 0.2 and debut + lng > a + 0.2]
+            if not chev: break
+            debut = max(chev)
+    # 03/12 : on ne démarre pas une demi-seconde avant un changement de plan (flash d'un plan coupé net) : on part du
+    # nouveau plan
+    # "ralenti" (×1 à ×5, rappel d'un instant court comme l'ours de 0,5 s) : on lit duree/ralenti secondes de source
+    ral = max(1.0, min(5.0, float(vis.get("ralenti") or 1)))
+    c = [t for t in coupes(str(f)) if debut < t <= debut + 0.7]
+    if c and not rappel: debut = c[0] + 0.05
+    # 04/12 (refonte) : tri des passages AVANT montage — jamais un morceau noir, blanc, uni (carton de fin) ou flou
+    from . import passages
+    vit0 = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
+    debut, evite = passages.corriger(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or (),
+                                     explicite=vis.get("debut", "auto") != "auto")
+    lent_repli = ral
+    if evite == "aucun":
+        r = passages.repli(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or ())
+        if r is None: raise PassageInvalide(f"{Path(f).name} : aucun passage propre de {duree * vit0:.1f} s")
+        debut, lent_repli, mode = r; evite = None
+        if mode == "replay": vis = {**vis, "zoom": max(float(vis.get("zoom") or 1), 1.25)}     # le replay, plus serré
+        print(f"  repli : {mode} (×{lent_repli:g}) à {debut:g} s plutôt qu'une image figée", flush=True)
+    if evite: print(f"  passage corrigé ({evite} évité) : {Path(f).name} part de {debut:g} s", flush=True)
+    if not rappel: debut = debut_net(str(f), debut, duree)
+    if vis.get("_ouverture"): debut = ouverture_nette(str(f), debut, duree * vit0 / ral, deja_clip)
+    # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
+    vit = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
+    deja_clip.append((debut, debut + duree * vit / (ral if vit == 1 else 1)))
+    z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
+    cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
+    tf = vis.get("temps_fort")
+    large = vis.get("cadre") == "large"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}.mp4"
+    if large:
+        # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
+        # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
+        # sur un fond flou d'elle-même (pas de bande noire ni d'assombrissement). La flèche se place sur l'image entière.
+        b = bords_noirs(str(f), debut, duree)
+        if b: lw, lh = b[2], b[3]
+        else:
+            lw, lh = (int(x) for x in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                      "stream=width,height", "-of", "csv=p=0:s=x", str(f)], capture_output=True, text=True).stdout.split()[0].split("x")[:2])
+        LARGE[str(sortie)] = min(1.0, W * lh / lw / H)
+    if not sortie.exists() and large:
+        filtre = ((f"[0:v]crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else "[0:v]") +
+                  f"split[fa][fb];[fa]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=28[fond];"
+                  f"[fb]scale={W}:-2:flags=lanczos[av];[fond][av]overlay=0:(H-h)/2,setsar=1,fps={FPS}")
+        reste = (duree_media(str(f)) - debut) / vit
+        if vit > 1: filtre += f",setpts=PTS/{vit:g}"
+        elif lent_repli > 1:        # ralenti fluide (rappel court, repli) aussi en cadre large
+            filtre += f",setpts={lent_repli:.3f}*PTS,minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+        elif 0.5 < reste < duree + 0.3: filtre += f",setpts={min(1.5, (duree + 0.3) / reste):.3f}*PTS"
+        if ETALONNAGE[0] in ETALONNAGES: filtre += "," + ETALONNAGES[ETALONNAGE[0]]
+        filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
+                        "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
+                        "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True)
+    if not sortie.exists():
+        # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
+        # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
+        ax = cx if isinstance(vis.get("centre"), list) else centre_action(str(f), debut, duree)
+        b = bords_noirs(str(f), debut, duree)
+        axe = ax
+        cible = vis.get("cible_x")
+        if cible is not None and z == 1:
+            # 05/12 (créateur : « décaler la vidéo progressivement à l'endroit où est l'autre perso, même ratio ») : la caméra
+            # GLISSE en 0,6 s du centre de l'action vers ce que la voix désigne (flèche), puis s'arrête dessus. Plein écran.
+            bx = min(1.0, max(0.0, float(cible)))
+            u = "(1-cos(PI*min(1,t/0.6)))/2"
+            axe = f"({ax}+({bx}-{ax})*{u})"
+            if b: lw, lh = b[2], b[3]
+            else:
+                lw, lh = (int(x) for x in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=width,height", "-of", "csv=p=0:s=x", str(f)], capture_output=True, text=True).stdout.split()[0].split("x")[:2])
+            cw = min(lw, lh * W / H); gauche = min(max(0, lw * bx - cw / 2), lw - cw)
+            SUIVI[str(sortie)] = round((lw * bx - gauche) / cw, 3)
+            vis = {**vis, "rythme": False}          # pas de saut de zoom pendant le glissement
+        filtre = ((f"[0:v]crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else "[0:v]") +
+                  f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
+                  f"'min(max(0,iw*{axe}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
+                  f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
+                  f"scale={W}:{H}:flags=lanczos{renfort(str(f), z, b)},setsar=1,fps={FPS}")
+        # clip trop court : on le ralentit (jusqu'à ×1,5) plutôt que de figer la dernière image
+        reste = (duree_media(str(f)) - debut) / vit
+        if tf is not None and vit == 1:
+            # vitesse normale jusqu'au mot fort, puis ralenti x0,5 fluide (images calculées) + couleurs qui claquent
+            filtre += (f",setpts='if(lt(T,{tf}),PTS,({tf}+(T-{tf})*2)/TB)'"
+                       f",minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+                       f",eq=saturation=1.55:contrast=1.15:gamma=0.97:enable='gte(t,{tf})'"
+                       f",colorbalance=rs=.06:bs=-.05:rm=.04:bm=-.03:enable='gte(t,{tf})'")
+        elif vit > 1: filtre += f",setpts=PTS/{vit:g}"
+        elif lent_repli > 1:
+            filtre += f",setpts={lent_repli:.3f}*PTS,minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+        elif 0.5 < reste < duree + 0.3:
+            lent = min(1.5, (duree + 0.3) / reste)
+            filtre += f",setpts={lent:.3f}*PTS"
+            if lent > 1.1:      # 04/12 : ralenti FLUIDE (images intermédiaires calculées, ffmpeg minterpolate) au lieu d'images doublées
+                filtre += f",minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+        if ETALONNAGE[0] in ETALONNAGES: filtre += "," + ETALONNAGES[ETALONNAGE[0]]
+        if vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
+        # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
+        filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
+                        "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
+                        "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True)   # intermédiaire quasi sans perte
+    ORIGINE[str(sortie)] = (str(f), debut)
+    return str(sortie)
+
+
+def renfort(mp4, z=1.0, b=None):
+    """04/12 (créateur : « rendre plus net, sans IA qui déforme ») : léger renforcement de netteté (unsharp 0,6) quand le
+    clip est agrandi de plus de 1,3x. Mesuré sur 6 images (docs/upscale.md) : aucune méthode classique (lanczos, CAS,
+    spline, débruitage, FSRCNN/ESPCN) ne recrée de détail (écarts < 0,2 dB) ; unsharp léger = image perçue plus nette sans
+    halo ni déformation. Plus fort (1,2) ou CAS = halos et score en baisse : refusé."""
+    try:
+        h = int(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height",
+                                "-of", "csv=p=0", mp4], capture_output=True, text=True).stdout.split()[0])
+    except (ValueError, IndexError): return ""
+    hs = (b[3] if b else h) / max(1.0, z)
+    return ",unsharp=5:5:0.6:5:5:0" if H / max(1, hs) > 1.3 else ""
+
+
+def ouverture_nette(mp4, debut, duree, deja=()):
+    """06/12 (leçon ouverture-nette, 1er motif de rejet : « début flou » ×6 en 3 jours) : debut_net compare le début au
+    reste du MÊME passage ; si tout le passage est flou (mise au point, bougé), la vidéo s'ouvrait floue et le contrôle
+    la jetait. Pour le 1er plan, les 2 premières secondes doivent valoir ≥ 60 % de la netteté médiane du CLIP entier
+    (ou être nettes dans l'absolu) ; sinon on prend la fenêtre nette la plus proche du clip, hors passages déjà montrés."""
+    try:
+        import cv2
+        from .placement import nettete, NET_SUR
+        cap = cv2.VideoCapture(mp4)
+        fin = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / (cap.get(cv2.CAP_PROP_FPS) or 25)
+        def n(t):
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+            return nettete(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)) if ok else None
+        pas = 0.5
+        prof = {round(i * pas, 2): n(i * pas) for i in range(int(fin / pas))}
+        cap.release()
+        vals = sorted(x for x in prof.values() if x)
+        if not vals: return debut
+        ref = vals[len(vals) // 2]
+        net = lambda t: (prof.get(round(round(t / pas) * pas, 2)) or 0)
+        bon = lambda t: all(net(t + u) >= 0.6 * ref or net(t + u) >= NET_SUR for u in (0, 0.5, 1.0, 1.5))
+        if bon(debut): return debut
+        libres = [t for t in prof if t + duree <= fin + 0.2 and not any(t < b and t + duree > a for a, b in deja)]
+        for t in sorted(libres, key=lambda t: abs(t - debut)):
+            if bon(t):
+                print(f"  ouverture floue évitée : {Path(mp4).name} part de {t:g} s au lieu de {debut:g} s", flush=True)
+                return t
+        return debut
+    except Exception:
+        return debut
+
+
+def debut_net(mp4, debut, duree):
+    """04/12 (créateur) : un clip ne démarre jamais sur des images floues (mise au point, flou de bougé, fondu) :
+    on avance jusqu'à la première image nette (au plus 2,5 s), nette = au moins 45 % de la netteté du passage."""
+    try:
+        import cv2
+        from .placement import nettete, NET_SUR
+        cap = cv2.VideoCapture(mp4)
+        def n(t):
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+            return nettete(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)) if ok else None
+        ref = sorted(x for x in (n(debut + duree * u) for u in (.3, .5, .7, .9)) if x)
+        if not ref: cap.release(); return debut
+        ref = ref[len(ref) // 2]
+        t = debut
+        while t <= debut + 2.5:
+            x = n(t)
+            if x is None or x >= 0.45 * ref or x >= NET_SUR: break
+            t += 0.25
+        cap.release()
+        if t > debut: print(f"  début flou évité : {Path(mp4).name} part de {t:g} s au lieu de {debut:g} s", flush=True)
+        return round(min(t, debut + 2.5), 2)
+    except Exception:
+        return debut
+
+
+def duree_media(mp4):
+    try:
+        return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp4],
+                                    capture_output=True, text=True).stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+COUPES = {}
+
+
+def coupes(mp4):
+    """Instants des changements de plan d'une vidéo (méthode de PySceneDetect « ContentDetector », BSD, refaite en
+    quelques lignes) : écart de teinte/saturation/luminosité entre deux images, 6 images/s."""
+    if mp4 in COUPES: return COUPES[mp4]
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(mp4); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    pas = max(1, int(round(fps / 6))); prec, out, i = None, [], 0
+    while True:
+        ok = cap.grab()
+        if not ok: break
+        if i % pas == 0:
+            ok, fr = cap.retrieve()
+            if ok:
+                h = cv2.cvtColor(cv2.resize(fr, (96, 54)), cv2.COLOR_BGR2HSV).astype(np.float32)
+                if prec is not None and float(np.abs(h - prec).mean((0, 1)).mean()) > 23 and (not out or i / fps - out[-1] > 0.5):
+                    out.append(round(i / fps, 2))
+                prec = h
+        i += 1
+    cap.release()
+    COUPES[mp4] = out
+    return out
+
+
+def bords_noirs(mp4, debut, duree):
+    """Bandes noires incrustées dans la source (bandes « cinéma », vidéo déjà verticale avec bandes) : (x, y, l, h) de
+    l'image utile, ou None. Elles sont retirées avant le cadrage plein écran."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(mp4); acc = None
+    for k in range(6):
+        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + duree * (k + .5) / 6) * 1000); ok, fr = cap.read()
+        if not ok: continue
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY).astype(np.float32); acc = g if acc is None else np.maximum(acc, g)
+    cap.release()
+    if acc is None: return None
+    lig, col = acc.mean(1) > 20, acc.mean(0) > 20
+    if not lig.any() or not col.any(): return None
+    y0, y1 = int(np.argmax(lig)), len(lig) - int(np.argmax(lig[::-1]))
+    x0, x1 = int(np.argmax(col)), len(col) - int(np.argmax(col[::-1]))
+    h, w = acc.shape
+    if (y1 - y0) > 0.97 * h and (x1 - x0) > 0.97 * w: return None
+    if (y1 - y0) < 0.3 * h or (x1 - x0) < 0.3 * w: return None
+    return (x0 // 2 * 2, y0 // 2 * 2, (x1 - x0) // 2 * 2, (y1 - y0) // 2 * 2)
+
+
+def centre_action(mp4, debut, duree):
+    """Abscisse (0-1) du centre du mouvement entre debut et debut+duree : là où se passe l'action, pour cadrer en 9:16."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(mp4); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    cap.set(cv2.CAP_PROP_POS_MSEC, debut * 1000)
+    prec, cumul, n = None, None, 0
+    while n < int(duree * fps):
+        ok, fr = cap.read()
+        if not ok: break
+        n += 1
+        if n % max(1, int(fps / 6)): continue
+        g = cv2.resize(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY), (160, 90)).astype(np.float32)
+        if prec is not None:
+            d = np.abs(g - prec); d[d < 12] = 0; cumul = d if cumul is None else cumul + d
+        prec = g
+    cap.release()
+    if cumul is None or cumul.sum() < 1: return 0.5
+    col = cumul.sum(0); x = float((col * np.arange(len(col))).sum() / col.sum()) / len(col)
+    return round(0.5 + (x - 0.5) * 0.8, 3)          # un peu ramené vers le centre (évite les cadrages extrêmes)
+
+
+def moment_fort(mp4, duree, deja=()):
+    """Début du passage le plus agité de la vidéo (mouvement, changements d'image) : là où il se passe quelque chose.
+    `deja` : intervalles (début, fin) de ce clip déjà montrés dans la vidéo, à ne pas remontrer."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(mp4); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    total = cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps
+    if total <= duree + 1: cap.release(); return 0
+    pas, prec, agit = max(1, int(fps / 4)), None, []
+    i = 0
+    while True:
+        ok = cap.grab()
+        if not ok: break
+        if i % pas == 0:
+            ok, fr = cap.retrieve()
+            g = cv2.resize(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY), (96, 54)).astype(np.float32)
+            agit.append(0 if prec is None else float(np.abs(g - prec).mean())); prec = g
+        i += 1
+    cap.release()
+    a = np.array(agit); n = max(1, int(duree * 4))
+    if len(a) <= n: return 0
+    somme = np.convolve(a, np.ones(n), "valid")[: len(a) - n]
+    for d0, d1 in deja:                          # passages déjà vus : interdits
+        lo, hi = max(0, int((d0 - duree) * 4)), min(len(somme), int(d1 * 4) + 1)
+        somme[lo:hi] = -1
+    j = int(somme.argmax()) if len(somme) else 0
+    return round(max(0, j / 4 - 1.5), 1)        # 1,5 s avant le pic : on voit arriver l'action (créateur, 01/12)
+
+
+def premiere_image(mp4):
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(mp4); ok, fr = cap.read(); cap.release()
+    img = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB) if ok else np.zeros((H, W, 3), np.uint8)
+    jpg = mp4[:-4] + ".jpg"; cv2.imwrite(jpg, cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+    return img, jpg
+
+
+def nette(fichier, mini=560):
+    """Une photo affichée en plein écran vertical doit avoir assez de pixels, sinon elle est floue (créateur, 02/12)."""
+    try:
+        from PIL import Image
+        with Image.open(fichier) as im: return min(im.size) >= mini
+    except Exception:
+        return False
+
+
+def preparer_images(v, theme, dossier):
+    """Photos tout de suite ; illustrations demandées en arrière-plan (1 toutes les 45 s, limite gratuite),
+    et traitées (netteté, profondeur) au fil de leur arrivée : l'attente sert à travailler sur le reste."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    cache = Path(dossier) / "cache"; cache.mkdir(exist_ok=True)
+    style = theme["style_visuel"]; teinte = style.get("grade", "sepia")
+    assets, sources, fichiers, deja = {}, {}, {}, set()
+    clips = {}                               # clé -> mp4 vertical (vidéos réelles)
+    sans_ia = theme.get("images_ia") is False
+    verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
+    DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear()
+    ETALONNAGE[0] = style.get("etalonnage")
+    pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
+    prets, attente = {}, {}                  # (plan, k) -> (fichier, générée, crédit) ; futur -> (plan, k, vis)
+    file = ThreadPoolExecutor(max_workers=1)
+    for p in v["_plans"]:
+        for k, vis in enumerate(visuels(p)):
+            fichier, credit = None, None; AUTRES.clear()
+            if vis.get("x"):
+                auteur = vis["x"].split("x.com/")[-1].split("/")[0]
+                n_clips = sum(1 for w in visuels(p) if w.get("x")) or 1
+                if p.get("_tampon_t") is not None and n_clips == 1:
+                    # 04/12 (créateur, « remontada ») : le temps fort passe au RALENTI fluide et change de couleur à l'instant du mot
+                    vis = {**vis, "temps_fort": round(max(0.0, p["_tampon_t"] - p["_debut"]), 2)}
+                if n_clips == 1 and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p and vis.get("cadre") != "large":
+                    # 05/12 (leçon designe-visible) : la caméra glisse vers ce que la flèche montre (x lu sur l'image entière)
+                    vis = {**vis, "cible_x": float(p["fleche"].get("x", .5))}
+                if p["_debut"] < 0.1 and k == 0: vis = {**vis, "_ouverture": True}   # leçon ouverture-nette
+                r = preparer_clip(vis, cache, (p["_fin"] - p["_debut"]) / n_clips)
+                if r and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p:
+                    fl = p["fleche"]
+                    if r.get("clip") in LARGE:       # cadre large (deux choses éloignées à montrer ensemble) : image entière
+                        p["fleche"] = {**fl, "y": round(0.5 + (float(fl.get("y", .45)) - 0.5) * LARGE[r["clip"]], 3)}; p["_fleche_large"] = True
+                    elif r.get("clip") in SUIVI:     # caméra qui glisse : la flèche arrive quand le cadre est posé sur la cible
+                        p["fleche"] = {**fl, "x": SUIVI[r["clip"]], "retard": 0.6}; p["_fleche_large"] = True
+                if r and r.get("clip"):
+                    import numpy as np
+                    cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])
+                    from .x import credit
+                    clips[cle] = (r["clip"], "via Reddit" if "reddit.com" in vis["x"] or "redd.it" in vis["x"] else credit(auteur))
+                    # 01/12 (créateur) : on entend TOUJOURS le son d'origine des clips (sous la voix, pleinement dans les pauses)
+                    son_v = vis.get("son", True)
+                    if son_v == "voix": VOIX_SEULES.add(cle); son_v = True      # musique protégée : on n'en garde que les voix
+                    if son_v is not False and son_v != 0:
+                        SONS[cle] = min(0.8, float(son_v)) if not isinstance(son_v, bool) else 0.6
+                    assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
+                    sources[cle] = f"𝕏 @{auteur} : {vis['x']}"; fichiers.setdefault(p["_id"], jpg)
+                    continue
+                if r and r.get("photo"):
+                    fichier, credit = r["photo"], f"𝕏 @{auteur} : {vis['x']}"
+            if fichier is None and verifiee and vis.get("recherche"):   # la vraie photo officielle (Google Knowledge Graph)
+                fichier, credit = images.photo_kg(vis["recherche"], cache)
+            if fichier is None and verifiee and vis.get("recherche"):   # sinon la vraie photo Wikimedia, par son nom
+                fichier, nom = choisir_photo(vis, cache, deja)
+                if fichier: credit = f"Wikimedia Commons : {nom}"; deja.add(nom)
+            if fichier is None and vis.get("recherche") and (vis.get("archive") or verifiee):   # archives libres (loc.gov)
+                fichier, credit = choisir_archive(vis, cache)
+            requete = vis.get("stock") or (vis.get("prompt") if sans_ia and not vis.get("photo") and not vis.get("recherche") else None)
+            if requete and verifiee:
+                requete = None      # 02/12 (créateur) : plus d'images de banque « sans rapport » dans une actu réelle
+            if fichier is None and requete:
+                # banques libres : vraie vidéo d'abord (Pexels), sinon vraie photo (Pexels, Openverse)
+                requete = mots_stock(requete)
+                mp4, info = images.stock_video(requete, cache, pris_stock, min(8, p["_fin"] - p["_debut"]))
+                if mp4:
+                    import numpy as np
+                    pris_stock.add(info[0]); cle = f"{p['_id']}.{k}"
+                    try: clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True)}, p["_fin"] - p["_debut"])
+                    except PassageInvalide as e: print("  vidéo libre écartée :", e, flush=True); clip = None
+                if mp4 and clip:
+                    img, jpg = premiere_image(clip)
+                    clips[cle] = (clip, info[1])
+                    assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
+                    sources[cle] = f"{info[1]} (vidéo libre)"; fichiers.setdefault(p["_id"], jpg)
+                    continue
+                fichier, info = images.stock_photo(requete, cache, pris_stock)
+                if fichier: pris_stock.add(info[0]); credit = info[1]
+            if fichier is None and vis.get("photo"):
+                fichier = images.photo_commons(vis["photo"], cache)
+                if fichier: credit = f"Wikimedia Commons : {vis['photo']}"; deja.add(vis["photo"])
+            if fichier is None and vis.get("recherche"):
+                fichier, nom = choisir_photo(vis, cache, deja)
+                if fichier: credit = f"Wikimedia Commons : {nom}"; deja.add(nom)
+            if fichier and verifiee and not nette(fichier):
+                print(f"  photo trop petite, écartée (floue en plein écran) : {Path(str(fichier)).name}", flush=True); fichier = None
+            if fichier:
+                prets[(p["_id"], k)] = (fichier, False, credit, vis)
+                # plan long avec peu de photos : une photo DIFFÉRENTE toutes les ~2,2 s au lieu de la même en boucle
+                manque = int((p["_fin"] - p["_debut"]) / theme.get("densite", 2.2)) - len(visuels(p))
+                if credit and credit.startswith("Wikimedia") and manque > 0:
+                    for j, (f2, nom2) in enumerate(AUTRES[:min(manque, 2)]):
+                        if nom2 in deja or (verifiee and not nette(f2)): continue
+                        deja.add(nom2); prets[(p["_id"], 100 + k * 10 + j)] = (f2, False, f"Wikimedia Commons : {nom2}", vis)
+                AUTRES.clear()
+            elif vis.get("prompt") and not sans_ia:
+                f = file.submit(images.illustration, vis["prompt"], style["prompt"], cache, vis.get("graine", p.get("graine", 1)))
+                attente[f] = (p["_id"], k, vis)
+
+    def traiter(pid, k, fichier, generee, credit, vis):
+        cle = f"{pid}.{k}"
+        try:
+            img, dep = images.preparer(fichier, teinte, generee, vis.get("recadrage"))
+        except Exception as e:                    # image illisible (format inconnu, page web) : on s'en passe
+            print(f"  image ignorée ({Path(str(fichier)).name}) : {str(e)[:80]}", flush=True); return
+        assets[cle] = (img, dep, *images.point_fort(dep))
+        sources[cle] = credit; fichiers.setdefault(pid, fichier)
+
+    for (pid, k), (fichier, generee, credit, vis) in prets.items():   # pendant que les illustrations arrivent
+        traiter(pid, k, fichier, generee, credit, vis)
+    for f in as_completed(attente):
+        pid, k, vis = attente[f]
+        fichier = f.result()
+        if fichier: traiter(pid, k, fichier, True, "Illustration générée (Pollinations)", vis)
+    file.shutdown()
+    for p in v["_plans"]:
+        p["_cles"] = sorted((c for c in assets if c.split(".")[0] == str(p["_id"])), key=lambda c: int(c.split(".")[1]))
+    return assets, sources, fichiers, clips
+
+
+CAMS = ["avance", "recule"]      # 02/12 (créateur) : une image fixe, c'est juste un zoom, rien qui la déforme ou la balade
+
+
+def decouper(plans, densite=2.2, clips=None):
+    """Chaque plan devient des sous-plans. Images fixes : un visuel toutes les `densite` secondes environ, puis gros plans
+    quand un visuel revient. Vraies vidéos : chaque clip est joué UNE fois, en continu, à la suite (pas de va-et-vient
+    entre clips, pas de boucle). Les plans de texte gardent la vidéo précédente (ou un visuel flouté) en fond."""
+    clips = clips or {}
+    dernier, joue = None, 0.0           # dernier clip montré et combien de secondes en ont déjà été jouées
+    tous = [c for p in plans for c in p.get("_cles", [])]
+    for i, p in enumerate(plans):
+        cles = p.get("_cles", [])
+        if p["type"] in ("titre", "fiche", "compteur", "score"):
+            p["_fond"] = cles[0] if cles else (dernier or (tous[0] if tous else None))
+            propre = [c for c in cles if c in clips]
+            if propre:                   # 05/12 (Yamal) : le carton a son propre passage de clip → il joue derrière, jamais figé
+                p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": propre[0], "decalage": 0}]
+                dernier, joue = propre[0], p["_fin"] - p["_debut"]; continue
+            if dernier not in clips:     # carton AVANT tout clip (souvent le tout début) : le 1er clip démarre déjà derrière,
+                suivant = next((c for c in tous if c in clips), None)        # jamais une image figée (02/12, 1 vue)
+                if suivant: dernier, joue = suivant, 0.0
+            # pendant un carton, la dernière vidéo continue (image tenue si elle est finie) au lieu d'une image figée
+            p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": dernier, "decalage": joue}] if dernier in clips else []
+            joue += p["_fin"] - p["_debut"]
+            continue
+        if not cles:
+            # 04/12 (Odetari : photo introuvable → 11 s d'écran noir) : un plan resté sans image garde le clip en cours
+            # (ou prend le prochain clip), comme un carton ; jamais un fond noir
+            if dernier not in clips: dernier, joue = next((c for c in tous if c in clips), None), 0.0
+            p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": dernier, "decalage": joue}] if dernier in clips else []
+            joue += p["_fin"] - p["_debut"]; continue
+        d = p["_fin"] - p["_debut"]
+        if all(c in clips for c in cles):
+            pas = d / len(cles)
+            p["_sous"] = [{"debut": p["_debut"] + j * pas, "fin": p["_debut"] + (j + 1) * pas, "cle": c,
+                           "decalage": joue if (j == 0 and c == dernier) else 0,      # le clip commencé sous un carton continue
+                           "camera": "fixe", "zoom": 1.0, "focus": 0.5} for j, c in enumerate(cles)]
+            dernier, joue = cles[-1], pas; continue
+        n = max(len(cles), min(int(round(d / densite)), int(d // 1.2) or 1))
+        pas = d / n
+        p["_sous"] = []
+        for j in range(n):
+            cle = cles[j % len(cles)]
+            detail = j >= len(cles) and (j // len(cles)) % 2 == 1
+            p["_sous"].append({"debut": p["_debut"] + j * pas, "fin": p["_debut"] + (j + 1) * pas, "cle": cle,
+                               "camera": p.get("camera", CAMS[(i + j) % len(CAMS)]) if j == 0 else CAMS[(i + j) % len(CAMS)],
+                               "zoom": 1.0, "focus": p.get("focus", 0.5)})      # plus de « gros plan » x1,55 : flou
+        dernier = cles[-1]
+    return plans
+
+
+def son_des_clips(plans, clips, mix):
+    """Le son d'origine d'un clip (une chanson, un cri, une réplique) joué sous la voix pendant son passage,
+    quand le plan le demande (`"son": true` ou un volume 0-1). Sinon les clips restent muets sous la voix."""
+    pistes = []
+    for p in plans:
+        for sp in p.get("_sous", []):
+            cle = sp.get("cle")
+            if cle not in SONS or cle not in clips: continue
+            src, deb = ORIGINE.get(clips[cle][0], (None, 0))
+            if src: pistes.append((src, deb + sp.get("decalage", 0), sp["debut"], sp["fin"] - sp["debut"], SONS[cle], cle in VOIX_SEULES))
+    if not pistes: return
+    entrees, filtres = ["-i", str(mix)], []
+    from .surete import voix_seules
+    for k, (src, deb, t0, d, vol, seules) in enumerate(pistes, 1):
+        # son d'origine entier (bruitages, moteur, cris : c'est ce qui rend le clip vivant) ; Demucs seulement si demandé
+        propre = voix_seules(src, deb, d, Path(str(mix)).parent / "cache" / "sons") if seules else None
+        if propre: entrees += ["-t", f"{d:.2f}", "-i", str(propre)]
+        else: entrees += ["-ss", f"{deb:.2f}", "-t", f"{d:.2f}", "-i", src]
+        filtres.append(f"[{k}:a]volume={vol},afade=t=in:d=0.3,afade=t=out:st={max(0, d - 0.4):.2f}:d=0.4,"
+                       f"adelay={int(t0 * 1000)}|{int(t0 * 1000)}[s{k}]")
+    # le son des clips passe SOUS la voix : compressé dès que la voix parle (sidechain), puis mêlé au mix
+    filtres.append("".join(f"[s{k}]" for k in range(1, len(pistes) + 1)) +
+                   (f"amix=inputs={len(pistes)}:normalize=0[clips];" if len(pistes) > 1 else "anull[clips];") +
+                   "[0:a]asplit=2[v1][v2];[clips][v2]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[cd];"
+                   "[v1][cd]amix=inputs=2:normalize=0:duration=first[m]")
+    sortie = Path(str(mix) + ".son.wav")
+    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *entrees, "-filter_complex", ";".join(filtres),
+                        "-map", "[m]", str(sortie)], capture_output=True, text=True)
+    if r.returncode == 0: sortie.replace(mix); print(f"  son d'origine gardé sur {len(pistes)} passage(s)", flush=True)
+    else: print("  son d'origine non mixé :", r.stderr[-200:], flush=True)
+
+
+def planche_video(mp4, chemin, pas=1.0):
+    """Planche-contact d'après la vidéo finale : une image par seconde, 8 par ligne."""
+    from . import habillage_html
+    rangs = max(1, -(-int(habillage_html._duree(mp4) / pas) // 8))
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-vf",
+                    f"fps={1 / pas},scale=216:384,tile=8x{rangs}", "-frames:v", "1", "-q:v", "3", str(chemin)], check=True)
+
+
+def faire_miniature(v, dossier, fichiers, th, candidats=()):
+    """Miniature d'un Short : verticale, la meilleure image de la vidéo (nette, colorée) + les 3 mots de la miniature.
+    Sans images candidates : l'ancienne miniature 16:9 (plans choisis dans « miniature.plans »)."""
+    m = v.get("miniature", {})
+    if candidats:
+        try:
+            choisie = miniature.verticale(dossier / "miniature.jpg", candidats, m.get("titre") or v["titre"],
+                                          th["style_visuel"]["couleurs"])
+            print(f"  miniature verticale : {Path(choisie).name}", flush=True); return
+        except Exception as e:
+            print("  miniature verticale impossible :", e, flush=True)
+    choix = [i - 1 for i in m.get("plans", [])] or sorted(fichiers)[:2]
+    imgs = [fichiers[i] for i in choix if i in fichiers][:2]
+    miniature.fabriquer(dossier / "miniature.jpg", *(imgs + [None, None])[:2], m.get("titre", v["titre"]),
+                        m.get("tampon"), th["style_visuel"]["couleurs"])
+
+
+def fabriquer(dossier, planche_seule=False):
+    dossier = Path(dossier); v = lire(dossier)
+    from . import qualite                     # 04/12 : un brouillon cassé est jeté et réécrit, jamais une panne en boucle
+    casse = [b for b in qualite.controler(v)[0] if b.startswith(("aucun plan", "script coupé"))]
+    if casse:
+        v["statut"] = "rejete"; v["rejet"] = "brouillon cassé : " + " ; ".join(casse); v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
+        ecrire(dossier, v); (config.RACINE.parent / "refaire.flag").write_text(v["id"])
+        print("  " + v["rejet"] + " → créneau réécrit", flush=True); return
+    c = verifier(v); th = c["theme_detail"]
+    t0 = time.time()
+    if v.get("dialogue"): v["script"] = " ".join(r["dit"].strip() for r in v["dialogue"])   # texte dit = toutes les répliques
+    script = v["script"].strip()
+    from .oral import a_dire                     # 04/12 : l'empreinte suit le texte DIT (prononciation corrigée → voix refaite)
+    dit = a_dire(script, c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"), v.get("prononciation"))
+    empreinte = hashlib.md5(f"{script}{dit}{c['voix']}{v.get('voix_persos')}{'fixe2' if v.get('dialogue') else ''}".encode()).hexdigest()[:10]
+    wav, calage_f = dossier / "voix.wav", dossier / "mots.json"
+    sauve = dossier / "cache" / f"voix_{empreinte}.wav"           # la voix survit d'une fabrication à l'autre
+    if not wav.exists() and sauve.exists(): import shutil; shutil.copy(sauve, wav)
+    # 06/12 (leçon voix-cache-moteur) : une voix gardée n'est reprise que si son moteur est connu et accepté ; sinon une
+    # vidéo « refaite avec la voix Gemini » ressortait avec l'ancienne voix de secours restée en cache.
+    from .qualite import voix_refusee
+    ancien = json.loads(calage_f.read_text()) if calage_f.exists() else {}
+    if ancien.get("empreinte") == empreinte and (not ancien.get("voix") or voix_refusee({"voix_utilisee": ancien["voix"]})):
+        print(f"Voix en cache rejetée (moteur « {ancien.get('voix') or 'inconnu'} ») : voix refaite", flush=True)
+        for f in (wav, sauve, calage_f): f.unlink(missing_ok=True)
+    elif ancien.get("empreinte") == empreinte: v["voix_utilisee"] = ancien["voix"]
+    if not wav.exists() or not calage_f.exists() or json.loads(calage_f.read_text()).get("empreinte") != empreinte:
+        for essai in range(3):     # la voix peut dérailler sur une phrase : on la refait avec un autre tirage
+            os.environ["SQUABOT_VOX_GRAINE"] = str(100 * essai)
+            print("Voix…" + (f" (essai {essai + 1})" if essai else ""), flush=True)
+            if v.get("dialogue"):                # plusieurs personnages, une voix chacun (format drama)
+                _, utilisee = voix.synthese_dialogue(v["dialogue"], wav, v.get("voix_persos") or {}, v.get("consigne_jeu", ""))
+            else:
+                _, utilisee = voix.synthese_auto(script, wav, c["voix"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"),
+                                                 v.get("prononciation"))
+            v["voix_utilisee"] = utilisee
+            print("Calage mot à mot…", flush=True)
+            mots = voix.calage(wav, script, langue=c.get("langue", "fr"))
+            fautes = [] if v.get("dialogue") else voix.fautes_orales(script)
+            if not voix.mal_dit(mots) and not fautes: break
+            print("  voix mal prononcée par endroits" + (f" : {fautes}" if fautes else ""), flush=True)
+        else:
+            v["alerte"] = "voix mal prononcée par endroits" + (f" (« {fautes[0][0]} » dit « {fautes[0][1]} »)" if fautes else "") + " : à écouter avant de poster"
+        calage_f.write_text(json.dumps({"empreinte": empreinte, "voix": v.get("voix_utilisee"), "mots": mots}, ensure_ascii=False))
+        sauve.parent.mkdir(exist_ok=True); import shutil; shutil.copy(wav, sauve)
+    mots = json.loads(calage_f.read_text())["mots"]
+    if v.get("ultra_cut", True):
+        wav, mots = serrer_silences(mots, wav, dossier, laisser=0.35 if v.get("dialogue") else 0.25)
+    wav, mots = appliquer_pauses(v, mots, wav, dossier)
+    # minutage de la voix TELLE QU'ELLE EST DANS LA VIDÉO (après ultra cut et pauses) : la suite (clips H3, sous-titres)
+    # doit lire celui-ci, pas mots.json (voix brute) — sinon tout se décale (bug du loyer, 03/12)
+    (dossier / "mots_montage.json").write_text(json.dumps({"mots": mots}, ensure_ascii=False))
+    import soundfile as sf
+    duree = round(sf.info(str(wav)).duration + 0.4, 2)
+    v["_plans"] = resoudre_plans(v, mots, duree)
+    # vidéos de clips : un plan sans image (carton « MAGIE ? »…) garde le clip en cours au lieu d'un écran noir
+    dernier_clip = None
+    for p in v["_plans"]:
+        vs = visuels(p)
+        if any(w.get("x") for w in vs): dernier_clip = next(w["x"] for w in vs if w.get("x"))
+        elif not vs and dernier_clip and th.get("images_ia") is False and not th.get("photos"):
+            p["visuels"] = [{"x": dernier_clip}]
+    candidats = []
+    anime = v.get("format_visuel") == "anime"           # histoire en dessin animé (anime.py)
+    if anime:
+        print("Dessins et scènes animées…", flush=True)
+        assets, sources, clips = {}, {}, {}
+        html = True
+        impacts = [p["_debut"] for p in v["_plans"] if p.get("tampon")]
+    else:
+        print("Images…", flush=True)
+        assets, sources, fichiers, clips = preparer_images(v, th, dossier)
+        decouper(v["_plans"], th.get("densite", 2.2), clips)
+        html = (th.get("style_visuel") or {}).get("habillage", "html") == "html"   # 04/12 : HTML (style viral) par défaut partout
+        r = Rendu(v, mots, assets, th, duree, clips, nu=html)
+        impacts = r.impacts
+        if not html: r.planche(dossier / "planche.jpg")
+    if planche_seule: return
+    print("Son…", flush=True)
+    dernier = v["_plans"][-1]["_debut"]
+    recents = []                              # musiques des 12 dernières vidéos de la chaîne : on n'en reprend aucune
+    for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json"))[-80:]:
+        try: w = json.loads(f.read_text())
+        except Exception: continue
+        if w.get("compte") == v["compte"] and w.get("id") != v["id"] and w.get("credit_musique"): recents.append(w["credit_musique"])
+    fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])
+    son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
+              coupes=[p["_debut"] for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])])
+    son_des_clips(v["_plans"], clips, dossier / "mix.wav")
+    print("Rendu…", flush=True)
+    sortie = dossier / ("fond.mp4" if html else "video.mp4")
+    if anime:
+        if v.get("moteur") == "cartoon":                 # personnages du moteur maison (cartoon.py)
+            from . import cartoon
+            sortie, fichiers = cartoon.rendre(v, v["_plans"], dossier, duree, dossier / "mix.wav", mots)
+        else:
+            from . import anime as an
+            sortie, fichiers = an.rendre(v, v["_plans"], dossier, duree, dossier / "mix.wav")
+    p = None if anime else subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+                          "-r", str(FPS), "-i", "-", "-i", str(dossier / "mix.wav"), "-c:v", "libx264", "-preset", "slow" if not html else "fast",
+                          "-crf", "17" if not html else "12", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest",
+                          "-movflags", "+faststart", str(sortie)], stdin=subprocess.PIPE)
+    n = int(duree * FPS)
+    for i in range(n if p else 0):
+        p.stdin.write(r.image(i / FPS).tobytes())
+        if i % 300 == 0: print(f"  {i}/{n}", flush=True)
+    if p: p.stdin.close(); p.wait()
+    if html:
+        print("Habillage HTML (HyperFrames)…", flush=True)
+        from . import habillage_html
+        srcs = []                                # badges de source : qui a posté le clip à l'écran
+        for q in v["_plans"]:
+            noms = [clips[c][1] for c in q.get("_cles", []) if c in clips]
+            if not noms: continue
+            if srcs and srcs[-1][2] == noms[0] and abs(srcs[-1][1] - q["_debut"]) < .05: srcs[-1] = (srcs[-1][0], q["_fin"], noms[0])
+            else: srcs.append((q["_debut"], q["_fin"], noms[0]))
+        c = config.compte(v["compte"])
+        style_h = "conte" if anime else th["style_visuel"].get("habillage_style", "viral")   # 04/12 : serif + barre rouge bannis
+        try:                                     # 04/12 : fond sans texte → netteté du début + place du texte par plan
+            from . import placement
+            mf = placement.mesurer(sortie, v["_plans"], duree)
+            v["mesures_fond"] = {"net": mf["net"], "ouverture": placement.ouverture_floue(mf["net"])}
+            print("  place du texte :", {k: y for k, y in mf["y"].items() if y != 960} or "milieu partout", flush=True)
+        except Exception as e: print("  mesures du fond :", e, flush=True)
+        sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, style_h,
+                                       (c or {}).get("nom", v["compte"]), srcs, th["style_visuel"].get("polices"))
+        try:                                     # 04/12 (lot 2) : titre de l'accroche DERRIÈRE le sujet, s'il reste lisible
+            from . import derriere
+            derriere.appliquer(sortie, dossier / "fond.mp4", v["_plans"])
+        except Exception as e: print("  texte derrière le sujet :", e, flush=True)
+        try: candidats = miniature.images_cles(dossier / "fond.mp4", v["_plans"], dossier)   # images SANS textes
+        except Exception as e: print("  images de miniature :", e, flush=True)
+        (dossier / "fond.mp4").unlink(missing_ok=True)    # fond sans habillage : lourd, plus utile
+    if (config.compte(v["compte"]) or {}).get("appel_action", True):
+        from . import appel                       # 04/12 : UN bouton tiré au hasard, au milieu ou à la fin
+        appel.ajouter(sortie, v, mots)
+    if html: planche_video(sortie, dossier / "planche.jpg")
+    faire_miniature(v, dossier, fichiers, th, candidats)
+    depot = os.environ.get("SQUABOT_DEPOT_DONNEES") or os.environ.get("GITHUB_REPOSITORY")
+    if depot:                                    # la vidéo est rangée dans une release du dépôt des données
+        v["video_url"] = f"https://github.com/{depot}/releases/download/{v['id']}/video.mp4"
+    v["duree"] = duree
+    v["credits_images"] = sorted(set(x for x in sources.values() if x))
+    if any(isinstance(p.get("badge"), dict) and p["badge"].get("emoji") for p in v.get("plans") or []):
+        v["credits_images"].append("Émojis : Twemoji (CC-BY 4.0)")       # licence des graphismes : crédit obligatoire
+    v["credit_musique"] = credit_musique
+    # minutage des plans : sert à relier la courbe de décrochage YouTube au plan qu'on voyait (palmares.py)
+    v["minutage"] = [[round(p.get("_debut", 0), 2), p.get("type"), (p.get("a") or "")[:40],
+                      "clip" if any(w.get("x") for w in (p.get("visuels") or [])) else
+                      "image" if p.get("visuels") or p.get("fichier") else "graphique", (p.get("texte") or "")[:30]]
+                     for p in v["_plans"]]
+    from . import surete                         # filet NudeNet : rien de dénudé ne part seul
+    nu = surete.nudite(sortie)
+    if nu:
+        v["alerte"] = f"nudité possible à {', '.join(f'{t:.0f} s' for t, _, _ in nu[:5])} : à regarder avant de poster"
+        print("  " + v["alerte"], flush=True)
+    try:                                         # contrôle comme le créateur la regarderait (controle.py)
+        from . import controle
+        c = controle.controler(v, sortie, ia=True)
+        v["controle"] = c
+        print("Contrôle :", controle.resume(c), flush=True)
+        graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave" and not p["quoi"].startswith("(IA)")]
+        if graves and not v.get("alerte"):
+            v["alerte"] = "contrôle : " + " ; ".join(graves)
+        ia_graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave" and p["quoi"].startswith("(IA)")]
+        if ia_graves and not v.get("alerte") and not v.get("statut_force"):
+            v["alerte"] = "contrôle IA : " + " ; ".join(ia_graves)[:400]
+    except Exception as e:
+        print("  contrôle impossible :", str(e)[:200], flush=True)
+    # 03/12 (créateur) : 1 vidéo par jour minimum. Une vidéo qui ne passe pas le contrôle n'attend personne : elle est
+    # rejetée et le rédacteur réécrit tout de suite son créneau. Chaîne en validation manuelle : on la montre.
+    # 06/12 : en validation auto, plus de « à vérifier » : tout refus est jeté (réécriture jusqu'à 8 refus par jour et par chaîne).
+    if v.get("alerte") and not v.get("statut_force"):
+        manuel = str((config.compte(v.get("compte")) or {}).get("validation", "auto")).startswith("manuel")
+        jour = time.strftime("%Y-%m-%d")
+        deja = sum(1 for f in (config.RACINE / "data" / "videos").glob("*/video.json")
+                   if f'"rejet_auto": "{jour}' in f.read_text() and f'"compte": "{v.get("compte")}"' in f.read_text())
+        # 06/12 (créateur : « les vidéos à vérifier, j'ai pas le temps ») : plus jamais « à vérifier » en validation auto :
+        # toute vidéo qui rate le contrôle est jetée ; au-delà de 8 refus du jour sur la chaîne on ne réécrit plus
+        # (la ronde cherche la cause, publier.combler remplit le jour avec une vidéo prête)
+        if not manuel:
+            v["statut_force"] = "rejete"; v["rejet"] = "contrôle auto : " + v.pop("alerte")
+            v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
+            try:
+                from . import lecons
+                v["lecon"] = lecons.classer(v["rejet"])
+            except Exception: pass
+            with (config.RACINE / "data" / "analyse" / "apprentissages.md").open("a") as fh:
+                fh.write(f"\n- {time.strftime('%d/%m/%Y')} · contrôle auto ({v.get('compte')}) : « {v.get('titre')} » refusée — "
+                         + v["rejet"][15:300] + ". Ne pas refaire ce montage.\n")
+            if deja < 8: (config.RACINE.parent / "refaire.flag").write_text(v["id"])
+            print(("  refusée, créneau réécrit : " if deja < 8 else "  refusée (8 refus aujourd'hui, pas de réécriture) : ")
+                  + v["rejet"][:200], flush=True)
+    v["statut"] = v.pop("statut_force", None) or ("a_verifier" if v.get("alerte") else "prete")   # prête : partira seule
+    if v.get("alerte"):
+        from .notif import envoyer
+        envoyer(f"À vérifier : {v.get('titre', v['id'])}", v["alerte"], 4, "warning")
+    v["fabriquee_le"] = time.strftime("%Y-%m-%d %H:%M")
+    ecrire(dossier, v)
+    print(f"Terminé en {time.time() - t0:.0f} s : {sortie}", flush=True)

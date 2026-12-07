@@ -1,0 +1,194 @@
+# Fabrique les vidéos « a_fabriquer » des données privées, en parallèle (une machine par vidéo).
+# Toutes les 30 min, ou relancée par la tournée. Entrée « seul » : une seule vidéo.
+name: Fabriquer les vidéos
+on:
+  workflow_dispatch:
+    inputs:
+      seul:
+        description: "Identifiant d'une seule vidéo"
+        required: false
+        default: ""
+  schedule:
+    - cron: "*/30 * * * *"
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: fabrication-${{ inputs.seul }}
+  cancel-in-progress: false
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    outputs:
+      ids: ${{ steps.l.outputs.ids }}
+    steps:
+      - id: cle
+        env: {T: "${{ secrets.SQUABOT_TOKEN }}"}
+        run: if [ -z "$T" ]; then echo "Clé SQUABOT_TOKEN absente."; echo "ok=non" >> $GITHUB_OUTPUT; else echo "ok=oui" >> $GITHUB_OUTPUT; fi
+      - uses: actions/checkout@v4
+        if: steps.cle.outputs.ok == 'oui'
+      - uses: actions/checkout@v4
+        if: steps.cle.outputs.ok == 'oui'
+        with:
+          repository: 84dr55wgm2-eng/squabot
+          token: ${{ secrets.SQUABOT_TOKEN }}
+          path: donnees
+      - id: l
+        if: steps.cle.outputs.ok == 'oui'
+        env: {SEUL: "${{ inputs.seul }}"}
+        run: |
+          pip install -q PyYAML==6.0.3 soundfile numpy
+          ids=$(SQUABOT_DONNEES=donnees python -c "
+          import json, glob, os
+          s = os.environ.get('SEUL')
+          l = [{**json.load(open(f)), 'id': os.path.basename(os.path.dirname(f))} for f in sorted(glob.glob('donnees/data/videos/*/video.json'))]
+          import datetime, hashlib, sys; sys.path.insert(0, '.')
+          maintenant = datetime.datetime.utcnow() + datetime.timedelta(hours=1)        # ≈ heure de Paris
+          def presse(v):   # sortie dans moins de 10 h : on n'attend pas la voix de Kaggle
+              try: return datetime.datetime.strptime(v.get('date_prevue', ''), '%Y-%m-%d %H:%M') - maintenant < datetime.timedelta(hours=10)
+              except ValueError: return True
+          def voix_prete(v):
+              from squabot import config, voix, oral
+              c = config.compte(v['compte']) or {}
+              t = oral.a_dire(v.get('script', ''), c.get('langue', 'fr'), c.get('registre', 'jeune'), c.get('accent'))
+              if (c.get('voix') or {}).get('modele') == 'gemini': return True     # Gemini : rapide, pas besoin de Kaggle
+              return voix.voix_pretes(t, c.get('voix') or {}).exists()
+          l = [v['id'] for v in l if v.get('statut') == 'a_fabriquer' and (not s or v['id'] == s)
+               and (s or presse(v) or voix_prete(v))]
+          print(json.dumps(l[:10]))")
+          echo "ids=$ids" >> $GITHUB_OUTPUT; echo "À fabriquer : $ids"
+  fabriquer:
+    needs: liste
+    if: needs.liste.outputs.ids != '' && needs.liste.outputs.ids != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        id: ${{ fromJSON(needs.liste.outputs.ids) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    concurrency:
+      group: video-${{ matrix.id }}
+      cancel-in-progress: false
+    env:
+      SQUABOT_DONNEES: donnees
+      SQUABOT_DEPOT_DONNEES: 84dr55wgm2-eng/squabot
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot
+          token: ${{ secrets.SQUABOT_TOKEN }}
+          path: donnees
+      - uses: actions/setup-python@v5
+        with:
+          python-version: |
+            3.12
+            3.13
+          cache: pip
+      - name: Outils
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg espeak-ng
+          pip install -r requirements.txt
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: habillage/package-lock.json}
+      - name: Habillage HTML (Kinetograph, HyperFrames en secours)
+        run: |
+          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1 >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1)
+          npm ci --prefix habillage --no-audit --no-fund
+          echo "SQUABOT_HYPERFRAMES=$PWD/habillage" >> "$GITHUB_ENV"
+          habillage/node_modules/.bin/hyperframes telemetry disable || true
+      - name: Moteur dessin animé (code tiers figé, sans scripts d'installation)
+        run: npm ci --prefix animation --ignore-scripts --no-audit --no-fund
+      - name: Voix VoxCPM2 en cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/vox
+          key: vox-${{ hashFiles('squabot/vox.py') }}-v2
+          restore-keys: vox-
+      - name: Voix VoxCPM2 (Python 3.12 à part)
+        run: |
+          if [ ! -x /tmp/vox/bin/python ]; then
+            python3.12 -m venv /tmp/vox
+            /tmp/vox/bin/pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+            /tmp/vox/bin/pip install -q "voxcpm @ git+https://github.com/OpenBMB/VoxCPM" soundfile numpy faster-whisper==1.2.1
+          fi
+          /tmp/vox/bin/python -c "import demucs" 2>/dev/null || /tmp/vox/bin/pip install -q demucs==4.0.1
+          # Pocket TTS (secours sans quota des voix féminines) : Python à part, version figée
+          [ -x /tmp/vox/pocket/bin/pocket-tts ] || { python3.12 -m venv /tmp/vox/pocket && /tmp/vox/pocket/bin/pip install -q "pocket-tts==4.0.1" --extra-index-url https://download.pytorch.org/whl/cpu; } || true
+          echo "SQUABOT_POCKET=/tmp/vox/pocket/bin/pocket-tts" >> "$GITHUB_ENV"
+          echo "SQUABOT_VOX_PYTHON=/tmp/vox/bin/python" >> "$GITHUB_ENV"
+      - name: Modèles en cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/squabot
+            ~/.cache/huggingface
+          key: modeles-v2
+      - name: Voix et images déjà faites
+        uses: actions/cache@v4
+        with:
+          path: donnees/data/videos/${{ matrix.id }}/cache
+          key: cache-${{ matrix.id }}-${{ github.run_id }}
+          restore-keys: cache-${{ matrix.id }}-
+      - name: Fabrication
+        env:
+          GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+          GH_REPO: 84dr55wgm2-eng/squabot
+          X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+          PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          X_CT0: ${{ secrets.X_CT0 }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ID: ${{ matrix.id }}
+        run: |
+          dossier="donnees/data/videos/$ID"
+          st=$(python -c "import json;print(json.load(open('$dossier/video.json')).get('statut'))")
+          [ "$st" != "a_fabriquer" ] && { echo "Déjà faite ($st)"; exit 0; }
+          python -c "import json,hashlib;v=json.load(open('$dossier/video.json'));print(hashlib.sha1(json.dumps([v.get('script'),v.get('plans')],ensure_ascii=False).encode()).hexdigest())" > "$RUNNER_TEMP/empreinte_$ID"
+          python -m squabot fabriquer "$dossier"
+          gh release create "$ID" --title "$ID" --notes "Vidéo fabriquée par squabot" --prerelease \
+            "$dossier/video.mp4" "$dossier/miniature.jpg" 2>/dev/null \
+            || gh release upload "$ID" "$dossier/video.mp4" "$dossier/miniature.jpg" --clobber
+      - name: Enregistrer dans les données privées
+        env: {ID: "${{ matrix.id }}"}
+        run: |
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          printf 'data/videos/*/video.mp4\ndata/videos/*/*.wav\ndata/videos/*/cache/\n' >> .git/info/exclude
+          (cd .. && python -m squabot etat) || true
+          git add -A data/avatars 2>/dev/null || true
+          git add -A data/analyse/conso 2>/dev/null || true
+          git add -A "data/videos/$ID" data/etat.json data/voix-references 2>/dev/null || git add -A "data/videos/$ID" data/etat.json
+          git diff --cached --quiet && exit 0
+          # script ou plans modifiés pendant la fabrication (leçon fabrique-version-perimee) : on n'écrase pas, on refait
+          git fetch -q origin main
+          e=$(git show "origin/main:data/videos/$ID/video.json" | python -c "import json,sys,hashlib;v=json.load(sys.stdin);print(hashlib.sha1(json.dumps([v.get('script'),v.get('plans')],ensure_ascii=False).encode()).hexdigest())")
+          if [ -f "$RUNNER_TEMP/empreinte_$ID" ] && [ "$e" != "$(cat "$RUNNER_TEMP/empreinte_$ID")" ]; then
+            echo "Script modifié pendant la fabrication : version périmée jetée, nouvelle fabrication"
+            GH_TOKEN=${{ github.token }} bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml --repo ${{ github.repository }} -f seul="$ID" || true; exit 0
+          fi
+          # rejetée pendant la fabrication ? on ne l'écrase pas
+          git show "origin/main:data/videos/$ID/video.json" 2>/dev/null | grep -q '"statut": "rejete"' && { echo "Rejetée entre-temps : non enregistrée"; exit 0; }
+          git commit -m "Vidéo fabriquée : $ID [skip ci]"
+          for i in 1 2 3 4 5 6; do git pull --rebase --autostash -X theirs origin main && git push && exit 0; sleep $((i * 7)); done
+          exit 1
+      - name: Rejetée par le contrôle auto ? Le rédacteur réécrit le créneau
+        if: always()
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          [ -f refaire.flag ] || exit 0
+          echo "Refusée par le contrôle : $(cat refaire.flag)"; bash "$GITHUB_WORKSPACE/outils/relancer.sh" redacteur.yml --repo ${{ github.repository }} -f max=1 || true
+  publier:
+    needs: fabriquer
+    if: always() && needs.fabriquer.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        # pas de copie de l'usine dans cette tâche : réessai en ligne (leçon relance-reessaie)
+        run: for i in 1 2 3 4 5; do gh workflow run publier.yml --repo ${{ github.repository }} && exit 0; sleep $((i * 10)); done; exit 1

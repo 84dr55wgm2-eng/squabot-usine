@@ -1,0 +1,45 @@
+# Cœur de l'usine : GitHub ne garantit pas ses horaires programmés (ils peuvent sauter des heures entières).
+# Ce cœur tourne ~5 h 50 d'affilée, relance chaque étape à son rythme, puis se relance lui-même.
+# Les horaires « schedule » des autres workflows restent en secours.
+name: Cœur (relance continue)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "3 */6 * * *"          # secours si la chaîne se casse
+permissions:
+  actions: write
+  contents: read
+concurrency: {group: coeur, cancel-in-progress: false}
+jobs:
+  battre:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env: {GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}"}
+    steps:
+      - name: Battre toutes les 30 min pendant ~5 h 50
+        run: |
+          gr() { for i in 1 2 3 4 5; do gh workflow run "$@" && return 0; sleep $((i * 20)); done; return 1; }   # leçon relance-reessaie
+          lance() { gr "$1" --repo "$R" && echo "$(date -u +%H:%M) → $1" || echo "échec $1"; }
+          age_h() {   # heures depuis le dernier lancement d'un workflow (999 si jamais)
+            d=$(gh api "repos/$R/actions/workflows/$1/runs?per_page=1" --jq '.workflow_runs[0].created_at' 2>/dev/null)
+            [ -z "$d" ] && { echo 999; return; }
+            echo $(( ( $(date -u +%s) - $(date -u -d "$d" +%s) ) / 3600 ))
+          }
+          for i in $(seq 1 12); do
+            lance publier.yml
+            lance fabriquer.yml
+            lance veille.yml
+            lance tendances.yml
+            [ $((i % 2)) -eq 1 ] && lance x.yml
+            [ $((i % 4)) -eq 1 ] && lance voix-kaggle.yml               # voix en lot sur la carte graphique (toutes les 2 h)
+            [ "$(age_h cerveau.yml)" -ge 10 ] && lance cerveau.yml     # Opus : ~2 fois par jour
+            # 04/12 : les horaires « schedule » de GitHub ne partent pas → le cœur lance aussi le rédacteur (2 h) et la récolte H3
+            [ "$(age_h redacteur.yml)" -ge 2 ] && lance redacteur.yml
+            lance drama-h3-recolte.yml
+            [ "$(age_h drama-auto.yml)" -ge 2 ] && lance drama-auto.yml    # 04/12 : Frigodrama en pilote automatique
+            [ "$(age_h ia-tpu.yml)" -ge 1 ] && lance ia-tpu.yml       # 04/12 : garder sa place dans la file TPU Kaggle (11-24 h)
+            if [ "$i" -lt 12 ]; then sleep 1740; fi      # 04/12 : test-et-sleep au 12e tour = code 1 = faux échec
+          done
+      - name: Se relancer
+        if: always()
+        run: for i in 1 2 3 4 5; do gh workflow run coeur.yml --repo "$R" && exit 0; sleep $((i * 20)); done; exit 1   # leçon relance-reessaie

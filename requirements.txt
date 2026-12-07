@@ -1,0 +1,21 @@
+kokoro-onnx==0.6.1
+faster-whisper==1.2.1
+numpy==2.5.3
+onnxruntime==1.29.0
+opencv-python-headless==5.1.0.95
+pillow==12.3.0
+PyYAML==6.0.3
+soundfile==0.14.0
+edge-tts==7.3.1
+tokenizers==0.22.2
+cryptography==50.0.1
+gallery-dl==1.32.21
+scenedetect==0.6.7.1
+rapidocr==3.4.5
+yt-dlp==2026.11.23
+nudenet==3.4.2
+Scweet==5.8.3
+rembg==2.0.67
+json-repair==0.64.10
+sherpa-onnx==2.0.3          # SenseVoice : événements sonores (interet.py)
+cairosvg==2.9.1

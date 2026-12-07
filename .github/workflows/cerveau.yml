@@ -1,0 +1,96 @@
+# Tournée de nuit : Claude (abonnement) choisit les sujets, écrit les vidéos, relit celles d'hier.
+# Inactif tant que le secret CLAUDE_CODE_OAUTH_TOKEN n'existe pas (créé par « claude setup-token »).
+name: Cerveau (tournée de nuit)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * *"     # nuit
+    - cron: "47 11 * * *"    # midi
+permissions:
+  contents: write
+  actions: write
+  id-token: write
+concurrency:
+  group: cerveau
+jobs:
+  tournee:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      SQUABOT_DONNEES: donnees
+    steps:
+      - name: Jeton présent ?
+        id: jeton
+        env: {J: "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"}
+        run: |
+          if [ -z "$J" ]; then echo "Pas de jeton Claude : tournée sautée."; echo "ok=non" >> $GITHUB_OUTPUT; else echo "ok=oui" >> $GITHUB_OUTPUT; fi
+      - uses: actions/checkout@v4
+        if: steps.jeton.outputs.ok == 'oui'
+      - name: Données privées
+        if: steps.jeton.outputs.ok == 'oui'
+        uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot
+          token: ${{ secrets.SQUABOT_TOKEN }}
+          path: donnees
+      - uses: actions/setup-python@v5
+        if: steps.jeton.outputs.ok == 'oui'
+        with: {python-version: "3.13", cache: pip}
+      - if: steps.jeton.outputs.ok == 'oui'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt fastembed==0.9.1
+      - uses: actions/cache@v4
+        with: {path: ~/.cache/squabot/sensevoice, key: sensevoice-int8-20240717}
+      - name: Modèle SenseVoice (rires, applaudissements, émotions)
+        continue-on-error: true
+        run: ls ~/.cache/squabot/sensevoice/*/model.int8.onnx >/dev/null 2>&1 || (mkdir -p ~/.cache/squabot/sensevoice && curl -sL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2 | tar xj -C ~/.cache/squabot/sensevoice --wildcards '*/model.int8.onnx' '*/tokens.txt')
+      - name: Clips 𝕏 candidats, regardés avant l'écriture
+        if: steps.jeton.outputs.ok == 'oui'
+        continue-on-error: true
+        env:
+          X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+          X_CT0: ${{ secrets.X_CT0 }}
+        run: python -m squabot x candidats
+      - name: Réglages
+        if: steps.jeton.outputs.ok == 'oui'
+        id: reglages
+        run: |
+          python -c "import yaml;c=yaml.safe_load(open('donnees/cerveau.yaml'));print(f\"modele={c['modele']}\");print(f\"tours={c['tours_max']}\")" >> $GITHUB_OUTPUT
+          echo "date=$(TZ=Europe/Paris date '+%Y-%m-%d %H:%M (heure de Paris)')" >> $GITHUB_OUTPUT
+      - name: Tournée de Claude
+        if: steps.jeton.outputs.ok == 'oui'
+        uses: anthropics/claude-code-action@v1
+        env:
+          X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+          X_CT0: ${{ secrets.X_CT0 }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "github-actions"   # 05/12 : le Cœur (bot du dépôt) le relance ; refusé sinon (3 échecs)
+          prompt: |
+            Nous sommes le ${{ steps.reglages.outputs.date }}. Les données privées (comptes/, themes/, data/, cerveau.yaml…)
+            sont dans le dossier donnees/ ; le moteur est ici. Suis exactement les consignes de donnees/docs/tournee.md.
+          claude_args: >-
+            --model ${{ steps.reglages.outputs.modele }}
+            --max-turns ${{ steps.reglages.outputs.tours }}
+            --allowedTools "Read,Write,Edit,Glob,Grep,WebFetch,WebSearch,Bash(python -m squabot verifier),Bash(python -m squabot variete),Bash(python -m squabot drama consigne:*),Bash(python -m squabot drama deposer:*),Bash(python -m squabot x regarder:*),Bash(ls:*),Bash(date:*)"
+      - name: Enregistrer et lancer la fabrication
+        if: steps.jeton.outputs.ok == 'oui'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          python -m squabot etat || true          # l'appli voit tout de suite les vidéos écrites
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git fetch -q origin main && python "$GITHUB_WORKSPACE/outils/fusion_bible.py" . || true   # 05/12 : bible jamais écrasée
+          git add -A data themes lots docs/exigences-montage.md 2>/dev/null || git add -A data lots
+          if ! git diff --cached --quiet; then
+            git commit -m "Tournée de nuit : vidéos écrites [skip ci]"
+            for i in 1 2 3 4; do git pull --rebase -X theirs origin main && git push && break; sleep $((i * 5)); done
+          fi
+          cd .. && bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml
+      - name: Bilan de la semaine au créateur (dimanche)
+        if: steps.jeton.outputs.ok == 'oui'
+        continue-on-error: true
+        run: |
+          f="donnees/data/journal/bilan-$(TZ=America/Toronto date +%F).md"; [ -f "$f" ] || f="donnees/data/journal/bilan-$(date -u +%F).md"
+          [ -f "$f" ] || exit 0
+          git -C donnees diff --name-only HEAD~1 HEAD | grep -q "$(basename "$f")" || exit 0   # écrit par CETTE tournée seulement
+          python -c "import sys;from squabot.notif import envoyer;envoyer('Bilan de la semaine', open(sys.argv[1]).read()[:3500], 3, 'bar_chart')" "$f"

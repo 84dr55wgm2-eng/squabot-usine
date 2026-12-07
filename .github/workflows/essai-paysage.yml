@@ -1,0 +1,47 @@
+name: Essai compilation paysage et miniatures 2026
+on:
+  workflow_dispatch:
+    inputs:
+      videos:
+        description: "Identifiants séparés par des espaces (id:haut|bas pour les mots de la miniature)"
+        required: true
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SQUABOT_DONNEES: donnees
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot
+          token: ${{ secrets.SQUABOT_TOKEN }}
+          path: donnees
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - name: Outils
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          pip install -r requirements.txt playwright==1.65.3
+          # Chrome déjà installé sur les machines GitHub (Playwright ne fournit pas de Chromium pour ubuntu 26.04)
+          echo "SQUABOT_CHROMIUM=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
+      - name: Montage paysage et miniatures
+        env:
+          GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+          GH_REPO: 84dr55wgm2-eng/squabot
+          X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+          X_CT0: ${{ secrets.X_CT0 }}
+          VIDEOS: ${{ inputs.videos }}
+        run: |
+          python outils/essai_paysage.py sortie "$VIDEOS"
+          find sortie -mindepth 1 -type d -prune -exec rm -rf {} +
+          ls -la sortie
+      - uses: actions/upload-artifact@v4
+        with:
+          name: essai-paysage
+          path: sortie/
+          retention-days: 7

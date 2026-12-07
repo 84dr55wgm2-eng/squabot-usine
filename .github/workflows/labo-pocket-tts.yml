@@ -1,0 +1,39 @@
+# Essai isolé de Pocket TTS (Kyutai, voix sur processeur, sans quota) : AUCUN secret, droits en lecture seule,
+# version figée. Produit des échantillons en français à écouter avant toute adoption.
+name: Labo — essai Pocket TTS
+on: {workflow_dispatch: {}}
+permissions: {contents: write}   # seulement pour déposer les échantillons dans une « release » du dépôt
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Installer (version figée, PyTorch CPU)
+        run: pip install -q "pocket-tts[audio]==4.0.1" --extra-index-url https://download.pytorch.org/whl/cpu && pocket-tts generate --help
+      - name: Échantillons
+        run: |
+          mkdir -p sortie
+          T1="Ce joueur a cru qu'il allait battre le record du monde. Spoiler : le jeu avait d'autres plans. Trois heures de run, un saut parfait… et la voiture qui s'envole dans l'espace. Verdict : le jeu a gagné."
+          T2="Elle a ouvert le frigo à trois heures du matin. Et là, le yaourt l'a regardée droit dans les yeux. Quoi ?!"
+          for L in french french_24l; do
+            for V in estelle; do
+              /usr/bin/time -f "$L $V : %e s" pocket-tts generate --language $L --voice $V --text "$T1" --output-path sortie/glitch-$L-$V.wav || echo "échec $L $V"
+              pocket-tts generate --language $L --voice $V --text "$T2" --output-path sortie/drama-$L-$V.wav || true
+            done
+          done
+          # clonage : une voix d'homme de référence (Edge, sans clé) → Pocket TTS doit garder son timbre
+          pip install -q edge-tts==7.2.3
+          edge-tts --voice fr-FR-HenriNeural --text "Salut, aujourd'hui je vais te raconter une histoire complètement folle qui s'est passée dans un jeu vidéo." --write-media ref.mp3
+          ffmpeg -loglevel error -y -i ref.mp3 -ar 24000 -ac 1 ref.wav 2>/dev/null || (sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null && ffmpeg -loglevel error -y -i ref.mp3 -ar 24000 -ac 1 ref.wav)
+          cp ref.wav sortie/clone-reference.wav
+          /usr/bin/time -f "clonage : %e s" pocket-tts generate --language french_24l --voice ref.wav --text "$T1" --output-path sortie/clone-french_24l.wav || echo "échec clonage"
+          ls -la sortie
+      - name: Déposer (release labo-pocket-tts)
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null
+          for f in sortie/*.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 128k "${f%.wav}.mp3"; done
+          gh release delete labo-pocket-tts -y --cleanup-tag 2>/dev/null || true
+          gh release create labo-pocket-tts sortie/*.mp3 --title "Labo Pocket TTS" --notes "Échantillons d'essai" --prerelease

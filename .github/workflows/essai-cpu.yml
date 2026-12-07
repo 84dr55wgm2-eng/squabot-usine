@@ -1,0 +1,38 @@
+# 05/12 : dessin SANS GPU sur la machine GitHub gratuite (4 cœurs, 16 Go) — Z-Image-Turbo (Apache-2.0) via stable-diffusion.cpp.
+# But : savoir si nos propres machines virtuelles gratuites peuvent dessiner (temps par image + qualité réelle).
+name: Essai dessin sans GPU
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: stable-diffusion.cpp (compilé pour ce processeur)
+        run: |
+          nproc; free -g; lscpu | grep -i -E "model name|flags" | cut -c1-200
+          git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp sdcpp
+          cmake -S sdcpp -B sdcpp/build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON >/dev/null
+          cmake --build sdcpp/build -j"$(nproc)" --config Release 2>&1 | tail -3
+          ls sdcpp/build/bin
+      - name: Modèles (libres, sans compte)
+        run: |
+          mkdir m && cd m
+          H=https://huggingface.co
+          curl -sSfL -o z.gguf   $H/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf
+          curl -sSfL -o llm.gguf $H/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+          curl -sSfL -o ae.safetensors $H/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors
+          ls -la
+      - name: Dessins
+        run: |
+          B=$(ls sdcpp/build/bin/sd-cli sdcpp/build/bin/sd 2>/dev/null | head -1); mkdir sortie
+          P="Pixar-style 3D animated film still, a grumpy anthropomorphic watermelon judge with big expressive eyes wearing a black judge robe, sitting at a wooden courtroom bench, warm cinematic lighting"
+          for taille in "384 672" "576 1024"; do set -- $taille
+            t0=$(date +%s)
+            $B --diffusion-model m/z.gguf --vae m/ae.safetensors --llm m/llm.gguf -p "$P" --cfg-scale 1.0 --steps 8 \
+               -W $1 -H $2 -s 7 -t "$(nproc)" -o sortie/zimage-${1}x${2}.png 2>&1 | grep -v -E "^\s*\|" | tail -6
+            echo "TEMPS ${1}x${2} : $(( $(date +%s) - t0 )) s"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: essai-cpu, path: sortie, retention-days: 3}

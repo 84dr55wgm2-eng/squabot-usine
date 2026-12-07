@@ -1,0 +1,18 @@
+# État des noyaux Kaggle du compte (qui occupe les 2 places GPU ?). Lecture seule.
+name: Kaggle (état des noyaux)
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  etat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+    steps:
+      - run: pip install -q "kaggle>=1.8"
+      - run: |
+          kaggle kernels list --mine --page-size 50 --sort-by dateRun 2>&1 | head -40
+          for k in $(kaggle kernels list --mine --page-size 50 --csv 2>/dev/null | tail -n +2 | cut -d, -f1); do
+            echo "$k : $(kaggle kernels status "$k" 2>&1 | tail -1)"
+          done

@@ -1,0 +1,34 @@
+# 05/12 : dessin rapide SANS GPU — SANA-Sprint (NVlabs, Apache-2.0, 1-2 étapes) sur la machine GitHub gratuite (4 cœurs).
+# Comparaison avec Z-Image (essai-cpu.yml : 11 min 40 en 576×1024). Mesure le temps réel et garde les images.
+name: Essai dessin rapide sans GPU (SANA-Sprint)
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu && pip install -q diffusers==0.36.0 transformers==4.57.3 accelerate==1.12.0 sentencepiece protobuf
+      - name: Dessins
+        run: |
+          mkdir sortie && cat > d.py <<'PY'
+          import time, torch
+          from diffusers import SanaSprintPipeline
+          torch.set_num_threads(4)
+          P = ("Pixar-style 3D animated film still, a grumpy anthropomorphic watermelon judge with big expressive eyes wearing "
+               "a black judge robe, sitting at a wooden courtroom bench, warm cinematic lighting")
+          for nom in ("Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers", "Efficient-Large-Model/Sana_Sprint_1.6B_1024px_diffusers"):
+              t = time.time(); pipe = SanaSprintPipeline.from_pretrained(nom, torch_dtype=torch.bfloat16); print("chargé", nom, round(time.time() - t), "s", flush=True)
+              for (l, h), etapes in (((768, 1344), 2), ((576, 1024), 2)):
+                  t = time.time()
+                  im = pipe(prompt=P, num_inference_steps=etapes, width=l, height=h, generator=torch.Generator().manual_seed(7)).images[0]
+                  print(f"TEMPS {nom.split('/')[1][:16]} {l}x{h} {etapes} étape(s) : {time.time() - t:.0f} s", flush=True)
+                  im.save(f"sortie/{nom.split('_')[2]}-{l}x{h}-{etapes}.jpg", quality=92)
+              del pipe
+          PY
+          python d.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: essai-sana, path: sortie, retention-days: 3}

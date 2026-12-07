@@ -1,0 +1,1689 @@
+"""Une leçon apprise = un garde-fou + un test ici (règle 9, 04/12). Si un test casse, une erreur déjà réglée revient.
+
+Lancer : SQUABOT_DONNEES=../squabot python -m pytest -q tests/test_lecons.py
+Chaque leçon « reglee » de data/analyse/lecons.yaml doit avoir sa fonction test_<id avec _> (vérifié par le dernier test).
+"""
+import json, os, re, subprocess, sys
+from pathlib import Path
+import numpy as np, pytest
+
+ICI = Path(__file__).resolve().parent.parent
+
+
+def _src(mod):
+    """Code du module + ses consignes privées (recettes/<mod>.*.txt du dépôt de données, leçon savoir-faire-prive)."""
+    from squabot import config
+    return (ICI / f"squabot/{mod}.py").read_text() + "".join(
+        p.read_text() for p in sorted((config.RACINE / "recettes").glob(f"{mod}.*.txt")))
+sys.path.insert(0, str(ICI))
+from squabot import placement, passages, qualite, voix, lecons, config  # noqa: E402
+
+
+def _clip(tmp, segments):
+    """Clip synthétique : segments [(durée, 'bruit'|'noir'|'blanc')], 2 s par défaut ; texture nette = bruit."""
+    import cv2
+    p = str(tmp / "c.mp4"); w = cv2.VideoWriter(p, cv2.VideoWriter_fourcc(*"mp4v"), 10, (320, 240))
+    rng = np.random.default_rng(0)
+    for d, k in segments:
+        for _ in range(int(d * 10)):
+            if k == "noir": fr = np.zeros((240, 320, 3), np.uint8)
+            elif k == "blanc": fr = np.full((240, 320, 3), 250, np.uint8)
+            else: fr = rng.integers(40, 220, (240, 320, 3), dtype=np.uint8)
+            w.write(fr)
+    w.release(); passages._PROFILS.clear()
+    return p
+
+
+# --- montage ---------------------------------------------------------------------------------------------------
+def test_debut_flou():
+    # 06/12 (régression ×6) : le 1er plan cherche une fenêtre nette par rapport au CLIP entier (fabrique.ouverture_nette)
+    import os, subprocess, tempfile
+    from squabot.fabrique import ouverture_nette
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, "flou.mp4")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=10",
+                        "-vf", "boxblur=enable='lt(t,3)':luma_radius=20:luma_power=3", f], check=True)
+        assert ouverture_nette(f, 0.0, 2.0) >= 2.9 and ouverture_nette(f, 5.0, 2.0) == 5.0
+    assert placement.ouverture_floue([10, 12, 15, 200] + [200] * 10)                   # vrai début flou
+    assert placement.ouverture_floue([-1, 200, 200, 200] + [200] * 10) is None         # 1 image noire (Iron Man)
+    assert placement.ouverture_floue([20, 200, 200, 200] + [200] * 10) is None         # 1 seule image de transition
+    assert placement.ouverture_floue([700, 710, 700, 702] + [2573] * 10) is None       # Slingshot : scène peu détaillée, nette
+    assert placement.ouverture_floue([32, 33, 32, 34] + [41] * 10) is None             # 4x4 WTF : crue boueuse partout, pas un début flou
+    assert placement.ouverture_floue([12, 12, 13, 14] + [43] * 10)                     # JB Mpiana : vrai début flou
+    import cv2                                                                          # ciel uni + tour nette (Slingshot)
+    rng = np.random.default_rng(2); tex = rng.integers(0, 255, (1920, 1080), dtype=np.uint8)
+    ciel = np.full((1920, 1080), 170, np.uint8); ciel[:, 500:580] = tex[:, 500:580]
+    assert placement.nettete(ciel) > 0.4 * placement.nettete(tex)
+    assert placement.nettete(cv2.GaussianBlur(tex, (0, 0), 4)) < 0.4 * placement.nettete(tex)
+
+
+def test_passage_noir_blanc_uni(tmp_path):
+    mp4 = _clip(tmp_path, [(4, "bruit"), (3, "noir"), (4, "bruit"), (3, "blanc"), (4, "bruit")])
+    d, ev = passages.corriger(mp4, 4.0, 2.0)
+    assert ev and "noir" in ev and passages.valide(passages.profil(mp4), d, 2.0)
+    d, ev = passages.corriger(mp4, 11.0, 2.0)
+    assert ev and "blanc" in ev
+    assert passages.corriger(mp4, 0.0, 2.0) == (0.0, None)
+
+
+def test_sous_titres_anglais(tmp_path):
+    mp4 = _clip(tmp_path, [(10, "bruit")])
+    d, ev = passages.corriger(mp4, 2.0, 2.0, textes=[{"t": 2.0, "texte": "what are you doing to my car"}])
+    assert ev == "sous-titres anglais" and not (1.5 <= d <= 4.0)
+
+
+def test_bandes_noires():
+    src = (ICI / "squabot" / "controle.py").read_text()
+    assert "grandes bandes noires" in src and "GRAVE" in src
+    import cv2
+    from squabot import images
+    p = str(Path(os.environ.get("TMPDIR", "/tmp")) / "photo_h.jpg")
+    cv2.imwrite(p, np.random.default_rng(1).integers(60, 200, (600, 1000, 3), dtype=np.uint8))
+    im, _ = images.preparer(p, generee=False)                                             # photo horizontale (Teddy Riner, 04/12)
+    assert im.shape[:2] == (1920, 1080) and im[:200].mean() > 40 and im[-200:].mean() > 40   # pas de bande noire
+
+
+def test_fautes_orales():
+    assert ("un", "une") in voix.fautes_orales("il casse un verre", entendu=["il casse une verre"])
+    assert voix.fautes_orales("il casse un verre", entendu=["il casse un verre"]) == []
+
+
+def test_texte_illisible():
+    from squabot import habillage_html as h
+    assert "net3d" in h.STYLES and "net" in h.STYLES
+    src = (ICI / "squabot" / "habillage_html.py").read_text()
+    assert "text-stroke" in src and "#ffd23f" in src                                     # contour épais, mots forts jaunes
+    fr = np.full((1920, 1080, 3), 128, np.uint8)
+    assert {"milieu", "bas", "haut"} <= set(placement.cout_bandes(fr))
+
+
+def test_h3_saut_image():
+    assert "note" in (ICI / "kaggle/drama-h3/drama.py").read_text() and '"graines"' in (ICI / "squabot/drama_h3.py").read_text()
+
+
+# --- écriture --------------------------------------------------------------------------------------------------
+def test_brouillon_casse():
+    b, _ = qualite.controler({"script": "Il était une fois un homme qui", "plans": []})
+    assert any(x.startswith("aucun plan") for x in b) and any(x.startswith("script coupé") for x in b)
+
+
+def test_carton_en_premier():
+    assert "premier plan = carton" in (ICI / "squabot/qualite.py").read_text()
+
+
+def test_images_fixes():
+    assert "images fixes" in (ICI / "squabot/controle.py").read_text()
+    from squabot import controle                     # 04/12 : fausse alerte IA (Yamal) — la mesure réelle fait foi
+    assert controle.FIXE_IA.search("(IA) Utilisation d'images fixes successives") and "part_fixe <= 0.3 and total_fige < 3" in (ICI / "squabot/controle.py").read_text()
+    assert "un tiers" in (ICI / "squabot/qualite.py").read_text()
+
+
+def test_un_seul_clip():
+    assert "il en faut au moins 2" in (ICI / "squabot/controle.py").read_text()
+    pl = [{"a": "x", "type": "illustration", "visuels": [{"x": "https://x.com/a/status/1"}]}] * 4
+    b, _ = qualite.controler({"theme": "jeux-video", "script": "Un jeu sort.", "plans": pl})
+    assert any("clip(s) différent" in x for x in b)                                       # régression Iron Man, 04/12
+
+
+def test_ancien_format():
+    assert "script trop long" in (ICI / "squabot/qualite.py").read_text()
+
+
+# --- contrôle / système ----------------------------------------------------------------------------------------
+def test_nudite_fausse_alerte():
+    import inspect
+    from squabot import surete
+    assert inspect.signature(surete.nudite).parameters["seuil"].default == 0.75
+
+
+def test_h3_sans_clips():
+    assert "0.5 * len(plans_h3)" in (ICI / "squabot/drama_h3.py").read_text()
+
+
+def test_horaires_github():
+    c = (ICI / ".github/workflows/coeur.yml").read_text()
+    assert "redacteur.yml" in c and "drama-h3-recolte.yml" in c
+    assert "] && sleep" not in c                                   # 04/12 : dernier tour en faux échec
+
+
+# --- le registre lui-même ----------------------------------------------------------------------------------------
+def test_classer():
+    ls = [{"id": "x", "motif": "écran blanc|carton de fin"}]
+    assert lecons.classer("contrôle auto : 0-2 s Écran blanc avec texte", ls) == "x"
+    assert lecons.classer("autre chose", ls) is None
+
+
+def test_chaque_lecon_a_son_test():
+    f = config.RACINE / "data" / "analyse" / "lecons.yaml"
+    if not f.exists(): pytest.skip("données privées absentes")
+    noms = {n for n in globals() if n.startswith("test_")}
+    manque = [l["id"] for l in lecons.charger() if l.get("statut") == "reglee"
+              and "test_" + re.sub(r"[^a-z0-9]+", "_", l["id"]) not in noms]
+    assert not manque, f"leçons réglées sans test : {manque}"
+
+
+def test_police_datee():
+    """04/12 (créateur : « polices de 2016 ») : chaque chaîne active a sa police moderne, fichier présent."""
+    for cid, c in config.comptes().items():
+        if not c.get("actif", True): continue
+        p = (config.themes().get(c.get("theme"), {}).get("style_visuel") or {}).get("polices") or {}
+        assert p.get("texte") and (ICI / "squabot/polices" / p["texte"]).exists(), cid
+
+
+def test_gpu_un_seul_fournisseur():
+    """04/12 (créateur) : Kaggle en file d'attente ne bloque plus tout — relais sur un autre GPU gratuit."""
+    import datetime as dt
+    from squabot import calcul
+    n = dt.datetime(2026, 12, 4, 5, 0)
+    os.environ["KAGGLE_API_TOKEN"] = "x"; os.environ.pop("MODAL_TOKEN_ID", None)
+    assert calcul.decider("KernelWorkerStatus.QUEUED", "2026-12-04 04:40", n) == "attendre"
+    assert calcul.decider("KernelWorkerStatus.COMPLETE", "2026-12-04 02:00", n) == "recolter"
+    os.environ["MODAL_TOKEN_ID"] = os.environ["MODAL_TOKEN_SECRET"] = "x"
+    assert calcul.decider("KernelWorkerStatus.QUEUED", "2026-12-04 02:00", n) == "modal"
+    os.environ.pop("MODAL_TOKEN_ID"); os.environ.pop("MODAL_TOKEN_SECRET")
+    assert "calcul decider" in (ICI / ".github/workflows/drama-h3-recolte.yml").read_text()
+
+
+def test_upscale_ia_deforme():
+    """04/12 (créateur : « l'upscale IA déformait ») : renfort léger non génératif seulement quand le clip est agrandi."""
+    from squabot import fabrique
+    src = (ICI / "squabot/fabrique.py").read_text()
+    assert "renfort(str(f), z, b)" in src and "esrgan" not in src.lower()
+    assert fabrique.renfort("/inexistant.mp4") == ""
+
+
+def test_texte_sur_texte():
+    """04/12 (créateur : « l'IA doit positionner le texte et sa taille selon ce qui est à l'écran »)."""
+    import cv2
+    fr = np.full((1920, 1080, 3), 90, np.uint8)
+    cv2.putText(fr, "HELLO WORLD", (120, 990), cv2.FONT_HERSHEY_SIMPLEX, 4, (255, 255, 255), 12)   # texte au milieu
+    if not placement.textes(fr): pytest.skip("RapidOCR absent")
+    c = placement.cout_bandes(fr)
+    assert c["milieu"] >= 1 and min(c, key=c.get) != "milieu"
+    assert "_echelle" in (ICI / "squabot/habillage_html.py").read_text()
+
+
+def test_clips_trop_courts(monkeypatch):
+    """04/12 : tir à l'arc, 6 s de clip pour 21 s de voix = écran noir. Bloqué dès l'écriture."""
+    monkeypatch.setattr(qualite, "duree_clip", lambda x: 6.0)
+    pl = [{"a": "x", "type": "illustration", "visuels": [{"x": "https://x.com/a/status/1"}]}] * 5
+    b, _ = qualite.controler({"theme": "insolite-wtf", "script": " ".join(["mot"] * 70) + ".", "plans": pl})
+    assert any("clips trop courts" in x for x in b)
+
+
+def test_auto_redacteur_gratuit_faits_dates():
+    """30/11-01/12 : modèle gratuit présentant comme neuf un album de 2019 / des fuites de 2022."""
+    src = _src("redacteur")
+    assert '"refus\\": \\"périmé\\"' in src and "timedelta(days=5)" in src and "contexte.md" in src
+
+
+
+def test_clips_trop_courts_fabrication():
+    """04/12 (Odetari) : plan sans image (photo introuvable) = le clip en cours continue, pas d'écran noir."""
+    from squabot import fabrique
+    pl = [{"type": "illustration", "_debut": 0, "_fin": 3, "_cles": ["1.0"]}, {"type": "photo", "_debut": 3, "_fin": 6, "_cles": []}]
+    fabrique.decouper(pl, 2.2, {"1.0": ("c.mp4", "x")})
+    assert pl[1]["_sous"] and pl[1]["_sous"][0]["cle"] == "1.0" and pl[1]["_sous"][0]["decalage"] == 3
+
+
+def test_double_publication(monkeypatch):
+    """04/12 (Michael Caine publiée 2 fois) : envoi réussi mais git perdu → le passage suivant renvoyait."""
+    from squabot import publier
+    env = [("nzo", "Michael Caine", 1, "public", None), ("12f", "Michael Caine", 93, "public", None), ("aut", "Autre", 5, "public", None)]
+    monkeypatch.setattr(publier, "envois_recents", lambda c, n=50: env)
+    assert publier.deja_envoyee({"compte": "x", "titre": "Michael Caine"}) == "nzo"
+    assert publier.deja_envoyee({"compte": "x", "titre": "Michael Caine", "remplace": "nzo"}) == "12f"
+    assert publier.deja_envoyee({"compte": "x", "titre": "Neuve"}) is None
+    retires = []
+    monkeypatch.setattr(publier.coffre, "branches", lambda: {"x": ["youtube"]})
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, i: retires.append(i))
+    monkeypatch.setattr(publier, "VIDEOS", Path(os.environ.get("TMPDIR", "/tmp")) / "vides_doublons")
+    publier.doublons()
+    assert retires == ["nzo"]                                    # la moins vue repasse en privé, rien n'est supprimé
+    wf = (ICI / ".github/workflows/publier.yml").read_text()     # cause : « etat » a planté, l'enregistrement n'a pas tourné
+    assert wf.split("name: Enregistrer")[1].lstrip().startswith("if: always()")
+    assert 'setdefault("id"' in (ICI / "squabot/etat.py").read_text()
+
+
+
+def test_publication_bloquee():
+    """04/12 : publier.yml plantait à chaque passage (numpy absent pour le recontrôle) → plus rien ne partait."""
+    import yaml
+    wf = (ICI / ".github/workflows/publier.yml").read_text()
+    assert "numpy" in wf and "soundfile" in wf and "recontrôle impossible" in (ICI / "squabot/publier.py").read_text()
+
+
+def test_jour_vide(monkeypatch, tmp_path):
+    """04/12 (créateur) : 1 vidéo par jour sur chaque chaîne, aujourd'hui ET demain ; un créneau bloqué ne bloque plus
+    le rédacteur ; deux vidéos le même jour sont étalées."""
+    import datetime as dt, json as js
+    from squabot import publier, redacteur
+    m = dt.datetime(2026, 12, 4, 10, 0, tzinfo=publier.PARIS)
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(publier.config, "comptes", lambda: {"a": {"rythme": {"creneaux": ["18:00"]}}})
+    monkeypatch.setattr(publier.config, "RACINE", tmp_path / "racine")     # garantie.json écrit hors des vraies données
+    def vid(i, statut, quand):
+        (tmp_path / i).mkdir(); v = {"id": i, "compte": "a", "statut": statut, "date_prevue": quand}
+        (tmp_path / i / "video.json").write_text(js.dumps(v)); return (tmp_path / i, v)
+    pretes = [vid("x", "prete", "2026-12-08 18:00"), vid("y", "prete", "2026-12-09 18:00")]
+    assert ("a", "2026-12-04") in publier.garantie(m)
+    publier.combler(pretes, m)
+    assert pretes[0][1]["date_prevue"] == "2026-12-04 18:00" and pretes[1][1]["date_prevue"] == "2026-12-05 18:00"
+    assert publier.garantie(m) == []
+    pretes.append(vid("z", "prete", "2026-12-05 18:00")); publier.etaler(pretes, m)
+    assert pretes[2][1]["date_prevue"] == "2026-12-06 18:00"
+    t3 = dt.datetime.now(publier.PARIS) + dt.timedelta(hours=3)        # créneau bloqué dans moins de 8 h, à toute heure
+    cb = {"rythme": {"creneaux": [t3.strftime("%H:00")]}}
+    bloquee = [{"compte": "a", "statut": "a_verifier", "date_prevue": t3.strftime("%Y-%m-%d %H:00")}]
+    assert bloquee[0]["date_prevue"] in redacteur.creneaux_libres("a", cb, bloquee, jours=1, delai_h=0)
+    assert "garantie" in (ICI / ".github/workflows/publier.yml").read_text()
+
+
+
+def test_parleur_hors_champ():
+    """04/12 (créateur) : Patate seul à l'écran bougeait la bouche pendant que l'Avocate parlait."""
+    from squabot import drama_h3
+    lot = {"p09": {"refs": ["fiche_patate"]}, "p10": {"refs": ["fiche_patate", "fiche_avocate"]}, "p15": {}}
+    assert not drama_h3.parleur_visible(lot, "p09", "AVOCATE")
+    assert drama_h3.parleur_visible(lot, "p10", "AVOCATE") and drama_h3.parleur_visible(lot, "p15", "AVOCATE")
+    assert "parleur_visible(lot, dec, qui)" in (ICI / "squabot/drama_h3.py").read_text()
+
+
+def test_voix_mauvais_perso():
+    """04/12 : une réplique dite avec la voix d'un autre perso → alerte, et une vidéo en alerte ne part jamais."""
+    src = (ICI / "squabot/drama_h3.py").read_text()
+    assert "verifier_voix(vid, src)" in src and '"mauvaise voix : "' in src
+    assert 'if v.get("alerte") or v.get("rejet"): continue' in (ICI / "squabot/publier.py").read_text()
+
+
+def test_gpu_file_coincee():
+    """04/12 : H3 coincé 13 h dans la file Kaggle (quota restant, rien d'autre en cours) et place jamais libérée."""
+    import datetime as dt
+    from squabot import calcul
+    m = dt.datetime(2026, 12, 4, 16, 0)
+    assert calcul.decider("QUEUED", "2026-12-04 13:00", m) == "relancer"
+    assert calcul.decider("QUEUED", "2026-12-04 15:30", m) == "attendre"
+    assert calcul.decider("QUEUED", "2026-12-04 13:00", m, 1, "2026-12-04 02:00") == "abandon"
+    wf = (ICI / ".github/workflows/drama-h3-recolte.yml").read_text()
+    assert "relancer)" in wf and "git rm -q data/drama_h3/en_cours.json" in wf.split("abandon)")[1]
+
+
+def test_tpu_place_perdue():
+    """04/12 : le TPU Kaggle n'a jamais servi — on supprimait le noyau après 2 h 30 alors que la file dure 11 à 24 h."""
+    wf = (ICI / ".github/workflows/ia-tpu.yml").read_text()
+    assert "kernels delete" not in wf, "ne jamais supprimer une demande TPU en file"
+    assert "QUEUED)" in wf and "exit 0" in wf.split("QUEUED)")[1].split("\n")[0]
+    assert "ia-tpu.yml" in (ICI / ".github/workflows/coeur.yml").read_text()
+
+
+def test_chaine_sans_pilote():
+    """04/12 (créateur) : la 4e chaîne ne postait jamais. Chaque chaîne active a un rédacteur automatique ; une série
+    drama attend ses clips H3 mais part en plans fixes 3 h avant ; le rythme « 1 jour sur n » est tenu par la garantie."""
+    import datetime as dt
+    from squabot import publier, drama
+    themes = config.themes()
+    for cid, c in config.comptes().items():
+        if c.get("actif") is False: continue
+        assert c.get("theme") == drama.THEME or c.get("theme") in themes, f"{cid} : aucun rédacteur automatique"
+        if c.get("theme") == drama.THEME: assert drama.bible(cid), f"{cid} : série sans bible (data/series/{cid}.json)"
+    assert 'compte.get("theme") == "drama-objets": continue' in _src("redacteur")
+    m = dt.datetime(2026, 12, 4, 12, 0, tzinfo=publier.PARIS)
+    v = {"h3_attendu": True, "date_prevue": "2026-12-04 19:00"}
+    assert publier.attend_h3(v, m) and publier.attend_h3(v, m + dt.timedelta(hours=4.5))   # 05/12 : plus de plans fixes
+    assert not publier.attend_h3({**v, "video_h3_url": "x"}, m)
+    c2 = {"rythme": {"tous_les_n_jours": 2}}
+    assert [publier.jour_de_publication(c2, f"2026-12-0{j}") for j in (4, 5)].count(True) == 1
+    b = {"persos": {"A": {}, "B": {}}}
+    dia = [{"qui": "A", "dit": " ".join(["mot"] * 10)}, {"qui": "B", "dit": " ".join(["autre"] * 10)}] * 6
+    plans = [{"a": "mot mot", "persos": ["B"], "decor": "x"}] * 1 + [{"a": "autre autre", "persos": ["B"], "decor": "x"}]
+    pb = drama.valider({"dialogue": dia, "plans": plans, "titre": "t", "resume": "r", "suspense": "s"}, b)
+    assert any("parleur-hors-champ" in x for x in pb)
+    assert "drama-auto.yml" in (ICI / ".github/workflows/coeur.yml").read_text()
+
+
+def test_drama_fiche_recopiee():
+    """04/12 : épisode 2 auto, 11 plans sur 17 = fiche recopiée sur fond gris ; persos dessinés sans référence."""
+    import glob
+    from squabot import drama
+    fiche = "an elderly anthropomorphic potato man: his whole head is a real brown potato with tiny sprouts, big eyes, grey cardigan"
+    p = drama.composer({"cadrage": "gros plan", "persos": ["PATATE"], "lieu": "hall", "action": "the potato man smiles"},
+                       {"hall": "an old Paris lobby at night"}, {"PATATE": {"fiche": fiche}})
+    assert "old Paris lobby" in p and "whole head is a real brown potato" in p and "not a studio backdrop" in p
+    b = {"persos": {"PATATE": {"fiche": fiche}, "ANANAS": {"fiche": "a smug anthropomorphic pineapple man: his whole head is a pineapple"}}}
+    ep = {"lieux": {"hall": "x", "rue": "y"}, "dialogue": [{"qui": "PATATE", "dit": "bonjour mon ami"}],
+          "plans": [{"a": "bonjour mon", "persos": ["PATATE"], "lieu": "hall", "action": "the potato man wearing glasses next to the pineapple man"}]}
+    pb = " ".join(drama.valider(ep, b))
+    # 05/12 (drama-reparations-mecaniques) : l'apparence est retirée de l'action au lieu de faire rater l'essai
+    assert ("apparence" in pb or not drama.APPARENCE.search(ep["plans"][0]["action"])) and "ANANAS" in pb
+    nf = drama.evoluer("a potato man: his whole head is a real brown potato, adult human body, grey cardigan, character design reference, plain grey", "ragged coat")
+    assert "whole head is a real brown potato" in nf and "ragged coat" in nf and "grey cardigan" not in nf   # évolution durable, même tête
+    fiches = glob.glob(str(config.RACINE / "data/dessins/drama-loyer/fiche_*.jpg"))
+    if fiches: assert all(drama.fond_studio(f) for f in fiches)
+
+
+def test_habillage_ringard():
+    """04/12 : titre serif + barre rouge et tampon encadré rouge jugés ringards (Yamal)."""
+    f = (ICI / "squabot/fabrique.py").read_text(); r = (ICI / "squabot/rendu.py").read_text()
+    assert '.get("habillage", "html") == "html"' in f and '.get("habillage_style", "viral")' in f
+    assert '"serif", 380' not in r and "fill=self.ACCENT, width=8" not in r
+    assert "outline=self.ACCENT + (255,), width=12" not in r
+
+
+def test_appel_unique_aleatoire():
+    """04/12 : une seule action d'appel par vidéo, tirée au hasard ; plusieurs actions dites = bloqué."""
+    import random
+    from squabot import appel, qualite
+    vus = {appel.tirer(random.Random(k))["action"] for k in range(60)}
+    assert vus == set(appel.ACTIONS)
+    assert "LIKE · COMMENTE" not in (ICI / "squabot/appel.py").read_text()
+    v = {"script": "\n".join(["Il marque en finale."] * 20 + ["Abonne-toi, lâche un like et dis-moi en commentaire."]), "titre": "x", "plans": []}
+    bloq, _ = qualite.controler(v, [])
+    assert any("plusieurs appels" in b for b in bloq)
+
+
+def test_source_filmee_ecran(tmp_path):
+    """04/12 : clip filmé sur une télé / basse qualité refusé partout."""
+    import subprocess
+    from squabot import x
+    petit = tmp_path / "p.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=red:s=426x240:d=1", str(petit)], check=True)
+    assert x.trop_faible(petit)
+    assert "FILMÉ SUR UN ÉCRAN" in _src("redacteur")
+    assert "filmée sur un écran" in (ICI / "squabot/controle.py").read_text()
+
+
+def test_habillage_de_page():
+    """04/12 : lignes horizontales, vignette, « CLIPS X · LIVE », nom de chaîne en coin, barre XP : bannis partout."""
+    from squabot import habillage_html as h
+    for nom, st in h.STYLES.items():
+        fixe = st["fixe"]
+        assert "lignes" not in fixe and "hud" not in fixe and "marque" not in fixe and "etiquette" not in fixe, nom
+        assert 'class="xp"><i' not in fixe or ".xp,.flash{display:none}" in st["css"] or 'style="display:none"' in fixe, nom
+        assert "repeating-linear-gradient" not in st["css"], nom
+
+
+def test_musique_enterrement():
+    """04/12 : musique molle + nappe sombre sous la musique ; chaînes actives = morceaux rythmés mesurés."""
+    import yaml
+    from squabot import config
+    mus = yaml.safe_load((config.RACINE / "musiques.yaml").read_text())
+    for th in ("insolite-wtf", "actu-mainstream", "gaming-tech"):
+        t = yaml.safe_load((config.RACINE / "themes" / f"{th}.yaml").read_text())
+        hum = t["musique"] if isinstance(t["musique"], list) else [t["musique"]]
+        assert all(h.startswith("rythme_") for h in hum), th
+        assert all(m.get("energie", 0) >= 1.6 for h in hum for m in mus[h]), th
+    s = (ICI / "squabot/son.py").read_text()
+    assert "nappe = nappe * 0.25 + m" not in s and "nappe = m" in s
+
+
+def test_voix_homme_unique():
+    """04/12 : voix de femme puis d'homme sur la même chaîne ; voix endormie et lente."""
+    import yaml
+    from squabot import config
+    FEMMES = {"Leda", "Kore", "Aoede", "Zephyr", "Callirrhoe", "Autonoe", "Despina", "Erinome", "Laomedeia", "Achernar",
+              "Gacrux", "Pulcherrima", "Vindemiatrix", "Sulafat"}
+    for f in (config.RACINE / "comptes").glob("*.yaml"):
+        c = yaml.safe_load(f.read_text()); vx = c.get("voix") or {}
+        if c.get("format_visuel") == "anime" or "drama" in f.stem: continue
+        assert vx.get("voix_gemini") not in FEMMES, f.stem
+        assert not vx.get("pocket"), f.stem
+        if vx.get("modele") == "gemini": assert 1.02 <= float(vx.get("tempo") or 1) <= 1.06, f.stem   # créateur : +8 % trop rapide, +4 % visé
+    assert "gemini-{reglage.get('voix_gemini'" in (ICI / "squabot/voix.py").read_text()
+
+
+def test_temps_fort_ralenti():
+    """04/12 : « REMONTADA » sans effet ; le mot fort déclenche ralenti + couleur."""
+    s = (ICI / "squabot/fabrique.py").read_text()
+    assert '"temps_fort"' in s and "(T-{tf})*2" in s and "eq=saturation=1.55" in s
+
+
+def test_compteur_powerpoint():
+    """04/12 : compteurs / fiches « PowerPoint », invisibles en habillage HTML."""
+    from squabot import habillage_html as h
+    plans = [{"type": "compteur", "de": 0, "a_valeur": 12000000, "unite": "vues", "_debut": 0, "_fin": 2, "a": ""},
+             {"type": "fiche", "lignes": ["X", "Lamine Yamal", "y"], "_debut": 2, "_fin": 4, "a": ""}]
+    html = h.composition({"id": "t"}, [], plans, 4, "viral")
+    assert 'class="cpt"' in html and 'class="fic"' in html and "v:12.0" in html.replace(" ", "")
+
+
+def test_musique_par_chaine():
+    """04/12 : chaque chaîne active a son propre genre de musique, aucun morceau partagé."""
+    import yaml
+    from squabot import config
+    mus = yaml.safe_load((config.RACINE / "musiques.yaml").read_text()); vus = {}
+    for th in ("insolite-wtf", "actu-mainstream", "gaming-tech"):
+        t = yaml.safe_load((config.RACINE / "themes" / f"{th}.yaml").read_text())
+        ids = {m["id"] for h in (t["musique"] if isinstance(t["musique"], list) else [t["musique"]]) for m in mus[h]}
+        for autre, ids2 in vus.items(): assert not ids & ids2, (th, autre, ids & ids2)
+        vus[th] = ids
+
+
+def test_images_en_boucle():
+    """04/12 : les mêmes images reviennent en boucle → recadrage toutes les ~2,2 s sur les clips, photos de rechange,
+    contrôle « même image revue », vrais bruitages (whoosh, impact, montée)."""
+    from squabot import fabrique, controle, son
+    r = fabrique.rythme(8.0, "x")
+    assert "zoompan" in r and r.count("if(") >= 2 and fabrique.rythme(2.5, "x") == ""
+    assert "1.18" in fabrique.rythme(8.0, "x", tf=5.0)          # au mot fort : on resserre
+    assert hasattr(fabrique, "AUTRES")
+    im = [{"t": t + .5, "emp": e} for t, e in enumerate([0, 0, 2**64 - 1, 2**64 - 1, 2**64 - 1, 0, 2**64 - 1, 0, 2**64 - 1, 0])]
+    assert len(controle.revues(im)) >= 3
+    assert controle.revues([{"t": t + .5, "emp": 7} for t in range(10)]) == []     # un plan tenu n'est pas un retour
+    for n in ("whoosh", "impact-bass-1", "impact-bass-2", "riser"):
+        assert son.sfx(n, 8000) is not None, n
+
+
+def test_fin_figee():
+    """04/12 (Ronaldo) : passages écartés → 9 s d'image figée. Repli : replay propre déjà montré, sinon ralenti."""
+    from squabot import passages
+    prof = [(i * .5, None if 8 <= i * .5 < 14 else "flou") for i in range(60)]     # seul 8-14 s est propre
+    passages._PROFILS["faux.mp4"] = prof
+    assert passages.corriger("faux.mp4", 20, 5, deja=[(8, 14)])[1] == "aucun"
+    t, lent, mode = passages.repli("faux.mp4", 20, 5, deja=[(8, 14)])
+    assert mode == "replay" and 8 <= t <= 9.5
+    passages._PROFILS["faux2.mp4"] = [(i * .5, None if 8 <= i * .5 < 11.5 else "flou") for i in range(60)]
+    t, lent, mode = passages.repli("faux2.mp4", 20, 5)
+    assert lent > 1 and mode == "ralenti"
+
+
+def test_texte_derriere_lisible():
+    """04/12 (lot 2) : titre de l'accroche derrière le sujet, jamais si le sujet en cache plus d'un tiers."""
+    from squabot import derriere
+    assert 0.2 < derriere.CACHE_MAX <= 0.4 and derriere.BANDE[0] < 190 < derriere.BANDE[1]
+    assert derriere.appliquer("x.mp4", "absent.mp4", [{"texte": "A", "_debut": 0, "_fin": 3}]) is None
+
+
+def test_prononciation_noms_etrangers(monkeypatch, tmp_path):
+    """04/12 (créateur) : « Al-Nassr » lu « Al-Nas » → dictionnaire commun + noms du script ; sous-titres inchangés."""
+    from squabot import oral, config, redacteur
+    (tmp_path / "data").mkdir(); (tmp_path / "data" / "prononciation.yaml").write_text("fr:\n  Al-Nassr: Al-Nasser\n")
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    assert "Al-Nasser" in oral.a_dire("But pour Al-Nassr ce soir")
+    assert "Holand" in oral.a_dire("Haaland marque", prononciation_extra={"Haaland": "Holand"})
+    assert "Al-Nassr2" in oral.a_dire("Al-Nassr2")                 # seulement le mot entier
+    assert '"prononciation"' in redacteur.SCHEMA
+    vrai = config.RACINE.__class__(__file__).resolve().parent.parent
+    import yaml, os
+    d = os.environ.get("SQUABOT_DONNEES")
+    if d: assert yaml.safe_load(open(f"{d}/data/prononciation.yaml"))["fr"]["Al-Nassr"] == "Al-Nasser"
+
+
+def test_bouton_anime_contraste():
+    """04/12 (créateur : « des boutons plus animés ») : bouton animé (appui, éclat, changement d'état) ; l'éclat prend la
+    couleur la PLUS contrastée avec le fond (essai : vert sur la pelouse, jaune sur un maillot jaune)."""
+    from squabot import appel
+    from squabot.habillage_html import _ecart, _rgb
+    pelouse, maillot = (60, 140, 50), (230, 210, 40)
+    for fond in (pelouse, maillot):
+        c = max(appel.ECLATS, key=lambda h: _ecart(_rgb(h), fond))
+        assert _ecart(_rgb(c), fond) >= 0.35, (fond, c)
+    avant, apres = appel.image_anim("abonne", 0.6, 2.6), appel.image_anim("abonne", 1.3, 2.6)
+    assert avant.size == (appel.CW, appel.CH) and avant.tobytes() != apres.tobytes()
+    assert (Path(appel.__file__).resolve().parent.parent / "sons" / "sfx" / "click.mp3").exists()
+
+
+def test_lancement_verifie():
+    """05/12 (créateur : « tes lancements qui échouent à chaque fois ») : on ne lance un atelier que par
+    outils/lancer.py, qui refuse un atelier hors usine, une entrée inconnue ou manquante, un secret absent, du code
+    non poussé ou des tests cassés, puis note la cause de chaque échec."""
+    import importlib.util
+    import yaml
+    racine = Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("lancer", racine / "outils" / "lancer.py")
+    l = importlib.util.module_from_spec(spec); spec.loader.exec_module(l)
+    assert l.verifier("fabriquer.yml", {"seul": "x"}) == []
+    assert l.verifier("fabriquer.yml", {"inconnu": "x"})            # 04/12 : « Unexpected inputs provided »
+    assert l.verifier("atelier-qui-n-existe-pas.yml")               # 04/12 : ancien atelier du dépôt de données
+    assert "CLAUDE_CODE_OAUTH_TOKEN" in l.secrets_utilises("cerveau.yml")
+    for f in (racine / ".github" / "workflows").glob("*.yml"):     # 04/12 : YAML invalide poussé deux fois
+        yaml.safe_load(f.read_text())
+    import os                                                    # 05/12 : thème gaming-tech cassé par une règle avec « : »
+    donnees = Path(os.environ.get("SQUABOT_DONNEES", racine.parent / "squabot"))
+    for f in list(donnees.glob("*.yaml")) + list(donnees.glob("themes/*.yaml")) + list(donnees.glob("comptes/*.yaml")) + list(donnees.glob("data/*.yaml")):
+        yaml.safe_load(f.read_text())
+
+
+def test_cerveau_lance_par_bot():
+    """05/12 : le Cœur relance le Cerveau quand l'horaire GitHub ne part pas ; claude-code-action refusait ce lancement
+    (« non-human actor: github-actions ») → 3 tournées perdues. Tout atelier Claude autorise le bot du dépôt."""
+    racine = Path(__file__).resolve().parent.parent
+    for f in (racine / ".github" / "workflows").glob("*.yml"):
+        t = f.read_text()
+        if "anthropics/claude-code-action" in t:
+            assert "allowed_bots:" in t and "github-actions" in t.split("allowed_bots:")[1].splitlines()[0], f.name
+
+
+def test_dessin_quota_epuise(tmp_path):
+    """05/12 : quota Cloudflare du jour épuisé → chaque tournée drama insistait 96 fois. Au premier refus « daily free
+    allocation », plus aucun appel dans le lancement, et le refus est compté (carte Capacité)."""
+    from squabot import dessin
+    dessin.PLEIN.clear(); dessin._plein()
+    assert dessin.dessiner_ref("x", tmp_path / "a.jpg") is None and dessin.dessiner("x", tmp_path / "b.jpg") is None
+    dessin.PLEIN.clear()
+
+
+def test_action_dite_montree():
+    """05/12 (créateur, Yamal) : « penalty » dit sur le dribble, une autre action dite sur la danse. Chaque action
+    racontée a son passage de clip ; on cherche un clip par moment clé (5 recherches, 5 clips)."""
+    t = _src("redacteur")
+    assert "CHAQUE action racontée" in t and "Jamais une action dite posée sur une autre" in t
+    assert "def clips_actu(sujet, arts, utilises, n=5" in t and "Donne 5 recherches" in t
+    from squabot import redacteur
+    dribble = {"post": {"texte": "C'EST INJOUABLE"}, "medias": [{"paroles": [], "textes_ecran": []}]}
+    joie = {"post": {"texte": "La joie de Lamine YAMAL après la victoire"}, "medias": [{}]}
+    assert redacteur.clip_montre("Penalty, Raphinha marque.", dribble) == "PENALTY"
+    # le carton (score) a son propre clip qui joue derrière, et l'habillage dessine bien le tableau de score
+    from squabot import fabrique, habillage_html
+    pl = [{"type": "score", "_debut": 0, "_fin": 3, "_cles": ["0.0"], "score": [1, 0]}]
+    fabrique.decouper(pl, clips={"0.0": ("a.mp4", "x")})
+    assert pl[0]["_sous"][0]["cle"] == "0.0"
+    assert 'p.get("type") == "score"' in (ICI / "squabot/habillage_html.py").read_text()
+    assert redacteur.clip_montre("Yamal enroule une frappe parfaite.", joie) == "LE BUT"
+    assert redacteur.clip_montre("il attrape l'arrière de sa cuisse", joie) == "BLESSÉ"
+    assert redacteur.clip_montre("il fait danser la défense", dribble) is None
+    assert redacteur.clip_montre("Penalty transformé !", {"post": {"texte": "Le penalty de Raphinha"}, "medias": [{}]}) == ""
+    v = {"script": "Penalty, Raphinha marque.\nEt il fête ça.", "plans": [
+        {"a": "Penalty, Raphinha", "type": "illustration", "visuels": [{"x": "u1", "debut": 3}]},
+        {"a": "Et il", "type": "illustration", "visuels": [{"x": "u1", "debut": 5}]}]}
+    redacteur.actions_sans_image(v, {"u1": dribble})
+    assert v["plans"][0]["type"] == "titre" and v["plans"][0]["grand"] == "PENALTY" and v["plans"][1]["visuels"]
+
+
+def test_fabrique_version_perimee():
+    """05/12 (Yamal v2) : une fabrication partie avant une correction a fabriqué l'ancien script et écrasé la nouvelle
+    version. Empreinte script + plans prise au départ, comparée avant d'enregistrer ; différente → on refait."""
+    t = (ICI / ".github/workflows/fabriquer.yml").read_text()
+    assert "empreinte_$ID" in t and "Script modifié pendant la fabrication" in t
+    assert t.index("empreinte_$ID") < t.index("python -m squabot fabriquer")
+    assert 'relancer.sh" fabriquer.yml --repo ${{ github.repository }} -f seul="$ID"' in t
+
+
+def test_carton_score_invisible():
+    """05/12 (Yamal v2) : le plan « score » n'était pas dessiné par l'habillage HTML, la vidéo d'avant restait figée."""
+    from squabot import fabrique
+    assert 'p.get("type") == "score"' in (ICI / "squabot/habillage_html.py").read_text()
+    pl = [{"type": "score", "_debut": 0, "_fin": 3, "_cles": ["0.0"], "score": [2, 0]}]
+    fabrique.decouper(pl, clips={"0.0": ("a.mp4", "x")})
+    assert pl[0]["_sous"][0]["cle"] == "0.0" and pl[0]["_sous"][0]["decalage"] == 0
+    assert "y = max(y, 1250)" in (ICI / "squabot/habillage_html.py").read_text()      # sous-titres sous le tableau
+
+
+def test_remplacante_garde_creneau(tmp_path, monkeypatch):
+    """05/12 (Yamal v2) : la version refaite était repoussée au lendemain car l'ancienne occupait le jour."""
+    import datetime as _dt
+    from squabot import publier
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    (tmp_path / "a/video.json").write_text(json.dumps({"id": "a", "compte": "c", "statut": "envoyee", "youtube_id": "Y1",
+                                                       "date_prevue": "2026-12-05 12:30"}))
+    v = {"id": "b", "compte": "c", "statut": "prete", "remplace": "Y1", "date_prevue": "2026-12-05 12:30"}
+    (tmp_path / "b/video.json").write_text(json.dumps(v))
+    publier.etaler([(tmp_path / "b", v)], _dt.datetime(2026, 12, 5, 3, 0))
+    assert v["date_prevue"] == "2026-12-05 12:30"
+
+
+def test_service_bloque_relais(tmp_path, monkeypatch):
+    """05/12 (créateur : « pourquoi Kaggle n'est pas utilisé sachant qu'on est bloqué sur Cloudflare ? ») : un service
+    gratuit bloqué passe aussitôt au relais gratuit suivant. Quota Cloudflare épuisé → dessins sur le GPU Kaggle."""
+    from PIL import Image
+    from squabot import dessin_kaggle
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    (tmp_path / "data/videos/e1").mkdir(parents=True); (tmp_path / "lots").mkdir(); (tmp_path / "data/dessins/e1").mkdir(parents=True)
+    (tmp_path / "data/videos/e1/video.json").write_text(json.dumps({"id": "e1", "statut": "dessins"}))
+    (tmp_path / "lots/e1.json").write_text(json.dumps({"style": "pixar", "taille": [768, 1344], "images": {
+        "fiche_juge": {"p": "juge"}, "p01": {"p": "salle", "refs": ["fiche_juge", "fiche_patate"]}}}))
+    Image.new("RGB", (600, 900), "red").save(tmp_path / "data/dessins/e1/fiche_patate.jpg")
+    tr = {x["cle"]: x for x in dessin_kaggle.travaux()}
+    assert set(tr) == {"fiche_juge", "p01"} and tr["p01"]["prompt"] == "salle, pixar"
+    assert tr["p01"]["refs"][0] == {"cle": "fiche_juge"} and tr["p01"]["refs"][1].get("b64")    # fiche dessinée dans le lot
+    (tmp_path / "out/e1").mkdir(parents=True); Image.new("RGB", (8, 8)).save(tmp_path / "out/e1/p01.jpg")
+    assert dessin_kaggle.ranger(tmp_path / "out") == 1 and (tmp_path / "data/dessins/e1/p01.jpg").exists()
+    d = (ICI / "squabot/drama.py").read_text(); w = (ICI / ".github/workflows/drama-auto.yml").read_text()
+    assert 'print(f"KAGGLE-DESSINS' in d and "dessins-kaggle.yml" in w and (ICI / "kaggle/dessins/dessins.py").exists()
+
+
+def test_sujet_repete():
+    """05/12 (créateur, Glitch2fou : « l'histoire est nulle et toujours GTA ») : un nom propre déjà dans 2 des 4 dernières
+    vidéos de la chaîne est exclu des sujets suivants."""
+    from squabot import redacteur
+    vids = [{"compte": "g", "statut": "envoyee", "date_prevue": f"2026-12-0{i}", "titre": t} for i, t in enumerate(
+        ["Ce robot boxe un ours", "GTA 6 : La vraie Lucia", "Quand Jason oublie la gravité dans GTA 6", "Rayman et Daft Punk"], 1)]
+    th = redacteur.sujet_varie("g", {"exclure": ["x"]}, vids)
+    assert "GTA" in th["exclure"] and "x" in th["exclure"] and "Quand" not in th["exclure"] and "Ce" not in th["exclure"]
+    assert redacteur.sujet_varie("autre", {}, vids) == {}
+
+
+def test_source_filmee_ecran_question_dediee(tmp_path, monkeypatch):
+    """05/12 (Justice, GTA 6) : clip filmé sur une télé passé malgré la consigne → question dédiée par clip, gardée."""
+    from squabot import redacteur
+    from PIL import Image; Image.new("RGB", (40, 40)).save(tmp_path / "planche_1.jpg")
+    o = {"url": "u", "dossier": tmp_path, "vu": {}}
+    monkeypatch.setattr(redacteur, "demander", lambda *a, **k: ('{"ecran": true, "pourquoi": "moiré"}', "t"))
+    assert redacteur.sans_ecran([o]) == [] and o["vu"]["ecran"] is True
+    monkeypatch.setattr(redacteur, "demander", lambda *a, **k: (_ for _ in ()).throw(AssertionError("redemandé")))
+    assert redacteur.ecran_filme(o) is True                      # réponse gardée : jamais redemandée
+
+
+def test_logo_coupe():
+    """05/12 (Justice, GTA 6) : logo « VI » coupé par le recadrage vertical → défaut grave du contrôle IA."""
+    assert "COUPÉ par le bord du cadre" in (ICI / "squabot/controle.py").read_text()
+
+
+# --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
+# Liste écrite en dur ICI ET dans squabot/lecons_gelees.json : on n'enlève jamais un nom, on en ajoute.
+def test_voix_secours_programmee(tmp_path, monkeypatch):
+    """05/12 (créateur : « problème au niveau de la voix ») : manège WTF Club en voix Pocket, déjà programmée avant la
+    leçon voix-homme-unique. Voix de secours = bloquante, et la vidéo programmée est refaite en v2 qui la remplace."""
+    import datetime as _dt
+    from squabot import publier, qualite
+    v = {"id": "m", "compte": "wtfclub", "statut": "envoyee", "youtube_id": "Y9", "voix_utilisee": "pocket",
+         "date_prevue": "2026-12-05 19:00", "script": "Une tour de chute.", "plans": [{"a": "Une tour", "type": "illustration"}]}
+    assert any("voix de secours" in b for b in qualite.controler(v)[0])
+    assert not any("voix de secours" in b for b in qualite.controler({**v, "voix_utilisee": "gemini"})[0])
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    (tmp_path / "m").mkdir(); (tmp_path / "m/video.json").write_text(json.dumps(v))
+    publier.revoir_programmees(_dt.datetime(2026, 12, 5, 8, 0, tzinfo=publier.PARIS))
+    n = json.loads((tmp_path / "m-v2/video.json").read_text())
+    assert n["statut"] == "a_fabriquer" and n["remplace"] == "Y9" and "youtube_id" not in n and "voix_utilisee" not in n
+    publier.revoir_programmees(_dt.datetime(2026, 12, 5, 8, 0, tzinfo=publier.PARIS))       # une seule v2
+    assert len(list(tmp_path.glob("*/video.json"))) == 2
+
+
+def test_recherche_github_profonde():
+    """05/12 (créateur) : la recherche GitHub en surface ratait les pépites (cartoon-3d-short, rea-video, MOSS-TTS-Nano).
+    Chercher un outil = fouiller les topics, triés par étoiles, plusieurs pages chacun, puis les topics voisins."""
+    s = (ICI / "outils/fouille_topics.py").read_text()
+    assert "sort=stars" in s and "range(1, 6)" in s and "topic:" in s and "VAGUE 2" in s
+
+
+def test_gpu_file_coincee_dessins():
+    """Leçon gpu-file-coincee : l'atelier des dessins Kaggle passe par calcul.decider (renvoi, abandon), comme H3."""
+    w = (Path(__file__).parent.parent / ".github/workflows/dessins-kaggle.yml").read_text()
+    assert "calcul.decider" in w and "relancer)" in w
+    from squabot import calcul
+    assert calcul.decider("KernelWorkerStatus.QUEUED", "2026-12-05 05:17", __import__("datetime").datetime(2026, 12, 5, 7, 30), 0, "2026-12-05 05:17") == "relancer"
+
+
+def test_auto_recontrole_avant_publication_plusieurs():
+    """Une vidéo ancienne avec plusieurs appels à l'action est rattrapée au recontrôle avant publication."""
+    src = (Path(__file__).parent.parent / "squabot" / "publier.py").read_text()
+    assert "recontrôle avant publication" in src
+    l = next(x for x in lecons.charger() if x["id"] == "auto-recontrole-avant-publication-plusieurs") if (config.RACINE / "data/analyse/lecons.yaml").exists() else None
+    if l: assert lecons.classer("recontrôle avant publication : plusieurs appels à l'action (abonne, commente)", lecons.charger()) == l["id"]
+
+
+def test_auto_rejetee_depuis_l_appli():
+    """Un rejet du créateur (decision.py) n'a pas d'heure de rejet auto : jamais compté comme régression d'une leçon."""
+    src = (Path(__file__).parent.parent / "squabot" / "decision.py").read_text()
+    assert "rejetée depuis l'appli" in src and "rejet_auto" not in src
+
+
+def test_etat_sans_coffre():
+    """Leçon etat-sans-coffre : l'état de l'appli ne fait jamais planter un atelier (veille X sans cryptography, 05/12)."""
+    src = (Path(__file__).parent.parent / "squabot" / "etat.py").read_text()
+    i = src.index("coffre_branches = coffre.branches()")
+    assert "try:" in src[i - 200:i] and "coffre_branches = {}" in src[i:i + 200]
+    assert "cryptography" in (Path(__file__).parent.parent / ".github/workflows/x.yml").read_text()
+
+
+def test_remplacee_fantome(tmp_path, monkeypatch):
+    """Leçon remplacee-fantome : la v1 supprimée de YouTube ne reste pas « envoyee »."""
+    import json
+    from squabot import publier
+    for i, d in (("v1", {"id": "v1", "statut": "envoyee", "youtube_id": "AAA"}), ("v2", {"id": "v2", "statut": "envoyee", "youtube_id": "BBB", "supprimee": "AAA"})):
+        (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps(d))
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    publier.marquer_remplacee("AAA", "v2")
+    v1 = json.loads((tmp_path / "v1" / "video.json").read_text())
+    assert v1["statut"] == "remplacee" and v1["remplacee_par"] == "v2"
+    assert json.loads((tmp_path / "v2" / "video.json").read_text())["statut"] == "envoyee"
+    src = (Path(publier.__file__).parent / "etat.py").read_text()
+    assert "supprimees" in src and '"remplacee"' in src
+    assert "marquer_remplacee(v[\"supprimee\"]" in Path(publier.__file__).read_text()
+
+
+def test_designe_visible(tmp_path):
+    """05/12 (créateur, robot Unitree de Glitch2fou) : « le gars en noir bouge » mais le recadrage vertical le coupait et la
+    flèche pointait le robot. Flèche ou personne désignée → cadre large (image entière sur fond flou), flèche recalée."""
+    import subprocess
+    from squabot import fabrique, redacteur, controle
+    f = tmp_path / "c.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:d=3:r=30",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(f)], check=True)
+    out = fabrique.vertical(f, tmp_path, {"debut": 0.5, "cadre": "large", "rythme": False}, 1.5)
+    assert abs(fabrique.LARGE[out] - 1080 * 360 / 640 / 1920) < 0.01
+    wh = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                         "-of", "csv=p=0:s=x", out], capture_output=True, text=True).stdout.strip()
+    assert wh == "1080x1920"
+    # par défaut : la caméra glisse vers la cible de la flèche, plein écran, et la flèche est recalée dans le cadre final
+    out2 = fabrique.vertical(f, tmp_path, {"debut": 0.5, "cible_x": 0.1}, 1.5)
+    assert 0 <= fabrique.SUIVI[out2] < 0.5 and "cible_x" in (ICI / "squabot/fabrique.py").read_text()
+    assert "DÉSIGNE" in redacteur.REGLES_CLIP and '"cible"' in redacteur.PLAN_CLIP and "GLISSE" in redacteur.REGLES_CLIP
+    assert "DÉSIGNE" in (ICI / "squabot/controle.py").read_text()
+    assert 'vis.get("cadre") == "large"' in (ICI / "squabot/fabrique.py").read_text()
+
+
+def test_quota_cloudflare_klein(monkeypatch):
+    """Leçon quota-cloudflare-klein : on chiffre chaque dessin et on s'arrête avant 9 000 neurons sur 24 h."""
+    from squabot import dessin
+    assert dessin.KLEIN[0].endswith("klein-4b")                                   # le moins cher d'abord
+    assert dessin.cout(dessin.KLEIN[0], 768, 1344, refs=4) < 250
+    assert dessin.cout("@cf/black-forest-labs/flux-2-klein-9b", 768, 1344) > 1000
+    assert dessin.cout(dessin.MODELE, 1024, 1024, 4) < 70
+    import inspect
+    assert inspect.signature(dessin.dessiner).parameters["etapes"].default == 4
+    monkeypatch.setattr(dessin, "PLEIN", []); monkeypatch.setattr(dessin, "DEPENSE", [])
+    monkeypatch.setattr(dessin, "depense_24h", lambda maintenant=None: 8_950)
+    assert dessin._budget(100) is False and dessin.PLEIN                         # 9 050 > 9 000 : arrêt et relais
+    monkeypatch.setattr(dessin, "PLEIN", []); monkeypatch.setattr(dessin, "depense_24h", lambda maintenant=None: 1_000)
+    assert dessin._budget(160) is True
+
+
+def test_quota_jour_memorise(monkeypatch):
+    """Leçon quota-jour-memorise : modèle Gemini TTS « limite du jour » plus rappelé ; Cloudflare n'écrit plus."""
+    import io, urllib.error
+    from squabot import voix, llm
+    appels = []
+    def faux(req, timeout=0):
+        appels.append(req.full_url)
+        raise urllib.error.HTTPError(req.full_url, 429, "x", {}, io.BytesIO(b'{"quotaId": "GenerateRequestsPerDayPerProject"}'))
+    monkeypatch.setenv("GEMINI_API_KEY", "x"); monkeypatch.setattr(voix, "GEMINI_PLEINS", set())
+    monkeypatch.setattr("urllib.request.urlopen", faux)
+    for _ in range(3):
+        try: voix._gemini_audio({})
+        except RuntimeError: pass
+    assert len(appels) == len(voix.GEMINI_TTS)                 # une seule fois chaque modèle, pas 3 × 3
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "x"); monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "y")
+    assert all(f[0] != "cloudflare" for f in llm.fournisseurs())
+
+
+def test_apercu_video_appli():
+    """Leçon apercu-video-appli : une vidéo à régler se regarde dans l'appli iPhone avant Publier/Jeter."""
+    from pathlib import Path
+    racine = Path(__file__).resolve().parent.parent
+    etat = (racine / "squabot/etat.py").read_text(); pub = (racine / "squabot/public.py").read_text()
+    page = (racine / "cloudflare/page.html").read_text(); reveil = (racine / "cloudflare/reveil.js").read_text()
+    assert 'x["apercu"] = f"v/{x[\'id\']}.mp4"' in etat and '"problemes"' in etat
+    assert "def apercus(" in pub and "apercus(etat, dossier)" in pub
+    assert "JETON_VIDEOS" in pub and "JETON_VIDEOS" in (racine / ".github/workflows/publier.yml").read_text()   # jeton du dépôt privé
+    assert "data-voir" in page and '"/v/"' in page and "v.problemes" in page and "data-studio" in page
+    assert "/^\\/v\\/" in reveil and '"Content-Type": "video/mp4"' in reveil and "Range" in reveil
+
+
+def test_dessin_nvidia_premier(monkeypatch, tmp_path):
+    """Leçon dessin-nvidia-premier : NVIDIA (gratuit) dessine d'abord ; refusé → relais Cloudflare sans le rappeler."""
+    import base64, io, json, urllib.error
+    from squabot import dessin
+    appels = []
+    class R(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    def faux(req, timeout=0):
+        appels.append(req.full_url)
+        if "nvidia" in req.full_url: return R(json.dumps({"artifacts": [{"base64": base64.b64encode(b"jpg").decode()}]}).encode())
+        raise AssertionError("Cloudflare appelé alors que NVIDIA a dessiné")
+    monkeypatch.setenv("NVIDIA_API_KEY", "x"); monkeypatch.setattr(dessin, "NVIDIA_PLEIN", []); monkeypatch.setattr(dessin, "PLEIN", [])
+    monkeypatch.setattr("urllib.request.urlopen", faux)
+    assert dessin.dessiner("chat", tmp_path / "a.jpg") and len(appels) == 1
+    assert dessin.dessiner_ref("chat", tmp_path / "b.jpg") and "flux.2-klein-4b" in appels[-1]
+    def refus(req, timeout=0):
+        appels.append(req.full_url)
+        if "nvidia" in req.full_url: raise urllib.error.HTTPError(req.full_url, 429, "x", {}, io.BytesIO(b"too many"))
+        raise RuntimeError("cloudflare")
+    monkeypatch.setattr("urllib.request.urlopen", refus); monkeypatch.setattr(dessin, "_budget", lambda n: False); appels.clear()
+    dessin.dessiner("chat", tmp_path / "c.jpg"); dessin.dessiner("chat", tmp_path / "d.jpg")
+    assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
+
+
+LECONS_MINIMUM = ['savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+
+
+def test_lecons_gelees(tmp_path, monkeypatch):
+    g = lecons.gelees()
+    manque = set(LECONS_MINIMUM) - set(g)
+    assert not manque, f"leçons gelées supprimées du registre : {manque}"
+    noms = {n for n in globals() if n.startswith("test_")}
+    sans_test = [i for i in g if "test_" + re.sub(r"[^a-z0-9]+", "_", i) not in noms]
+    assert not sans_test, f"leçons gelées sans test : {sans_test}"
+    assert all(l.get("regle") and l.get("statut") == "reglee" for l in g.values())
+    f = config.RACINE / "data" / "analyse" / "lecons.yaml"
+    if f.exists():                                      # chaque leçon réglée des données est gelée
+        import yaml
+        reglees = {l["id"] for l in (yaml.safe_load(f.read_text()) or {}).get("lecons") or [] if l.get("statut") == "reglee"}
+        assert not reglees - set(g), f"leçons réglées pas encore gelées (python -m squabot lecons-geler) : {reglees - set(g)}"
+    # suppression simulée : la leçon revient d'elle-même
+    (tmp_path / "data" / "analyse").mkdir(parents=True)
+    (tmp_path / "data" / "analyse" / "lecons.yaml").write_text("lecons: []\n")
+    monkeypatch.setattr(lecons.config, "RACINE", tmp_path)
+    assert {l["id"] for l in lecons.charger()} >= set(LECONS_MINIMUM)
+    assert lecons.regles("montage,ecriture")                  # règles servies au contrôle IA de toutes les chaînes
+    assert "LEÇONS DÉJÀ APPRISES" in (ICI / "squabot/controle.py").read_text()
+
+
+def test_deux_videos_par_jour(tmp_path, monkeypatch):
+    """05/12 (créateur : « 2 vidéos par jour ») : une chaîne à 2 créneaux garde ses 2 vidéos le même jour, chacune à son
+    créneau ; une 3e passe au lendemain."""
+    import datetime as _dt
+    from squabot import publier
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(publier.config, "comptes", lambda: {"a": {"rythme": {"creneaux": ["10:00", "17:30"]}}})
+    pretes = []
+    for i in "xyz":
+        v = {"id": i, "compte": "a", "statut": "prete", "date_prevue": "2026-12-06 10:00"}
+        (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps(v)); pretes.append((tmp_path / i, v))
+    publier.etaler(pretes, _dt.datetime(2026, 12, 6, 6, 0, tzinfo=publier.PARIS))
+    assert [v["date_prevue"] for _, v in pretes] == ["2026-12-06 10:00", "2026-12-06 17:30", "2026-12-07 10:00"]
+    # tassées : une vidéo restée à une ancienne heure ou loin dans le temps prend le prochain créneau libre
+    v = {"id": "w", "compte": "a", "statut": "prete", "date_prevue": "2026-12-09 18:00"}
+    (tmp_path / "w").mkdir(); (tmp_path / "w" / "video.json").write_text(json.dumps(v))
+    publier.etaler([(tmp_path / "w", v)], _dt.datetime(2026, 12, 6, 12, 0, tzinfo=publier.PARIS))
+    assert v["date_prevue"] == "2026-12-06 17:30"
+
+
+def test_drama_attend_ses_clips():
+    """05/12 : Frigo Drama bloqué — la version plans fixes était refusée (« diaporama ») AVANT que les clips H3 soient
+    lancés, et les clips n'étaient lancés que pour un épisode prêt : impasse. Désormais : la version plans fixes attend
+    ses clips (jamais jetée pour ça, jamais publiée telle quelle), le pilote lance H3 même « à vérifier »."""
+    import datetime as _dt
+    from squabot import publier
+    m = _dt.datetime(2026, 12, 5, 18, 0, tzinfo=publier.PARIS)
+    assert publier.attend_h3({"h3_attendu": True, "date_prevue": "2026-12-05 18:30"}, m)       # même créneau proche
+    assert not publier.attend_h3({"h3_attendu": True, "video_h3_url": "u"}, m)
+    src = (ICI / "squabot/controle.py").read_text()
+    assert '"attente" if v.get("h3_attendu") else GRAVE' in src and '.get(p["gravite"], 0)' in src
+    assert '"a_verifier") and v.get("h3_attendu")' in (ICI / "squabot/drama.py").read_text()
+    assert 'v["statut"] = "prete"' in (ICI / "squabot/drama_h3.py").read_text()
+
+
+def test_diagnostic_chaines():
+    """05/12 (créateur : « 2 chaînes floppent ») : le bot mesure POURQUOI (fil Shorts ou non, blocages, pays, âge)."""
+    src = (ICI / "squabot/analyste.py").read_text()
+    assert "def diagnostic" in src and "insightTrafficSourceType" in src and "regionRestriction" in src
+    assert "squabot diagnostic" in (ICI / ".github/workflows/publier.yml").read_text()
+
+
+def test_palmares_fiches_vides():
+    """05/12 : toute fiche sans courbe de décrochage sortait vide, et un avis du créateur en objet faisait planter tout le
+    palmarès : depuis le 04/12 le rédacteur ne voyait plus ce qui marchait sur sa chaîne."""
+    from squabot import palmares
+    x = {"titre": "T", "vues": 10, "verdict": "bon", "indice": 2, "likes": 1, "commentaires": 0, "format": "actu",
+         "duree_s": 30, "clips": 3, "plans": 5, "heure_ottawa": "lun 06 h"}
+    assert palmares._fiche(x).startswith("« T »")
+    assert palmares._avis({"note": 8, "texte": "ok"}) == "8/10 ok"
+
+
+def test_succes_croises():
+    """05/12 (créateur : « regarder ce qui marche sur les 2 autres chaînes et l'adapter ») : chaque rédacteur reçoit les
+    principes mesurés + les cartons des AUTRES chaînes."""
+    from squabot import palmares
+    par = {"a": [], "b": [{"compte": "b", "titre": "Carton", "vues": 900, "verdict": "carton", "indice": 9, "likes": 9,
+                           "commentaires": 1, "format": "actu", "duree_s": 26, "clips": 4, "plans": 6, "heure_ottawa": "mer 06 h"}]}
+    t = palmares.succes_croises("a", par)
+    assert "ÉMOTION" in t and "chute" in t and "Carton" in t
+    assert "succes_croises(cid, par)" in _src("palmares")
+
+
+def test_drama_clips_remplacent_controle():
+    """05/12 : épisode 2 du loyer bloqué « à vérifier » alors que ses clips H3 étaient bons : 2 plans sur 14 sans clip
+    comptés comme défaut bloquant, et les remarques (IA) de la version plans fixes (« stade vide », « logo du diffuseur »)
+    gardées comme défauts graves de la version clips."""
+    src = (ICI / "squabot/drama_h3.py").read_text()
+    assert "max(2, int(0.2 * n_plans))" in src
+    assert 'and not x.get("quoi", "").startswith("(IA)")' in src
+
+
+def test_drama_longueur_propre():
+    """05/12 : épisode drama de 70 s (146 mots) jeté « script trop long (maximum 100) » : le thème drama n'avait pas de
+    longueur à lui et prenait celle d'un Short narré."""
+    from squabot import config
+    lo, hi = config.themes()["drama-objets"]["mots"]
+    assert hi + 25 >= 160 and lo <= 100
+
+
+def test_decision_reessaie():
+    """05/12 : boutons Valider / Jeter de l'appli en « Erreur » : GitHub répondait 502 (panne passagère) et le relais
+    abandonnait au premier refus."""
+    js = (ICI / "cloudflare/reveil.js").read_text()
+    assert "for (let i = 0; i < 4; i++)" in js and "r.status < 500" in js
+    assert "GitHub en panne" in (ICI / "cloudflare/page.html").read_text()
+
+
+def test_mains_nettes():
+    """05/12 (créateur, juge Poire) : mains déformées sur les dessins du drama. Chaque dessin demande des mains de dessin
+    animé à quatre doigts nets, et le contrôle IA regarde les mains."""
+    from squabot import drama
+    p = drama.composer({"action": "he waves", "lieu": "a", "cadrage": "gros plan"}, {"a": "a courtroom"}, {})
+    assert "four fingers" in p
+    assert "MAINS" in (ICI / "squabot/controle.py").read_text()
+    assert 'b.get("style_images", ""), MAINS' in (ICI / "squabot/drama.py").read_text()
+
+
+def test_relance_reessaie():
+    """05/12 : GitHub a répondu 502 aux lancements ; les relances entre ateliers (« gh workflow run … || true »)
+    se perdaient en silence (garantie, refus → rédacteur). Toute relance passe par un réessai."""
+    import glob
+    for f in glob.glob(str(ICI / ".github/workflows/*.yml")):
+        t = open(f).read()
+        for l in t.splitlines():
+            if "gh workflow run" in l and not l.strip().startswith("#"):
+                assert "for i in 1 2 3 4 5" in l or "relancer.sh" in l, f"{f} : relance sans réessai : {l.strip()[:80]}"
+    assert "HTTP 5" in (ICI / "outils/lancer.py").read_text()
+    assert (ICI / "outils/relancer.sh").exists()
+
+
+def test_limites_du_theme(monkeypatch):
+    """05/12 : 6 vidéos GTA de suite sur Glitch2fou (consigne « au plus 1 sur 5 » ignorée par l'IA), comparatifs
+    « X humilie Y » encore écrits : les limites du thème sont appliquées par le code."""
+    from squabot import qualite
+    th = {"t": {"titre_interdit": r"humilie|\bvs\b", "limites": [{"nom": "GTA", "motif": r"\bGTA\b", "max": 1, "sur": 5}]}}
+    monkeypatch.setattr(qualite.config, "themes", lambda: th)
+    monkeypatch.setattr(qualite.config, "comptes", lambda: {"c": {"theme": "t"}})
+    base = {"compte": "c", "script": "Un papy de 80 ans bat des ados.", "plans": [{}]}
+    assert any("titre refusé" in b for b in qualite.controler({**base, "id": "a", "titre": "Red Dead 2 humilie GTA 6"})[0])
+    autres = [{"id": "x", "compte": "c", "titre": "GTA 6 : le fantôme", "statut": "prete", "date_prevue": "2026-12-06 10:00"}]
+    assert any("trop de" in b for b in qualite.controler({**base, "id": "b", "titre": "GTA 6 : le basket"}, autres)[0])
+    assert not any("trop de" in b for b in qualite.controler({**base, "id": "c", "titre": "Le papy gamer"}, autres)[0])
+
+
+def test_sous_titres_etrangers():
+    """05/12 : Short Manchester United à moitié fait d'un présentateur BBC immobile avec des sous-titres anglais incrustés
+    sous les nôtres ; le contrôle IA ne le classait que « moyen »."""
+    t = (ICI / "squabot/controle.py").read_text()
+    assert "sous-titres étrangers incrustés" in t and "plus de 8 s" in t
+
+
+def test_combler_dans_l_ordre(tmp_path, monkeypatch):
+    """05/12 (Frigo Drama) : jour vide → combler avançait l'épisode 3 (prêt) avant l'épisode 2 (déjà envoyé, programmé
+    demain), puis etaler le remettait à son créneau. Désormais : la vidéo déjà envoyée est avancée d'abord (heure de
+    sortie changée sur YouTube), et etaler ne défait pas ce que combler a avancé."""
+    import datetime as _dt
+    from squabot import publier
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(publier.config, "comptes", lambda: {"f": {"rythme": {"creneaux": ["12:00"]}}})
+    monkeypatch.setattr(publier, "jour_de_publication", lambda c, j: True)
+    appels = []
+    monkeypatch.setattr(publier, "reprogrammer_youtube", lambda c, yid, q: appels.append((yid, q)))
+    def ecrire(i, **k):
+        v = {"id": i, "compte": "f", **k}; (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps(v)); return (tmp_path / i, v)
+    ecrire("ep2", statut="envoyee", youtube_id="Y2", date_prevue="2026-12-06 12:00")
+    ep3 = ecrire("ep3", statut="prete", date_prevue="2026-12-07 12:00")
+    m = _dt.datetime(2026, 12, 5, 19, 30, tzinfo=publier.PARIS)
+    publier.combler([ep3], m, jours=1)
+    assert appels and appels[0][0] == "Y2"
+    assert json.loads((tmp_path / "ep2" / "video.json").read_text())["date_prevue"].startswith("2026-12-05")
+    assert ep3[1]["date_prevue"] == "2026-12-07 12:00"
+    v = {"id": "z", "compte": "f", "statut": "prete", "date_prevue": "2026-12-05 20:10", "avancee_de": "2026-12-08 12:00"}
+    (tmp_path / "z").mkdir(); (tmp_path / "z" / "video.json").write_text(json.dumps(v))
+    publier.etaler([(tmp_path / "z", v)], m)
+    assert v["date_prevue"] == "2026-12-05 20:10"
+
+
+def test_audit_applique(tmp_path, monkeypatch):
+    """05/12 : la vidéo du robot, auditée par le créateur, est sortie sans ses corrections (la leçon ne corrigeait que les
+    suivantes). Une leçon qui cite des vidéos les fait refaire."""
+    from squabot import publier, lecons
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(lecons, "charger", lambda: [{"id": "l", "statut": "reglee", "regle": "r", "videos": ["a", "b"]}])
+    for i, k in (("a", {"statut": "envoyee", "youtube_id": "Y"}), ("b", {"statut": "prete"})):
+        (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps({"id": i, "compte": "c", **k}))
+    publier.refaire_audites(); publier.refaire_audites()
+    n = json.loads((tmp_path / "a-v2" / "video.json").read_text())
+    assert n["remplace"] == "Y" and n["statut"] == "a_fabriquer" and not (tmp_path / "a-v3").exists()
+    assert json.loads((tmp_path / "b" / "video.json").read_text())["statut"] == "a_fabriquer"
+
+
+def test_actions_visibles():
+    from squabot import redacteur
+    assert "CHAQUE ACTION dite" in redacteur.REGLES_CLIP and "RAPPEL" in redacteur.REGLES_CLIP
+    assert "la voix décrit une ACTION" in (ICI / "squabot/controle.py").read_text()
+
+
+def test_fin_moment_fort(monkeypatch):
+    """05/12 : manège WTF, le clip s'arrêtait avant la fin de la dernière phrase."""
+    from squabot import qualite
+    monkeypatch.setattr(qualite, "duree_clip", lambda x: 45.0)
+    v = {"id": "z", "compte": "?", "titre": "t", "script": "Un deux trois. Dis-moi en commentaire, t'aurais sauté avec eux ou pas ?",
+         "plans": [{"a": "Un deux trois", "visuels": [{"x": "u", "debut": 1}]},
+                   {"a": "Dis-moi en commentaire", "visuels": [{"x": "u", "debut": 43}]}]}
+    assert any("le clip s'arrête" in b for b in qualite.controler(v)[0])
+    v["plans"][1]["visuels"][0]["debut"] = 38
+    assert not any("le clip s'arrête" in b for b in qualite.controler(v)[0])
+
+
+def test_sujet_avec_chute():
+    from squabot import config
+    assert any("MOMENT FORT" in r for r in config.themes()["insolite-wtf"]["regles"])
+
+
+def test_relance_sans_copie():
+    """05/12 : la tâche « publier » de fabriquer.yml appelait outils/relancer.sh sans copie de l'usine (fichier absent,
+    atelier en échec). Toute tâche qui appelle relancer.sh doit d'abord copier l'usine à la racine."""
+    import yaml
+    for f in (ICI / ".github/workflows").glob("*.yml"):
+        for n, j in (yaml.safe_load(f.read_text()).get("jobs") or {}).items():
+            st = j.get("steps", [])
+            if any("relancer.sh" in str(s.get("run", "")) for s in st):
+                assert any("checkout" in str(s.get("uses", "")) and "path" not in (s.get("with") or {}) for s in st), (f.name, n)
+
+
+def test_rappel_moteur():
+    """05/12 (robot) : « l'ours, c'est un pote » devait remontrer l'ours (0,5 s au début du clip) ; le moteur repoussait
+    le passage après ce qui était déjà montré (pont), visait une coupe ou une image « plus nette ». Un visuel "rappel"
+    garde son début, et "ralenti" (×1 à ×5) fait tenir un instant court toute la phrase."""
+    src = (ICI / "squabot/fabrique.py").read_text()
+    assert 'vis.get("rappel")' in src and 'vis.get("ralenti")' in src and "if not rappel: debut = debut_net" in src
+    from squabot import redacteur
+    assert '"rappel": true' in redacteur.REGLES_CLIP and '"ralenti"' in redacteur.REGLES_CLIP
+
+
+def test_ordre_libre():
+    """05/12 (manège v3) : l'accroche prise à la fin du clip repoussait tous les plans suivants après elle (« jamais de
+    retour en arrière ») : on ne voyait plus ce que la voix disait. Règle : jamais deux fois le même passage, ordre libre."""
+    src = (ICI / "squabot/fabrique.py").read_text()
+    assert "fin_prec" not in src and "chev = [b for a, b in deja" in src
+
+
+def test_drama_mouvement_mesure(tmp_path):
+    """05/12 (créateur, Frigo Drama ép. 2 : « un PowerPoint de merde ») : la version clips H3 partait sans mesure de
+    mouvement ; ses personnages ne bougeaient presque pas. Une vidéo d'images fixes zoomées doit être mesurée immobile."""
+    import subprocess
+    from squabot import controle
+    img = tmp_path / "i.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920", "-frames:v", "1", str(img)], check=True)
+    mp4 = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-loop", "1", "-i", str(img), "-t", "4", "-vf",
+                    "zoompan=z='1+0.002*on':d=1:s=540x960:fps=30", "-pix_fmt", "yuv420p", str(mp4)], check=True)
+    m = controle.mouvement_local(mp4)
+    assert m is not None and m < controle.SEUIL_MOUVEMENT
+    assert "mouvement_local(final)" in (ICI / "squabot/drama_h3.py").read_text()
+    assert "personnages quasi immobiles" in (ICI / "squabot/controle.py").read_text()
+    h3 = (ICI / "squabot/drama_h3.py").read_text()
+    assert "Restrained, subtle" not in h3 and "restrained acting" not in h3 and h3.count("clear visible motion") + h3.count("Clear visible motion") >= 3
+
+
+def test_flou_action():
+    """05/12 (manège v4) : les sauts des potes (filmés au téléphone, bougé) étaient jugés « flous » par rapport aux plans
+    calmes du clip et tous les plans repartaient de 17 s. Un début choisi sur la planche n'est pas déplacé pour du flou."""
+    from squabot import passages
+    prof = [(i * 0.5, "flou" if i < 34 else None) for i in range(90)]        # 0-17 s « flou », 17-45 s net
+    passages._PROFILS["essai_flou.mp4"] = prof
+    assert passages.corriger("essai_flou.mp4", 10.0, 3.0, explicite=True) == (10.0, None)
+    assert passages.corriger("essai_flou.mp4", 10.0, 3.0)[0] >= 17          # choix automatique : on évite toujours
+    passages._PROFILS["essai_noir.mp4"] = [(i * 0.5, "noir" if 20 <= i < 26 else None) for i in range(90)]
+    assert passages.corriger("essai_noir.mp4", 10.0, 3.0, explicite=True)[0] != 10.0    # le noir reste interdit
+
+
+def test_serie_sans_repetition(monkeypatch):
+    """05/12 (créateur, Frigo Drama : l'épisode 2 du loyer « c'est la même histoire repostée »)."""
+    from squabot import drama, llm
+    b = {"persos": {"PATATE": {"qui": "Monsieur Patate"}, "ANANAS": {"qui": "Ananas"}},
+         "episodes": [{"n": 2, "titre": "Il lui réclame 40 ans de loyer... et ça devient absurde", "resume": "Ananas doit payer ses dettes au tribunal."},
+                      {"n": 3, "titre": "Il refuse de payer son loyer… et se transforme en meuble", "resume": "Ananas est jugé pour ses loyers impayés au tribunal."}]}
+    assert drama.repete({"titre": "Il refuse de payer 40 ans de loyer… la sentence est folle", "resume": "Ananas jugé au tribunal pour ses loyers."}, b)
+    assert not drama.repete({"titre": "Leur immeuble flotte dans l'espace… et ça dégénère", "resume": "L'immeuble décolle vers Saturne."}, b)
+    monkeypatch.setattr(llm, "demander", lambda *a, **k: ('{"redite": true, "pourquoi": "même procès"}', "essai"))
+    assert drama.relire_redite({"titre": "x", "dialogue": []}, b)
+    assert "relire_redite(ep, b)" in (ICI / "squabot/drama.py").read_text() and "NOUVEL événement" in (ICI / "squabot/drama.py").read_text()
+
+
+def test_type_plan_nettoye():
+    """05/12 : « Plan 4 : type «  illustration » inconnu » (espace en trop) a fait rater 10 fabrications de suite."""
+    from squabot import fabrique
+    v = {"compte": "story2fou", "plans": [{"a": "x", "type": " Illustration "}, {"a": "y", "type": "", "visuels": [{"x": "u"}]},
+                                          {"a": "z", "type": "photo"}]}
+    fabrique.verifier(v)
+    assert [p["type"] for p in v["plans"]] == ["illustration", "illustration", "photo"]
+
+
+def test_telechargement_sans_blocage(monkeypatch, tmp_path):
+    """05/12 : un gallery-dl bloqué (TimeoutExpired) faisait planter la fabrication du robot au lieu de passer à yt-dlp."""
+    import subprocess
+    from squabot import x
+    appels = []
+    def bloque(cmd, **k):
+        appels.append(cmd[0]); raise subprocess.TimeoutExpired(cmd, 600)
+    monkeypatch.setattr(x, "_conf", lambda: "c.json"); monkeypatch.setattr(x, "_cookies_netscape", lambda: "c.txt")
+    monkeypatch.setattr(x.subprocess, "run", bloque)
+    assert x.telecharger("https://x.com/a/status/1", tmp_path) == []
+    assert appels == ["gallery-dl", "yt-dlp"]
+
+
+def test_controle_ia_tolere_une_seconde():
+    """05/12 : le contrôle IA a jeté le manège v5 pour deux actions pourtant visibles (saut à 10-12 s, passager à 20-21 s)."""
+    import inspect
+    from squabot import controle
+    src = inspect.getsource(controle.regard_ia)
+    assert "1 s avant et 1 s après" in src and "compte comme montré" in src
+
+
+def test_drama_jamais_sans_fiche(monkeypatch, tmp_path):
+    """05/12 (Frigo ép. 5) : Cloudflare plein → NVIDIA sans fiches → la patate, l'avocate et l'ananas en vrais hommes."""
+    from squabot import dessin
+    appels = []
+    monkeypatch.setattr(dessin, "nvidia", lambda *a, **k: appels.append(a) or str(a[1]))
+    monkeypatch.setattr(dessin, "PLEIN", True); monkeypatch.setattr(dessin, "RELAIS", False)
+    ref = tmp_path / "fiche_patate.jpg"; ref.write_bytes(b"x")
+    assert dessin.dessiner_ref("the potato man", tmp_path / "p01.jpg", [ref]) is None
+    assert appels == [] and dessin.RELAIS is True
+    assert dessin.dessiner_ref("a sunset", tmp_path / "p02.jpg", []) is not None      # sans personnage : NVIDIA reste permis
+
+
+def test_alerte_contre_verifiee(monkeypatch, tmp_path):
+    """05/12 (créateur : « les fausses alertes qui nous empêchent d'avancer ») : un défaut grave vu par l'IA sur la petite
+    planche est revu de près avant de jeter la vidéo ; non confirmé → moyen, confirmé → reste grave."""
+    import json, subprocess
+    from squabot import controle, llm
+    mp4 = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=270x480:rate=10", "-t", "6", str(mp4)], check=True)
+    rep = {"confirme": False}
+    monkeypatch.setattr(llm, "demander", lambda *a, **k: (json.dumps(rep), None))
+    vus = [{"gravite": "grave", "quoi": "(IA) action absente", "ou": "3 s"}, {"gravite": "moyen", "quoi": "m", "ou": "1 s"}]
+    r = controle.contre_verifier({"script": "x"}, mp4, vus)
+    assert r[0]["gravite"] == controle.MOYEN and r[1] == vus[1]
+    rep["confirme"] = True
+    assert controle.contre_verifier({"script": "x"}, mp4, vus)[0]["gravite"] == controle.GRAVE
+    assert "contre_verifier(v, mp4, vus)" in __import__("inspect").getsource(controle.controler)
+
+
+def test_drama_methode_courts_dramas(monkeypatch):
+    """05/12 (créateur : « fais le 4 », Frigo ép. 5 = idées empilées, ton plat) : méthode des ateliers chinois de courts
+    dramas — plan d'arc + règle du monde, ton par réplique joué par la voix, chute choisie, critique accroche/logique/surprise."""
+    from squabot import drama, llm, voix
+    b = {"persos": {"PATATE": {"qui": "Monsieur Patate"}}, "episodes": [], "arc": {}}
+    ep = {"dialogue": [{"qui": "PATATE", "dit": "Un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize dix-sept"}],
+          "chute": "fin heureuse", "titre": "t", "resume": "r", "suspense": "s"}
+    pb = " ".join(drama.valider(ep, b))
+    assert "plus de 16 mots" in pb and "« ton »" in pb and "« chute »" in pb and "plan_arc" in pb
+    monkeypatch.setattr(llm, "demander", lambda *a, **k: ('{"redite": false, "accroche": 4, "brainrot": 3, "surprise": 8, "a_corriger": "x"}', "e"))
+    r = " ".join(drama.relire_redite({"titre": "x", "dialogue": []}, b))
+    assert "accroche 4/10" in r and "brainrot 3/10" in r and "surprise" not in r   # 05/12 : brainrot, pas logique
+    src = (ICI / "squabot/voix.py").read_text()
+    assert "Ne lis jamais ces indications" in src and "jamais à lire" in src
+
+
+def test_plan_hors_dialogue_retire():
+    """05/12 : le rédacteur drama a raté 5 essais de suite parce que 2 plans citaient des mots absents du dialogue."""
+    from squabot import drama
+    dia = [{"qui": "PATATE", "dit": f"réplique numéro {i} avec quelques mots", "ton": "calme"} for i in range(16)]
+    plans = [{"a": f"réplique numéro {i}", "persos": ["PATATE"], "action": "he jumps", "lieu": "a"} for i in range(16)]
+    plans.insert(5, {"a": "C'est un mensonge", "persos": ["PATATE"], "action": "he runs", "lieu": "a"})
+    ep = {"dialogue": dia, "plans": plans, "lieux": {"a": "x", "b": "y"}, "titre": "t", "resume": "r", "suspense": "s", "chute": "boucle"}
+    pb = drama.valider(ep, {"persos": {"PATATE": {"qui": "Monsieur Patate"}}, "episodes": [], "arc": {"episode": 1, "longueur": 4}})
+    assert not any("pas dans le dialogue" in x for x in pb) and len(ep["plans"]) == 16
+
+
+def test_drama_reparations_mecaniques():
+    """Leçon drama-reparations-mecaniques : la casse d'un nom, l'apparence dans une action, l'ordre ou le nombre de plans
+    sont corrigés sans gâcher un essai ; l'écriture passe d'abord par les gros modèles."""
+    from squabot import drama, llm
+    import inspect
+    b = {"persos": {"ANANAS": {}, "PATATE": {}}}
+    ep = {"dialogue": [{"qui": "ANanas", "dit": "Touche pas à mon frigo"}, {"qui": "PATATE", "dit": "Trop tard mon vieux"}],
+          "plans": [{"a": "Trop tard", "persos": ["patate"], "action": "the potato adjusts his glasses and runs"},
+                    {"a": "Touche pas", "persos": ["ANANAS"], "action": "the pineapple in his golden suit slams the table"}]}
+    drama.reparer(ep, b)
+    assert ep["dialogue"][0]["qui"] == "ANANAS" and ep["plans"][1]["persos"] == ["PATATE"]
+    assert [p["a"] for p in ep["plans"]] == ["Touche pas", "Trop tard"]
+    assert not any(drama.APPARENCE.search(p["action"]) for p in ep["plans"])
+    assert "gros" in inspect.signature(llm.demander).parameters
+    assert "gros=True" in inspect.getsource(drama.ecrire)
+
+
+def test_ecran_noir_mesure(tmp_path):
+    """Leçon ecran-noir-mesure : un écran noir avec un peu de texte (Avengers 05/12) est un défaut grave mesuré."""
+    import subprocess
+    from squabot import controle
+    mp4 = tmp_path / "n.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x303030:s=270x480:d=2", "-f", "lavfi",
+                    "-i", "color=c=black:s=270x480:d=2", "-filter_complex",
+                    "[1]drawbox=x=40:y=300:w=190:h=14:color=white:t=fill[n];[0][n]concat=n=2:v=1[v]", "-map", "[v]",
+                    str(mp4)], check=True)
+    im = controle.images(mp4, 4.0)
+    assert [x["noir"] for x in im] == [False, False, True, True]
+    assert "noirs" in __import__("inspect").getsource(controle)
+
+
+def test_drama_ecrit_par_claude():
+    """Leçon drama-ecrit-par-claude : la tournée de Claude écrit l'épisode (consigne + dépôt validé) ; la critique et
+    l'anti-redite ne lisent jamais un épisode jeté (05/12 : « logique 4/10 » ×7, lien exigé avec l'ép. 5 jeté)."""
+    import inspect
+    from pathlib import Path
+    from squabot import drama
+    racine = Path(__file__).resolve().parents[1]
+    from squabot import config
+    assert "drama consigne" in (config.RACINE / "docs/tournee.md").read_text()
+    wf = (racine / ".github/workflows/cerveau.yml").read_text()
+    assert "drama deposer:*" in wf and "lots" in wf
+    for f in (drama.relire_redite, drama.repete):
+        assert 'rejete' in inspect.getsource(f)
+    assert "relire_redite" in inspect.getsource(drama.deposer)
+    assert drama.sans_apparence("Ananas slowly takes off his dark sunglasses") == "Ananas slowly takes off"
+
+
+def test_frigo_brainrot_sans_logique(monkeypatch):
+    """Leçon frigo-brainrot-sans-logique (créateur 05/12) : Frigo Drama est du brainrot volontairement illogique ; la
+    critique note « brainrot » et ne pénalise jamais le manque de logique ; une « logique » basse ne bloque rien."""
+    import inspect
+    from squabot import drama, llm
+    src = inspect.getsource(drama)
+    assert "on ne cherche PAS de logique" in src and "pépins" in src and "limonade" in src
+    assert "NE PÉNALISE JAMAIS le manque de logique" in inspect.getsource(drama.relire_redite)
+    b = {"persos": {}, "episodes": [], "arc": {}}
+    monkeypatch.setattr(llm, "demander", lambda *a, **k: ('{"redite": false, "accroche": 9, "logique": 0, "brainrot": 9, "surprise": 9}', "e"))
+    assert drama.relire_redite({"titre": "x", "dialogue": []}, b) == []
+
+
+def test_bible_jamais_ecrasee():
+    """Leçon bible-jamais-ecrasee (05/12 : l'ép. 3 de Frigo écrit par Claude effacé par le pilote) : avant d'envoyer,
+    pilote et tournée fusionnent la bible distante (union des épisodes, un rejet l'emporte)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("fb", ICI / "outils/fusion_bible.py"); fb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fb)
+    distant = {"persos": {"A": 1}, "arc": {"nom": "moi"}, "episodes": [{"id": "1", "n": 1}, {"id": "3-moi", "n": 3}, {"id": "2-cos", "n": 2}]}
+    local = {"persos": {"A": 1, "B": 2}, "arc": {"nom": "cos"}, "episodes": [{"id": "1", "n": 1}, {"id": "2-cos", "n": 2, "rejete": True}]}
+    out = fb.fusion(local, distant)
+    assert {e["id"] for e in out["episodes"]} == {"1", "3-moi", "2-cos"}
+    assert [e for e in out["episodes"] if e["id"] == "2-cos"][0]["rejete"] and out["arc"]["nom"] == "moi"
+    for wf in ("drama-auto.yml", "cerveau.yml"):
+        assert "fusion_bible.py" in (ICI / ".github/workflows" / wf).read_text()
+
+
+def test_sous_titres_toutes_langues():
+    """Leçon sous-titres-toutes-langues (05/12 : extrait Brut sous-titré en français mêlé à nos sous-titres, Pedro
+    Pascal) : tout sous-titre incrusté de la source, quelle que soit la langue, rend le passage inutilisable."""
+    from squabot import passages
+    assert passages.sous_titre({"texte": "il etait encore", "pos": [0.5, 0.65]})
+    assert passages.sous_titre({"texte": "He was almost crying because", "pos": [0.5, 0.2]})
+    assert not passages.sous_titre({"texte": "Cine&Chill", "pos": [0.85, 0.22]})
+    assert not passages.sous_titre({"texte": "Comment Pedro", "pos": [0.5, 0.2]})
+    assert not passages.sous_titre({"texte": "BEHEMOTH!", "pos": [0.5, 0.5]})
+
+
+def test_modele_retire_remplace():
+    """Leçon modele-retire-remplace (05/12 : NVIDIA a retiré meta/llama-3.3-70b-instruct, HTTP 410 à chaque appel) : le
+    modèle est choisi dans le catalogue vivant du fournisseur ; un 404/410 le met de côté."""
+    import inspect
+    from squabot import llm
+    llm._CATALOGUES["nvidia"] = ["meta/llama-3.3-70b-instruct", "deepseek-ai/deepseek-v3.2", "qwen/qwen3-vl-235b"]
+    try: assert llm.choisir_modele("nvidia", "", None, "x") == "deepseek-ai/deepseek-v3.2"
+    finally: llm._CATALOGUES.pop("nvidia", None)
+    src = inspect.getsource(llm)
+    assert "(404, 410)" in src and 'choisir_modele("nvidia"' in src
+
+
+def test_clip_montrable_avant_ecriture(tmp_path, monkeypatch):
+    """Leçon clip-montrable-avant-ecriture (05/12 : GTA, Avengers, Pedro Pascal jetés après fabrication pour un clip
+    source abîmé) : chaque clip regardé reçoit sa part montrable ; un clip presque inutilisable bloque dès l'écriture."""
+    import json, subprocess
+    from squabot import x, qualite, config
+    mp4 = tmp_path / "c.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:d=6", "-f", "lavfi",
+                    "-i", "color=c=black:s=320x240:d=6", "-filter_complex", "[0][1]concat=n=2:v=1[v]", "-map", "[v]", str(mp4)], check=True)
+    m = x.montrable(mp4)
+    assert m["plus_long_s"] >= 5 and m["defauts"].get("noir", 0) >= 10 and m["propres"][0][0] == 0
+    vus = tmp_path / "data/x/vus/123"; vus.mkdir(parents=True)
+    (vus / "vu.json").write_text(json.dumps({"medias": [{"type": "video", "montrable": {"plus_long_s": 0.5, "propres": [], "defauts": {"sous-titres incrustés": 40}}}]}))
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    v = {"compte": "?", "script": "a " * 80, "titre": "t", "plans": [{"a": "a", "visuels": [{"x": "https://x.com/u/status/123"}]}]}
+    bloq, _ = qualite.controler(v, [])
+    assert any("presque rien de montrable" in b for b in bloq)
+
+
+def test_voix_gemini_espacee():
+    """Leçon voix-gemini-espacee (05/12 : 211 refus « limite par minute » de Gemini TTS en un jour) : après une limite
+    par minute, les appels suivants sont espacés au lieu de buter dessus."""
+    import inspect
+    from squabot import voix
+    src = inspect.getsource(voix._gemini_audio)
+    assert '_RYTHME["ecart"]' in src and "time.sleep(attente)" in src
+
+
+def test_creneaux_sur_chiffres():
+    from squabot import palmares
+    l = [{"heure_ottawa": f"lun {h:02d} h", "indice": i} for h, i in ((6, 9), (7, 8), (8, 10), (14, 1), (15, 1), (16, 2))]
+    md = "\n".join(palmares.horaires(l))
+    assert "Heure de sortie" in md and "Meilleure tranche : matin" in md
+    assert "Pas encore assez" in "\n".join(palmares.horaires(l[:4]))
+
+
+def test_compilation_publiee():
+    import inspect
+    from squabot import publier, __main__ as m
+    assert publier._longue({"type": "compilation"}) and not publier._longue({"format": "short"})
+    src = inspect.getsource(m.compilations)
+    assert "config.compte(cid)" in src and "VIDEOS / ident" in src and "00:00" in src
+    pub = inspect.getsource(publier.publier)
+    assert "longues" in pub and "not _longue(x[1])" in pub
+    assert "_longue" in inspect.getsource(publier._jour_couvert)
+
+
+def test_creneaux_sur_vues():
+    import datetime
+    from squabot.creneaux import choisir, CANDIDATS, proche
+    vide = {c: [] for c in CANDIDATS}
+    jours = [datetime.date(2026, 12, 6) + datetime.timedelta(k) for k in range(5)]
+    essais = set()
+    for j in jours:
+        cr, e = choisir(vide, 2, j, ["08:00", "17:00"])
+        assert len(set(cr)) == 2 and e in cr                  # jamais moins de créneaux, toujours une heure en test
+        essais.add(e)
+    assert len(essais) >= 4                                   # l'heure testée tourne
+    m = dict(vide, **{"12:30": [10, 9]})
+    assert "12:30" in choisir(m, 2, jours[0])[0]              # la meilleure heure mesurée est gardée
+    plein = {c: [1, 1, 1] for c in CANDIDATS}; plein["15:00"] = [5, 5, 5]; plein["07:00"] = [3, 3, 3]
+    assert choisir(plein, 2, jours[0]) == (["07:00", "15:00"], None)
+    assert proche("08:00") == "07:00" and proche("23:00") is None
+
+
+def test_creneau_fixe_du_createur():
+    import datetime
+    from squabot.creneaux import choisir, CANDIDATS
+    m = {c: [] for c in CANDIDATS}; m["07:00"] = [9, 9, 9]
+    for k in range(5):
+        cr, e = choisir(m, 2, datetime.date(2026, 12, 6) + datetime.timedelta(k), fixe="12:30")
+        assert "12:30" in cr and len(set(cr)) == 2 and e != "12:30"
+
+
+def test_dialogue_secours_expressif():
+    import inspect, os
+    from squabot import voix, vox
+    src = inspect.getsource(voix.synthese_dialogue)
+    assert src.index("_vox_repliques") < src.index("synthese_edge")          # VoxCPM2 avant Edge
+    assert "Charon" not in vox.timbre("Kore").name and "femme" in vox.timbre("Kore").name or "Kore" in vox.timbre("Kore").name
+    ancien = os.environ.pop("SQUABOT_VOX_PYTHON", None)
+    try: assert voix._vox_repliques([{"qui": "A", "dit": "x"}], {}, __import__("pathlib").Path("/tmp")) == []
+    finally:
+        if ancien: os.environ["SQUABOT_VOX_PYTHON"] = ancien
+
+
+def test_toujours_la_meme_voix():
+    import inspect
+    from squabot import qualite, voix, publier
+    for m in ("pocket", "edge", "kokoro", "edge-multi", "voxcpm-timbre", "voxcpm-autre"): assert m in qualite.VOIX_SECOURS
+    bloq, _ = qualite.controler({"compte": "frigodrama", "format": "drama", "dialogue": [{"qui": "A", "dit": "x"}],
+                                 "voix_utilisee": "edge-multi", "plans": [{"texte": "x"}], "script": "x"})
+    assert any("voix de secours" in b for b in bloq)                         # drama compris
+    assert "or v.get(\"dialogue\")" not in inspect.getsource(publier.revoir_programmees)
+    src = inspect.getsource(voix._synthese)
+    assert "meme_timbre" in src and "voxcpm-autre" in src and "not clone.exists()" in src
+    assert "meme_timbre" in inspect.getsource(voix._vox_repliques)
+    assert "garder_reference" in inspect.getsource(voix._voix_fixes)
+
+
+def test_voix_gemini_seule():
+    import inspect, os, pytest
+    from squabot import voix, qualite, publier
+    assert qualite.voix_refusee({"voix_utilisee": "voxcpm"}) and qualite.voix_refusee({"voix_utilisee": "voxcpm-multi"})
+    assert not qualite.voix_refusee({"voix_utilisee": "gemini"}) and not qualite.voix_refusee({"voix_utilisee": "gemini-fixe"})
+    os.environ.pop("SQUABOT_VOIX_SECOURS", None); cle = os.environ.pop("GEMINI_API_KEY", None)
+    try:
+        with pytest.raises(voix.VoixAttendue):
+            voix._synthese("Bonjour", "/tmp/x.wav", {"modele": "gemini", "voix_gemini": "Charon"})
+    finally:
+        if cle: os.environ["GEMINI_API_KEY"] = cle
+    assert "VoixAttendue" in inspect.getsource(voix.synthese_dialogue)
+    assert 'statut="a_fabriquer"' in inspect.getsource(publier.publier)
+
+
+def test_visage_dessine_sur_le_fruit():
+    from squabot.drama import avec_visage, composer, VISAGE_COURT
+    f = avec_visage("a smug anthropomorphic pineapple man: his whole head is a real golden pineapple, adult human body")
+    assert "drawn directly on the fruit skin" in f and "no human skin anywhere" in f and avec_visage(f) == f
+    p = composer({"cadrage": "gros plan", "action": "the pineapple man shouts", "lieu": "x", "persos": ["ANANAS"]},
+                 {"x": "a courtroom"}, {"ANANAS": {"fiche": f}})
+    assert VISAGE_COURT in p
+
+
+def test_nvidia_prompt_800():
+    from squabot.dessin import court
+    from squabot.drama import avec_visage
+    debut = "a smug anthropomorphic pineapple man: his whole head is a real golden pineapple"
+    p = avec_visage(debut + ", adult human body") + ", " + ", ".join(f"detail number {i}" for i in range(80))
+    c = court(p)
+    assert len(p) > 800 and len(c) <= 800 and c.startswith(debut) and "no human skin" in c
+    assert court("short prompt") == "short prompt"
+    import inspect, squabot.dessin as d
+    assert "court(prompt)" in inspect.getsource(d.nvidia)
+
+
+def test_kaggle_envoi_refuse():
+    import glob, os, re, subprocess, tempfile
+    for f in glob.glob(".github/workflows/*.yml"):
+        assert not re.search(r"kaggle kernels push", open(f).read()), f"{f} : passer par outils/kaggle_pousser.sh"
+    s = os.path.abspath("outils/kaggle_pousser.sh")
+    with tempfile.TemporaryDirectory() as d:
+        k = os.path.join(d, "kaggle")
+        open(k, "w").write('#!/bin/sh\necho "Kernel push error: Maximum batch GPU session count of 2 reached."\n'); os.chmod(k, 0o755)
+        env = {**os.environ, "PATH": d + ":" + os.environ["PATH"], "KAGGLE_ATTENTE_MAX": "0"}
+        assert subprocess.run(["bash", s, "x"], env=env, capture_output=True).returncode == 1
+        open(k, "w").write('#!/bin/sh\necho "Kernel version 3 successfully pushed."\n')
+        assert subprocess.run(["bash", s, "x"], env=env, capture_output=True).returncode == 0
+
+
+def test_voix_cache_moteur():
+    import inspect
+    from squabot import qualite, fabrique
+    assert qualite.voix_refusee({"video_url": "x"}) and not qualite.voix_refusee({"video_url": "x", "type": "compilation"})
+    assert not qualite.voix_refusee({"voix_utilisee": "gemini"}) and qualite.voix_refusee({"voix_utilisee": "voxcpm"})
+    src = inspect.getsource(fabrique)
+    assert '"voix": v.get("voix_utilisee")' in src and "Voix en cache rejetée" in src
+
+
+def test_jamais_de_noir_dans_un_plan():
+    from squabot import passages as P
+    prof = [(i * 0.5, None) for i in range(70)] + [(35 + i * 0.5, "noir") for i in range(4)]
+    vrai = P.profil
+    try:
+        P.profil = lambda m, t=(): prof
+        assert not P.valide(prof, 34.0, 2.0)
+        d, _ = P.corriger("x", 34.0, 2.0, explicite=True)
+        assert d + 2.0 <= 35.0
+        assert P.corriger("x", 10.0, 2.0, explicite=True) == (10.0, None)
+    finally:
+        P.profil = vrai
+
+
+def test_jamais_sexualiser_un_mineur():
+    from squabot import qualite
+    t = "cette scène d'anime : en touchant son torse, elle réalise l'absence totale de soutien-gorge"
+    assert qualite.SEXUEL.search(t) and qualite.MINEUR.search(t)
+    assert not (qualite.SEXUEL.search("le robot boxe un ours") and qualite.MINEUR.search("le robot boxe un ours"))
+    import inspect
+    assert "sujet interdit : allusion sexuelle" in inspect.getsource(qualite.controler)
+
+
+def test_auto_limites_du_theme_lecon():
+    from squabot import lecons
+    l = [{"id": "limites-du-theme", "motif": "zzz"}, {"id": "auto-x", "motif": "limites"}]
+    assert lecons.classer("05/12 limites du thème (leçon limites-du-theme) : hors sujet", l) == "limites-du-theme"
+
+
+def test_ecrit_comme_une_ia():
+    from squabot import qualite, redacteur
+    mario = ("Mario face à un dragon de film d'horreur, pourquoi ?\nDes anneaux de foudre partout, et Mario saute par-dessus.\n"
+             "Ce boss existe vraiment : Dragolos, dans Super Mario Odyssey.\nQuand il souffle, tu montes sur sa tête et tu arraches sa couronne.\n"
+             "Un coup sur le point qui brille.\nEt là, il se relève et rugit devant la lune.\nNintendo l'a fait exprès, pour te surprendre.\nLike si t'as sursauté.")
+    assert len(qualite.sonne_ia(mario)) >= 2
+    humain = ("Ce robot à quatre-vingt-dix mille dollars se fait défoncer par un mec en costume d'ours.\nGenre vraiment.\n"
+              "Sauf que le robot copie chaque geste du gars en noir avec un dixième de seconde de retard, du coup c'est lui qui prend les coups.\n"
+              "Honnêtement j'ai cru que c'était truqué.")
+    assert len(qualite.sonne_ia(humain)) < 2
+    assert "pas comme une IA" in redacteur.SYSTEME
+
+
+def test_public_le_son_de_la_musique_trop_fort():
+    from squabot import son
+    assert son.MUSIQUE_SOUS_VOIX <= 0.02 and son.MUSIQUE_PAUSE <= 0.045
+
+
+def test_commentaires_pris_en_compte():
+    from squabot import lecons
+    assert lecons.CRITIQUE.search("On voit que ca a été ecrit par chat gpt applique toi plus")
+    assert lecons.CRITIQUE.search("Le son de la musique trop fort")
+    assert not lecons.CRITIQUE.search("Toujours espérer")
+    import inspect
+    assert "retours_public(" in inspect.getsource(lecons.apprendre) and "Reproches du public" in inspect.getsource(lecons.regles)
+
+
+def test_plus_de_a_verifier():
+    import inspect
+    from squabot import fabrique
+    src = inspect.getsource(fabrique)
+    assert "if not manuel and deja < 3" not in src and "if deja < 8" in src
+
+
+def test_fausse_alerte_homophones():
+    from squabot import voix
+    assert voix.fautes_orales("il parle aux fans", ["il parle au fans"]) == []
+    assert voix.fautes_orales("une fille", ["un fille"]) == [("une", "un")]
+
+
+def test_dessin_lie_a_son_texte(tmp_path):
+    """06/12 (créateur, Frigo : « les séquences viennent de la première vidéo ») : l'ép. 2 réécrit a gardé les dessins
+    de sa 1re version. Une image n'est reprise que si elle a été faite pour la même description."""
+    from squabot import dessin
+    (tmp_path / "p01.jpg").write_bytes(b"x"); (tmp_path / "fiche_a.jpg").write_bytes(b"x")
+    dessin.noter_empreintes(tmp_path, {"p01": "ananas sous la pluie", "fiche_a": "ananas"})
+    dessin.perimees(tmp_path, {"p01": "ananas pressé au bar à jus", "fiche_a": "ananas changé"}, garder={"fiche_a"})
+    assert not (tmp_path / "p01.jpg").exists() and (tmp_path / "fiche_a.jpg").exists()
+    src = (ICI / "squabot/drama.py").read_text()
+    assert "ancienne version effacée" in src and "perimees(" in (ICI / "squabot/dessin_kaggle.py").read_text()
+
+
+def test_scenes_jamais_rejouees():
+    """06/12 : ép. 2 et 3 rejouaient les plans de l'ép. 1 (porte, cadre sur les pavés, parapluie rouge, parchemin)."""
+    from squabot import drama
+    vieux = ["the pineapple man stands in the open doorway of the building at night, arms crossed, smug, rain outside",
+             "a framed photo of an old lady with a flowered hat lies on the wet cobblestones of a rainy night street",
+             "the avocado woman holds a red umbrella over the potato man sitting on a bench in the rainy street at night",
+             "an old parchment deed with a red wax seal and a stamp on a wooden cafe table"]
+    b = {"persos": {"ANANAS": {"qui": "Ananas"}}, "episodes": [{"n": 1, "scenes": vieux}]}
+    redit = {"plans": [{"action": t.replace("night", "evening")} for t in vieux], "lieux": {}}
+    neuf = {"plans": [{"action": "the pineapple man is squeezed under a giant chrome citrus press in a juice bar"},
+                      {"action": "the tiny pineapple man sobs inside a coffee cup on the counter"},
+                      {"action": "the watermelon judge sips golden juice at the marble counter"}], "lieux": {}}
+    assert drama.scenes_reprises(redit, b) and not drama.scenes_reprises(neuf, b)
+    assert "scenes_reprises(ep, b)" in (ICI / "squabot/drama.py").read_text()
+
+
+def test_correctif_retroactif():
+    """06/12 (créateur : « les correctifs une fois faits ne corrigent pas ce qui a déjà été fait ? ») : toute règle
+    s'applique aussi à ce qui existe déjà : épisode en attente de dessins, vidéo prête, vidéo déjà programmée."""
+    pub = (ICI / "squabot/publier.py").read_text(); dr = (ICI / "squabot/drama.py").read_text()
+    assert "repasse TOUT le contrôle d'aujourd'hui" in pub            # programmées : contrôle complet, pas que la voix
+    assert "drama.redite_video(v)" in (ICI / "squabot/qualite.py").read_text()
+    assert "redite_video(v) if v[\"statut\"] == \"dessins\"" in dr     # épisode écrit avant une règle : jeté avant dessin
+    assert "def renumeroter" in dr and "renumeroter(b)" in dr
+
+
+def test_jetee_retiree_de_youtube():
+    """06/12 : une vidéo jetée restait en privé sur la chaîne Frigo et passait pour un épisode."""
+    pub = (ICI / "squabot/publier.py").read_text()
+    assert "def jetees" in pub and "Une vidéo publique n'est jamais" in pub
+    assert "doublons(); jetees()" in (ICI / "squabot/__main__.py").read_text()
+
+
+def test_fiche_dans_la_serie():
+    """06/12 : les fiches des persos vivaient dans le dossier d'un épisode (effacé quand l'épisode est réécrit) ; un
+    perso déjà vu sans fiche aurait été redessiné de zéro, avec une autre allure."""
+    src = (ICI / "squabot/drama.py").read_text()
+    assert "def ranger_fiche" in src and '"data" / "series" / cid' in src and "ranger_fiche(v[\"compte\"], n, f)" in src
+    assert "fiches_perdues(v[\"compte\"], vid)" in src and "retiree" in src
+
+
+def test_persos_figes(tmp_path, monkeypatch):
+    """06/12 (créateur : « faudrait pas que les persos changent à chaque vidéo », « la peau doit être de la couleur du
+    fruit ») : une fiche à refaire part de l'ancienne image (même visage), un seul épisode la redessine, les plans faits
+    avec une ancienne fiche sont refaits, et la couleur de peau est écrite dans chaque plan."""
+    from squabot import drama
+    persos = {"ANANAS": {"fiche": "a smug anthropomorphic pineapple man: his whole head is a real golden pineapple, adult human body, x",
+                         "peau": "golden yellow pineapple-coloured"}}
+    pr = drama.composer({"action": "he shouts", "lieu": "a", "persos": ["ANANAS"]}, {"a": "a courtroom"}, persos)
+    assert "golden yellow pineapple-coloured hands" in pr
+    racine = tmp_path; (racine / "data/series").mkdir(parents=True); (racine / "data/videos/e1").mkdir(parents=True)
+    (racine / "vieille.jpg").write_bytes(b"v")
+    b = {"persos": {"ANANAS": {**persos["ANANAS"], "image": None, "historique": [{"image": "vieille.jpg"}]}},
+         "episodes": [{"id": "e1"}, {"id": "e2"}]}
+    monkeypatch.setattr(drama, "bible", lambda c: b); monkeypatch.setattr(drama.config, "RACINE", racine)
+    (racine / "data/videos/e1/video.json").write_text('{"statut": "dessins"}')
+    l1 = {"images": {"fiche_ananas": {"p": "x"}}}; drama.fiches_a_jour("c", "e1", l1)
+    assert l1["images"]["fiche_ananas"]["refs"] == ["fiche_ananas_avant"] and l1["fiches_de"]["fiche_ananas_avant"] == "vieille.jpg"
+    assert drama.MEME_VISAGE in l1["images"]["fiche_ananas"]["p"]
+    l2 = {"images": {"fiche_ananas": {"p": "x"}}}; drama.fiches_a_jour("c", "e2", l2)
+    assert l2.get("_attend") == ["ANANAS"]                               # l'épisode suivant attend la nouvelle fiche
+    src = (ICI / "squabot/dessin.py").read_text()
+    assert "fiche d'un perso changée → plan redessiné" in src and "fiches_changees(v)" in (ICI / "squabot/drama.py").read_text()
+
+
+def test_persos_figes_plans_refaits(tmp_path):
+    """06/12 : une fiche remplacée dans le dossier d'un épisode efface les plans où le perso apparaît."""
+    from squabot import dessin
+    (tmp_path / "fiche_a.jpg").write_bytes(b"vieux"); (tmp_path / "p01.jpg").write_bytes(b"x"); (tmp_path / "p02.jpg").write_bytes(b"x")
+    (tmp_path / "neuf.jpg").write_bytes(b"neuf")
+    lot = {"images": {"p01": {"refs": ["fiche_a"]}, "p02": {"refs": ["fiche_b"]}}}
+    assert dessin.remplacer_fiche(tmp_path / "neuf.jpg", tmp_path, "fiche_a", lot)
+    assert not (tmp_path / "p01.jpg").exists() and (tmp_path / "p02.jpg").exists()
+    assert (tmp_path / "fiche_a.jpg").read_bytes() == b"neuf"
+
+
+def test_trier_avant_ecrire():
+    """06/12 (créateur : quota saturé, « GTA pas interdit mais pas une priorité ») : un sujet que le contrôle refuserait
+    (limite du thème atteinte) est écarté avant d'écrire ; un sujet peu prioritaire passe en dernier, sans être interdit."""
+    from squabot import redacteur
+    th = {"limites": [{"nom": "GTA", "motif": r"\bGTA\b", "max": 1, "sur": 5}], "peu_prioritaire": [r"\bGTA\b"]}
+    vids = [{"compte": "g", "titre": "GTA 6 fuite", "date_prevue": "2026-12-05"}]
+    s, c = redacteur.trier_avant_ecriture("g", th, vids, ["GTA 6 record", "Un robot sauve un chat"], [])
+    assert s == ["Un robot sauve un chat"]                                   # limite atteinte → écarté sans appel d'IA
+    s, c = redacteur.trier_avant_ecriture("g", th, [], ["GTA 6 record", "Un robot sauve un chat"], [{"texte": "GTA clip"}])
+    assert s == ["Un robot sauve un chat", "GTA 6 record"] and c == [{"texte": "GTA clip"}]   # pas interdit, juste en dernier
+
+
+def test_capacite_en_anneaux():
+    """06/12 (créateur : « des cercles avec le pourcentage dedans, comme sur Claude ; c'est trop nerd ») : la capacité
+    est donnée par famille en % de la limite du jour, avec une phrase simple ; jamais un « 8935 » en vert."""
+    from squabot import conso
+    b = {"2026-12-05": {"ia:gemini/gemini-3.5-flash-lite": {"ok": 250, "refus": 1, "plein_a": "20:00"}},
+         "2026-12-06": {"ia:gemini/gemini-3.5-flash-lite": {"ok": 100, "refus": 0}, "ia:nvidia/nemotron": {"ok": 3, "refus": 0},
+                        "neurons:cloudflare": {"ok": 8935, "refus": 0}}}
+    fs = {f["cle"]: f for f in conso.familles(b, b["2026-12-06"])}
+    assert fs["ecriture"]["pct"] == 40 and fs["ecriture"]["etat"] == "ok"
+    assert fs["dessins"]["pct"] == 99 and fs["dessins"]["etat"] == "serre"
+    assert [d["nom"] for d in fs["ecriture"]["detail"]] == ["Gemini léger", "Autres IA gratuites"]
+    assert "function anneau(f)" in (ICI / "cloudflare/page.html").read_text()
+
+
+def test_compilation_controlee(tmp_path, monkeypatch):
+    """06/12 : compilation sans miniature, faite de Shorts qui rataient le contrôle d'aujourd'hui."""
+    import inspect, json
+    from squabot import qualite, publier, config, __main__ as m
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    d = tmp_path / "data" / "videos"
+    (d / "s1").mkdir(parents=True); (d / "s1" / "video.json").write_text(json.dumps({"id": "s1", "script": "mot " * 300}))
+    v = {"id": "c", "type": "compilation", "contenu": ["s1"] * 8}
+    b, _ = qualite.controler(v)
+    assert any("miniature" in x for x in b) and any("rate le contrôle" in x for x in b)
+    assert "qualite.controler(v)[0]" in inspect.getsource(m.compilations) and "miniature(" in inspect.getsource(m.compilations)
+    pub = inspect.getsource(publier.publier)
+    assert "retirer_youtube(cid, yid)" in inspect.getsource(publier.jetees)
+    assert "pas de miniature, pas d'envoi" in pub and 'startswith("manuel") and not _longue(v)' not in pub
+
+
+def test_savoir_faire_prive():
+    """Leçon savoir-faire-prive : le dépôt public ne contient plus les consignes (rédacteur, montage, stratégie, tournée) ;
+    elles vivent dans recettes/ et docs/ du dépôt privé, et le dépôt est « tous droits réservés » (créateur, 07/12)."""
+    import ast, inspect
+    from pathlib import Path
+    from squabot import config, redacteur, qualite
+    racine = Path(__file__).resolve().parents[1]
+    assert "Tous droits réservés" in (racine / "LICENSE").read_text()
+    assert not (racine / "squabot/strategie.yaml").exists() and not (racine / "docs/consignes-claude.md").exists()
+    for f in (racine / "squabot").glob("*.py"):
+        for n in ast.parse(f.read_text()).body:
+            if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id != "OUTILS_CSS":
+                try:
+                    v = ast.literal_eval(n.value)
+                except Exception:
+                    continue
+                assert not (isinstance(v, str) and len(v) > 700), f"consigne en clair dans le dépôt public : {f.name} {n.targets[0].id}"
+    assert (config.RACINE / "recettes/redacteur.SYSTEME.txt").exists() and "pas comme une IA" in redacteur.SYSTEME
+    assert qualite.STRATEGIE and "recette privée absente" in inspect.getsource(redacteur.ecrire)

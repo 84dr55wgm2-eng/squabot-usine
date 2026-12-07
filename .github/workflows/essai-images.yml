@@ -1,0 +1,25 @@
+# 05/12 : essai des générateurs d'images gratuits de secours (Cloudflare bloqué) — NVIDIA FLUX, Gemini, Pollinations.
+name: Essai images (secours)
+on:
+  workflow_dispatch:
+    inputs:
+      quoi: {description: "vide = tout ; cloudflare = un seul appel Cloudflare", required: false, default: ""}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q PyYAML==6.0.3 && python -m squabot.essai_images sortie $QUOI
+        env:
+          QUOI: ${{ inputs.quoi }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AI_HORDE_KEY: ${{ secrets.AI_HORDE_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with: {name: essai-images, path: sortie, retention-days: 3}

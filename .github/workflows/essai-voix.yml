@@ -1,0 +1,46 @@
+name: Comparatif des voix
+on:
+  workflow_dispatch:
+    inputs:
+      moteurs: {description: "Moteurs (JSON)", default: '["voxcpm","supertonic","gemini","edge"]', type: string}
+permissions: {contents: write}
+jobs:
+  voix:
+    strategy:
+      fail-fast: false
+      matrix:
+        moteur: ${{ fromJSON(inputs.moteurs) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Outils
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          case "${{ matrix.moteur }}" in
+            kokoro) sudo apt-get install -y -q espeak-ng && pip install "kokoro>=0.9.4" soundfile "misaki[fr]" ;;
+            chatterbox) pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install chatterbox-tts ;;
+            cloudflare) true ;;
+            drama) pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install "voxcpm @ git+https://github.com/OpenBMB/VoxCPM" soundfile faster-whisper==1.2.1 edge-tts==7.3.1 ;;
+            voxcpm|voxcpm2|voxcpm2-bloc|voxcpm2-final) pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install "voxcpm @ git+https://github.com/OpenBMB/VoxCPM" soundfile faster-whisper==1.2.1 ;;
+            supertonic) pip install supertonic soundfile numpy ;;
+            edge) pip install edge-tts==7.3.1 ;;
+            hommes|references) pip install soundfile numpy PyYAML ;;
+            gemini) [ -n "$GEMINI_API_KEY" ] || { echo "Pas de clé GEMINI_API_KEY : moteur sauté."; exit 0; } ;;
+          esac
+      - name: Voix
+        run: |
+          if [ "${{ matrix.moteur }}" = gemini -o "${{ matrix.moteur }}" = hommes -o "${{ matrix.moteur }}" = references ] && [ -z "$GEMINI_API_KEY" ]; then exit 0; fi
+          python -m squabot.essai_voix ${{ matrix.moteur }}
+      - name: Enregistrer
+        run: |
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          mkdir -p voix/essais; git add -A voix/essais voix/references; git diff --cached --quiet && exit 0
+          git commit -m "Essai de voix : ${{ matrix.moteur }} [skip ci]"
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push && exit 0; sleep $((i * 7)); done; exit 1

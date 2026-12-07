@@ -1,0 +1,230 @@
+"""IA de texte (et d'image) gratuites, plusieurs fournisseurs en relais : si l'un refuse (quota, panne), on passe au suivant.
+
+Ordre : notre IA sur le TPU Kaggle quand elle tourne (Qwen3.8-27B, workflow ia-tpu.yml) → Gemini (clé GEMINI_API_KEY, gratuite) → OVHcloud et Kilo (gratuits, sans clé ni compte)
+→ Groq (GROQ_API_KEY) → NVIDIA NIM (NVIDIA_API_KEY) → OpenRouter (:free, OPENROUTER_API_KEY) → Cloudflare Workers AI
+(clé déjà utilisée pour les dessins). Tous parlent le format « OpenAI chat/completions » sauf Cloudflare.
+
+    from squabot.llm import demander
+    texte, qui = demander([{"role": "system", "content": "…"}, {"role": "user", "content": "…"}], json_attendu=True)
+"""
+import json, os, re, time, urllib.error, urllib.request
+
+ECHECS = {}          # fournisseur:modèle → heure de l'échec (on ne le réessaie pas pendant 10 min)
+
+
+def _env(*noms):
+    for n in noms:
+        v = (os.environ.get(n) or "").strip()
+        if v: return v
+    return ""
+
+
+def tpu_ids():
+    """Sujet ntfy et clé de NOTRE IA sur le TPU Kaggle, dérivés du secret KAGGLE_API_TOKEN (personne d'autre ne les devine)."""
+    import hashlib
+    t = _env("KAGGLE_API_TOKEN")
+    if not t: return None, None
+    h = hashlib.sha256(("squabot-tpu:" + t).encode()).hexdigest()
+    return "sqb-" + h[:24], "sk-" + h[24:56]
+
+
+_TPU = {}
+
+
+def tpu_adresse():
+    """Adresse de l'IA du TPU si elle tourne en ce moment (dernier événement « ready » sur ntfy, sans arrêt après)."""
+    if "url" in _TPU and time.time() - _TPU["le"] < 600: return _TPU["url"]
+    topic, _ = tpu_ids(); url = None
+    if topic:
+        try:
+            with urllib.request.urlopen(f"https://ntfy.sh/{topic}/json?poll=1&since=12h", timeout=15) as r:
+                for ligne in r.read().decode().splitlines():
+                    try: ev = json.loads(json.loads(ligne).get("message") or "{}")
+                    except Exception: continue
+                    if ev.get("phase") == "ready" and ev.get("endpoint"): url = ev["endpoint"].rstrip("/") + "/chat/completions"
+                    elif ev.get("phase") in ("auto-shutdown", "failed", "tunnel-failed", "stopped"): url = None
+        except Exception as e:
+            print("  TPU : ntfy illisible :", str(e)[:80], flush=True)
+    _TPU.update(url=url, le=time.time())
+    return url
+
+
+_CATALOGUES = {}
+# 05/12 (meta/llama-3.3-70b-instruct retiré par NVIDIA le 26/08 : HTTP 410 à chaque appel) : on ne fige plus le nom du
+# modèle, on lit le catalogue du fournisseur (une fois par passe) et on prend le premier préféré qui existe encore.
+PREFERES = {
+    "nvidia": ("deepseek-ai/deepseek-v3", "qwen/qwen3", "moonshotai/kimi-k2", "mistralai/mistral-large",
+               "meta/llama-4-maverick", "nvidia/llama-3.3-nemotron-super", "meta/llama-3.3-70b-instruct"),
+    "openrouter": ("deepseek/deepseek-chat", "deepseek/deepseek-v3", "qwen/qwen3", "moonshotai/kimi-k2",
+                   "meta-llama/llama-4-maverick", "meta-llama/llama-3.3-70b-instruct"),
+}
+
+
+def choisir_modele(nom, url_modeles, cle, defaut, gratuit=False):
+    """Premier modèle préféré présent au catalogue du fournisseur (le plus récent si plusieurs) ; `defaut` si illisible."""
+    if nom not in _CATALOGUES:
+        ids = []
+        try:
+            req = urllib.request.Request(url_modeles, headers={"Authorization": f"Bearer {cle}", "User-Agent": "squabot"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                ids = [m.get("id", "") for m in json.loads(r.read()).get("data", [])]
+        except Exception as e:
+            print(f"  {nom} : catalogue illisible ({str(e)[:80]})", flush=True)
+        _CATALOGUES[nom] = ids
+    ids = [i for i in _CATALOGUES[nom] if not gratuit or i.endswith(":free")]
+    for pref in PREFERES.get(nom, ()):
+        trouves = sorted((i for i in ids if i.startswith(pref) and not re.search(r"(vl|vision|embed|guard|reward|coder)", i)), reverse=True)
+        if trouves: return trouves[0]
+    return defaut
+
+
+def fournisseurs(vision=False):
+    """Liste (nom, url, clé, modèle) dans l'ordre d'essai. Les modèles « vision » acceptent une image."""
+    l = []
+    u = tpu_adresse()
+    if u: l.append(("tpu", u, tpu_ids()[1], "qwen3.8-27b"))     # notre IA (Kaggle TPU, gratuite, voit les images)
+    g = _env("GEMINI_API_KEY", "GOOGLE_API_KEY")
+    if g:
+        for m in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemma-4-31b-it"):   # Flash : ~20 requêtes/jour gratuites, Lite et Gemma : bien plus
+            l.append(("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", g, m))
+    # Sans clé ni compte : OVHcloud (France/UE, 2 requêtes/min par modèle) et la passerelle gratuite de Kilo.
+    ovh = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
+    kilo = "https://api.kilo.ai/api/gateway/chat/completions"
+    l.append(("ovh", ovh, "", "Qwen3.5-397B-A17B"))
+    l.append(("kilo", kilo, "", "nvidia/nemotron-3.5-super-vl:free"))
+    if not vision:
+        l.append(("kilo", kilo, "", "nvidia/nemotron-3-ultra-550b-a55b:free"))
+        l.append(("ovh", ovh, "", "gpt-oss-120b"))
+    l.append(("ovh", ovh, "", "Qwen3.6-27B"))
+    k = _env("GROQ_API_KEY")
+    if k and not vision:
+        l.append(("groq", "https://api.groq.com/openai/v1/chat/completions", k, "llama-3.3-70b-versatile"))
+    k = _env("CEREBRAS_API_KEY")          # 03/12 : très rapide, gros quota quotidien gratuit (inactif sans clé)
+    if k and not vision:
+        l.append(("cerebras", "https://api.cerebras.ai/v1/chat/completions", k, "gpt-oss-120b"))
+        l.append(("cerebras", "https://api.cerebras.ai/v1/chat/completions", k, "llama-3.3-70b"))
+    k = _env("MISTRAL_API_KEY")           # 03/12 : offre gratuite « Experiment », français natif (inactif sans clé)
+    if k:
+        l.append(("mistral", "https://api.mistral.ai/v1/chat/completions", k, "mistral-medium-latest" if vision else "mistral-large-latest"))
+    k = _env("NVIDIA_API_KEY")
+    if k and not vision:
+        l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k,
+                  choisir_modele("nvidia", "https://integrate.api.nvidia.com/v1/models", k, "meta/llama-3.3-70b-instruct")))
+    k = _env("OPENROUTER_API_KEY")
+    if k and not vision:
+        l.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", k,
+                  choisir_modele("openrouter", "https://openrouter.ai/api/v1/models", k, "deepseek/deepseek-chat-v3-0324:free", gratuit=True)))
+    # 05/12 (leçon quota-jour-memorise) : Cloudflare n'écrit plus. Un texte de 3 500 mots-jetons sur llama-3.3-70b coûte
+    # ~700 neurons, pris sur les 10 000 du jour réservés aux dessins ; les autres IA d'écriture suffisent.
+    return l
+
+
+def _sans_images(messages):
+    out = []
+    for m in messages:
+        c = m["content"]
+        if isinstance(c, list): c = "\n".join(p.get("text", "") for p in c if p.get("type") == "text")
+        out.append({"role": m["role"], "content": c})
+    return out
+
+
+FORTS = ("tpu", "gemini", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
+
+# Ménager les IA gratuites (créateur, 02/12 : « évite de surcharger Gemini »), à la manière du Router de LiteLLM
+# (github.com/BerriAI/litellm) : écart minimum entre deux appels au même modèle, pause imposée après un refus
+# (429/503, durée lue dans la réponse), cache des réponses identiques, petites tâches envoyées aux petits modèles.
+ECART = {"tpu": 0, "gemini/gemini-3.8-flash": 7, "gemini/gemini-3.6-flash": 7, "gemini": 3, "ovh": 31, "groq": 2, "kilo": 4}
+DERNIER = {}         # modèle → heure du dernier appel
+PAUSE = {}           # modèle → heure jusqu'à laquelle on ne l'appelle plus
+CACHE = {}           # empreinte de la demande → (texte, modèle)
+LEGERS = ("gemini/gemini-3.5-flash-lite", "gemini/gemma-4-31b-it", "groq", "ovh/gpt-oss-120b", "kilo/nvidia/nemotron-3-ultra")
+
+
+def _attendre(ident):
+    ecart = ECART.get(ident, ECART.get(ident.split("/")[0], 2))
+    reste = DERNIER.get(ident, 0) + ecart - time.time()
+    if 0 < reste <= 40: time.sleep(reste)
+    DERNIER[ident] = time.time()
+
+
+def _pause_refus(ident, code, msg):
+    """Durée pendant laquelle un modèle qui a refusé est laissé tranquille."""
+    m = re.search(r'retry(?:Delay|-after)?"?\s*[:=]\s*"?(\d+(?:\.\d+)?)s?', msg, re.I) or re.search(r"try again in (\d+(?:\.\d+)?)s", msg)
+    if m: return float(m.group(1)) + 2
+    if code == 429: return 3600 if re.search(r"per ?day|daily|quota", msg, re.I) else 90
+    if code == 503: return 120          # « high demand » : on passe au suivant au lieu d'insister
+    return 600
+
+
+def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False, forts_seulement=True, leger=False,
+             gros=False):
+    """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué.
+    leger=True : petite tâche (mots-clés, tri) → petits modèles d'abord, les gros restent libres pour l'écriture."""
+    import hashlib
+    cle_cache = hashlib.sha1(json.dumps([messages, json_attendu, temperature, vision, leger], sort_keys=True,
+                                        ensure_ascii=False).encode()).hexdigest()
+    if cle_cache in CACHE: return CACHE[cle_cache]
+    erreurs = []
+    liste = fournisseurs(vision=vision) + ([] if not vision else [f for f in fournisseurs(False) if f not in fournisseurs(True)])
+    if leger: liste.sort(key=lambda f: not f"{f[0]}/{f[3]}".startswith(LEGERS))
+    # gros=True (05/12, drama : 4 essais sur 5 écrits par flash-lite, histoire incohérente) : les petits modèles en dernier
+    if gros: liste.sort(key=lambda f: f"{f[0]}/{f[3]}".startswith(LEGERS))
+    for nom, url, cle, modele in liste:
+        ident = f"{nom}/{modele}"
+        if forts_seulement and not leger and not ident.startswith(FORTS): continue      # un texte médiocre vaut moins que pas de texte
+        if time.time() < PAUSE.get(ident, 0) or time.time() - ECHECS.get(ident, 0) < 600: continue
+        _attendre(ident)
+        accepte_image = vision and f"{nom}/{modele}" in {f"{a}/{d}" for a, _, _, d in fournisseurs(True)}
+        corps = {"model": modele, "messages": messages if accepte_image else _sans_images(messages),
+                 "temperature": temperature, "max_tokens": max_tokens}
+        if json_attendu and nom in ("groq", "gemini", "openrouter", "ovh"):
+            corps["response_format"] = {"type": "json_object"}
+        entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
+        if cle: entetes["Authorization"] = f"Bearer {cle}"
+        req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST", headers=entetes)
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                brut = r.read().decode("utf-8", "replace")
+            try: d = json.loads(brut)
+            except json.JSONDecodeError: raise RuntimeError(f"réponse illisible ({len(brut)} car.) : {brut[:200]!r}")
+            texte = (d.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+            if not texte.strip(): raise RuntimeError("réponse vide")
+            if json_attendu:
+                try: extraire_json(texte)
+                except ValueError: raise RuntimeError(f"JSON illisible ({len(texte)} car.)")
+            CACHE[cle_cache] = (texte, ident)
+            from .conso import noter; noter("ia:" + ident)
+            return texte, ident
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode(errors="replace")[:1500]
+            erreurs.append(f"{ident} : HTTP {e.code} {msg[:200]}")
+            if e.code in (404, 410):                       # modèle retiré : on ne le redemande plus de la passe
+                PAUSE[ident] = time.time() + 86400; _CATALOGUES.pop(nom, None)
+            if e.code in (429, 503):
+                from .conso import noter; noter("ia:" + ident, refus=True, jour=_pause_refus(ident, e.code, msg) >= 3600)
+                PAUSE[ident] = time.time() + _pause_refus(ident, e.code, msg)
+                print(f"  {ident} saturé (HTTP {e.code}) : laissé au repos {PAUSE[ident] - time.time():.0f} s", flush=True)
+                continue
+        except Exception as e:
+            erreurs.append(f"{ident} : {str(e)[:200]}")
+        ECHECS[ident] = time.time()
+        print("  IA indisponible :", erreurs[-1], flush=True)
+    raise RuntimeError("aucune IA n'a répondu : " + " | ".join(erreurs)[:1500])
+
+
+def extraire_json(texte):
+    """Le premier objet JSON d'une réponse (tolère ```json … ``` et du texte autour)."""
+    t = texte.strip()
+    m = re.search(r"```(?:json)?\s*(\{.*\})\s*```", t, re.S)
+    if m: t = m.group(1)
+    else:
+        a, b = t.find("{"), t.rfind("}")
+        if a >= 0 and b > a: t = t[a:b + 1]
+    try:
+        return json.loads(t)
+    except json.JSONDecodeError:
+        # JSON presque bon (guillemet oublié, \escape, virgule) : réparé par json_repair (github.com/mangiucugna/json_repair)
+        from json_repair import repair_json
+        r = repair_json(t, return_objects=True)
+        if isinstance(r, dict) and r: return r
+        raise

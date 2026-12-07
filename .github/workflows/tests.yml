@@ -1,0 +1,25 @@
+# Règle 9 (04/12) : chaque erreur déjà réglée a son test (tests/test_lecons.py). Un test rouge = une leçon oubliée.
+name: Tests des leçons
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: {SQUABOT_DONNEES: donnees}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot
+          token: ${{ secrets.SQUABOT_TOKEN }}
+          path: donnees
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt pytest
+      - run: python -m pytest -q tests/test_lecons.py

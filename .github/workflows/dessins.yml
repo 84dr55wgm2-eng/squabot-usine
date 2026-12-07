@@ -1,0 +1,31 @@
+# Génère un lot de dessins (Cloudflare Workers AI, gratuit) et le range dans les données privées.
+name: Dessins
+on:
+  workflow_dispatch:
+    inputs:
+      lot: {description: "fichier du lot (ex. lots/joconde-1911.json)", required: true}
+permissions:
+  contents: read
+jobs:
+  dessins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      LOT: ${{ inputs.lot }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q PyYAML==6.0.3 pillow
+      - run: |
+          NOM=$(basename "$LOT" .json)
+          python -m squabot dessin "$LOT" "donnees/data/dessins/$NOM"
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A data/dessins && git commit -m "Dessins : $NOM [skip ci]" || exit 0
+          for i in 1 2 3 4; do git pull --rebase origin main && git push && exit 0; sleep $((i * 5)); done

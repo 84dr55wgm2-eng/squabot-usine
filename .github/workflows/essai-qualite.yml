@@ -1,0 +1,77 @@
+# 05/12 (créateur : mains, cravate, yeux déformés sur les images SANA) : essai anti-déformations sans GPU.
+# 1) prompt d'origine contre prompt enrichi (règles inspirées de Hunyuan PromptEnhancer : anatomie dite, mains cachées,
+#    un seul sujet, vêtements décrits), 2) 4 tirages par prompt, 3) note PickScore (préférence humaine, transformers seul)
+#    → on garde le meilleur. Planche avec les notes pour juger à l'œil.
+name: Essai qualité d'image (sans GPU)
+on:
+  workflow_dispatch:
+    inputs:
+      modele: {description: "Sana_Sprint_0.6B ou Sana_Sprint_1.6B", required: false, default: "Sana_Sprint_0.6B"}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MODELE: ${{ inputs.modele }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu && pip install -q diffusers==0.36.0 transformers==4.57.3 accelerate==1.12.0 sentencepiece protobuf pillow
+      - name: Dessins
+        run: |
+          mkdir sortie && cat > d.py <<'PY'
+          import os, time, json, torch
+          from diffusers import SanaSprintPipeline
+          torch.set_num_threads(4)
+          PROMPTS = {
+            "origine": ("Pixar-style 3D animated film still, a grumpy anthropomorphic watermelon judge with big expressive eyes wearing "
+                        "a black judge robe, sitting at a wooden courtroom bench, warm cinematic lighting"),
+            "enrichi": ("Pixar-style 3D animated film still, medium shot, front view. One single character: a grumpy anthropomorphic "
+                        "watermelon judge. Round smooth body with dark green stripes, one small green leaf on top of the head. "
+                        "Two large symmetrical cartoon eyes with round black pupils and white highlights, thick frowning eyebrows, "
+                        "small closed mouth. He wears a plain black judge robe with a white collar and one dark red necktie "
+                        "centered on the chest. Both arms rest behind a wooden courtroom bench, hands hidden below the bench. "
+                        "Simple uncluttered courtroom background, soft focus, warm cinematic lighting, clean shapes, high detail"),
+          }
+          nom = f"Efficient-Large-Model/{os.environ.get('MODELE') or 'Sana_Sprint_0.6B'}_1024px_diffusers"
+          t = time.time(); pipe = SanaSprintPipeline.from_pretrained(nom, torch_dtype=torch.bfloat16); print("chargé", round(time.time() - t), "s", flush=True)
+          for cle, p in PROMPTS.items():
+              for graine in (1, 2, 3, 4):
+                  for (l, h) in ((768, 1344), (1024, 1024)):
+                      t = time.time()
+                      im = pipe(prompt=p, num_inference_steps=2, width=l, height=h, generator=torch.Generator().manual_seed(graine)).images[0]
+                      print(f"TEMPS {cle} graine {graine} {l}x{h} : {time.time() - t:.0f} s", flush=True)
+                      im.save(f"sortie/{cle}-{graine}-{l}x{h}.jpg", quality=92)
+          json.dump(PROMPTS, open("sortie/prompts.json", "w"), ensure_ascii=False, indent=1)
+          PY
+          python d.py
+      - name: Notes PickScore et planche
+        run: |
+          cat > n.py <<'PY'
+          import json, glob, torch
+          from PIL import Image, ImageDraw
+          from transformers import AutoProcessor, AutoModel
+          proc = AutoProcessor.from_pretrained("laion/CLIP-ViT-H-14-laion2B-s32B-b79K")
+          mod = AutoModel.from_pretrained("yuvalkirstain/PickScore_v1").eval()
+          P = json.load(open("sortie/prompts.json")); notes = {}
+          for f in sorted(glob.glob("sortie/*.jpg")):
+              cle = f.split("/")[-1].split("-")[0]
+              with torch.no_grad():
+                  i = proc(images=Image.open(f), return_tensors="pt"); t = proc(text=[P["origine"]], padding=True, truncation=True, max_length=77, return_tensors="pt")
+                  a = mod.get_image_features(**i); b = mod.get_text_features(**t)
+                  a = a / a.norm(dim=-1, keepdim=True); b = b / b.norm(dim=-1, keepdim=True)
+                  notes[f] = round(float(mod.logit_scale.exp() * (a @ b.T)[0, 0]), 2)
+              print("NOTE", f, notes[f], flush=True)
+          json.dump(notes, open("sortie/notes.json", "w"), indent=1)
+          ims = sorted(notes, key=lambda f: (f.split("/")[-1].split("-")[0], -notes[f]))
+          W = 300; pl = Image.new("RGB", (W * 8, 560 * 2 + 60), "white"); d = ImageDraw.Draw(pl)
+          for k, f in enumerate(ims):
+              im = Image.open(f); im.thumbnail((W, 520)); x, y = (k % 8) * W, (k // 8) * 580
+              pl.paste(im, (x, y + 30)); d.text((x + 6, y + 6), f"{f.split('/')[-1][:-4]}  {notes[f]}", fill="black")
+          pl.save("sortie/planche.jpg", quality=88)
+          PY
+          python n.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: essai-qualite, path: sortie, retention-days: 3}

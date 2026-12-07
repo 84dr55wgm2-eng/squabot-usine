@@ -1,0 +1,263 @@
+"""Contrôle qualité d'une vidéo écrite, avant fabrication : règles de strategie.yaml (durée, accroche, rythme,
+titre, sources, variété). Bloquant = la vidéo ne part pas ; conseil = signalé à Claude."""
+import json, re
+from pathlib import Path
+import yaml
+from . import config, recette
+
+STRATEGIE = recette.yaml("strategie")  # privé : donnees/recettes/strategie.yaml
+MOTS_SECONDE = 2.6
+SALUTS = re.compile(r"^(salut|bonjour|hello|hey|coucou|aujourd'hui on|dans cette vid)", re.I)
+APPELS = re.compile(r"abonne[- ]toi|abonnez[- ]vous|abonne-vous|mets? un like|laisse un like|like la vid|lâche un like|pouce bleu|commente|partage la vid|envoie (?:ça|la) à|leave a like|subscribe|suscr[ií]bete|dale like", re.I)
+
+
+def _debut(script, n=3):
+    return " ".join(re.findall(r"\w+", script.lower())[:n])
+
+
+def duree_clip(url):
+    """Durée (s) des vidéos d'un post 𝕏 lue par la veille (data/x/vus/<id>/vu.json) ; None si inconnue."""
+    import json
+    try:
+        f = config.RACINE / "data" / "x" / "vus" / str(url).rstrip("/").split("/")[-1].split("?")[0] / "vu.json"
+        return sum(float(m.get("duree") or 0) for m in json.loads(f.read_text()).get("medias", []) if m.get("type") != "photo") or None
+    except Exception: return None
+
+
+def voix_refusee(v):
+    """06/12 (leçon voix-gemini-seule) : seule la voix Gemini de la chaîne est publiée (secours VoxCPM2, Pocket, Edge,
+    Kokoro refusés après écoute du créateur)."""
+    u = v.get("voix_utilisee")
+    if not u:   # fabriquée sans moteur noté = voix reprise d'un cache inconnu (leçon voix-cache-moteur) ; compilation : pas de voix
+        return bool(v.get("video_url")) and v.get("type") != "compilation"
+    return u in VOIX_SECOURS or not str(u).startswith("gemini")
+
+
+# 06/12 (commentaire YouTube sur Mario Dragolos, 2 likes : « on voit que ça a été écrit par chat gpt, applique-toi plus »)
+TICS_IA = re.compile(r"\bet là\b|l'a fait exprès|pour te surprendre|et le pire \?|accroche[sz]?-toi|accrochez-vous|plot twist|"
+                     r"\bimagine[sz]?\b|tu ne vas pas (le )?croire|personne ne s'attendait|ce qui suit|le résultat est (bluffant|fou)|"
+                     r"et ce n'est pas tout|mais attendez|spoiler|véritable (prouesse|exploit)|tout simplement (incroyable|fou)|"
+                     r"un (détail|moment) que (personne|peu)|^.{0,60}, pourquoi \?$|ce boss existe vraiment|\bpréparez-vous\b", re.I | re.M)
+
+
+def sonne_ia(script):
+    """Ce script sonne-t-il écrit par une IA ? → liste des raisons (vide = ok). Tics de formule, ou cadence de liste :
+    toutes les phrases de la même longueur, sans aucune réaction ni avis."""
+    raisons = [m.group(0) for m in TICS_IA.finditer(script or "")]
+    ph = [x for x in re.split(r"(?<=[.!?…])\s+|\n+", script or "") if x.strip()]
+    longs = [len(x.split()) for x in ph]
+    if len(longs) >= 6:
+        moy = sum(longs) / len(longs); ec = (sum((l - moy) ** 2 for l in longs) / len(longs)) ** .5
+        if ec < 2.0 and max(longs) <= 11: raisons.append(f"cadence de liste ({len(longs)} phrases de {min(longs)} à {max(longs)} mots)")
+    return raisons
+
+
+SEXUEL = re.compile(r"soutien[- ]gorge|\bseins?\b|poitrine|culotte|sous[- ]v[êe]tement|string|nue?s?\b|d[ée]shabill|"
+                    r"tripot|attouchement|\bpervers|fan[- ]?service|ecchi|hentai|toucha?(nt|e|er)? (son|sa|ses) (corps|poitrine|seins)")
+MINEUR = re.compile(r"[ée]coli[èe]re?s?|coll[ée]gien(ne)?s?|lyc[ée]en(ne)?s?|\blyc[ée]e\b|\bcoll[èe]ge\b|uniforme scolaire|"
+                    r"\b[ée]l[èe]ves?\b|\banime\b|\bmanga\b|\bado(lescent)?e?s?\b|\bmineure?s?\b|\benfants?\b|gamine?s?\b|\bfillette")
+
+
+VOIX_SECOURS = ("pocket", "edge", "kokoro", "edge-multi", "voxcpm-timbre", "voxcpm-autre")   # 06/12 : toute voix ≠ voix de la chaîne
+
+
+def controler(v, autres=()):
+    """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
+    if v.get("type") == "compilation": return controler_compilation(v)
+    bloq, cons = [], []
+    script = (v.get("script") or "").strip()
+    lignes = [l.strip() for l in script.split("\n") if l.strip()]
+    n = len(script.split())
+    c = config.comptes().get(v.get("compte"), {})
+    fmt = STRATEGIE["durees"]["short"]
+    if v.get("format", "short") == "short":
+        lo, hi = (config.themes().get(c.get("theme"), {}) or {}).get("mots") or fmt["mots"]   # 03/12 : 25-35 s par thème
+        if any(p.get("pause") for p in v.get("plans") or []) or any((w or {}).get("x") for p in v.get("plans") or [] for w in p.get("visuels") or []):
+            lo = min(lo, 45)                                    # vidéo de clips : la durée vient des clips et des pauses
+        if v.get("court") or v.get("experience") == {"variable": "duree", "valeur": "court"}: lo = min(lo, 40)                    # clip source court : vidéo courte plutôt que des images figées
+        if n < lo: bloq.append(f"script trop court : {n} mots (minimum {lo}, soit ~{lo / MOTS_SECONDE:.0f} s)")
+        if n > hi + 25: bloq.append(f"script trop long : {n} mots (maximum {hi})")
+        elif n > hi: cons.append(f"script un peu long : {n} mots (cible {lo}-{hi})")
+    plans = v.get("plans") or []
+    # 05/12 (leçon limites-du-theme, Glitch2fou : 6 vidéos GTA de suite alors que la consigne disait « au plus 1 sur 5 »,
+    # et des comparatifs « X humilie Y » qui floppent) : les limites du thème sont appliquées par le code, pas par l'IA.
+    th = config.themes().get(c.get("theme"), {}) or {}
+    texte = f"{v.get('titre', '')} {script[:300]}"
+    if th.get("titre_interdit") and re.search(th["titre_interdit"], v.get("titre", ""), re.I):
+        bloq.append(f"titre refusé sur cette chaîne (comparatif / fiche d'info qui floppe) : « {v.get('titre')} » — un humain et un enjeu")
+    for lim in th.get("limites") or []:
+        if not re.search(lim["motif"], texte, re.I): continue
+        sur, mx = int(lim.get("sur", 5)), int(lim.get("max", 1))
+        vivants = [a for a in autres if a.get("id") != v.get("id") and a.get("compte") == v.get("compte")
+                   and a.get("statut") not in ("rejete", "perimee", "remplacee")]
+        recents = sorted(vivants, key=lambda a: str(a.get("date_prevue") or ""))[-(sur - 1):] if sur > 1 else []
+        n_m = sum(1 for a in recents if re.search(lim["motif"], f"{a.get('titre', '')} {(a.get('script') or '')[:300]}", re.I))
+        if n_m >= mx:
+            bloq.append(f"trop de « {lim.get('nom', lim['motif'])} » : déjà {n_m} sur les {len(recents)} dernières vidéos (max {mx} sur {sur}) : autre sujet")
+    # 05/12 (leçon voix-secours-programmee, manège WTF Club) : voix de secours (Pocket, Edge, Kokoro) = pas la voix de la
+    # chaîne et mots écorchés (« harnais » → « armée ») → on refait la voix, même pour une vidéo déjà programmée
+    # 06/12 (créateur : « toujours la même voix ») : drama compris (Edge par perso = d'autres voix)
+    if voix_refusee(v):
+        bloq.append(f"voix de secours « {v.get('voix_utilisee') or 'inconnue'} » : ce n'est pas la voix de la chaîne, refaire la voix")
+    # 04/12 (refonte) : brouillon cassé de l'IA de secours (Slingshot : 0 plan, script coupé « Abonne-toi pour d »)
+    if not plans: bloq.append("aucun plan : renvoyer la liste « plans » complète")
+    # 04/12 (leçon un-seul-clip, régression Iron Man) : vérifié dès l'écriture, pas après fabrication
+    sources = {w.get("x") for p in plans for w in p.get("visuels") or [] if (w or {}).get("x")}
+    if v.get("theme") == "jeux-video" and plans and len(sources) < 2:
+        bloq.append(f"seulement {len(sources)} clip(s) différent(s) : jeu vidéo = au moins 2 clips différents")
+    # 04/12 (leçon clips-trop-courts, tir à l'arc : 6 s de clip pour 21 s de voix → 15 s d'écran noir)
+    besoin = n / MOTS_SECONDE
+    if sources and all((w or {}).get("x") for p in plans for w in p.get("visuels") or []) and besoin:
+        dispo = sum(d for d in (duree_clip(x) for x in sources) if d)
+        if 0 < dispo < 0.6 * besoin:
+            bloq.append(f"clips trop courts : {dispo:.0f} s de clip pour ~{besoin:.0f} s de voix : ajouter des clips différents ou raccourcir")
+    if script and not re.search(r"[.!?…»\"')]\s*$", script): bloq.append("script coupé en plein milieu : finir la dernière phrase")
+    # 05/12 (leçon fin-moment-fort, manège WTF : « le clip coupe trop tôt à la fin ») : chaque plan de clip doit avoir
+    # assez de clip après son "debut" pour toute sa phrase (+ pause), sinon l'image s'arrête avant la voix.
+    mots_s = [_n for _n in re.findall(r"[\wÀ-ÿ'’-]+", script.lower())]
+    def _pos(a):
+        c = re.findall(r"[\wÀ-ÿ'’-]+", str(a or "").lower())[:4]
+        return next((i for i in range(len(mots_s)) if c and mots_s[i:i + len(c)] == c), None)
+    reperes = [(_pos(p.get("a")), i, p) for i, p in enumerate(plans)]
+    reperes = [r for r in reperes if r[0] is not None]
+    for k, (pos, i, p) in enumerate(reperes):
+        fin_mots = reperes[k + 1][0] if k + 1 < len(reperes) else len(mots_s)
+        besoin_p = max(0, fin_mots - pos) / MOTS_SECONDE + float(p.get("pause") or 0)
+        for w in p.get("visuels") or []:
+            if not (w or {}).get("x") or w.get("debut") is None: continue
+            d = duree_clip(w["x"])
+            if d and float(w["debut"]) + besoin_p / float(w.get("vitesse") or 1) > d + 0.3:
+                bloq.append(f"plan {i + 1} : le clip s'arrête à {d:.0f} s mais la phrase va jusqu'à ~{float(w['debut']) + besoin_p:.0f} s : "
+                            "prendre un \"debut\" plus tôt (le moment fort en entier)")
+    if v.get("verite") == "verifiee" and any("x.com/" in str(s) for s in v.get("sources") or []) and plans:
+        # 02/12 (créateur) : une actu avec des clips de l'événement se MONTRE, elle ne défile pas en photos
+        n_clip = sum(1 for p in plans if any((w or {}).get("x") for w in p.get("visuels") or []))
+        if n_clip < max(3, len(plans) // 3):
+            bloq.append(f"seulement {n_clip} plan(s) sur {len(plans)} montrent les clips fournis : au moins un tiers")
+        fixes = [i + 1 for i, p in enumerate(plans) if p.get("type") in ("photo", "illustration")
+                 and not any((w or {}).get("x") or (w or {}).get("recherche") for w in p.get("visuels") or [])]
+        if fixes: bloq.append(f"plans {fixes} : image sans clip ni personne nommée (interdit), mettre un clip ou un score")
+    p0 = (v.get("plans") or [{}])[0]
+    if p0.get("type") in ("titre", "fiche", "compteur"):     # 02/12 (créateur) : 1re seconde floue et figée → 1 vue
+        bloq.append("premier plan = carton de texte : la 1re seconde doit montrer le clip en mouvement (le moment le plus fort), "
+                    "le texte se pose PAR-DESSUS via « texte » sur un plan illustration")
+    if lignes and len(lignes[0].split()) > 10: cons.append(f"accroche trop longue : {len(lignes[0].split())} mots (10 max)")
+    if script and v.get("plans"):            # chaque plan et chaque tampon doivent se retrouver dans le script
+        from .voix import _norm
+        mots_s = [_norm(m) for m in script.split()]
+        def present(frag, depuis=0):
+            cible = [_norm(x) for x in frag.split() if _norm(x)]
+            if not cible: return depuis
+            return next((k for k in range(depuis, len(mots_s)) if mots_s[k:k + len(cible)] == cible
+                         or (len(cible[0]) > 3 and mots_s[k].endswith(cible[0]))), None)
+        pos = 0
+        for k, p in enumerate(v["plans"][1:], 2):
+            j = present(p.get("a", ""), pos)
+            if j is None: bloq.append(f"plan {k} : « {p.get('a')} » introuvable dans le script (dans l'ordre)")
+            else: pos = j
+            t = p.get("tampon")
+            if t and present(t.get("a", t.get("texte", ""))) is None:
+                bloq.append(f"plan {k} : tampon « {t.get('a', t.get('texte'))} » absent du script")
+    if lignes:
+        premiere = lignes[0]
+        if len(premiere.split()) > 12: cons.append(f"accroche trop longue ({len(premiere.split())} mots, 12 max) : « {premiere[:60]} »")
+        if SALUTS.match(premiere): bloq.append("l'accroche commence par une salutation ou une introduction")
+    # appel à l'action : obligatoire, mais à la fin (jamais dans l'accroche, ça fait fuir)
+    mots_s = script.split()
+    debut_txt = " ".join(mots_s[:max(1, len(mots_s) // 4)]); fin_txt = " ".join(mots_s[-max(1, len(mots_s) * 3 // 10):])
+    if APPELS.search(debut_txt): bloq.append("appel à s'abonner dans le premier quart du script : le garder pour la fin")
+    # 04/12 (créateur) : l'appel n'est plus obligatoire à la fin ; UNE seule action à la fois
+    sortes = {k for k, m in (("abonne", r"abonne"), ("like", r"\blike\b|pouce bleu"), ("commente", r"en commentaire|en com\b"),
+                              ("partage", r"partage la vid|partage-la|envoie (?:ça|la) à")) if re.search(m, script, re.I)}
+    if len(sortes) > 1: bloq.append(f"plusieurs appels à l'action ({', '.join(sorted(sortes))}) : une seule action par vidéo")
+    titre = v.get("titre", "")
+    if not titre: bloq.append("titre manquant")
+    ia = sonne_ia(script)
+    if len(ia) >= 2:     # leçon ecrit-comme-une-ia
+        bloq.append(f"le script sonne écrit par une IA ({' ; '.join(ia[:4])}) : réécrire comme un vrai fan qui raconte à un pote")
+    # 06/12 (leçon jamais-sexualiser-un-mineur) : corps, sous-vêtements ou gestes déplacés + personnage pouvant être
+    # mineur (écolière, lycéen, uniforme scolaire, anime de lycée…) = sujet interdit, jeté quel que soit le ton
+    tout_txt = f"{titre} {script} {v.get('description', '')}".lower()
+    if SEXUEL.search(tout_txt) and MINEUR.search(tout_txt):
+        bloq.append("sujet interdit : allusion sexuelle ou au corps avec un personnage pouvant être mineur (écolier, lycée, anime scolaire)")
+    elif len(titre) > STRATEGIE["titre_miniature"]["titre_max_car"]: cons.append(f"titre trop long ({len(titre)} car.)")
+    if v.get("verite") == "verifiee" and len(v.get("sources") or []) < 2: bloq.append("sujet vérifié avec moins de 2 sources")
+    if not v.get("description"): cons.append("description manquante")
+    # rythme : un plan ne doit pas rester plus de ~5 s
+    mots = script.split(); pos = []
+    texte = " ".join(mots).lower()
+    for p in v.get("plans", []):
+        i = texte.find(str(p.get("a", "")).lower())
+        if i >= 0: pos.append(len(texte[:i].split()))
+    pos = sorted(set(pos)) + [n]
+    for a, b in zip(pos, pos[1:]):
+        if (b - a) / MOTS_SECONDE > 6: cons.append(f"plan de ~{(b - a) / MOTS_SECONDE:.0f} s vers « {' '.join(mots[a:a + 4])} » : couper en deux"); break
+    # 05/12 (leçon clip-montrable-avant-ecriture) : un clip 𝕏 dont presque rien n'est montrable (sous-titres incrustés,
+    # noir, flou) est refusé dès l'écriture ; un début qui tombe sur un passage abîmé est signalé.
+    for p in v.get("plans") or []:
+        for w in p.get("visuels") or []:
+            if not isinstance(w, dict) or not w.get("x"): continue
+            pid = str(w["x"]).rstrip("/").split("/")[-1].split("?")[0]
+            f = config.RACINE / "data" / "x" / "vus" / pid / "vu.json"
+            try: m = [x for x in json.loads(f.read_text()).get("medias", []) if x.get("type") == "video"]
+            except Exception: continue
+            k = int(w.get("media", 1)) - 1
+            mo = (m[k] if 0 <= k < len(m) else {}).get("montrable") or {}
+            if "plus_long_s" not in mo: continue
+            if mo["plus_long_s"] < 3:
+                bloq.append(f"clip {pid} : presque rien de montrable ({mo.get('defauts')}) — prends un autre clip"); continue
+            d0 = float(w.get("debut") or 0)
+            if mo.get("propres") and not any(a - 0.01 <= d0 < b - 1 for a, b in mo["propres"]):
+                cons.append(f"clip {pid} : début {d0:g} s sur un passage abîmé ; passages propres : {mo['propres']}")
+    # variété (politique contenu inauthentique) : voir variete.py
+    from .variete import comparer
+    b2, c2 = comparer(v, autres); bloq += b2; cons += c2
+    debut = _debut(script)
+    for o in list(autres)[-10:]:
+        if debut and _debut(o.get("script") or "") == debut: cons.append(f"même début d'accroche que « {o.get('titre', '?')} » : varier"); break
+    if v.get("forme") and v["forme"] not in STRATEGIE["formats"]: cons.append(f"forme « {v['forme']} » inconnue")
+    for o in autres:
+        if o.get("remplacee_par") or o.get("statut") == "remplacee" or (v.get("remplace") and o.get("youtube_id") == v["remplace"]):
+            continue                                   # 05/12 : une version corrigée garde le titre de celle qu'elle remplace
+        if o.get("titre", "").strip().lower() == titre.strip().lower(): bloq.append(f"titre identique à une vidéo existante"); break
+    # 06/12 (leçon correctif-retroactif) : un épisode de série écrit avant une règle repasse la règle de redite
+    if v.get("serie") or v.get("theme") == "drama-objets":
+        try:
+            from . import drama
+            bloq += drama.redite_video(v)
+        except Exception as e: cons.append(f"contrôle de redite impossible : {e}")
+    return bloq, cons
+
+
+def tout_controler():
+    """Toutes les vidéos à fabriquer. Renvoie la liste des problèmes bloquants (texte)."""
+    racine = config.RACINE / "data" / "videos"
+    vids = sorted(((json.loads(f.read_text()), f.parent.name) for f in racine.glob("*/video.json")), key=lambda x: x[1]) if racine.exists() else []
+    problemes = []
+    for i, (v, d) in enumerate(vids):
+        if v.get("statut") != "a_fabriquer": continue
+        autres = [o for o, od in vids[:i] if o.get("compte") == v.get("compte")]
+        bloq, cons = controler(v, autres)
+        for b in bloq: problemes.append(f"{d} : {b}")
+        for c in cons: print(f"conseil — {d} : {c}")
+    return problemes
+
+
+def controler_compilation(v):
+    """06/12 (créateur : « les vidéos longues n'ont pas de miniature… certaines sont mal montées », leçon
+    compilation-controlee) : la compilation du dimanche n'était pas contrôlée ; 30 Shorts sur 36 rataient les règles
+    d'aujourd'hui (voix de secours, scripts trop longs, clips coupés). Chaque Short qu'elle contient repasse le contrôle
+    d'aujourd'hui, et elle doit avoir sa miniature."""
+    from . import config as _c
+    bloq = []
+    dossier = _c.RACINE / "data" / "videos" / v.get("id", "")
+    if not v.get("miniature") and not (dossier / "miniature.jpg").exists():
+        bloq.append("compilation sans miniature")
+    for i in v.get("contenu") or []:
+        f = _c.RACINE / "data" / "videos" / i / "video.json"
+        try: s = json.loads(f.read_text())
+        except Exception: bloq.append(f"Short {i} introuvable"); continue
+        b, _ = controler(s)
+        if b: bloq.append(f"Short {i} rate le contrôle : {b[0][:120]}")
+    if len(v.get("contenu") or []) < 8: bloq.append("compilation de moins de 8 Shorts")
+    return bloq, []
