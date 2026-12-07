@@ -45,7 +45,7 @@ def decortiquer(url):
 NICHES = {
     "wtfclub": ["animaux drôles", "chat drôle", "chien mignon", "vidéo insolite", "animal incroyable"],
     "story2fou": ["résumé match", "actu sport", "exploit sportif", "mort d'une star", "histoire vraie incroyable"],
-    "glitch2fou": ["histoire jeu vidéo", "anecdote jeux vidéo", "record jeu vidéo", "secret jeu vidéo"],
+    "glitch2fou": ["secret mario", "anecdote pokémon", "record jeu vidéo", "histoire nintendo", "robot incroyable"],
 }
 
 
