@@ -209,6 +209,12 @@ def controler(v, autres=()):
             except Exception: continue
             k = int(w.get("media", 1)) - 1
             mo = (m[k] if 0 <= k < len(m) else {}).get("montrable") or {}
+            dmax = (m[k] if 0 <= k < len(m) else {}).get("duree") or 0
+            from .x import DUREE_MAX_CLIP
+            if dmax > DUREE_MAX_CLIP:              # 07/12 (leçon clip-pas-compilation)
+                msg = f"clip {pid} : vidéo de {dmax / 60:.0f} min (compilation) — prends UN clip court"
+                if msg not in bloq: bloq.append(msg)
+                continue
             if "plus_long_s" not in mo: continue
             if mo["plus_long_s"] < 3:
                 bloq.append(f"clip {pid} : presque rien de montrable ({mo.get('defauts')}) — prends un autre clip"); continue

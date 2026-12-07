@@ -1459,5 +1459,13 @@
   "regle": "La dépense payante est étalée : à un jour donné, au plus plafond × jour/jours du mois (+0,5 $). En avance sur le rythme, seuls la voix et l'écriture de secours gardent la clé payante (vital) ; monteur, réalisateur, Lyria repassent sur la clé gratuite. Réflexion basse pour le monteur et le réalisateur. Lyria : un remplissage par mois, 2 morceaux par chaîne, banque plafonnée à 15",
   "motif": "dépense payante en avance",
   "statut": "reglee"
+ },
+ "clip-pas-compilation": {
+  "id": "clip-pas-compilation",
+  "symptome": "Frigo Drama « pamplemousse » jetée après fabrication : le « clip » était une compilation de 59 min de sketchs chinois sous-titrés ; images sans rapport avec la voix, bandeau parasite, fin sur un autre sketch.",
+  "regle": "Un clip source fait au plus 3 min. Une vidéo plus longue (compilation, émission entière) n'est jamais proposée au rédacteur et un script qui en prend une est refusé dès l'écriture.",
+  "motif": "compilation",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }

@@ -387,6 +387,8 @@ def regarder(url):
     return vu
 
 
+DUREE_MAX_CLIP = 300         # s : au-delà, c'est une compilation ou une émission entière, pas UN moment fort
+
 SCORE = re.compile(r"\b\d{1,3}\s*[-–:]\s*\d{1,3}\b|^[A-Z]{2,4}\s*\d{1,3}$|^\d{1,3}\s*[A-Z]{2,4}$")
 
 
@@ -501,6 +503,9 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True):
         bons = []
         for p in posts.values():
             if p["id"] in deja or not any(m["type"] == "video" for m in p["medias"]): continue
+            # 07/12 (leçon clip-pas-compilation : Frigo Drama jetée, le « clip » était une compilation de 59 min de sketchs
+            # chinois sous-titrés ; on y a pioché des moments qui ne suivaient pas la voix) : un clip source fait au plus 3 min
+            if all((m.get("duree") or 0) > DUREE_MAX_CLIP for m in p["medias"] if m["type"] == "video"): continue
             th = config.themes().get(c.get("theme"), {})
             acceptes = {c.get("theme")} | set(th.get("categories_x") or [])   # thème large : plusieurs catégories de veille
             if p.get("chaine") not in (None, cid) or (p.get("theme") not in acceptes and p.get("chaine") != cid): continue
