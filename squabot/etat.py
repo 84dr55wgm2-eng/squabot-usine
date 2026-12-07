@@ -161,7 +161,7 @@ def ecrire():
             tendances.append({"sujet": t.get("sujet"), "score": 0, "plateformes": ["x-explorer"],
                               "exemples": [x for x in [t.get("contexte"), t.get("posts") and f"{t['posts']} posts"] if x]})
     a_poster = sorted((x for x in vids if x["etape"] in ("prete", "programmee")), key=lambda x: x["quand"])
-    a_traiter = [x for x in vids if x["etape"] in ("fabrication", "a_verifier")]
+    a_traiter = [x for x in vids if x["etape"] == "a_verifier"]   # 07/12 : rien à voir ni à régler en fabrication
     etat = {
         "maj": maintenant.strftime("%Y-%m-%d %H:%M:%S"), "fuseau": "Europe/Paris",
         "publication": ((json.loads(json.dumps(__import__("yaml").safe_load((config.RACINE / "cerveau.yaml").read_text()))) or {}).get("publication") or {}).get("mode", "manuel")
