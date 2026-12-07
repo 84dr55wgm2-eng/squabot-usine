@@ -1,0 +1,14 @@
+name: essai-portees
+on:
+  workflow_dispatch:
+  push:
+    paths: [outils/essai_portees.py]
+permissions: {contents: read}
+jobs:
+  portees:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 outils/essai_portees.py
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}

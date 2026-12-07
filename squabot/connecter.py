@@ -16,7 +16,8 @@ from . import config
 DEPOT = "84dr55wgm2-eng/squabot-usine"
 PAGES = {"tiktok": "https://www.tiktok.com/login", "instagram": "https://www.instagram.com/accounts/login/",
          "facebook": "https://www.facebook.com/login", "x": "https://x.com/i/flow/login"}
-PORTEES_YOUTUBE = ["https://www.googleapis.com/auth/youtube",               # publier, commentaires
+PORTEES_YOUTUBE = ["https://www.googleapis.com/auth/youtube",               # publier
+                   "https://www.googleapis.com/auth/youtube.force-ssl",           # 07/12 : répondre aux commentaires (403 sans elle)
                    "https://www.googleapis.com/auth/yt-analytics.readonly", # vues et rétention
                    "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"]  # revenus
 

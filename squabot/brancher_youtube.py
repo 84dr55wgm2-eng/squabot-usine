@@ -10,7 +10,8 @@ Secrets GitHub nécessaires : GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (identifian
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from . import coffre, config
 
-PORTEES = ["https://www.googleapis.com/auth/youtube",                     # publier, commentaires
+PORTEES = ["https://www.googleapis.com/auth/youtube",                     # publier
+           "https://www.googleapis.com/auth/youtube.force-ssl",           # 07/12 : répondre aux commentaires (403 sans elle)
            "https://www.googleapis.com/auth/yt-analytics.readonly",       # vues, rétention
            "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"]  # revenus
 
@@ -55,9 +56,10 @@ def _resume(texte):
 def debut(compte):
     if compte not in config.comptes(): raise SystemExit(f"Compte inconnu : {compte}. Comptes : {', '.join(config.comptes())}")
     cid, _ = _client()
-    r = _post("https://oauth2.googleapis.com/device/code", {"client_id": cid, "scope": " ".join(PORTEES)})
-    if r.get("error") == "invalid_scope":           # Google refuse les statistiques par code : on garde l'essentiel
-        r = _post("https://oauth2.googleapis.com/device/code", {"client_id": cid, "scope": PORTEES[0]})
+    # 07/12 : du plus complet au strict nécessaire ; la permission « commentaires » (force-ssl) est gardée si Google l'accepte
+    for portees in (PORTEES, PORTEES[:2], PORTEES[:1]):
+        r = _post("https://oauth2.googleapis.com/device/code", {"client_id": cid, "scope": " ".join(portees)})
+        if r.get("error") != "invalid_scope": break
     if "user_code" not in r: raise SystemExit(f"Google refuse la demande : {r}")
     nom = config.comptes()[compte]["nom"]
     _resume(f"## Brancher « {nom} » à YouTube\n\n"

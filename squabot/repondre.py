@@ -67,6 +67,25 @@ def envoyer(jeton, fil, texte):
     with urllib.request.urlopen(req, timeout=30) as r: return json.load(r).get("id")
 
 
+PERMISSION = "https://www.googleapis.com/auth/youtube.force-ssl"
+_PORTEES = {}
+
+
+def peut_commenter(compte, jetons):
+    """La connexion YouTube de la chaîne permet-elle de répondre ? (une vérification par chaîne et par passage)"""
+    if compte in _PORTEES: return _PORTEES[compte]
+    from . import publier
+    try:
+        if compte not in jetons: jetons[compte] = publier._jeton(compte)
+        with urllib.request.urlopen("https://oauth2.googleapis.com/tokeninfo?access_token=" + jetons[compte], timeout=20) as r:
+            ok = PERMISSION in json.load(r).get("scope", "").split()
+    except Exception as e:
+        print(f"  {compte} : permissions illisibles ({str(e)[:80]})", flush=True); ok = True
+    if not ok: print(f"::warning title=réponses::{compte} : reconnecter la chaîne YouTube (permission « commentaires » manquante)", flush=True)
+    _PORTEES[compte] = ok
+    return ok
+
+
 def repondre(essai=False):
     """essai=True : écrit les réponses sans les envoyer (affichées seulement)."""
     from . import publier
@@ -81,6 +100,9 @@ def repondre(essai=False):
         if isinstance(c.get("reponse"), dict) or c.get("sans_reponse") or c.get("de_la_chaine"): continue
         compte = c.get("compte")
         chaine = (config.compte(compte) or {}).get("nom", compte)
+        # 07/12 (403 « insufficient authentication scopes » à chaque passage, 6 réponses écrites pour rien) : la connexion
+        # YouTube de la chaîne doit avoir la permission « commentaires » (youtube.force-ssl) ; sinon on n'écrit rien.
+        if not essai and not peut_commenter(compte, jetons): continue
         try:
             deja = [x["reponse"]["texte"] if isinstance(x.get("reponse"), dict) else x.get("_essai", "")
                     for x in coms.values() if x.get("video") == c.get("video") and x is not c]
