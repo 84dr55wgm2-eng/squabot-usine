@@ -1599,5 +1599,15 @@
   "etape": "montage",
   "motif": "mur vide|sujet sorti du champ|plan vide",
   "statut": "reglee"
+ },
+ "source-lue-par-le-controle": {
+  "id": "source-lue-par-le-controle",
+  "date": "2026-12-07",
+  "symptome": "Glitch2fou : vidéo GTA 6 publiée (NickEh30 en prison, tweet turc « GTA 6'da… ») alors que la chaîne est zéro GTA ; le script ne disait jamais « GTA ».",
+  "regle": "Le contrôle lit le texte des tweets sources en plus du titre et du script : un sujet interdit dans la source bloque la vidéo, même si le script le tait.",
+  "garde": "qualite.textes_sources dans qualite.controler",
+  "etape": "controle",
+  "motif": "sujet interdit dans la source|GTA caché",
+  "statut": "reglee"
  }
 }

@@ -89,6 +89,9 @@ def controler(v, autres=()):
     # vérifié par le code — un mot du thème obligatoire, les sujets des autres chaînes interdits.
     if th.get("mots_requis") and not re.search(th["mots_requis"], texte, re.I):
         bloq.append(f"hors sujet pour cette chaîne ({th.get('nom', c.get('theme'))}) : aucun mot du thème dans le titre ni le début du script")
+    # 07/12 (leçon source-lue-par-le-controle : NickEh30 « GTA 6'da hapishaneye… » publié sur Glitch2fou, zéro GTA ; le
+    # script ne disait pas « GTA ») : le texte des tweets sources est lu avec le titre et le script.
+    texte = f"{texte} {textes_sources(v)}"
     if th.get("sujet_interdit") and re.search(th["sujet_interdit"], texte, re.I):
         bloq.append(f"sujet d'une autre chaîne : « {re.search(th['sujet_interdit'], texte, re.I).group(0)} » interdit sur {th.get('nom', c.get('theme'))}")
     for lim in th.get("limites") or []:
@@ -273,3 +276,18 @@ def controler_compilation(v):
         if b: bloq.append(f"Short {i} rate le contrôle : {b[0][:120]}")
     if len(v.get("contenu") or []) < 8: bloq.append("compilation de moins de 8 Shorts")
     return bloq, []
+
+
+_TWEETS = {}
+
+
+def textes_sources(v):
+    """Texte des tweets 𝕏 cités en source (data/x/*.json), lu une seule fois par session."""
+    ids = [m.group(1) for u in v.get("sources") or [] for m in [re.search(r"x\.com/[^/]+/status/(\d+)", str(u))] if m]
+    if not ids: return ""
+    if not _TWEETS:
+        for fx in sorted((config.RACINE / "data" / "x").glob("*.json"))[-14:]:
+            try:
+                for p in json.loads(fx.read_text()): _TWEETS[str(p.get("id"))] = p.get("texte") or ""
+            except Exception: pass
+    return " ".join(_TWEETS.get(i, "") for i in ids)
