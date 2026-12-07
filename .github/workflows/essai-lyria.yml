@@ -1,0 +1,17 @@
+name: essai-lyria
+on:
+  workflow_dispatch:
+  push:
+    paths: [outils/essai_lyria.py]
+permissions: {contents: read}
+jobs:
+  lyria:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 outils/essai_lyria.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+      - uses: actions/upload-artifact@v4
+        with: {name: lyria, path: essais/lyria, if-no-files-found: ignore, retention-days: 7}
