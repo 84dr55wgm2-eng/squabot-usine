@@ -1,0 +1,34 @@
+# 07/12 (créateur : « les musiques sont guez ») : musiques originales par chaîne (Lyria, clé payante), écoutées par Gemini,
+# gardées si note ≥ 7 → musiques/lyria/<chaîne>/ du dépôt privé. Chaque mercredi, et quand l'outil change.
+name: Musiques originales
+on:
+  workflow_dispatch:
+    inputs:
+      n: {description: "Morceaux gardés à ajouter par chaîne", default: "4"}
+  schedule:
+    - cron: "27 5 * * 3"
+  push:
+    branches: [main]
+    paths: [".github/workflows/lyria.yml", "squabot/lyria.py"]
+permissions: {contents: read}
+concurrency: {group: lyria, cancel-in-progress: false}
+jobs:
+  musiques:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SQUABOT_DONNEES: donnees
+      GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+      GEMINI_CLE_PRO: "${{ secrets.GEMINI_CLE_PRO }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q PyYAML==6.0.3 && python -m squabot lyria ${{ inputs.n || '4' }}
+      - if: always()
+        run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add musiques && git commit -qm "Musiques originales Lyria [skip ci]" || exit 0
+          for i in 1 2 3 4; do git pull -q --rebase --autostash -X theirs origin main && git push -q && exit 0; sleep $((i * 5)); done; exit 1

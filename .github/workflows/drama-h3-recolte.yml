@@ -46,10 +46,10 @@ jobs:
                       mkdir -p /tmp/r && kaggle kernels pull squajv/squabot-drama-h3 -p /tmp/r -m && bash "$GITHUB_WORKSPACE/outils/kaggle_pousser.sh" /tmp/r \
                       && python -c "import json,time;f='$f';d=json.load(open(f));d.setdefault('premier',d['lance']);d['relances']=d.get('relances',0)+1;d['lance']=time.strftime('%Y-%m-%d %H:%M',time.gmtime());json.dump(d,open(f,'w'))" \
                       && (cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com \
-                      && git commit -qam "Drama H3 relancé (coincé dans la file Kaggle) [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase --autostash --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done) ;;
+                      && git commit -qam "Drama H3 relancé (coincé dans la file Kaggle) [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done) ;;
             abandon)  echo "suite=non" >> $GITHUB_OUTPUT; echo "::warning::H3 bloqué depuis plus de 10 h sans relais : $s"
                       (cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com && git rm -q data/drama_h3/en_cours.json \
-                       && git commit -qm "Drama H3 abandonné (file Kaggle) : place libérée [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase --autostash --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done)
+                       && git commit -qm "Drama H3 abandonné (file Kaggle) : place libérée [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done)
                       exit 0 ;;
             *)        echo "suite=non" >> $GITHUB_OUTPUT ;;
           esac
@@ -98,4 +98,4 @@ jobs:
           [ "$REMONTER" = oui ] || git rm -q data/drama_h3/en_cours.json
           git add "data/videos/$VID/video.json" "data/videos/$VID/planche_h3.jpg" data/analyse/calcul.json 2>/dev/null || git add "data/videos/$VID/video.json" 2>/dev/null || true
           git diff --cached --quiet && { echo "rien de neuf à enregistrer"; exit 0; }
-          git commit -qm "Drama H3 récolté : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase --autostash --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done
+          git commit -qm "Drama H3 récolté : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done

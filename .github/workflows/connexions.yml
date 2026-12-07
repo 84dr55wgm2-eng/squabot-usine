@@ -49,5 +49,5 @@ jobs:
           git add -A data tableau comptes 2>/dev/null || git add -A data
           git diff --cached --quiet && exit 0
           git commit -m "État des connexions [skip ci]"
-          for i in 1 2 3 4; do git pull --rebase --autostash --autostash -X theirs origin main && git push && exit 0; sleep $((i * 5)); done
+          for i in 1 2 3 4; do git pull --rebase --autostash -X theirs origin main && git push && exit 0; sleep $((i * 5)); done
           exit 1

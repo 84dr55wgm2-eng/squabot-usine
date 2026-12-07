@@ -955,10 +955,14 @@ def fabriquer(dossier, planche_seule=False):
         try: w = json.loads(f.read_text())
         except Exception: continue
         if w.get("compte") == v["compte"] and w.get("id") != v["id"] and w.get("credit_musique"): recents.append(w["credit_musique"])
-    fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])
+    # 07/12 (créateur : « les musiques sont guez ») : musique originale de la chaîne (Lyria) d'abord, la banque Mixkit sinon
+    from . import lyria
+    fichier_musique, credit_musique = lyria.choisir(v["compte"], v["id"], recents[-12:])
+    if not fichier_musique:
+        fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])
     son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
               coupes=[p["_debut"] for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])],
-              gain_musique=float((v.get("mix") or {}).get("musique", 1.0)))
+              gain_musique=float((v.get("mix") or {}).get("musique", 1.0)) * float(th.get("musique_gain", 1.0)))
     son_des_clips(v["_plans"], clips, dossier / "mix.wav", float((v.get("mix") or {}).get("ratio_clips", 8)))
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")

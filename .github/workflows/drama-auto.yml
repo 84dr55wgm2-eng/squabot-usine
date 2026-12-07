@@ -45,7 +45,7 @@ jobs:
           git add -A data/analyse/conso 2>/dev/null || true
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
           git commit -qm "Drama : pilote automatique [skip ci]"
-          for i in 1 2 3 4 5; do git pull -q --rebase --autostash --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done
+          for i in 1 2 3 4 5; do git pull -q --rebase --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done
           cd ..
           # 05/12 (leçon service-bloque-relais) : quota Cloudflare épuisé → les dessins passent sur le GPU Kaggle
           if grep -q '^KAGGLE-DESSINS ' /tmp/tour.log; then

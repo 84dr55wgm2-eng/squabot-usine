@@ -1419,5 +1419,13 @@
   "regle": "Le sujet de la chaîne est vérifié par le code : un mot du thème obligatoire (mots_requis, mots_requis_x pour la veille), les sujets des autres chaînes interdits (sujet_interdit), au choix des clips et au contrôle",
   "motif": "hors sujet pour cette chaîne",
   "statut": "reglee"
+ },
+ "musique-originale": {
+  "id": "musique-originale",
+  "date": "2026-12-07",
+  "symptome": "Créateur, 07/12 : « notre musique est trop forte et les musiques sont guez » (banque Mixkit de stock, entendue partout) ; les Shorts viraux étudiés par Gemini ont tous une musique faible",
+  "regle": "Musique plus basse sous la voix (0,011) et dans les pauses (0,026), encore plus discrète sur la bouffe (son brut du clip). Musique ORIGINALE de la chaîne créée par Lyria, écoutée et notée par Gemini (gardée si ≥ 7) ; Mixkit seulement en secours",
+  "motif": "musique trop forte",
+  "statut": "reglee"
  }
 }

@@ -51,4 +51,4 @@ jobs:
           cd donnees && mkdir -p data/drama_h3
           python -c "import json,os,time;json.dump({'video':os.environ['VID'],'essai':'${{ inputs.essai }}','mode':'${{ inputs.mode }}','plans':'${{ inputs.plans }}','lance':time.strftime('%Y-%m-%d %H:%M',time.gmtime())},open('data/drama_h3/en_cours.json','w'))"
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add data/drama_h3/en_cours.json && git commit -qm "Drama H3 lancé : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase --autostash --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done
+          git add data/drama_h3/en_cours.json && git commit -qm "Drama H3 lancé : $VID [skip ci]" && for i in 1 2 3 4 5; do git pull -q --rebase --autostash -X theirs origin main && git push -q && break; sleep $((i * 6)); done

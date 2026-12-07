@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 import numpy as np, soundfile as sf
 
-MUSIQUE_SOUS_VOIX, MUSIQUE_PAUSE = 0.017, 0.04      # 06/12 : niveaux de la musique (voix normalisée)
+MUSIQUE_SOUS_VOIX, MUSIQUE_PAUSE = 0.011, 0.026     # 06/12 puis 07/12 (créateur : « la musique est trop forte » ; viraux : musique faible)
 NOTES = {"nappe-sombre": [55, 55.4, 82.4, 110.2], "pulsation-synthe": [73.4, 110, 146.8, 220],
          "tension-legere": [65.4, 98, 130.8, 196]}
 
