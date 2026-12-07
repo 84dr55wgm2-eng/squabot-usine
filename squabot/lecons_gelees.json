@@ -1493,5 +1493,13 @@
   "motif": "0 média",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "zero-generation-sans-accord": {
+  "id": "zero-generation-sans-accord",
+  "symptome": "Créateur (07/12) : « je veux plus que tu gaspilles bêtement mes jetons » — 42 musiques Lyria créées (≈ 2,80 $ de crédits) sans qu'il l'ait demandé, alors que des banques libres existent.",
+  "regle": "Aucune génération payante (musique, image, vidéo) n'est lancée sans l'accord explicite du créateur. On utilise d'abord ce qui existe déjà et les banques libres ; les morceaux Lyria déjà faits sont gardés et alternent avec la banque libre.",
+  "motif": "création coupée",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }

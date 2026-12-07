@@ -5,8 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       n: {description: "Morceaux gardés à ajouter par chaîne", default: "2"}
-  schedule:
-    - cron: "27 5 1 * *"      # 07/12 : une fois par mois (35 morceaux ≈ 2,80 $ le premier jour)
+  # 07/12 (créateur) : plus de création automatique ; lancement à la main seulement, avec son accord
 permissions: {contents: read}
 concurrency: {group: lyria, cancel-in-progress: false}
 jobs:

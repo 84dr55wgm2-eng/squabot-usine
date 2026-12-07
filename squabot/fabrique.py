@@ -956,10 +956,17 @@ def fabriquer(dossier, planche_seule=False):
         except Exception: continue
         if w.get("compte") == v["compte"] and w.get("id") != v["id"] and w.get("credit_musique"): recents.append(w["credit_musique"])
     # 07/12 (créateur : « les musiques sont guez ») : musique originale de la chaîne (Lyria) d'abord, la banque Mixkit sinon
+    # 07/12 (créateur : « on en a déjà créé, on va les utiliser aussi ») : les morceaux Lyria déjà faits ET la banque libre,
+    # une vidéo sur deux ; on n'en crée plus (leçon zero-generation-sans-accord)
+    import hashlib
     from . import lyria
-    fichier_musique, credit_musique = lyria.choisir(v["compte"], v["id"], recents[-12:])
-    if not fichier_musique:
-        fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])
+    ordre = [lambda: lyria.choisir(v["compte"], v["id"], recents[-12:]),
+             lambda: son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])]
+    if int(hashlib.md5(v["id"].encode()).hexdigest(), 16) % 2: ordre.reverse()
+    fichier_musique, credit_musique = None, None
+    for f in ordre:
+        fichier_musique, credit_musique = f()
+        if fichier_musique: break
     son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
               coupes=[p["_debut"] for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])],
               gain_musique=float((v.get("mix") or {}).get("musique", 1.0)) * float(th.get("musique_gain", 1.0)))

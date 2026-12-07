@@ -64,7 +64,12 @@ def juger(mp3, chaine, description, envoyer=None):
 
 
 def remplir(par_chaine=2, maxi=15):
-    """Ajoute jusqu'à `par_chaine` morceaux gardés par chaîne active (banque plafonnée à `maxi`)."""
+    """Ajoute jusqu'à `par_chaine` morceaux gardés par chaîne active (banque plafonnée à `maxi`).
+    07/12 (créateur : « je veux plus que tu gaspilles bêtement mes jetons ») : plus aucune création sans son accord
+    explicite (LYRIA_AUTORISE=1 posé à la main pour un passage) ; on utilise les morceaux déjà faits."""
+    import os
+    if os.environ.get("LYRIA_AUTORISE") != "1":
+        print("Lyria : création coupée (accord du créateur requis) — on réutilise la banque existante", flush=True); return
     for cid, c in config.comptes().items():
         if not c.get("actif", True): continue
         th = config.themes().get(c.get("theme"), {}) or {}

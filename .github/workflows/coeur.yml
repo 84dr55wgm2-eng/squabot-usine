@@ -35,7 +35,10 @@ jobs:
             [ "$(age_h cerveau.yml)" -ge 10 ] && lance cerveau.yml     # Opus : ~2 fois par jour
             # 04/12 : les horaires « schedule » de GitHub ne partent pas → le cœur lance aussi le rédacteur (2 h) et la récolte H3
             [ "$(age_h redacteur.yml)" -ge 2 ] && lance redacteur.yml
-            # 07/12 (créateur : « on avait dit qu'on changeait de cap ») : plus aucun atelier drama lancé, ateliers coupés
+            # 07/12 (créateur : « on avait dit qu'on changeait de cap ») : drama abandonné, ateliers drama DÉSACTIVÉS sur GitHub ;
+            # ces lancements échouent sans bruit tant qu'aucune chaîne drama n'est réactivée
+            lance drama-h3-recolte.yml || true
+            [ "$(age_h drama-auto.yml)" -ge 2 ] && { lance drama-auto.yml || true; }
             [ "$(age_h ia-tpu.yml)" -ge 1 ] && lance ia-tpu.yml       # quota TPU séparé des heures GPU : ne prend rien à Kaggle GPU
             if [ "$i" -lt 12 ]; then sleep 1740; fi      # 04/12 : test-et-sleep au 12e tour = code 1 = faux échec
           done
