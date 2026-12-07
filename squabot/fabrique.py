@@ -100,11 +100,29 @@ def serrer_silences(mots, wav, dossier, laisser=0.25, seuil=0.4):
     return sortie, mots
 
 
+ACTION = re.compile(r"\b(tap\w*|frapp\w*|cogn\w*|coups?|explos\w*|cass\w*|saut\w*|tomb\w*|percut\w*|tir\w*|claqu\w*|"
+                    r"fracass\w*|tranch\w*|d[ée]coup\w*|[ée]cras\w*|chut\w*|crash\w*|plong\w*|renvers\w*|smash\w*|"
+                    r"boxe\w*|cogne\w*|but|dunk\w*|lanc\w*|balanc\w*|d[ée]fonc\w*|arrach\w*)\b", re.I)
+
+
+def _phrase(v, p):
+    """La phrase du script qui commence par l'ancre du plan."""
+    for l in str(v.get("script", "")).splitlines():
+        if p.get("a") and l.strip().startswith(str(p["a"]).strip()): return l
+    return ""
+
+
 def appliquer_pauses(v, mots, wav, dossier):
     """`"pause": secondes` sur un plan : à la fin du plan, la voix se tait et le clip continue avec son son
     d'origine (on laisse l'action se finir, la chute se voit et s'entend). Renvoie (wav, mots) décalés."""
     import numpy as np, soundfile as sf
     pauses, pos = [], 0
+    # 07/12 (créateur, machette SoMP2ig5vw8 : « on n'entend pas le son de l'arme à cause de la voix ») : une vidéo de vrais
+    # clips qui n'a aucune respiration avant la fin en reçoit une d'office, après la 1re phrase d'ACTION (coups, chute…)
+    if any((w or {}).get("x") for p in v["plans"] for w in visuels(p)) and not any(p.get("pause") for p in v["plans"][:-1]):
+        for p in v["plans"][1:-1]:
+            if ACTION.search(" ".join(str(p.get(k, "")) for k in ("a", "dit", "texte"))) or ACTION.search(_phrase(v, p)):
+                p["pause"] = 1.2; print(f"  respiration d'action ajoutée après « {p['a']} »", flush=True); break
     for i, p in enumerate(v["plans"]):
         if i:
             try: pos = voix.trouver(mots, p["a"], pos)
@@ -233,6 +251,44 @@ def centre_score(vis):
         return [0.5, 0.5]
 
 
+_ENERGIES = {}
+
+
+def energie_son(mp4, pas=0.1):
+    """Énergie du son d'origine d'un clip, par tranche de `pas` s (liste vide si le clip est muet)."""
+    if mp4 in _ENERGIES: return _ENERGIES[mp4]
+    import numpy as np
+    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", mp4, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                       capture_output=True)
+    a = np.frombuffer(r.stdout, np.int16).astype(np.float32) / 32768 if r.returncode == 0 else np.zeros(0, np.float32)
+    n = int(8000 * pas)
+    e = [float(np.sqrt(np.mean(a[i:i + n] ** 2))) for i in range(0, len(a) - n + 1, n)]
+    _ENERGIES[mp4] = e
+    return e
+
+
+def sur_les_coups(mp4, debut, duree, deja=(), marge=4.0, pas=0.1):
+    """Début de fenêtre (durée `duree`) le plus proche de `debut` (±marge) qui contient le plus de PICS de son (coups,
+    impacts : écart au bruit de fond local), sans recouvrir un passage déjà montré. Garde `debut` si rien n'est mieux."""
+    import numpy as np
+    e = np.array(energie_son(mp4, pas))
+    if len(e) < 10 or e.max() < 0.01: return debut
+    fond = np.convolve(e, np.ones(15) / 15, mode="same")
+    pics = np.clip(e - 1.6 * fond, 0, None)               # transitoires : ce qui dépasse nettement le fond
+    total = len(e) * pas
+    def score(t):
+        i, j = int(t / pas), int((t + duree) / pas)
+        return float(pics[i:j].sum()) - 0.02 * abs(t - debut)
+    libre = lambda t: not any(t < b - 0.2 and t + duree > a + 0.2 for a, b in deja)
+    cands = [round(t, 1) for t in np.arange(max(0.0, debut - marge), min(total - duree, debut + marge) + 1e-6, 0.2) if libre(t)]
+    if not cands or score(debut) <= 0 and max(score(t) for t in cands) <= 0: return debut
+    best = max(cands, key=score)
+    if score(best) > 1.3 * max(score(debut), 1e-6) and abs(best - debut) > 0.3:
+        print(f"  passage d'action : {Path(mp4).name} part de {best:g} s (coups audibles) au lieu de {debut:g} s", flush=True)
+        return float(best)
+    return debut
+
+
 def preparer_clip(vis, cache, duree):
     """Vidéo (ou photo) d'un post 𝕏 : téléchargée, puis mise au format vertical 1080x1920 (image entière et nette,
     bandes noires, ou plein cadre avec « remplir »). Renvoie {"clip": mp4} ou {"photo": image}."""
@@ -340,6 +396,10 @@ def vertical(f, d, vis, duree):
             chev = [b for a, b in deja if debut < b - 0.2 and debut + lng > a + 0.2]
             if not chev: break
             debut = max(chev)
+    if vis.get("_action") and not rappel:
+        # 07/12 (créateur, machette : « on voit pas assez les coups », « cuts au mauvais moment ») : une phrase d'action
+        # montre le passage où l'action s'ENTEND (pics de son du clip, ±4 s autour du choix du rédacteur, jamais déjà vu)
+        debut = sur_les_coups(str(f), debut, duree * max(1.0, min(4.0, float(vis.get("vitesse") or 1))), deja)
     # 03/12 : on ne démarre pas une demi-seconde avant un changement de plan (flash d'un plan coupé net) : on part du
     # nouveau plan
     # "ralenti" (×1 à ×5, rappel d'un instant court comme l'ours de 0,5 s) : on lit duree/ralenti secondes de source
@@ -664,6 +724,8 @@ def preparer_images(v, theme, dossier):
                     # 05/12 (leçon designe-visible) : la caméra glisse vers ce que la flèche montre (x lu sur l'image entière)
                     vis = {**vis, "cible_x": float(p["fleche"].get("x", .5))}
                 if p["_debut"] < 0.1 and k == 0: vis = {**vis, "_ouverture": True}   # leçon ouverture-nette
+                if n_clips == 1 and not vis.get("rappel") and (ACTION.search(str(p.get("texte", ""))) or ACTION.search(_phrase(v, p))):
+                    vis = {**vis, "_action": True}        # leçon action-audible : le passage est calé sur les coups qu'on entend
                 r = preparer_clip(vis, cache, (p["_fin"] - p["_debut"]) / n_clips)
                 if r and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p:
                     fl = p["fleche"]
@@ -806,7 +868,7 @@ def decouper(plans, densite=2.2, clips=None):
     return plans
 
 
-def son_des_clips(plans, clips, mix, ratio=8):
+def son_des_clips(plans, clips, mix, ratio=4, voix_seule=None):
     """Le son d'origine d'un clip (une chanson, un cri, une réplique) joué sous la voix pendant son passage,
     quand le plan le demande (`"son": true` ou un volume 0-1). Sinon les clips restent muets sous la voix."""
     pistes = []
@@ -818,6 +880,11 @@ def son_des_clips(plans, clips, mix, ratio=8):
             if src: pistes.append((src, deb + sp.get("decalage", 0), sp["debut"], sp["fin"] - sp["debut"], SONS[cle], cle in VOIX_SEULES))
     if not pistes: return
     entrees, filtres = ["-i", str(mix)], []
+    # 07/12 (créateur, machette : « on n'entend pas le son de l'arme ») : la clé de compression est la VOIX seule. Avant,
+    # c'était le mix entier (voix + musique continue) : le son des clips restait écrasé du début à la fin.
+    cle_voix = len(pistes) + 1
+    if voix_seule and Path(str(voix_seule)).exists(): pistes_cle = ["-i", str(voix_seule)]
+    else: pistes_cle, cle_voix = [], 0
     from .surete import voix_seules
     for k, (src, deb, t0, d, vol, seules) in enumerate(pistes, 1):
         # son d'origine entier (bruitages, moteur, cris : c'est ce qui rend le clip vivant) ; Demucs seulement si demandé
@@ -829,10 +896,11 @@ def son_des_clips(plans, clips, mix, ratio=8):
     # le son des clips passe SOUS la voix : compressé dès que la voix parle (sidechain), puis mêlé au mix
     filtres.append("".join(f"[s{k}]" for k in range(1, len(pistes) + 1)) +
                    (f"amix=inputs={len(pistes)}:normalize=0[clips];" if len(pistes) > 1 else "anull[clips];") +
-                   f"[0:a]asplit=2[v1][v2];[clips][v2]sidechaincompress=threshold=0.03:ratio={ratio:g}:attack=20:release=300[cd];"
+                   (f"[{cle_voix}:a]aresample=48000,aformat=channel_layouts=stereo,apad[v2];[0:a]anull[v1];" if cle_voix else "[0:a]asplit=2[v1][v2];") +
+                   f"[clips][v2]sidechaincompress=threshold=0.03:ratio={ratio:g}:attack=15:release=120[cd];"
                    "[v1][cd]amix=inputs=2:normalize=0:duration=first[m]")
     sortie = Path(str(mix) + ".son.wav")
-    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *entrees, "-filter_complex", ";".join(filtres),
+    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *entrees, *pistes_cle, "-filter_complex", ";".join(filtres),
                         "-map", "[m]", str(sortie)], capture_output=True, text=True)
     if r.returncode == 0: sortie.replace(mix); print(f"  son d'origine gardé sur {len(pistes)} passage(s)", flush=True)
     else: print("  son d'origine non mixé :", r.stderr[-200:], flush=True)
@@ -969,7 +1037,7 @@ def fabriquer(dossier, planche_seule=False):
     son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
               coupes=[p["_debut"] for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])],
               gain_musique=float((v.get("mix") or {}).get("musique", 1.0)) * float(th.get("musique_gain", 1.0)))
-    son_des_clips(v["_plans"], clips, dossier / "mix.wav", float((v.get("mix") or {}).get("ratio_clips", 8)))
+    son_des_clips(v["_plans"], clips, dossier / "mix.wav", float((v.get("mix") or {}).get("ratio_clips", 4)), voix_seule=wav)
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")
     if anime:

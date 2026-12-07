@@ -1549,5 +1549,13 @@
   "motif": "hors sujet pour cette chaîne|sujet d'une autre chaîne",
   "depuis": "2026-12-07 13:30",
   "statut": "reglee"
+ },
+ "action-audible": {
+  "id": "action-audible",
+  "symptome": "Créateur (07/12, WTF Club machette SoMP2ig5vw8) : « on n'entend pas le son de l'arme à cause de la voix », « on voit pas assez les coups », « certains cuts au mauvais moment ». Cause : le son des clips était compressé par le mix entier (voix + musique continue), donc écrasé 8:1 toute la vidéo ; les plans d'action prenaient la seconde du rédacteur même hors de l'action ; aucune respiration de voix avant la fin.",
+  "regle": "Le son d'origine d'un clip ne baisse que quand la VOIX parle ; une phrase d'action (coups, chute, tir…) montre le passage où l'action s'entend (pics de son, ±4 s, jamais déjà vu) ; une vidéo de clips sans respiration en reçoit une (1,2 s) après la 1re phrase d'action. Toutes les chaînes.",
+  "motif": "son de l'arme|on n'entend pas|pas assez les coups",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }
