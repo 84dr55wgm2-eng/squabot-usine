@@ -1475,5 +1475,15 @@
   "motif": "bandeau parasite|BLESSÉ",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "auto-createur-format-drama": {
+  "id": "auto-createur-format-drama",
+  "date": "2026-12-07",
+  "symptome": "07/12 (créateur) : format drama abandonné, Frigo Drama passe à la bouffe WTF",
+  "regle": "Frigo Drama ne fait plus de drama d'objets ; c'est une chaîne bouffe WTF (clips 𝕏 de nourriture). Un script sans mot de nourriture ou avec le sujet d'une autre chaîne est refusé.",
+  "etape": "ecriture",
+  "motif": "/.*créateur.*:.*format.*drama",
+  "depuis": "2026-12-07 10:45",
+  "statut": "reglee"
  }
 }
