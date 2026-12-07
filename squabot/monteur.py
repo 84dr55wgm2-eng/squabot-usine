@@ -17,7 +17,9 @@ GRAVITES = ("grave", "moyen", "conseil")
 def _cles():
     pro = (os.environ.get("GEMINI_CLE_PRO") or "").strip()
     gratuit = (os.environ.get("GEMINI_API_KEY") or "").strip()
-    return [(c, m) for c in (gratuit, pro) if c for m in MODELES]
+    # 07/12 (essai) : clé gratuite épuisée → flash-lite, trop indulgent (9/10 partout). Le bon modèle d'abord, payant s'il le
+    # faut (~1 centime la vidéo), les petits modèles seulement en dernier recours.
+    return [(c, m) for m in MODELES for c in (gratuit, pro) if c]
 
 
 def alleger(mp4, dossier):
