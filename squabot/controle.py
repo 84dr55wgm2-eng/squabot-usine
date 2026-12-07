@@ -192,6 +192,16 @@ def controler(v, mp4, ia=False):
             vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
         vus = contre_verifier(v, mp4, vus)
         pb += vus
+    # 07/12 (NickEh30, Léon Marchand : GTA 6 à l'image sur Glitch2fou, chaîne zéro GTA) : CLIP (local, gratuit) reconnaît GTA
+    # à l'image, même quand ni le titre, ni le script, ni la source ne le disent.
+    th = config.themes().get((config.comptes().get(v.get("compte")) or {}).get("theme"), {}) or {}
+    if th.get("sujet_interdit") and re.search(th["sujet_interdit"], "gta", re.I):
+        try:
+            g = gta_a_l_image(mp4)
+            if g and (g["moyenne"] >= SEUIL_GTA or g["part"] >= 0.3):
+                pb.append({"gravite": GRAVE, "quoi": f"GTA à l'image ({int(g['part'] * 100)} % des images, mesure CLIP) : interdit sur "
+                           f"cette chaîne (leçon gta-a-l-image)", "ou": "toute la vidéo"})
+        except Exception as e: print("  mesure GTA impossible :", str(e)[:120], flush=True)
     mvt = mouvement_local(mp4)
     if v.get("theme") == "drama-objets" and v.get("video_h3_url") and mvt is not None and mvt < SEUIL_MOUVEMENT:
         pb.append({"gravite": GRAVE, "quoi": f"personnages quasi immobiles (mouvement {mvt:g} < {SEUIL_MOUVEMENT:g}) : un diaporama, "
@@ -206,6 +216,35 @@ def controler(v, mp4, ia=False):
             **({"monteur": {k: regard[k] for k in ("note_spectateur", "accroche", "decroche_a", "montage", "modele")}} if regard else {}),
             "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip,
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
+
+
+SEUIL_GTA = 0.35
+_GTA = ["a screenshot of the video game Grand Theft Auto", "a screenshot of GTA 6 in Vice City, Miami, Florida",
+        "a GTA gameplay screenshot with the minimap in the corner"]
+_AUTRES = ["a screenshot of the video game Fortnite", "a screenshot of the video game Valorant", "a screenshot of the video game Spider-Man",
+           "a screenshot of the video game Minecraft", "a screenshot of a first person shooter video game", "a screenshot of the video game Roblox",
+           "a screenshot of a fantasy video game", "a screenshot of a video game", "a Twitch streamer with a webcam",
+           "a real photo of real life", "a sports match on TV", "a robot in real life"]
+
+
+def gta_a_l_image(mp4, pas=2.0):
+    """Probabilité CLIP que chaque image (toutes les 2 s, bandes de texte retirées) soit du GTA, face à d'autres jeux et à la
+    vraie vie. Étalonné le 07/12 sur 13 vidéos Glitch2fou : GTA 0,39 à 0,53 de moyenne, autres jeux et vraie vie ≤ 0,23.
+    → {"moyenne", "part"} (part = images à plus de 0,5) ou None."""
+    import tempfile, cv2, numpy as np
+    from . import pertinence
+    cap = cv2.VideoCapture(str(mp4)); fps = cap.get(5) or 30; n = int(cap.get(7))
+    with tempfile.TemporaryDirectory() as d:
+        imgs = []
+        for i, t in enumerate(np.arange(1, max(1.0, n / fps - 1), pas)):
+            cap.set(1, int(t * fps)); ok, im = cap.read()
+            if ok:
+                h = im.shape[0]; p = f"{d}/{i}.jpg"; cv2.imwrite(p, im[int(h * .15):int(h * .85)]); imgs.append(p)
+        if not imgs: return None
+        s = pertinence.scores(imgs, _GTA + _AUTRES) * 100
+    pr = np.exp(s - s.max(1, keepdims=True)); pr /= pr.sum(1, keepdims=True)
+    g = pr[:, :len(_GTA)].sum(1)
+    return {"moyenne": round(float(g.mean()), 2), "part": round(float(np.mean(g > 0.5)), 2)}
 
 
 def mouvement_local(mp4, pas=0.5, dt=0.2):

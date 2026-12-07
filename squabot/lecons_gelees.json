@@ -1619,5 +1619,15 @@
   "etape": "montage",
   "motif": "voix refaite|voix repayée",
   "statut": "reglee"
+ },
+ "gta-a-l-image": {
+  "id": "gta-a-l-image",
+  "date": "2026-12-07",
+  "symptome": "Glitch2fou (zéro GTA) : NickEh30 en prison de GTA 6 publié ; « Léon Marchand » écrit sur des images de GTA 6. Ni le titre ni le script ne disaient GTA.",
+  "regle": "Le contrôle regarde l'image : CLIP (local, gratuit) mesure la part d'images GTA ; au-delà du seuil, la vidéo est jetée sur toute chaîne qui interdit GTA.",
+  "garde": "controle.gta_a_l_image (seuil 0,35 de moyenne ou 30 % des images, étalonné sur 13 vidéos)",
+  "etape": "controle",
+  "motif": "GTA à l'image",
+  "statut": "reglee"
  }
 }
