@@ -43,6 +43,13 @@ if CLE:
             with wave.open(str(f), "wb") as w:
                 w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
             res[f"voix_{modele}"]["fichier"] = str(f.relative_to(DON)); res[f"voix_{modele}"]["secondes"] = round(len(pcm) / 48000, 1)
+# Résumé lisible dans les annotations GitHub (sans la clé).
+for k, v in res.items():
+    if isinstance(v, dict):
+        court = {a: (str(b)[:160] if a in ("detail", "reponse") else b) for a, b in v.items() if a != "pro_tts"}
+        print(f"::notice title={k}::{json.dumps(court, ensure_ascii=False)}")
+    else:
+        print(f"::notice title={k}::{v}")
 (DON / "data" / "analyse").mkdir(parents=True, exist_ok=True)
 (DON / "data" / "analyse" / "gemini_pro.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
 print(json.dumps({k: (v if k != "modeles" else {"code": v["code"], "nb": v["nb"]}) for k, v in res.items()}, ensure_ascii=False, indent=1))
