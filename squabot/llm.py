@@ -114,6 +114,12 @@ def fournisseurs(vision=False):
     if k and not vision:
         l.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", k,
                   choisir_modele("openrouter", "https://openrouter.ai/api/v1/models", k, "deepseek/deepseek-chat-v3-0324:free", gratuit=True)))
+    # 07/12 (rédacteur muet : « aucune IA n'a répondu », Story2fou sans vidéo) : en dernier recours, la clé Gemini payante
+    # (crédits de l'abonnement Google AI Pro, ~0,2 centime le script) avec Gemini 4 — jamais avant les gratuites.
+    k = _env("GEMINI_CLE_PRO")
+    if k:
+        for m in ("gemini-4-carbon", "gemini-3.8-flash"):
+            l.append(("geminipro", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", k, m))
     # 05/12 (leçon quota-jour-memorise) : Cloudflare n'écrit plus. Un texte de 3 500 mots-jetons sur llama-3.3-70b coûte
     # ~700 neurons, pris sur les 10 000 du jour réservés aux dessins ; les autres IA d'écriture suffisent.
     return l
@@ -128,7 +134,7 @@ def _sans_images(messages):
     return out
 
 
-FORTS = ("tpu", "gemini", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
+FORTS = ("tpu", "gemini", "geminipro", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
 
 # Ménager les IA gratuites (créateur, 02/12 : « évite de surcharger Gemini »), à la manière du Router de LiteLLM
 # (github.com/BerriAI/litellm) : écart minimum entre deux appels au même modèle, pause imposée après un refus
@@ -177,7 +183,7 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         accepte_image = vision and f"{nom}/{modele}" in {f"{a}/{d}" for a, _, _, d in fournisseurs(True)}
         corps = {"model": modele, "messages": messages if accepte_image else _sans_images(messages),
                  "temperature": temperature, "max_tokens": max_tokens}
-        if json_attendu and nom in ("groq", "gemini", "openrouter", "ovh"):
+        if json_attendu and nom in ("groq", "gemini", "geminipro", "openrouter", "ovh"):
             corps["response_format"] = {"type": "json_object"}
         entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
         if cle: entetes["Authorization"] = f"Bearer {cle}"

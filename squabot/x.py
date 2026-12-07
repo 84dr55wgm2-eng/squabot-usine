@@ -504,6 +504,9 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True):
             th = config.themes().get(c.get("theme"), {})
             acceptes = {c.get("theme")} | set(th.get("categories_x") or [])   # thème large : plusieurs catégories de veille
             if p.get("chaine") not in (None, cid) or (p.get("theme") not in acceptes and p.get("chaine") != cid): continue
+            txt = p.get("texte") or ""   # 07/12 (leçon sujet-du-theme) : le sujet de la chaîne est vérifié par le code
+            if th.get("sujet_interdit") and re.search(th["sujet_interdit"], txt, re.I): continue
+            if th.get("mots_requis_x") and not re.search(th["mots_requis_x"], txt, re.I): continue
             exclus = th.get("exclure") or []
             if exclus and re.search(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", (p.get("texte") or "").lower()): continue
             try:

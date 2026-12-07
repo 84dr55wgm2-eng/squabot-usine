@@ -837,7 +837,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ['retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
+LECONS_MINIMUM = ['enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso']
 
 
 def test_lecons_gelees(tmp_path, monkeypatch):
@@ -1858,3 +1858,39 @@ def test_retouches_du_monteur():
     assert not realisateur.a_retoucher(proche, now)                            # créneau à moins de 3 h : part telle quelle
     assert "RETOUCHES DEMANDÉES PAR LE MONTEUR" in realisateur.invite(dict(v, plans=[{"a": "x"}], script="x"))
     assert "realisateur.a_retoucher(v)" in _src("fabrique") and "gain_musique" in _src("son")
+
+
+def test_enregistrement_autostash():
+    """07/12 (rédacteur : « cannot pull with rebase: You have unstaged changes », 4 vidéos écrites perdues) : tout atelier
+    qui enregistre avec `git pull --rebase` met de côté les fichiers modifiés (--autostash)."""
+    import glob
+    for f in glob.glob(str(Path(__file__).parent.parent / ".github" / "workflows" / "*.yml")):
+        for l in open(f).read().splitlines():
+            if "pull" in l and " --rebase" in l and not l.strip().startswith("#"):
+                assert "--autostash" in l, f"{Path(f).name} : {l.strip()[:90]}"
+
+
+def test_repli_gemini_payant():
+    """07/12 (Story2fou : « aucune IA n'a répondu ») : la clé Gemini payante sert en dernier recours, après les gratuites."""
+    import os
+    from squabot import llm
+    os.environ["GEMINI_CLE_PRO"] = "test"
+    try:
+        l = llm.fournisseurs()
+        noms = [x[0] for x in l]
+        assert noms[-2:] == ["geminipro", "geminipro"] and "geminipro" not in noms[:-2]
+        assert any(x[0] == "geminipro" and x[3] == "gemini-4-carbon" for x in l)
+    finally: del os.environ["GEMINI_CLE_PRO"]
+    assert "geminipro" in llm.FORTS
+
+
+def test_sujet_du_theme():
+    """07/12 (clip GTA écrit pour Frigo Drama, chaîne de bouffe) : le sujet de la chaîne est vérifié par le code."""
+    from squabot import config, qualite
+    th = config.themes()["cuisine-wtf"]
+    cid = next(k for k, c in config.comptes().items() if c.get("theme") == "cuisine-wtf")
+    gta = {"compte": cid, "titre": "Ce PNJ s'incruste sur la plage dans GTA 6", "script": "Regarde ce PNJ " * 30}
+    bon = {"compte": cid, "titre": "Il fait un burger géant de 10 kg", "script": "Regarde ce burger " * 30}
+    assert any("autre chaîne" in b or "hors sujet" in b for b in qualite.controler(gta)[0])
+    assert not any("autre chaîne" in b or "hors sujet" in b for b in qualite.controler(bon)[0])
+    assert "mots_requis_x" in th and 'th.get("sujet_interdit")' in _src("x")

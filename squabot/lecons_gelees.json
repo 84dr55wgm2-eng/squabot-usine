@@ -1395,5 +1395,29 @@
   "regle": "Une vidéo sans défaut grave mais avec des retouches est remontée UNE fois : mixage corrigé par le code (musique ×0,7/×1,3, son d'origine moins écrasé), bruitages et zooms reposés par le réalisateur avec les retouches, puis regardée de nouveau par le monteur ; sauf si le créneau est à moins de 3 h",
   "motif": "retouches ignorées",
   "statut": "reglee"
+ },
+ "enregistrement-autostash": {
+  "id": "enregistrement-autostash",
+  "date": "2026-12-07",
+  "symptome": "Le rédacteur écrivait les vidéos puis échouait à les enregistrer (« cannot pull with rebase: You have unstaged changes ») : 4 vidéos perdues à 05:46, Frigo Drama sans vidéo le lundi",
+  "regle": "Tout atelier qui enregistre avec git pull --rebase met de côté les fichiers modifiés (--autostash)",
+  "motif": "cannot pull with rebase",
+  "statut": "reglee"
+ },
+ "repli-gemini-payant": {
+  "id": "repli-gemini-payant",
+  "date": "2026-12-07",
+  "symptome": "Story2fou sans vidéo : « écriture impossible (aucune IA n'a répondu) » (Gemini gratuit en 429, autres délais dépassés)",
+  "regle": "Quand toutes les IA gratuites saturent, la clé Gemini payante (crédits de l'abonnement) écrit avec Gemini 4 Carbon puis 3.8 Flash ; jamais avant les gratuites",
+  "motif": "aucune IA n'a répondu",
+  "statut": "reglee"
+ },
+ "sujet-du-theme": {
+  "id": "sujet-du-theme",
+  "date": "2026-12-07",
+  "symptome": "Un clip GTA (« Ce PNJ s'incruste sur la plage dans GTA 6 ») écrit pour Frigo Drama, chaîne de bouffe : le sujet n'était vérifié que par l'IA",
+  "regle": "Le sujet de la chaîne est vérifié par le code : un mot du thème obligatoire (mots_requis, mots_requis_x pour la veille), les sujets des autres chaînes interdits (sujet_interdit), au choix des clips et au contrôle",
+  "motif": "hors sujet pour cette chaîne",
+  "statut": "reglee"
  }
 }

@@ -85,6 +85,12 @@ def controler(v, autres=()):
     texte = f"{v.get('titre', '')} {script[:300]}"
     if th.get("titre_interdit") and re.search(th["titre_interdit"], v.get("titre", ""), re.I):
         bloq.append(f"titre refusé sur cette chaîne (comparatif / fiche d'info qui floppe) : « {v.get('titre')} » — un humain et un enjeu")
+    # 07/12 (leçon sujet-du-theme : un clip GTA écrit pour Frigo Drama, chaîne de bouffe) : le sujet de la chaîne est
+    # vérifié par le code — un mot du thème obligatoire, les sujets des autres chaînes interdits.
+    if th.get("mots_requis") and not re.search(th["mots_requis"], texte, re.I):
+        bloq.append(f"hors sujet pour cette chaîne ({th.get('nom', c.get('theme'))}) : aucun mot du thème dans le titre ni le début du script")
+    if th.get("sujet_interdit") and re.search(th["sujet_interdit"], texte, re.I):
+        bloq.append(f"sujet d'une autre chaîne : « {re.search(th['sujet_interdit'], texte, re.I).group(0)} » interdit sur {th.get('nom', c.get('theme'))}")
     for lim in th.get("limites") or []:
         if not re.search(lim["motif"], texte, re.I): continue
         sur, mx = int(lim.get("sur", 5)), int(lim.get("max", 1))

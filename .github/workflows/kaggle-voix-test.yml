@@ -26,4 +26,4 @@ jobs:
           ls -la sortie; cat sortie/temps.json 2>/dev/null; grep -hE "TEMPS|INSTALLATION|GPU|Error|Traceback" sortie/*.log 2>/dev/null | tail -20
           for p in homme-naturel femme-naturelle; do [ -f sortie/kaggle-$p.wav ] && ffmpeg -loglevel error -y -i sortie/kaggle-$p.wav -b:a 128k voix/essais/kaggle-$p.mp3; done
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add voix/essais/kaggle-*.mp3 2>/dev/null && git commit -qm "Essai voix Kaggle [skip ci]" && git pull -q --rebase && git push -q || true
+          git add voix/essais/kaggle-*.mp3 2>/dev/null && git commit -qm "Essai voix Kaggle [skip ci]" && git pull -q --rebase --autostash && git push -q || true

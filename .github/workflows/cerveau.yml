@@ -83,7 +83,7 @@ jobs:
           git add -A data themes lots docs/exigences-montage.md 2>/dev/null || git add -A data lots
           if ! git diff --cached --quiet; then
             git commit -m "Tournée de nuit : vidéos écrites [skip ci]"
-            for i in 1 2 3 4; do git pull --rebase -X theirs origin main && git push && break; sleep $((i * 5)); done
+            for i in 1 2 3 4; do git pull --rebase --autostash --autostash -X theirs origin main && git push && break; sleep $((i * 5)); done
           fi
           cd .. && bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml
       - name: Bilan de la semaine au créateur (dimanche)

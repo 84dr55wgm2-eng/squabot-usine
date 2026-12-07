@@ -1,0 +1,1383 @@
+lecons:
+- id: debut-flou
+  date: '2026-12-04'
+  symptome: les 2 premières secondes sont floues (carton sur fond flouté, mise au point du clip)
+  regle: le 1er plan montre tout de suite l'image la plus forte et NETTE du clip
+  garde: fabrique.debut_net + passages.corriger + placement.ouverture_floue (défaut grave)
+  etape: montage
+  motif: début flou|flou au début|premières secondes.*flou
+  depuis: 2026-12-04 03:30
+  statut: reglee
+- id: passage-noir-blanc-uni
+  date: '2026-12-04'
+  symptome: carton de fin noir, écran blanc avec texte, fondu, écran de titre dans le montage (Iron Man, One Piece)
+  regle: jamais un passage noir, blanc ou uni ; on prend un autre passage du clip ou un autre visuel
+  garde: passages.corriger
+  etape: montage
+  motif: écran blanc|écran noir|carton de fin|boîte vide|image (blanche|noire)
+  depuis: 2026-12-04 03:30
+  statut: reglee
+- id: sous-titres-anglais
+  date: '2026-12-04'
+  symptome: sous-titres anglais incrustés dans le clip alors que la voix est française
+  regle: éviter les passages où l'OCR lit une phrase anglaise
+  garde: passages.profil(textes=…)
+  etape: montage
+  motif: sous-titre[s]? (en )?anglais|anglais incrusté
+  depuis: 2026-12-04 03:30
+  statut: reglee
+- id: bandes-noires
+  date: '2026-12-03'
+  symptome: grandes bandes noires, l'image n'occupe qu'une partie de l'écran ; photo horizontale posée avec bandes noires
+    (Teddy Riner, 04/12)
+  regle: l'image remplit tout l'écran 9:16 ; les scènes sombres plein écran (jeux) ne sont pas des bandes
+  garde: fabrique.vertical (recadrage plein écran) + controle (moyenne < 0,9) + images.preparer (photo recadrée plein écran
+    sur le visage)
+  etape: montage
+  motif: bandes noires
+  depuis: 2026-12-04 04:05
+  statut: reglee
+- id: brouillon-casse
+  date: '2026-12-04'
+  symptome: l'IA de secours rend un script coupé et sans plans (Slingshot) ; la fabrication plantait en boucle
+  regle: au moins un plan, script terminé par une phrase complète
+  garde: qualite.controler + fabrique.fabriquer (jeté et réécrit)
+  etape: ecriture
+  motif: brouillon cassé|aucun plan|script coupé|brouillon du modèle de secours|JSON illisible
+  depuis: 2026-12-04 03:30
+  statut: reglee
+- id: carton-en-premier
+  date: '2026-12-02'
+  symptome: la vidéo commence par un carton de texte figé (1 vue)
+  regle: le 1er plan est un clip en mouvement ; le texte se pose par-dessus
+  garde: qualite.controler (premier plan = carton)
+  etape: ecriture
+  motif: premier plan = carton|carton de texte
+  statut: reglee
+- id: fautes-orales
+  date: '2026-12-04'
+  symptome: la voix dit « une verre » au lieu de « un verre »
+  regle: la voix est réécoutée (Whisper) ; une faute de genre/nombre fait refaire la voix
+  garde: voix.fautes_orales
+  etape: montage
+  motif: voix mal prononcée|faute (à l'oral|orale)|mal dit
+  depuis: 2026-12-04 03:30
+  statut: reglee
+- id: images-fixes
+  date: '2026-12-03'
+  symptome: diaporama de photos zoomées au lieu de clips qui bougent
+  regle: au plus 30 % du script sur des images fixes ; une actu avec clips se MONTRE
+  garde: controle (part d'images fixes) + qualite (un tiers de plans en clips)
+  etape: ecriture
+  motif: images? fixes|diaporama|photos zoomées|image statique
+  statut: reglee
+- id: un-seul-clip
+  date: '2026-12-03'
+  symptome: un seul clip répété toute la vidéo (jeux vidéo)
+  regle: au moins 2 clips différents par vidéo de jeu
+  garde: controle (sources < 2) + qualite.controler (dès l'écriture)
+  etape: ecriture
+  motif: seulement \d+ clip|un seul clip
+  depuis: 2026-12-04 04:05
+  statut: reglee
+- id: ancien-format
+  date: '2026-12-03'
+  symptome: compilation ou sujet froid de 60 s
+  regle: un seul sujet chaud, 25-35 s
+  garde: thèmes (mots 25-35 s) + qualite (script trop long)
+  etape: ecriture
+  motif: ancien format|compilation|script trop long
+  statut: reglee
+- id: nudite-fausse-alerte
+  date: '2026-12-03'
+  symptome: maillot de bain ou torse de sportif pris pour de la nudité
+  regle: seuil NudeNet 0,75 ; lire tout le contrôle avant de lever une alerte
+  garde: surete.nudite(seuil=0.75)
+  etape: controle
+  motif: nudit
+  statut: reglee
+- id: texte-illisible
+  date: '2026-12-04'
+  symptome: petit texte bleu illisible, sous-titre blanc ou mot fort turquoise qui se confond avec le fond, texte sur un visage
+  regle: sur-titre en pastille pleine, sous-titre contour épais + halo, mots forts en jaune, placement hors visages
+  garde: habillage_html (styles net/net3d) + placement.mesurer
+  etape: montage
+  motif: illisible|se confond|texte (cache|sur le visage)
+  depuis: 2026-12-04 03:30
+  statut: reglee
+- id: h3-sans-clips
+  date: '2026-12-03'
+  symptome: drama monté sans clips H3 (calcul Kaggle pas fini)
+  regle: pas de montage si moins de la moitié des clips sont reçus
+  garde: drama_h3.monter
+  etape: systeme
+  motif: sans clip H3|clips? H3 reçus
+  statut: reglee
+- id: h3-saut-image
+  date: '2026-12-04'
+  symptome: clip H3 où le visage ou les lunettes changent d'un coup (saccade)
+  regle: note > 3 = refait avec une autre graine ; un plan relancé change de graine
+  garde: kaggle/drama-h3/drama.py (2e passe)
+  etape: montage
+  motif: saccade|saut d'image|visage change
+  depuis: 2026-12-04 03:30
+  statut: reglee
+- id: horaires-github
+  date: '2026-12-04'
+  symptome: rédacteur et récolte H3 ne tournaient plus (horaires « schedule » de GitHub qui ne partent pas)
+  regle: tout ce qui doit tourner régulièrement est lancé par coeur.yml
+  garde: coeur.yml
+  etape: systeme
+  motif: rédacteur (ne tourne|arrêté)|workflow (ne part|bloqué)
+  depuis: 2026-12-04 03:30
+  statut: reglee
+- id: auto-redacteur-gratuit-faits-dates
+  date: '2026-12-04'
+  symptome: 'rédacteur gratuit : faits datés / sujet suggestif'
+  regle: une actu = un fait des 5 derniers jours ; jamais « sort enfin » / « vient de » pour un fait ancien (album de 2019,
+    fuites de 2022) ; matière périmée → refus
+  garde: 'redacteur : date du jour + data/contexte.md + refus « périmé » + posts 𝕏 de moins de 5 jours'
+  etape: ecriture
+  motif: rédacteur.*gratuit.*:.*faits.*datés
+  depuis: 2026-12-04 11:30
+  statut: reglee
+- id: police-datee
+  date: '2026-12-04'
+  symptome: polices « de 2016 » (Montserrat, Inter) qui ne donnent pas envie de rester
+  regle: police moderne par chaîne, choisie parmi les 713 polices libres Google (tri épaisseur + essai sur image)
+  garde: themes/*.yaml style_visuel.polices + habillage_html.rendre + rendu.police
+  etape: montage
+  motif: police (datée|vieille|de 2016)
+  depuis: 2026-12-04 05:00
+  statut: reglee
+- id: gpu-un-seul-fournisseur
+  date: '2026-12-04'
+  symptome: tout le calcul vidéo attend quand Kaggle fait la queue (relance H3 en file 2 h+)
+  regle: chaque calcul GPU a des relais gratuits (Kaggle → Modal → secours sans GPU), comme llm.py pour l'écriture
+  garde: squabot/calcul.py + calcul/modal_job.py + drama-h3-recolte.yml
+  etape: systeme
+  motif: file d'attente|queued|quota (gpu|kaggle)
+  depuis: 2026-12-04 05:30
+  statut: reglee
+- id: upscale-ia-deforme
+  date: '2026-12-04'
+  symptome: l'agrandissement par IA générative (type Real-ESRGAN) déformait les clips ; recadrage 16:9 → 9:16 = image agrandie
+    x2,7 et molle
+  regle: jamais d'upscaler génératif sur un clip réel ; lanczos + renfort léger (unsharp 0,6) quand l'agrandissement dépasse
+    1,3x
+  garde: fabrique.renfort (mesuré, docs/upscale.md)
+  etape: montage
+  motif: (image|clip|vidéo) (floue?|molle|pixelis)|upscale|déform
+  depuis: 2026-12-04 07:00
+  statut: reglee
+- id: texte-sur-texte
+  date: '2026-12-04'
+  symptome: sous-titre posé sur un texte déjà écrit dans le clip (sous-titre d'origine, score, filigrane)
+  regle: le sous-titre va dans la bande libre (5 hauteurs possibles, milieu préféré) ; aucune bande libre = sous-titre réduit
+    à 80 %
+  garde: placement.textes (RapidOCR détection) + placement.cout_bandes + habillage_html (_y, _echelle)
+  etape: montage
+  motif: texte (sur|par-dessus) (un )?(autre )?texte|sous-titres? (superpos|se chevauch)|chevauch
+  depuis: 2026-12-04 07:30
+  statut: reglee
+- id: clips-trop-courts
+  date: '2026-12-04'
+  symptome: 6 s de clip pour 21 s de voix → 15 s d'écran noir sous les sous-titres (tir à l'arc, 04/12)
+  regle: une vidéo 100 % clips a au moins 60 % de la durée de la voix en clips différents ; sinon ajouter des clips ou raccourcir
+  garde: qualite.controler (durées lues par la veille, dès l'écriture) + fabrique.decouper (plan sans image = le clip continue,
+    Odetari)
+  etape: ecriture
+  motif: clips trop courts|écran (totalement )?noir sous le texte|n'occupe que \d+ % de la hauteur
+  depuis: 2026-12-04 08:00
+  statut: reglee
+- id: double-publication
+  date: '2026-12-04'
+  symptome: Michael Caine publiée 2 fois sur Story2fou (envoi réussi à 14:53 UTC le 03/12, enregistrement git raté → renvoyée
+    à 15:22)
+  regle: avant d'envoyer, on regarde la chaîne ; même titre déjà envoyé = on reprend son identifiant ; un doublon vivant repasse
+    en privé
+  garde: publier.yml « Enregistrer » toujours exécuté (cause, etat planté) + publier.deja_envoyee + publier.doublons
+  etape: systeme
+  motif: doublon|publiée? (2|deux) fois|en double
+  depuis: 2026-12-04 12:55
+  statut: reglee
+- id: publication-bloquee
+  date: '2026-12-04'
+  symptome: publier.yml plantait à chaque passage depuis le matin (numpy absent pour le recontrôle) ; Glitch2fou sans vidéo
+  regle: le passage de publication ne plante jamais pour une seule vidéo ; ses dépendances sont installées
+  garde: publier.yml (numpy, soundfile, pillow) + publier (recontrôle en try)
+  etape: systeme
+  motif: publier.*(plante|bloqu)|No module named
+  depuis: 2026-12-04 14:20
+  statut: reglee
+- id: parleur-hors-champ
+  date: '2026-12-04'
+  symptome: loyer (Frigodrama) — Patate seul sur le banc bouge la bouche pendant que l'Avocate parle (plans p09, p21)
+  regle: on ne voit bouger que la bouche du perso qui parle ; voix hors champ = plan sans bouche animée (plan fixe ou perso
+    de dos)
+  garde: drama_h3.parleur_visible (monter remplace le clip H3 par le plan fixe)
+  etape: montage
+  motif: bouche (bouge|parle).*(mauvais|autre)|hors champ|c'est .* qui parle
+  depuis: 2026-12-04 10:10
+  statut: reglee
+- id: voix-mauvais-perso
+  date: '2026-12-04'
+  symptome: loyer — l'homme change de voix par moments (réplique d'Ananas dite avec le timbre de Patate, 55 s)
+  regle: chaque réplique a la voix de SON perso, du début à la fin de l'épisode ; une réplique douteuse bloque la publication
+    auto
+  garde: drama_h3.verifier_voix (empreinte de timbre par réplique) → alerte → publier ne l'envoie pas
+  etape: montage
+  motif: change de voix|mauvaise voix|sonne comme
+  depuis: 2026-12-04 10:10
+  statut: reglee
+- id: gpu-file-coincee
+  date: '2026-12-04'
+  symptome: calcul H3 « queued » 13 h sur Kaggle alors que le quota restait (8 h) et qu'aucun autre noyau ne tournait ; en_cours.json
+    jamais libéré
+  regle: un calcul coincé dans une file est renvoyé (2 h), puis basculé ailleurs ; abandonné il libère la place, jamais de
+    blocage silencieux
+  garde: calcul.decider (relancer / relais / abandon) + drama-h3-recolte.yml (renvoi du noyau, en_cours retiré à l'abandon)
+  etape: systeme
+  motif: queued|file d'attente|coincé
+  depuis: 2026-12-04 11:00
+  statut: reglee
+- id: chaine-sans-pilote
+  date: '2026-12-04'
+  symptome: Frigodrama créée le 02/12 n'a rien publié en 2 jours, son épisode test jamais fini ni signalé (créateur, 04/12)
+  regle: toute chaîne active a un rédacteur automatique (rédacteur, ou pilote drama pour les séries) et un rythme tenu par
+    la garantie
+  garde: drama.tour (cœur toutes les 2 h + garantie) ; redacteur laisse les séries au pilote ; publier.attend_h3 (secours
+    plans fixes 3 h avant)
+  etape: systeme
+  motif: ne poste (rien|pas)|jamais post|chaîne oubliée|4e chaîne
+  depuis: 2026-12-04 11:30
+  statut: reglee
+- id: drama-fiche-recopiee
+  date: '2026-12-04'
+  symptome: épisode 2 auto — 11 plans sur 17 recopient la fiche du perso (en pied, fond gris), patate et avocat « bruts »
+    dans un plan, mauvais perso au dernier
+  regle: chaque plan a un lieu fixe de l'épisode, un cadrage, et jamais l'apparence d'un perso dans le prompt (la fiche s'en
+    charge) ; tout perso à l'image est dans les références ; un plan sans décor est redessiné
+  garde: drama.composer (prompt assemblé par le code) + drama.valider (APPARENCE, persos nommés) + drama.fond_studio (redessin)
+  etape: montage
+  motif: fond (gris|uni)|recopie la fiche|change d'allure|lunettes
+  depuis: 2026-12-04 12:30
+  statut: reglee
+- id: tpu-place-perdue
+  date: '2026-12-04'
+  symptome: le TPU Kaggle (20 h/semaine) n'a jamais servi — le workflow supprimait le noyau après 2 h 30 de file alors que
+    la file TPU dure 11 à 24 h ; on reperdait notre place à chaque essai
+  regle: une demande TPU (ou GPU) en file n'est jamais supprimée ni repoussée ; on ne repousse que si rien n'est en file ni
+    en marche ; le suivi est détaché (vérification toutes les heures)
+  garde: ia-tpu.yml (QUEUED → exit 0, pas de kernels delete) + cœur qui le relance toutes les heures
+  etape: calcul
+  motif: TPU (jamais|pas) utilisé|0\.00h|file TPU
+  depuis: 2026-12-04 15:00
+  statut: reglee
+- id: habillage-ringard
+  date: '2026-12-04'
+  symptome: Short Yamal (Story2fou) — titre « 62e MINUTE » en serif avec petite barre rouge qui passe dessous, tampon « PENALTY
+    » encadré rouge ; le créateur les trouve ringards (« 2018 »)
+  regle: aucun titre serif, aucune barre rouge animée, aucun tampon encadré rouge ; toutes les chaînes ont l'habillage HTML
+    style viral (Montserrat blanc / jaune, contour noir) par défaut
+  garde: fabrique (habillage html + style viral par défaut) ; rendu.py titre en police noire sans barre, tampon jaune sans
+    cadre
+  etape: montage
+  motif: ringard|serif|barre rouge|tampon (rouge|encadré)|2018
+  depuis: 2026-12-04 21:00
+  statut: reglee
+- id: appel-unique-aleatoire
+  date: '2026-12-04'
+  symptome: chaque vidéo finissait par « abonne-toi, like, commente » + bouton S'ABONNER · LIKE · COMMENTE · PARTAGE — répétitif,
+    sent le robot
+  regle: UNE seule action par vidéo (abonne-toi, like, commente ou partage), tirée au hasard, au milieu dans un creux ou à
+    la fin, dite ou seulement affichée
+  garde: appel.tirer + consigne au rédacteur + un seul bouton posé au moment dit ; qualite bloque plusieurs actions
+  etape: ecriture
+  motif: abonne.*like.*comment|appel.*(répétitif|toujours pareil)|4 boutons
+  depuis: 2026-12-04 21:00
+  statut: reglee
+- id: source-filmee-ecran
+  date: '2026-12-04'
+  symptome: clip filmé sur une télé (logo Sony, reflets, mauvaise qualité) utilisé dans un Short ; le créateur refuse ces
+    sources partout
+  regle: jamais de clip filmé sur un écran ni de source pixelisée ; une vidéo de moins de 480 px de petit côté est jetée au
+    téléchargement
+  garde: x.trop_faible au téléchargement + consigne rédacteur + contrôle IA (défaut grave)
+  etape: montage
+  motif: filmé (sur|à) (la )?(télé|écran)|moiré|pixelis|mauvaise qualité
+  depuis: 2026-12-04 21:00
+  statut: reglee
+- id: habillage-de-page
+  date: '2026-12-04'
+  symptome: WTF Club (verre en bois) — lignes horizontales sur tout l'écran, vignette / contours sombres, « CLIPS X · LIVE
+    » en haut à gauche, nom de la chaîne en haut à droite, barre XP ; image moins nette et sombre
+  regle: aucun habillage de page, sur aucune chaîne — ni lignes, ni vignette, ni étiquette, ni nom de chaîne en coin, ni barre
+    de progression ; l'image remplit l'écran (recadrée, jamais de bandes)
+  garde: habillage_html (« fixe » sans hud/lignes/xp visibles), rendu (ni vignette ni grain), fabrique.vertical (recadrage
+    plein écran)
+  etape: montage
+  motif: lignes horizontales|scanline|vignette|contours noirs|CLIPS X|LIVE en haut|nom de la chaîne en haut|barre XP
+  depuis: 2026-12-04 21:30
+  statut: reglee
+- id: musique-enterrement
+  date: '2026-12-04'
+  symptome: musique « d'enterrement » sur WTF Club (Cyberpunk City 2 + nappe synthétique sombre mixée dessous, musique à -16
+    dB)
+  regle: chaînes actives = seulement des morceaux rythmés mesurés (force des attaques ≥ 1,6) ; aucune nappe synthétique sous
+    une vraie musique ; musique ≈ -13 dB sous la voix et remontée dans les pauses
+  garde: musiques.yaml (listes rythme_*, champ energie) + thèmes actifs sur rythme_* + son.mixer (nappe = musique seule, ducking)
+  etape: montage
+  motif: musique (d'enterrement|nulle|triste|gaze|ennuyeuse)|toujours la même musique
+  depuis: 2026-12-04 21:30
+  statut: reglee
+- id: voix-homme-unique
+  date: '2026-12-04'
+  symptome: WTF Club (roller « remontada ») — voix de femme sur une vidéo, voix d'homme sur la précédente (Gemini Leda, secours
+    Pocket « estelle », VoxCPM homme) ; voix endormie et lente sur une vidéo sportive
+  regle: voix d'HOMME sur toutes les chaînes, UNE voix principale par chaîne ; si Gemini manque, le secours clone cette voix
+    ; ton énergique, débit +8 %
+  garde: comptes/*.yaml (voix_gemini homme, pas de pocket femme, tempo 1.08, consigne énergique) + voix._synthese (clone gemini-<Voix>)
+  etape: voix
+  motif: voix (de femme|change|différente|endormie|dormante|lente|molle)|élocution lente
+  depuis: 2026-12-04 22:00
+  statut: reglee
+- id: temps-fort-ralenti
+  date: '2026-12-04'
+  symptome: « REMONTADA » posé dans un cadre rouge en police serif au milieu de l'image, sans aucun effet sur la vidéo
+  regle: le mot fort (tampon) déclenche un temps fort — ralenti fluide x0,5 dès le mot, couleurs qui claquent, impact sonore
+    ; texte en style viral, jamais de cadre rouge
+  garde: 'fabrique (vis.temps_fort → vertical : setpts par morceaux + minterpolate + eq/colorbalance) + habillage viral'
+  etape: montage
+  motif: remontada|aucun effet|slow motion|ralenti|pause sur
+  depuis: 2026-12-04 22:00
+  statut: reglee
+- id: compteur-powerpoint
+  date: '2026-12-04'
+  symptome: compteurs de chiffres et fiches « DIAGNOSTIC » qui font PowerPoint (créateur) ; en habillage HTML ils n'apparaissaient
+    même plus
+  regle: compteur = chiffre géant blanc contour noir qui monte vite (expo), abrégé (12 M), unité jaune, légende en boîte blanche
+    ; fiche = bandeau nom qui glisse depuis la gauche ; jamais de fiche papier ni de compteur PIL
+  garde: 'habillage_html : .cpt / .fic (compteur et fiche) dans tous les styles HTML'
+  etape: montage
+  motif: powerpoint|compteur (moche|ringard)|fiche (papier|diagnostic)
+  depuis: 2026-12-04 22:30
+  statut: reglee
+- id: musique-par-chaine
+  date: '2026-12-04'
+  symptome: les chaînes piochaient dans les mêmes listes de musiques (sport, urbain, fun…) ; le créateur veut un genre propre
+    à chaque chaîne
+  regle: chaque chaîne active a son genre de musique, sans morceau partagé avec une autre chaîne (WTF Club funk, Story2fou
+    trap + sport, Glitch2fou house + électro)
+  garde: 'themes/*.yaml : listes musiques disjointes entre chaînes actives (test)'
+  etape: montage
+  motif: même musique (que|sur) l'autre chaîne|musique de la chaîne
+  depuis: 2026-12-04 23:00
+  statut: reglee
+- id: images-en-boucle
+  date: '2026-12-04'
+  symptome: les 2-3 mêmes images reviennent en boucle (Michael Caine), un clip tenu 4 s sans changer de cadre, whoosh synthétiques
+  regle: une image ou un cadrage nouveau toutes les ~2 s ; jamais la même photo en boucle quand d'autres photos pertinentes
+    existent ; vrais bruitages sur les coupes et le mot fort
+  garde: fabrique.rythme (recadrage sec toutes les 1,9-2,5 s), fabrique.AUTRES (photos de rechange), controle.revues (même
+    image revue = défaut), son.sfx (Pixabay)
+  etape: montage
+  motif: même(s)? image(s)? (revient|reviennent|en boucle)|toujours la même image
+  depuis: 2026-12-04 23:50
+  statut: reglee
+- id: fin-figee
+  date: '2026-12-04'
+  symptome: vidéo Ronaldo, les passages restants du clip étaient flous → clip écarté → 9 s d'image figée en fin de vidéo
+  regle: jamais d'image figée faute de passage neuf ; on rejoue un passage propre (replay recadré) ou on ralentit un passage
+    propre plus court
+  garde: passages.repli (replay ou ralenti ×1,25-1,6) appelé par fabrique.vertical avant d'écarter un clip
+  etape: montage
+  motif: image figée|figé|fige
+  depuis: 2026-12-05 00:30
+  statut: reglee
+- id: texte-derriere-lisible
+  date: '2026-12-04'
+  symptome: texte derrière le sujet (lot 2) qui cacherait trop de lettres du titre (essai Michael Caine, 53-72 % caché)
+  regle: le titre passe derrière le sujet seulement si le sujet en cache entre 4 % et un tiers ; sinon il reste devant
+  garde: 'derriere.appliquer : mesure de la part du titre cachée, CACHE_MAX 0,33'
+  etape: montage
+  motif: texte (caché|illisible) derrière
+  depuis: 2026-12-05 00:30
+  statut: reglee
+- id: prononciation-noms-etrangers
+  date: '2026-12-04'
+  symptome: la voix dit « Al-Nas » au lieu de « Al-Nasser » (vidéo Ronaldo) ; les noms étrangers sont lus à la française
+  regle: chaque nom étranger est dit comme un commentateur français le dit ; dictionnaire commun data/prononciation.yaml (on
+    n'y retire rien) + noms du script écrits par le rédacteur
+  garde: oral.prononcer (dictionnaire + v[prononciation]) avant la voix ; champ prononciation du rédacteur ; sous-titres inchangés
+  etape: voix
+  motif: prononc|se dit|mal (dit|lu)
+  depuis: 2026-12-05 01:00
+  statut: reglee
+- id: bouton-anime-contraste
+  date: '2026-12-04'
+  symptome: bouton d'appel figé (simple pilule qui monte) ; à l'essai de l'animation, éclat vert sur la pelouse et jaune sur
+    un maillot jaune
+  regle: le bouton d'appel est animé (arrivée sur ressort, doigt qui appuie, écrasement, éclat, changement d'état, clic) et
+    l'éclat prend la couleur la plus contrastée avec le fond
+  garde: appel.image_anim + appel._couleur_eclat (max de contraste parmi ECLATS) + clic sons/sfx/click.mp3
+  etape: montage
+  motif: bouton (fig|pas animé|se confond)|abonne.*(fig|moche)
+  depuis: 2026-12-05 01:30
+  statut: reglee
+- id: lancement-verifie
+  date: '2026-12-05'
+  symptome: 'lancements manuels de Claude qui échouent : mauvais dépôt (ancien atelier « Fabriquer » des données), entrée
+    inconnue (« seul »), secret absent (Modal), YAML cassé poussé, code non poussé'
+  regle: 'on ne lance JAMAIS un atelier avec gh api .../dispatches à la main : toujours python outils/lancer.py <atelier.yml>
+    [cle=valeur], qui vérifie avant et note la cause de chaque échec'
+  garde: 'outils/lancer.py (verifier + verifier_reseau : atelier de l''usine, entrées, secrets, code poussé, tests) ; journal
+    data/analyse/lancements.jsonl'
+  etape: lancement
+  motif: Unexpected inputs|workflow.*not found|secrets? .*absent|non pouss
+  depuis: 2026-12-05 02:00
+  statut: reglee
+- id: cerveau-lance-par-bot
+  date: '2026-12-05'
+  symptome: 'Cerveau relancé par le Cœur refusé par claude-code-action (« non-human actor: github-actions ») : 3 tournées
+    perdues les 03 et 04/12'
+  regle: 'tout atelier qui utilise claude-code-action autorise le bot du dépôt (allowed_bots: github-actions)'
+  garde: .github/workflows/cerveau.yml allowed_bots
+  etape: lancement
+  motif: non-human actor
+  depuis: 2026-12-05 02:00
+  statut: reglee
+- id: dessin-quota-epuise
+  date: '2026-12-05'
+  symptome: 'Frigodrama épisode 2 bloqué en « dessins » : quota Cloudflare du jour épuisé, et chaque tournée insistait 96
+    fois (toutes les 30 min)'
+  regle: au premier refus « daily free allocation », plus aucun dessin dans le lancement ; le refus est compté dans la carte
+    Capacité
+  garde: dessin.PLEIN / dessin._plein() ; conso image:cloudflare
+  etape: images
+  motif: daily free allocation|neurons
+  depuis: 2026-12-05 02:00
+  statut: reglee
+- id: action-dite-montree
+  date: '2026-12-05'
+  symptome: 'Yamal (Story2fou) : la voix dit « penalty, Raphinha marque » puis une autre action, mais l''image reste sur le
+    dribble puis la danse ; seulement 2 clips trouvés'
+  regle: chaque action racontée (but, penalty, blessure, sortie…) a SON passage de clip visible pendant qu'on la dit ; sans
+    clip, une phrase courte sur un plan score/compteur ou on la retire ; jamais une action dite posée sur une autre
+  garde: redacteur.REGLES_ACTU + clips_actu (5 recherches, une par moment clé, 5 clips) ; le contrôle IA reçoit cette leçon
+  etape: ecriture
+  motif: on (ne )?voit pas|pas l'action|action.*pas montr|dit .* mais on voit
+  depuis: 2026-12-05 02:30
+  statut: reglee
+- id: fabrique-version-perimee
+  date: '2026-12-05'
+  symptome: 'Yamal v2 corrigée à 01:03 UTC, mais une fabrication automatique partie à 01:01 a fabriqué l''ancien script puis
+    écrasé le statut (rejete) : la version corrigée n''a jamais été fabriquée'
+  regle: une fabrication ne garde son résultat que si le script et les plans n'ont pas changé pendant qu'elle tournait ; sinon
+    elle jette sa vidéo et relance la fabrication de la nouvelle version
+  garde: 'fabriquer.yml : empreinte (script + plans) prise au départ, comparée à origin/main avant d''enregistrer ; différente
+    → rien d''enregistré, fabriquer.yml seul=<id> relancé'
+  etape: fabrication
+  motif: version p[ée]rim[ée]e|ancien script fabriqu|modifi[ée] pendant la fabrication
+  depuis: 2026-12-05 03:30
+  statut: reglee
+- id: carton-score-invisible
+  date: '2026-12-05'
+  symptome: 'Yamal v2 : les plans « score » (1-0 penalty, 2-0) n''apparaissaient pas (l''habillage HTML ne les dessinait pas)
+    et la vidéo d''avant restait figée dessous : image figée 8 s, rejet'
+  regle: chaque type de plan a son dessin dans l'habillage HTML ; un carton (score, titre, compteur) peut porter son propre
+    passage de clip, qui joue derrière au lieu d'une image figée
+  garde: 'habillage_html : bloc « score » (tableau viral, gagnant en jaune) ; fabrique.decouper : carton avec visuels → son
+    clip joue derrière ; REGLES_ACTU le demande au rédacteur'
+  etape: fabrication
+  motif: score (invisible|absent|n'appara)|tableau de score|image fig[ée]e.*carton
+  depuis: 2026-12-05 04:10
+  statut: reglee
+- id: remplacante-garde-creneau
+  date: '2026-12-05'
+  symptome: 'Yamal v2 (remplace aCiCMl_ywug) repoussée au 06/12 par publier.etaler : l''ancienne vidéo occupait déjà le 05/12'
+  regle: une vidéo qui en remplace une autre garde le créneau de celle qu'elle remplace
+  garde: 'publier.etaler : les vidéos dont le youtube_id est remplacé ne comptent pas comme jour pris'
+  etape: publication
+  motif: remplaçante (repoussée|décalée)|remplace.*lendemain
+  depuis: 2026-12-05 04:40
+  statut: reglee
+- id: service-bloque-relais
+  date: '2026-12-05'
+  symptome: 'Quota Cloudflare (images) épuisé depuis le 04/12 : Frigodrama bloqué (épisodes 2 et 3 en « dessins ») alors que
+    le GPU Kaggle gratuit était libre ; le créateur a dû le signaler'
+  regle: un service gratuit bloqué (quota, panne) bascule TOUT DE SUITE et tout seul sur le relais gratuit suivant (Kaggle,
+    puis CPU) ; on n'attend jamais la remise à zéro d'un quota, et on ne laisse jamais un GPU gratuit inutilisé pendant qu'une
+    chaîne attend
+  garde: 'drama.tour : dessin.PLEIN → « KAGGLE-DESSINS <id> » → drama-auto.yml lance dessins-kaggle.yml (FLUX.2 klein 4B sur
+    Kaggle, mêmes fiches) → images rangées → tournée relancée'
+  etape: fabrication
+  motif: quota.*(épuisé|epuise)|daily free allocation|bloqué sur (cloudflare|le quota)
+  depuis: 2026-12-05 06:00
+  statut: reglee
+- id: sujet-repete
+  date: '2026-12-05'
+  symptome: 'Glitch2fou : GTA dans presque toutes les vidéos (« l''histoire est nulle et toujours GTA », créateur 05/12)'
+  regle: un même nom propre (jeu, studio, personne) au plus dans 1 des 4 dernières vidéos d'une chaîne ; au-delà, il est exclu
+    des sujets jusqu'à ce qu'il sorte des 4 dernières
+  garde: 'redacteur.sujet_varie : noms propres présents dans 2 des 4 dernières vidéos → ajoutés à « exclure » du thème pour
+    la rédaction'
+  etape: ecriture
+  motif: toujours (le m[eê]me|gta)|encore gta|sujet r[ée]p[ée]t
+  depuis: 2026-12-05 06:40
+  statut: reglee
+- id: logo-coupe
+  date: '2026-12-05'
+  symptome: 'Glitch2fou (Justice, GTA 6) : logo « VI » coupé par le recadrage vertical d''un clip horizontal'
+  regle: un logo, un titre ou un texte du clip n'est jamais coupé par le bord du cadre ; sinon cadrage serré sur autre chose
+    ou plan jeté
+  garde: 'controle.regard_ia : défaut GRAVE « logo/texte coupé par le bord du cadre »'
+  etape: controle
+  motif: logo (mal )?cadr|logo coup|texte coup[ée] par le bord
+  depuis: 2026-12-05 06:40
+  statut: reglee
+- id: voix-secours-programmee
+  date: '2026-12-05'
+  symptome: WTF Club (manège « Ses potes sautent du manège ») fabriquée le 04/12 avec la voix de secours Pocket, mots écorchés
+    (« tour de chute » → « tournent de chuis », « harnais » → « armée ») et pas la voix de la chaîne ; déjà programmée sur
+    YouTube avant la leçon voix-homme-unique, donc jamais recontrôlée
+  regle: une voix de secours (Pocket, Edge, Kokoro) ne sort jamais ; une vidéo déjà envoyée mais pas encore publique repasse
+    aussi le contrôle, et une voix de secours y est refaite avec la voix de la chaîne (v2 qui remplace l'envoi, même créneau)
+  garde: qualite.controler (VOIX_SECOURS bloquant) + publier.revoir_programmees (envoyée programmée → v2 « remplace »)
+  etape: voix
+  motif: voix (de secours|pocket|écorch|robot|accent)|problème.*voix|mal prononc
+  depuis: 2026-12-05 06:00
+  statut: reglee
+- id: recherche-github-profonde
+  date: '2026-12-05'
+  symptome: recherches GitHub faites en 2-3 requêtes ; le créateur a dû insister pour fouiller les topics, et c'est là que
+    sont sorties les pépites (cartoon-3d-short, rea-video, MOSS-TTS-Nano, last30days)
+  regle: chercher un outil = fouiller les topics GitHub liés, triés par étoiles, 5 pages de 100 par topic, puis les topics
+    voisins trouvés dans les résultats ; trier ensuite par pertinence, lire le README avant d'en parler
+  garde: outils/fouille_topics.py (squabot-usine) + règle 8 de CLAUDE.md
+  etape: recherche
+  motif: pas (exploré|cherché|vérifié) en profondeur|topics
+  depuis: 2026-12-05 08:00
+  statut: reglee
+- id: designe-visible
+  date: '2026-12-05'
+  symptome: 'robot Unitree (Glitch2fou) : la voix dit « le gars en noir bouge, le robot copie » mais le recadrage vertical
+    (trop zoomé) coupe le gars, et la flèche rouge pointe le robot'
+  regle: quand la voix désigne quelqu'un ou quelque chose à l'image, il est visible à ce moment ; on dézoome un instant (image
+    entière) ou on prend un passage où on le voit ; la flèche pointe ce que la voix nomme, jamais un autre
+  garde: fabrique.vertical cadre "large" (image entière sur fond flou, automatique sur un plan avec flèche, flèche recalée
+    sur l'image entière) + redacteur.REGLES_CLIP (« cible », x/y lus sur la planche) + contrôle IA (défaut grave)
+  etape: montage
+  motif: (on )?(ne )?voit pas (le|la|les) (gars|mec|type|personne|perso)|trop zoom|fl[eè]che (montre|pointe) .*(au lieu|pas
+    le|mauvais)|d[ée]zoom
+  depuis: 2026-12-05 09:30
+  statut: reglee
+- id: remplacee-fantome
+  date: '2026-12-05'
+  symptome: 'appli : Yamal et « manège » programmés deux fois au même créneau ; la v1 avait été supprimée de YouTube par la
+    v2 mais sa fiche restait « envoyee », donc comptée dans l''usine, le programme et la « prochaine sortie »'
+  regle: une ancienne version supprimée de YouTube n'existe plus nulle part (programme, comptes, stats, analyse)
+  garde: publier.marquer_remplacee (statut « remplacee » dès la suppression réussie) + etat.ecrire ignore toute vidéo dont
+    le youtube_id figure dans un « supprimee » + analyste exclut « remplacee »
+  etape: publication
+  motif: programm[ée]e? (deux|2) fois|en double|doublon.*(appli|programme)|appara[iî]t deux fois
+  depuis: 2026-12-05 10:30
+  statut: reglee
+- id: etat-sans-coffre
+  date: '2026-12-05'
+  symptome: la veille 𝕏 échouait à chaque passage depuis le 04/12 au soir (ModuleNotFoundError cryptography) car l'état de
+    l'appli importait le coffre des réseaux
+  regle: une partie annexe (état, affichage) ne fait jamais planter un atelier ; chaque atelier installe ce que son code importe
+  garde: etat.ecrire attrape l'absence du coffre (réseaux vides) + x.yml installe cryptography + test
+  etape: atelier
+  motif: ModuleNotFoundError|No module named
+  depuis: 2026-12-05 11:00
+  statut: reglee
+- id: auto-recontrole-avant-publication-plusieurs
+  date: '2026-12-04'
+  symptome: 'recontrôle avant publication : plusieurs appels à l''action (abonne, commente) : une seule action par vidéo'
+  regle: une seule action par vidéo (même règle que appel-unique-aleatoire) ; une vidéo fabriquée avant la règle repasse le
+    contrôle du jour avant de partir et est jetée puis réécrite si elle en a plusieurs (mécanisme voulu, pas un défaut)
+  garde: appel.tirer + qualite (bloque plusieurs actions) + publier.recontrôle avant publication
+  etape: ecriture
+  motif: recontrôle.*avant.*publication.*:.*plusieurs
+  depuis: 2026-12-05 11:00
+  statut: reglee
+- id: auto-rejetee-depuis-l-appli
+  date: '2026-12-05'
+  symptome: rejetée depuis l'appli
+  regle: un rejet décidé par le créateur dans l'appli est sa décision, pas un défaut de l'usine ; il est rangé ici pour ne
+    pas créer de fausse leçon ; le créneau est réécrit comme pour tout rejet (règle 2)
+  garde: decision.py (rejet sans heure de rejet auto → jamais compté comme régression) + rédacteur toutes les 2 h
+  etape: decision
+  motif: rejetée.*depuis.*l.*appli
+  depuis: 2026-12-05 11:00
+  statut: reglee
+- id: quota-cloudflare-klein
+  date: '2026-12-05'
+  symptome: le 04/12 un seul épisode de Frigo Drama (17 plans en FLUX.2 klein 9B, ~1 400 neurons chacun au tarif actuel) a
+    dépensé ~22 500 neurons pour un quota gratuit de 10 000 ; Cloudflare a ensuite refusé tous les dessins plus de 24 h (tableau
+    de bord du créateur). J'avais conclu à tort à une consommation « hors Squabot »
+  regle: chaque appel payant en quota est chiffré AVANT d'être fait ; on ne dépasse jamais 9 000 neurons sur 24 h glissantes
+    ; le modèle le moins cher qui suffit passe en premier (klein 4B, FLUX schnell en 4 étapes)
+  garde: dessin.cout (grille officielle) + dessin._budget (plafond 9 000 / 24 h, sinon relais) + conso.evenement (dépenses
+    horodatées partagées entre ateliers) + KLEIN 4B en premier + schnell 4 étapes + test
+  etape: dessin
+  motif: daily free allocation|used up your daily
+  depuis: 2026-12-05 12:00
+  statut: reglee
+- id: quota-jour-memorise
+  date: '2026-12-05'
+  symptome: le 05/12, 68 refus Gemini TTS et 0 réussite (chaque morceau de voix réessayait les 3 modèles déjà à leur limite
+    du jour) ; l'écriture se rabattait sur Cloudflare (llama 70B), qui mange le quota réservé aux dessins
+  regle: un service qui annonce sa limite du JOUR n'est plus rappelé dans le lancement ; un quota partagé (Cloudflare) est
+    réservé à l'usage où il n'a pas de remplaçant (les dessins)
+  garde: voix.GEMINI_PLEINS (modèle sauté après « PerDay ») + llm.fournisseurs sans Cloudflare + test
+  etape: voix
+  motif: PerDay|exceeded your current quota
+  depuis: 2026-12-05 12:30
+  statut: reglee
+- id: apercu-video-appli
+  date: '2026-12-05'
+  symptome: dans « À régler » de l'appli iPhone, le créateur ne pouvait pas voir la vidéo bloquée ni pourquoi elle l'était,
+    donc pas décider Publier ou Jeter ; les chaînes n'avaient pas de détail par vidéo
+  regle: toute vidéo à régler ou à venir a un aperçu lisible dans l'appli (v/<id>.mp4, 360×640) et la liste des défauts du
+    contrôle ; chaque chaîne a son studio (vues, j'aime, commentaires par vidéo)
+  garde: etat.py (apercu, note, problemes) + public.apercus + réveil Cloudflare /v/ (type vidéo, plages) + page.html (lecteur,
+    studio) + test
+  etape: appli
+  motif: voir la vidéo|aperçu.*appli
+  depuis: 2026-12-05 16:20
+  statut: reglee
+- id: dessin-nvidia-premier
+  date: '2026-12-05'
+  symptome: tous les dessins passaient par Cloudflare (10 000 neurons/jour partagés) ; quota vidé, dessins refusés, et les
+    images SANA de secours montraient mains, cravate et yeux déformés ; NVIDIA flux.1 restait muet 5 min (504)
+  regle: le dessinateur gratuit sans quota partagé passe en premier (NVIDIA FLUX.2 klein 4B, 768×1344, ~1 min, vérifié sur
+    image) ; Cloudflare n'est qu'un relais ou sert aux images avec référence ; un service plein n'est plus rappelé
+  garde: dessin.nvidia + dessiner/dessiner_ref (NVIDIA d'abord, NVIDIA_PLEIN) + NVIDIA_API_KEY dans fabriquer/dessins + test
+  etape: dessin
+  motif: daily free allocation|HTTP 504|neurons
+  depuis: 2026-12-05 17:00
+  statut: reglee
+- id: deux-videos-par-jour
+  date: '2026-12-05'
+  symptome: le créateur passe à 2 vidéos par jour (vues trop faibles) ; publier.etaler repoussait au lendemain toute 2e vidéo
+    du même jour (« une vidéo par jour, pas deux d'un coup »)
+  regle: une chaîne a autant de vidéos par jour que de créneaux (rythme.creneaux) ; jamais deux au même créneau ; une vidéo
+    en trop passe au créneau libre suivant. Premier créneau le matin (heure de Paris), jamais 19 h seulement
+  garde: publier.etaler (créneau par créneau) + comptes/*.yaml (2 créneaux) + test
+  etape: publication
+  motif: une (seule )?vidéo par jour|deux d'un coup|repouss[ée]+ au lendemain
+  depuis: 2026-12-05 19:00
+  statut: reglee
+- id: drama-attend-ses-clips
+  date: '2026-12-05'
+  symptome: Frigo Drama sans vidéo depuis le 04/12 ; épisodes 2 et 3 bloqués « à vérifier » pour « diaporama » alors que leurs
+    clips H3 n'étaient jamais lancés (le pilote ne les lançait que pour un épisode prêt) — impasse
+  regle: la version plans fixes d'un drama est une étape, jamais un rendu final ; elle attend ses clips (défaut « attente
+    », pas grave), n'est jamais publiée telle quelle, et le pilote lance H3 même pour un épisode « à vérifier » ; une fois
+    les clips montés et écoutés sans défaut grave, l'épisode redevient prêt
+  garde: controle (gravite attente si h3_attendu) + publier.attend_h3 + drama.tour (a_verifier compris) + drama_h3.monter
+    (statut prete) + test
+  etape: drama
+  motif: diaporama.*H3|clips H3 obligatoires
+  depuis: 2026-12-05 19:00
+  statut: reglee
+- id: diagnostic-chaines
+  date: '2026-12-05'
+  symptome: Glitch2fou à 0-5 vues par vidéo depuis 7 jours sans qu'on sache si YouTube la montre dans le fil Shorts, la bloque
+    (droits d'auteur) ou la limite ; on changeait le contenu à l'aveugle
+  regle: avant de changer une chaîne qui floppe, lire diagnostic.md (sources de trafic, pays bloqués, limite d'âge, pays et
+    âge du public) ; une vidéo sans vue « SHORTS » n'a jamais été montrée
+  garde: analyste.diagnostic (toutes les 6 h dans publier.yml) → data/analyse/diagnostic.md + test
+  etape: analyse
+  motif: ne d[ée]colle pas|0 vue|floppe
+  depuis: 2026-12-05 19:00
+  statut: reglee
+- id: palmares-fiches-vides
+  date: '2026-12-05'
+  symptome: le rédacteur recevait des listes « ce qui a marché » vides (fiche sans courbe = chaîne vide, erreur de parenthèses)
+    et, depuis le 04/12, plus rien du tout (un avis du créateur stocké en objet faisait planter le palmarès)
+  regle: chaque fiche de vidéo est écrite même sans courbe ; un avis du créateur peut être un texte ou un objet {note, texte}
+  garde: palmares._fiche (courbe ajoutée à part) + palmares._avis + test
+  etape: ecriture
+  motif: palmarès indisponible|sequence item 0
+  depuis: 2026-12-05 19:30
+  statut: reglee
+- id: succes-croises
+  date: '2026-12-05'
+  symptome: Glitch2fou et Frigo Drama floppent pendant que Story2fou et WTF Club font des milliers de vues ; chaque rédacteur
+    ne voyait que sa propre chaîne (médiane 2 vues) et apprenait sur du vide
+  regle: chaque rédacteur reçoit les principes mesurés sur toutes nos chaînes (émotion + enjeu humain, chute gardée pour la
+    fin, 25-40 s, pas de compilation sans lien, sujet compris par tous) et les cartons des autres chaînes, à transposer
+  garde: palmares.succes_croises (dans pour_redacteur) + gaming-tech.yaml (cap émotion) + test
+  etape: ecriture
+  motif: floppe|médiane [0-9] vues
+  depuis: 2026-12-05 19:30
+  statut: reglee
+- id: drama-clips-remplacent-controle
+  date: '2026-12-05'
+  symptome: épisode 2 du loyer bloqué « à vérifier » alors que ses clips H3 étaient bons (planche vérifiée) ; 2 plans sur
+    14 sans clip comptaient comme défaut bloquant, et les remarques (IA) de la version plans fixes (« stade vide », « logo
+    du diffuseur » sur un dessin animé) restaient des défauts graves de la version clips
+  regle: quand les clips H3 remplacent la version plans fixes, les remarques (IA) de cette version tombent ; quelques plans
+    sans clip (au plus 2 ou 20 % des plans) sont un défaut mineur, pas un blocage
+  garde: drama_h3.monter (seuil max(2, 20 %) + remarques IA de la version fixe retirées) + test
+  etape: drama
+  motif: plans sans clip H3|stade vide|logo du diffuseur
+  depuis: '2026-12-05'
+  statut: reglee
+- id: drama-longueur-propre
+  date: '2026-12-05'
+  symptome: épisode 2 du loyer (clips H3 bons, 70 s) jeté au recontrôle avant publication « script trop long, 146 mots (maximum
+    100) » ; le thème drama n'avait pas de longueur à lui et prenait celle d'un Short narré
+  regle: un épisode drama dialogué a sa propre longueur (thème drama-objets, mots 90-150 ≈ 55-70 s) ; chaque thème au format
+    différent déclare ses mots
+  garde: themes/drama-objets.yaml (mots) + test
+  etape: controle
+  motif: script trop long.*drama|drama.*script trop long
+  depuis: '2026-12-05'
+  statut: reglee
+- id: decision-reessaie
+  date: '2026-12-05'
+  symptome: les boutons Valider / Jeter de l'appli affichaient « Erreur » à chaque appui ; GitHub refusait le lancement (erreur
+    502, panne passagère) et le relais Cloudflare abandonnait au premier refus
+  regle: une action du créateur n'est jamais perdue sur une panne passagère ; le relais réessaie (4 fois, espacées) et l'appli
+    dit clairement « GitHub en panne, réessaie » au lieu d'« Erreur »
+  garde: cloudflare/reveil.js (4 essais) + page.html (message clair, bouton réactivé) + test
+  etape: appli
+  motif: Erreur 502|Server Error \(HTTP 502\)|GitHub en panne
+  depuis: '2026-12-05'
+  statut: reglee
+- id: mains-nettes
+  date: '2026-12-05'
+  symptome: le créateur voit des mains déformées sur un dessin du drama (juge Poire) ; rien ne demandait des mains nettes
+    au dessin et le contrôle IA ne regardait pas les mains
+  regle: chaque dessin de personnage demande des mains de dessin animé à quatre doigts nets ; une main déformée au premier
+    plan est un défaut grave du contrôle
+  garde: drama.MAINS (dans chaque plan et dans le style des lots) + consigne du contrôle IA + test
+  etape: montage
+  motif: main(s)? déformée|doigts en trop|doigts fondus
+  depuis: '2026-12-05'
+  statut: reglee
+- id: relance-reessaie
+  date: '2026-12-05'
+  symptome: GitHub a répondu 502 pendant quelques minutes ; les relances entre ateliers (« gh workflow run … || true ») et
+    lancer.py abandonnaient au premier refus, en silence (garantie, refus vers rédacteur, H3)
+  regle: toute relance d'atelier réessaie sur une panne passagère de GitHub (5 essais espacés) avant d'abandonner, et l'abandon
+    laisse un avertissement visible
+  garde: outils/relancer.sh dans tous les ateliers + boucle dans coeur.yml + lancer.py (HTTP 5xx) + test
+  etape: publication
+  motif: HTTP 502|HTTP 503|Server Error
+  depuis: '2026-12-05'
+  statut: reglee
+- id: limites-du-theme
+  date: '2026-12-05'
+  symptome: Glitch2fou avait 6 vidéos GTA de suite dans sa file alors que la consigne disait « GTA au plus 1 sur 5 », et le
+    rédacteur écrivait encore des comparatifs (« Red Dead 2 humilie GTA 6 ») après le nouveau cap ; WTF Club écrivait du GTA.
+    Une règle laissée à l'IA seule n'est pas respectée
+  regle: toute limite chiffrée ou interdiction d'un thème (sujet au plus N sur M, titres interdits) est écrite dans le thème
+    (limites, titre_interdit) et appliquée par le code du contrôle, à l'écriture et avant publication
+  garde: qualite.controler (limites + titre_interdit du thème) + themes/gaming-tech.yaml + themes/insolite-wtf.yaml + test
+  etape: ecriture
+  motif: trop de «|titre refusé sur cette chaîne
+  depuis: '2026-12-05'
+  statut: reglee
+- id: sous-titres-etrangers
+  date: '2026-12-05'
+  symptome: Short Story2fou sur Manchester United dont toute la 2e moitié est un présentateur BBC immobile avec des sous-titres
+    anglais incrustés sous les nôtres ; le contrôle IA ne le notait que « moyen »
+  regle: sous-titres étrangers incrustés qui se superposent aux nôtres, ou même présentateur / plateau immobile plus de 8
+    s, sont des défauts graves ; on prend un autre clip (images de l'événement)
+  garde: consigne du contrôle IA (controle.py) + test
+  etape: montage
+  motif: sous-titres? (anglais|étrangers)|présentateur (fixe|immobile)|même plan fixe
+  depuis: '2026-12-05'
+  statut: reglee
+- id: combler-dans-l-ordre
+  date: '2026-12-05'
+  symptome: Frigo Drama sans vidéo le 05/12 ; publier.combler avançait l'épisode 3 (prêt) à ce soir alors que l'épisode 2
+    était déjà envoyé et programmé le lendemain, puis publier.etaler le remettait à son créneau (jour vide quand même)
+  regle: un jour vide se comble d'abord avec la vidéo déjà envoyée et programmée le plus tôt (heure de sortie avancée sur
+    YouTube), ce qui garde l'ordre d'une série ; ce que combler avance aujourd'hui, etaler n'y touche pas
+  garde: publier.combler (reprogrammer_youtube d'abord) + publier.etaler (avancee_de du jour gardée) + test
+  etape: publication
+  motif: avancée du .* → .* \(créneaux de|rien le .* sur
+  depuis: '2026-12-05'
+  statut: reglee
+- id: audit-applique
+  date: '2026-12-05'
+  symptome: le créateur avait audité le Short du robot Unitree avec Claude (voir l'humain qui pilote, voir l'ours) ; la leçon
+    designe-visible a corrigé le moteur pour les vidéos suivantes, mais la vidéo auditée, déjà fabriquée, est sortie telle
+    quelle
+  regle: une leçon née de l'audit d'une vidéo cite cette vidéo (`videos:`) ; elle est refaite avec le moteur corrigé avant
+    de sortir, ou remplacée par une nouvelle version si elle est déjà en ligne
+  garde: publier.refaire_audites (à chaque passage de publication) + champ videos des leçons + test
+  etape: publication
+  motif: (audit|auditée?).*(rest[ée]e?|pareille|pas (été )?(appliqu|corrig))
+  depuis: '2026-12-05'
+  statut: reglee
+- id: actions-visibles
+  date: '2026-12-05'
+  symptome: Short du manège (WTF Club) ; la voix dit « ses potes sautent de leur siège » et « l'employé vient bloquer son
+    harnais » mais l'image ne les montre pas à ce moment ; la règle ne couvrait que les personnes désignées
+  regle: chaque action dite a son passage visible à l'image pendant qu'on la dit (seconde lue sur la planche, cadre large
+    si elle est au bord) ; un rappel (« l'ours, c'est un pote ») remontre le passage déjà vu
+  garde: redacteur.REGLES_CLIP (actions, rappel) + contrôle IA (action dite non montrée = grave) + test
+  etape: montage
+  motif: on (ne )?(voit|le voit) (même )?pas (ses|les|l')|action (dite )?(pas|non) montrée
+  depuis: '2026-12-05'
+  statut: reglee
+- id: fin-moment-fort
+  date: '2026-12-05'
+  symptome: Short du manège ; la fin montre la tour vide et le clip s'arrête avant la fin de la dernière phrase (« le clip
+    coupe trop tôt »), au lieu de revoir le gars remonter dans le ciel
+  regle: la fin montre le moment fort, en entier ; chaque plan de clip a assez de clip après son début pour toute sa phrase
+    (calculé), sinon le contrôle refuse
+  garde: qualite.controler (durée de clip restante par plan) + REGLES_CLIP (fin) + contrôle IA + test
+  etape: montage
+  motif: coupe trop tôt|le clip s'arrête|fin.*(vide|coup)
+  depuis: '2026-12-05'
+  statut: reglee
+- id: sujet-avec-chute
+  date: '2026-12-05'
+  symptome: le créateur trouve le sujet du manège « basique », « ça n'accroche pas » ; une petite farce sans vrai moment fort
+  regle: WTF Club ne retient qu'un sujet avec un moment fort qu'on veut revoir, montré en entier ; sinon pas de vidéo
+  garde: themes/insolite-wtf.yaml (règle en tête) + test
+  etape: ecriture
+  motif: manque de saveur|n'accroche pas|trop basique
+  depuis: '2026-12-05'
+  statut: reglee
+- id: relance-sans-copie
+  date: '2026-12-05'
+  symptome: les ateliers de fabrication finissaient en échec, la tâche finale qui relance la publication appelait outils/relancer.sh
+    alors qu'elle n'a pas de copie de l'usine (fichier introuvable)
+  regle: une tâche d'atelier qui appelle relancer.sh copie d'abord l'usine à la racine ; sinon boucle de réessai en ligne
+  garde: test sur tous les ateliers
+  etape: ateliers
+  motif: relancer.sh. No such file
+  depuis: '2026-12-05'
+  statut: reglee
+- id: rappel-moteur
+  date: '2026-12-05'
+  symptome: robot v2, « l'ours, c'est juste un pote » montrait le pont et pas l'ours ; le plan demandait la seconde 0 du clip
+    mais le moteur le repoussait après le passage déjà montré, sur une coupe et sur une image plus nette
+  regle: un visuel "rappel" true garde son début (pas de décalage) ; "ralenti" 2 à 5 fait tenir un instant court ; vérifier
+    l'image à la seconde du rappel sur la vidéo produite
+  garde: fabrique.vertical (rappel, ralenti, aussi en cadre large) + REGLES_CLIP + test
+  etape: montage
+  motif: (rappel|remontre).*(pas|jamais)
+  depuis: '2026-12-05'
+  statut: reglee
+- id: ordre-libre
+  date: '2026-12-05'
+  symptome: manège v3, l'accroche prise à 35 s du clip a repoussé tous les plans suivants après 35 s (règle « jamais de retour
+    en arrière ») ; les sauts des potes et la nacelle qui monte ne tombaient plus sur leurs phrases
+  regle: un passage n'est jamais montré deux fois, mais l'ordre des plans dans un clip est libre
+  garde: fabrique.vertical (décalage seulement en cas de chevauchement) + test
+  etape: montage
+  motif: plans? (repouss|décal)
+  depuis: '2026-12-05'
+  statut: reglee
+- id: drama-mouvement-mesure
+  date: '2026-12-05'
+  symptome: Frigo Drama ép. 2 publié en « PowerPoint » (créateur) ; la version clips H3 était acceptée sans mesure, ses personnages
+    gardaient la même pose 3 s par plan ; le défaut diaporama était retiré dès que les clips existaient
+  regle: un drama ne part que si le mouvement propre des personnages (zoom retiré) dépasse le seuil, mesuré sur la vidéo montée
+    ; sinon il est refusé et la chaîne reste en pause tant qu'aucun épisode ne passe
+  garde: controle.mouvement_local + SEUIL_MOUVEMENT (drama_h3.monter et controle.controler) + test
+  etape: controle
+  motif: powerpoint|diaporama|bouge(nt)? pas|immobile
+  depuis: '2026-12-05'
+  statut: reglee
+- id: flou-action
+  date: '2026-12-05'
+  symptome: manège v4, le rédacteur avait placé chaque plan sur la planche (sauts à 10 s, harnais à 19 s) mais le tri des
+    passages jugeait les 17 premières secondes « floues » (bougé du téléphone pendant l'action, comparé aux plans calmes)
+    et repoussait tout après 17 s ; l'action dite n'était plus montrée
+  regle: une seconde choisie sur la planche n'est jamais déplacée pour du flou, et de 3 s au plus pour un vrai défaut (noir,
+    blanc, carton, sous-titres) ; le flou ne départage que les choix automatiques
+  garde: passages.corriger(explicite) appelé par fabrique.vertical + test
+  etape: montage
+  motif: passage corrigé \(flou
+  depuis: '2026-12-05'
+  statut: reglee
+- id: serie-sans-repetition
+  date: '2026-12-05'
+  symptome: Frigo Drama, l'épisode 2 du loyer est perçu par le créateur comme « la même histoire repostée » (mêmes scènes
+    de pluie et de photo rejouées, même sujet) ; les titres des épisodes 2, 3 et 4 tournaient tous autour du loyer
+  regle: chaque épisode raconte un nouvel événement, jamais de scène déjà montrée rejouée ; le titre annonce ce nouvel événement
+    avec d'autres mots que les titres déjà sortis
+  garde: drama.repete (titre et résumé contre les épisodes sortis) + drama.relire_redite (relecture IA) + consigne + test
+  etape: ecriture
+  motif: m[êe]me histoire|repost|r[ée]p[ée]t[ée]e?|redite
+  depuis: '2026-12-05'
+  statut: reglee
+- id: type-plan-nettoye
+  symptome: 'Plan 4 : type «  illustration » inconnu (espace en trop venu du rédacteur) : 10 fabrications de suite ratées,
+    vidéo bloquée.'
+  regle: Le type d'un plan est nettoyé (espaces, majuscules) avant la fabrication ; un plan avec des visuels ou une scène
+    reste une illustration.
+  motif: type .* inconnu
+  depuis: '2026-12-05'
+  statut: reglee
+- id: telechargement-sans-blocage
+  symptome: 'gallery-dl bloqué (TimeoutExpired) : toute la fabrication du robot plantait au lieu d''essayer yt-dlp.'
+  regle: 'Un outil de téléchargement qui dépasse son délai ne fait jamais planter la fabrication : on passe au suivant (gallery-dl
+    puis yt-dlp).'
+  motif: TimeoutExpired
+  depuis: '2026-12-05'
+  statut: reglee
+- id: controle-ia-tolere-une-seconde
+  symptome: 'Le contrôle IA a jeté le manège v5 : « le saut ne correspond pas » et « on ne distingue pas le passager », alors
+    que les deux sont visibles une seconde plus tôt.'
+  regle: Avant de signaler une action ou une personne absente, l'IA regarde aussi 1 s avant et après ; un plan large où l'action
+    se voit en petit compte comme montré.
+  motif: ne correspond pas exactement|sans qu.on (ne )?distingue
+  depuis: '2026-12-05'
+  statut: reglee
+- id: drama-jamais-sans-fiche
+  symptome: 'Frigo ép. 5 : la patate, l''avocate et l''ananas dessinés en vrais hommes (Cloudflare plein → NVIDIA sans les
+    fiches).'
+  regle: 'Une image avec des personnages à fiches n''est jamais dessinée sans ses fiches : service plein → relais Kaggle avec
+    fiches.'
+  motif: vrais? (hommes?|humains?)|sans référence
+  depuis: '2026-12-05'
+  statut: reglee
+- id: alerte-contre-verifiee
+  symptome: Des vidéos correctes jetées par une alerte IA lue sur la petite planche (manège v5, robot), à lever à la main.
+  regle: Tout défaut grave vu par l'IA est revu de près (images toutes les 0,5 s autour de la seconde signalée) avant de jeter
+    ; non confirmé → moyen.
+  motif: \(IA\)
+  depuis: '2026-12-05'
+  statut: reglee
+- id: drama-methode-courts-dramas
+  symptome: 'Frigo : ép. 2 redite, ép. 5 « immeuble autour de Saturne » = idées folles empilées sans lien, ouverture calme,
+    voix au ton uniforme.'
+  regle: 'Méthode des courts dramas chinois : plan d''arc (un événement nouveau par épisode) + règle du monde, choc à 0-3
+    s, ≥ 3 coups d''éclat/min, répliques ≤ 12 mots avec un ton joué par la voix, action qui bouge, chute choisie, anti-clichés,
+    critique accroche ≥ 7 / logique ≥ 6 / surprise ≥ 6.'
+  motif: logique|accroche|empil
+  depuis: '2026-12-05'
+  statut: reglee
+- id: plan-hors-dialogue-retire
+  symptome: 'Rédacteur drama : 5 essais ratés de suite, 2 plans citaient des mots absents du dialogue ; aucun épisode écrit.'
+  regle: Un plan aux mots absents du dialogue est retiré (l'image d'avant reste) s'il en reste assez ; la consigne demande
+    15 à 20 répliques de 6 à 12 mots.
+  motif: pas dans le dialogue
+  depuis: '2026-12-05'
+  statut: reglee
+- id: drama-reparations-mecaniques
+  symptome: 'drama-auto : 10 essais gâchés sur des détails (« ANanas », 31 plans, « suit » dans une action, plan cité trop
+    tôt) et 4 essais sur 5 écrits par flash-lite → critique « logique 4/10 »'
+  regle: Ce qui est mécanique est corrigé par le code (casse des noms, apparence retirée de l'action, plans remis dans l'ordre
+    du dialogue, plans en trop coupés, JSON emballé déballé) ; l'écriture passe d'abord par les gros modèles (llm.demander
+    gros=True), 8 essais.
+  motif: persos inconnus|plans \(il en faut|décrit l.apparence|pas dans le dialogue \(dans l.ordre\)
+  depuis: '2026-12-05'
+  statut: reglee
+- id: ecran-noir-mesure
+  symptome: 'Avengers Doomsday : écran noir avec texte « DÉCEMBRE PROCHAIN » pendant 1 s, vu seulement par l''IA (à la mauvaise
+    seconde).'
+  regle: Une image à plus de 95 % noire (texte compris) est un défaut grave mesuré, sans attendre l'IA (scène sombre la plus
+    noire mesurée = 88 %).
+  motif: écran noir|image .*noire|passage noir
+  depuis: '2026-12-05'
+  statut: reglee
+- id: drama-ecrit-par-claude
+  symptome: 'Frigo ép. 3 : 16 essais refusés « logique 4/10 » ; la critique lisait les épisodes jetés (Ananas en frigo, espace)
+    et les IA fortes gratuites étaient saturées (flash-lite écrivait).'
+  regle: La critique et l'anti-redite ne lisent que les épisodes sortis ; la tournée de Claude (abonnement) écrit l'épisode
+    drama elle-même (drama consigne → drama deposer, mêmes règles et même critique), le rédacteur gratuit reste en secours.
+  motif: logique [0-5]/10
+  depuis: '2026-12-05'
+  statut: reglee
+- id: frigo-brainrot-sans-logique
+  symptome: 'Créateur 05/12 : Frigo Drama est du brainrot, « on ne cherche vraiment pas de logique » (ananas qui mange ses
+    pépins pour grandir, orange séquestrée pressée en limonade) ; la critique refusait les épisodes pour « logique 4/10 ».'
+  regle: Frigo Drama = absurde de cuisine volontairement illogique, assumé avec sérieux ; la critique note « brainrot » (≥
+    6) et ne pénalise jamais le manque de logique ; seule exigence, lisible en une image et tout public.
+  motif: logique [0-9]+/10
+  depuis: '2026-12-05'
+  statut: reglee
+- id: bible-jamais-ecrasee
+  symptome: Frigo ép. 3 écrit par Claude effacé de data/series/frigodrama.json par le pilote drama-auto lancé en même temps
+    (git pull --rebase -X theirs garde une seule version) ; un 2e ép. 3 (frigo cosmique) écrit à sa place.
+  regle: Avant tout envoi, le pilote et la tournée fusionnent la bible distante (union des épisodes par id, un rejet l'emporte,
+    arc du dernier épisode écrit).
+  motif: bible|épisode effacé
+  depuis: '2026-12-05'
+  statut: reglee
+- id: sous-titres-toutes-langues
+  symptome: 'Pedro Pascal (Story2fou) : extrait Brut avec ses sous-titres français incrustés, mêlés aux nôtres ; seuls les
+    sous-titres ANGLAIS étaient écartés.'
+  regle: Tout sous-titre incrusté de la source (≥ 2 mots centrés au milieu ou en bas, ou phrase anglaise), quelle que soit
+    la langue, rend le passage inutilisable ; on prend un autre passage ou un autre visuel.
+  motif: sous-titres? (incrust|se chevauch|superpos)|texte sur texte
+  depuis: '2026-12-05'
+  statut: reglee
+- id: modele-retire-remplace
+  symptome: 'Rédacteur : nvidia/meta/llama-3.3-70b-instruct répond HTTP 410 « end of life 26/08 » à chaque appel ; une IA
+    forte gratuite perdue sans que personne le voie.'
+  regle: Les modèles NVIDIA et OpenRouter sont choisis dans le catalogue vivant du fournisseur (liste de préférés) ; un 404/410
+    met le modèle de côté pour la journée.
+  motif: HTTP 410|end of life|no longer available
+  depuis: '2026-12-05'
+  statut: reglee
+- id: clip-montrable-avant-ecriture
+  symptome: 'GTA Vice City, Avengers, Pedro Pascal : 3 vidéos jetées le même jour APRÈS fabrication pour un clip source abîmé
+    (sous-titres incrustés, écran noir).'
+  regle: Chaque clip regardé reçoit sa part montrable (fenêtres sans sous-titres incrustés, noir ni flou) ; un clip à moins
+    de 3 s montrables est refusé dès l'écriture, un début hors fenêtre propre est signalé.
+  motif: presque rien de montrable|passage abîmé
+  depuis: '2026-12-05'
+  statut: reglee
+- id: voix-gemini-espacee
+  symptome: 'Gemini TTS : 211 refus « limite par minute » en un jour pour 63 répliques réussies ; chaque refus coûte 35 s
+    d''attente à la fabrication.'
+  regle: Après une limite par minute, les appels Gemini TTS suivants sont espacés (21 à 40 s) au lieu de buter à nouveau.
+  motif: limite par minute
+  depuis: '2026-12-05'
+  statut: reglee
+- id: creneaux-sur-chiffres
+  symptome: Les créneaux étaient choisis à l'intuition alors que les « cartons » de story2fou sortaient tous à 06 h 30 Ottawa
+    (12 h 30 Paris).
+  regle: Le palmarès donne, par chaîne, l'indice médian par tranche d'heure de sortie ; un changement de créneau se propose
+    au créateur seulement avec ≥ 3 vidéos par tranche et un écart du simple au double.
+  motif: créneau|heure de sortie
+  depuis: '2026-12-05'
+  statut: reglee
+- id: compilation-publiee
+  symptome: La compilation longue du dimanche plantait (KeyError theme_detail) et, même fabriquée, n'était jamais publiée
+    (rangée hors de data/videos, puis jetée par le recontrôle « aucun plan »).
+  regle: 'Le format long hebdomadaire est rangé dans data/videos (type compilation, format long, dimanche 15 h Paris), avec
+    chapitres YouTube ; il sort EN PLUS des Shorts : ni créneau de Short, ni comblement, ni recontrôle par plan.'
+  motif: compilation|format long
+  depuis: '2026-12-05'
+  statut: reglee
+- id: creneaux-sur-vues
+  symptome: 'Les créneaux restaient fixés à l''intuition (yaml) alors que les vues montraient de gros écarts selon l''heure
+    (Story2fou : ×10 à 06 h 30 Ottawa).'
+  regle: Chaque chaîne active à 2 créneaux garde sa meilleure heure mesurée (indice médian du palmarès, 30 jours) et teste
+    une autre heure par jour tant que chaque heure candidate n'a pas 3 vidéos ; jamais moins de créneaux qu'avant, jamais
+    après 13 h Ottawa.
+  motif: créneau|heure de (sortie|publication)
+  depuis: '2026-12-05'
+  statut: reglee
+- id: dialogue-secours-expressif
+  symptome: 'Quand Gemini était à court, le dialogue drama passait en voix Edge par personnage : lu à plat, sans émotion (étendue
+    mélodique 21 demi-tons).'
+  regle: Secours du dialogue = VoxCPM2 sur le timbre Gemini de chaque personnage, avec le ton de la réplique (31 demi-tons,
+    +6 dB de nuances, 0 consigne lue) ; une femme n'est jamais jouée sur un timbre d'homme ; Edge seulement si VoxCPM2 manque.
+  motif: voix (plate|monotone|robot)|sans émotion|lu à plat
+  depuis: '2026-12-05'
+  statut: reglee
+- id: toujours-la-meme-voix
+  symptome: 'La voix de secours pouvait être une autre voix que la voix principale : Pocket/Edge sur les Shorts, Edge par
+    personnage et timbre de femme générique sur les dramas, clone VoxCPM2 trop éloigné quand on forçait l''émotion (ananas
+    paniqué : plus proche d''une autre voix que de la sienne).'
+  regle: 'Principale ou secours, c''est toujours la même voix : le secours clone la voix Gemini (clonage complet avec texte
+    exact), chaque réplique est comparée à toutes les voix enregistrées et doit ressembler d''abord à la sienne (2e tirage
+    sinon) ; toute autre voix (Pocket, Edge, Kokoro, clone raté) bloque la vidéo, drama compris, et la voix est refaite.'
+  motif: (pas|plus) la même voix|autre voix|voix (différente|change)|timbre
+  depuis: '2026-12-06'
+  statut: reglee
+- id: voix-gemini-seule
+  symptome: 'Après écoute, le créateur refuse les deux voix de secours : VoxCPM2 « saccadée, les mots sautent, prononciation
+    pas au point, on sent l''IA », Edge « trop robotique ».'
+  regle: 'Seule la voix Gemini de la chaîne est publiée, Shorts et dramas. Gemini indisponible → la fabrication échoue et
+    réessaie : la vidéo attend sa voix (elles sont prêtes un jour à l''avance). Une vidéo prête ou programmée avec une autre
+    voix est refabriquée (script gardé), jamais jetée pour sa seule voix.'
+  motif: voix (saccadée|robotique|ia|nulle)|mots sautent|prononciation
+  depuis: '2026-12-06'
+  statut: reglee
+- id: visage-dessine-sur-le-fruit
+  symptome: 'Fiches Frigo : M. Ananas = un homme avec un masque d''ananas (barbe et peau humaines visibles), juge Pastèque
+    = un vrai visage de vieil homme incrusté dans la pastèque ; le créateur ne comprend pas les visages.'
+  regle: Le visage est dessiné SUR la peau du fruit (yeux Pixar, bouche de dessin animé, pas de nez humain), cou et mains
+    de la même texture que le fruit, aucune peau humaine (design A, vérifié sur image le 06/12). Un épisode réutilise les
+    fiches de l'épisode précédent et attend qu'elles existent.
+  motif: masque|visage (humain|bizarre|incompréhensible)|tête humaine
+  depuis: '2026-12-06'
+  statut: reglee
+- id: nvidia-prompt-800
+  symptome: 'Frigo ep3 : budget Cloudflare plein, NVIDIA FLUX.2 refuse toutes les fiches et tous les plans (HTTP 422 « String
+    should have at most 800 characters ») : rien n''est dessiné, tout part au relais Kaggle déjà occupé.'
+  regle: 'Toute consigne envoyée à NVIDIA fait au plus 800 caractères : formules longues abrégées (mains, visage du fruit,
+    fond de fiche, lumière), doublons retirés, puis coupe à la dernière virgule ; le sujet et l''action du début restent toujours.'
+  motif: at most 800 characters|HTTP 422
+  depuis: '2026-12-06'
+  statut: reglee
+- id: kaggle-envoi-refuse
+  symptome: 'Test de mouvement : Kaggle refuse le noyau (« Maximum batch GPU session count of 2 reached ») mais « kaggle kernels
+    push » sort en code 0 ; l''atelier suit l''ancienne version 5 h 30 et finit « success » sans rien avoir calculé.'
+  regle: 'Un envoi Kaggle est vérifié sur sa sortie : GPU pleins → réessai toutes les 5 min pendant 1 h, toute autre erreur
+    → l''atelier échoue tout de suite. Jamais d''attente sur un noyau qui n''a pas été accepté.'
+  motif: Maximum batch GPU session|Kernel push error
+  depuis: '2026-12-06'
+  statut: reglee
+- id: voix-cache-moteur
+  symptome: 'Mourinho et Carly Rae Jepsen, renvoyées en fabrication pour remplacer la voix VoxCPM par Gemini, ressortent «
+    prêtes » avec l''ancienne voix : le cache de voix (même texte, même empreinte) a été repris sans savoir quel moteur l''avait
+    faite, et voix_utilisee n''était plus noté.'
+  regle: Une voix gardée en cache n'est reprise que si son moteur est noté et accepté (Gemini de la chaîne) ; sinon elle est
+    jetée et refaite. Une vidéo fabriquée sans moteur de voix noté n'est jamais publiée.
+  motif: voix reprise du cache|voix (inconnue|de secours)
+  depuis: '2026-12-06'
+  statut: reglee
+- id: jamais-de-noir-dans-un-plan
+  symptome: 'Mourinho : 1,2 s d''écran noir (carton de fin du tweet source) à la fin de la vidéo. La seconde choisie par le
+    rédacteur était gardée dès que la PREMIÈRE seconde était propre, et la fenêtre tolérait 10 % de défauts, noir compris.'
+  regle: 'Aucun passage noir, blanc ou uni n''est jamais monté, même partiellement, même si le rédacteur a choisi la seconde
+    : on déplace le début, sinon replay ou ralenti d''un passage propre.'
+  motif: écran noir|passage uni|carton de fin
+  depuis: '2026-12-06'
+  statut: reglee
+- id: jamais-sexualiser-un-mineur
+  symptome: 'WTF Club « Elle pensait frapper un garçon » : extrait d''anime en uniforme scolaire, blague sur l''absence de
+    soutien-gorge d''une élève ; passée au script, arrêtée seulement par les sous-titres anglais.'
+  regle: 'Jamais d''allusion sexuelle ou au corps (poitrine, sous-vêtements, nudité, gestes déplacés) quand un personnage
+    peut être mineur : écolier, collège, lycée, uniforme scolaire, anime/manga d''école, ado. Réel ou dessin, quel que soit
+    le ton : sujet jeté, autre sujet.'
+  motif: soutien-gorge|poitrine|[ée]coli[èe]re|uniforme scolaire|anime
+  depuis: '2026-12-06'
+  statut: reglee
+- id: auto-limites-du-theme-lecon
+  date: '2026-12-05'
+  symptome: '05/12 limites du thème (leçon limites-du-theme) : jeu vidéo hors sujet sur WTF Club'
+  regle: 'Doublon de limites-du-theme : ces rejets sont produits par son garde-fou (qui marche). Un rejet qui cite sa leçon
+    est rangé sous elle.'
+  garde: 'lecons.classer : « (leçon X) » dans le motif → leçon X'
+  etape: controle
+  motif: /.*limites.*du.*thème.*leçon
+  depuis: 2026-12-06 11:00
+  statut: reglee
+- id: ecrit-comme-une-ia
+  symptome: 'Glitch2fou, Mario Dragolos (3,4 k vues) : commentaire « On voit que ça a été écrit par chat gpt, applique-toi
+    plus » (2 likes). Script en liste de phrases de 7 mots, « Et là », « Nintendo l''a fait exprès, pour te surprendre »,
+    accroche « …, pourquoi ? » sans réponse, aucun avis.'
+  regle: 'Écrire comme un vrai fan qui raconte à un pote : longueurs de phrase variées, au moins une réaction ou un avis perso,
+    un détail de connaisseur, jamais d''intention inventée ni de tic d''IA (« Et là », « pour te surprendre », « Imaginez
+    », « Plot twist », « …, pourquoi ? »).'
+  etape: ecriture
+  motif: chat ?gpt|écrit par (une )?ia|sonne (écrit par une )?ia|robotique
+  depuis: 2026-12-06 14:30
+  statut: reglee
+- id: public-le-son-de-la-musique-trop-fort
+  date: '2026-12-06'
+  symptome: 'commentaire (wtfclub, « 5 clips tout doux : le chaton qui défie un élu », 1 like(s)) : Le son de la musique trop
+    fort et ta voix pas asser.  Mais ton vidéo est positif, alors continue et améliore-toi.'
+  regle: Sous la voix, la musique reste à ≈ -18 dB (0,017) et ne remonte qu'dans les vraies pauses ; la voix domine toujours.
+  garde: son.MUSIQUE_SOUS_VOIX / MUSIQUE_PAUSE ; test test_public_le_son_de_la_musique_trop_fort
+  etape: montage
+  motif: musique trop fort|voix pas ass?ez|on entend pas la voix
+  depuis: 2026-12-06 16:00
+  statut: reglee
+- id: commentaires-pris-en-compte
+  symptome: 'Les commentaires YouTube étaient relevés (analyste) mais jamais exploités : « écrit par chat gpt », « musique
+    trop fort » restaient sans effet (créateur : « pourquoi il ne les prend pas en compte ? »).'
+  regle: 'Chaque commentaire critique est classé à chaque ronde : leçon connue → régression de son garde-fou à corriger ;
+    inconnu → nouvelle leçon à traiter. Le rédacteur reçoit les reproches du public mot pour mot.'
+  garde: lecons.retours_public (dans apprendre) + lecons.regles('ecriture') ; test test_commentaires_pris_en_compte
+  etape: controle
+  motif: commentaire .*(ignoré|pas pris en compte)
+  depuis: 2026-12-06 16:00
+  statut: reglee
+- id: plus-de-a-verifier
+  symptome: 8 vidéos « à vérifier » attendaient le créateur dans l'appli ; il n'a pas le temps de les juger (06/12).
+  regle: En validation auto, une vidéo qui rate le contrôle est TOUJOURS jetée (jamais « à vérifier ») ; le créneau est réécrit
+    jusqu'à 8 refus par jour et par chaîne, puis publier.combler remplit le jour. La ronde lit les rejets et corrige les causes
+    et les fausses alertes.
+  garde: 'fabrique : plus de plafond à 3 refus avant « à vérifier » ; test test_plus_de_a_verifier'
+  etape: controle
+  motif: à vérifier|a_verifier
+  depuis: 2026-12-06 16:00
+  statut: reglee
+- id: fausse-alerte-homophones
+  symptome: '« Voix mal prononcée (« aux » dit « au ») » : au/aux se prononcent pareil, la transcription ne peut pas les distinguer
+    ; fausse alerte qui bloquait deux vidéos Story2fou.'
+  regle: Les homophones (au/aux, il/ils, elle/elles, leur/leurs) ne sont jamais des fautes de voix.
+  garde: voix.HOMOPHONES dans fautes_orales ; test test_fausse_alerte_homophones
+  etape: controle
+  motif: « aux » dit « au »|« au » dit « aux »
+  depuis: 2026-12-06 16:00
+  statut: reglee
+- id: dessin-lie-a-son-texte
+  symptome: 'Frigo ép. 2 « 40 ans de loyer », réécrit le 05/12 sous le même nom (tribunal, tapis roulant) : refabriqué avec
+    les dessins, la voix et les clips de sa 1re version, qui rejouait l''épisode 1 (porte, pluie, parapluie rouge, parchemin).
+    Le créateur : « les séquences viennent de la première vidéo ».'
+  regle: Une image n'est reprise que si elle a été faite pour la même description ; réécrire un épisode efface toute son ancienne
+    version (dessins, voix, montage, clips). Seules les fiches héritées des épisodes précédents restent.
+  etape: dessin
+  motif: anciennes? (images|s[ée]quences|version)|premi[eè]re vid[ée]o
+  depuis: '2026-12-06'
+  statut: reglee
+- id: scenes-jamais-rejouees
+  symptome: Les épisodes 2 et 3 de Frigo montraient les mêmes plans que l'épisode 1 ; la règle serie-sans-repetition ne comparait
+    que le titre et le résumé.
+  regle: Chaque plan montre une situation nouvelle ; plus de 2 plans qui reprennent l'action et le lieu d'un plan d'un épisode
+    sorti → l'épisode est refusé. Les scènes de chaque épisode sont gardées dans la bible.
+  etape: ecriture
+  motif: rejouent des sc[èe]nes|m[êe]mes? (plans|sc[èe]nes)
+  depuis: '2026-12-06'
+  statut: reglee
+- id: correctif-retroactif
+  symptome: 'Le créateur : « les correctifs une fois faits ne corrigent pas ce qui a déjà été fait ? ». Les épisodes écrits
+    avant la règle de redite ont continué leur route ; les vidéos programmées ne repassaient que le contrôle de la voix.'
+  regle: Une règle s'applique à tout ce qui n'est pas encore sorti, quel que soit le jour de fabrication. Un épisode en attente
+    de dessins, une vidéo prête et une vidéo déjà programmée repassent le contrôle complet d'aujourd'hui ; un défaut bloquant
+    → jetée (retirée de YouTube si envoyée) et le créneau est réécrit. Un épisode jeté sort de la bible et la série est renumérotée.
+  etape: publication
+  motif: fabriqu[ée]e? avant|ancienne r[èe]gle|d[ée]j[àa] fait
+  depuis: '2026-12-06'
+  statut: reglee
+- id: jetee-retiree-de-youtube
+  symptome: Une vidéo Frigo jetée (08/12, plans de l'épisode 1) restait en privé sur la chaîne et passait pour un épisode
+    en ligne.
+  regle: Une vidéo jetée encore privée sur YouTube (moins de 50 vues) en est supprimée ; une vidéo publique n'est jamais supprimée
+    par ce nettoyage.
+  etape: publication
+  motif: jet[ée]e.*priv[ée]e|encore en priv[ée]
+  depuis: '2026-12-06'
+  statut: reglee
+- id: fiche-dans-la-serie
+  symptome: Les fiches des persos Frigo étaient rangées dans le dossier d'un épisode ; réécrire ou jeter cet épisode les effaçait,
+    et un perso déjà vu à l'écran aurait été redessiné de zéro avec une autre allure.
+  regle: Les fiches vivent dans data/series/<chaîne>/ ; un perso déjà montré sans fiche ne se dessine pas (alerte), sauf fiche
+    retirée exprès (redessin voulu, ex. design A du 06/12).
+  etape: dessin
+  motif: fiche perdue|autre allure|redessin[ée] de z[ée]ro
+  depuis: '2026-12-06'
+  statut: reglee
+- id: persos-figes
+  symptome: 'Frigo : les persos ont changé d''allure entre l''ép. 1 et l''ép. 2 (fiches redessinées de zéro), et leurs mains
+    restaient roses (peau humaine) alors que la consigne disait « même couleur que le fruit ». Le créateur : « faudrait pas
+    que les personnages changent à chaque vidéo », « la couleur de peau doit correspondre au fruit ».'
+  regle: 'Un perso est figé : sa fiche ne se redessine jamais de zéro ; une retouche (peau, tenue, meilleur dessin) part de
+    son ancienne image avec le même visage, un seul épisode la refait et les suivants l''attendent ; tout plan dessiné avec
+    une ancienne fiche est refait ; un épisode pas encore sorti dont un perso a changé repart au dessin. La couleur de peau
+    de chaque perso est écrite en toutes lettres (bible persos.peau) dans sa fiche et dans chaque plan.'
+  etape: dessin
+  motif: (persos?|personnages?) (ont )?chang|peau|mains? roses?|couleur du fruit
+  depuis: '2026-12-06'
+  statut: reglee
+- id: trier-avant-ecrire
+  symptome: 'Quota IA saturé chaque jour (400 à 560 appels du rédacteur) alors que 2 scripts sur 3 étaient jetés, dont beaucoup
+    pour une limite du thème connue d''avance (« GTA : max 1 sur 5 »).'
+  regle: 'Ce que le contrôle refuserait à coup sûr (limite du thème atteinte, titre interdit) est écarté avant d''écrire ;
+    les sujets peu prioritaires du thème passent en dernier, jamais imposés (GTA, créateur 06/12 : « pas interdit, pas une
+    priorité ; 10 vidéos sans GTA, on s''en fout »).'
+  etape: ecriture
+  motif: limites du th[èe]me|trop de «
+  depuis: '2026-12-06'
+  statut: reglee
+- id: capacite-en-anneaux
+  symptome: 'La carte Capacité de l''appli listait des noms de modèles et des chiffres bruts (« neurons · cloudflare 8935
+    » en vert alors que la limite est 9000). Le créateur : « trop nerd », « des cercles avec le pourcentage dedans, comme
+    sur Claude ».'
+  regle: La capacité se lit par famille (Écriture, Voix, Dessins, YouTube) en anneau avec le % de la limite du jour et une
+    phrase simple (« Plein, reprend vers 3 h ») ; les noms de modèles restent dans un détail replié, en mots simples.
+  etape: appli
+  motif: trop nerd|je comprends pas
+  depuis: '2026-12-06'
+  statut: reglee
+- id: compilation-controlee
+  date: '2026-12-06'
+  symptome: 'Compilations longues du dimanche sans miniature et faites de Shorts mal montés (30 sur 36 rataient le contrôle
+    d''aujourd''hui : voix de secours, scripts trop longs, clips coupés)'
+  regle: Une compilation ne prend que des Shorts qui passent le contrôle d'aujourd'hui, a toujours sa miniature, et repasse
+    le contrôle avant l'envoi comme toute vidéo
+  motif: compilation sans miniature|Short .* rate le contrôle
+  statut: reglee
+- id: savoir-faire-prive
+  date: '2026-12-07'
+  symptome: 'Le dépôt public squabot-usine montrait en clair tout le savoir-faire (consignes du rédacteur, règles de montage,
+    stratégie, tournée) : n''importe qui pouvait le recopier'
+  regle: Le savoir-faire vit dans le dépôt privé (recettes/, docs/) ; le moteur public le lit au lancement ; le dépôt public
+    est « tous droits réservés »
+  motif: recette privée absente
+  statut: reglee
+- id: reponses-commentaires
+  date: '2026-12-07'
+  symptome: 'Les commentaires restaient sans réponse sur YouTube : la tournée de nuit écrivait des brouillons dans commentaires.json
+    que rien n''envoyait (créateur, 07/12 : « j''aurais bien aimé une réponse sur la vidéo du rugby »)'
+  regle: Chaque commentaire reçoit une réponse jeune, positive, honnête, dans le sens de la personne, qui relance la discussion,
+    sans fait inventé ; critiques reconnues avec ce qu'on change ; spams, insultes et sujets sensibles ignorés ; toutes chaînes,
+    toutes plateformes
+  motif: commentaire sans réponse
+  statut: reglee
+- id: voix-pro-par-chaine
+  date: '2026-12-07'
+  symptome: Voix jugées « pas humaines, pas françaises de France, on dirait un Québécois » ; même consigne « voix grave 30-35
+    ans » partout (créateur, 07/12)
+  regle: Une voix par chaîne choisie au casting (Story2fou Orus, Glitch2fou Fenrir, WTF Club Puck) avec le modèle gemini-3.8-flash-tts
+    et une consigne « jeune Parisien, accent de France, accroche attaquée fort » ; Frigo Drama en gemini-2.5-pro-preview-tts
+    ; clé payante GEMINI_CLE_PRO d'abord, repli gratuit si crédits épuisés ; noms étrangers via la prononciation (Al-Nassr
+    dit Al-Nasser)
+  motif: voix pas humaine
+  statut: reglee
+- id: consigne-lue-a-voix-haute
+  date: '2026-12-07'
+  symptome: 'Le modèle 3.8 lisait la consigne (« Lis ce texte comme un jeune Parisien… ») avant le texte : 25 s de consigne
+    dans la voix'
+  regle: 'Pour les modèles 3.x, la consigne est balisée « [Consigne de jeu, à ne pas lire : …] » ; après chaque voix, si Whisper
+    entend la consigne, la voix est refaite'
+  motif: consigne lue
+  statut: reglee
+- id: reponses-jamais-automatisees
+  date: '2026-12-07'
+  symptome: 'Réponse proposée à « écrit par ChatGPT » : « on teste des trucs… Tu préférerais quel genre de ton ? » — trahit
+    une chaîne automatisée (créateur, 07/12 : « surtout pas ça, personne ne doit savoir que ce n''est pas un humain »)'
+  regle: Une réponse ne parle jamais d'IA, de ChatGPT, de bot, de tests ni de fabrication, ne demande jamais quel ton préférer
+    ; reproche « ça fait IA » → réponse sur le fond seulement ; question sérieuse « es-tu un robot ? » → pas de réponse (jamais
+    de mensonge)
+  motif: réponse qui trahit l'automatisation
+  statut: reglee
+- id: audience-lue-par-le-redacteur
+  date: '2026-12-07'
+  symptome: L'âge, le sexe et le pays du public étaient mesurés (diagnostic) mais personne ne s'en servait pour écrire ; Story2fou
+    est regardée à 61 % par des plus de 55 ans sans que le rédacteur le sache
+  regle: 'Chaque script est écrit pour le public réel de sa chaîne (YouTube Analytics 28 j : âge, sexe, pays) : angle, références
+    et mots adaptés, sans jamais nommer ce public'
+  motif: public ignoré
+  statut: reglee
+- id: monteur-gemini
+  date: '2026-12-07'
+  symptome: 'Le contrôle IA ne voyait qu''une planche d''images fixes (1 image/s), sans le son : voix décalée, temps morts,
+    musique trop forte, accroche molle passaient ; et aucune piste d''amélioration du montage (créateur, 07/12 : « au niveau
+    du montage aucune suggestion ni amélioration »)'
+  regle: 'Chaque vidéo finie est REGARDÉE ET ÉCOUTÉE en entier par Gemini avant publication : défauts graves = vidéo jetée
+    et refaite ; il rend aussi la note du spectateur, la seconde où l''on décroche et 3 à 6 retouches de montage horodatées,
+    gardées pour la ronde. La planche reste en secours si Gemini ne répond pas'
+  motif: contrôle aveugle au son et au rythme
+  statut: reglee
+- id: bible-de-montage-virale
+  date: '2026-12-07'
+  symptome: 'Nos Shorts n''avaient ni les bruitages, ni les effets, ni le rythme des chaînes à millions de vues (créateur,
+    07/12 : « il nous manque des effets, des sound effects et du montage 2026 ») ; les Shorts viraux n''étaient décortiqués
+    que pour l''écriture'
+  regle: Chaque semaine, Gemini 4 regarde et écoute les Shorts hors norme de chaque niche et relève leur montage à la seconde
+    (coupes, zooms, bruitages et sur quel moment, effets, sous-titres, musique) ; la bible de la chaîne qui en sort guide
+    le montage. On copie la technique, jamais le contenu
+  motif: montage sans référence virale
+  statut: reglee
+- id: realisateur-gemini
+  date: '2026-12-07'
+  symptome: 16 bruitages seulement, posés à la main par le rédacteur ou jamais ; aucun zoom sur les moments forts ; les plans
+    dont l'image ne colle pas à la voix n'étaient vus qu'après fabrication (essais ratés jetés)
+  regle: Avant chaque montage, Gemini lit le script, ses plans et la bible de la chaîne, choisit dans 320 bruitages libres
+    (SFX Kit, CC0, avec leur point de synchro) ceux qui tombent sur des mots précis, zoome les moments forts (jamais deux
+    plans de suite) et signale les plans qui ne collent pas ; un son inconnu ou un mot absent du script est refusé
+  motif: montage sans bruitages ni zooms
+  statut: reglee
+- id: retouches-du-monteur
+  date: '2026-12-07'
+  symptome: 'Le monteur Gemini proposait des retouches (son d''origine inaudible, musique trop forte, zoom sur le moment fort,
+    bruitage manquant) mais personne ne les appliquait : la vidéo partait telle quelle (créateur, 07/12 : « les retours de
+    Gemini ne peuvent pas améliorer la qualité au fur et à mesure jusqu''à être parfait ? »)'
+  regle: 'Une vidéo sans défaut grave mais avec des retouches est remontée UNE fois : mixage corrigé par le code (musique
+    ×0,7/×1,3, son d''origine moins écrasé), bruitages et zooms reposés par le réalisateur avec les retouches, puis regardée
+    de nouveau par le monteur ; sauf si le créneau est à moins de 3 h'
+  motif: retouches ignorées
+  statut: reglee
