@@ -47,7 +47,10 @@ class Rendu:
         self.impacts = [p["_tampon_t"] for p in self.plans if p.get("_tampon_t") is not None]
         self.rng = np.random.default_rng(1)
         self.flous = {}
+        self.theme = theme
         self.habillage = self._habillage(video)
+        tr = self.habillage["transitions"]       # 07/12 : la sorte de chaque passage est connue du mixage (bruitage assorti)
+        for i, q in enumerate(self.plans[1:], 1): q["_transition"] = q.get("transition", tr[i % len(tr)])
         g = [Image.fromarray(self.rng.normal(128, 18, (H // 2, W // 2)).clip(0, 255).astype("uint8")).resize((W, H)) for _ in range(6)]
         self.grain = [Image.merge("RGB", (x, x, x)) for x in g]
         yy, xx = np.mgrid[0:H, 0:W]
@@ -60,7 +63,8 @@ class Rendu:
         """Tiré au sort à partir de l'identifiant de la vidéo (reproductible) ; `habillage` dans video.json l'emporte."""
         import hashlib
         r = np.random.default_rng(int(hashlib.md5(str(v.get("id", "")).encode()).hexdigest()[:8], 16))
-        tr = list(self.TRANSITIONS); r.shuffle(tr)
+        # 07/12 (créateur : « diversifier les effets, une boîte par chaîne ») : la chaîne choisit sa boîte de transitions
+        tr = list((getattr(self, "theme", None) or {}).get("transitions") or self.TRANSITIONS); r.shuffle(tr)
         h = {"sous_titres_y": int(r.choice([1340, 1440, 1520])), "sous_titres_taille": float(r.choice([0.9, 1.0, 1.08])),
              "sous_titres_style": "contour", "mot_cle": "or",          # 04/12 : blanc + contour, mot fort jaune pur (Shorts viraux)
              "transitions": tr, "grain": float(r.choice([0.04, 0.06, 0.08]))}
@@ -348,7 +352,7 @@ class Rendu:
         k = (t - p["_debut"]) / self.DUREE_TR
         if idx > 0 and 0 <= k < 1:
             tr = self.habillage["transitions"]
-            sorte = p.get("transition", tr[idx % len(tr)])
+            sorte = p.get("_transition") or p.get("transition", tr[idx % len(tr)])
             if sorte != "coupe":
                 avant = Image.new("RGB", (W, H), self.FOND)
                 self.plan(self.plans[idx - 1], p["_debut"] - 0.001, avant)
@@ -385,6 +389,33 @@ class Rendu:
             base = np.array(Image.blend(a, b, e)).astype(np.float32)
             base += m[..., None] * np.array([255, 150, 60]) * 0.9 * math.sin(math.pi * k)
             return Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
+        if sorte == "whip":          # whip-pan : filé horizontal très flou, l'image change au milieu
+            x = int(W * e); out = Image.new("RGB", (W, H))
+            out.paste(a, (-x, 0)); out.paste(b, (W - x, 0))
+            f = 2 + int(28 * math.sin(math.pi * k))          # flou de bougé : on écrase puis on réétire en largeur
+            return out.resize((max(8, W // f), H), Image.BILINEAR).resize((W, H), Image.BILINEAR)
+        if sorte == "zoomin":        # punch-in : l'ancien plan fonce vers nous, le nouveau arrive en dézoomant
+            if k < 0.5:
+                z = 1 + 1.2 * ease(k * 2); src = a
+            else:
+                z = 1 + 0.5 * (1 - ease((k - 0.5) * 2)); src = b
+            x0, y0 = int((W * z - W) / 2), int((H * z - H) / 2)
+            return src.resize((int(W * z), int(H * z)), Image.BILINEAR).crop((x0, y0, x0 + W, y0 + H))
+        if sorte == "glitch":        # décalage RVB + tranches déplacées, l'image change à mi-chemin
+            src = np.array(a if k < 0.5 else b)
+            g = np.random.default_rng(int(k * 1000))
+            force = math.sin(math.pi * k)
+            d = int(40 * force)
+            out = src.copy()
+            out[..., 0] = np.roll(src[..., 0], d, 1); out[..., 2] = np.roll(src[..., 2], -d, 1)
+            for _ in range(int(10 * force)):
+                y = int(g.integers(0, H - 60)); h = int(g.integers(12, 90)); dx = int(g.integers(-160, 160) * force)
+                out[y:y + h] = np.roll(out[y:y + h], dx, 1)
+            return Image.fromarray(out)
+        if sorte == "pixel":         # pixelisation qui grossit puis se résout sur le nouveau plan
+            src = a if k < 0.5 else b
+            n = max(1, int(1 + 60 * math.sin(math.pi * k)))
+            return src.resize((max(1, W // n), max(1, H // n)), Image.BILINEAR).resize((W, H), Image.NEAREST)
         return Image.blend(a, b, e)   # fondu
 
     def planche(self, chemin, pas=1.0):

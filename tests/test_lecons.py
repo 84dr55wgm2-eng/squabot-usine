@@ -2430,3 +2430,18 @@ def test_bible_jamais_videe(tmp_path, monkeypatch):
     monkeypatch.setattr(montage_viral, "regarder", lambda yid: None)
     montage_viral.bible(1)
     assert "videos: 3" in (a / "montage_viral.yaml").read_text()
+
+
+def test_transitions_par_chaine():
+    """07/12 : chaque chaîne a sa boîte de transitions, et chaque transition son bruitage assorti."""
+    from squabot import rendu, config
+    from PIL import Image
+    a, b = Image.new("RGB", (rendu.W, rendu.H), (200, 0, 0)), Image.new("RGB", (rendu.W, rendu.H), (0, 0, 200))
+    R = rendu.Rendu.__new__(rendu.Rendu)
+    for s in ("whip", "zoomin", "glitch", "pixel"):
+        assert R.transition(s, a, b, 0.2).size == (rendu.W, rendu.H)
+        assert R.transition(s, a, b, 0.9).getpixel((540, 960))[2] > 100      # la fin montre le nouveau plan
+    for cid, c in config.comptes().items():
+        if c.get("actif", True): assert (config.themes().get(c.get("theme")) or {}).get("transitions"), cid
+    src = (config.Path(__file__).resolve().parent.parent / "squabot" / "son.py").read_text() if hasattr(config, "Path") else open("squabot/son.py").read()
+    assert "assortis" in src and "_transition" in open("squabot/fabrique.py").read()

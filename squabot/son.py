@@ -133,8 +133,16 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
         coups[i:i + L] += (np.sin(2 * np.pi * (90 * np.exp(-k * 8) + 38) * k) * np.exp(-k * 7)
                            + np.random.default_rng(i).standard_normal(L) * np.exp(-k * 45) * 0.5) * 0.55
     # « whoosh » discret à chaque changement de plan (recette des Shorts viraux) : souffle filtré qui monte puis s'éteint
+    # 07/12 (créateur : « des bruitages sur les transitions ») : chaque sorte de transition a son bruitage du kit
+    assortis = {"glitch": "digital-glitch-clear", "pixel": "digital-glitch-subtle", "whip": "swipe-fast-firm",
+                "glisse": "swipe-fast-soft", "zoomin": "move-zoom-in", "zoom": "move-zoom-in",
+                "flash": "mechanical-shutter-light", "brulure": "reverse-whoosh-short-soft"}
     for j, c in enumerate(coupes):
+        c, sorte = c if isinstance(c, (tuple, list)) else (c, None)
         if any(abs(c - s) < 0.4 for s in impacts): continue        # déjà un impact à cet endroit
+        if sorte in assortis and (b := sfx(assortis[sorte], sr)) is not None:
+            k = kit(assortis[sorte]) or {}
+            poser(coups, b, c - float(k.get("sync_at") or 0), sr, 0.5 * 10 ** ((k.get("sous_voix_db") or 0) / 20)); continue
         if whoosh[j % 2] is not None:                  # le souffle culmine sur la coupe (≈ 0,2 s dans le fichier)
             poser(coups, whoosh[j % 2], c - 0.16, sr, 0.32); continue
         L = int(0.32 * sr); i = max(0, int((c - 0.16) * sr)); L = min(L, n - i)

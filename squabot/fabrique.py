@@ -1170,7 +1170,7 @@ def fabriquer(dossier, planche_seule=False):
         fichier_musique, credit_musique = f()
         if fichier_musique: break
     son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
-              coupes=[p["_debut"] for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])],
+              coupes=[(p["_debut"], p.get("_transition")) for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])],
               gain_musique=float((v.get("mix") or {}).get("musique", 1.0)) * float(th.get("musique_gain", 1.0)))
     son_des_clips(v["_plans"], clips, dossier / "mix.wav", float((v.get("mix") or {}).get("ratio_clips", 4)), voix_seule=wav)
     print("Rendu…", flush=True)
