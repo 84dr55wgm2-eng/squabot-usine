@@ -54,8 +54,9 @@ def monter(binaire, plans, sortie, transitions=None, duree_tr=0.5):
     for i, f in enumerate(plans):
         m = c.appel("media.import", path=chemin, file=str(pathlib.Path(f).resolve()))
         print("  import :", json.dumps(m)[:400], flush=True)
-        mid = m.get("id") or m.get("mediaId") or (m.get("media") or {}).get("id")
-        duree = float(m.get("duration") or (m.get("media") or {}).get("duration") or 2.5)
+        mid = m.get("createdId") or m.get("id") or m.get("mediaId") or (m.get("media") or {}).get("id")
+        lon = (((m.get("project") or {}).get("media") or {}).get(mid) or {}).get("length")
+        duree = lon / 705_600_000 if lon else 2.5   # unités de Concat : 705 600 000 par seconde
         print(f"plan {i + 1} : {mid} ({duree:.2f} s)", flush=True)
         c.appel("edit.apply", path=chemin, command={"op": "addClipAtFirstFree", "mediaId": mid, "start": debut})
         if i:
