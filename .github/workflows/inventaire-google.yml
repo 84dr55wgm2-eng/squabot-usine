@@ -1,0 +1,15 @@
+name: inventaire-google
+on:
+  workflow_dispatch:
+  push:
+    paths: [outils/inventaire_google.py]
+permissions: {contents: read}
+jobs:
+  inventaire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 outils/inventaire_google.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
