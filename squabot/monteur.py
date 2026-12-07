@@ -69,7 +69,8 @@ def regarder(v, mp4, envoyer=None):
             print("  monteur : vidéo illisible :", str(e)[:120], flush=True); return None
         b64 = base64.b64encode(f.read_bytes()).decode()
     corps = {"contents": [{"parts": [{"inline_data": {"mime_type": "video/mp4", "data": b64}}, {"text": consigne(v)}]}],
-             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2, "maxOutputTokens": 3000}}
+             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2, "maxOutputTokens": 3000,
+                                  "thinkingConfig": {"thinkingLevel": "low"}}}   # 07/12 : la réflexion coûtait plus que la vidéo
     envoyer = envoyer or _envoyer
     for cle, modele in _cles():
         try:

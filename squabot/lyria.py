@@ -63,7 +63,7 @@ def juger(mp3, chaine, description, envoyer=None):
     return None, "pas d'écoute"
 
 
-def remplir(par_chaine=4, maxi=24):
+def remplir(par_chaine=2, maxi=15):
     """Ajoute jusqu'à `par_chaine` morceaux gardés par chaîne active (banque plafonnée à `maxi`)."""
     for cid, c in config.comptes().items():
         if not c.get("actif", True): continue

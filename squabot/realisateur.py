@@ -36,7 +36,8 @@ def invite(v):
 
 def demander(texte, envoyer=None):
     corps = {"contents": [{"parts": [{"text": texte}]}],
-             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3, "maxOutputTokens": 4000}}
+             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3, "maxOutputTokens": 4000,
+                                  "thinkingConfig": {"thinkingLevel": "low"}}}
     cles = [c for c in ((os.environ.get("GEMINI_API_KEY") or "").strip(), (os.environ.get("GEMINI_CLE_PRO") or "").strip()) if c]
     for m in MODELES:
         for cle in cles:

@@ -117,7 +117,7 @@ def _gemini_audio(corps, consigne=None, texte=None):
                                          json.dumps(corps).encode(), {"Content-Type": "application/json", "x-goog-api-key": cle})
             try:
                 from . import budget       # 07/12 : clé payante comptée et plafonnée aux crédits de l'abonnement
-                if not budget.autorise(cle): err.append(f"{modele}: crédits du mois épuisés"); continue
+                if not budget.autorise(cle, vital=True): err.append(f"{modele}: crédits du mois épuisés"); continue
                 with urllib.request.urlopen(req, timeout=300) as r: d = json.load(r)
                 if budget.est_pro(cle): budget.noter(modele, d.get("usageMetadata"))
                 c = (d.get("candidates") or [{}])[0]

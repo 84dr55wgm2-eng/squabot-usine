@@ -5,7 +5,7 @@ n'est plus utilisée (repli sur les gratuites) jusqu'au 1er du mois suivant.
 
 Prix volontairement surestimés (US$ par million de jetons, entrée / sortie ; Lyria : par morceau) pour rester sous le
 crédit réel. Plafond : BUDGET_PRO_USD (9 $ par défaut, marge sous les 10 $)."""
-import datetime, json, os, urllib.request
+import datetime, json, os, urllib.error, urllib.request
 
 from . import conso
 
@@ -47,10 +47,20 @@ def depense_du_mois(racine=None, maintenant=None):
     return total / 1e6
 
 
-def autorise(cle):
-    """False si la clé est la payante et que le plafond du mois est atteint."""
+def rythme(maintenant=None):
+    """Dépense permise à ce jour du mois (étalée : le monteur du 7 ne doit pas manger la voix du 25)."""
+    import calendar
+    m = maintenant or datetime.datetime.now(conso.PARIS)
+    return PLAFOND * m.day / calendar.monthrange(m.year, m.month)[1] + 0.5
+
+
+def autorise(cle, vital=False):
+    """False si la clé est la payante et que : le plafond du mois est atteint (tout) ou la dépense est en avance sur le
+    rythme du mois (sauf usage vital : voix, écriture de secours, qui gardent jusqu'au plafond)."""
     if not est_pro(cle): return True
-    try: ok = depense_du_mois() < PLAFOND
+    try:
+        d = depense_du_mois()
+        ok = d < PLAFOND and (vital or d < rythme())
     except Exception: ok = True
     if not ok: conso.noter("pro:plafond", refus=True, jour=True)
     return ok
@@ -60,13 +70,20 @@ class PlafondAtteint(RuntimeError):
     pass
 
 
-def gemini(cle, modele, corps, timeout=300):
-    """generateContent natif, compté si la clé est payante ; lève PlafondAtteint passé le plafond du mois."""
-    if not autorise(cle): raise PlafondAtteint(f"crédits Google du mois épuisés ({PLAFOND} $) : clé payante en pause")
+def gemini(cle, modele, corps, timeout=300, vital=False):
+    """generateContent natif, compté si la clé est payante ; lève PlafondAtteint passé le plafond (ou le rythme) du mois."""
+    if not autorise(cle, vital): raise PlafondAtteint(f"crédits Google du mois épuisés ({PLAFOND} $) : clé payante en pause")
     req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
                                  data=json.dumps(corps).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "x-goog-api-key": cle})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        d = json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.load(r)
+    except urllib.error.HTTPError as e:
+        # modèle qui ne connaît pas les niveaux de réflexion : même demande sans eux
+        if e.code == 400 and (corps.get("generationConfig") or {}).get("thinkingConfig"):
+            c2 = json.loads(json.dumps(corps)); c2["generationConfig"].pop("thinkingConfig")
+            return gemini(cle, modele, c2, timeout, vital)
+        raise
     if est_pro(cle): noter(modele, d.get("usageMetadata"))
     return d

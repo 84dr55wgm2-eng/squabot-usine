@@ -1451,5 +1451,13 @@
   "regle": "Avant d'écrire une réponse, on lit les permissions du jeton de la chaîne (tokeninfo) : sans youtube.force-ssl, rien n'est écrit et une alerte dit de reconnecter la chaîne depuis l'ordinateur (connexion web, la seule qui accepte cette permission)",
   "motif": "insufficient authentication scopes",
   "statut": "reglee"
+ },
+ "budget-etale": {
+  "id": "budget-etale",
+  "date": "2026-12-07",
+  "symptome": "1er jour du plafond : 4 $ estimés dépensés en un jour (Lyria 2,80 $ pour remplir les banques, monteur Carbon ~6 centimes par vidéo regardée, réflexion comprise) : à ce rythme le plafond du mois tombait vers le 10 et la voix payante avec",
+  "regle": "La dépense payante est étalée : à un jour donné, au plus plafond × jour/jours du mois (+0,5 $). En avance sur le rythme, seuls la voix et l'écriture de secours gardent la clé payante (vital) ; monteur, réalisateur, Lyria repassent sur la clé gratuite. Réflexion basse pour le monteur et le réalisateur. Lyria : un remplissage par mois, 2 morceaux par chaîne, banque plafonnée à 15",
+  "motif": "dépense payante en avance",
+  "statut": "reglee"
  }
 }
