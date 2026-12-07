@@ -177,8 +177,15 @@ def controler(v, mp4, ia=False):
         if w.get("compte") == v.get("compte") and w.get("id") != v.get("id") and w.get("credit_musique"): autres.append(w["credit_musique"])
     if v.get("credit_musique") and v["credit_musique"] in autres[-8:]:
         pb.append({"gravite": MOYEN, "quoi": "musique déjà entendue récemment sur la chaîne", "ou": v["credit_musique"]})
+    regard = None
     if ia:
-        vus = regard_ia(v, Path(mp4).parent / "planche.jpg")
+        # 07/12 (leçon monteur-gemini) : Gemini regarde ET écoute la vidéo entière ; la planche d'images fixes reste en secours
+        try:
+            from . import monteur
+            regard = monteur.regarder(v, mp4)
+        except Exception as e:
+            print("  monteur Gemini impossible :", str(e)[:120], flush=True)
+        vus = regard["problemes"] if regard else regard_ia(v, Path(mp4).parent / "planche.jpg")
         # 04/12 (fausse alerte Yamal, Iron Man, Laylow) : l'IA lit la planche (1 image/s) et prend un clip peu mobile pour
         # des « images fixes ». La mesure réelle fait foi : peu de photos et rien de figé → l'avis IA ne peut pas être grave.
         if part_fixe <= 0.3 and total_fige < 3:
@@ -196,6 +203,7 @@ def controler(v, mp4, ia=False):
               else x for x in pb]
     note = max(0, 10 - sum({GRAVE: 3, MOYEN: 1.5, CONSEIL: 0.5}.get(p["gravite"], 0) for p in pb))
     return {"note": round(note, 1), "problemes": pb, "le": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+            **({"monteur": {k: regard[k] for k in ("note_spectateur", "accroche", "decroche_a", "montage", "modele")}} if regard else {}),
             "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip,
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
 

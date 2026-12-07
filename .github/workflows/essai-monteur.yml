@@ -1,0 +1,26 @@
+# Essai du monteur Gemini (regarde et écoute les vidéos finies). Se lance quand ce fichier ou l'outil change.
+name: Essai monteur Gemini
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/essai-monteur.yml", "outils/essai_monteur.py"]
+permissions: {contents: read}
+jobs:
+  essai-monteur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SQUABOT_DONNEES: donnees
+      GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Essai
+        run: sudo apt-get install -y -q ffmpeg >/dev/null && pip install -q -r requirements.txt && python outils/essai_monteur.py

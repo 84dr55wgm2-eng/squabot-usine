@@ -1363,5 +1363,13 @@
   "regle": "Chaque script est écrit pour le public réel de sa chaîne (YouTube Analytics 28 j : âge, sexe, pays) : angle, références et mots adaptés, sans jamais nommer ce public",
   "motif": "public ignoré",
   "statut": "reglee"
+ },
+ "monteur-gemini": {
+  "id": "monteur-gemini",
+  "date": "2026-12-07",
+  "symptome": "Le contrôle IA ne voyait qu'une planche d'images fixes (1 image/s), sans le son : voix décalée, temps morts, musique trop forte, accroche molle passaient ; et aucune piste d'amélioration du montage (créateur, 07/12 : « au niveau du montage aucune suggestion ni amélioration »)",
+  "regle": "Chaque vidéo finie est REGARDÉE ET ÉCOUTÉE en entier par Gemini avant publication : défauts graves = vidéo jetée et refaite ; il rend aussi la note du spectateur, la seconde où l'on décroche et 3 à 6 retouches de montage horodatées, gardées pour la ronde. La planche reste en secours si Gemini ne répond pas",
+  "motif": "contrôle aveugle au son et au rythme",
+  "statut": "reglee"
  }
 }
