@@ -18,6 +18,6 @@ jobs:
       - env: {GPU: "${{ inputs.gpu }}"}
         run: |
           printf '{"id": "squajv/squabot-sonde-%s", "title": "squabot-sonde-%s", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": %s, "enable_internet": false, "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' "$GPU" "$GPU" "$GPU" > kaggle/sonde/kernel-metadata.json
-          kaggle kernels push -p kaggle/sonde
+          KAGGLE_ATTENTE_MAX=600 bash "$GITHUB_WORKSPACE/outils/kaggle_pousser.sh" kaggle/sonde
           for i in $(seq 1 30); do s=$(kaggle kernels status squajv/squabot-sonde-$GPU 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"; echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60; done
           mkdir -p o && kaggle kernels output squajv/squabot-sonde-$GPU -p o >/dev/null 2>&1; cat o/*.log 2>/dev/null | head -20
