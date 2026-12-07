@@ -1,4 +1,4 @@
-"""Vérifie la clé payante GEMINI_CLE_PRO (créateur, 07/12 : abonnement Google AI Pro + crédits Cloud).
+"""Vérifie (essai 3) la clé payante GEMINI_CLE_PRO (créateur, 07/12 : abonnement Google AI Pro + crédits Cloud).
 N'affiche jamais la clé. Écrit le résultat dans les données privées : data/analyse/gemini_pro.json + un court essai de voix."""
 import base64, json, os, sys, time, urllib.request, urllib.error, wave
 from pathlib import Path
