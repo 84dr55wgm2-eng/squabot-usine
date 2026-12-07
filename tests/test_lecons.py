@@ -1763,3 +1763,13 @@ def test_audience_lue_par_le_redacteur():
     assert "65 ans et plus 34 %" in r and "hommes 70 %" in r and "France 90 %" in r
     assert analyste.audience("absente", diag) == ""
     assert '"gender"' in _src("analyste") and "PUBLIC RÉEL DE LA CHAÎNE" in _src("redacteur")
+
+
+def test_comptes_partages_par_le_createur():
+    """07/12 : les comptes 𝕏 que le créateur partage sont lus sans être suivis ; ceux de « libres » sont rangés post par post."""
+    import yaml
+    f = config.RACINE / "sources" / "x.yaml"
+    if not f.exists(): pytest.skip("données privées absentes")
+    c = yaml.safe_load(f.read_text())
+    assert "messedupfoods" in c["frigodrama"] and "libres" in c
+    assert 'chaine == "libres"' in _src("x")

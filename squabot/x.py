@@ -144,6 +144,9 @@ def comptes_suivis(conf=None):
             if a.get("abonnes") is not None: e["abonnes"] = a["abonnes"]
     chaines = config.comptes()
     for chaine, pseudos in c.items():
+        if chaine == "libres":          # 07/12 (créateur) : comptes partagés, lus sans être suivis, chaque post rangé à sa chaîne
+            for ps in pseudos or []: etat.setdefault(ps, {})["partage_createur"] = True
+            continue
         for ps in pseudos or []:
             e = etat.setdefault(ps, {}); e["force"] = True
             e["theme"] = (chaines.get(chaine) or {}).get("theme", chaine); e["chaine"] = chaine
