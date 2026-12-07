@@ -8,7 +8,10 @@ from . import config, recette
 MAX_PAR_TOUR = 15                       # peu à la fois : YouTube repère les rafales de réponses automatiques
 LONGUEUR_MAX = 220
 INTERDITS = re.compile(r"https?://|www\.|#\w|abonne|abonnez|lien en bio|clique|merci pour votre retour|n'hésitez pas|"
-                       r"absolument !|tout à fait !|excellente (remarque|question)|en tant qu'(ia|assistant)", re.I)
+                       r"absolument !|tout à fait !|excellente (remarque|question)|en tant qu'(ia|assistant)|"
+                       # 07/12 (créateur) : personne ne doit deviner que la chaîne est automatisée
+                       r"\bia\b|\bi\.a\.|intelligence artificielle|chat ?gpt|gemini|claude|\brobot|\bbots?\b|automati|algorithme|"
+                       r"on teste|on a test|des tests?\b|quel (genre de )?(ton|style|voix)|tu préférerais quel", re.I)
 
 
 def verifier(reponse):

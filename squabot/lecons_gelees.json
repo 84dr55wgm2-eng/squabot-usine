@@ -1347,5 +1347,13 @@
   "regle": "Pour les modèles 3.x, la consigne est balisée « [Consigne de jeu, à ne pas lire : …] » ; après chaque voix, si Whisper entend la consigne, la voix est refaite",
   "motif": "consigne lue",
   "statut": "reglee"
+ },
+ "reponses-jamais-automatisees": {
+  "id": "reponses-jamais-automatisees",
+  "date": "2026-12-07",
+  "symptome": "Réponse proposée à « écrit par ChatGPT » : « on teste des trucs… Tu préférerais quel genre de ton ? » — trahit une chaîne automatisée (créateur, 07/12 : « surtout pas ça, personne ne doit savoir que ce n'est pas un humain »)",
+  "regle": "Une réponse ne parle jamais d'IA, de ChatGPT, de bot, de tests ni de fabrication, ne demande jamais quel ton préférer ; reproche « ça fait IA » → réponse sur le fond seulement ; question sérieuse « es-tu un robot ? » → pas de réponse (jamais de mensonge)",
+  "motif": "réponse qui trahit l'automatisation",
+  "statut": "reglee"
  }
 }

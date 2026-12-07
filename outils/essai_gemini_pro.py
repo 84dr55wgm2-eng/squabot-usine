@@ -27,25 +27,23 @@ if CLE:
     code, d = appel("models/gemini-3-flash-preview:generateContent",
                     {"contents": [{"parts": [{"text": "Réponds seulement : OK"}]}]})
     res["texte"] = {"code": code, "reponse": d["candidates"][0]["content"]["parts"][0]["text"][:40] if code == 200 else d}
-    # Vérification de la vraie chaîne de fabrication (07/12) : synthese_auto avec le réglage de chaque compte.
+    # Casting Glitch2fou (07/12 : Fenrir « pas fan ») : 5 voix, vraie fabrication, consigne de la chaîne.
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     os.environ.setdefault("SQUABOT_DONNEES", str(DON))
     from squabot import config, voix
-    texte = ("Il lui reste combien de buts avant mille ? Cristiano Ronaldo vient de marquer le neuf cent quatre-vingt-huitième. "
-             "Vendredi soir, à Riyad, tout le stade d'Al-Nassr explose.")
-    for compte in ("story2fou", "glitch2fou", "wtfclub"):
-        c = config.compte(compte)
-        voix.MODELE_PRO["nom"] = c["voix"].get("modele_gemini")
-        f = DON / "voix" / "essais" / "chaines" / f"{compte}.wav"
+    texte = ("Mario face à un dragon de film d'horreur, pourquoi ? Des anneaux de foudre partout, et Mario saute par-dessus. "
+             "Ce boss existe vraiment : Dragolos, dans Super Mario Odyssey. Quand il souffle, tu montes sur sa tête et tu arraches sa couronne.")
+    c = config.compte("glitch2fou")
+    voix.MODELE_PRO["nom"] = c["voix"].get("modele_gemini")
+    for v in ("Achird", "Zubenelgenubi", "Algenib", "Sadachbia", "Alnilam"):
+        f = DON / "voix" / "essais" / "glitch" / f"{v}.wav"
         f.parent.mkdir(parents=True, exist_ok=True)
         try:
-            duree, moteur = voix.synthese_auto(texte, str(f), c["voix"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"))
-            mots = voix.calage(str(f), texte)
-            res[f"voix_{compte}"] = {"ok": True, "secondes": round(duree, 1), "moteur": moteur,
-                                     "consigne_lue": voix.consigne_lue(texte, c["voix"].get("consigne", "")),
-                                     "entendu": " ".join(voix.ENTENDU)[:200]}
+            duree, moteur = voix.synthese_auto(texte, str(f), {**c["voix"], "voix_gemini": v}, "fr", c.get("registre", "jeune"), c.get("accent"))
+            voix.calage(str(f), texte)
+            res[f"voix_{v}"] = {"ok": True, "secondes": round(duree, 1), "consigne_lue": voix.consigne_lue(texte, c["voix"].get("consigne", ""))}
         except Exception as e:
-            res[f"voix_{compte}"] = {"ok": False, "detail": str(e)[:300]}
+            res[f"voix_{v}"] = {"ok": False, "detail": str(e)[:300]}
 # Résumé lisible dans les annotations GitHub (sans la clé).
 for k, v in res.items():
     if isinstance(v, dict):
