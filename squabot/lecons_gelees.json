@@ -1443,5 +1443,13 @@
   "regle": "Chaque jour : liste des modèles Google comparée à la veille (nouveaux / retirés) + posts des comptes d'annonces et d'astuces IA (sources/x.yaml veille_outils) triés par Gemini → data/analyse/veille_outils.md, lu par Claude à chaque reprise ; on teste tout de suite ce qui sert",
   "motif": "nouveauté ratée",
   "statut": "reglee"
+ },
+ "permission-commentaires": {
+  "id": "permission-commentaires",
+  "date": "2026-12-07",
+  "symptome": "Aucune réponse aux commentaires n'est jamais partie : YouTube répond 403 « insufficient authentication scopes » (chaînes branchées par code, qui n'accepte que la permission « publier ») ; 6 réponses réécrites par l'IA à chaque passage, pour rien",
+  "regle": "Avant d'écrire une réponse, on lit les permissions du jeton de la chaîne (tokeninfo) : sans youtube.force-ssl, rien n'est écrit et une alerte dit de reconnecter la chaîne depuis l'ordinateur (connexion web, la seule qui accepte cette permission)",
+  "motif": "insufficient authentication scopes",
+  "statut": "reglee"
  }
 }
