@@ -236,16 +236,24 @@ def ajouter(mp4, v=None, mots=None):
     eclat = _couleur_eclat(mp4, a + T_APPUI)
     from .rendu import FPS, H
     with tempfile.TemporaryDirectory() as tmp:
-        mov = Path(tmp) / "appel.mov"
-        enc = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
-                                "-s", f"{CW}x{CH}", "-r", str(FPS), "-i", "-", "-c:v", "qtrle", str(mov)], stdin=subprocess.PIPE)
-        for i in range(int((b - a) * FPS) + 1):
-            enc.stdin.write(image_anim(t["action"], i / FPS, b - a, fin, eclat).tobytes())
-        enc.stdin.close(); enc.wait()
+        from . import config
+        compte = (v or {}).get("compte") or ""
+        nom = (config.comptes().get(compte) or {}).get("nom") or compte
+        avatar = config.RACINE / "data" / "avatars" / f"{compte}.jpg"
+        carte = calque_carte(t["action"], nom, avatar, b - a, fin, tmp) if nom else None
+        mov = carte or Path(tmp) / "appel.mov"
+        cw, ch = (1080, CARTE_H) if carte else (CW, CH)
+        if not carte:                            # secours : l'ancien bouton dessiné
+            enc = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
+                                    "-s", f"{CW}x{CH}", "-r", str(FPS), "-i", "-", "-c:v", "qtrle", str(mov)], stdin=subprocess.PIPE)
+            for i in range(int((b - a) * FPS) + 1):
+                enc.stdin.write(image_anim(t["action"], i / FPS, b - a, fin, eclat).tobytes())
+            enc.stdin.close(); enc.wait()
         clic = Path(__file__).resolve().parent.parent / "sons" / "sfx" / "click.mp3"
         ms = int((a + T_APPUI) * 1000)
-        y = int(H * 0.66) - CH // 2
-        filtre = (f"[1:v]setpts=PTS+{a:.3f}/TB[b];[0:v][b]overlay=x=({W}-{CW})/2:y={y}:eof_action=pass:"
+        # la carte se pose SOUS l'action, au-dessus des sous-titres (avant : en plein milieu de l'image, sur l'action)
+        y = int(H * 0.60) if carte else int(H * 0.66) - CH // 2
+        filtre = (f"[1:v]setpts=PTS+{a:.3f}/TB[b];[0:v][b]overlay=x=({W}-{cw})/2:y={y}:eof_action=pass:"
                   f"enable='between(t,{a:.3f},{b:.3f})'[v]")
         entrees = ["-i", str(mp4), "-i", str(mov)]
         cartes = ["-map", "[v]"]
@@ -263,3 +271,78 @@ def ajouter(mp4, v=None, mots=None):
         sortie.replace(mp4)
     print(f"  appel : {t['action']} ({'dit' if t['dit'] else 'affiché'}, animé) de {a:.1f} à {b:.1f} s", flush=True)
     return mp4
+
+
+# 07/12 (créateur : « les icônes s'abonner et leurs animations, on n'a pas mieux ? ») : carte au style YouTube actuel
+# (bloc « yt-lower-third » du catalogue HyperFrames, licence du registre) : avatar de la chaîne, nom, ligne d'appel,
+# bouton noir qui passe à l'état fait sous l'appui d'un doigt. Rendue en calque transparent (ProRes 4444) par HyperFrames.
+CARTE_H = 400
+TEXTES = {   # action : (bouton, bouton fait, ligne sous le nom, icône du bouton)
+    "abonne": ("S'abonner", "Abonné", "Une vidéo chaque jour", "cloche"),
+    "like": ("J'aime", "Aimé", "Si t'as halluciné", "pouce"),
+    "commente": ("Commenter", "Envoyé", "Dis-nous ce que t'en penses", "bulle"),
+    "partage": ("Partager", "Partagé", "Envoie-la à un pote", "partage"),
+}
+SVG = {
+    "cloche": '<path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm-2 15a2 2 0 0 0 4 0" />',
+    "pouce": '<path d="M7 21H4V10h3zm2 0h8.5a2 2 0 0 0 2-1.6l1.3-6.4A2 2 0 0 0 18.8 10H14l1-4.5A1.8 1.8 0 0 0 11.8 4L9 10z" />',
+    "bulle": '<path d="M4 5h16v11H9l-5 4z" />',
+    "partage": '<path d="M14 5l7 7-7 7v-4c-6 0-9 2-11 6 1-7 4-11 11-12z" />',
+    "coche": '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+}
+
+
+def carte_html(action, nom, avatar, duree, fin, police_rel="Mont.ttf"):
+    b, fait, ligne, ic = TEXTES.get(action, TEXTES["abonne"])
+    av = (f'<img class="av" src="{avatar}">' if avatar else f'<div class="av ini">{(nom or "?")[:1]}</div>')
+    sortie = f'tl.to("#carte",{{y:{CARTE_H},opacity:0,duration:.25,ease:"power3.in"}},{duree - .3:.2f});' if not fin else ""
+    return f"""<!doctype html><html><head><meta charset="UTF-8"><script src="gsap.min.js"></script><style>
+@font-face{{font-family:T;src:url({police_rel})}}
+*{{margin:0;padding:0;box-sizing:border-box}} html,body{{background:transparent;overflow:hidden;width:1080px;height:{CARTE_H}px;font-family:T,sans-serif}}
+#carte{{position:absolute;left:50%;top:120px;transform:translateX(-50%);display:flex;align-items:center;gap:34px;background:#fff;
+ border-radius:110px;padding:28px 34px 28px 28px;box-shadow:0 10px 40px rgba(0,0,0,.35);white-space:nowrap;opacity:0}}
+.av{{width:150px;height:150px;border-radius:50%;object-fit:cover;flex-shrink:0}} .ini{{background:#ff2e4d;color:#fff;font-size:80px;display:flex;align-items:center;justify-content:center}}
+.nom{{font-size:54px;color:#0f0f0f;line-height:1.15;letter-spacing:-.01em}} .ligne{{font-size:35px;color:#606060;line-height:1.2}}
+#btn{{position:relative;height:110px;min-width:330px;padding:0 40px;border-radius:55px;background:#0f0f0f;display:flex;align-items:center;justify-content:center;margin-left:12px}}
+.t{{position:absolute;display:flex;align-items:center;gap:14px;font-size:42px;color:#fff}} .t svg{{width:46px;height:46px;fill:#fff}}
+#t2{{opacity:0}} #doigt{{position:absolute;width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.55);border:5px solid rgba(255,255,255,.9);opacity:0}}
+#onde{{position:absolute;width:96px;height:96px;border-radius:50%;border:6px solid #fff;opacity:0}}
+</style></head><body><div id="root" data-composition-id="appel" data-width="1080" data-height="{CARTE_H}" data-start="0" data-duration="{duree:.2f}">
+<div id="carte" class="clip" data-start="0" data-duration="{duree:.2f}" data-track-index="0">{av}<div><div class="nom">{nom}</div><div class="ligne">{ligne}</div></div>
+<div id="btn"><span class="t" id="t1"><svg viewBox="0 0 24 24">{SVG[ic]}</svg>{b}</span><span class="t" id="t2"><svg viewBox="0 0 24 24">{SVG["coche"]}</svg>{fait}</span>
+<div id="doigt"></div><div id="onde"></div></div></div></div>
+<script>
+window.__timelines=window.__timelines||{{}};var tl=gsap.timeline({{paused:true}});
+gsap.set("#carte",{{y:{CARTE_H},opacity:0}});gsap.set("#doigt",{{xPercent:-50,yPercent:-50,left:"70%",top:"170%",scale:1.2}});
+gsap.set("#onde",{{xPercent:-50,yPercent:-50,left:"60%",top:"50%"}});
+tl.to("#carte",{{y:0,opacity:1,duration:.45,ease:"back.out(1.5)"}},.05);
+tl.to("#doigt",{{opacity:1,left:"60%",top:"50%",scale:1,duration:.4,ease:"power3.out"}},.5);
+tl.to("#btn",{{scale:.9,duration:.12,ease:"power2.out"}},{T_APPUI:.2f});
+tl.to("#doigt",{{scale:.8,duration:.12}},{T_APPUI:.2f});
+tl.fromTo("#onde",{{opacity:.9,scale:.6}},{{opacity:0,scale:3.2,duration:.55,ease:"power2.out"}},{T_APPUI + .05:.2f});
+tl.to("#btn",{{scale:1,backgroundColor:"#{'cc0000' if action == 'abonne' else '065fd4'}",duration:.45,ease:"elastic.out(1,.45)"}},{T_APPUI + .12:.2f});
+tl.to("#btn",{{backgroundColor:"#3f3f3f",duration:.3}},{T_APPUI + .5:.2f});
+tl.to("#t1",{{opacity:0,duration:.08}},{T_APPUI + .12:.2f});tl.to("#t2",{{opacity:1,duration:.08}},{T_APPUI + .15:.2f});
+tl.to("#doigt",{{opacity:0,top:"160%",duration:.35,ease:"power2.in"}},{T_APPUI + .2:.2f});
+{sortie}
+window.__timelines["appel"]=tl;</script></body></html>"""
+
+
+def calque_carte(action, nom, avatar, duree, fin, tmp):
+    """Rend la carte en calque transparent (.mov ProRes 4444) avec HyperFrames. None si l'outil manque."""
+    import shutil
+    from .habillage_html import outil, ICI
+    outils = outil()
+    if outils is None or not (outils / "node_modules/.bin/hyperframes").exists(): return None
+    projet = Path(tmp).resolve() / "carte"; projet.mkdir(parents=True, exist_ok=True)
+    shutil.copy(outils / "node_modules/gsap/dist/gsap.min.js", projet / "gsap.min.js")
+    shutil.copy(ICI / "polices/Montserrat-ExtraBold.ttf", projet / "Mont.ttf")
+    av = None
+    if avatar and Path(avatar).exists(): shutil.copy(avatar, projet / "avatar.jpg"); av = "avatar.jpg"
+    (projet / "index.html").write_text(carte_html(action, nom, av, duree, fin))
+    sortie = Path(tmp).resolve() / "carte.mov"
+    r = subprocess.run([str(outils / "node_modules/.bin/hyperframes"), "render", str(projet), "-o", str(sortie), "--format", "mov",
+                        "-f", "30", "--quiet"], capture_output=True, text=True, cwd=outils)
+    if r.returncode != 0 or not sortie.exists():
+        print("  carte d'appel non rendue :", ((r.stdout or "") + (r.stderr or ""))[-300:], flush=True); return None
+    return sortie

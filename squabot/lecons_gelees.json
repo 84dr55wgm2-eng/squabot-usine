@@ -1565,5 +1565,13 @@
   "motif": "freeze|arrêt sur image|indice",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "carte-appel-moderne": {
+  "id": "carte-appel-moderne",
+  "symptome": "Créateur (07/12) : « les icônes s'abonner et leurs animations etc, on n'a pas mieux depuis ? » ; le bouton dessiné à la main tombait au milieu de l'image, sur l'action (PARTAGE sur la poêle de la machette).",
+  "regle": "L'appel à l'action est une carte au style YouTube actuel (avatar et nom de la chaîne, ligne d'appel, bouton qui change d'état sous un doigt), sous l'action et au-dessus des sous-titres. Toutes les chaînes.",
+  "motif": "s'abonner|icônes|bouton",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }
