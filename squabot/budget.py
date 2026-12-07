@@ -72,7 +72,8 @@ class PlafondAtteint(RuntimeError):
 
 def gemini(cle, modele, corps, timeout=300, vital=False):
     """generateContent natif, compté si la clé est payante ; lève PlafondAtteint passé le plafond (ou le rythme) du mois."""
-    if not autorise(cle, vital): raise PlafondAtteint(f"crédits Google du mois épuisés ({PLAFOND} $) : clé payante en pause")
+    if not autorise(cle, vital):     # non vital : souvent juste en avance sur le rythme du mois (budget étalé)
+        raise PlafondAtteint(f"clé payante en pause : plafond ({PLAFOND} $) ou rythme du mois dépassé")
     req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
                                  data=json.dumps(corps).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "x-goog-api-key": cle})
