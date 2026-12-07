@@ -487,6 +487,9 @@ ACTIONS_VUES = {
     "CARTON ROUGE": (("carton rouge", "expulsé", "exclu"), ("rouge", "red card", "roja", "expuls", "🟥")),
 }
 
+SPORT = ("match", "foot", "joueur", "arbitre", "ballon", "terrain", "stade", "equipe", "ligue", "coupe du monde",
+         "championnat", "attaquant", "defenseur", "gardien", "penalty", "supporter", "entraineur", "mi-temps", "nba", "tennis")
+
 
 def clip_montre(phrase, vu):
     """None si la phrase ne dit aucune action de match ; sinon l'action dite que le clip ne montre pas (ou "")."""
@@ -507,6 +510,10 @@ def actions_sans_image(v, vus):
     """Remplace par un carton les plans où une action dite n'est pas dans le clip choisi. vus : {url: vu.json}."""
     lignes = [l for l in str(v.get("script") or "").split("\n") if l.strip()]
     from .voix import _norm
+    # 07/12 (leçon actions-de-match-seulement : « BLESSÉ » posé sur un sketch bouffe de Frigo Drama) : ces actions sont
+    # celles d'un match ; hors d'un script de sport, « se tient », « frappe » ou « exclu » ne sont pas des actions de jeu.
+    if not any(re.search(r"(?<![a-z])" + m, _norm_slug(" ".join(lignes) + " " + str(v.get("titre") or ""))) for m in SPORT):
+        return v
     for p in v.get("plans") or []:
         w = next((w for w in p.get("visuels") or [] if w.get("x")), None)
         if not w or w["x"] not in vus: continue

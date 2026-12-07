@@ -1467,5 +1467,13 @@
   "motif": "compilation",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "actions-de-match-seulement": {
+  "id": "actions-de-match-seulement",
+  "symptome": "Frigo Drama « pamplemousse » : bandeau « ALORS IL A VIDÉ LE FRUIT / BLESSÉ » posé sur un sketch bouffe, le garde-fou des actions de match ayant pris « se tient » pour une blessure.",
+  "regle": "Les cartons d'action de match (penalty, but, blessé, carton rouge) ne s'appliquent qu'aux scripts de sport.",
+  "motif": "bandeau parasite|BLESSÉ",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }
