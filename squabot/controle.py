@@ -192,6 +192,13 @@ def controler(v, mp4, ia=False):
             vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
         vus = contre_verifier(v, mp4, vus)
         pb += vus
+        # 07/12 (créateur : « le bot ne sait pas ce qu'il voit ») : regard local plan par plan (vision.py) : le modèle décrit
+        # l'image sans connaître la phrase, un modèle de texte gratuit compare. Gratuit ; sauté si le modèle manque.
+        try:
+            from . import vision
+            pb += vision.regarder(v, mp4)
+        except Exception as e:
+            print("  regard local impossible :", str(e)[:120], flush=True)
     # 07/12 (NickEh30, Léon Marchand : GTA 6 à l'image sur Glitch2fou, chaîne zéro GTA) : CLIP (local, gratuit) reconnaît GTA
     # à l'image, même quand ni le titre, ni le script, ni la source ne le disent.
     th = config.themes().get((config.comptes().get(v.get("compte")) or {}).get("theme"), {}) or {}
@@ -214,6 +221,7 @@ def controler(v, mp4, ia=False):
     note = max(0, 10 - sum({GRAVE: 3, MOYEN: 1.5, CONSEIL: 0.5}.get(p["gravite"], 0) for p in pb))
     return {"note": round(note, 1), "problemes": pb, "le": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
             **({"monteur": {k: regard[k] for k in ("note_spectateur", "accroche", "decroche_a", "montage", "modele")}} if regard else {}),
+            **({"vision": v["vision"]} if v.get("vision") else {}),          # ce que le bot a vu, plan par plan
             "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip,
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
 

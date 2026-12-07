@@ -1629,5 +1629,15 @@
   "etape": "controle",
   "motif": "GTA à l'image",
   "statut": "reglee"
+ },
+ "vision-plan-par-plan": {
+  "id": "vision-plan-par-plan",
+  "date": "2026-12-07",
+  "symptome": "NickEh30 publié : la voix disait « sans aucune arme », « les portes refusent de s'ouvrir », « il passe par les toits » sur un pistolet, un fourgon stationné, un camion. Le bot ne savait pas ce qu'il voyait.",
+  "regle": "Chaque plan de la vidéo finie est DÉCRIT par un modèle de vision local (sans connaître la phrase), puis un juge de texte gratuit compare la description à la phrase dite ; 2 plans qui ne montrent pas ce qui est dit = vidéo jetée. Ce que le bot a vu est gardé dans le contrôle.",
+  "garde": "vision.regarder dans controle.controler (Qwen3-VL-2B local + recettes/vision.JUGE)",
+  "etape": "controle",
+  "motif": "la voix dit|l'image montre",
+  "statut": "reglee"
  }
 }

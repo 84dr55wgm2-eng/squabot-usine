@@ -91,6 +91,8 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg espeak-ng
           pip install -r requirements.txt
+          # 07/12 : le bot REGARDE ses plans (vision.py, Qwen3-VL-2B sur processeur)
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q "transformers>=4.57" accelerate
       - uses: actions/setup-node@v4
         with: {node-version: "22", cache: npm, cache-dependency-path: habillage/package-lock.json}
       - name: Habillage HTML (Kinetograph, HyperFrames en secours)
@@ -125,7 +127,8 @@ jobs:
           path: |
             ~/.cache/squabot
             ~/.cache/huggingface
-          key: modeles-v2
+          key: modeles-v3
+          restore-keys: modeles-
       - name: Voix et images déjà faites
         uses: actions/cache@v4
         with:
