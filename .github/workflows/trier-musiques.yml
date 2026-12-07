@@ -1,0 +1,30 @@
+# 07/12 : Gemini (clé GRATUITE seulement) écoute une fois la banque libre Mixkit et la note par chaîne.
+name: Trier la banque libre
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+concurrency: {group: trier-musiques, cancel-in-progress: false}
+jobs:
+  trier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: {SQUABOT_DONNEES: donnees}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - name: Écoute
+        env: {GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"}
+        run: python outils/trier_musiques.py
+      - name: Enregistrer
+        if: always()
+        run: |
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/musiques_notes.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git commit -qm "Notes de la banque libre (écoute Gemini gratuite)"
+          for i in 1 2 3 4; do git pull -q --rebase --autostash && git push -q && break; sleep 5; done

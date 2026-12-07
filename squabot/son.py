@@ -9,15 +9,23 @@ NOTES = {"nappe-sombre": [55, 55.4, 82.4, 110.2], "pulsation-synthe": [73.4, 110
          "tension-legere": [65.4, 98, 130.8, 196]}
 
 
-def choisir_musique(humeur, graine, eviter=()):
+def choisir_musique(humeur, graine, eviter=(), compte=None):
     """Morceau du catalogue (musiques.yaml) pour cette humeur (ou liste d'humeurs), téléchargé une fois.
     `eviter` : crédits des dernières vidéos de la chaîne, jamais repris tant qu'il reste d'autres morceaux
     (créateur, 02/12 : « toujours la même musique »). Renvoie (chemin, crédit) ou (None, None)."""
-    import hashlib, urllib.request, yaml
+    import hashlib, json, urllib.request, yaml
     from . import config, modeles
     tout = yaml.safe_load((config.RACINE / "musiques.yaml").read_text())
     cat = [m for h in ([humeur] if isinstance(humeur, str) else humeur) for m in (tout.get(h) or [])]
     if not cat: return None, None
+    # 07/12 (leçon banque-libre-triee) : les morceaux que Gemini a notés < 6 pour la chaîne (écoute unique, clé gratuite)
+    # ne sont plus tirés, tant qu'il en reste de bons
+    if compte:
+        try:
+            notes = json.loads((config.RACINE / "data" / "analyse" / "musiques_notes.json").read_text())
+            bons = [m for m in cat if (notes.get(str(m["id"]), {}).get(compte) or {}).get("note", 10) >= 6]
+            cat = bons or cat
+        except Exception: pass
     frais = [m for m in cat if not any(f"« {m['titre']} »" in str(e) for e in eviter)]
     cat = frais or cat
     m = cat[int(hashlib.md5(graine.encode()).hexdigest(), 16) % len(cat)]

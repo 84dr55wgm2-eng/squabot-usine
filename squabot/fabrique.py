@@ -960,7 +960,7 @@ def fabriquer(dossier, planche_seule=False):
     # une vidéo sur deux ; on n'en crée plus (leçon zero-generation-sans-accord)
     from . import lyria                   # (hashlib est importé en tête du module : un import local ici cassait la fabrique)
     ordre = [lambda: lyria.choisir(v["compte"], v["id"], recents[-12:]),
-             lambda: son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])]
+             lambda: son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:], compte=v["compte"])]
     if int(hashlib.md5(v["id"].encode()).hexdigest(), 16) % 2: ordre.reverse()
     fichier_musique, credit_musique = None, None
     for f in ordre:

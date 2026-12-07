@@ -1533,5 +1533,13 @@
   "motif": "UnboundLocalError",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "banque-libre-triee": {
+  "id": "banque-libre-triee",
+  "symptome": "Créateur (07/12) : « les musiques sont guez » puis « j'espère qu'on perd pas en qualité » quand la création Lyria a été coupée et la banque libre remise une vidéo sur deux.",
+  "regle": "Gemini (clé gratuite seulement) écoute une fois chaque morceau de la banque libre utilisé par une chaîne et le note pour elle ; un morceau noté < 6 n'est plus tiré pour cette chaîne tant qu'il en reste de bons.",
+  "motif": "musique ringarde|musique guez",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }
