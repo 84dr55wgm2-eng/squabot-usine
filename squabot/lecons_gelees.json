@@ -1581,5 +1581,13 @@
   "motif": "cadrage|on voit pas|coupé",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "sous-titres-avant-ecriture": {
+  "id": "sous-titres-avant-ecriture",
+  "symptome": "07/12 : trois vidéos Frigo Drama (pamplemousse, bœuf siphonné, riz en costume) écrites, fabriquées puis jetées au contrôle pour des sous-titres chinois incrustés, que la veille avait déjà lus (18 à 59 lectures par clip) ; le créneau du 08 restait vide.",
+  "regle": "Un clip dont la veille a lu des sous-titres incrustés (toutes langues, chinois compris) n'est jamais proposé au rédacteur. Toutes les chaînes.",
+  "motif": "Sous-titres étrangers|Sous-titres chinois",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }

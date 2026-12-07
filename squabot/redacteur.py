@@ -536,6 +536,18 @@ def actions_sans_image(v, vus):
     return v
 
 
+def sous_titres_incrustes(o, mini=4):
+    """07/12 (leçon sous-titres-avant-ecriture : 3 vidéos Frigo Drama jetées le même jour pour des sous-titres chinois
+    que la veille avait DÉJÀ lus) : nombre de sous-titres incrustés lus sur le clip (0 si moins de `mini`)."""
+    import re
+    from . import passages
+    lus = [str(t.get("texte", "")) for m in (o.get("vu") or {}).get("medias") or [] for t in m.get("textes_ecran") or [] if passages.sous_titre(t)]
+    cjk = sum(1 for t in lus if len(passages.CJK.findall(t)) >= 2)
+    # un panneau ou un titre incrusté (« 15 Minutes $500 ») revient à l'identique ; un sous-titre change à chaque phrase
+    differents = len({re.sub(r"[^a-z0-9]", "", t.lower())[:8] for t in lus})
+    return len(lus) if cjk >= mini or differents >= 12 else 0
+
+
 def sans_compilation(clips):
     """07/12 (leçon clip-pas-compilation) : un clip regardé de plus de DUREE_MAX_CLIP n'est jamais proposé (le rédacteur
     gardait une compilation de 7 min trois fois de suite et laissait le créneau Frigo Drama vide)."""
@@ -543,7 +555,9 @@ def sans_compilation(clips):
     garde = []
     for o in clips or []:
         d = max([m.get("duree") or 0 for m in (o.get("vu") or {}).get("medias") or [] if m.get("type", "video") == "video"] or [0])
+        st = sous_titres_incrustes(o)
         if d > DUREE_MAX_CLIP: print(f"  clip écarté : vidéo de {d / 60:.0f} min (compilation) — {o.get('url', '')}", flush=True)
+        elif st: print(f"  clip écarté : sous-titres incrustés ({st} lus, ex. chinois) — {o.get('url', '')}", flush=True)
         else: garde.append(o)
     return garde
 
