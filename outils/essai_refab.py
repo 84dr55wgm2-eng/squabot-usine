@@ -30,6 +30,9 @@ for vid in sys.argv[1:]:
         graves = [p for p in c["problemes"] if p["gravite"] == "grave"]
         print(f"::notice title={vid} note {c['note']}::" + (" | ".join(f"{p['quoi']} ({p.get('ou')})" for p in c["problemes"]) or "aucun défaut"))
         if graves: print(f"::warning title={vid} graves::" + " | ".join(p["quoi"] for p in graves))
+        if mp4.exists():                       # 07/12 : l'essai part dans l'appli (le créateur le regarde là)
+            from squabot import public
+            public.essai(mp4, v.get("titre") or vid, v.get("compte", ""), f"note {c['note']}" + (f" · {len(graves)} défaut(s) grave(s)" if graves else ""))
         for f in ("planche.jpg", "video.mp4"):
             if (d / f).exists(): shutil.copy(d / f, sortie / f"{vid[:40]}_{f}")
     except Exception as e:

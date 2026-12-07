@@ -32,6 +32,24 @@ def ecrire(sortie="etat.chiffre"):
     return True
 
 
+def essai(mp4, titre, chaine="", note="", garder=10):
+    """07/12 (créateur) : range une vidéo d'essai pour l'appli (aperçu 640 px dans data/essais/appli + essais.json)."""
+    import datetime, json, subprocess
+    from pathlib import Path
+    d = config.RACINE / "data" / "essais" / "appli"; d.mkdir(parents=True, exist_ok=True)
+    vid = "essai-" + datetime.datetime.utcnow().strftime("%m%d-%H%M%S") + "-" + "".join(c for c in Path(mp4).stem if c.isalnum())[:20]
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(mp4), "-vf", "scale=-2:640", "-c:v", "libx264", "-preset", "veryfast",
+                        "-crf", "30", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", str(d / f"{vid}.mp4")])
+    if r.returncode: return None
+    f = d / "essais.json"
+    liste = json.loads(f.read_text()) if f.exists() else []
+    quand = (datetime.datetime.utcnow() - datetime.timedelta(hours=5)).strftime("%d/%m %H:%M") + " (Ottawa)"
+    liste.insert(0, {"id": vid, "titre": titre, "chaine": chaine, "note": note, "quand": quand})
+    for x in liste[garder:]: (d / f"{x['id']}.mp4").unlink(missing_ok=True)
+    f.write_text(json.dumps(liste[:garder], ensure_ascii=False, indent=1))
+    return vid
+
+
 def medias(dossier):
     """Miniatures (m/), vignettes des sujets (s/) et photos de profil (a/) en petit format, à côté de l'état chiffré :
     images non sensibles (elles finissent publiques sur YouTube ou viennent de posts publics)."""
@@ -55,6 +73,9 @@ def medias(dossier):
         if su.get("id"): petit(config.RACINE / "data" / "x" / "vus" / su["id"] / "vignette.jpg", dossier / "s" / f"{su['id']}.jpg")
     for c in etat.get("chaines") or []:
         petit(config.RACINE / "data" / "avatars" / f"{c['id']}.jpg", dossier / "a" / f"{c['id']}.jpg", 240)
+    for x in etat.get("essais") or []:             # 07/12 : aperçus des essais, déjà réduits, copiés tels quels
+        src = config.RACINE / "data" / "essais" / "appli" / f"{x['id']}.mp4"
+        if src.exists(): (dossier / "v").mkdir(parents=True, exist_ok=True); (dossier / "v" / f"{x['id']}.mp4").write_bytes(src.read_bytes())
     apercus(etat, dossier)
 
 

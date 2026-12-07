@@ -172,7 +172,10 @@ def ecrire():
         "revenus": [round(sum(c["revenus"][0] for c in chaines), 2), round(sum(c["revenus"][1] for c in chaines), 2)],
         "vues": sum(c["vues_total"] or 0 for c in chaines), "abonnes": sum(c["abonnes"] or 0 for c in chaines),
         "chaines": chaines, "a_venir": a_venir[:20], "dernieres": [x for x in publiees if sum(1 for y in publiees[:publiees.index(x) + 1] if y["compte"] == x["compte"]) <= 30], "a_poster": a_poster[:30],
-        "a_traiter": a_traiter[:30], "alertes": alertes[:10], "sujets": sujets[:40], "tendances": tendances,
+        "a_traiter": a_traiter[:30],
+        # 07/12 (créateur : « tes vidéos d'essai, passe-les dans l'application ») : essais à regarder (data/essais/appli)
+        "essais": (json.loads(f.read_text()) if (f := config.RACINE / "data" / "essais" / "appli" / "essais.json").exists() else [])[:10],
+        "alertes": alertes[:10], "sujets": sujets[:40], "tendances": tendances,
         "decision_url": ((__import__("yaml").safe_load((config.RACINE / "cerveau.yaml").read_text()) or {}).get("appli") or {}).get("decision_url")
                         if (config.RACINE / "cerveau.yaml").exists() else None,
     }
