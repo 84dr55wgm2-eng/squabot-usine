@@ -32,7 +32,7 @@ if CLE:
                 "surtout pas québécois. Oral, débit rapide, énergie, petites respirations. Première phrase attaquée fort, "
                 "avec une vraie surprise dans la voix.")
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from squabot.voix import a_dire
+    from squabot.oral import a_dire
     brut = ("Il lui reste combien de buts avant mille ? Cristiano Ronaldo vient de marquer le neuf cent quatre-vingt-huitième. "
             "Vendredi soir, à Riyad, tout le stade d'Al-Nassr explose.")
     texte = a_dire(brut, "fr", "jeune", None, None)
