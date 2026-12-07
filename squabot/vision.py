@@ -77,3 +77,25 @@ def regarder(v, mp4, juger=None, decrire_f=None):
                    "quoi": f"(vision) la voix dit « {x['phrase'][:90]} » mais l'image montre : {x['image'][:140]} ({r.get('pourquoi', '')[:60]})",
                    "ou": f"{x['de']}→{x['a']} s"})
     return pb
+
+
+def localiser(image, cible):
+    """07/12 (créateur, Højbjerg : « une flèche sur le joueur, la vidéo en pause un instant, pour ceux qui ne le connaissent
+    pas ») : où est `cible` (« le joueur en blanc qui frappe ») sur l'image ? → (x, y, l, h) en fractions (centre et taille),
+    ou None. Qwen3-VL sait désigner un objet (cadre en millièmes de l'image)."""
+    m, p = _charger()
+    q = (f"Locate {cible} in this image. Answer only JSON: "
+         '[{"bbox_2d": [x1, y1, x2, y2], "label": "..."}]')
+    msgs = [{"role": "user", "content": [{"type": "image", "image": str(image)}, {"type": "text", "text": q}]}]
+    x = p.apply_chat_template(msgs, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt")
+    o = m.generate(**x, max_new_tokens=60, do_sample=False)
+    rep = p.batch_decode(o[:, x["input_ids"].shape[1]:], skip_special_tokens=True)[0]
+    return lire_cadre(rep)
+
+
+def lire_cadre(rep):
+    n = re.search(r"\[\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\]", rep or "")
+    if not n: return None
+    x1, y1, x2, y2 = (float(v) / 1000 for v in n.groups())
+    if not (0 <= x1 < x2 <= 1.001 and 0 <= y1 < y2 <= 1.001) or (x2 - x1) * (y2 - y1) > 0.6: return None
+    return round((x1 + x2) / 2, 3), round((y1 + y2) / 2, 3), round(x2 - x1, 3), round(y2 - y1, 3)

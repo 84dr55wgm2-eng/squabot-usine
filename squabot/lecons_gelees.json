@@ -1649,5 +1649,25 @@
   "etape": "montage",
   "motif": "sous-titres étrangers incrustés|sous-titres chinois",
   "statut": "reglee"
+ },
+ "montrer-ce-qui-est-dit": {
+  "id": "montrer-ce-qui-est-dit",
+  "date": "2026-12-07",
+  "symptome": "Story2fou, Højbjerg (kjMg9vXzYco) : la voix dit « cage vide », « il frappe, but », l'image montre la célébration ; l'action n'apparaît qu'au replay.",
+  "regle": "Chaque visuel de clip dit en anglais ce qu'il doit montrer (montre) ; la fabrique cale le passage sur la seconde du clip qui le montre le mieux (CLIP, ±6 s), sans repasser un passage déjà vu.",
+  "garde": "fabrique.montrer() dans vertical() ; consigne REGLES_CLIP ; test_montrer_ce_qui_est_dit.",
+  "etape": "montage",
+  "motif": "on ne voit pas|ne montre pas ce que dit la voix",
+  "statut": "reglee"
+ },
+ "fleche-visee": {
+  "id": "fleche-visee",
+  "date": "2026-12-07",
+  "symptome": "Højbjerg : quand la voix nomme un joueur, ceux qui ne le connaissent pas ne savent pas qui c'est ; la flèche était placée au jugé par le rédacteur.",
+  "regle": "Sport : la 1re fois qu'un joueur visible est nommé, pause 0,6 s + flèche + ding ; la flèche est visée par la vision locale (Qwen3-VL désigne la cible sur l'image réellement montée).",
+  "garde": "fabrique.viser() + vision.localiser() ; consigne REGLES_CLIP ; test_fleche_visee.",
+  "etape": "montage",
+  "motif": "qui est le joueur|flèche à côté",
+  "statut": "reglee"
  }
 }

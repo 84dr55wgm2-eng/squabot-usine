@@ -1,4 +1,5 @@
 """Fabrication d'une vidéo à partir de son fichier video.json : voix, calage, images, rendu, son, miniature."""
+import tempfile
 import os
 import hashlib, json, re, subprocess, time
 from pathlib import Path
@@ -414,6 +415,51 @@ def rythme(duree, graine="", tf=None, z=1.0):
     return (f",zoompan=z='{expr}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={W}x{H}:fps={FPS}")
 
 
+def montrer(f, debut, lng, deja, texte, rayon=6.0, pas=0.5, gain=0.015):
+    """Début (±rayon s) dont les images ressemblent le plus à `texte` (anglais, ce qu'on doit voir : « empty goal net »),
+    sans passage déjà montré ni fenêtre invalide. On ne bouge que si c'est nettement mieux que le choix du rédacteur."""
+    try:
+        import cv2, numpy as np
+        from . import passages, pertinence
+        prof = passages.profil(f)
+        cap = cv2.VideoCapture(f); fin = (cap.get(7) or 0) / (cap.get(5) or 30)
+        d = Path(tempfile.mkdtemp()); ts = []
+        t = max(0.0, debut - rayon)
+        while t <= min(fin - 0.3, debut + rayon + lng):
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, im = cap.read()
+            if ok: cv2.imwrite(str(d / f"{len(ts)}.jpg"), cv2.resize(im, (320, int(320 * im.shape[0] / im.shape[1])))); ts.append(t)
+            t += pas
+        cap.release()
+        if len(ts) < 3: return debut
+        sc = pertinence.scores([str(d / f"{i}.jpg") for i in range(len(ts))], [texte])[:, 0]
+        def note(a):        # moyenne sur la 1re moitié de la fenêtre : on voit la chose DÈS le début du plan
+            v = [x for t, x in zip(ts, sc) if a - 1e-6 <= t <= a + max(pas, lng / 2)]
+            return float(np.mean(v)) if v else -1
+        cands = [a for a in ts if a + lng <= fin + 0.1 and not any(a < b - 0.2 and a + lng > c + 0.2 for c, b in deja)
+                 and (not prof or passages.valide(prof, a, lng))]
+        if not cands: return debut
+        ref = note(debut); best = max(cands, key=note)
+        print(f"  montrer « {texte} » : {debut:g} s ({ref:.3f}) → {best:g} s ({note(best):.3f})", flush=True)
+        return best if note(best) > ref + gain else debut
+    except Exception as e:
+        print("  montrer : impossible,", str(e)[:120], flush=True); return debut
+
+
+def viser(clip, fleche, t=0.3):
+    """Centre (x, y, l, h) de la cible de la flèche sur l'image du clip monté à t s (vision locale), ou None."""
+    try:
+        import cv2
+        from . import vision
+        cap = cv2.VideoCapture(str(clip)); cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, float(t)) * 1000 + 40); ok, im = cap.read(); cap.release()
+        if not ok: return None
+        f = Path(clip).with_suffix(".vise.jpg"); cv2.imwrite(str(f), cv2.resize(im, (540, 960)))
+        c = vision.localiser(f, str(fleche["cible"]))
+        print(f"  flèche visée sur « {fleche['cible']} » : {c}", flush=True)
+        return c
+    except Exception as e:
+        print("  flèche : vision indisponible,", str(e)[:120], flush=True); return None
+
+
 def vertical(f, d, vis, duree):
     """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
     debut = vis.get("debut", "auto")
@@ -455,6 +501,10 @@ def vertical(f, d, vis, duree):
         if mode == "replay": vis = {**vis, "zoom": max(float(vis.get("zoom") or 1), 1.25)}     # le replay, plus serré
         print(f"  repli : {mode} (×{lent_repli:g}) à {debut:g} s plutôt qu'une image figée", flush=True)
     if evite: print(f"  passage corrigé ({evite} évité) : {Path(f).name} part de {debut:g} s", flush=True)
+    if vis.get("montre") and not rappel:
+        # 07/12 (créateur, Højbjerg : « quand on dit cage vide, on ne voit pas la cage vide ; il frappe, but : on ne voit
+        # que la célébration ») : le passage est calé sur la seconde qui MONTRE ce que dit la voix (CLIP, leçon montrer-ce-qui-est-dit)
+        debut = montrer(str(f), debut, duree * vit0 / ral, deja, str(vis["montre"]))
     if not rappel: debut = debut_net(str(f), debut, duree)
     if vis.get("_ouverture"): debut = ouverture_nette(str(f), debut, duree * vit0 / ral, deja_clip)
     # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
@@ -794,6 +844,11 @@ def preparer_images(v, theme, dossier):
                         p["fleche"] = {**fl, "y": round(0.5 + (float(fl.get("y", .45)) - 0.5) * LARGE[r["clip"]], 3)}; p["_fleche_large"] = True
                     elif r.get("clip") in SUIVI:     # caméra qui glisse : la flèche arrive quand le cadre est posé sur la cible
                         p["fleche"] = {**fl, "x": SUIVI[r["clip"]], "retard": 0.6}; p["_fleche_large"] = True
+                if r and r.get("clip") and isinstance(p.get("fleche"), dict) and p["fleche"].get("cible") and "_vise" not in p:
+                    # 07/12 (créateur, Højbjerg : « une flèche sur le joueur, pause un instant ») : la flèche pointe là où le
+                    # modèle de vision VOIT la cible sur l'image réellement montée (leçon fleche-visee), plus au jugé
+                    p["_vise"] = viser(r["clip"], p["fleche"], (vis.get("arret") or [0.3])[0])
+                    if p["_vise"]: p["fleche"] = {**p["fleche"], "x": p["_vise"][0], "y": p["_vise"][1], "_cadre": p["_vise"]}
                 if r and vis.get("arret") and isinstance(p.get("fleche"), dict):     # la flèche arrive sur l'image figée
                     p["fleche"] = {**p["fleche"], "retard": max(float(p["fleche"].get("retard", 0)), vis["arret"][0])}
                 if r and r.get("clip"):
