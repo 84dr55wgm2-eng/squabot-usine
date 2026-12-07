@@ -1679,5 +1679,15 @@
   "etape": "ecriture",
   "motif": "mauvaise qualité|pixelisé|flou",
   "statut": "reglee"
+ },
+ "bible-jamais-videe": {
+  "id": "bible-jamais-videe",
+  "date": "2026-12-07",
+  "symptome": "Quota Gemini épuisé pendant le relevé des Shorts viraux : la bible de montage de toutes les chaînes a été réécrite vide ({}).",
+  "regle": "Un relevé raté garde l'ancien relevé ; si aucun relevé n'est lisible, la bible d'avant reste en place.",
+  "garde": "montage_viral.regarder() renvoie l'ancien relevé ; bible() ne réécrit rien si vide ; test_bible_jamais_videe.",
+  "etape": "montage",
+  "motif": "bible de montage vide",
+  "statut": "reglee"
  }
 }

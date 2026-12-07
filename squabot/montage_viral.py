@@ -14,7 +14,8 @@ MODELES = ("gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash")
 def regarder(yid):
     """Relevé de montage d'un Short YouTube (Gemini lit la vidéo directement depuis YouTube). Mis en cache."""
     f = config.RACINE / "data" / "analyse" / "montage_viral" / f"{yid}.json"
-    if f.exists() and "transitions" in (d := json.loads(f.read_text())): return d   # relevé ancien : refait une fois avec la consigne élargie
+    ancien = json.loads(f.read_text()) if f.exists() else None
+    if ancien and "transitions" in ancien: return ancien   # relevé ancien : refait une fois avec la consigne élargie, gardé si échec
     corps = {"contents": [{"parts": [{"file_data": {"file_uri": f"https://www.youtube.com/shorts/{yid}", "mime_type": "video/*"}},
                                      {"text": recette.texte("montage_viral.CONSIGNE")}]}],
              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1, "maxOutputTokens": 6000}}
@@ -29,7 +30,7 @@ def regarder(yid):
                 return d
             except Exception as e:
                 print(f"  {yid} {m} : {getattr(e, 'read', lambda: b'')()[:160]!r} {str(e)[:60]}", flush=True)
-    return None
+    return ancien
 
 
 def _num(x):
@@ -112,6 +113,8 @@ def bible(par_chaine=10):
                f"- Transitions : {', '.join(s['transitions_frequentes']) or '—'} ; incrustations : {', '.join(s['incrustations_frequentes']) or '—'} ; motion : {', '.join(s['motion_frequentes']) or '—'}",
                *[f"  - {c}" for c in s["consignes"][:8]],
                "- Secrets : " + " / ".join(s["secrets"][:5]), ""]
+    if not out:   # leçon bible-jamais-videe : quota épuisé → on garde la bible d'avant
+        print("aucun relevé lisible : bible inchangée"); return
     (config.RACINE / "data" / "analyse" / "montage_viral.yaml").write_text(yaml.safe_dump(out, allow_unicode=True, sort_keys=False))
     (config.RACINE / "data" / "analyse" / "montage_viral.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
