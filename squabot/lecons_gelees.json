@@ -1435,5 +1435,13 @@
   "regle": "Chaque appel à la clé payante est compté (jetons réels × prix surestimés) ; plafond du mois 9 $ US (sous les 14,25 $ CA de crédits) ; au-delà, clé payante en pause et repli sur les gratuites jusqu'au 1er du mois",
   "motif": "crédits du mois épuisés",
   "statut": "reglee"
+ },
+ "veille-des-outils": {
+  "id": "veille-des-outils",
+  "date": "2026-12-07",
+  "symptome": "Créateur, 07/12 : « reste à l'affût des nouveautés qui concernent les outils qu'on utilise pour qu'on soit pas à la ramasse » : Lyria, Gemini 4 Hydrogen, Nano Banana étaient ouverts à nos clés sans qu'on le sache",
+  "regle": "Chaque jour : liste des modèles Google comparée à la veille (nouveaux / retirés) + posts des comptes d'annonces et d'astuces IA (sources/x.yaml veille_outils) triés par Gemini → data/analyse/veille_outils.md, lu par Claude à chaque reprise ; on teste tout de suite ce qui sert",
+  "motif": "nouveauté ratée",
+  "statut": "reglee"
  }
 }
