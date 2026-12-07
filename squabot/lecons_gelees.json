@@ -1501,5 +1501,21 @@
   "motif": "création coupée",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "fenetre-dans-le-clip": {
+  "id": "fenetre-dans-le-clip",
+  "symptome": "37 passages noirs graves en 3 jours (pick-up GTA : clip de 12,8 s lu de 7 à 15 s, la fin de la vidéo en noir) ; la leçon passage-noir-blanc-uni jetait ces vidéos au contrôle au lieu d'empêcher la fabrique de les produire.",
+  "regle": "Une fenêtre de clip qui déborde après la fin du clip n'est jamais valide ; la fabrique prend un autre passage propre (neuf, sinon replay serré, sinon ralenti), jamais le vide.",
+  "motif": "écran noir|passage noir|image figée",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
+ },
+ "sous-titres-cjk": {
+  "id": "sous-titres-cjk",
+  "symptome": "15 sous-titres étrangers graves en 3 jours, surtout en chinois (pick-up GTA, pamplemousse, bœuf siphonné) : l'OCR ne passait que toutes les 2 s et comptait les mots par espaces, une phrase chinoise n'en a pas.",
+  "regle": "La fabrique relit elle-même la bande des sous-titres chaque seconde ; une phrase CJK se compte en caractères.",
+  "motif": "sous-titres",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }

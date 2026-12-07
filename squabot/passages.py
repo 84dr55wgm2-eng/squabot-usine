@@ -19,7 +19,40 @@ def sous_titre(x):
     txt = str(x.get("texte", "")); mots = txt.split()
     if len(mots) >= 4 and len(ANGLAIS.findall(txt)) >= 2: return True
     pos = x.get("pos")
-    return bool(pos and len(mots) >= 2 and 0.3 <= pos[0] <= 0.7 and 0.4 <= pos[1] <= 0.88)
+    # 07/12 (leçon sous-titres-cjk : chinois sous le pick-up GTA, le pamplemousse, le bœuf siphonné) : une phrase en
+    # chinois, japonais ou coréen n'a pas d'espaces — on compte ses caractères, pas ses mots ; et les sous-titres d'une
+    # vidéo carrée descendent jusqu'à 95 % de la hauteur.
+    cjk = len(CJK.findall(txt))
+    return bool(pos and (len(mots) >= 2 or cjk >= 3) and 0.25 <= pos[0] <= 0.75 and 0.4 <= pos[1] <= 0.96)
+
+
+CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
+
+
+def textes_bas(mp4, total):
+    """07/12 (leçon sous-titres-cjk) : la fabrique relit elle-même la bande où vont les sous-titres, chaque seconde.
+    L'OCR de la veille ne passait que toutes les 2 s et ratait les sous-titres courts. → [{"t", "texte", "pos"}]"""
+    if total > 150: return []
+    try:
+        from rapidocr import RapidOCR
+        ocr = RapidOCR()
+    except Exception:
+        return []
+    out, cap, t = [], cv2.VideoCapture(mp4), 0.5
+    while t < total:
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+        if not ok: break
+        hh, ww = fr.shape[:2]; y0 = int(hh * 0.55)
+        try: res = ocr(fr[y0:int(hh * 0.98)])
+        except Exception: res = None
+        boites = list(res.boxes) if res is not None and getattr(res, "boxes", None) is not None else []
+        for txt, conf, b in zip((res.txts or []) if res is not None else [], (res.scores or []) if res is not None else [], boites):
+            if conf > 0.6 and len(txt.strip()) > 1:
+                out.append({"t": round(t, 2), "texte": txt.strip(),
+                            "pos": [round(float(sum(p[0] for p in b)) / 4 / ww, 2), round((y0 + float(sum(p[1] for p in b)) / 4) / hh, 2)]})
+        t += 1.0
+    cap.release()
+    return out
 
 
 PAS = 0.5
@@ -53,6 +86,7 @@ def profil(mp4, textes=()):
         elif ref and n < 0.35 * ref: d = "flou"
         else: d = None
         out.append((t, d))
+    textes = list(textes or ()) + textes_bas(mp4, total)
     ang = [x["t"] for x in textes or () if len(str(x.get("texte", "")).split()) >= 4
            and len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2]
     sous = [x["t"] for x in textes or () if sous_titre(x)]
@@ -65,6 +99,10 @@ def profil(mp4, textes=()):
 
 
 def valide(prof, debut, duree):
+    # 07/12 (leçon fenetre-dans-le-clip : 37 passages noirs en 3 jours, ex. pick-up GTA, clip de 12,8 s lu de 7 à 15 s) :
+    # une fenêtre qui DÉBORDE après la fin du clip n'est pas valide — avant, seules les images existantes étaient
+    # vérifiées, et tout ce qui dépassait sortait en noir.
+    if not prof or debut < -1e-6 or debut + duree > prof[-1][0] + PAS + 0.15: return False
     f = [d for t, d in prof if debut - 1e-6 <= t < debut + duree]
     if not f: return False
     tete = [d for t, d in prof if debut - 1e-6 <= t < debut + 1.0]
