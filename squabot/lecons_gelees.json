@@ -1669,5 +1669,15 @@
   "etape": "montage",
   "motif": "qui est le joueur|flèche à côté",
   "statut": "reglee"
+ },
+ "meilleure-source": {
+  "id": "meilleure-source",
+  "date": "2026-12-07",
+  "symptome": "Story2fou, Højbjerg : image floue et rayée (télé filmée), alors que d'autres posts du même but existaient.",
+  "regle": "Entre clips du même événement, la version la plus nette (définition puis débit réels, mesurés au visionnage) passe devant ; le score à l'écran reste prioritaire.",
+  "garde": "x.regarder note la qualité de chaque média ; redacteur.qualite_clip trie clips_evenement ; test_meilleure_source.",
+  "etape": "ecriture",
+  "motif": "mauvaise qualité|pixelisé|flou",
+  "statut": "reglee"
  }
 }

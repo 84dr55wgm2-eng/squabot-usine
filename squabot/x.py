@@ -383,7 +383,9 @@ def regarder(url):
             interet = {"erreur": str(e)[:120]}; print("  intérêt :", e, flush=True)
         vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "pas": pas,
                              "planche": f"planche_{k}.jpg", "paroles": dit, "coupes": coupes, "textes_ecran": textes,
-                             "interet": interet, "montrable": montrable(f, textes)})
+                             "interet": interet, "montrable": montrable(f, textes),
+                             # 07/12 (créateur, Højbjerg : « pourquoi la vidéo est de mauvaise qualité ? ») : qualité réelle
+                             "qualite": dict(zip(("hauteur", "debit"), _qualite(f)))})
     try: vu["post"] = contexte(url)
     except Exception as e: vu["post"] = {"erreur": str(e)[:160]}
     (d / "vu.json").write_text(json.dumps(vu, ensure_ascii=False, indent=1))

@@ -204,7 +204,9 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
     # 02/12 (créateur) : « on veut voir le vrai score dans le clip » → les clips où l'OCR lit un score incrusté passent devant
     def score_visible(o):
         return any(t.get("score") for m in o["vu"].get("medias", []) for t in m.get("textes_ecran") or [])
-    out.sort(key=lambda o: not score_visible(o))
+    # 07/12 (créateur, Højbjerg : « on n'a pas pu trouver le même clip en meilleure qualité ? ») : entre clips du même
+    # événement, le plus net passe devant (définition réelle, puis débit) ; le score à l'écran reste prioritaire
+    out.sort(key=lambda o: (not score_visible(o), -qualite_clip(o)))
     out = sans_ecran(out, n + 3)[:n]
     print(f"  {len(out)} clip(s) de l'événement retenu(s), dont {sum(map(score_visible, out))} avec le score à l'écran", flush=True)
     return out
@@ -234,6 +236,15 @@ def ecran_filme(o):
     except Exception: pass
     if e: print(f"  clip filmé sur un écran, écarté : {o['url']} ({vu['ecran_pourquoi'][:80]})", flush=True)
     return e
+
+
+def qualite_clip(o):
+    """Note de qualité d'un clip regardé : hauteur réelle (plafonnée à 1080) + débit, du meilleur de ses médias."""
+    best = 0.0
+    for m in (o.get("vu") or {}).get("medias") or []:
+        q = m.get("qualite") or {}
+        if q.get("hauteur"): best = max(best, min(int(q["hauteur"]), 1080) + min(int(q.get("debit") or 0), 6_000_000) / 20_000)
+    return best
 
 
 def sans_ecran(clips, n=8):
