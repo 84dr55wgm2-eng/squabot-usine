@@ -99,7 +99,8 @@ def analyser():
                         texte = c.get("textOriginal") or c.get("textDisplay") or ""
                         coms[cle] = {"video": vid, "compte": cid, "titre": v.get("titre"), "auteur": c.get("authorDisplayName"),
                                      "texte": texte, "likes": c.get("likeCount", 0), "date": c.get("publishedAt"),
-                                     "sujet": "son" if SON.search(texte) else "", "traite": False}
+                                     "sujet": "son" if SON.search(texte) else "", "traite": False,
+                                     "de_la_chaine": c.get("authorChannelId", {}).get("value") == sn.get("channelId")}
                         envoyer(f"Commentaire sur {config.compte(cid).get('nom', cid)}", f"« {texte[:200]} » — {v.get('titre')}",
                                 3, "speech_balloon", f"https://youtu.be/{vid}")
     f_com.write_text(json.dumps(coms, ensure_ascii=False, indent=1))

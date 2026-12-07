@@ -1,0 +1,91 @@
+"""Réponses aux commentaires YouTube (créateur, 07/12 : « un ton jeune, positif, bienveillant, constructif, dans le sens de la
+personne, qui donne envie de discuter », sur toutes les chaînes et toutes les vidéos).
+Les commentaires sont relevés par l'analyste (data/analyse/commentaires.json). Chaque commentaire reçoit au plus une réponse,
+écrite par l'IA selon la recette privée repondre.CONSIGNE, puis relue par des garde-fous ici même avant l'envoi."""
+import json, re, urllib.request
+from . import config, recette
+
+MAX_PAR_TOUR = 15                       # peu à la fois : YouTube repère les rafales de réponses automatiques
+LONGUEUR_MAX = 220
+INTERDITS = re.compile(r"https?://|www\.|#\w|abonne|abonnez|lien en bio|clique|merci pour votre retour|n'hésitez pas|"
+                       r"absolument !|tout à fait !|excellente (remarque|question)|en tant qu'(ia|assistant)", re.I)
+
+
+def verifier(reponse):
+    """Garde-fous avant envoi. Renvoie la liste des défauts (vide = envoyable)."""
+    r = (reponse or "").strip()
+    pb = []
+    if not r: pb.append("vide")
+    if len(r) > LONGUEUR_MAX: pb.append(f"trop longue ({len(r)} car.)")
+    if INTERDITS.search(r): pb.append(f"tournure interdite : {INTERDITS.search(r).group(0)}")
+    if sum(1 for ch in r if ord(ch) > 0x2600 and not ch.isalpha()) > 2: pb.append("trop d'émojis")
+    if re.search(r"\b(vous|votre|vos)\b", r, re.I): pb.append("vouvoiement")
+    return pb
+
+
+def _contexte(c):
+    v = next((json.loads(f.read_text()) for f in (config.RACINE / "data" / "videos").glob("*/video.json")
+              if json.loads(f.read_text()).get("youtube_id") == c.get("video")), {})
+    suivi = json.loads((config.RACINE / "data" / "analyse" / "suivi.json").read_text()) \
+        if (config.RACINE / "data" / "analyse" / "suivi.json").exists() else {}
+    s = suivi.get(c.get("video"), {})
+    return {"titre": v.get("titre") or c.get("titre"), "script": (v.get("script") or "")[:1200],
+            "vues": s.get("vues"), "likes": s.get("likes"), "date": v.get("date_prevue")}
+
+
+def ecrire(c, chaine):
+    from .llm import demander, extraire_json
+    consigne = recette.texte("repondre.CONSIGNE").replace("{chaine}", chaine)
+    if consigne.startswith("[recette privée absente"): raise RuntimeError("consigne privée repondre.CONSIGNE absente")
+    ctx = _contexte(c)
+    msg = (f"VIDÉO : {json.dumps(ctx, ensure_ascii=False)}\n\nCOMMENTAIRE de {c.get('auteur')} "
+           f"({c.get('likes', 0)} like(s)) :\n{c.get('texte')}")
+    for essai in range(2):
+        rep, qui = demander([{"role": "system", "content": consigne}, {"role": "user", "content": msg}],
+                            json_attendu=True, temperature=0.9, max_tokens=600)
+        d = extraire_json(rep)
+        if not d.get("repondre"): return None, d.get("pourquoi") or "pas de réponse", qui
+        pb = verifier(d.get("reponse"))
+        if not pb: return d["reponse"].strip(), "", qui
+        msg += f"\n\nTa réponse précédente est refusée ({', '.join(pb)}). Réécris-la."
+    return None, "garde-fous : " + ", ".join(pb), qui
+
+
+def envoyer(jeton, fil, texte):
+    corps = json.dumps({"snippet": {"parentId": fil, "textOriginal": texte}}).encode()
+    req = urllib.request.Request("https://www.googleapis.com/youtube/v3/comments?part=snippet", corps,
+                                 {"Authorization": f"Bearer {jeton}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r: return json.load(r).get("id")
+
+
+def repondre(essai=False):
+    """essai=True : écrit les réponses sans les envoyer (affichées seulement)."""
+    from . import publier
+    f = config.RACINE / "data" / "analyse" / "commentaires.json"
+    if not f.exists(): return
+    coms = json.loads(f.read_text())
+    jetons, faits = {}, 0
+    for fil, c in coms.items():
+        if faits >= MAX_PAR_TOUR: break
+        if c.get("reponse") or c.get("sans_reponse") or c.get("de_la_chaine"): continue
+        compte = c.get("compte")
+        chaine = (config.compte(compte) or {}).get("nom", compte)
+        try:
+            texte, pourquoi, qui = ecrire(c, chaine)
+        except Exception as e:
+            print(f"  réponse {fil} : {str(e)[:120]}", flush=True); continue
+        ligne = f"[{chaine}] « {c.get('texte', '')[:90]} » → {texte or '(pas de réponse : ' + pourquoi + ')'}  ({qui})"
+        print(("::notice title=réponse::" if essai else "  ") + ligne.replace("\n", " "), flush=True)
+        if essai: continue
+        if not texte:
+            c["sans_reponse"] = pourquoi; continue
+        try:
+            if compte not in jetons: jetons[compte] = publier._jeton(compte)
+            c["reponse"] = {"texte": texte, "id": envoyer(jetons[compte], fil, texte), "par": qui}
+            faits += 1
+        except Exception as e:
+            corps = e.read().decode(errors="replace")[:200] if hasattr(e, "read") else ""
+            print(f"  envoi {fil} : {e} {corps}", flush=True)
+        f.write_text(json.dumps(coms, ensure_ascii=False, indent=1))
+    f.write_text(json.dumps(coms, ensure_ascii=False, indent=1))
+    print(f"réponses aux commentaires : {faits} envoyée(s)", flush=True)

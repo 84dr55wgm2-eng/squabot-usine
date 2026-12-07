@@ -171,6 +171,9 @@ def main(a):
     elif cmd == "diagnostic":                       # 05/12 : pourquoi une chaîne floppe (trafic, blocages, pays)
         from .analyste import diagnostic
         diagnostic(forcer="--forcer" in a)
+    elif cmd == "repondre":                         # 07/12 : réponses aux commentaires (--essai : sans envoyer)
+        from .repondre import repondre
+        repondre(essai="--essai" in a)
     elif cmd == "analyser":
         from .analyste import analyser
         analyser()        # posts communauté : arrêtés (le créateur ne les publie pas, l'API YouTube ne le permet pas)

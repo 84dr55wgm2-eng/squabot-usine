@@ -1687,3 +1687,16 @@ def test_savoir_faire_prive():
                 assert not (isinstance(v, str) and len(v) > 700), f"consigne en clair dans le dépôt public : {f.name} {n.targets[0].id}"
     assert (config.RACINE / "recettes/redacteur.SYSTEME.txt").exists() and "pas comme une IA" in redacteur.SYSTEME
     assert qualite.STRATEGIE and "recette privée absente" in inspect.getsource(redacteur.ecrire)
+
+
+def test_reponses_commentaires():
+    """07/12 (créateur) : réponses aux commentaires jeunes, positives, honnêtes, dans le sens de la personne ; jamais de lien,
+    de pub, de vouvoiement ni de tournure de service client ou d'IA ; la consigne reste privée."""
+    from squabot import repondre, recette
+    assert repondre.verifier("Carrément, personne les arrête en ce moment 🔥 Tu les vois aller au bout ?") == []
+    for mauvais in ("Merci pour votre retour !", "Abonne-toi pour la suite", "Regarde https://x.com", "Absolument ! Bien vu",
+                    "a" * 300, "#rugby trop fort"):
+        assert repondre.verifier(mauvais), mauvais
+    assert repondre.MAX_PAR_TOUR <= 20
+    assert not recette.texte("repondre.CONSIGNE").startswith("[recette privée absente")
+    assert "repondre.CONSIGNE" in _src("repondre") or "repondre.CONSIGNE" in (Path(repondre.__file__).read_text())
