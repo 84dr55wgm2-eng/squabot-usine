@@ -1609,5 +1609,15 @@
   "etape": "controle",
   "motif": "sujet interdit dans la source|GTA caché",
   "statut": "reglee"
+ },
+ "voix-faite-une-fois": {
+  "id": "voix-faite-une-fois",
+  "date": "2026-12-07",
+  "symptome": "Chaque refabrication (correctif de montage, essai) refaisait et repayait la voix Gemini : le .wav n'était jamais enregistré dans le dépôt.",
+  "regle": "La voix d'une vidéo est faite une seule fois : gardée en voix.ogg dans son dossier, reprise tant que le texte et la voix de la chaîne n'ont pas changé. Les ajustements de montage se font sur la voix déjà faite.",
+  "garde": "fabrique (voix.ogg + empreinte de mots.json) ; outils/essai_refab.py reprend la voix de l'original",
+  "etape": "montage",
+  "motif": "voix refaite|voix repayée",
+  "statut": "reglee"
  }
 }

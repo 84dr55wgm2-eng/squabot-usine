@@ -1020,6 +1020,13 @@ def fabriquer(dossier, planche_seule=False):
     wav, calage_f = dossier / "voix.wav", dossier / "mots.json"
     sauve = dossier / "cache" / f"voix_{empreinte}.wav"           # la voix survit d'une fabrication à l'autre
     if not wav.exists() and sauve.exists(): import shutil; shutil.copy(sauve, wav)
+    # 07/12 (créateur : « le bot fait la voix une fois, la colle, puis fait les ajustements avec la voix déjà générée ») :
+    # la voix est gardée compressée DANS le dossier de la vidéo (voix.ogg, enregistré dans le dépôt, le .wav ne l'est pas).
+    # Refabrication, correctif de montage, essai : même texte + même voix = aucun nouvel appel payant.
+    ogg = dossier / "voix.ogg"
+    if not wav.exists() and ogg.exists() and calage_f.exists() and json.loads(calage_f.read_text()).get("empreinte") == empreinte:
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(ogg), "-ar", "48000", "-ac", "1", str(wav)], check=True)
+        print("Voix reprise (déjà faite pour ce texte, aucun nouvel appel)", flush=True)
     # 06/12 (leçon voix-cache-moteur) : une voix gardée n'est reprise que si son moteur est connu et accepté ; sinon une
     # vidéo « refaite avec la voix Gemini » ressortait avec l'ancienne voix de secours restée en cache.
     from .qualite import voix_refusee
@@ -1050,6 +1057,8 @@ def fabriquer(dossier, planche_seule=False):
             v["alerte"] = "voix mal prononcée par endroits" + (f" (« {fautes[0][0]} » dit « {fautes[0][1]} »)" if fautes else "") + " : à écouter avant de poster"
         calage_f.write_text(json.dumps({"empreinte": empreinte, "voix": v.get("voix_utilisee"), "mots": mots}, ensure_ascii=False))
         sauve.parent.mkdir(exist_ok=True); import shutil; shutil.copy(wav, sauve)
+        try: subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libopus", "-b:a", "64k", str(ogg)], check=True)
+        except Exception as e: print("  voix non gardée :", str(e)[:120], flush=True)
     mots = json.loads(calage_f.read_text())["mots"]
     if v.get("ultra_cut", True):
         wav, mots = serrer_silences(mots, wav, dossier, laisser=0.35 if v.get("dialogue") else 0.25)

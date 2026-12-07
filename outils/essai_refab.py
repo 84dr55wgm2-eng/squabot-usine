@@ -21,6 +21,8 @@ for vid in sys.argv[1:]:
     for k in ("controle", "rejet", "rejet_auto", "video_url", "youtube_id", "retouches_monteur", "realisation"): v.pop(k, None)
     v.update({"id": d.name, "statut": "a_fabriquer"})
     (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+    for g in ("voix.ogg", "mots.json"):          # 07/12 : la voix déjà faite est reprise (aucun nouvel appel)
+        if (src / g).exists(): shutil.copy(src / g, d / g)
     try:
         fabrique.fabriquer(d)
         mp4 = d / "video.mp4"
