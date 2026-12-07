@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       image: {description: "Image ou vidéo d'essai (URL), vide = image de test", required: false, default: ""}
+      monter: {description: "1 = monter les plans de data/essais/concat avec des transitions", required: false, default: "0"}
 permissions: {contents: read}
 jobs:
   concat:
@@ -16,6 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {repository: jub0t/Concat, ref: ef21b1520bb72fd49f6db26191f80784f0ab491f, path: concat}
+      - uses: actions/checkout@v4
+        with: {path: usine}
+      - name: Données privées
+        if: inputs.monter == '1'
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees, sparse-checkout: data/essais/concat}
       - name: Compilateur
         run: |
           ch=$(sed -n 's/^channel = "\(.*\)"/\1/p' concat/src/rust-toolchain.toml)
@@ -39,6 +46,7 @@ jobs:
         working-directory: concat/src
         run: cargo build --release -p concat-cli
       - name: Catalogue et échantillon
+        if: inputs.monter != '1'
         run: |
           set -x
           B=concat/src/target/release/concat-cli; mkdir -p sortie/apercus
@@ -52,6 +60,11 @@ jobs:
           done
           ls sortie/apercus | wc -l
           cp $B sortie/
+      - name: Montage d'essai
+        if: inputs.monter == '1'
+        run: |
+          python3 usine/outils/concat_essai.py concat/src/target/release/concat-cli donnees/data/essais/concat sortie/essai_concat.mp4 2>&1 | tee sortie/montage.log
+          ffmpeg -y -i sortie/essai_concat.mp4 -vf "fps=6,scale=180:-1,tile=12x8" -frames:v 1 sortie/planche_montage.jpg || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: concat, path: sortie, retention-days: 7}
