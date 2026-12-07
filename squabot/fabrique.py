@@ -806,7 +806,7 @@ def decouper(plans, densite=2.2, clips=None):
     return plans
 
 
-def son_des_clips(plans, clips, mix):
+def son_des_clips(plans, clips, mix, ratio=8):
     """Le son d'origine d'un clip (une chanson, un cri, une réplique) joué sous la voix pendant son passage,
     quand le plan le demande (`"son": true` ou un volume 0-1). Sinon les clips restent muets sous la voix."""
     pistes = []
@@ -829,7 +829,7 @@ def son_des_clips(plans, clips, mix):
     # le son des clips passe SOUS la voix : compressé dès que la voix parle (sidechain), puis mêlé au mix
     filtres.append("".join(f"[s{k}]" for k in range(1, len(pistes) + 1)) +
                    (f"amix=inputs={len(pistes)}:normalize=0[clips];" if len(pistes) > 1 else "anull[clips];") +
-                   "[0:a]asplit=2[v1][v2];[clips][v2]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[cd];"
+                   f"[0:a]asplit=2[v1][v2];[clips][v2]sidechaincompress=threshold=0.03:ratio={ratio:g}:attack=20:release=300[cd];"
                    "[v1][cd]amix=inputs=2:normalize=0:duration=first[m]")
     sortie = Path(str(mix) + ".son.wav")
     r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *entrees, "-filter_complex", ";".join(filtres),
@@ -957,8 +957,9 @@ def fabriquer(dossier, planche_seule=False):
         if w.get("compte") == v["compte"] and w.get("id") != v["id"] and w.get("credit_musique"): recents.append(w["credit_musique"])
     fichier_musique, credit_musique = son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])
     son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
-              coupes=[p["_debut"] for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])])
-    son_des_clips(v["_plans"], clips, dossier / "mix.wav")
+              coupes=[p["_debut"] for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])],
+              gain_musique=float((v.get("mix") or {}).get("musique", 1.0)))
+    son_des_clips(v["_plans"], clips, dossier / "mix.wav", float((v.get("mix") or {}).get("ratio_clips", 8)))
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")
     if anime:
@@ -1063,6 +1064,12 @@ def fabriquer(dossier, planche_seule=False):
             if deja < 8: (config.RACINE.parent / "refaire.flag").write_text(v["id"])
             print(("  refusée, créneau réécrit : " if deja < 8 else "  refusée (8 refus aujourd'hui, pas de réécriture) : ")
                   + v["rejet"][:200], flush=True)
+    try:                                         # 07/12 : bonne mais perfectible → remontée une fois avec les retouches du monteur
+        from . import realisateur
+        if realisateur.a_retoucher(v):
+            v["statut_force"] = "a_fabriquer"
+            print(f"  retouches du monteur ({len(v['retouches_monteur'])}) : vidéo remontée au prochain passage", flush=True)
+    except Exception as e: print("  retouches :", str(e)[:120], flush=True)
     v["statut"] = v.pop("statut_force", None) or ("a_verifier" if v.get("alerte") else "prete")   # prête : partira seule
     if v.get("alerte"):
         from .notif import envoyer

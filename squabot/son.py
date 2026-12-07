@@ -75,7 +75,8 @@ def poser(piste, son, debut_s, sr, gain):
     return L > 0
 
 
-def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=None, fichier_musique=None, coupes=(), bruits=()):
+def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=None, fichier_musique=None, coupes=(), bruits=(),
+          gain_musique=1.0):
     v, sr = sf.read(voix_wav)
     if v.ndim > 1: v = v.mean(1)
     actif = v[np.abs(v) > 0.01]                                      # la voix d'abord : niveau fixe, quel que soit le moteur
@@ -106,6 +107,7 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
             # 06/12 (leçon public-le-son-de-la-musique-trop-fort : « musique trop fort et ta voix pas assez ») : sous la
             # voix, la musique descend à ≈ -18 dB (0,017) ; elle ne remonte que dans les vraies pauses
             m *= (MUSIQUE_PAUSE - (MUSIQUE_PAUSE - MUSIQUE_SOUS_VOIX) * parle) * np.clip(t / 0.6, 0, 1) * np.clip((duree - t) / 1.8, 0, 1)
+            m *= gain_musique                    # 07/12 : retouche du monteur Gemini (« musique trop forte / trop basse »)
             nappe = m
     coups = np.zeros(n)
     # 04/12 (plan qualité, lot 1) : de VRAIS bruitages (Pixabay) au lieu des sons synthétiques : impact grave sur le mot fort,

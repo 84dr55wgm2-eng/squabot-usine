@@ -1387,5 +1387,13 @@
   "regle": "Avant chaque montage, Gemini lit le script, ses plans et la bible de la chaîne, choisit dans 320 bruitages libres (SFX Kit, CC0, avec leur point de synchro) ceux qui tombent sur des mots précis, zoome les moments forts (jamais deux plans de suite) et signale les plans qui ne collent pas ; un son inconnu ou un mot absent du script est refusé",
   "motif": "montage sans bruitages ni zooms",
   "statut": "reglee"
+ },
+ "retouches-du-monteur": {
+  "id": "retouches-du-monteur",
+  "date": "2026-12-07",
+  "symptome": "Le monteur Gemini proposait des retouches (son d'origine inaudible, musique trop forte, zoom sur le moment fort, bruitage manquant) mais personne ne les appliquait : la vidéo partait telle quelle (créateur, 07/12 : « les retours de Gemini ne peuvent pas améliorer la qualité au fur et à mesure jusqu'à être parfait ? »)",
+  "regle": "Une vidéo sans défaut grave mais avec des retouches est remontée UNE fois : mixage corrigé par le code (musique ×0,7/×1,3, son d'origine moins écrasé), bruitages et zooms reposés par le réalisateur avec les retouches, puis regardée de nouveau par le monteur ; sauf si le créneau est à moins de 3 h",
+  "motif": "retouches ignorées",
+  "statut": "reglee"
  }
 }
