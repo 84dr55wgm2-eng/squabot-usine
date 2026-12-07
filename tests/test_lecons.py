@@ -1749,5 +1749,6 @@ def test_reponses_jamais_automatisees():
     assert repondre.verifier("Bien vu pour le son, j'ai baissé la musique sur les prochaines 👊") == []
     for faux in ("On ajuste le son sur les prochaines", "Merci, l'équipe a bien noté", "Nos vidéos arrivent", "On va corriger ça"):
         assert repondre.verifier(faux), faux
-    assert repondre.verifier("Toujours espérer, on ne lâche rien jusqu'au bout ! Tu y croyais ?") == []   # « on » générique permis
+    assert repondre.verifier("Toujours espérer, je lâche rien jusqu'au bout ! Tu y croyais ?") == []
+    assert repondre.verifier("Toujours espérer, on ne lâche rien jusqu'au bout !")      # même le « on » général : « je »
     assert "1re personne" in recette.texte("repondre.CONSIGNE")
