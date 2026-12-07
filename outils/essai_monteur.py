@@ -4,11 +4,24 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from squabot import config, monteur
 
+import os
+
+
+def telecharger(v, mp4):
+    """Les vidéos sont dans les releases du dépôt privé : on passe par l'API avec le jeton."""
+    tok = os.environ["SQUABOT_TOKEN"]; dep = v["video_url"].split("github.com/")[1].split("/releases")[0]
+    h = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
+    with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{dep}/releases/tags/{v['id']}", headers=h)) as r:
+        a = [x for x in json.load(r)["assets"] if x["name"] == "video.mp4"][0]
+    req = urllib.request.Request(a["url"], headers={**h, "Accept": "application/octet-stream"})
+    with urllib.request.urlopen(req) as r: mp4.write_bytes(r.read())
+
+
 vids = []
 for f in (config.RACINE / "data" / "videos").glob("*/video.json"):
     try: v = json.loads(f.read_text())
     except Exception: continue
-    if v.get("video_url") and v.get("statut") in ("publiee", "programmee", "prete") and v.get("type") != "compilation":
+    if v.get("video_url") and v.get("statut") in ("envoyee", "prete") and v.get("type") != "compilation":
         vids.append(v)
 par = {}
 for v in sorted(vids, key=lambda v: str(v.get("date_prevue") or v.get("id")), reverse=True):
@@ -16,7 +29,7 @@ for v in sorted(vids, key=lambda v: str(v.get("date_prevue") or v.get("id")), re
 for compte, v in par.items():
     with tempfile.TemporaryDirectory() as d:
         mp4 = Path(d) / "v.mp4"
-        try: urllib.request.urlretrieve(v["video_url"], mp4)
+        try: telecharger(v, mp4)
         except Exception as e:
             print(f"::warning title={compte}::téléchargement impossible {e}"); continue
         r = monteur.regarder(v, mp4)

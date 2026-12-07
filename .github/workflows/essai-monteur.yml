@@ -14,6 +14,7 @@ jobs:
       SQUABOT_DONNEES: donnees
       GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      SQUABOT_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - name: Données privées
