@@ -22,11 +22,8 @@ def regarder(yid):
     for m in MODELES:
         for cle in cles:
             try:
-                req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
-                                             data=json.dumps(corps).encode(), method="POST",
-                                             headers={"Content-Type": "application/json", "x-goog-api-key": cle})
-                with urllib.request.urlopen(req, timeout=300) as r:
-                    t = "".join(p.get("text", "") for p in json.load(r)["candidates"][0]["content"]["parts"])
+                from . import budget           # 07/12 : clé payante comptée et plafonnée aux crédits de l'abonnement
+                t = "".join(p.get("text", "") for p in budget.gemini(cle, m, corps, 300)["candidates"][0]["content"]["parts"])
                 d = json.loads(t[t.find("{"): t.rfind("}") + 1]); d["modele"] = m
                 f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d, ensure_ascii=False, indent=1))
                 return d

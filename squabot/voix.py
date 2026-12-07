@@ -116,7 +116,10 @@ def _gemini_audio(corps, consigne=None, texte=None):
             req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
                                          json.dumps(corps).encode(), {"Content-Type": "application/json", "x-goog-api-key": cle})
             try:
+                from . import budget       # 07/12 : clé payante comptée et plafonnée aux crédits de l'abonnement
+                if not budget.autorise(cle): err.append(f"{modele}: crédits du mois épuisés"); continue
                 with urllib.request.urlopen(req, timeout=300) as r: d = json.load(r)
+                if budget.est_pro(cle): budget.noter(modele, d.get("usageMetadata"))
                 c = (d.get("candidates") or [{}])[0]
                 parts = (c.get("content") or {}).get("parts") or []
                 audio = next((p["inlineData"]["data"] for p in parts if p.get("inlineData")), None)

@@ -1427,5 +1427,13 @@
   "regle": "Musique plus basse sous la voix (0,011) et dans les pauses (0,026), encore plus discrète sur la bouffe (son brut du clip). Musique ORIGINALE de la chaîne créée par Lyria, écoutée et notée par Gemini (gardée si ≥ 7) ; Mixkit seulement en secours",
   "motif": "musique trop forte",
   "statut": "reglee"
+ },
+ "budget-abonnement": {
+  "id": "budget-abonnement",
+  "date": "2026-12-07",
+  "symptome": "Créateur, 07/12 : « avec mes 2 abonnements mensuels j'ai rien à payer en plus » ; la clé payante (voix, monteur, réalisateur, musique Lyria, repli d'écriture) n'avait aucun plafond : au-delà des crédits AI Pro, le prépaiement aurait été entamé",
+  "regle": "Chaque appel à la clé payante est compté (jetons réels × prix surestimés) ; plafond du mois 9 $ US (sous les 14,25 $ CA de crédits) ; au-delà, clé payante en pause et repli sur les gratuites jusqu'au 1er du mois",
+  "motif": "crédits du mois épuisés",
+  "statut": "reglee"
  }
 }

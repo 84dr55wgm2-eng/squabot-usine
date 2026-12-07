@@ -25,10 +25,8 @@ def index(compte):
 
 
 def _appel(cle, modele, corps, timeout=300):
-    req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
-                                 data=json.dumps(corps).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", "x-goog-api-key": cle})
-    return json.load(urllib.request.urlopen(req, timeout=timeout))
+    from . import budget                       # clé payante comptée et plafonnée aux crédits de l'abonnement
+    return budget.gemini(cle, modele, corps, timeout)
 
 
 def creer(prompt, cle=None):

@@ -182,6 +182,9 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         ident = f"{nom}/{modele}"
         if forts_seulement and not leger and not ident.startswith(FORTS): continue      # un texte médiocre vaut moins que pas de texte
         if time.time() < PAUSE.get(ident, 0) or time.time() - ECHECS.get(ident, 0) < 600: continue
+        if nom == "geminipro":                # 07/12 : plafonnée aux crédits mensuels de l'abonnement Google
+            from . import budget
+            if not budget.autorise(cle): continue
         _attendre(ident)
         accepte_image = vision and f"{nom}/{modele}" in {f"{a}/{d}" for a, _, _, d in fournisseurs(True)}
         corps = {"model": modele, "messages": messages if accepte_image else _sans_images(messages),
@@ -196,6 +199,9 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
                 brut = r.read().decode("utf-8", "replace")
             try: d = json.loads(brut)
             except json.JSONDecodeError: raise RuntimeError(f"réponse illisible ({len(brut)} car.) : {brut[:200]!r}")
+            if nom == "geminipro":
+                from . import budget
+                budget.noter(modele, d.get("usage"))
             texte = (d.get("choices") or [{}])[0].get("message", {}).get("content") or ""
             if not texte.strip(): raise RuntimeError("réponse vide")
             if json_attendu:

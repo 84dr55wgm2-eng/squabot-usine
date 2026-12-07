@@ -88,11 +88,8 @@ def regarder(v, mp4, envoyer=None):
 
 
 def _envoyer(cle, modele, corps):
-    req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
-                                 data=json.dumps(corps).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", "x-goog-api-key": cle})
-    with urllib.request.urlopen(req, timeout=300) as r:
-        return json.load(r)
+    from . import budget                       # 07/12 : clé payante comptée et plafonnée aux crédits de l'abonnement
+    return budget.gemini(cle, modele, corps, 300)
 
 
 def garder(v, r):
