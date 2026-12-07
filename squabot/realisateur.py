@@ -30,6 +30,11 @@ def invite(v):
         ret = ("\n\nRETOUCHES DEMANDÉES PAR LE MONTEUR après avoir regardé et écouté la 1re version (applique celles qui passent "
                "par des bruitages et des zooms, avec les plans et les mots qui tombent à ces secondes) :\n"
                + "\n".join(f"- {m.get('ou')} {m.get('action')} : {m.get('quoi')}" for m in v["retouches_monteur"]))
+    try:                                   # 07/12 (leçon entraineur-directives) : directives de montage de la chaîne
+        from . import entraineur
+        dr = entraineur.pour(v.get("compte"), "montage")
+        if dr: ret += "\n\n" + dr
+    except Exception: pass
     return (recette.texte("realisateur.CONSIGNE") + ret + f"\n\nBIBLE DE MONTAGE DE LA CHAÎNE :\n{json.dumps(bible, ensure_ascii=False)[:3000] or 'pas encore'}"
             f"\n\nTITRE : {v.get('titre')}\nSCRIPT :\n{v.get('script', '')}\n\nPLANS :\n{plans}\n\nCATALOGUE DES BRUITAGES :\n{catalogue()}")
 

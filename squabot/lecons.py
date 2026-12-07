@@ -142,6 +142,10 @@ def apprendre(jours=7):
         elif not l: inconnus[_cle(v["rejet"])].append((v["id"], v["rejet"][:200]))
     nouvelles = []
     public = retours_public(lecons, regress, nouvelles)
+    try:                                   # 07/12 : directive de l'entraîneur tenace 3 jours → à coder (garde-fou + test)
+        from . import entraineur
+        nouvelles += entraineur.vers_lecons(lecons)
+    except Exception as e: print("  entraîneur → leçons :", str(e)[:80], flush=True)
     for cle, ex in inconnus.items():
         if len(ex) < 2 or not cle: continue
         import unicodedata

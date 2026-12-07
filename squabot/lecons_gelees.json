@@ -1517,5 +1517,13 @@
   "motif": "sous-titres",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "entraineur-directives": {
+  "id": "entraineur-directives",
+  "symptome": "Créateur (07/12) : « je voulais que Gemini aide au montage en donnant de vraies directives suite aux feedbacks, pour que le bot s'améliore, pas que Gemini fasse tout et que le bot ne fasse rien » ; les mêmes défauts revenaient.",
+  "regle": "Chaque jour, l'entraîneur lit les rejets, les retouches du monteur, le palmarès et les commentaires de chaque chaîne et en tire au plus 6 directives ; le rédacteur et le réalisateur les appliquent à chaque vidéo ; une directive tenace 3 jours devient une leçon à coder (garde-fou + test) et passe dans le code.",
+  "motif": "directive de l'entraîneur",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }
