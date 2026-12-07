@@ -1525,5 +1525,13 @@
   "motif": "directive de l'entraîneur",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "import-local-masque": {
+  "id": "import-local-masque",
+  "symptome": "07/12 : `import hashlib` ajouté au milieu de fabrique.fabriquer (alternance des musiques) → UnboundLocalError, toutes les fabrications cassées pendant ~1 h ; repéré par l'atelier Essai refabrication.",
+  "regle": "Aucun import local ne masque un module déjà importé en tête du fichier ; tout changement de fabrique est essayé sur une vraie refabrication (essai-refab.yml) avant d'être dit fini.",
+  "motif": "UnboundLocalError",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }

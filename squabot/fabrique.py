@@ -958,8 +958,7 @@ def fabriquer(dossier, planche_seule=False):
     # 07/12 (créateur : « les musiques sont guez ») : musique originale de la chaîne (Lyria) d'abord, la banque Mixkit sinon
     # 07/12 (créateur : « on en a déjà créé, on va les utiliser aussi ») : les morceaux Lyria déjà faits ET la banque libre,
     # une vidéo sur deux ; on n'en crée plus (leçon zero-generation-sans-accord)
-    import hashlib
-    from . import lyria
+    from . import lyria                   # (hashlib est importé en tête du module : un import local ici cassait la fabrique)
     ordre = [lambda: lyria.choisir(v["compte"], v["id"], recents[-12:]),
              lambda: son.choisir_musique(th.get("musique", "enquete"), v["id"], recents[-12:])]
     if int(hashlib.md5(v["id"].encode()).hexdigest(), 16) % 2: ordre.reverse()
