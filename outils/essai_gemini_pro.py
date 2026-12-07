@@ -24,25 +24,33 @@ if CLE:
     code, d = appel("models?pageSize=200")
     res["modeles"] = {"code": code, "nb": len(d.get("models", [])) if code == 200 else 0,
                       "pro_tts": sorted(m["name"] for m in d.get("models", []) if "tts" in m["name"]) if code == 200 else d}
-    code, d = appel("models/gemini-2.5-flash:generateContent",
+    code, d = appel("models/gemini-3-flash-preview:generateContent",
                     {"contents": [{"parts": [{"text": "Réponds seulement : OK"}]}]})
     res["texte"] = {"code": code, "reponse": d["candidates"][0]["content"]["parts"][0]["text"][:40] if code == 200 else d}
-    phrase = ("Dis-le d'un ton de conteur captivant, rythmé, naturel : "
-              "Ce soir-là, personne n'aurait parié un centime sur lui. Et pourtant, en dix secondes, tout a basculé.")
-    for modele in ("gemini-2.5-pro-preview-tts", "gemini-2.5-flash-preview-tts"):
+    # Casting (créateur, 07/12 : « ça fait pas humain, pas français de France, on dirait un Québécois ») :
+    # vrai script de la chaîne, accent de France imposé, 10 voix à écouter.
+    consigne = ("Lis ce texte comme un jeune Parisien de 25 ans qui raconte un truc dingue à un pote, en vidéo. "
+                "Accent de France métropolitaine, parisien, surtout pas québécois ni canadien. Français oral et naturel, "
+                "débit rapide, énergie, petites respirations, sourire dans la voix, aucune emphase de publicité :\n\n")
+    texte = ("Il lui reste combien de buts avant mille ? Cristiano Ronaldo vient de marquer le neuf cent quatre-vingt-huitième. "
+             "Vendredi soir, à Riyad, tout le stade d'Al-Nassr explose. En face, Al-Qadsiah, qui les avait battus cinq fois "
+             "de suite en championnat. Ronaldo, lui, se marre avec ses coéquipiers.")
+    for voix in ("Puck", "Fenrir", "Orus", "Algenib", "Iapetus", "Sadaltager", "Achird", "Zubenelgenubi", "Kore", "Leda"):
+        modele = "gemini-2.5-pro-preview-tts"
         code, d = appel(f"models/{modele}:generateContent", {
-            "contents": [{"parts": [{"text": phrase}]}],
+            "contents": [{"parts": [{"text": consigne + texte}]}],
             "generationConfig": {"responseModalities": ["AUDIO"],
-                                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Charon"}}}}})
+                                 "speechConfig": {"languageCode": "fr-FR",
+                                                  "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voix}}}}})
         ok = code == 200 and any(p.get("inlineData") for p in d["candidates"][0]["content"]["parts"])
-        res[f"voix_{modele}"] = {"code": code, "ok": ok, "detail": None if ok else (d if code != 200 else "pas d'audio")}
+        res[f"voix_{voix}"] = {"code": code, "ok": ok, "detail": None if ok else (d if code != 200 else "pas d'audio")}
         if ok:
             pcm = base64.b64decode(next(p["inlineData"]["data"] for p in d["candidates"][0]["content"]["parts"] if p.get("inlineData")))
-            f = DON / "voix" / "essais" / f"gemini-pro-{modele}.wav"
+            f = DON / "voix" / "essais" / "casting-gemini" / f"{voix}.wav"
             f.parent.mkdir(parents=True, exist_ok=True)
             with wave.open(str(f), "wb") as w:
                 w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
-            res[f"voix_{modele}"]["fichier"] = str(f.relative_to(DON)); res[f"voix_{modele}"]["secondes"] = round(len(pcm) / 48000, 1)
+            res[f"voix_{voix}"]["secondes"] = round(len(pcm) / 48000, 1)
 # Résumé lisible dans les annotations GitHub (sans la clé).
 for k, v in res.items():
     if isinstance(v, dict):
@@ -53,4 +61,4 @@ for k, v in res.items():
 (DON / "data" / "analyse").mkdir(parents=True, exist_ok=True)
 (DON / "data" / "analyse" / "gemini_pro.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
 print(json.dumps({k: (v if k != "modeles" else {"code": v["code"], "nb": v["nb"]}) for k, v in res.items()}, ensure_ascii=False, indent=1))
-sys.exit(0 if res.get("texte", {}).get("code") == 200 else 1)
+sys.exit(0 if any(v.get("ok") for k, v in res.items() if k.startswith("voix_")) else 1)
