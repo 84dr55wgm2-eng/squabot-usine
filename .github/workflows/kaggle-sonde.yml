@@ -1,0 +1,23 @@
+name: kaggle-sonde
+# 07/12 : tout reste « en file d'attente » sur Kaggle → petite tâche test, avec ou sans carte graphique, pour situer la panne
+on:
+  workflow_dispatch:
+    inputs:
+      gpu: {description: "true ou false", required: false, default: "false"}
+permissions: {contents: read}
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "kaggle>=1.8"
+      - env: {GPU: "${{ inputs.gpu }}"}
+        run: |
+          printf '{"id": "squajv/squabot-sonde-%s", "title": "squabot-sonde-%s", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": %s, "enable_internet": false, "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' "$GPU" "$GPU" "$GPU" > kaggle/sonde/kernel-metadata.json
+          kaggle kernels push -p kaggle/sonde
+          for i in $(seq 1 30); do s=$(kaggle kernels status squajv/squabot-sonde-$GPU 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"; echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60; done
+          mkdir -p o && kaggle kernels output squajv/squabot-sonde-$GPU -p o >/dev/null 2>&1; cat o/*.log 2>/dev/null | head -20
