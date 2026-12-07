@@ -10,6 +10,7 @@ import datetime, json, os, urllib.error, urllib.request
 from . import conso
 
 PLAFOND = float(os.environ.get("BUDGET_PRO_USD", "9"))
+PAYANT_NON_VITAL = os.environ.get("SQUABOT_PAYANT_NON_VITAL") == "1"   # 07/12 : coupé par défaut
 PRIX = {"gemini-4-carbon": (4, 24), "gemini-4-neon": (2.5, 15), "gemini-4-argon": (5, 30), "gemini-4-hydrogen": (0.6, 4),
         "gemini-3.8-flash": (0.6, 4), "tts": (1, 25), "lyria": 0.08, "defaut": (5, 30)}
 
@@ -60,7 +61,9 @@ def autorise(cle, vital=False):
     if not est_pro(cle): return True
     try:
         d = depense_du_mois()
-        ok = d < PLAFOND and (vital or d < rythme())
+        # 07/12 (créateur : « Gemini Pro ne m'aide pas », il analyse lui-même les vidéos) : la clé payante ne sert plus
+        # qu'aux usages vitaux (voix, écriture de secours) ; regarder, réaliser, musique = clé gratuite seulement.
+        ok = d < PLAFOND and (vital or (PAYANT_NON_VITAL and d < rythme()))
     except Exception: ok = True
     if not ok: conso.noter("pro:plafond", refus=True, jour=True)
     return ok

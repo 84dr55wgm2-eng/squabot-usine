@@ -1932,7 +1932,9 @@ def test_budget_abonnement(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_CLE_PRO", "pro")
     monkeypatch.setattr(config, "RACINE", tmp_path)
     monkeypatch.setattr(conso, "_C", {})
-    assert budget.autorise("gratuite") and budget.autorise("pro")
+    assert budget.autorise("gratuite") and budget.autorise("pro", vital=True)
+    # 07/12 (créateur : « Gemini Pro ne m'aide pas ») : clé payante réservée aux usages vitaux (voix, écriture de secours)
+    assert not budget.autorise("pro") and not budget.PAYANT_NON_VITAL
     assert 0 < budget.cout("gemini-4-carbon", {"promptTokenCount": 20000, "candidatesTokenCount": 1000}) < 0.2
     assert budget.cout("lyria-3-clip-preview", {}) == budget.PRIX["lyria"]
     mois = datetime_mois = __import__("datetime").datetime.now(conso.PARIS).strftime("%Y-%m")
