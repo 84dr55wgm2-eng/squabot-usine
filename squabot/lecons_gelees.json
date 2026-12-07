@@ -1639,5 +1639,15 @@
   "etape": "controle",
   "motif": "la voix dit|l'image montre",
   "statut": "reglee"
+ },
+ "flou-sous-titres-source": {
+  "id": "flou-sous-titres-source",
+  "date": "2026-12-07",
+  "symptome": "Frigo Drama : presque toutes les vidéos bouffe jetées (riz en costume, pamplemousse, bœuf siphonné) car les clips de comptes chinois ont des sous-titres incrustés partout ; le passage était évité ou la vidéo jetée.",
+  "regle": "Des sous-titres incrustés dans la source ne font plus jeter le passage : leur bande est floutée (et assombrie) et nos sous-titres passent par-dessus, comme un monteur.",
+  "garde": "passages.profil mesure la bande (BANDES), passages.flou_bande() floute avant tout recadrage dans fabrique.vertical ; test_flou_sous_titres_source.",
+  "etape": "montage",
+  "motif": "sous-titres étrangers incrustés|sous-titres chinois",
+  "statut": "reglee"
  }
 }

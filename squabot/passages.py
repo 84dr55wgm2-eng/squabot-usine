@@ -49,7 +49,10 @@ def textes_bas(mp4, total):
         for txt, conf, b in zip((res.txts or []) if res is not None else [], (res.scores or []) if res is not None else [], boites):
             if conf > 0.6 and len(txt.strip()) > 1:
                 out.append({"t": round(t, 2), "texte": txt.strip(),
-                            "pos": [round(float(sum(p[0] for p in b)) / 4 / ww, 2), round((y0 + float(sum(p[1] for p in b)) / 4) / hh, 2)]})
+                            "pos": [round(float(sum(p[0] for p in b)) / 4 / ww, 2), round((y0 + float(sum(p[1] for p in b)) / 4) / hh, 2)],
+                            # 07/12 (créateur : « le flou couvre juste les pixels du sous-titre, pas plus, pas moins ») : cadre exact
+                            "boite": [round(min(p[0] for p in b) / ww, 3), round((y0 + min(p[1] for p in b)) / hh, 3),
+                                      round(max(p[0] for p in b) / ww, 3), round((y0 + max(p[1] for p in b)) / hh, 3)]})
         t += 1.0
     cap.release()
     return out
@@ -57,6 +60,32 @@ def textes_bas(mp4, total):
 
 PAS = 0.5
 _PROFILS = {}
+BANDES = {}     # clip → (haut, bas) en fraction de hauteur : bande des sous-titres de la source, à flouter
+
+
+def flou_bande(mp4, debut=0.0, marge=0.008):
+    """Début de chaîne ffmpeg qui floute UNIQUEMENT le cadre de chaque sous-titre de la source, pendant qu'il est à
+    l'écran (OCR chaque seconde : ±0,6 s autour de la lecture). Vide s'il n'y en a pas. `debut` = seconde de source où
+    commence l'extrait (l'horloge du filtre repart de 0)."""
+    bt = BANDES.get(str(mp4))
+    if not bt: return ""
+    morceaux, n = [], 0
+    for t, (x0, y0, x1, y1) in sorted(bt):
+        a, b = t - 0.6 - debut, t + 0.6 - debut
+        if b < 0 or a > 120: continue
+        x0, y0 = max(0.0, x0 - marge), max(0.0, y0 - marge)
+        w, h = min(1.0, x1 + marge) - x0, min(1.0, y1 + marge) - y0
+        if w <= 0.01 or h <= 0.005: continue
+        morceaux.append((max(0.0, a), b, x0, y0, w, h)); n += 1
+    if not morceaux: return ""
+    ch, cur = "", "fsin"
+    ch = "null[fsin];"
+    for i, (a, b, x0, y0, w, h) in enumerate(morceaux):
+        ch += (f"[{cur}]split[fa{i}][fb{i}];[fb{i}]crop=iw*{w:.3f}:ih*{h:.3f}:iw*{x0:.3f}:ih*{y0:.3f},"
+               f"gblur=sigma=16:steps=3[fc{i}];"
+               f"[fa{i}][fc{i}]overlay=main_w*{x0:.3f}:main_h*{y0:.3f}:enable='between(t,{a:.2f},{b:.2f})'[fo{i}];")
+        cur = f"fo{i}"
+    return ch + f"[{cur}]"
 
 
 def profil(mp4, textes=()):
@@ -97,10 +126,16 @@ def profil(mp4, textes=()):
     ang = [x["t"] for x in textes or () if len(str(x.get("texte", "")).split()) >= 4
            and len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2]
     sous = [x["t"] for x in textes or () if sous_titre(x)]
+    # 07/12 (créateur : « un flou par-dessus les sous-titres, et nos sous-titres par-dessus ») : les sous-titres de la
+    # source ne font plus jeter le passage ; la fabrique floute leur bande (leçon flou-sous-titres-source).
+    # 07/12 (créateur : « pas plus, pas moins ») : seulement le cadre exact de chaque sous-titre, au moment où il est à l'écran
+    bt = [(x["t"], x["boite"]) for x in textes or () if x.get("boite") and (sous_titre(x) or len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2)]
+    if bt: BANDES[mp4] = bt
     def marque(t):
+        if mp4 in BANDES: return None
         if any(a - 0.5 <= t <= a + 2.0 for a in ang): return "sous-titres anglais"
         if any(a - 0.5 <= t <= a + 2.0 for a in sous): return "sous-titres incrustés"
-    if sous: out = [(t, d or marque(t)) for t, d in out]
+    if sous or ang: out = [(t, d or marque(t)) for t, d in out]
     _PROFILS[mp4] = out
     return out
 

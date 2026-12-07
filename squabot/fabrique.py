@@ -471,7 +471,7 @@ def vertical(f, d, vis, duree):
         # couché (arme, voiture, planche…) dans une source horizontale déborde du cadre 9:16 → image entière (cadre large)
         large, mesure = sujet_large(str(f), float(debut), duree)
         if large: print(f"  cadre large : sujet plus large que le cadre ({mesure})", flush=True)
-    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}.mp4"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
@@ -486,7 +486,7 @@ def vertical(f, d, vis, duree):
         cxl = mesure.get("centre", .5) if mesure else .5
         LARGE[str(sortie)] = min(1.0, W * zl * lh / lw / H)
     if not sortie.exists() and large:
-        filtre = ((f"[0:v]crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else "[0:v]") +
+        filtre = ((f"[0:v]{passages.flou_bande(f, debut)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{passages.flou_bande(f, debut)}") +
                   f"split[fa][fb];[fa]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=28[fond];" +
                   (f"[fb]scale={int(W * zl) // 2 * 2}:-2:flags=lanczos,crop={W}:ih:'min(max(0,iw*{cxl:.3f}-{W // 2}),iw-{W})':0[av];"
                    if zl > 1.01 else f"[fb]scale={W}:-2:flags=lanczos[av];") +
@@ -525,7 +525,7 @@ def vertical(f, d, vis, duree):
             cw = min(lw, lh * W / H); gauche = min(max(0, lw * bx - cw / 2), lw - cw)
             SUIVI[str(sortie)] = round((lw * bx - gauche) / cw, 3)
             vis = {**vis, "rythme": False}          # pas de saut de zoom pendant le glissement
-        filtre = ((f"[0:v]crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else "[0:v]") +
+        filtre = ((f"[0:v]{passages.flou_bande(f, debut)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{passages.flou_bande(f, debut)}") +
                   f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
                   f"'min(max(0,iw*{axe}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
                   f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
