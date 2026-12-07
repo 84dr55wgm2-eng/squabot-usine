@@ -1,0 +1,39 @@
+# 07/12 (créateur : « on doit entraîner nos voix ») : entraînement LoRA de VoxCPM2 sur Kaggle (gratuit), essais avant/après
+# en artefact à écouter. Aucune clé payante.
+name: Voix — entraînement
+on:
+  workflow_dispatch:
+    inputs:
+      minutes: {description: "Minutes de voix d'entraînement", required: false, default: "60"}
+      pas: {description: "Pas d'entraînement", required: false, default: "1500"}
+permissions: {contents: read}
+jobs:
+  entrainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "kaggle>=1.8" && (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null)
+      - name: Réglages
+        env: {MINUTES: "${{ inputs.minutes }}", PAS: "${{ inputs.pas }}"}
+        run: sed -i "s/os.environ.get(\"MINUTES\", \"60\")/os.environ.get(\"MINUTES\", \"$MINUTES\")/; s/os.environ.get(\"PAS\", \"1500\")/os.environ.get(\"PAS\", \"$PAS\")/" kaggle/voix-entrainement/entrainer.py
+      - name: Envoyer et lancer le calcul sur Kaggle
+        run: bash "$GITHUB_WORKSPACE/outils/kaggle_pousser.sh" kaggle/voix-entrainement
+      - name: Attendre la fin
+        run: |
+          for i in $(seq 1 340); do
+            s=$(kaggle kernels status squajv/squabot-voix-entrainement 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"
+            echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60
+          done
+      - name: Récupérer
+        if: always()
+        run: |
+          mkdir -p sortie && kaggle kernels output squajv/squabot-voix-entrainement -p sortie || true
+          cat sortie/sortie/bilan.json 2>/dev/null; grep -hE "^\[|Error|Traceback|loss" sortie/*.log 2>/dev/null | tail -40
+          for f in sortie/sortie/*.wav; do [ -f "$f" ] && ffmpeg -loglevel error -y -i "$f" -b:a 128k "${f%.wav}.mp3" && rm "$f"; done; true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: voix-entrainement, path: sortie, retention-days: 7}

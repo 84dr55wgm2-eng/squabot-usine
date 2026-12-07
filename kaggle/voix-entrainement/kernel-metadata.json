@@ -1,0 +1,3 @@
+{"id": "squajv/squabot-voix-entrainement", "title": "squabot-voix-entrainement", "code_file": "entrainer.py", "language": "python",
+ "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": true,
+ "dataset_sources": [], "competition_sources": [], "kernel_sources": []}
