@@ -34,7 +34,7 @@ def creer(prompt, cle=None):
     cle = cle or (os.environ.get("GEMINI_CLE_PRO") or "").strip()
     if not cle: return None
     d = _appel(cle, MODELE, {"contents": [{"parts": [{"text": prompt}]}]})
-    for p in d["candidates"][0]["content"]["parts"]:
+    for p in ((d.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []:
         b = p.get("inlineData") or p.get("inline_data")
         if b: return base64.b64decode(b["data"])
     return None
@@ -79,7 +79,9 @@ def remplir(par_chaine=4, maxi=24):
             prompt = random.choice(prompts)
             try: mp3 = creer(prompt)
             except Exception as e:
-                print(f"::warning::Lyria {cid} : {getattr(e, 'read', lambda: b'')()[:200]!r} {str(e)[:80]}"); break
+                print(f"::warning::Lyria {cid} : {getattr(e, 'read', lambda: b'')()[:200]!r} {str(e)[:80]}")
+                if "PlafondAtteint" in type(e).__name__: return
+                continue
             if not mp3: continue
             note, avis = juger(mp3, c.get("nom", cid), th.get("description", ""))
             mid = hashlib.md5(mp3).hexdigest()[:10]
