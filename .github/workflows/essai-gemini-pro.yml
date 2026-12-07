@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - name: Essai
-        run: python outils/essai_gemini_pro.py
+        run: pip install -q -r requirements.txt && python outils/essai_gemini_pro.py
       - name: Enregistrer
         if: always()
         run: |

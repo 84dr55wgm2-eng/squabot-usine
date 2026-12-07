@@ -27,32 +27,35 @@ if CLE:
     code, d = appel("models/gemini-3-flash-preview:generateContent",
                     {"contents": [{"parts": [{"text": "Réponds seulement : OK"}]}]})
     res["texte"] = {"code": code, "reponse": d["candidates"][0]["content"]["parts"][0]["text"][:40] if code == 200 else d}
-    # Casting (créateur, 07/12 : « ça fait pas humain, pas français de France, on dirait un Québécois ») :
-    # vrai script de la chaîne, accent de France imposé, 10 voix à écouter.
-    consigne = ("Lis ce texte comme un jeune Parisien de 25 ans qui raconte un truc dingue à un pote, en vidéo. "
-                "Accent de France métropolitaine, parisien, surtout pas québécois ni canadien. Français oral et naturel, "
-                "débit rapide, énergie, petites respirations, sourire dans la voix, aucune emphase de publicité. "
-                "La toute première phrase est l'accroche : attaque-la fort, avec une vraie surprise dans la voix, "
-                "comme si tu n'en revenais pas, pour qu'on ait envie d'écouter la suite. Puis garde l'énergie jusqu'au bout :\n\n")
-    texte = ("Il lui reste combien de buts avant mille ? Cristiano Ronaldo vient de marquer le neuf cent quatre-vingt-huitième. "
-             "Vendredi soir, à Riyad, tout le stade d'Al-Nassr explose. En face, Al-Qadsiah, qui les avait battus cinq fois "
-             "de suite en championnat. Ronaldo, lui, se marre avec ses coéquipiers.")
-    # Tour 2 (créateur, 07/12) : Puck, Fenrir, Orus retenus ; accroche trop molle → consigne d'attaque, et modèle 3.8.
-    for voix, modele in [(v, m) for v in ("Puck", "Fenrir", "Orus") for m in ("gemini-2.5-pro-preview-tts", "gemini-3.8-flash-tts")]:
-        code, d = appel(f"models/{modele}:generateContent", {
-            "contents": [{"parts": [{"text": consigne + texte}]}],
-            "generationConfig": {"responseModalities": ["AUDIO"],
-                                 "speechConfig": {"languageCode": "fr-FR",
-                                                  "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voix}}}}})
+    # Tour 3 (07/12) : le 3.8 lisait la consigne à voix haute. Variantes : consigne en systemInstruction, ou balisée.
+    consigne = ("Jeune Parisien de 25 ans qui raconte un truc dingue à un pote, en vidéo. Accent de France métropolitaine, "
+                "surtout pas québécois. Oral, débit rapide, énergie, petites respirations. Première phrase attaquée fort, "
+                "avec une vraie surprise dans la voix.")
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from squabot.voix import a_dire
+    brut = ("Il lui reste combien de buts avant mille ? Cristiano Ronaldo vient de marquer le neuf cent quatre-vingt-huitième. "
+            "Vendredi soir, à Riyad, tout le stade d'Al-Nassr explose.")
+    texte = a_dire(brut, "fr", "jeune", None, None)
+    res["texte_dit"] = texte
+    variantes = {
+        "systeme": {"systemInstruction": {"parts": [{"text": consigne}]}, "contents": [{"parts": [{"text": texte}]}]},
+        "balise": {"contents": [{"parts": [{"text": f"[Consigne de jeu, à ne pas lire : {consigne}]\n{texte}"}]}]},
+        "style": {"contents": [{"parts": [{"text": f"Dis avec énergie et surprise, accent parisien : {texte}"}]}]},
+    }
+    for nom, corps in variantes.items():
+        modele = "gemini-3.8-flash-tts"
+        corps["generationConfig"] = {"responseModalities": ["AUDIO"], "speechConfig": {"languageCode": "fr-FR",
+                                     "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Orus"}}}}
+        code, d = appel(f"models/{modele}:generateContent", corps)
         ok = code == 200 and any(p.get("inlineData") for p in d["candidates"][0]["content"]["parts"])
-        res[f"voix_{voix}_{modele}"] = {"code": code, "ok": ok, "detail": None if ok else (d if code != 200 else "pas d'audio")}
+        res[f"voix_{nom}"] = {"code": code, "ok": ok, "detail": None if ok else (d if code != 200 else "pas d'audio")}
         if ok:
             pcm = base64.b64decode(next(p["inlineData"]["data"] for p in d["candidates"][0]["content"]["parts"] if p.get("inlineData")))
-            f = DON / "voix" / "essais" / "casting-gemini-2" / f"{voix}-{modele}.wav"
+            f = DON / "voix" / "essais" / "casting-gemini-3" / f"Orus-{nom}.wav"
             f.parent.mkdir(parents=True, exist_ok=True)
             with wave.open(str(f), "wb") as w:
                 w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
-            res[f"voix_{voix}_{modele}"]["secondes"] = round(len(pcm) / 48000, 1)
+            res[f"voix_{nom}"]["secondes"] = round(len(pcm) / 48000, 1)
 # Résumé lisible dans les annotations GitHub (sans la clé).
 for k, v in res.items():
     if isinstance(v, dict):
