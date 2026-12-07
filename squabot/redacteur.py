@@ -402,6 +402,11 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         dr = entraineur.pour(cid, "ecriture")
         if dr: sysmsg += "\n\n" + dr
     except Exception as e: print("  directives :", str(e)[:80], flush=True)
+    try:                                   # 07/12 : recettes des Shorts que le créateur a fait étudier par Gemini
+        from . import montage_viral
+        et = montage_viral.lecons_etudes()
+        if et: sysmsg += "\n\n" + et
+    except Exception as e: print("  études :", str(e)[:80], flush=True)
     if mode == "actu":
         schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
         corps = [{"type": "text", "text": f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(

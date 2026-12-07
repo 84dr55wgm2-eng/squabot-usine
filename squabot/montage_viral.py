@@ -11,6 +11,49 @@ from . import config, recette
 MODELES = ("gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash")
 
 
+def etudier():
+    """07/12 (créateur : « Gemini peut nous dire la recette de cette vidéo : humour, écriture, naturel, dialecte ? la première
+    image donne envie de cliquer ») : les Shorts que le créateur a choisis (data/analyse/a_etudier.txt) sont étudiés UNE fois
+    (data/analyse/etudes/<id>.json) ; leurs règles « à copier » sont lues par le rédacteur de toutes les chaînes."""
+    a = config.RACINE / "data" / "analyse"
+    f = a / "a_etudier.txt"
+    if not f.exists(): return
+    cles = [c for c in ((os.environ.get("GEMINI_API_KEY") or "").strip(), (os.environ.get("GEMINI_CLE_PRO") or "").strip()) if c]
+    for ligne in f.read_text().splitlines():
+        yid = ligne.split("#")[0].strip()
+        if not yid: continue
+        sortie = a / "etudes" / f"{yid}.json"
+        if sortie.exists(): continue
+        corps = {"contents": [{"parts": [{"file_data": {"file_uri": f"https://www.youtube.com/shorts/{yid}", "mime_type": "video/*"}},
+                                         {"text": recette.texte("montage_viral.ETUDE")}]}],
+                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2, "maxOutputTokens": 6000}}
+        for m in MODELES:
+            try:
+                from . import budget
+                for cle in cles:
+                    try:
+                        t = "".join(p.get("text", "") for p in budget.gemini(cle, m, corps, 300)["candidates"][0]["content"]["parts"])
+                        d = json.loads(t[t.find("{"): t.rfind("}") + 1]); d.update(modele=m, id=yid)
+                        sortie.parent.mkdir(parents=True, exist_ok=True); sortie.write_text(json.dumps(d, ensure_ascii=False, indent=1))
+                        print(f"étude {yid} faite ({m})", flush=True); raise StopIteration
+                    except StopIteration: raise
+                    except Exception as e: print(f"  étude {yid} {m} : {str(e)[:80]}", flush=True)
+            except StopIteration: break
+
+
+def lecons_etudes(n=12):
+    """Règles « à copier » des Shorts étudiés, pour le rédacteur (texte vide si aucune étude)."""
+    regles = []
+    for f in sorted((config.RACINE / "data" / "analyse" / "etudes").glob("*.json")):
+        try: d = json.loads(f.read_text())
+        except Exception: continue
+        regles += [str(x) for x in d.get("a_copier") or []]
+        if d.get("premiere_image"): regles.append("Première image : " + str(d["premiere_image"]))
+    regles = list(dict.fromkeys(regles))[-n:]
+    return ("RECETTES DE SHORTS QUI MARCHENT (choisis par le créateur ; copie la technique, jamais le contenu) :\n- "
+            + "\n- ".join(regles)) if regles else ""
+
+
 def regarder(yid):
     """Relevé de montage d'un Short YouTube (Gemini lit la vidéo directement depuis YouTube). Mis en cache."""
     f = config.RACINE / "data" / "analyse" / "montage_viral" / f"{yid}.json"
@@ -92,6 +135,8 @@ NICHES_EN_PLUS = {"frigodrama": ["street food", "nourriture insolite", "recette 
 
 
 def bible(par_chaine=10):
+    try: etudier()
+    except Exception as e: print("études :", e, flush=True)
     import yaml
     from . import decortiquer
     decortiquer.NICHES.update({k: v for k, v in NICHES_EN_PLUS.items() if k not in decortiquer.NICHES})

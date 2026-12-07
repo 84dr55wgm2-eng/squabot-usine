@@ -2452,3 +2452,15 @@ def test_export_1440():
     src = open("squabot/fabrique.py").read()
     assert "agrandir(sortie)" in src and "scale=-2:{hauteur}:flags=lanczos" in src
     assert "hauteur=1080" in open("squabot/public.py").read()
+
+
+def test_etudes_du_createur(tmp_path, monkeypatch):
+    """07/12 : les Shorts choisis par le créateur sont étudiés par Gemini ; leurs règles vont au rédacteur."""
+    import json
+    from squabot import montage_viral, config
+    e = tmp_path / "data" / "analyse" / "etudes"; e.mkdir(parents=True)
+    (e / "x.json").write_text(json.dumps({"a_copier": ["chute en 1 mot"], "premiere_image": "visage choqué en gros plan"}))
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    t = montage_viral.lecons_etudes()
+    assert "chute en 1 mot" in t and "visage choqué" in t
+    assert "lecons_etudes" in open("squabot/redacteur.py").read()
