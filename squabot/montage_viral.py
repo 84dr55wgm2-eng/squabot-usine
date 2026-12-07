@@ -1,0 +1,120 @@
+"""07/12 (créateur : « il nous manque des effets, des sound effects et du montage 2026 ; Gemini sait comment les chaînes
+virales qui font des millions de vues montent les leurs ») : Gemini 4 regarde et écoute les Shorts hors norme de chaque
+niche (radar viraux.json) et relève leur MONTAGE à la seconde (coupes, zooms, bruitages et sur quel moment, musique,
+sous-titres, effets). Le code en tire la bible de montage de chaque chaîne → data/analyse/montage_viral.yaml (+ .md),
+lue par le réalisateur Gemini avant chaque fabrication. On copie la technique, jamais le contenu.
+
+    python -m squabot montage-viral [vidéos par chaîne]"""
+import collections, json, os, statistics, urllib.request
+from . import config, recette
+
+MODELES = ("gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash")
+
+
+def regarder(yid):
+    """Relevé de montage d'un Short YouTube (Gemini lit la vidéo directement depuis YouTube). Mis en cache."""
+    f = config.RACINE / "data" / "analyse" / "montage_viral" / f"{yid}.json"
+    if f.exists(): return json.loads(f.read_text())
+    corps = {"contents": [{"parts": [{"file_data": {"file_uri": f"https://www.youtube.com/shorts/{yid}", "mime_type": "video/*"}},
+                                     {"text": recette.texte("montage_viral.CONSIGNE")}]}],
+             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1, "maxOutputTokens": 6000}}
+    cles = [c for c in ((os.environ.get("GEMINI_API_KEY") or "").strip(), (os.environ.get("GEMINI_CLE_PRO") or "").strip()) if c]
+    for m in MODELES:
+        for cle in cles:
+            try:
+                req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
+                                             data=json.dumps(corps).encode(), method="POST",
+                                             headers={"Content-Type": "application/json", "x-goog-api-key": cle})
+                with urllib.request.urlopen(req, timeout=300) as r:
+                    t = "".join(p.get("text", "") for p in json.load(r)["candidates"][0]["content"]["parts"])
+                d = json.loads(t[t.find("{"): t.rfind("}") + 1]); d["modele"] = m
+                f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d, ensure_ascii=False, indent=1))
+                return d
+            except Exception as e:
+                print(f"  {yid} {m} : {getattr(e, 'read', lambda: b'')()[:160]!r} {str(e)[:60]}", flush=True)
+    return None
+
+
+def _num(x):
+    try: return float(x)
+    except Exception: return None
+
+
+def synthese(releves):
+    """Chiffres de la niche à partir des relevés : rythme des coupes, zooms, bruitages par moment, sous-titres, effets."""
+    rel = [r for r in releves if r and _num(r.get("duree"))]
+    if not rel: return {}
+    plans, zooms, brs, eff = [], [], collections.Counter(), collections.Counter()
+    par_moment = collections.defaultdict(collections.Counter)
+    pos, mpe, anim, vol, couleurs, secrets, accroches = (collections.Counter(), [], collections.Counter(), collections.Counter(),
+                                                        collections.Counter(), [], [])
+    debut = collections.Counter()
+    for r in rel:
+        d = _num(r["duree"]); n = len([c for c in r.get("coupes") or [] if _num(c) is not None])
+        plans.append(d / (n + 1)); zooms.append(10 * len(r.get("zooms") or []) / d)
+        for b in r.get("bruitages") or []:
+            if not isinstance(b, dict): continue
+            brs[b.get("type")] += 1; par_moment[b.get("moment") or "autre"][b.get("type")] += 1
+            if (_num(b.get("t")) or 99) < 1.5: debut[b.get("type")] += 1
+        for e in r.get("effets") or []:
+            if isinstance(e, dict): eff[e.get("type")] += 1
+        st = r.get("sous_titres") or {}
+        pos[st.get("position")] += 1; anim[st.get("animation")] += 1
+        if _num(st.get("mots_par_ecran")): mpe.append(_num(st["mots_par_ecran"]))
+        for c in st.get("couleurs") or []: couleurs[str(c).lower()] += 1
+        vol[(r.get("musique") or {}).get("volume")] += 1
+        if r.get("secret"): secrets.append(r["secret"])
+        if r.get("accroche"): accroches.append(r["accroche"])
+    k = len(rel)
+    return {"videos": k,
+            "secondes_par_plan": round(statistics.median(plans), 2),
+            "zooms_par_10s": round(statistics.median(zooms), 1),
+            "bruitages_par_video": round(sum(brs.values()) / k, 1),
+            "bruitages_frequents": [t for t, _ in brs.most_common(8) if t],
+            "bruitage_par_moment": {m: [t for t, _ in c.most_common(3) if t] for m, c in par_moment.items()},
+            "bruitage_d_ouverture": [t for t, _ in debut.most_common(3) if t],
+            "effets_frequents": [t for t, _ in eff.most_common(8) if t],
+            "sous_titres": {"position": pos.most_common(1)[0][0], "mots_par_ecran": round(statistics.median(mpe)) if mpe else None,
+                            "animation": anim.most_common(1)[0][0], "couleurs": [c for c, _ in couleurs.most_common(3)]},
+            "musique_volume": vol.most_common(1)[0][0],
+            "secrets": secrets[:8], "accroches": accroches[:5]}
+
+
+NICHES_EN_PLUS = {"frigodrama": ["street food", "nourriture insolite", "recette ratée", "fast food incroyable"]}
+
+
+def bible(par_chaine=10):
+    import yaml
+    from . import decortiquer
+    decortiquer.NICHES.update({k: v for k, v in NICHES_EN_PLUS.items() if k not in decortiquer.NICHES})
+    f = config.RACINE / "data" / "analyse" / "viraux.json"
+    trouves = decortiquer.chercher_viraux(par_chaine) if os.environ.get("YOUTUBE_API_KEY") else json.loads(f.read_text())
+    out, md = {}, ["# Bible de montage des Shorts viraux", "",
+                   "_Gemini a regardé et écouté les Shorts hors norme de chaque niche ; on copie la technique, jamais le contenu._", ""]
+    for compte, liste in trouves.items():
+        rel = [regarder(s["id"]) for s in liste[:par_chaine]]
+        s = synthese(rel)
+        if not s: continue
+        out[compte] = s
+        md += [f"## {compte} ({s['videos']} Shorts)", "",
+               f"- Un plan toutes les **{s['secondes_par_plan']} s**, {s['zooms_par_10s']} zooms / 10 s, {s['bruitages_par_video']} bruitages par vidéo",
+               f"- Bruitages : {', '.join(s['bruitages_frequents'])} ; à l'ouverture : {', '.join(s['bruitage_d_ouverture']) or '—'}",
+               "- Par moment : " + " ; ".join(f"{m} → {', '.join(t)}" for m, t in s["bruitage_par_moment"].items()),
+               f"- Effets : {', '.join(s['effets_frequents'])}",
+               f"- Sous-titres : {s['sous_titres']} ; musique {s['musique_volume']}",
+               "- Secrets : " + " / ".join(s["secrets"][:5]), ""]
+    (config.RACINE / "data" / "analyse" / "montage_viral.yaml").write_text(yaml.safe_dump(out, allow_unicode=True, sort_keys=False))
+    (config.RACINE / "data" / "analyse" / "montage_viral.md").write_text("\n".join(md) + "\n")
+    print("\n".join(md))
+    if os.environ.get("GITHUB_ACTIONS"):
+        for c, x in out.items():
+            print(f"::notice title=bible {c}::" + json.dumps({k: x[k] for k in x if k not in ("accroches",)}, ensure_ascii=False)[:3000])
+    return out
+
+
+def pour(compte):
+    """Bible de la chaîne (dict vide si pas encore faite)."""
+    import yaml
+    f = config.RACINE / "data" / "analyse" / "montage_viral.yaml"
+    try: return (yaml.safe_load(f.read_text()) or {}).get(compte) or {}
+    except Exception: return {}

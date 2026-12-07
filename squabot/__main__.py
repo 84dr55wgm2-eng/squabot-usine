@@ -150,6 +150,9 @@ def main(a):
     elif cmd == "viraux":
         from .decortiquer import viraux
         viraux(int(a[1]) if len(a) > 1 else 7)
+    elif cmd == "montage-viral":
+        from .montage_viral import bible
+        bible(int(a[1]) if len(a) > 1 else 10)
     elif cmd == "decortiquer":
         from .decortiquer import decortiquer
         decortiquer(a[1])

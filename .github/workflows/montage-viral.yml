@@ -1,0 +1,33 @@
+# Bible de montage : Gemini 4 regarde et écoute les Shorts hors norme de chaque niche et relève leur montage
+# (coupes, zooms, bruitages, effets, sous-titres) → data/analyse/montage_viral.yaml. Chaque lundi, et quand l'outil change.
+name: Bible de montage virale
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 6 * * 1"
+  push:
+    branches: [main]
+    paths: [".github/workflows/montage-viral.yml", "squabot/montage_viral.py"]
+permissions: {contents: read}
+concurrency: {group: montage-viral, cancel-in-progress: false}
+jobs:
+  bible:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SQUABOT_DONNEES: donnees
+      GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+      GEMINI_CLE_PRO: "${{ secrets.GEMINI_CLE_PRO }}"
+      YOUTUBE_API_KEY: "${{ secrets.YOUTUBE_API_KEY }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q PyYAML==6.0.3 && python -m squabot montage-viral 10
+      - if: always()
+        run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse && git commit -qm "Bible de montage virale [skip ci]" || exit 0
+          for i in 1 2 3 4; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; sleep $((i * 5)); done; exit 1

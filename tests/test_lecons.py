@@ -1803,3 +1803,17 @@ def test_monteur_gemini(tmp_path, monkeypatch):
     assert "monteur.regarder(v, mp4)" in s and "regard_ia(v, Path(mp4).parent" in s
     assert "monteur Gemini avant publication" in _src("publier")       # stock fabriqué avant : regardé avant de partir
     assert monteur.MODELES[0] == "gemini-4-carbon" or os.environ.get("MONTEUR_MODELES")
+
+
+def test_bible_de_montage_virale():
+    """07/12 (créateur : « il nous manque des effets, des sound effects et du montage 2026 ») : Gemini relève le montage
+    des Shorts viraux à la seconde ; le code en tire les chiffres de la niche (rythme, zooms, bruitages par moment)."""
+    from squabot import montage_viral
+    r1 = {"duree": 20, "coupes": [2, 4, 6, 8, 10, 12, 14, 16, 18], "zooms": [{"t": 1}, {"t": 9}],
+          "bruitages": [{"t": 0.2, "type": "whoosh", "moment": "texte"}, {"t": 9, "type": "impact", "moment": "revelation"}],
+          "sous_titres": {"position": "milieu", "mots_par_ecran": 2, "couleurs": ["Jaune"], "animation": "pop"},
+          "musique": {"volume": "faible"}, "effets": [{"t": 9, "type": "flash"}], "secret": "coupe toutes les 2 s"}
+    s = montage_viral.synthese([r1, dict(r1, duree=40), None])
+    assert s["videos"] == 2 and s["bruitage_par_moment"]["revelation"] == ["impact"]
+    assert s["bruitage_d_ouverture"] == ["whoosh"] and s["sous_titres"]["position"] == "milieu" and "flash" in s["effets_frequents"]
+    assert montage_viral.synthese([]) == {}
