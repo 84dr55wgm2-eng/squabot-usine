@@ -72,6 +72,7 @@ ENRICHI = {
     "cinema-series": "film, série, Netflix, bande-annonce, box-office, acteur, réalisateur, saison",
     "sport": "match, équipe, championnat, NBA, MMA, tennis, Jeux olympiques",
     "tech-ia": "technologie, IA, ChatGPT, Apple, smartphone, startup, application",
+    "cuisine-wtf": "nourriture, bouffe, recette, plat géant, street food, burger, pizza, fromage, chocolat, gâteau, chef, cuisine, restaurant, dégustation, food fail, food porn",
     "insolite-wtf": "vidéo insolite, wtf, fail, incroyable, absurde, bizarre, chute, animal drôle, vidéo virale, réaction, on a filmé ça",
     "actu-mainstream": "buzz du jour, sport, football, NBA, concert, festival, album, rappeur, chanteuse, star, célébrité, cérémonie, record, événement, Coupe du monde, Ballon d'or",
 }
