@@ -1743,3 +1743,9 @@ def test_reponses_jamais_automatisees():
     assert repondre.verifier("Tu as vibré sur l'essai de Théo Attissogbe à la fin ? 🏉") == []
     assert repondre.verifier("Bien vu, on teste des trucs. Tu préférerais quel genre de ton ?")
     assert "INTERDIT ABSOLU" in recette.texte("repondre.CONSIGNE")
+    # le compte parle comme le créateur, à la 1re personne du singulier
+    assert repondre.verifier("Bien vu pour le son, j'ai baissé la musique sur les prochaines 👊") == []
+    for faux in ("On ajuste le son sur les prochaines", "Merci, l'équipe a bien noté", "Nos vidéos arrivent", "On va corriger ça"):
+        assert repondre.verifier(faux), faux
+    assert repondre.verifier("Toujours espérer, on ne lâche rien jusqu'au bout ! Tu y croyais ?") == []   # « on » générique permis
+    assert "1re personne" in recette.texte("repondre.CONSIGNE")

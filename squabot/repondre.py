@@ -23,6 +23,10 @@ def verifier(reponse):
     if INTERDITS.search(r): pb.append(f"tournure interdite : {INTERDITS.search(r).group(0)}")
     if sum(1 for ch in r if ord(ch) > 0x2600 and not ch.isalpha()) > 2: pb.append("trop d'émojis")
     if re.search(r"\b(vous|votre|vos)\b", r, re.I): pb.append("vouvoiement")
+    # 07/12 (créateur) : le compte répond comme UNE personne, le créateur (« je »), jamais « on / nous / l'équipe »
+    m = re.search(r"\b(nous|notre|nos|l'équipe|la chaîne|story2fou|glitch2fou|wtf club|frigo drama)\b|\bon (va|a|vient|fait|"
+                  r"soigne|bosse|ajuste|écrit|baisse|change|corrige|essaie|prépare|travaille|améliore|garde|met|remet)\b", r, re.I)
+    if m: pb.append(f"pas à la 1re personne : « {m.group(0)} »")
     return pb
 
 
