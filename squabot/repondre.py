@@ -64,11 +64,12 @@ def repondre(essai=False):
     f = config.RACINE / "data" / "analyse" / "commentaires.json"
     if not f.exists(): print("::warning::aucun commentaire relevé" if essai else "aucun commentaire relevé"); return
     coms = json.loads(f.read_text())
-    if essai: print(f"::notice title=commentaires::{len(coms)} relevés, {sum(1 for c in coms.values() if not c.get('reponse'))} sans réponse")
+    if essai: print(f"::notice title=commentaires::{len(coms)} relevés, {sum(1 for c in coms.values() if not isinstance(c.get('reponse'), dict))} sans réponse")
     jetons, faits = {}, 0
     for fil, c in coms.items():
         if faits >= MAX_PAR_TOUR: break
-        if c.get("reponse") or c.get("sans_reponse") or c.get("de_la_chaine"): continue
+        # une « reponse » en simple texte = brouillon de la tournée de nuit, jamais envoyé (avant le 07/12) : on la réécrit
+        if isinstance(c.get("reponse"), dict) or c.get("sans_reponse") or c.get("de_la_chaine"): continue
         compte = c.get("compte")
         chaine = (config.compte(compte) or {}).get("nom", compte)
         try:
