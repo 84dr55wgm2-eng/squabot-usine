@@ -32,19 +32,24 @@ for f in (config.RACINE / "data" / "videos").glob("*/video.json"):
     if v.get("video_url") and v.get("statut") in ("envoyee", "prete") and v.get("type") != "compilation":
         vids.append(v)
 par = {}
+import importlib
 for v in sorted(vids, key=lambda v: str(v.get("date_prevue") or v.get("id")), reverse=True):
     par.setdefault(v.get("compte"), v)
-for compte, v in par.items():
+for compte, v in list(par.items())[:3]:
+    rs = {}
     with tempfile.TemporaryDirectory() as d:
         mp4 = Path(d) / "v.mp4"
         try: telecharger(v, mp4)
         except Exception as e:
             print(f"::warning title={compte}::téléchargement impossible {e}"); continue
-        r = monteur.regarder(v, mp4)
-    if not r:
-        print(f"::warning title={compte}::Gemini n'a pas pu regarder {v['id']}"); continue
-    pb = " | ".join(f"[{p['gravite']}] {p['quoi']} ({p['ou']})" for p in r["problemes"])
-    mt = " | ".join(f"{m['ou']} {m['action']} : {m['quoi']}" for m in r["montage"])
-    print(f"::notice title={compte} {r['note_spectateur']}/10 ({r['modele']})::{v['titre']} — accroche : {r['accroche']} — décroche : {r['decroche_a']}")
-    print(f"::notice title={compte} défauts::{pb or 'aucun'}")
-    print(f"::notice title={compte} retouches::{mt or 'aucune'}")
+        for m in os.environ.get("ESSAI_MODELES", "gemini-3.8-flash").split(","):
+            monteur.MODELES = (m,)
+            rs[m] = monteur.regarder(v, mp4)
+    for m, r in rs.items():
+        if not r:
+            print(f"::warning title={compte} {m}::Gemini n'a pas pu regarder {v['id']}"); continue
+        pb = " | ".join(f"[{p['gravite']}] {p['quoi']} ({p['ou']})" for p in r["problemes"])
+        mt = " | ".join(f"{x['ou']} {x['action']} : {x['quoi']}" for x in r["montage"])
+        print(f"::notice title={compte} {r['note_spectateur']}/10 ({r['modele']})::{v['titre']} — accroche : {r['accroche']} — décroche : {r['decroche_a']}")
+        print(f"::notice title={compte} {m} défauts::{pb or 'aucun'}")
+        print(f"::notice title={compte} {m} retouches::{mt or 'aucune'}")

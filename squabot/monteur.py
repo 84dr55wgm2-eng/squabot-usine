@@ -9,7 +9,8 @@ from pathlib import Path
 
 from . import config, recette
 
-MODELES = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
+MODELES = tuple(os.environ.get("MONTEUR_MODELES", "").split(",")) if os.environ.get("MONTEUR_MODELES") else (
+    "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
 ACTIONS = ("couper", "raccourcir", "zoom", "ralenti", "accelerer", "son", "musique", "sous-titres", "ordre", "accroche", "fin")
 GRAVITES = ("grave", "moyen", "conseil")
 
