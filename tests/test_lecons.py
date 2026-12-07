@@ -2411,3 +2411,12 @@ def test_meilleure_source():
     net = {"vu": {"medias": [{"type": "video", "qualite": {"hauteur": 1080, "debit": 4_000_000}}]}}
     assert redacteur.qualite_clip(net) > redacteur.qualite_clip(flou)
     assert "-qualite_clip(o)" in open(redacteur.__file__).read()
+
+
+def test_consignes_se_chargent():
+    """07/12 (KeyError '"cible"' : une consigne avec des accolades non doublées a planté le rédacteur) : chaque consigne
+    à trous du dépôt privé doit se remplir sans erreur avant d'être poussée."""
+    from squabot import recette
+    try: regles = recette.texte("redacteur.REGLES_CLIP")
+    except Exception: return            # dépôt privé absent (CI publique)
+    regles.format(pas=1, compil="")
