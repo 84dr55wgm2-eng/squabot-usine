@@ -1557,5 +1557,13 @@
   "motif": "son de l'arme|on n'entend pas|pas assez les coups",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "arret-sur-indice": {
+  "id": "arret-sur-indice",
+  "symptome": "Créateur (07/12, WTF Club machette) : « quand ça parle de bouchon j'aurais aimé un freeze, un bruit un peu indice pour regarder et une flèche ».",
+  "regle": "Un indice dit par la voix se montre : image figée ~1 s sur le mot, flèche qui arrive dessus, bruit d'indice. Le rédacteur le demande avec \"fleche\": {\"arret\": 1, \"a\": mot} (1 à 2 fois par vidéo, jamais sur le moment fort).",
+  "motif": "freeze|arrêt sur image|indice",
+  "depuis": "2026-12-07",
+  "statut": "reglee"
  }
 }

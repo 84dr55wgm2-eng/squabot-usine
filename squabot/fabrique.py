@@ -59,6 +59,14 @@ def resoudre_plans(v, mots, duree):
                 try: j = voix.trouver(mots, frag, 0)      # mot placé un plan trop tôt
                 except ValueError: j = idx; print(f"  tampon « {frag} » introuvable : au début du plan", flush=True)
             q["_tampon_t"] = mots[j]["s"]
+        fl = p.get("fleche")
+        if isinstance(fl, dict) and fl.get("arret"):
+            # 07/12 (créateur, machette : « quand ça parle de bouchon, un freeze, un bruit d'indice et une flèche ») :
+            # {"fleche": {"x", "y", "cible", "arret": 1, "a": "bouchon"}} → l'image se fige au mot, la flèche arrive, ding
+            try: j = voix.trouver(mots, fl.get("a") or p["a"], idx)
+            except ValueError: j = idx
+            q["_arret_t"] = mots[j]["s"]
+            q.setdefault("_bruits", []).append((mots[j]["s"], "notification-attention-clear", 0.55))
         # 05/12 (créateur, modèle G6HDa6MDVDA : « un bruitage à chaque action ») : {"bruit": {"son": "money-bag-jingle", "a": "paie"}}
         for br in ([p["bruit"]] if isinstance(p.get("bruit"), dict) else p.get("bruit") or []):
             try: j = voix.trouver(mots, br.get("a") or p["a"], idx)
@@ -428,7 +436,7 @@ def vertical(f, d, vis, duree):
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
     large = vis.get("cadre") == "large"
-    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}.mp4"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
@@ -494,6 +502,11 @@ def vertical(f, d, vis, duree):
             filtre += f",setpts={lent:.3f}*PTS"
             if lent > 1.1:      # 04/12 : ralenti FLUIDE (images intermédiaires calculées, ffmpeg minterpolate) au lieu d'images doublées
                 filtre += f",minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+        if isinstance(vis.get("arret"), list):
+            # arrêt sur image au mot (l'indice) : la même image tenue `d` s, un peu plus sombre et désaturée, puis ça repart
+            t0, d0 = vis["arret"]
+            filtre += (f",loop=loop={int(d0 * FPS)}:size=1:start={int(t0 * FPS)},setpts=N/{FPS}/TB"
+                       f",eq=saturation=0.55:brightness=-0.04:enable='between(t,{t0:.2f},{t0 + d0:.2f})'")
         if ETALONNAGE[0] in ETALONNAGES: filtre += "," + ETALONNAGES[ETALONNAGE[0]]
         if vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
@@ -726,6 +739,9 @@ def preparer_images(v, theme, dossier):
                 if p["_debut"] < 0.1 and k == 0: vis = {**vis, "_ouverture": True}   # leçon ouverture-nette
                 if n_clips == 1 and not vis.get("rappel") and (ACTION.search(str(p.get("texte", ""))) or ACTION.search(_phrase(v, p))):
                     vis = {**vis, "_action": True}        # leçon action-audible : le passage est calé sur les coups qu'on entend
+                if n_clips == 1 and p.get("_arret_t") is not None:
+                    fl = p["fleche"]; d_arret = 1.0 if fl.get("arret") is True else min(1.1, max(0.6, float(fl["arret"])))
+                    vis = {**vis, "arret": [round(max(0.0, p["_arret_t"] - p["_debut"]), 2), round(d_arret, 2)]}
                 r = preparer_clip(vis, cache, (p["_fin"] - p["_debut"]) / n_clips)
                 if r and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p:
                     fl = p["fleche"]
@@ -733,6 +749,8 @@ def preparer_images(v, theme, dossier):
                         p["fleche"] = {**fl, "y": round(0.5 + (float(fl.get("y", .45)) - 0.5) * LARGE[r["clip"]], 3)}; p["_fleche_large"] = True
                     elif r.get("clip") in SUIVI:     # caméra qui glisse : la flèche arrive quand le cadre est posé sur la cible
                         p["fleche"] = {**fl, "x": SUIVI[r["clip"]], "retard": 0.6}; p["_fleche_large"] = True
+                if r and vis.get("arret") and isinstance(p.get("fleche"), dict):     # la flèche arrive sur l'image figée
+                    p["fleche"] = {**p["fleche"], "retard": max(float(p["fleche"].get("retard", 0)), vis["arret"][0])}
                 if r and r.get("clip"):
                     import numpy as np
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(r["clip"])
