@@ -62,8 +62,9 @@ def repondre(essai=False):
     """essai=True : écrit les réponses sans les envoyer (affichées seulement)."""
     from . import publier
     f = config.RACINE / "data" / "analyse" / "commentaires.json"
-    if not f.exists(): return
+    if not f.exists(): print("::warning::aucun commentaire relevé" if essai else "aucun commentaire relevé"); return
     coms = json.loads(f.read_text())
+    if essai: print(f"::notice title=commentaires::{len(coms)} relevés, {sum(1 for c in coms.values() if not c.get('reponse'))} sans réponse")
     jetons, faits = {}, 0
     for fil, c in coms.items():
         if faits >= MAX_PAR_TOUR: break
@@ -73,7 +74,7 @@ def repondre(essai=False):
         try:
             texte, pourquoi, qui = ecrire(c, chaine)
         except Exception as e:
-            print(f"  réponse {fil} : {str(e)[:120]}", flush=True); continue
+            print(("::warning title=réponse::" if essai else "  ") + f"réponse {fil} : {str(e)[:160]}", flush=True); continue
         ligne = f"[{chaine}] « {c.get('texte', '')[:90]} » → {texte or '(pas de réponse : ' + pourquoi + ')'}  ({qui})"
         print(("::notice title=réponse::" if essai else "  ") + ligne.replace("\n", " "), flush=True)
         if essai: continue
