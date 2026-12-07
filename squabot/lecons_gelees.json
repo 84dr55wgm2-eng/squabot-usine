@@ -1589,5 +1589,15 @@
   "motif": "Sous-titres étrangers|Sous-titres chinois",
   "depuis": "2026-12-07",
   "statut": "reglee"
+ },
+ "image-vide-refusee": {
+  "id": "image-vide-refusee",
+  "date": "2026-12-07",
+  "symptome": "Silencieux : les 4 dernières secondes montrent un mur vide (l'arme est sortie du champ, le clip continue).",
+  "regle": "Une image presque sans contours face au reste du clip est « vide » : défaut comme le noir ou le flou, jamais toléré en fin de fenêtre, même sur un début choisi par le rédacteur.",
+  "garde": "passages.profil (défaut « vide », testé avant le flou) + passages.corriger",
+  "etape": "montage",
+  "motif": "mur vide|sujet sorti du champ|plan vide",
+  "statut": "reglee"
  }
 }

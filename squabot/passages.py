@@ -73,16 +73,23 @@ def profil(mp4, textes=()):
         g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
         h, w = g.shape
         c = g[int(h * .1):int(h * .9), int(w * .1):int(w * .9)]          # hors bords (bandes, logos)
-        brut.append((round(t, 2), float(c.mean()), float(c.std()), nettete(c)))
+        petit = cv2.resize(c, (240, int(240 * c.shape[0] / max(1, c.shape[1]))))
+        brut.append((round(t, 2), float(c.mean()), float(c.std()), nettete(c),
+                     float(cv2.Canny(cv2.GaussianBlur(petit, (5, 5), 0), 60, 150).mean())))
         t += PAS
     cap.release()
     nets = sorted(x[3] for x in brut if 25 <= x[1] <= 230 and x[2] >= 14)
     ref = nets[len(nets) // 2] if nets else 0
+    # 07/12 (silencieux : 4 s de mur vide en fin de vidéo, l'arme sortie du champ) : une image presque sans contours
+    # face au reste du clip est « vide » (le sujet est parti) ; défaut comme le flou (≤ 10 % par fenêtre)
+    bords = sorted(x[4] for x in brut)
+    ref_b = bords[len(bords) // 2] if bords else 0
     out = []
-    for t, m, sd, n in brut:
+    for t, m, sd, n, eb in brut:
         if m < 25: d = "noir"
         elif m > 230 or (m > 210 and sd < 60): d = "blanc"            # écran blanc, même avec du texte dessus
         elif sd < 14: d = "uni"                     # carton de couleur, fondu
+        elif ref_b > 2.0 and eb < 0.15 * ref_b: d = "vide"      # avant le flou : le flou est ignoré sur un début choisi
         elif ref and n < 0.35 * ref: d = "flou"
         else: d = None
         out.append((t, d))
@@ -135,7 +142,7 @@ def corriger(mp4, debut, duree, deja=(), textes=(), explicite=False):
             evites = sorted({d for x, d in prof if debut <= x < debut + duree and d})
             return t, ", ".join(evites)
     if explicite and not any(d for x, d in prof if debut <= x < debut + 1.0) \
-            and not any(d in UNIS for x, d in prof if debut <= x < debut + duree): return debut, None
+            and not any(d in UNIS + ("vide",) for x, d in prof if debut <= x < debut + duree): return debut, None
     return debut, "aucun"
 
 
