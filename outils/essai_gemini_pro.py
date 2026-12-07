@@ -27,39 +27,29 @@ if CLE:
     code, d = appel("models/gemini-3-flash-preview:generateContent",
                     {"contents": [{"parts": [{"text": "Réponds seulement : OK"}]}]})
     res["texte"] = {"code": code, "reponse": d["candidates"][0]["content"]["parts"][0]["text"][:40] if code == 200 else d}
-    # Tour 3 (07/12) : le 3.8 lisait la consigne à voix haute. Variantes : consigne en systemInstruction, ou balisée.
-    consigne = ("Jeune Parisien de 25 ans qui raconte un truc dingue à un pote, en vidéo. Accent de France métropolitaine, "
-                "surtout pas québécois. Oral, débit rapide, énergie, petites respirations. Première phrase attaquée fort, "
-                "avec une vraie surprise dans la voix.")
+    # Vérification de la vraie chaîne de fabrication (07/12) : synthese_auto avec le réglage de chaque compte.
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from squabot.oral import a_dire
-    brut = ("Il lui reste combien de buts avant mille ? Cristiano Ronaldo vient de marquer le neuf cent quatre-vingt-huitième. "
-            "Vendredi soir, à Riyad, tout le stade d'Al-Nassr explose.")
-    texte = a_dire(brut, "fr", "jeune", None, None)
-    res["texte_dit"] = texte
-    variantes = {
-        "systeme": {"systemInstruction": {"parts": [{"text": consigne}]}, "contents": [{"parts": [{"text": texte}]}]},
-        "balise": {"contents": [{"parts": [{"text": f"[Consigne de jeu, à ne pas lire : {consigne}]\n{texte}"}]}]},
-        "style": {"contents": [{"parts": [{"text": f"Dis avec énergie et surprise, accent parisien : {texte}"}]}]},
-    }
-    for nom, corps in variantes.items():
-        modele = "gemini-3.8-flash-tts"
-        corps["generationConfig"] = {"responseModalities": ["AUDIO"], "speechConfig": {"languageCode": "fr-FR",
-                                     "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Orus"}}}}
-        code, d = appel(f"models/{modele}:generateContent", corps)
-        ok = code == 200 and any(p.get("inlineData") for p in d["candidates"][0]["content"]["parts"])
-        res[f"voix_{nom}"] = {"code": code, "ok": ok, "detail": None if ok else (d if code != 200 else "pas d'audio")}
-        if ok:
-            pcm = base64.b64decode(next(p["inlineData"]["data"] for p in d["candidates"][0]["content"]["parts"] if p.get("inlineData")))
-            f = DON / "voix" / "essais" / "casting-gemini-3" / f"Orus-{nom}.wav"
-            f.parent.mkdir(parents=True, exist_ok=True)
-            with wave.open(str(f), "wb") as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
-            res[f"voix_{nom}"]["secondes"] = round(len(pcm) / 48000, 1)
+    os.environ.setdefault("SQUABOT_DONNEES", str(DON))
+    from squabot import config, voix
+    texte = ("Il lui reste combien de buts avant mille ? Cristiano Ronaldo vient de marquer le neuf cent quatre-vingt-huitième. "
+             "Vendredi soir, à Riyad, tout le stade d'Al-Nassr explose.")
+    for compte in ("story2fou", "glitch2fou", "wtfclub"):
+        c = config.compte(compte)
+        voix.MODELE_PRO["nom"] = c["voix"].get("modele_gemini")
+        f = DON / "voix" / "essais" / "chaines" / f"{compte}.wav"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            duree, moteur = voix.synthese_auto(texte, str(f), c["voix"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"))
+            mots = voix.calage(str(f), texte)
+            res[f"voix_{compte}"] = {"ok": True, "secondes": round(duree, 1), "moteur": moteur,
+                                     "consigne_lue": voix.consigne_lue(texte, c["voix"].get("consigne", "")),
+                                     "entendu": " ".join(voix.ENTENDU)[:200]}
+        except Exception as e:
+            res[f"voix_{compte}"] = {"ok": False, "detail": str(e)[:300]}
 # Résumé lisible dans les annotations GitHub (sans la clé).
 for k, v in res.items():
     if isinstance(v, dict):
-        court = {a: (str(b)[:160] if a in ("detail", "reponse") else b) for a, b in v.items() if a != "pro_tts"}
+        court = {a: (str(b)[:220] if a in ("detail", "reponse", "entendu") else b) for a, b in v.items() if a != "pro_tts"}
         print(f"::notice title={k}::{json.dumps(court, ensure_ascii=False)}")
     else:
         print(f"::notice title={k}::{v}")

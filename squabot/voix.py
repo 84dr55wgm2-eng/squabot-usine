@@ -67,18 +67,48 @@ GEMINI_PLEINS = set()       # 05/12 (leçon quota-jour-memorise) : modèle à sa
                             # (avant : 68 refus en un jour, chaque morceau de voix réessayait les 3 modèles)
 
 
+# 07/12 (créateur, après le casting) : voix payante (clé GEMINI_CLE_PRO, crédits Google AI Pro) avec un modèle par chaîne
+# (`modele_gemini` du compte : gemini-3.8-flash-tts pour les narrations, gemini-2.5-pro-preview-tts pour Frigo Drama).
+# Sans clé ou crédits épuisés : on retombe sur les modèles gratuits (même voix), la vidéo sort quand même.
+MODELE_PRO = {"nom": None}
+MODELES_PRO_LANGUE = ("gemini-3.8-flash-tts", "gemini-2.5-pro-preview-tts")
+
+
+def _paires():
+    """(clé, modèle) dans l'ordre d'essai."""
+    import os
+    pro = (os.environ.get("GEMINI_CLE_PRO") or "").strip()
+    gratuit = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    p = [(pro, MODELE_PRO["nom"])] if pro and MODELE_PRO["nom"] else []
+    return p + [(gratuit, m) for m in GEMINI_TTS if gratuit]
+
+
+def invite(consigne, texte, modele):
+    """07/12 (leçon consigne-lue-a-voix-haute) : les modèles 3.x LISENT une consigne écrite en clair devant le texte
+    (« Lis ce texte comme… » se retrouvait dans la voix). Balisée « à ne pas lire », elle est jouée sans être dite."""
+    if not consigne: return texte
+    if modele.startswith("gemini-3"): return f"[Consigne de jeu, à ne pas lire : {consigne.strip().rstrip(':')}]\n{texte}"
+    return f"{consigne} :\n\n{texte}"
+
+
 _RYTHME = {"dernier": 0.0, "ecart": 0.0}   # 05/12 : 211 refus « par minute » en un jour → on s'espace après le 1er
 
 
-def _gemini_audio(corps):
+def _gemini_audio(corps, consigne=None, texte=None):
     """Appel Gemini TTS → PCM 24 kHz. Limite par minute (429) : on attend et on relance plutôt que de changer de moteur ;
-    limite du jour atteinte : modèle suivant. Une réponse sans audio est relancée une fois."""
-    import base64, json, os, time, urllib.request, urllib.error
-    cle = (os.environ.get("GEMINI_API_KEY") or "").strip()
-    if not cle: raise RuntimeError("GEMINI_API_KEY absente")
+    limite du jour atteinte : modèle suivant. Une réponse sans audio est relancée une fois.
+    texte donné : l'invite est construite pour chaque modèle (consigne balisée pour les 3.x)."""
+    import base64, copy, json, os, time, urllib.request, urllib.error
+    paires = _paires()
+    if not paires: raise RuntimeError("GEMINI_API_KEY absente")
     err = []
-    for modele in GEMINI_TTS:
-        if modele in GEMINI_PLEINS: err.append(f"{modele}: limite du jour"); continue
+    gabarit = corps
+    for cle, modele in paires:
+        if (cle, modele) in GEMINI_PLEINS or modele in GEMINI_PLEINS: err.append(f"{modele}: limite du jour"); continue
+        corps = copy.deepcopy(gabarit)
+        if texte is not None: corps["contents"] = [{"parts": [{"text": invite(consigne, texte, modele)}]}]
+        sc = (corps.get("generationConfig") or {}).get("speechConfig") or {}
+        if modele in MODELES_PRO_LANGUE and "voiceConfig" in sc: sc["languageCode"] = "fr-FR"
         for essai in range(4):
             attente = _RYTHME["dernier"] + _RYTHME["ecart"] - time.time()
             if attente > 0: time.sleep(attente)
@@ -98,7 +128,8 @@ def _gemini_audio(corps):
                 err.append(f"{modele}: HTTP {e.code}")
                 if e.code == 429:
                     from .conso import noter; noter("voix:gemini-tts", refus=True, jour="PerDay" in corps_err)
-                    if "PerDay" in corps_err: GEMINI_PLEINS.add(modele)
+                    if "PerDay" in corps_err: GEMINI_PLEINS.add((cle, modele))
+                if e.code in (402, 403) and "billing" in corps_err.lower(): GEMINI_PLEINS.add((cle, modele))   # crédits épuisés
                 if e.code == 429 and "PerDay" not in corps_err: _RYTHME["ecart"] = min(40.0, max(21.0, _RYTHME["ecart"] * 1.5))
                 if e.code == 429 and "PerDay" not in corps_err and essai < 3:
                     print(f"  Gemini {modele} : limite par minute, attente 35 s", flush=True); time.sleep(35); continue
@@ -111,14 +142,11 @@ def _gemini_audio(corps):
 def synthese_gemini(texte, sortie, voix="Charon", consigne=""):
     """Voix Gemini (gratuite, clé GEMINI_API_KEY), choisie par le créateur le 01/12 : Charon (posé), Leda (jeune femme)."""
     import base64, json, os, urllib.request, urllib.error, wave
-    cle = (os.environ.get("GEMINI_API_KEY") or "").strip()
-    if not cle: raise RuntimeError("GEMINI_API_KEY absente")
     consigne = consigne or "Lis ce texte en français de France, naturellement, comme un conteur vivant qui raconte une histoire vraie à un ami"
-    corps = {"contents": [{"parts": [{"text": f"{consigne} :\n\n{texte}"}]}],
-             "generationConfig": {"responseModalities": ["AUDIO"],
+    corps = {"generationConfig": {"responseModalities": ["AUDIO"],
                                   "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voix}}}}}
     import wave
-    pcm = _gemini_audio(corps)
+    pcm = _gemini_audio(corps, consigne, texte)
     with wave.open(str(sortie), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
     return sf.info(str(sortie)).duration
@@ -204,6 +232,17 @@ def synthese(texte, sortie, voix="ff_siwis", vitesse=1.1, lang="fr-fr"):
 
 def _norm(s):
     return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", s.lower()))
+
+
+def consigne_lue(script, consigne):
+    """07/12 (leçon consigne-lue-a-voix-haute) : la voix a-t-elle dit la consigne de jeu (« jeune Parisien, accent de
+    France… ») ? Repéré sur ce que Whisper a entendu (ENTENDU, rempli par calage) : au moins 4 mots longs de la consigne,
+    absents du script, au début de l'audio."""
+    if not consigne or not ENTENDU: return False
+    dit = {_norm(w) for w in script.split()}
+    cles = {_norm(w) for w in re.findall(r"\w{6,}", consigne)} - dit
+    entendu = [_norm(w) for w in ENTENDU]
+    return sum(1 for w in entendu[:max(40, len(entendu) // 3)] if w in cles) >= 4
 
 
 def calage(wav, texte, modele="small", langue="fr"):
@@ -430,20 +469,18 @@ def _morceaux(dialogue):
 def _gemini_multi(lignes, sortie, voix_persos, consigne):
     """Un morceau de dialogue (1 ou 2 personnages) en un seul appel Gemini."""
     import base64, json, os, urllib.request, wave
-    cle = (os.environ.get("GEMINI_API_KEY") or "").strip()
-    if not cle: raise RuntimeError("GEMINI_API_KEY absente")
     qui = list(dict.fromkeys(r["qui"] for r in lignes))
     nom = lambda q: re.sub(r"[^A-Za-z]", "", unicodedata.normalize("NFKD", q).encode("ascii", "ignore").decode()).capitalize() or "Perso"
     texte = "\n".join(f"{nom(r['qui'])}: {r['dit']}" for r in lignes)
     styles = "\n".join(f"- {nom(q)} : {(voix_persos.get(q) or {}).get('jeu', '')}" for q in qui)
     tons = "; ".join(f"{k + 1}) {r['ton']}" for k, r in enumerate(lignes) if r.get("ton"))
-    invite = f"{consigne}\n{styles}\n" + (f"Ton de chaque réplique dans l'ordre (à jouer, jamais à lire) : {tons}\n" if tons else "") + f"\n{texte}"
+    jeu = f"{consigne}\n{styles}\n" + (f"Ton de chaque réplique dans l'ordre (à jouer, jamais à lire) : {tons}\n" if tons else "")
     vg = lambda q: (voix_persos.get(q) or {}).get("gemini", "Charon")
     if len(qui) == 1: sc = {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vg(qui[0])}}}
     else: sc = {"multiSpeakerVoiceConfig": {"speakerVoiceConfigs": [
         {"speaker": nom(q), "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vg(q)}}} for q in qui]}}
-    corps = {"contents": [{"parts": [{"text": invite}]}], "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": sc}}
-    pcm = _gemini_audio(corps)
+    corps = {"generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": sc}}
+    pcm = _gemini_audio(corps, jeu, texte)
     with wave.open(str(sortie), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
 

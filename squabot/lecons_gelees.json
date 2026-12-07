@@ -1331,5 +1331,21 @@
   "regle": "Chaque commentaire reçoit une réponse jeune, positive, honnête, dans le sens de la personne, qui relance la discussion, sans fait inventé ; critiques reconnues avec ce qu'on change ; spams, insultes et sujets sensibles ignorés ; toutes chaînes, toutes plateformes",
   "motif": "commentaire sans réponse",
   "statut": "reglee"
+ },
+ "voix-pro-par-chaine": {
+  "id": "voix-pro-par-chaine",
+  "date": "2026-12-07",
+  "symptome": "Voix jugées « pas humaines, pas françaises de France, on dirait un Québécois » ; même consigne « voix grave 30-35 ans » partout (créateur, 07/12)",
+  "regle": "Une voix par chaîne choisie au casting (Story2fou Orus, Glitch2fou Fenrir, WTF Club Puck) avec le modèle gemini-3.8-flash-tts et une consigne « jeune Parisien, accent de France, accroche attaquée fort » ; Frigo Drama en gemini-2.5-pro-preview-tts ; clé payante GEMINI_CLE_PRO d'abord, repli gratuit si crédits épuisés ; noms étrangers via la prononciation (Al-Nassr dit Al-Nasser)",
+  "motif": "voix pas humaine",
+  "statut": "reglee"
+ },
+ "consigne-lue-a-voix-haute": {
+  "id": "consigne-lue-a-voix-haute",
+  "date": "2026-12-07",
+  "symptome": "Le modèle 3.8 lisait la consigne (« Lis ce texte comme un jeune Parisien… ») avant le texte : 25 s de consigne dans la voix",
+  "regle": "Pour les modèles 3.x, la consigne est balisée « [Consigne de jeu, à ne pas lire : …] » ; après chaque voix, si Whisper entend la consigne, la voix est refaite",
+  "motif": "consigne lue",
+  "statut": "reglee"
  }
 }

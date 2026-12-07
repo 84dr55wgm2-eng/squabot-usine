@@ -890,6 +890,7 @@ def fabriquer(dossier, planche_seule=False):
         for f in (wav, sauve, calage_f): f.unlink(missing_ok=True)
     elif ancien.get("empreinte") == empreinte: v["voix_utilisee"] = ancien["voix"]
     if not wav.exists() or not calage_f.exists() or json.loads(calage_f.read_text()).get("empreinte") != empreinte:
+        voix.MODELE_PRO["nom"] = (c.get("voix") or {}).get("modele_gemini")    # 07/12 : modèle payant de la chaîne
         for essai in range(3):     # la voix peut dérailler sur une phrase : on la refait avec un autre tirage
             os.environ["SQUABOT_VOX_GRAINE"] = str(100 * essai)
             print("Voix…" + (f" (essai {essai + 1})" if essai else ""), flush=True)
@@ -902,6 +903,8 @@ def fabriquer(dossier, planche_seule=False):
             print("Calage mot à mot…", flush=True)
             mots = voix.calage(wav, script, langue=c.get("langue", "fr"))
             fautes = [] if v.get("dialogue") else voix.fautes_orales(script)
+            if voix.consigne_lue(script, v.get("consigne_jeu") if v.get("dialogue") else (c.get("voix") or {}).get("consigne", "")):
+                print("  la voix a lu sa consigne à voix haute : voix refaite", flush=True); continue
             if not voix.mal_dit(mots) and not fautes: break
             print("  voix mal prononcée par endroits" + (f" : {fautes}" if fautes else ""), flush=True)
         else:
