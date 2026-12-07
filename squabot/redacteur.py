@@ -527,6 +527,18 @@ def actions_sans_image(v, vus):
     return v
 
 
+def sans_compilation(clips):
+    """07/12 (leçon clip-pas-compilation) : un clip regardé de plus de DUREE_MAX_CLIP n'est jamais proposé (le rédacteur
+    gardait une compilation de 7 min trois fois de suite et laissait le créneau Frigo Drama vide)."""
+    from .x import DUREE_MAX_CLIP
+    garde = []
+    for o in clips or []:
+        d = max([m.get("duree") or 0 for m in (o.get("vu") or {}).get("medias") or [] if m.get("type", "video") == "video"] or [0])
+        if d > DUREE_MAX_CLIP: print(f"  clip écarté : vidéo de {d / 60:.0f} min (compilation) — {o.get('url', '')}", flush=True)
+        else: garde.append(o)
+    return garde
+
+
 def completer(v, cid, theme, mode, matiere, creneau):
     """Champs fixes, nettoyage des plans (mots « a » retrouvés dans le script, débuts des clips dans la durée)."""
     from .voix import _norm
@@ -638,7 +650,7 @@ def rediger(jours=3, max_par_chaine=3):
                 from .palmares import palmares, favoris_en_tete
                 palmares(); sujets = favoris_en_tete(cid, sujets)
             except Exception as e: print("  palmarès :", e, flush=True)
-        clips = clips_disponibles(cid, theme, utilises) if mode != "actu" else []
+        clips = sans_compilation(clips_disponibles(cid, theme, utilises)) if mode != "actu" else []
         sujets, clips = trier_avant_ecriture(cid, theme, vids, sujets, clips)
         print(f"  mode {mode} : {len(clips)} clip(s), {len(sujets)} sujet(s) d'actu", flush=True)
         n = 0
@@ -651,7 +663,7 @@ def rediger(jours=3, max_par_chaine=3):
                     d = dementi(s)
                     if d: print(f"  « {s[:60]} » écarté : démenti par les fact-checkeurs — {d}", flush=True); continue
                     arts = articles(s)
-                    if len(arts) >= 2: matiere = {"sujet": s, "articles": arts, "clips": clips_actu(s, arts, utilises)}
+                    if len(arts) >= 2: matiere = {"sujet": s, "articles": arts, "clips": sans_compilation(clips_actu(s, arts, utilises))}
                     else: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True)
             elif mode == "compil" and len(clips) >= 2:
                 matiere = {"clips": [clips.pop(0) for _ in range(min(3, len(clips)))]}

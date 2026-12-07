@@ -1894,6 +1894,10 @@ def test_sujet_du_theme():
     assert any("autre chaîne" in b or "hors sujet" in b for b in qualite.controler(gta)[0])
     assert not any("autre chaîne" in b or "hors sujet" in b for b in qualite.controler(bon)[0])
     assert "mots_requis_x" in th and 'th.get("sujet_interdit")' in _src("x")
+    # 07/12 : Léon Marchand (natation) écrit pour Glitch2fou (jeux vidéo et tech)
+    gid = next(k for k, c in config.comptes().items() if c.get("theme") == "gaming-tech")
+    nage = {"compte": gid, "titre": "Pourquoi Léon Marchand détruit encore tous les records", "script": "Le nageur " * 30}
+    assert any("autre chaîne" in b for b in qualite.controler(nage)[0])
 
 
 def test_musique_originale():
@@ -2025,3 +2029,11 @@ def test_auto_createur_format_drama():
     try: bloq = qualite.controler(v)[0]
     except Exception: bloq = ["hors sujet"]
     assert any("hors sujet" in b for b in bloq)
+
+
+
+def test_clip_pas_compilation_jamais_propose():
+    """07/12 : le rédacteur ne reçoit plus une compilation de 7 min comme clip (créneau Frigo Drama laissé vide)."""
+    from squabot import redacteur
+    c = [{"url": "a", "vu": {"medias": [{"type": "video", "duree": 420}]}}, {"url": "b", "vu": {"medias": [{"type": "video", "duree": 25}]}}]
+    assert [o["url"] for o in redacteur.sans_compilation(c)] == ["b"]
