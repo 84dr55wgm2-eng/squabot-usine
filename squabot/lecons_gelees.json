@@ -1323,5 +1323,13 @@
   "regle": "Le savoir-faire vit dans le dépôt privé (recettes/, docs/) ; le moteur public le lit au lancement ; le dépôt public est « tous droits réservés »",
   "motif": "recette privée absente",
   "statut": "reglee"
+ },
+ "reponses-commentaires": {
+  "id": "reponses-commentaires",
+  "date": "2026-12-07",
+  "symptome": "Les commentaires restaient sans réponse sur YouTube : la tournée de nuit écrivait des brouillons dans commentaires.json que rien n'envoyait (créateur, 07/12 : « j'aurais bien aimé une réponse sur la vidéo du rugby »)",
+  "regle": "Chaque commentaire reçoit une réponse jeune, positive, honnête, dans le sens de la personne, qui relance la discussion, sans fait inventé ; critiques reconnues avec ce qu'on change ; spams, insultes et sujets sensibles ignorés ; toutes chaînes, toutes plateformes",
+  "motif": "commentaire sans réponse",
+  "statut": "reglee"
  }
 }

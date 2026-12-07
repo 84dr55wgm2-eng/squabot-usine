@@ -33,16 +33,18 @@ def _contexte(c):
             "vues": s.get("vues"), "likes": s.get("likes"), "date": v.get("date_prevue")}
 
 
-def ecrire(c, chaine):
+def ecrire(c, chaine, deja=()):
     from .llm import demander, extraire_json
     consigne = recette.texte("repondre.CONSIGNE").replace("{chaine}", chaine)
     if consigne.startswith("[recette privée absente"): raise RuntimeError("consigne privée repondre.CONSIGNE absente")
     ctx = _contexte(c)
     msg = (f"VIDÉO : {json.dumps(ctx, ensure_ascii=False)}\n\nCOMMENTAIRE de {c.get('auteur')} "
            f"({c.get('likes', 0)} like(s)) :\n{c.get('texte')}")
+    if deja: msg += ("\n\nRÉPONSES DÉJÀ ÉCRITES SOUS CETTE VIDÉO (ne reprends ni leur début, ni leur question, ni leurs mots) :\n- "
+                     + "\n- ".join(deja))
     for essai in range(2):
         rep, qui = demander([{"role": "system", "content": consigne}, {"role": "user", "content": msg}],
-                            json_attendu=True, temperature=0.9, max_tokens=600)
+                            json_attendu=True, temperature=0.9, max_tokens=600, gros=True)
         d = extraire_json(rep)
         if not d.get("repondre"): return None, d.get("pourquoi") or "pas de réponse", qui
         pb = verifier(d.get("reponse"))
@@ -73,7 +75,10 @@ def repondre(essai=False):
         compte = c.get("compte")
         chaine = (config.compte(compte) or {}).get("nom", compte)
         try:
-            texte, pourquoi, qui = ecrire(c, chaine)
+            deja = [x["reponse"]["texte"] if isinstance(x.get("reponse"), dict) else x.get("_essai", "")
+                    for x in coms.values() if x.get("video") == c.get("video") and x is not c]
+            texte, pourquoi, qui = ecrire(c, chaine, [d for d in deja if d])
+            if essai and texte: c["_essai"] = texte
         except Exception as e:
             print(("::warning title=réponse::" if essai else "  ") + f"réponse {fil} : {str(e)[:160]}", flush=True); continue
         ligne = f"[{chaine}] « {c.get('texte', '')[:90]} » → {texte or '(pas de réponse : ' + pourquoi + ')'}  ({qui})"
