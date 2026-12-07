@@ -13,6 +13,7 @@ MODELES = tuple(os.environ.get("MONTEUR_MODELES", "").split(",")) if os.environ.
     "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
 ACTIONS = ("couper", "raccourcir", "zoom", "ralenti", "accelerer", "son", "musique", "sous-titres", "ordre", "accroche", "fin")
 GRAVITES = ("grave", "moyen", "conseil")
+ERREURS = []
 
 
 def _cles():
@@ -78,8 +79,9 @@ def regarder(v, mp4, envoyer=None):
             garder(v, r)
             return r
         except Exception as e:
-            msg = getattr(e, "read", lambda: b"")()[:160]
-            print(f"  monteur {modele} : {msg!r} {str(e)[:80]}", flush=True)
+            msg = getattr(e, "read", lambda: b"")()[:300]
+            ERREURS.append(f"{modele} : {msg!r} {str(e)[:80]}")
+            print("  monteur " + ERREURS[-1], flush=True)
     return None
 
 

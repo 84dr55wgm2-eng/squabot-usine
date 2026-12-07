@@ -43,11 +43,11 @@ for compte, v in list(par.items())[:3]:
         except Exception as e:
             print(f"::warning title={compte}::téléchargement impossible {e}"); continue
         for m in os.environ.get("ESSAI_MODELES", "gemini-3.8-flash").split(","):
-            monteur.MODELES = (m,)
+            monteur.MODELES = (m,); import time; time.sleep(5)
             rs[m] = monteur.regarder(v, mp4)
     for m, r in rs.items():
         if not r:
-            print(f"::warning title={compte} {m}::Gemini n'a pas pu regarder {v['id']}"); continue
+            print(f"::warning title={compte} {m}::Gemini n'a pas pu regarder {v['id']} : " + " || ".join(monteur.ERREURS[-2:])); continue
         pb = " | ".join(f"[{p['gravite']}] {p['quoi']} ({p['ou']})" for p in r["problemes"])
         mt = " | ".join(f"{x['ou']} {x['action']} : {x['quoi']}" for x in r["montage"])
         print(f"::notice title={compte} {r['note_spectateur']}/10 ({r['modele']})::{v['titre']} — accroche : {r['accroche']} — décroche : {r['decroche_a']}")

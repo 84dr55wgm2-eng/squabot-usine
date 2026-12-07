@@ -14,7 +14,7 @@ jobs:
       SQUABOT_DONNEES: donnees
       GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      ESSAI_MODELES: "gemini-3.8-flash,gemini-4-neon,gemini-4-hydrogen"
+      ESSAI_MODELES: "gemini-4-neon,gemini-4-carbon,gemini-4-argon"
       SQUABOT_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
