@@ -313,11 +313,15 @@ def sujet_large(f, debut, duree, n=5):
         if tot < 50: continue
         bh = int(hh * .35); c = np.convolve(e.sum(1), np.ones(bh), "valid"); i = int(c.argmax())
         cols = e[i:i + bh].sum(0); cw = int(hh * 9 / 16); x0 = (ww - cw) // 2
-        res.append((c[i] / tot, 1 - cols[x0:x0 + cw].sum() / (cols.sum() + 1e-6)))
+        cum = np.cumsum(cols) / (cols.sum() + 1e-6)
+        a, b = int(np.searchsorted(cum, .03)), int(np.searchsorted(cum, .97))
+        res.append((c[i] / tot, 1 - cols[x0:x0 + cw].sum() / (cols.sum() + 1e-6), (b - a) / ww, (a + b) / 2 / ww))
     cap.release()
     if not res: return False, {}
     conc, dehors = float(np.median([r[0] for r in res])), float(np.median([r[1] for r in res]))
-    return bool(conc >= .55 and dehors >= .45), {"conc": round(conc, 2), "dehors": round(dehors, 2)}
+    ext, cx = float(np.median([r[2] for r in res])), float(np.median([r[3] for r in res]))
+    return bool(conc >= .55 and dehors >= .45), {"conc": round(conc, 2), "dehors": round(dehors, 2),
+                                                   "etendue": round(ext, 2), "centre": round(cx, 2)}
 
 
 def preparer_clip(vis, cache, duree):
@@ -384,6 +388,7 @@ ETALONNAGES = {
     "neon": "eq=contrast=1.05:saturation=1.22,colorbalance=bs=.04:bm=.02:bh=.025",             # Glitch2fou : froid, saturé
 }
 ETALONNAGE = [None]          # réglé par preparer_images selon le thème de la vidéo
+CADRE_AUTO = [False]         # 07/12 : cadre large automatique (sujet long qui déborde) — thèmes de clips insolites seulement
 
 
 def rythme(duree, graine="", tf=None, z=1.0):
@@ -459,13 +464,14 @@ def vertical(f, d, vis, duree):
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
     large = vis.get("cadre") == "large"
-    if not large and vis.get("cadre") != "serre" and not vis.get("remplir") and not isinstance(vis.get("centre"), list) \
+    mesure = {}
+    if CADRE_AUTO[0] and not large and vis.get("cadre") != "serre" and not vis.get("remplir") and not isinstance(vis.get("centre"), list) \
             and (vis.get("zoom") or 1) <= 1 and vis.get("cible_x") is None:
         # 07/12 (créateur, silencieux X5L6xI9WZO8 : « on voyait l'arme à 50 %, ni le début ni la fin ») : un sujet long et
         # couché (arme, voiture, planche…) dans une source horizontale déborde du cadre 9:16 → image entière (cadre large)
         large, mesure = sujet_large(str(f), float(debut), duree)
         if large: print(f"  cadre large : sujet plus large que le cadre ({mesure})", flush=True)
-    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}.mp4"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
@@ -475,11 +481,16 @@ def vertical(f, d, vis, duree):
         else:
             lw, lh = (int(x) for x in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                       "stream=width,height", "-of", "csv=p=0:s=x", str(f)], capture_output=True, text=True).stdout.split()[0].split("x")[:2])
-        LARGE[str(sortie)] = min(1.0, W * lh / lw / H)
+        # cadre large automatique : on zoome jusqu'à la largeur de l'objet (marge comprise), pas de l'image entière
+        zl = min(1.6, max(1.0, 1 / (mesure.get("etendue", 1) + 0.1))) if mesure else 1.0
+        cxl = mesure.get("centre", .5) if mesure else .5
+        LARGE[str(sortie)] = min(1.0, W * zl * lh / lw / H)
     if not sortie.exists() and large:
         filtre = ((f"[0:v]crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else "[0:v]") +
-                  f"split[fa][fb];[fa]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=28[fond];"
-                  f"[fb]scale={W}:-2:flags=lanczos[av];[fond][av]overlay=0:(H-h)/2,setsar=1,fps={FPS}")
+                  f"split[fa][fb];[fa]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=28[fond];" +
+                  (f"[fb]scale={int(W * zl) // 2 * 2}:-2:flags=lanczos,crop={W}:ih:'min(max(0,iw*{cxl:.3f}-{W // 2}),iw-{W})':0[av];"
+                   if zl > 1.01 else f"[fb]scale={W}:-2:flags=lanczos[av];") +
+                  f"[fond][av]overlay=0:(H-h)/2,setsar=1,fps={FPS}")
         reste = (duree_media(str(f)) - debut) / vit
         if vit > 1: filtre += f",setpts=PTS/{vit:g}"
         elif lent_repli > 1:        # ralenti fluide (rappel court, repli) aussi en cadre large
@@ -754,6 +765,7 @@ def preparer_images(v, theme, dossier):
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
     DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear()
     ETALONNAGE[0] = style.get("etalonnage")
+    CADRE_AUTO[0] = bool(style.get("cadre_auto"))   # jamais sport ni jeu : leurs plans larges deviendraient minuscules
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
     prets, attente = {}, {}                  # (plan, k) -> (fichier, générée, crédit) ; futur -> (plan, k, vis)
     file = ThreadPoolExecutor(max_workers=1)

@@ -2247,6 +2247,14 @@ def test_cadre_sujet_large(tmp_path):
     assert not F.sujet_large(video("rond.mp4", 1280, 720, False), 0.2, 1.5)[0]
     assert not F.sujet_large(video("vert.mp4", 720, 1280, True), 0.2, 1.5)[0]
     assert not F.a_du_son(tmp_path / "arme.mp4")
+    # jamais sur le sport ni le jeu (Ronaldo : plans larges du match devenus minuscules) : thèmes de clips insolites seulement
+    src = (Path(__file__).resolve().parents[1] / "squabot" / "fabrique.py").read_text()
+    assert "CADRE_AUTO[0] and not large" in src
+    import yaml
+    racine = Path(__import__("os").environ.get("SQUABOT_DONNEES", ".")) / "themes"
+    if racine.exists():
+        for t, attendu in (("actu-mainstream", False), ("gaming-tech", False), ("insolite-wtf", True), ("cuisine-wtf", True)):
+            assert bool((yaml.safe_load((racine / f"{t}.yaml").read_text()).get("style_visuel") or {}).get("cadre_auto")) is attendu, t
 
 
 def test_sous_titres_avant_ecriture():
