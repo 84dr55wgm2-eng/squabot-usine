@@ -1,0 +1,31 @@
+# 07/12 : casting des voix ElevenLabs (créateur : « des voix vraiment humaines ») — extraits à écouter en artefact.
+name: Casting voix ElevenLabs
+on:
+  workflow_dispatch:
+    inputs:
+      nb: {description: "Nombre de voix à écouter", required: false, default: "12"}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SQUABOT_DONNEES: donnees
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - name: Outils
+        run: |
+          pip install -q pyyaml
+      - name: Casting
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          NB: ${{ inputs.nb }}
+        run: python outils/casting_eleven.py "$NB"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: casting-eleven, path: sortie/casting, retention-days: 3}

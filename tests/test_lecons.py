@@ -2302,3 +2302,20 @@ def test_source_lue_par_le_controle(monkeypatch):
     v = {"sources": ["https://x.com/archivetw_/status/2127720161495118124"]}
     assert "GTA 6" in qualite.textes_sources(v)
     assert "textes_sources(v)" in inspect.getsource(qualite.controler)
+
+
+def test_voix_elevenlabs_d_abord(tmp_path, monkeypatch):
+    """07/12 (créateur : abonnement ElevenLabs pour des voix humaines) : la voix ElevenLabs de la chaîne passe avant Gemini ;
+    sans clé ou en panne, Gemini reste la voix (jamais de voix d'une autre famille publiée)."""
+    from squabot import voix
+    appels = []
+    monkeypatch.setattr(voix, "synthese_eleven", lambda t, s, v, m, r: appels.append(("eleven", v)) or 3.0)
+    monkeypatch.setattr(voix, "synthese_gemini", lambda t, s, v, c: appels.append(("gemini", v)) or 3.0)
+    r = {"modele": "gemini", "voix_gemini": "Orus", "voix_eleven": "abc"}
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "x")
+    assert voix._synthese("salut", tmp_path / "a.wav", r)[1] == "elevenlabs" and appels[-1] == ("eleven", "abc")
+    monkeypatch.delenv("ELEVENLABS_API_KEY")
+    assert voix._synthese("salut", tmp_path / "a.wav", r)[1] == "gemini"
+    def panne(*a): raise RuntimeError("quota")
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "x"); monkeypatch.setattr(voix, "synthese_eleven", panne)
+    assert voix._synthese("salut", tmp_path / "a.wav", r)[1] == "gemini"

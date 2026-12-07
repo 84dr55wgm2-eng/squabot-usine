@@ -167,12 +167,36 @@ def synthese_pocket(texte, sortie, voix="estelle", langue="french_24l"):
     return sf.info(str(sortie)).duration
 
 
+def synthese_eleven(texte, sortie, voix_id, modele="eleven_multilingual_v2", reglages=None):
+    """07/12 (créateur : abonnement ElevenLabs pour les voix, « vraiment humaines ») : voix ElevenLabs de la chaîne
+    (clé ELEVENLABS_API_KEY, secret GitHub). PCM 24 kHz → wav."""
+    import json, os, urllib.request, wave
+    cle = (os.environ.get("ELEVENLABS_API_KEY") or "").strip()
+    if not cle: raise RuntimeError("ELEVENLABS_API_KEY absente")
+    corps = {"text": texte, "model_id": modele, "language_code": "fr",
+             "voice_settings": {"stability": 0.4, "similarity_boost": 0.8, "style": 0.35, "use_speaker_boost": True, **(reglages or {})}}
+    req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{voix_id}?output_format=pcm_24000",
+                                 data=json.dumps(corps).encode(), method="POST",
+                                 headers={"xi-api-key": cle, "Content-Type": "application/json", "Accept": "audio/pcm"})
+    with urllib.request.urlopen(req, timeout=300) as r: pcm = r.read()
+    if len(pcm) < 24000: raise RuntimeError(f"ElevenLabs : réponse trop courte ({len(pcm)} octets)")
+    with wave.open(str(sortie), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+    from .conso import noter; noter("voix:elevenlabs")
+    return sf.info(str(sortie)).duration
+
+
 class VoixAttendue(RuntimeError):
     """La voix de la chaîne (Gemini) n'est pas disponible : on ne fabrique pas avec une autre voix (leçon voix-gemini-seule)."""
 
 
 def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
     """Gemini (si choisi) ou VoxCPM2 (Python à part) puis, en secours, Edge ; si Edge refuse, Kokoro (jamais d'arrêt)."""
+    if reglage.get("voix_eleven") and os.environ.get("ELEVENLABS_API_KEY"):
+        try:      # 07/12 : ElevenLabs d'abord (voix choisie au casting) ; Gemini en secours tant que la clé est là
+            return synthese_eleven(texte, sortie, reglage["voix_eleven"], reglage.get("modele_eleven", "eleven_multilingual_v2"),
+                                   reglage.get("reglages_eleven")), "elevenlabs"
+        except Exception as e: print("  voix ElevenLabs indisponible :", str(e)[:200], flush=True)
     if reglage.get("modele") == "gemini":
         try:
             return synthese_gemini(texte, sortie, reglage.get("voix_gemini", "Charon"), reglage.get("consigne", "")), "gemini"
