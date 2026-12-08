@@ -67,14 +67,17 @@ def affiner(cid, par, forcer=False):
     try: avis = [ligne.strip() for ligne in (A() / "apprentissages.md").read_text().splitlines()
                  if cid in ligne.lower() or "créateur" in ligne.lower()][-15:]
     except Exception: avis = []
+    def _script(x):          # 08/12 (créateur : « le bot peut pas apprendre à mieux écrire ? ») : le TEXTE dit, pas que les chiffres
+        try: return "\n    TEXTE DIT : " + json.loads((config.RACINE / "data" / "videos" / x["id"] / "video.json").read_text())["script"][:1200]
+        except Exception: return ""
     compte = config.comptes().get(cid) or {}
     th = config.themes().get(compte.get("theme"), {})
     texte = (f"Tu améliores la consigne d'écriture de la chaîne YouTube Shorts « {compte.get('nom', cid)} » "
              f"(thème : {th.get('description', '')}). Ton voulu par le créateur : {th.get('ton', '')}\n\n"
              + ("CONSIGNE ACTUELLE (v%d%s) :\n" % (act["v"], f", note {act['note']}" if act.get("note") is not None else "")
                 + "\n".join(f"- {r}" for r in act["regles"]) if act else "AUCUNE CONSIGNE ENCORE : écris la première.")
-             + ("\n\nVIDÉOS QUI ONT MARCHÉ :\n" + "\n".join("- " + _fiche(x) for x in tops) if tops else "")
-             + ("\n\nFLOPS :\n" + "\n".join("- " + _fiche(x) for x in flops) if flops else "")
+             + ("\n\nVIDÉOS QUI ONT MARCHÉ :\n" + "\n".join("- " + _fiche(x) + _script(x) for x in tops) if tops else "")
+             + ("\n\nFLOPS :\n" + "\n".join("- " + _fiche(x) + _script(x) for x in flops) if flops else "")
              + ("\n\nREFUSÉES PAR LE CONTRÔLE AVANT PUBLICATION :\n" + "\n".join("- " + r for r in _refus(cid)) if _refus(cid) else "")
              + ("\n\nAVIS ET DÉCISIONS DU CRÉATEUR (prioritaires sur tout le reste) :\n" + "\n".join(avis) if avis else "")
              + "\n\nRéfléchis d'abord à la CAUSE des échecs (sujet, accroche, rythme, images, voix, titre). Puis écris la "
@@ -84,7 +87,7 @@ def affiner(cid, par, forcer=False):
     from .llm import demander
     from .llm import extraire_json
     try:
-        rep, qui = demander([{"role": "user", "content": texte}], json_attendu=True, max_tokens=1400, temperature=0.5)
+        rep, qui = demander([{"role": "user", "content": texte}], json_attendu=True, max_tokens=1400, temperature=0.5, gros=True)
         d = extraire_json(rep)
         regles = [str(r).strip() for r in d.get("regles") or [] if str(r).strip()][:10]
     except Exception as e:
