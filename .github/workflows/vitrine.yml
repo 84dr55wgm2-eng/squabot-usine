@@ -1,0 +1,70 @@
+# 07/12 (créateur : « tu les faisais pas profondément ») : refabrique des vidéos SANS les publier pour vérifier un correctif
+# de la fabrique sur une vraie vidéo (planche + contrôle mécanique). Aucun appel Gemini payant hors voix.
+name: Vidéo vitrine (jamais publiée)
+on:
+  workflow_dispatch:
+    inputs:
+      ids: {description: "Identifiants (début suffit), séparés par des espaces", required: true}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SQUABOT_DONNEES: donnees
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - name: Outils
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg espeak-ng
+          pip install -q -r requirements.txt
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q "transformers>=4.57" accelerate
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: habillage/package-lock.json}
+      - name: Habillage
+        run: |
+          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1 >/dev/null || true
+          npm ci --prefix habillage --no-audit --no-fund
+          echo "SQUABOT_HYPERFRAMES=$PWD/habillage" >> "$GITHUB_ENV"
+          habillage/node_modules/.bin/hyperframes telemetry disable || true
+          npm ci --prefix animation --ignore-scripts --no-audit --no-fund
+      - name: Modèles en cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/squabot
+            ~/.cache/huggingface
+          key: modeles-v3
+          restore-keys: modeles-
+      - name: Refabrication
+        env:
+          X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+          X_CT0: ${{ secrets.X_CT0 }}
+          PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          IDS: ${{ inputs.ids }}
+        run: python outils/vitrine.py $IDS
+      - name: Essais dans l'appli
+        if: always()
+        working-directory: donnees
+        run: |
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/essais/appli data/videos 2>/dev/null && git commit -qm "Essais pour l'appli [skip ci]" || exit 0
+          for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: vitrine, path: sortie, retention-days: 3}

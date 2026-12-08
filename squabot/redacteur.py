@@ -7,7 +7,7 @@ Trois façons d'écrire, choisies selon le thème de la chaîne :
 - « clip »  : un post vidéo (𝕏 ou Reddit) déjà regardé (planche + paroles), raconté plan par plan (Glitch2fou) ;
 - « compil » : 3 à 5 clips viraux commentés par notre voix (WTF Club : contenu viral transformé, règle du créateur) ;
 - « actu »  : un sujet chaud vérifié dans 2 articles lus, illustré de vraies photos libres (Story2fou)."""
-import base64, datetime as dt, html, json, re, urllib.parse, urllib.request
+import base64, os, datetime as dt, html, json, re, urllib.parse, urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from . import config, qualite, recette
@@ -488,6 +488,12 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
     if cons_txt: corps[0]["text"] += "\n\n" + cons_txt
     from . import emballage                     # formules d'accroche + titre et miniature jugés ensemble
     corps[0]["text"] += "\n\n" + emballage.consigne()
+    if os.environ.get("SQUABOT_VITRINE"):     # 08/12 (créateur) : vidéo vitrine, jamais publiée — tout ce que le moteur sait faire
+        corps[0]["text"] += ("\n\nMODE VITRINE (essai non publié) : vidéo d'environ 60 secondes, 22 à 30 plans, une coupe toutes "
+            "les 1,5 à 2,5 s. Utilise AU MOINS une fois chaque outil du moteur : clips 𝕏 (plusieurs différents, jamais le même "
+            "deux fois), « graphique » (chiffres animés, comparaison de stats), « score », « badge », « vo » avec traduction, "
+            "ralenti sur le temps fort, recadrage centré sur l'action, gros titres animés (« texte » court et percutant), "
+            "transitions variées, bruitage sur chaque temps fort. Chaque phrase dite est MONTRÉE à l'image au même moment.")
     if exp_txt: corps[0]["text"] += "\n\n" + exp_txt
     corps[0]["text"] += (f"\n\nTitres déjà publiés par la chaîne (ne pas répéter l'angle) : {titres_recents}\n\n{schema}")
     sysmsg += ("\n\nCE QUI EST VRAI AUJOURD'HUI (prioritaire sur ta mémoire) :\n" + contexte_du_jour() +
@@ -764,6 +770,7 @@ def refaire(vid, suffixe="v2"):
     if not v: raise SystemExit("réécriture impossible")
     v["id"] = f"{vid}-{suffixe}"
     v["alerte"] = "ESSAI : version refaite (clips du match, score), ne pas publier sans accord du créateur"
+    if suffixe.startswith("vitrine"): v["statut_force"] = "essai"; v["statut"] = "a_fabriquer"
     d = config.RACINE / "data" / "videos" / v["id"]; d.mkdir(parents=True, exist_ok=True)
     (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
     print("réécrite :", v["id"], "—", sum(1 for p in v["plans"] for w in p.get("visuels") or [] if w.get("x")), "plan(s) clip", flush=True)
