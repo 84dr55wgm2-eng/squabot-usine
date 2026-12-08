@@ -1,0 +1,31 @@
+name: kaggle-gardien
+# 08/12 (créateur : « trouve une méthode pour que ça n'existe plus ») : toutes les heures, toute tâche Kaggle du compte
+# en file d'attente depuis plus de 45 min est annulée par l'API officielle (plus jamais d'annulation à la main).
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode: {description: "menage, etat ou essai (envoie une tâche test puis l'annule)", required: false, default: "menage"}
+permissions: {contents: read}
+concurrency: {group: kaggle-gardien, cancel-in-progress: false}
+jobs:
+  gardien:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: squajv
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "kaggle>=1.8"
+      - env: {MODE: "${{ inputs.mode || 'menage' }}"}
+        run: |
+          if [ "$MODE" = essai ]; then
+            printf '{"id": "squajv/squabot-sonde-true", "title": "squabot-sonde-true", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": false, "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' > kaggle/sonde/kernel-metadata.json
+            KAGGLE_ATTENTE_MAX=300 bash "$GITHUB_WORKSPACE/outils/kaggle_pousser.sh" kaggle/sonde
+            python outils/kaggle_gardien.py etat
+            python outils/kaggle_gardien.py annuler squajv/squabot-sonde-true
+            python outils/kaggle_gardien.py etat
+          elif [ "$MODE" = etat ]; then python outils/kaggle_gardien.py etat
+          else python outils/kaggle_gardien.py menage 45; fi
