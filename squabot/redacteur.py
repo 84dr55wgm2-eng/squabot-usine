@@ -519,7 +519,13 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         except ValueError as e:                  # JSON mal formé (IA de repli) : on redemande
             print(f"  JSON illisible, nouvel essai ({e})"[:200], flush=True); continue
         except Exception as e:
-            print(f"  écriture impossible ({e})"[:300], flush=True); return None
+            print(f"  écriture impossible ({e})"[:300], flush=True)
+            # 08/12 (créateur) : clé saturée → le conseiller Gemini du chat écrit à la place (Doc Passerelle)
+            try:
+                from .passerelle import demander_script
+                demander_script(cid, compte.get("theme"), mode, matiere, creneau, messages)
+            except Exception as e2: print("  secours passerelle :", str(e2)[:200], flush=True)
+            return None
         if v.get("refus"):
             print(f"  refusé par {qui} : {str(v['refus'])[:150]}", flush=True); return None
         v = completer(v, cid, theme, mode, matiere, creneau)

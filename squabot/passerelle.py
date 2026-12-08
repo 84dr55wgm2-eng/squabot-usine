@@ -58,6 +58,8 @@ def recolter():
     f = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
     deja = f.read_text() if f.exists() else "# Réponses de Gemini (chat du créateur) via le Doc Passerelle\n"
     consignes()
+    try: scripts()
+    except Exception as e: print("  scripts Gemini :", str(e)[:200], flush=True)
     nouv = [l.strip() for l in lire().splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
     if nouv:
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -91,3 +93,51 @@ def regles(n=15):
     f = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
     if not f.exists(): return []
     return [l.split("]", 1)[1].strip() for l in f.read_text().splitlines() if l.startswith("[GEMINI-R")][-n:]
+
+
+ATTENTE = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_attente"
+
+
+def _texte(m):
+    c = m.get("content")
+    return c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
+
+
+def demander_script(cid, theme_id, mode, matiere, creneau, messages):
+    """Clé API saturée : la demande d'écriture part dans le Doc ; une tâche Gemini du chat répond [GEMINI-SCRIPT]."""
+    rid = f"{cid}-{creneau.replace(' ', '-').replace(':', '')}"
+    d = ATTENTE(); d.mkdir(parents=True, exist_ok=True)
+    if (d / f"{rid}.json").exists(): return
+    (d / f"{rid}.json").write_text(json.dumps({"cid": cid, "theme": theme_id, "mode": mode, "matiere": matiere,
+                                                "creneau": creneau}, ensure_ascii=False, default=str))
+    consigne = "\n\n".join(_texte(m) for m in messages)[-24000:]
+    ecrire(f"SCRIPT À ÉCRIRE id={rid}\nRéponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, "
+           f"avec en plus la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n{consigne}")
+    print(f"  demande d'écriture envoyée au conseiller Gemini ({rid})", flush=True)
+
+
+def scripts():
+    """Récupère les [GEMINI-SCRIPT] du Doc, les complète et contrôle comme une écriture normale, et les range."""
+    from . import config, qualite, redacteur as r
+    vids = r.videos(); faits = []
+    for l in lire().splitlines():
+        l = l.strip()
+        if not l.startswith("[GEMINI-SCRIPT]"): continue
+        try: v = r.extraire_json(l.split("]", 1)[1])
+        except Exception as e: print("  script Gemini illisible :", str(e)[:100], flush=True); continue
+        f = ATTENTE() / f"{v.get('id', '')}.json"
+        if not f.exists(): continue
+        a = json.loads(f.read_text()); f.unlink()
+        if any(w.get("compte") == a["cid"] and str(w.get("date_prevue", ""))[:16] == a["creneau"][:16]
+               and w.get("statut") not in ("rejete", "perimee") for w in vids):
+            print(f"  {a['cid']} {a['creneau']} : créneau déjà rempli entre-temps", flush=True); continue
+        theme = config.themes().get(a["theme"], {})
+        v.pop("id", None)
+        v = r.completer(v, a["cid"], theme, a["mode"], a["matiere"], a["creneau"])
+        bloq, _ = qualite.controler(v, vids)
+        if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); continue
+        v["redige_par"] = "gemini-chat (passerelle)"
+        d = config.RACINE / "data" / "videos" / v["id"]
+        d.mkdir(parents=True, exist_ok=True); (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+        faits.append(v["id"]); print(f"  écrite par le conseiller Gemini : {v['id']} pour {a['creneau']}", flush=True)
+    return faits
