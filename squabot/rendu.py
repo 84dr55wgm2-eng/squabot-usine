@@ -223,6 +223,24 @@ class Rendu:
             self.tampon(im, p["tampon"]["texte"].upper(), p["_tampon_t"], t, (W / 2, 1150), 160, p["tampon"].get("angle", -10))
         self.badge(im, p, t)
         self.graphique(im, p, t)
+        self.vo(d, p, t)
+
+    def vo(self, d, p, t):
+        """08/12 (créateur, Twitch : « les anciens clips sur MTV, la voix anglaise en dessous, la francophone par-dessus ») :
+        passage VO — la réplique étrangère traduite, en boîte jaune au-dessus des sous-titres, le temps du plan."""
+        tr = p.get("vo")
+        if isinstance(tr, dict): tr = tr.get("traduction") or tr.get("texte")
+        if not tr: return
+        dt = t - p["_debut"]
+        if dt < 0.05: return
+        txt = "« " + str(tr).strip(" «»\"") + " »"
+        f = ajuste(txt, "noir", 56)
+        y = self.habillage["sous_titres_y"] - 230
+        x0, y0, x1, y1 = d.textbbox((W / 2, y), txt, font=f, anchor="mm")
+        d.rounded_rectangle((x0 - 30, y0 - 20, x1 + 30, y1 + 20), radius=18, fill=(255, 214, 0))
+        d.rounded_rectangle((x0 - 30, y0 - 62, x0 + 70, y0 - 22), radius=10, fill=(0, 0, 0))
+        texte(d, (x0 + 20, y0 - 42), "VO", ajuste("VO", "noir", 30), (255, 214, 0), 0)
+        texte(d, (W / 2, y), txt, f, (0, 0, 0), 0)
 
     # ---------- boîte à outils (règle 8) : mêmes badges et graphiques que l'habillage HTML ----------
     def badge(self, im, p, t):

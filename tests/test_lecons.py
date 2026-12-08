@@ -2524,3 +2524,13 @@ def test_squabot_comprend_le_clip():
         {"de": 0, "a": 2, "quoi": "Clove entre dans le sas", "ou_x": 0.2, "cadre": "large", "replique": "oh no",
          "traduction": "oh non", "vo": True, "ralenti": True, "ne_pas_couper": True}]})
     assert "x=0.2" in r and "VO" in r and "ralenti" in r and "NE PAS COUPER" in r and "« oh non »" in r
+
+
+def test_passage_vo():
+    """08/12 (créateur, Twitch : « comme MTV, la voix anglaise dessous, la francophone par-dessus ») : un plan "vo" affiche
+    la traduction et remonte le son du clip."""
+    import inspect
+    from squabot import rendu, fabrique, recette
+    assert "self.vo(d, p, t)" in inspect.getsource(rendu)
+    assert 'p.get("vo")' in inspect.getsource(fabrique)
+    assert '"vo"' in recette.texte("redacteur.PLAN_CLIP")

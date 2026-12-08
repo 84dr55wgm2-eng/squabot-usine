@@ -864,6 +864,7 @@ def preparer_images(v, theme, dossier):
                     clips[cle] = (r["clip"], "via Reddit" if "reddit.com" in vis["x"] or "redd.it" in vis["x"] else credit(auteur))
                     # 01/12 (créateur) : on entend TOUJOURS le son d'origine des clips (sous la voix, pleinement dans les pauses)
                     son_v = vis.get("son", True)
+                    if p.get("vo") and son_v is True: son_v = 0.8     # 08/12 : passage VO — le son du clip remonte
                     if son_v == "voix": VOIX_SEULES.add(cle); son_v = True      # musique protégée : on n'en garde que les voix
                     if son_v is not False and son_v != 0:
                         SONS[cle] = min(0.8, float(son_v)) if not isinstance(son_v, bool) else 0.6
