@@ -56,6 +56,16 @@ def source(x):
     return None
 
 
+def lire(rep):
+    """Réponse de l'IA → gabarit : JSON des métadonnées + html brut entre <<<HTML … HTML>>> (ou ancien JSON complet)."""
+    if "<<<HTML" in rep:
+        h = rep.split("<<<HTML", 1)[1].split("HTML>>>", 1)[0].strip()
+        tete = rep.split("<<<HTML", 1)[0]
+        g = json.loads(tete[tete.find("{"):tete.rfind("}") + 1]); g["html"] = re.sub(r"^```\w*\n?|```$", "", h).strip()
+        return g
+    return json.loads(rep[rep.find("{"):rep.rfind("}") + 1])
+
+
 def remplir(html, params, duree, couleur):
     import html as h
     vals = {**{k: h.escape(str(v)) for k, v in (params or {}).items()}, "duree": f"{duree:.2f}", "couleur": couleur}
@@ -92,6 +102,27 @@ def vivant(mp4):
     return max(i.std() for i in ims) > 12 and max(abs(ims[k] - ims[k + 1]).mean() for k in range(2)) > 1.5
 
 
+def juge(mp4):
+    """Juge visuel (08/12, mots collés « SUCCÈSEST », pièces sur le chiffre) : une IA de vision regarde 3 images.
+    → (True, '') si propre, sinon (False, raison). Sans IA disponible : refus (on ne garde rien d'invérifié)."""
+    import base64
+    from .llm import demander
+    imgs = []
+    for t in (0.8, 1.8, 3.0):
+        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", str(t), "-i", str(mp4), "-frames:v", "1", "-vf", "scale=540:960",
+                            "-f", "image2", "-c:v", "mjpeg", "-"], capture_output=True)
+        if r.stdout: imgs.append("data:image/jpeg;base64," + base64.b64encode(r.stdout).decode())
+    if not imgs: return False, "aucune image"
+    try:
+        rep, _ = demander([{"role": "user", "content": [{"type": "text", "text": recette.texte("atelier_effets.JUGE")}] +
+                            [{"type": "image_url", "image_url": {"url": u}} for u in imgs]}],
+                          json_attendu=True, vision=True, max_tokens=400, temperature=0.1)
+        j = json.loads(rep[rep.find("{"):rep.rfind("}") + 1])
+        return bool(j.get("ok")), str(j.get("defaut") or "")
+    except Exception as e:
+        return False, f"juge indisponible : {e}"[:120]
+
+
 def apprendre(n=3):
     """Un passage de l'atelier : n effets essayés, ceux qui marchent sont gardés. → noms gardés."""
     from .llm import demander
@@ -102,16 +133,17 @@ def apprendre(n=3):
         try:
             rep, qui = demander([{"role": "system", "content": recette.texte("atelier_effets.CONSIGNE")},
                                  {"role": "user", "content": f"Effet « {x['name']} » : {x.get('description', '')}\n\n{src}"}],
-                                json_attendu=True, max_tokens=7000, gros=True)
-            g = json.loads(rep[rep.find("{"):rep.rfind("}") + 1])
+                                max_tokens=8000, gros=True)
+            g = lire(rep)
             assert "{{duree}}" in g["html"] and "__timelines" in g["html"] and not re.search(r"https?://", g["html"])
             nom = re.sub(r"[^a-z0-9-]", "", g["nom"].lower())[:40] or x["name"]
             mp4 = rendre(g, g.get("parametres"), 3.5, f"/tmp/effet_{nom}.mp4")
-            if mp4 and vivant(mp4):
+            ok, defaut = juge(mp4) if mp4 and vivant(mp4) else (False, "rendu vide ou figé")
+            if ok:
                 g.update({"source": x["name"], "licence": "Apache-2.0 (HyperFrames)", "ecrit_par": qui})
                 (EFFETS / f"{nom}.json").write_text(json.dumps(g, ensure_ascii=False, indent=1))
                 e["gardes"].append(nom); gardes.append(nom); print("  effet appris :", nom, "←", x["name"], flush=True)
-            else: e["rates"][x["name"]] = "rendu vide ou figé"
+            else: e["rates"][x["name"]] = defaut
         except Exception as ex:
             e["rates"][x["name"]] = str(ex)[:160]; print("  effet raté :", x["name"], str(ex)[:120], flush=True)
     _sauver(f, e)
@@ -166,16 +198,17 @@ def inventer(n=2):
             rep, qui = demander([{"role": "system", "content": recette.texte("atelier_effets.CONSIGNE")},
                                  {"role": "user", "content": f"Effet à INVENTER (il n'existe pas encore) : {desc}\n"
                                   f"Combine et adapte les techniques des inspirations suivantes :\n{matiere}"}],
-                                json_attendu=True, max_tokens=7000, gros=True)
-            g = json.loads(rep[rep.find("{"):rep.rfind("}") + 1])
+                                max_tokens=8000, gros=True)
+            g = lire(rep)
             assert "{{duree}}" in g["html"] and "__timelines" in g["html"] and not re.search(r"https?://", g["html"])
             nom = re.sub(r"[^a-z0-9-]", "", g["nom"].lower())[:40]
             mp4 = rendre(g, g.get("parametres"), 3.5, f"/tmp/effet_{nom}.mp4")
-            if mp4 and vivant(mp4):
+            ok, defaut = juge(mp4) if mp4 and vivant(mp4) else (False, "rendu vide ou figé")
+            if ok:
                 g.update({"source": "inventé : " + desc, "inspirations": [x["name"] for x in ins], "ecrit_par": qui})
                 (EFFETS / f"{nom}.json").write_text(json.dumps(g, ensure_ascii=False, indent=1))
                 e["gardes"].append(nom); gardes.append(nom); print("  effet inventé :", nom, "←", desc, flush=True)
-            else: e["rates"]["inventé : " + desc] = "rendu vide ou figé"
+            else: e["rates"]["inventé : " + desc] = defaut
         except Exception as ex:
             e["rates"]["inventé : " + desc] = str(ex)[:160]; print("  invention ratée :", desc, str(ex)[:120], flush=True)
     _sauver(f, e)
