@@ -383,10 +383,16 @@ class PassageInvalide(Exception):
 
 
 # 04/12 (lot 2) : une teinte propre à chaque chaîne sur les vrais clips, discrète (jamais de filtre « Instagram »)
+# 08/12 (créateur : « de belles couleurs, de belles images, vraiment attirantes ») : base commune à TOUS les clips —
+# débruitage léger (pâtés de compression des clips 𝕏), netteté intelligente CAS (sans halos), couleurs ternes ravivées
+# (vibrance : épargne les peaux), contraste en S doux (noirs profonds, blancs propres) — puis le look de la chaîne.
+BASE_IMAGE = "hqdn3d=1.2:1.2:2.5:2.5,cas=0.5,vibrance=intensity=0.14,curves=all='0/0 0.25/0.225 0.75/0.79 1/1'"
 ETALONNAGES = {
-    "punch": "eq=contrast=1.06:saturation=1.16,colorbalance=rm=.025:bm=-.02",                  # WTF Club : vif, chaud
+    "punch": "eq=contrast=1.06:saturation=1.16,colorbalance=rm=.025:bm=-.02",                  # vif, chaud
     "cine": "eq=contrast=1.08:saturation=1.07,colorbalance=rs=-.03:bs=.035:rh=.04:bh=-.035",   # Story2fou : ciné orange/bleu
     "neon": "eq=contrast=1.05:saturation=1.22,colorbalance=bs=.04:bm=.02:bh=.025",             # Glitch2fou : froid, saturé
+    "naturel": "eq=brightness=.02:saturation=1.08,colorbalance=rm=.01:gm=.015",                 # WTF Club animaux : lumineux, vert naturel
+    "gourmand": "eq=contrast=1.05:saturation=1.2,colorbalance=rm=.035:gm=.01:bm=-.03",          # Frigo Drama : chaud, appétissant
 }
 ETALONNAGE = [None]          # réglé par preparer_images selon le thème de la vidéo
 CADRE_AUTO = [False]         # 07/12 : cadre large automatique (sujet long qui déborde) — thèmes de clips insolites seulement
@@ -521,7 +527,7 @@ def vertical(f, d, vis, duree):
         # couché (arme, voiture, planche…) dans une source horizontale déborde du cadre 9:16 → image entière (cadre large)
         large, mesure = sujet_large(str(f), float(debut), duree)
         if large: print(f"  cadre large : sujet plus large que le cadre ({mesure})", flush=True)
-    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}{'_large' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
+    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
@@ -550,7 +556,7 @@ def vertical(f, d, vis, duree):
             t0, d0 = vis["arret"]
             filtre += (f",loop=loop={int(d0 * FPS)}:size=1:start={int(t0 * FPS)},setpts=N/{FPS}/TB"
                        f",eq=saturation=0.55:brightness=-0.04:enable='between(t,{t0:.2f},{t0 + d0:.2f})'")
-        if ETALONNAGE[0] in ETALONNAGES: filtre += "," + ETALONNAGES[ETALONNAGE[0]]
+        filtre += "," + BASE_IMAGE + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
                         "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
@@ -601,7 +607,7 @@ def vertical(f, d, vis, duree):
             t0, d0 = vis["arret"]
             filtre += (f",loop=loop={int(d0 * FPS)}:size=1:start={int(t0 * FPS)},setpts=N/{FPS}/TB"
                        f",eq=saturation=0.55:brightness=-0.04:enable='between(t,{t0:.2f},{t0 + d0:.2f})'")
-        if ETALONNAGE[0] in ETALONNAGES: filtre += "," + ETALONNAGES[ETALONNAGE[0]]
+        filtre += "," + BASE_IMAGE + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
         if vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"

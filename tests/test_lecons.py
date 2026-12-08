@@ -2487,3 +2487,15 @@ def test_source_normalisee(tmp_path):
                        capture_output=True, text=True).stdout
     assert p.startswith("h264,3840,60/1")
     assert not x.normaliser(f)
+
+
+def test_belles_images():
+    """08/12 (créateur : « de belles couleurs, de belles images ») : tout clip passe par la base (débruitage, netteté CAS,
+    vibrance, contraste en S) puis le look de sa chaîne ; chaque chaîne active a un look connu."""
+    from squabot import fabrique, config
+    assert all(k in fabrique.BASE_IMAGE for k in ("hqdn3d", "cas=", "vibrance", "curves"))
+    assert open("squabot/fabrique.py").read().count('filtre += "," + BASE_IMAGE') == 2
+    for cid, c in config.comptes().items():
+        if c.get("actif", True):
+            et = ((config.themes().get(c.get("theme")) or {}).get("style_visuel") or {}).get("etalonnage")
+            assert et in fabrique.ETALONNAGES, (cid, et)
