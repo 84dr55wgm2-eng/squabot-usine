@@ -25,6 +25,9 @@ jobs:
           X_CT0: ${{ secrets.X_CT0 }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           URLS: ${{ inputs.urls }}
         run: python outils/essai_comprendre.py $URLS
       - name: Enregistrer
