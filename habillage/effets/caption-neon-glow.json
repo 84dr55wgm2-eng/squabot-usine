@@ -1,0 +1,13 @@
+{
+ "nom": "caption-neon-glow",
+ "description": "Affiche des sous-titres avec un effet de néon dynamique pulsant sur les mots-clés, idéal pour les vidéos courtes impactantes.",
+ "parametres": {
+  "texte": "Chaque vidéo commence par une image",
+  "couleur": "#FF0099",
+  "duree": "5"
+ },
+ "html": "<style>\n  @font-face{font-family:T;src:url(police.otf)}\n  #root { width: 1080px; height: 1920px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #050505; }\n  .clip { display: flex; flex-direction: column; align-items: center; gap: 40px; padding: 100px; text-align: center; }\n  .word { font-family: T; font-size: 80px; font-weight: 900; text-transform: uppercase; color: #333; letter-spacing: 2px; }\n</style>\n\n<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n  <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n    <div id=\"text-container\"></div>\n  </div>\n</div>\n\n<script src=\"gsap.min.js\"></script>\n<script>\n  (function() {\n    const txt = \"{{texte}}\".split(\" \");\n    const container = document.getElementById(\"text-container\");\n    const tl = gsap.timeline({paused: true});\n    const D = parseFloat(\"{{duree}}\");\n    const accent = \"{{couleur}}\";\n\n    txt.forEach((w, i) => {\n      const span = document.createElement(\"span\");\n      span.className = \"word\";\n      span.innerText = w + \" \";\n      container.appendChild(span);\n      \n      const start = (D / txt.length) * i;\n      const end = start + (D / txt.length);\n\n      tl.to(span, {\n        color: \"#fff\",\n        textShadow: \"0 0 20px #fff, 0 0 40px \" + accent + \", 0 0 80px \" + accent,\n        duration: 0.1,\n        ease: \"power2.out\"\n      }, start);\n      \n      tl.to(span, {\n        color: \"#333\",\n        textShadow: \"none\",\n        duration: 0.3\n      }, start + 0.3);\n    });\n\n    window.__timelines = window.__timelines || {};\n    window.__timelines[\"motion\"] = tl;\n  })();\n</script>",
+ "source": "caption-neon-glow",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}

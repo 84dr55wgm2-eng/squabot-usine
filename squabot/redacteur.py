@@ -498,7 +498,9 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
             "les 1,5 à 2,5 s. Utilise AU MOINS une fois chaque outil du moteur : clips 𝕏 (plusieurs différents, jamais le même "
             "deux fois), « graphique » (chiffres animés, comparaison de stats), « score », « badge », « vo » avec traduction, "
             "ralenti sur le temps fort, recadrage centré sur l'action, gros titres animés (« texte » court et percutant), "
-            "transitions variées, bruitage sur chaque temps fort. Chaque phrase dite est MONTRÉE à l'image au même moment.")
+            "transitions variées, bruitage sur chaque temps fort, et AU MOINS 4 plans motion design : {\"type\": \"motion\", "
+            "\"a\": ..., \"motion\": {\"modele\": globe|barres|compteur|titre|versus ou un effet appris, ...paramètres}}. "
+            "Chaque phrase dite est MONTRÉE à l'image au même moment.")
     if exp_txt: corps[0]["text"] += "\n\n" + exp_txt
     corps[0]["text"] += (f"\n\nTitres déjà publiés par la chaîne (ne pas répéter l'angle) : {titres_recents}\n\n{schema}")
     sysmsg += ("\n\nCE QUI EST VRAI AUJOURD'HUI (prioritaire sur ta mémoire) :\n" + contexte_du_jour() +
@@ -771,7 +773,12 @@ def refaire(vid, suffixe="v2"):
     matiere = {"sujet": old["titre"], "articles": arts[:3], "clips": clips_actu(old["titre"], arts, set(),
                                                                                   quand=dt.datetime.fromisoformat(old.get("fabriquee_le", old["date_prevue"])[:16]))}
     if not matiere["clips"]: raise SystemExit("aucun clip de l'événement trouvé : rien de réécrit (on ne refait pas une vidéo de photos)")
-    v = ecrire(cid, compte, theme, "actu", matiere, old["date_prevue"], [w for w in vids if w.get("id") != vid])
+    for essai in range(3 if suffixe.startswith("vitrine") else 1):
+        v = ecrire(cid, compte, theme, "actu", matiere, old["date_prevue"], [w for w in vids if w.get("id") != vid])
+        if not v or not suffixe.startswith("vitrine"): break
+        nm = sum(1 for p in v["plans"] if p.get("type") == "motion" or isinstance(p.get("motion"), dict))
+        if len(v["plans"]) >= 15 and nm >= 2: break          # vitrine trop pauvre (08/12 : 6 plans, 0 motion) → réécrire
+        print(f"  vitrine trop pauvre ({len(v['plans'])} plans, {nm} motion) : réécriture", flush=True); v = None
     if not v: raise SystemExit("réécriture impossible")
     v["id"] = f"{vid}-{suffixe}"
     v["alerte"] = "ESSAI : version refaite (clips du match, score), ne pas publier sans accord du créateur"

@@ -164,6 +164,7 @@ def appliquer_pauses(v, mots, wav, dossier):
 def visuels(p):
     """Les visuels d'un plan : liste « visuels », ou l'ancien format (fichier / prompt / recherche)."""
     if p.get("visuels"): return p["visuels"]
+    if isinstance(p.get("motion"), dict): return [{"motion": p["motion"]}]     # plan motion design seul
     v = {}
     if p.get("fichier"): v["photo"] = p["fichier"]
     if p.get("recherche"): v["recherche"] = p["recherche"]
