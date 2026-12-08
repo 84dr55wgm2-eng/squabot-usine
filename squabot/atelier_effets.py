@@ -16,10 +16,28 @@ PRIORITE = ("transition", "title", "kinetic", "chart", "map", "data", "counter",
             "3d", "particles", "burst", "callout", "badge", "arrow", "highlight", "reveal", "lower-third", "score")
 
 
+import os, zlib
+TRANCHE = int(os.environ.get("SQUABOT_TRANCHE", "0")); TRANCHES = int(os.environ.get("SQUABOT_TRANCHES", "1"))
+
+
 def etat():
-    f = config.RACINE / "data" / "analyse" / "effets.json"
-    try: return f, json.loads(f.read_text())
-    except Exception: return f, {"essayes": [], "gardes": [], "rates": {}}
+    """État fusionné de toutes les tranches ; on écrit dans celle de cette machine (pas de conflit en parallèle)."""
+    d = config.RACINE / "data" / "analyse" / "effets"; d.mkdir(parents=True, exist_ok=True)
+    tout = {"essayes": [], "gardes": [], "rates": {}, "inventes_essayes": []}
+    for g in [config.RACINE / "data" / "analyse" / "effets.json"] + sorted(d.glob("*.json")):
+        try:
+            x = json.loads(g.read_text())
+            for k in ("essayes", "gardes", "inventes_essayes"): tout[k] += x.get(k, [])
+            tout["rates"].update(x.get("rates", {}))
+        except Exception: pass
+    f = d / f"tranche{TRANCHE}.json"
+    try: mien = json.loads(f.read_text())
+    except Exception: mien = {"essayes": [], "gardes": [], "rates": {}, "inventes_essayes": []}
+    for k in ("essayes", "gardes", "inventes_essayes"): tout["_avant_" + k] = list(tout[k])
+    return f, {**tout, "_mien": mien}
+
+
+def _a_moi(nom): return zlib.crc32(nom.encode()) % TRANCHES == TRANCHE
 
 
 def candidats(n=3):
@@ -29,7 +47,7 @@ def candidats(n=3):
     def score(x):
         t = " ".join(x.get("tags", []) + [x["name"], x.get("description", "")]).lower()
         return -sum(k in t for k in PRIORITE)
-    return [x for x in sorted(idx, key=score) if x["name"] not in deja and source(x)][:n]
+    return [x for x in sorted(idx, key=score) if x["name"] not in deja and _a_moi(x["name"]) and source(x)][:n]
 
 
 def source(x):
@@ -96,7 +114,7 @@ def apprendre(n=3):
             else: e["rates"][x["name"]] = "rendu vide ou figé"
         except Exception as ex:
             e["rates"][x["name"]] = str(ex)[:160]; print("  effet raté :", x["name"], str(ex)[:120], flush=True)
-    f.write_text(json.dumps(e, ensure_ascii=False, indent=1))
+    _sauver(f, e)
     return gardes
 
 
@@ -116,7 +134,7 @@ def voulus():
     f = config.RACINE / "data" / "analyse" / "effets_voulus.txt"
     _, e = etat()
     l = [x.strip("- ").strip() for x in (f.read_text().splitlines() if f.exists() else []) if x.strip() and not x.startswith("#")]
-    return [x for x in l if x not in e.get("inventes_essayes", [])]
+    return [x for x in l if x not in e.get("inventes_essayes", []) and _a_moi(x)]
 
 
 def inspirations(desc, n=2):
@@ -160,5 +178,14 @@ def inventer(n=2):
             else: e["rates"]["inventé : " + desc] = "rendu vide ou figé"
         except Exception as ex:
             e["rates"]["inventé : " + desc] = str(ex)[:160]; print("  invention ratée :", desc, str(ex)[:120], flush=True)
-    f.write_text(json.dumps(e, ensure_ascii=False, indent=1))
+    _sauver(f, e)
     return gardes
+
+
+def _sauver(f, e):
+    """N'écrit que ce que cette tranche a ajouté (son fichier)."""
+    m = e.pop("_mien")
+    for k in ("essayes", "gardes", "inventes_essayes"):
+        m[k] = sorted(set(m.get(k, [])) | (set(e.get(k, [])) - set(e.get("_avant_" + k, []))))
+    m["rates"] = {**m.get("rates", {}), **e.get("rates", {})}
+    f.write_text(json.dumps(m, ensure_ascii=False, indent=1))
