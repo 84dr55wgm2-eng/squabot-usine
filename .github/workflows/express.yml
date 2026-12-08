@@ -13,7 +13,7 @@ concurrency: {group: express, cancel-in-progress: false}
 jobs:
   rediger:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     env:
       SQUABOT_DONNEES: donnees
       GITHUB_TOKEN: ${{ github.token }}
