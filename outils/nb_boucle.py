@@ -1,0 +1,33 @@
+# Travailleur de notebook (08/12) : tourne dans une session GPU ouverte à la main. Toutes les minutes, il lit taches/*.json
+# (branche main), exécute chaque tâche pas encore faite (même contrat que les scripts kaggle/ : /kaggle/input/entrees →
+# /kaggle/working), puis pousse les sorties sur la branche « sorties » sous <id>/. S'arrête après 11 h ou 45 min sans tâche.
+import glob, json, os, shutil, subprocess, time
+T = os.environ["SYNC_TOKEN"]; DEPOT = f"https://x:{T}@github.com/84dr55wgm2-eng/squabot-usine"
+U, S = "/kaggle/temp/u", "/kaggle/temp/s"
+sh = lambda c, **k: subprocess.run(c, shell=True, **k)
+def sorties_pretes():
+    if not os.path.isdir(S):
+        if sh(f"git clone -q --depth 1 -b sorties {DEPOT} {S}").returncode:
+            sh(f"mkdir -p {S} && cd {S} && git init -q -b sorties && git remote add origin {DEPOT}")
+    sh(f"cd {S} && git pull -q origin sorties 2>/dev/null")
+    sh(f"cd {S} && git config user.name nb && git config user.email nb@localhost")
+debut, calme = time.time(), time.time()
+while time.time() - debut < 11 * 3600 and time.time() - calme < 45 * 60:
+    sh(f"cd {U} && git pull -q"); sorties_pretes()
+    for f in sorted(glob.glob(f"{U}/taches/*.json")):
+        t = json.load(open(f)); i = t["id"]
+        if os.path.exists(f"{S}/{i}/fini"): continue
+        print("tâche", i, flush=True); calme = time.time()
+        shutil.rmtree("/kaggle/input/entrees", ignore_errors=True); shutil.rmtree("/kaggle/working/out", ignore_errors=True)
+        os.makedirs("/kaggle/input/entrees", exist_ok=True)
+        for e in t.get("entrees", []): sh(f"cp -r {U}/{e}/. /kaggle/input/entrees/")
+        os.makedirs(f"{S}/{i}", exist_ok=True); t0 = time.time()
+        with open(f"{S}/{i}/job.log", "w") as log:
+            r = subprocess.run(["python", "-u", f"{U}/{t['script']}"], stdout=log, stderr=subprocess.STDOUT, cwd="/kaggle/working")
+        for x in glob.glob("/kaggle/working/*"):
+            if os.path.isfile(x): shutil.move(x, f"{S}/{i}/")
+        json.dump({"code": r.returncode, "secondes": round(time.time() - t0)}, open(f"{S}/{i}/fini", "w"))
+        sh(f"cd {S} && git add -A && git commit -qm {i} && git push -q origin sorties")
+        print("  fini", i, "code", r.returncode, flush=True)
+    time.sleep(60)
+print("travailleur arrêté", flush=True)
