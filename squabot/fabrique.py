@@ -554,7 +554,7 @@ def vertical(f, d, vis, duree):
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
                         "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
-                        "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True)
+                        "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True, timeout=600)   # 08/12 : leçon ffmpeg-fige
     if not sortie.exists():
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
@@ -607,7 +607,7 @@ def vertical(f, d, vis, duree):
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
                         "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
-                        "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True)   # intermédiaire quasi sans perte
+                        "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True, timeout=600)   # 08/12 : leçon ffmpeg-fige   # intermédiaire quasi sans perte
     ORIGINE[str(sortie)] = (str(f), debut)
     return str(sortie)
 

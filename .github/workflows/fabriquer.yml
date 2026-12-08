@@ -66,7 +66,7 @@ jobs:
       matrix:
         id: ${{ fromJSON(needs.liste.outputs.ids) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 120   # 08/12 (leçon ffmpeg-fige) : une fabrication figée 3 h bloquait le créneau
     concurrency:
       group: video-${{ matrix.id }}
       cancel-in-progress: false

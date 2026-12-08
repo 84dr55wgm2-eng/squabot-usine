@@ -1689,5 +1689,15 @@
   "etape": "montage",
   "motif": "bible de montage vide",
   "statut": "reglee"
+ },
+ "ffmpeg-fige": {
+  "id": "ffmpeg-fige",
+  "date": "2026-12-08",
+  "symptome": "WTF Club « 5 animaux bien trop malins » : ffmpeg figé 3 h sur un plan de clip (source 1920p), aucune vidéo le 07/12.",
+  "regle": "Un plan ffmpeg a 10 min au plus ; une fabrication a 2 h au plus. Au-delà, elle échoue et le créneau est repris.",
+  "garde": "fabrique.vertical : subprocess.run(..., timeout=600) ; fabriquer.yml timeout-minutes 120 ; test_ffmpeg_fige.",
+  "etape": "fabrication",
+  "motif": "operation was canceled",
+  "statut": "reglee"
  }
 }
