@@ -1,0 +1,22 @@
+# Clonage de NOS voix sur carte graphique Modal (08/12) : original vs 2 clones par chaîne, en artefact à écouter.
+name: Clonage des voix (Modal)
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  cloner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees, sparse-checkout: "data/videos"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null && pip install -q modal==1.6.4
+      - run: python outils/clone_entrees.py donnees /tmp/e
+      - run: python -m modal run calcul/modal_job.py --script kaggle/clone-voix/clone.py --entrees /tmp/e --sortie /tmp/s && tail -20 /tmp/s/job.log
+      - uses: actions/upload-artifact@v4
+        with: {name: clones-voix, path: /tmp/s/*.mp3, retention-days: 7}
