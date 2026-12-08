@@ -142,6 +142,18 @@ def hommes():
         time.sleep(7)
 
 
+def gamer():
+    """08/12 : nouveau casting Glitch2fou (créateur : l'original Sadachbia « pas fou ») — ton gamer énergique."""
+    import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from squabot.voix import synthese_gemini
+    for voix in ("Fenrir", "Charon", "Iapetus", "Enceladus", "Rasalgethi", "Algenib", "Zubenelgenubi"):
+        try:
+            synthese_gemini(TEXTE, "/tmp/g.wav", voix, ENERGIE + " Ton de gamer passionné, complice, un peu moqueur.")
+            mp3("/tmp/g.wav", f"glitch-{voix}")
+        except Exception as e: print(voix, e, flush=True)
+        time.sleep(7)
+
+
 def references():
     """06/12 (leçon toujours-la-meme-voix) : enregistre une fois chaque voix Gemini des dramas qui n'a pas encore de
     référence (voix de femmes surtout) : le secours VoxCPM2 la clonera à l'identique."""
@@ -256,5 +268,5 @@ def drama():
 if __name__ == "__main__":
     if sys.argv[1] == "drama": drama(); sys.exit(0)
     if sys.argv[1] == "references": references(); sys.exit(0)
-    {"voxcpm": voxcpm, "voxcpm2": voxcpm2, "supertonic": supertonic, "gemini": gemini, "hommes": hommes, "edge": edge,
+    {"voxcpm": voxcpm, "voxcpm2": voxcpm2, "supertonic": supertonic, "gemini": gemini, "hommes": hommes, "gamer": gamer, "edge": edge,
      "cloudflare": cloudflare, "kokoro": kokoro, "chatterbox": chatterbox, "voxcpm2-bloc": voxcpm2_bloc, "voxcpm2-final": voxcpm2_final}[sys.argv[1]]()
