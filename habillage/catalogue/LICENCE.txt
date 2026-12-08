@@ -1,0 +1,1 @@
+Effets du registre HyperFrames (heygen-com/hyperframes), licence Apache-2.0. Copiés tels quels ; l'atelier d'effets (squabot/atelier_effets.py) les adapte en gabarits verticaux dans habillage/effets/.
