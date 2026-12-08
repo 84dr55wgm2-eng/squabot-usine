@@ -5,15 +5,18 @@ on:
   schedule: [{cron: "17 */4 * * *"}]
   workflow_dispatch:
     inputs:
-      n: {description: "Nombre d'effets à essayer", required: false, default: "4"}
+      n: {description: "Nombre d'effets à essayer", required: false, default: "12"}
 permissions: {contents: write}
 concurrency: {group: atelier-effets, cancel-in-progress: false}
 jobs:
   apprendre:
+    strategy: {fail-fast: false, max-parallel: 20, matrix: {tranche: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
       SQUABOT_DONNEES: donnees
+      SQUABOT_TRANCHE: ${{ matrix.tranche }}
+      SQUABOT_TRANCHES: 20
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -35,10 +38,10 @@ jobs:
           npm ci --prefix habillage --no-audit --no-fund
           echo "SQUABOT_HYPERFRAMES=$PWD/habillage" >> "$GITHUB_ENV"
           habillage/node_modules/.bin/hyperframes telemetry disable || true
-      - run: python -m squabot effets-apprendre ${{ inputs.n || 4 }}
+      - run: python -m squabot effets-apprendre ${{ inputs.n || 12 }} 1
       - name: Enregistrer
         run: |
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add habillage/effets && git commit -qm "Effets appris [skip ci]" && for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase --no-edit; done || true
+          git add habillage/effets && git commit -qm "Effets appris [skip ci]" && for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase --no-edit -X ours; done || true
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add data/analyse/effets.json && git commit -qm "Atelier d'effets [skip ci]" && for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done || true
+          git add data/analyse/effets && git commit -qm "Atelier d'effets [skip ci]" && for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done || true

@@ -16,10 +16,28 @@ PRIORITE = ("transition", "title", "kinetic", "chart", "map", "data", "counter",
             "3d", "particles", "burst", "callout", "badge", "arrow", "highlight", "reveal", "lower-third", "score")
 
 
+import os, zlib
+TRANCHE = int(os.environ.get("SQUABOT_TRANCHE", "0")); TRANCHES = int(os.environ.get("SQUABOT_TRANCHES", "1"))
+
+
 def etat():
-    f = config.RACINE / "data" / "analyse" / "effets.json"
-    try: return f, json.loads(f.read_text())
-    except Exception: return f, {"essayes": [], "gardes": [], "rates": {}}
+    """État fusionné de toutes les tranches ; on écrit dans celle de cette machine (pas de conflit en parallèle)."""
+    d = config.RACINE / "data" / "analyse" / "effets"; d.mkdir(parents=True, exist_ok=True)
+    tout = {"essayes": [], "gardes": [], "rates": {}, "inventes_essayes": []}
+    for g in [config.RACINE / "data" / "analyse" / "effets.json"] + sorted(d.glob("*.json")):
+        try:
+            x = json.loads(g.read_text())
+            for k in ("essayes", "gardes", "inventes_essayes"): tout[k] += x.get(k, [])
+            tout["rates"].update(x.get("rates", {}))
+        except Exception: pass
+    f = d / f"tranche{TRANCHE}.json"
+    try: mien = json.loads(f.read_text())
+    except Exception: mien = {"essayes": [], "gardes": [], "rates": {}, "inventes_essayes": []}
+    for k in ("essayes", "gardes", "inventes_essayes"): tout["_avant_" + k] = list(tout[k])
+    return f, {**tout, "_mien": mien}
+
+
+def _a_moi(nom): return zlib.crc32(nom.encode()) % TRANCHES == TRANCHE
 
 
 def candidats(n=3):
@@ -29,7 +47,7 @@ def candidats(n=3):
     def score(x):
         t = " ".join(x.get("tags", []) + [x["name"], x.get("description", "")]).lower()
         return -sum(k in t for k in PRIORITE)
-    return [x for x in sorted(idx, key=score) if x["name"] not in deja and source(x)][:n]
+    return [x for x in sorted(idx, key=score) if x["name"] not in deja and _a_moi(x["name"]) and source(x)][:n]
 
 
 def source(x):
@@ -96,7 +114,7 @@ def apprendre(n=3):
             else: e["rates"][x["name"]] = "rendu vide ou figé"
         except Exception as ex:
             e["rates"][x["name"]] = str(ex)[:160]; print("  effet raté :", x["name"], str(ex)[:120], flush=True)
-    f.write_text(json.dumps(e, ensure_ascii=False, indent=1))
+    _sauver(f, e)
     return gardes
 
 
@@ -108,3 +126,66 @@ def effets_pour_redacteur(n=40):
         try: g = json.loads(f.read_text()); l.append(f"- {f.stem} : {g.get('description', '')} — paramètres {json.dumps(g.get('parametres', {}), ensure_ascii=False)}")
         except Exception: continue
     return ("EFFETS APPRIS (visuel {\"motion\": {\"modele\": \"<nom>\", …paramètres}}) :\n" + "\n".join(l)) if l else ""
+
+
+def voulus():
+    """Liste de courses : effets vus dans les vidéos de référence (école de montage) ou demandés, absents du catalogue.
+    data/analyse/effets_voulus.txt : une ligne = un effet décrit en français."""
+    f = config.RACINE / "data" / "analyse" / "effets_voulus.txt"
+    _, e = etat()
+    l = [x.strip("- ").strip() for x in (f.read_text().splitlines() if f.exists() else []) if x.strip() and not x.startswith("#")]
+    return [x for x in l if x not in e.get("inventes_essayes", []) and _a_moi(x)]
+
+
+def inspirations(desc, n=2):
+    """Les sources du catalogue les plus proches d'une description (mots communs) : matière à combiner."""
+    idx = json.loads((CATALOGUE / "index.json").read_text())
+    try:                                   # le catalogue est en anglais : une petite IA choisit les plus proches
+        from .llm import demander
+        noms = ", ".join(x["name"] for x in idx)
+        rep, _ = demander([{"role": "user", "content": f"Effet voulu : {desc}\nCatalogue : {noms}\nRéponds en JSON "
+                            f'{{"choix": [{n} noms exacts du catalogue dont les techniques aident à le construire]}}'}],
+                          json_attendu=True, leger=True, max_tokens=300)
+        ch = [x for x in idx if x["name"] in json.loads(rep[rep.find("{"):rep.rfind("}") + 1]).get("choix", []) and source(x)]
+        if ch: return ch[:n]
+    except Exception: pass
+    mots = set(re.findall(r"[a-zà-ÿ]{4,}", desc.lower()))
+    def score(x): return -len(mots & set(re.findall(r"[a-z]{4,}", (x["name"] + " " + x.get("description", "") + " " + " ".join(x.get("tags", []))).lower())))
+    return [x for x in sorted(idx, key=score) if source(x)][:n]
+
+
+def inventer(n=2):
+    """Gemini (ou le relais) CRÉE un effet absent du catalogue en combinant ce qu'on a. → noms gardés."""
+    from .llm import demander
+    f, e = etat(); EFFETS.mkdir(exist_ok=True); e.setdefault("inventes_essayes", []); gardes = []
+    for desc in voulus()[:n]:
+        e["inventes_essayes"].append(desc)
+        ins = inspirations(desc)
+        matiere = "\n\n".join(f"--- inspiration « {x['name']} » : {x.get('description','')}\n{source(x).read_text()[:6000]}" for x in ins)
+        try:
+            rep, qui = demander([{"role": "system", "content": recette.texte("atelier_effets.CONSIGNE")},
+                                 {"role": "user", "content": f"Effet à INVENTER (il n'existe pas encore) : {desc}\n"
+                                  f"Combine et adapte les techniques des inspirations suivantes :\n{matiere}"}],
+                                json_attendu=True, max_tokens=7000, gros=True)
+            g = json.loads(rep[rep.find("{"):rep.rfind("}") + 1])
+            assert "{{duree}}" in g["html"] and "__timelines" in g["html"] and not re.search(r"https?://", g["html"])
+            nom = re.sub(r"[^a-z0-9-]", "", g["nom"].lower())[:40]
+            mp4 = rendre(g, g.get("parametres"), 3.5, f"/tmp/effet_{nom}.mp4")
+            if mp4 and vivant(mp4):
+                g.update({"source": "inventé : " + desc, "inspirations": [x["name"] for x in ins], "ecrit_par": qui})
+                (EFFETS / f"{nom}.json").write_text(json.dumps(g, ensure_ascii=False, indent=1))
+                e["gardes"].append(nom); gardes.append(nom); print("  effet inventé :", nom, "←", desc, flush=True)
+            else: e["rates"]["inventé : " + desc] = "rendu vide ou figé"
+        except Exception as ex:
+            e["rates"]["inventé : " + desc] = str(ex)[:160]; print("  invention ratée :", desc, str(ex)[:120], flush=True)
+    _sauver(f, e)
+    return gardes
+
+
+def _sauver(f, e):
+    """N'écrit que ce que cette tranche a ajouté (son fichier)."""
+    m = e.pop("_mien")
+    for k in ("essayes", "gardes", "inventes_essayes"):
+        m[k] = sorted(set(m.get(k, [])) | (set(e.get(k, [])) - set(e.get("_avant_" + k, []))))
+    m["rates"] = {**m.get("rates", {}), **e.get("rates", {})}
+    f.write_text(json.dumps(m, ensure_ascii=False, indent=1))
