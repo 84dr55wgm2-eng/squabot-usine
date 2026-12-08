@@ -6,7 +6,7 @@ on:
     - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
-      mode: {description: "menage, etat ou essai (envoie une tâche test puis l'annule)", required: false, default: "menage"}
+      mode: {description: "menage, etat, essai (envoie une tâche test puis l'annule) ou variantes", required: false, default: "menage"}
 permissions: {contents: read}
 concurrency: {group: kaggle-gardien, cancel-in-progress: false}
 jobs:
@@ -27,5 +27,15 @@ jobs:
             python outils/kaggle_gardien.py etat
             python outils/kaggle_gardien.py annuler squajv/squabot-sonde-true
             python outils/kaggle_gardien.py etat
+          elif [ "$MODE" = variantes ]; then
+            # 08/12 : la session interactive démarre, les envois du bot restent « Queued » → quelle variante démarre ?
+            for v in "p100:NvidiaTeslaP100:latest" "t4orig:NvidiaTeslaT4:original" "cpuorig::original"; do
+              n=${v%%:*}; r=${v#*:}; acc=${r%%:*}; pin=${r#*:}
+              mkdir -p /tmp/s-$n && cp kaggle/sonde/sonde.py /tmp/s-$n/
+              gpu=$([ -n "$acc" ] && echo true || echo false)
+              printf '{"id": "squajv/squabot-sonde-%s", "title": "squabot-sonde-%s", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": %s, "enable_internet": false, "docker_image_pinning_type": "%s", "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' "$n" "$n" "$gpu" "$pin" > /tmp/s-$n/kernel-metadata.json
+              if [ -n "$acc" ]; then KAGGLE_ATTENTE_MAX=60 bash outils/kaggle_pousser.sh /tmp/s-$n --accelerator "$acc"; else KAGGLE_ATTENTE_MAX=60 bash outils/kaggle_pousser.sh /tmp/s-$n; fi
+            done
+            for i in $(seq 1 12); do sleep 60; echo "--- $(date -u +%H:%M)"; for n in p100 t4orig cpuorig; do echo "$n : $(kaggle kernels status squajv/squabot-sonde-$n 2>&1 | tail -1)"; done; done
           elif [ "$MODE" = etat ]; then python outils/kaggle_gardien.py etat
           else python outils/kaggle_gardien.py menage 45; fi
