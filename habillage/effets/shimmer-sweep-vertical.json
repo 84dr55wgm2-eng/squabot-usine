@@ -1,0 +1,13 @@
+{
+ "nom": "shimmer-sweep-vertical",
+ "description": "Un balayage lumineux dynamique sur texte, idéal pour souligner des mots-clés ou des titres premium dans vos Shorts.",
+ "parametres": {
+  "texte": "RÉVÉLATION PREMIUM",
+  "couleur": "#FFD700",
+  "duree": "3"
+ },
+ "html": "<style>\n  @font-face{font-family:T;src:url(police.otf)}\n  body { margin: 0; background: #0a0a0a; overflow: hidden; }\n  #root { \n    width: 1080px; height: 1920px; display: flex; \n    align-items: center; justify-content: center; font-family: T;\n  }\n  .shimmer-sweep-target {\n    position: relative;\n    font-size: 80px;\n    font-weight: bold;\n    color: white;\n    text-transform: uppercase;\n    padding: 40px;\n    background: #1a1a1a;\n  }\n  .shimmer-mask {\n    position: absolute;\n    top: 0; left: 0; width: 100%; height: 100%;\n    background: linear-gradient(120deg, transparent 0%, transparent 40%, {{couleur}} 50%, transparent 60%, transparent 100%);\n    background-size: 200% 100%;\n    background-position: 100% 0%;\n    mix-blend-mode: screen;\n  }\n</style>\n\n<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n  <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n    <div class=\"shimmer-sweep-target\">\n      {{texte}}\n      <div class=\"shimmer-mask\"></div>\n    </div>\n  </div>\n</div>\n\n<script src=\"gsap.min.js\"></script>\n<script>\n  var D = {{duree}};\n  var tl = gsap.timeline({paused: true});\n  \n  // Animation du balayage\n  tl.to(\".shimmer-mask\", {\n    backgroundPosition: \"-100% 0%\",\n    duration: D * 0.8,\n    ease: \"power2.inOut\",\n    repeat: 1,\n    yoyo: true\n  }, 0);\n\n  window.__timelines = window.__timelines || {};\n  window.__timelines[\"motion\"] = tl;\n</script>",
+ "source": "shimmer-sweep",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}

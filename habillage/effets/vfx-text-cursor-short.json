@@ -1,0 +1,13 @@
+{
+ "nom": "vfx-text-cursor-short",
+ "description": "Une révélation textuelle dramatique avec curseur lumineux, parfaite pour introduire des titres percutants en format vertical.",
+ "parametres": {
+  "texte": "IDÉE",
+  "duree": "5",
+  "couleur": "#06E3FA"
+ },
+ "html": "<style>\n  @font-face { font-family: 'T'; src: url('police.otf'); }\n  #root {\n    width: 1080px; height: 1920px; background: #000;\n    display: flex; align-items: center; justify-content: center;\n    position: relative; overflow: hidden;\n    color: white; font-family: 'T', sans-serif;\n  }\n  .clip { position: absolute; }\n  #cursor { \n    width: 20px; height: 120px; background: {{couleur}}; \n    box-shadow: 0 0 30px {{couleur}}; position: absolute;\n    z-index: 10;\n  }\n  #text { \n    font-size: 140px; font-weight: 900; text-transform: uppercase;\n    text-shadow: -5px 0 {{couleur}}, 5px 0 #ff00ff;\n    opacity: 0;\n  }\n</style>\n\n<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n  <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n    <div id=\"cursor\"></div>\n    <div id=\"text\">{{texte}}</div>\n  </div>\n</div>\n\n<script src=\"gsap.min.js\"></script>\n<script>\n  var D = {{duree}};\n  var tl = gsap.timeline({paused: true});\n  \n  tl.set(\"#cursor\", {left: 400, top: 900})\n    .to(\"#cursor\", {top: 900, left: 680, duration: D * 0.4, ease: \"power2.inOut\"})\n    .to(\"#text\", {opacity: 1, duration: 0.1}, D * 0.4)\n    .to(\"#cursor\", {opacity: 0, duration: 0.2}, D * 0.4)\n    .fromTo(\"#text\", {scale: 0.8, filter: \"blur(20px)\"}, {scale: 1, filter: \"blur(0px)\", duration: 1}, D * 0.4);\n\n  window.__timelines = window.__timelines || {};\n  window.__timelines[\"motion\"] = tl;\n</script>",
+ "source": "vfx-text-cursor",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}

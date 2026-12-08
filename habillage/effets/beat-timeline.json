@@ -1,0 +1,15 @@
+{
+ "nom": "beat-timeline",
+ "description": "Une liste animée séquentielle qui fait apparaître des étapes clés avec une synchronisation rythmique parfaite.",
+ "parametres": {
+  "beatCount": 4,
+  "interval": 0.6,
+  "labels": "Introduction,Processus,Résultats,Conclusion",
+  "duree": 5.5,
+  "couleur": "#ff0000"
+ },
+ "html": "<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n  <style>\n    @font-face{font-family:T;src:url(police.otf)}\n    #root {\n      width: 1080px; height: 1920px; background: #000; color: #fff;\n      font-family: T, sans-serif; display: flex; align-items: center; justify-content: center;\n      overflow: hidden; --accent: {{couleur}};\n    }\n    .clip { width: 100%; display: flex; flex-direction: column; gap: 40px; padding: 100px; }\n    .row { \n      display: flex; align-items: center; gap: 30px; \n      padding: 40px; border-left: 8px solid var(--accent); background: #111;\n    }\n    .index { font-size: 80px; font-weight: bold; color: var(--accent); width: 120px; }\n    .text { font-size: 70px; }\n  </style>\n\n  <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n    <!-- Contenu généré dynamiquement -->\n  </div>\n\n  <script src=\"gsap.min.js\"></script>\n  <script>\n    (function() {\n      const labels = \"{{labels}}\".split(\",\");\n      const count = Math.min(labels.length, {{beatCount}});\n      const D = {{duree}};\n      const clip = document.querySelector(\".clip\");\n      const tl = gsap.timeline({paused: true});\n\n      labels.slice(0, count).forEach((text, i) => {\n        const el = document.createElement(\"div\");\n        el.className = \"row\";\n        el.innerHTML = `<div class=\"index\">0${i+1}</div><div class=\"text\">${text}</div>`;\n        clip.appendChild(el);\n        \n        const time = (i * (D * 0.8 / count));\n        tl.fromTo(el, {opacity: 0, x: -100}, {opacity: 1, x: 0, duration: 0.5}, time);\n      });\n\n      tl.to(\".row\", {opacity: 0, duration: 0.5}, D - 0.5);\n\n      window.__timelines = window.__timelines || {};\n      window.__timelines[\"motion\"] = tl;\n    })();\n  </script>\n</div>",
+ "source": "beat-timeline",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}
