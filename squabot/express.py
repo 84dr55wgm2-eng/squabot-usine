@@ -1,0 +1,54 @@
+"""Actu express (08/12, créateur : « un match, un moment fort… dans maximum 2 heures après, un clip posté ») :
+toutes les 30 min, les posts 𝕏 avec vidéo des 2 dernières heures qui explosent (buzz ≥ SEUIL) deviennent une vidéo
+écrite pour MAINTENANT + 50 min, fabriquée et publiée hors des créneaux habituels. Seulement pour les chaînes
+« express: true ». Au plus MAX_JOUR express par jour et par chaîne, 3 h d'écart entre deux. Vérité : 2 articles lisibles
+minimum et pas de démenti (sinon on attend le passage suivant, la presse suit en général en moins d'une heure)."""
+import datetime as dt, json
+from zoneinfo import ZoneInfo
+from . import config
+
+PARIS = ZoneInfo("Europe/Paris")
+SEUIL, MAX_JOUR, ECART_H, FENETRE_H = 1500, 3, 3, 2
+
+
+def _express_du_jour(cid, vids, maintenant):
+    return [v for v in vids if v.get("compte") == cid and v.get("express")
+            and str(v.get("date_prevue", ""))[:10] == maintenant.strftime("%Y-%m-%d")]
+
+
+def lancer():
+    from . import redacteur as r, x
+    maintenant = dt.datetime.now(PARIS)
+    vids = r.videos(); utilises = r.deja_utilises(vids); ecrites = []
+    comptes = {cid: c for cid, c in config.comptes().items() if c.get("actif", True) and c.get("express")}
+    if not comptes: print("aucune chaîne en express", flush=True); return []
+    choix = x.candidats(par_chaine=5, heures=FENETRE_H, regarder_aussi=False, enregistrer=False)
+    for cid, compte in comptes.items():
+        faites = _express_du_jour(cid, vids, maintenant)
+        if len(faites) >= MAX_JOUR: print(f"{cid} : {len(faites)} express aujourd'hui, plafond atteint", flush=True); continue
+        if faites and max(v.get("ecrite_le", "") for v in faites) > (maintenant - dt.timedelta(hours=ECART_H)).isoformat():
+            print(f"{cid} : express trop récent", flush=True); continue
+        posts = [p for p in choix.get(cid, []) if p.get("buzz", 0) >= SEUIL and r._cle(p["url"]) not in utilises]
+        print(f"{cid} : {len(posts)} moment(s) fort(s) des {FENETRE_H} dernières heures", flush=True)
+        theme = config.themes().get(compte.get("theme"), {})
+        for p in posts[:2]:
+            sujet = (p.get("texte") or "").split("\n")[0][:200]
+            if r.dementi(sujet): print(f"  « {sujet[:60]} » : démenti", flush=True); continue
+            arts = r.articles(sujet)
+            if len(arts) >= 2:
+                break
+            print(f"  « {sujet[:60]} » : pas encore 2 articles, on réessaie dans 30 min", flush=True)
+        else:
+            continue
+        clips = r.sans_compilation(r.clips_actu(sujet, arts, utilises))     # le post du moment y est retrouvé par la veille
+        if not clips: print("  aucun clip lisible du moment", flush=True); continue
+        creneau = (maintenant + dt.timedelta(minutes=50)).strftime("%Y-%m-%d %H:%M")
+        v = r.ecrire(cid, compte, theme, "actu", {"sujet": sujet, "articles": arts, "clips": clips}, creneau, vids)
+        if not v: continue
+        v["express"] = True; v["ecrite_le"] = maintenant.isoformat(); v["moment"] = p["url"]
+        d = config.RACINE / "data" / "videos" / v["id"]
+        if d.exists(): v["id"] += "-express"; d = config.RACINE / "data" / "videos" / v["id"]
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+        ecrites.append(v["id"]); print(f"  EXPRESS écrite : {v['id']} pour {creneau} (Paris)", flush=True)
+    return ecrites

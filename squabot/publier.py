@@ -228,6 +228,7 @@ def replanifier(pretes, maintenant):
     for d, v in pretes:
         quand = _date(v)
         if not quand or quand >= maintenant: continue
+        if v.get("express") and maintenant - quand < datetime.timedelta(hours=3): continue   # 08/12 : actu express = tout de suite
         if (maintenant - quand).days > 10:
             v["statut"] = "perimee"; (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n"); continue
         creneaux = ((comptes.get(v["compte"]) or {}).get("rythme") or {}).get("creneaux") or ["08:30", "12:30", "19:00"]
@@ -327,7 +328,7 @@ def etaler(pretes, maintenant):
             pris.add((v["compte"], str(v["date_prevue"])[:16]))
     def nb_jour(cid, jour): return sum(1 for c, q in pris if c == cid and q.startswith(jour))
     depart = (maintenant + datetime.timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M")
-    for d, v in sorted(pretes, key=lambda x: x[1].get("date_prevue", "")):
+    for d, v in sorted([x for x in pretes if not x[1].get("express")], key=lambda x: x[1].get("date_prevue", "")):  # express : hors créneaux
         if v.get("statut") != "prete" or not v.get("date_prevue") or v.get("remplace"): continue
         cid, q = v["compte"], str(v["date_prevue"])[:16]
         if v.get("avancee_de") and q[:10] == maintenant.strftime("%Y-%m-%d"):     # avancée par combler (jour vide) :

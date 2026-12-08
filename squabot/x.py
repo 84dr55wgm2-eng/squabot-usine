@@ -555,7 +555,7 @@ def contexte(url):
     return post
 
 
-def candidats(par_chaine=15, heures=96, regarder_aussi=True):
+def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True):
     """Pour chaque chaîne active : les meilleurs posts récents de son thème avec une vidéo, pas encore utilisés.
     Les regarde (planche + paroles) pour que le cerveau écrive d'après les images. → data/x/candidats/<date>.json"""
     dossier = config.RACINE / "data" / "x"
@@ -590,6 +590,7 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True):
             bons.append(p)
         bons.sort(key=lambda p: -p.get("buzz", 0))
         choix[cid] = bons[:par_chaine]
+    if not enregistrer: return choix
     sortie = dossier / "candidats" / f"{datetime.date.today()}.json"
     sortie.parent.mkdir(parents=True, exist_ok=True)
     sortie.write_text(json.dumps(choix, ensure_ascii=False, indent=1))

@@ -173,6 +173,9 @@ def main(a):
         if a[1] == "preparer": drama_h3.preparer(a[2], a[3], a[4].split(",") if len(a) > 4 and a[4] else None,
                                                  a[5] if len(a) > 5 and a[5] else "fl2va")
         else: drama_h3.monter(a[2], a[3])
+    elif cmd == "express":                          # 08/12 : moment fort sur 𝕏 → vidéo publiée en moins de 2 h
+        from .express import lancer
+        lancer()
     elif cmd == "palmares":                         # tableau + leçons IA de chaque chaîne
         from . import palmares
         par = palmares.palmares()

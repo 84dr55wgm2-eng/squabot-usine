@@ -1,0 +1,59 @@
+# Actu express (08/12, créateur) : un moment fort sur 𝕏 → vidéo écrite, fabriquée et publiée en moins de 2 h.
+# Voir squabot/express.py. Seulement les chaînes « express: true ».
+name: Actu express
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "9,39 * * * *"
+permissions:
+  contents: write
+  actions: write
+  models: read
+concurrency: {group: express, cancel-in-progress: false}
+jobs:
+  rediger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SQUABOT_DONNEES: donnees
+      GITHUB_TOKEN: ${{ github.token }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+      X_CT0: ${{ secrets.X_CT0 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot
+          token: ${{ secrets.SQUABOT_TOKEN }}
+          path: donnees
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt
+      - name: Moments forts
+        run: python -m squabot express
+      - name: État pour les applis
+        run: python -m squabot etat || true
+      - name: Enregistrer et lancer la fabrication
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A data/avatars 2>/dev/null || true
+          git add -A data/analyse/conso 2>/dev/null || true
+          git add -A data/videos data/journal data/x/vus data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/creneaux.json data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes data/analyse/directives 2>/dev/null || git add -A data/videos data/journal data/x/vus data/etat.json
+          git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
+          git commit -m "Actu express [skip ci]"
+          for i in 1 2 3 4 5; do git pull --rebase --autostash -X theirs origin main && git push && break; sleep $((i * 6)); done
+          cd .. && bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml
