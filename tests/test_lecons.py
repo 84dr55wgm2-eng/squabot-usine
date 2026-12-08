@@ -2573,3 +2573,13 @@ def test_motion_design_branche():
     assert set(motion.MODELES) >= {"globe", "barres", "compteur", "titre", "versus"}
     assert 'vis.get("motion")' in (pathlib.Path(__file__).parent.parent / "squabot" / "fabrique.py").read_text()
     assert motion._e(0) == "0"
+
+
+def test_atelier_effets_autonome():
+    """08/12 : l'atelier adapte seul les effets du catalogue (gabarits verticaux vérifiés), le rédacteur les reçoit."""
+    from squabot import atelier_effets as ae
+    html = '<div data-duration="{{duree}}">{{titre}}</div>'
+    assert ae.remplir(html, {"titre": "<b>"}, 3.0, "#fff") == '<div data-duration="3.00">&lt;b&gt;</div>'
+    import pathlib
+    r = (pathlib.Path(__file__).parent.parent / "squabot" / "redacteur.py").read_text()
+    assert "effets_pour_redacteur" in r

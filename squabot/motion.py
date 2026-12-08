@@ -104,7 +104,13 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020"):
     from .habillage_html import outil, ICI
     outils = outil()
     nom = (m or {}).get("modele")
-    if outils is None or nom not in MODELES: return None
+    if outils is None: return None
+    if nom not in MODELES:                  # effet appris par l'atelier (habillage/effets/<nom>.json)
+        from . import atelier_effets as ae
+        f = ae.EFFETS / f"{nom}.json"
+        if not f.exists(): return None
+        params = {k: v for k, v in m.items() if k != "modele"}
+        return ae.rendre(json.loads(f.read_text()), params, duree, sortie, couleur)
     projet = Path(sortie).resolve().parent / f"motion_{Path(sortie).stem}"; shutil.rmtree(projet, ignore_errors=True); projet.mkdir(parents=True)
     corps, script, libs = globals()[nom](m, duree, couleur)
     nm = outils / "node_modules"
