@@ -6,7 +6,7 @@ on:
     - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
-      mode: {description: "menage, etat, essai (envoie une tâche test puis l'annule) ou variantes", required: false, default: "menage"}
+      mode: {description: "menage, etat, essai (envoie une tâche test puis l'annule) ou variantes, variantes2", required: false, default: "menage"}
 permissions: {contents: read}
 concurrency: {group: kaggle-gardien, cancel-in-progress: false}
 jobs:
@@ -37,5 +37,17 @@ jobs:
               if [ -n "$acc" ]; then KAGGLE_ATTENTE_MAX=60 bash outils/kaggle_pousser.sh /tmp/s-$n --accelerator "$acc"; else KAGGLE_ATTENTE_MAX=60 bash outils/kaggle_pousser.sh /tmp/s-$n; fi
             done
             for i in $(seq 1 12); do sleep 60; echo "--- $(date -u +%H:%M)"; for n in p100 t4orig cpuorig; do echo "$n : $(kaggle kernels status squajv/squabot-sonde-$n 2>&1 | tail -1)"; done; done
+          elif [ "$MODE" = variantes2 ]; then
+            # 08/12 : format notebook (.ipynb) et Internet activé, sans carte graphique
+            mkdir -p /tmp/nb
+            python3 -c "import json;json.dump({'cells':[{'cell_type':'code','metadata':{},'execution_count':None,'outputs':[],'source':['print(\"sonde ok\")']}],'metadata':{'kernelspec':{'name':'python3','display_name':'Python 3','language':'python'}},'nbformat':4,'nbformat_minor':4},open('/tmp/nb/sonde.ipynb','w'))"
+            for v in "nb:notebook:false" "nbnet:notebook:true" "scnet:script:true"; do
+              n=${v%%:*}; r=${v#*:}; t=${r%%:*}; net=${r#*:}
+              mkdir -p /tmp/s-$n
+              if [ $t = notebook ]; then cp /tmp/nb/sonde.ipynb /tmp/s-$n/sonde.ipynb; f=sonde.ipynb; else cp kaggle/sonde/sonde.py /tmp/s-$n/; f=sonde.py; fi
+              printf '{"id": "squajv/squabot-sonde-%s", "title": "squabot-sonde-%s", "code_file": "%s", "language": "python", "kernel_type": "%s", "is_private": true, "enable_gpu": false, "enable_internet": %s, "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' "$n" "$n" "$f" "$t" "$net" > /tmp/s-$n/kernel-metadata.json
+              KAGGLE_ATTENTE_MAX=60 bash outils/kaggle_pousser.sh /tmp/s-$n || true
+            done
+            for i in $(seq 1 12); do sleep 60; echo "--- $(date -u +%H:%M)"; for n in nb nbnet scnet; do echo "$n : $(kaggle kernels status squajv/squabot-sonde-$n 2>&1 | tail -1)"; done; done
           elif [ "$MODE" = etat ]; then python outils/kaggle_gardien.py etat
           else python outils/kaggle_gardien.py menage 45; fi
