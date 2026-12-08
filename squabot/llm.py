@@ -113,7 +113,11 @@ def fournisseurs(vision=False):
     if k and not vision:
         l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k,
                   choisir_modele("nvidia", "https://integrate.api.nvidia.com/v1/models", k, "meta/llama-3.3-70b-instruct")))
+    if k and vision:      # 08/12 : relais de vision quand Gemini est plein (modèle vision de NVIDIA, crédits gratuits)
+        l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k, "meta/llama-3.2-90b-vision-instruct"))
     k = _env("OPENROUTER_API_KEY")
+    if k and vision:      # 08/12 : relais de vision gratuit (Qwen VL, modèle « :free » d'OpenRouter)
+        l.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", k, "qwen/qwen2.5-vl-72b-instruct:free"))
     if k and not vision:
         l.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", k,
                   choisir_modele("openrouter", "https://openrouter.ai/api/v1/models", k, "deepseek/deepseek-chat-v3-0324:free", gratuit=True)))

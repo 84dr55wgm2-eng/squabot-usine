@@ -54,7 +54,52 @@ def clip(mp4, paroles=None, contexte="", chaine=""):
                 err = f"{m} : {str(e)[:120]} {corps_err}"; print("  comprendre", err, flush=True)
                 if "429" in str(e) and essai < 1: time.sleep(40 * (essai + 1)); continue
                 break
-    return {"erreur": err}
+    # 08/12 (créateur : « quelque chose qui prend le relais quand Gemini est plein ») : planches d'images minutées
+    # (méthode de claude-real-video : images serrées + transcription) envoyées aux autres IA de vision gratuites
+    r = relais(mp4, consigne)
+    if r and not r.get("erreur"): return r
+    return {"erreur": err + (f" ; relais : {r.get('erreur')}" if r else "")}
+
+
+def planches(mp4, pas=0.5, par_planche=16, cote=360):
+    """Images de la vidéo toutes les `pas` s, minutées, en planches de 4×4 (JPEG base64) — au plus 3 planches."""
+    import cv2, io
+    from PIL import Image, ImageDraw
+    cap = cv2.VideoCapture(str(mp4)); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    duree = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / fps
+    pas = max(pas, duree / (par_planche * 3)) if duree else pas
+    vign, t = [], 0.0
+    while t < duree:
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+        if not ok: break
+        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)); im.thumbnail((cote, cote))
+        c = Image.new("RGB", (cote, cote + 30)); c.paste(im, ((cote - im.width) // 2, 30))
+        ImageDraw.Draw(c).text((6, 6), f"{t:.1f} s", fill=(255, 230, 0)); vign.append(c); t += pas
+    cap.release()
+    out = []
+    for i in range(0, len(vign), par_planche):
+        lot = vign[i:i + par_planche]; P = Image.new("RGB", (cote * 4, (cote + 30) * (-(-len(lot) // 4))))
+        for k, v in enumerate(lot): P.paste(v, ((k % 4) * cote, (k // 4) * (cote + 30)))
+        b = io.BytesIO(); P.save(b, "JPEG", quality=70)
+        out.append("data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode())
+    return out
+
+
+def relais(mp4, consigne):
+    try:
+        from .llm import demander, extraire_json
+        imgs = planches(mp4)
+        if not imgs: return {"erreur": "aucune image"}
+        contenu = [{"type": "text", "text": consigne + "\n\nTu ne vois pas la vidéo mais ses images dans l'ordre, minutées en "
+                    "jaune (planches de 4×4, lecture ligne par ligne). Sers-toi des minutages pour « de »/« a » et de la "
+                    "transcription pour les répliques."}] + [{"type": "image_url", "image_url": {"url": u, "detail": "high"}} for u in imgs]
+        rep, qui = demander([{"role": "user", "content": contenu}], json_attendu=True, vision=True, temperature=0.2, max_tokens=8000)
+        d = extraire_json(rep)
+        if not isinstance(d, dict) or not d.get("moments"): return {"erreur": f"relais {qui} : réponse vide"}
+        d["modele"] = f"relais {qui}"
+        return d
+    except Exception as e:
+        return {"erreur": f"relais : {str(e)[:150]}"}
 
 
 def resume(c, n_max=40):

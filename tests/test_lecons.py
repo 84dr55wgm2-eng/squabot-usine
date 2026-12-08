@@ -2544,3 +2544,13 @@ def test_flou_bande_limite_a_l_extrait():
     ch = passages.flou_bande("c.mp4", 28.5, fenetre=3.6 * 6 + 1)
     assert ch.count("gblur") <= 25
     assert passages.flou_bande("c.mp4", 28.5, fenetre=4).count("gblur") <= 6
+
+
+def test_relais_quand_gemini_est_plein():
+    """08/12 (créateur : « quelque chose qui prend le relais quand Gemini est plein ») : sans Gemini, la compréhension du
+    clip passe par des planches d'images minutées envoyées aux autres IA de vision gratuites."""
+    import inspect
+    from squabot import comprendre, llm
+    assert "relais(mp4, consigne)" in inspect.getsource(comprendre.clip)
+    src = inspect.getsource(llm.fournisseurs)
+    assert "vision-instruct" in src and "vl-72b-instruct:free" in src
