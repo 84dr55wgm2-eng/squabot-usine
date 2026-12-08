@@ -2556,7 +2556,7 @@ def test_relais_quand_gemini_est_plein():
     assert "vision-instruct" in src and "vl-72b-instruct:free" in src
 
 
-def test_kaggle_notebook_travailleur():
+def test_kaggle_file_api():
     """08/12 (leçon kaggle-file-api) : les envois API restent en file ; le notebook manuel (Internet on) travaille
     via taches/ → branche sorties, avec un pouls, et lit ses entrées hors de /kaggle/input (lecture seule)."""
     import pathlib
