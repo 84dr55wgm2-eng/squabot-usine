@@ -2499,3 +2499,12 @@ def test_belles_images():
         if c.get("actif", True):
             et = ((config.themes().get(c.get("theme")) or {}).get("style_visuel") or {}).get("etalonnage")
             assert et in fabrique.ETALONNAGES, (cid, et)
+
+
+def test_raconte_donc_montre():
+    """08/12 (créateur, Twitch : « on n'a rien vu de tout ce qui était raconté ») : rédacteur, contrôle et réalisateur
+    exigent la réplique montrée, entendue et traduite, la personne cadrée, la flèche contrastée avec bruitage."""
+    from squabot import recette
+    assert "MONTRÉE ET ENTENDUE" in recette.texte("redacteur.REGLES_CLIP")
+    assert "se décompose" in recette.texte("vision.JUGE")
+    assert "même couleur que le fond" in recette.texte("realisateur.CONSIGNE")
