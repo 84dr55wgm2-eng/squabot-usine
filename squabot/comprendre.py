@@ -33,18 +33,24 @@ def clip(mp4, paroles=None, contexte="", chaine=""):
     corps = {"contents": [{"parts": [{"inline_data": {"mime_type": "video/mp4", "data": base64.b64encode(f.read_bytes()).decode()}},
                                      {"text": consigne}]}],
              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2, "maxOutputTokens": 16000}}
-    cles = [c for c in ((os.environ.get("GEMINI_API_KEY") or "").strip(), (os.environ.get("GEMINI_CLE_PRO") or "").strip()) if c]
+    # clé payante d'abord : comprendre le clip est vital (créateur 08/12) ; la gratuite sature vite en vidéo (429)
+    cles = [c for c in ((os.environ.get("GEMINI_CLE_PRO") or "").strip(), (os.environ.get("GEMINI_API_KEY") or "").strip()) if c]
+    print(f"  comprendre : {len(cles)} clé(s), {f.stat().st_size // 1024} ko", flush=True)
     err = "pas de clé Gemini"
+    import time
     for m in MODELES:
         for cle in cles:
+          for essai in range(3):
             try:
                 from . import budget
-                r = budget.gemini(cle, m, corps, 300)
+                r = budget.gemini(cle, m, corps, 300, vital=True)
                 t = "".join(p.get("text", "") for p in r["candidates"][0]["content"]["parts"])
                 d = json.loads(t[t.find("{"): t.rfind("}") + 1]); d["modele"] = m
                 return d
             except Exception as e:
                 err = f"{m} : {str(e)[:120]}"; print("  comprendre", err, flush=True)
+                if "429" in str(e) and essai < 2: time.sleep(25 * (essai + 1)); continue
+                break
     return {"erreur": err}
 
 
