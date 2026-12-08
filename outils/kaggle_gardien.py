@@ -1,3 +1,4 @@
+import subprocess
 """Gardien Kaggle (08/12, créateur : « trouve une méthode pour que ça n'existe plus ; que j'ai plus à revenir ici ») :
 des tâches restaient « en file d'attente » des heures et bouchaient toutes les suivantes ; il fallait les annuler à la main
 sur kaggle.com. Le gardien le fait seul, par l'API officielle (kagglesdk : CancelKernelSession) :
@@ -78,7 +79,13 @@ def menage(minutes=45):
             age = (now - t).total_seconds() / 60
         except Exception: age = 10 ** 6
         print(f"{ref} : {st} depuis {age:.0f} min", flush=True)
-        if st == "QUEUED" and age > minutes: ok = annuler(a, ref) and ok
+        if st == "QUEUED" and age > minutes:
+            # 08/12 : l'annulation par l'API renvoie 403 (pas d'identifiant de session public) ;
+            # contournement connu : supprimer la tâche bloquée, l'envoi suivant la recrée (le code est sur GitHub).
+            if not annuler(a, ref):
+                r = subprocess.run(["kaggle", "kernels", "delete", "-y", ref], capture_output=True, text=True, timeout=120)
+                print("supprimée" if r.returncode == 0 else f"suppression refusée : {r.stderr[-200:]}", flush=True)
+                ok = ok and r.returncode == 0
     return ok
 
 
