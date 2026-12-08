@@ -542,7 +542,7 @@ def vertical(f, d, vis, duree):
         cxl = mesure.get("centre", .5) if mesure else .5
         LARGE[str(sortie)] = min(1.0, W * zl * lh / lw / H)
     if not sortie.exists() and large:
-        filtre = ((f"[0:v]{passages.flou_bande(f, debut)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{passages.flou_bande(f, debut)}") +
+        filtre = ((f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}") +
                   f"split[fa][fb];[fa]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=28[fond];" +
                   (f"[fb]scale={int(W * zl) // 2 * 2}:-2:flags=lanczos,crop={W}:ih:'min(max(0,iw*{cxl:.3f}-{W // 2}),iw-{W})':0[av];"
                    if zl > 1.01 else f"[fb]scale={W}:-2:flags=lanczos[av];") +
@@ -581,7 +581,7 @@ def vertical(f, d, vis, duree):
             cw = min(lw, lh * W / H); gauche = min(max(0, lw * bx - cw / 2), lw - cw)
             SUIVI[str(sortie)] = round((lw * bx - gauche) / cw, 3)
             vis = {**vis, "rythme": False}          # pas de saut de zoom pendant le glissement
-        filtre = ((f"[0:v]{passages.flou_bande(f, debut)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{passages.flou_bande(f, debut)}") +
+        filtre = ((f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}") +
                   f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
                   f"'min(max(0,iw*{axe}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
                   f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"

@@ -63,7 +63,7 @@ _PROFILS = {}
 BANDES = {}     # clip → (haut, bas) en fraction de hauteur : bande des sous-titres de la source, à flouter
 
 
-def flou_bande(mp4, debut=0.0, marge=0.008):
+def flou_bande(mp4, debut=0.0, marge=0.008, fenetre=120.0):
     """Début de chaîne ffmpeg qui floute UNIQUEMENT le cadre de chaque sous-titre de la source, pendant qu'il est à
     l'écran (OCR chaque seconde : ±0,6 s autour de la lecture). Vide s'il n'y en a pas. `debut` = seconde de source où
     commence l'extrait (l'horloge du filtre repart de 0)."""
@@ -72,7 +72,9 @@ def flou_bande(mp4, debut=0.0, marge=0.008):
     morceaux, n = [], 0
     for t, (x0, y0, x1, y1) in sorted(bt):
         a, b = t - 0.6 - debut, t + 0.6 - debut
-        if b < 0 or a > 120: continue
+        # 08/12 (leçon ffmpeg-fige, cause trouvée) : seulement les sous-titres DANS l'extrait — avant, un extrait de 3 s
+        # d'un clip de 48 s empilait ~96 flous (tout le clip) et ffmpeg dépassait 10 min
+        if b < 0 or a > fenetre: continue
         x0, y0 = max(0.0, x0 - marge), max(0.0, y0 - marge)
         w, h = min(1.0, x1 + marge) - x0, min(1.0, y1 + marge) - y0
         if w <= 0.01 or h <= 0.005: continue

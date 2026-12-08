@@ -2382,7 +2382,7 @@ def test_flou_sous_titres_source():
     src = open(passages.__file__).read()
     assert "if mp4 in BANDES: return None" in src
     fab = open(passages.__file__.replace("passages.py", "fabrique.py")).read()
-    assert fab.count("passages.flou_bande(f, debut)") >= 2
+    assert fab.count("passages.flou_bande(f, debut, fenetre=duree * 6 + 1)") >= 2
 
 
 def test_montrer_ce_qui_est_dit():
@@ -2534,3 +2534,13 @@ def test_passage_vo():
     assert "self.vo(d, p, t)" in inspect.getsource(rendu)
     assert 'p.get("vo")' in inspect.getsource(fabrique)
     assert '"vo"' in recette.texte("redacteur.PLAN_CLIP")
+
+
+def test_flou_bande_limite_a_l_extrait():
+    """08/12 (leçon ffmpeg-fige, cause trouvée sur « 5 animaux… ») : un extrait de 3 s ne floute que les sous-titres de
+    ces secondes-là, pas ceux de tout le clip (96 flous → ffmpeg > 10 min)."""
+    from squabot import passages
+    passages.BANDES["c.mp4"] = [(t, (0.1, 0.9, 0.9, 0.95)) for t in range(48)]
+    ch = passages.flou_bande("c.mp4", 28.5, fenetre=3.6 * 6 + 1)
+    assert ch.count("gblur") <= 25
+    assert passages.flou_bande("c.mp4", 28.5, fenetre=4).count("gblur") <= 6
