@@ -1,0 +1,12 @@
+{
+ "nom": "light-sweep-pass",
+ "description": "Un balayage lumineux élégant qui illumine progressivement une scène statique pour un rendu premium.",
+ "parametres": {
+  "duree": "4",
+  "couleur": "#22c55e"
+ },
+ "html": "<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\" style=\"--light-x:-35; --accent:{{couleur}}; position:relative; width:1080px; height:1920px; overflow:hidden; background:#0b0c0e;\">\n  <style>\n    @font-face{font-family:T;src:url(police.otf)}\n    .clip { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:T; }\n    [data-lit] { position:relative; }\n    .band { position:absolute; inset:-50%; background:linear-gradient(115deg, transparent 40%, color-mix(in srgb, white 30%, {{couleur}}) 50%, transparent 60%); mix-blend-mode:screen; pointer-events:none; }\n  </style>\n\n  <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n    <div style=\"color:white; font-size:80px; font-weight:bold; margin-bottom:50px;\" data-lit>{{nom}}</div>\n    <div style=\"color:{{couleur}}; font-size:60px;\">Effet Premium</div>\n    <div class=\"band\" id=\"sweep\"></div>\n  </div>\n</div>\n\n<script src=\"gsap.min.js\"></script>\n<script>\n  var D = {{duree}};\n  var tl = gsap.timeline({paused: true});\n  var root = document.getElementById('root');\n  var proxy = { val: -35 };\n\n  tl.to(proxy, {\n    val: 135,\n    duration: D,\n    ease: \"power2.inOut\",\n    onUpdate: function() {\n      root.style.setProperty('--light-x', proxy.val);\n      document.getElementById('sweep').style.transform = 'translateX(' + (proxy.val * 10) + 'px)';\n    }\n  });\n\n  window.__timelines = window.__timelines || {};\n  window.__timelines[\"motion\"] = tl;\n</script>",
+ "source": "light-sweep-pass",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}
