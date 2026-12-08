@@ -8,23 +8,12 @@ Le rédacteur reçoit la liste des effets appris (effets_pour_redacteur) et moti
 """
 import json, re, shutil, subprocess
 from pathlib import Path
-from . import config
+from . import config, recette
 
 ICI = Path(__file__).resolve().parent.parent / "habillage"
 CATALOGUE, EFFETS = ICI / "catalogue", ICI / "effets"
 PRIORITE = ("transition", "title", "kinetic", "chart", "map", "data", "counter", "number", "caption", "camera", "glitch",
             "3d", "particles", "burst", "callout", "badge", "arrow", "highlight", "reveal", "lower-third", "score")
-CONSIGNE = """Tu es motion designer. Réécris l'effet HyperFrames ci-dessous en GABARIT VERTICAL réutilisable pour des Shorts.
-Contraintes STRICTES :
-- page 1080×1920, fond transparent ou sombre ; textes en français fournis par paramètres {{nom}} (remplacés tels quels, déjà échappés) ;
-- scripts autorisés UNIQUEMENT : <script src="gsap.min.js"></script> et, si besoin, d3.min.js ; aucune autre URL, aucune police web ;
-- structure obligatoire : <div id="root" data-composition-id="motion" data-width="1080" data-height="1920" data-start="0"
-  data-duration="{{duree}}"> … contenu dans <div class="clip" data-start="0" data-duration="{{duree}}" data-track-index="0"> … ;
-- une timeline GSAP en pause : var tl=gsap.timeline({paused:true}); … window.__timelines=window.__timelines||{}; window.__timelines["motion"]=tl;
-- tout tient en {{duree}} secondes (variable JS D={{duree}}), animations lisibles sur téléphone (textes ≥ 60 px) ;
-- police : @font-face{font-family:T;src:url(police.otf)} ; couleur d'accent {{couleur}}.
-Réponds en JSON : {"nom": "kebab-case court", "description": "une phrase en français : quand l'utiliser dans une vidéo",
-"parametres": {"nom": "valeur d'exemple en français", ...}, "html": "<!doctype html>…"}"""
 
 
 def etat():
@@ -93,7 +82,7 @@ def apprendre(n=3):
         e["essayes"].append(x["name"])
         src = source(x).read_text()[:14000]
         try:
-            rep, qui = demander([{"role": "system", "content": CONSIGNE},
+            rep, qui = demander([{"role": "system", "content": recette.texte("atelier_effets.CONSIGNE")},
                                  {"role": "user", "content": f"Effet « {x['name']} » : {x.get('description', '')}\n\n{src}"}],
                                 json_attendu=True, max_tokens=7000, gros=True)
             g = json.loads(rep[rep.find("{"):rep.rfind("}") + 1])
