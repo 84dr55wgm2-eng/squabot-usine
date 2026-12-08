@@ -232,8 +232,8 @@ def main(a):
         if not f.exists() and envoyer("Squabot est connecté ✅", "Tu recevras ici les vidéos programmées et les alertes.", 3, "robot"):
             f.write_text("ok\n"); print("notification d'accueil envoyée")
     elif cmd == "effets-apprendre":                 # 08/12 : l'atelier adapte des effets du catalogue HyperFrames
-        from .atelier_effets import apprendre
-        print("gardés :", apprendre(int(a[1]) if len(a) > 1 else 3))
+        from .atelier_effets import apprendre, inventer
+        print("gardés :", apprendre(int(a[1]) if len(a) > 1 else 3), "inventés :", inventer(2))
     elif cmd == "rediger":
         from .redacteur import rediger
         jours = int(a[a.index("--jours") + 1]) if "--jours" in a else 3

@@ -2583,3 +2583,10 @@ def test_atelier_effets_autonome():
     import pathlib
     r = (pathlib.Path(__file__).parent.parent / "squabot" / "redacteur.py").read_text()
     assert "effets_pour_redacteur" in r
+
+
+def test_atelier_invente_des_effets():
+    """08/12 (créateur : « Gemini peut créer des effets qu'il n'a pas en compilant ce qu'il a ») : liste de courses
+    data/analyse/effets_voulus.txt → inventer() combine des inspirations du catalogue."""
+    from squabot import atelier_effets as ae
+    assert hasattr(ae, "inventer") and hasattr(ae, "voulus") and hasattr(ae, "inspirations")

@@ -41,4 +41,4 @@ jobs:
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git add habillage/effets && git commit -qm "Effets appris [skip ci]" && for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase --no-edit; done || true
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add data/analyse/effets.json && git commit -qm "Atelier d'effets [skip ci]" && for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done || true
+          git add data/analyse/effets.json data/analyse/effets_voulus.txt && git commit -qm "Atelier d'effets [skip ci]" && for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done || true
