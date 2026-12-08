@@ -17,13 +17,13 @@ W, H = 1080, 1920
 MODELES = ("globe", "barres", "compteur", "titre", "versus")
 
 
-def _e(s): return html.escape(str(s or ""))
+def _e(s): return html.escape("" if s is None else str(s))
 
 
 def _page(corps, script, duree, fond="#0b1020", couleur="#ffd60a", libs=("gsap.min.js",)):
     js = "".join(f'<script src="{l}"></script>' for l in libs)
     return f"""<!doctype html><html><head><meta charset="UTF-8">{js}<style>
-@font-face{{font-family:T;src:url(police.ttf)}}
+@font-face{{font-family:T;src:url(police.otf)}}
 *{{margin:0;padding:0;box-sizing:border-box}} html,body{{width:{W}px;height:{H}px;overflow:hidden;background:{fond};font-family:T,sans-serif;color:#fff}}
 .c{{color:{couleur}}} .titre{{position:absolute;left:60px;right:60px;top:170px;font-size:92px;line-height:1.02;text-align:center;text-transform:uppercase;letter-spacing:-.01em}}
 #grain{{position:absolute;inset:0;opacity:.07;background-image:repeating-radial-gradient(circle at 17% 32%,#fff 0 1px,transparent 1px 3px);mix-blend-mode:overlay}}
@@ -112,8 +112,8 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020"):
                    ("topojson-client.min.js", nm / "topojson-client/dist/topojson-client.min.js")):
         if l in libs: shutil.copy(src, projet / l)
     if "atlas.js" in libs: (projet / "atlas.js").write_text("var ATLAS=" + (nm / "world-atlas/countries-110m.json").read_text() + ";")
-    police = next(iter(sorted((ICI / "polices").glob("Anton*.ttf"))), None) or next(iter(sorted((ICI / "polices").glob("*.ttf"))))
-    shutil.copy(police, projet / "police.ttf")
+    police = next(iter(sorted((ICI / "polices").glob("InterDisplay-Black.otf"))), None) or next(iter(sorted((ICI / "polices").glob("*.ttf"))))
+    shutil.copy(police, projet / "police.otf")
     (projet / "index.html").write_text(_page(corps, script, duree, fond, couleur, libs))
     r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
                        capture_output=True, text=True, cwd=outils)

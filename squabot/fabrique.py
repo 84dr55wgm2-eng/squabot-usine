@@ -828,6 +828,17 @@ def preparer_images(v, theme, dossier):
     for p in v["_plans"]:
         for k, vis in enumerate(visuels(p)):
             fichier, credit = None, None; AUTRES.clear()
+            if isinstance(vis.get("motion"), dict):
+                # 08/12 (créateur : montage 2026) : séquence de motion design (globe, barres, compteur, titre, versus…)
+                from . import motion
+                mo = motion.rendre(vis["motion"], max(1.5, p["_fin"] - p["_debut"]), cache / f"motion_{p['_id']}_{k}.mp4",
+                                   couleur=style.get("couleur") or "#ffd60a")
+                if mo:
+                    import numpy as np
+                    cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(str(mo))
+                    clips[cle] = (str(mo), "animation Squabot"); assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
+                    sources[cle] = "animation Squabot"; fichiers.setdefault(p["_id"], jpg)
+                    continue
             if vis.get("x"):
                 auteur = vis["x"].split("x.com/")[-1].split("/")[0]
                 n_clips = sum(1 for w in visuels(p) if w.get("x")) or 1

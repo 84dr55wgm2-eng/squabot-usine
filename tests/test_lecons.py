@@ -2564,3 +2564,12 @@ def test_kaggle_file_api():
     assert "/kaggle/temp/entrees" in b and "vivant" in b and "sorties" in b
     from squabot import calcul
     assert hasattr(calcul, "notebook_vivant") and hasattr(calcul, "tache_notebook")
+
+
+def test_motion_design_branche():
+    """08/12 (créateur : montage 2026) : la fabrique rend les visuels {"motion": …} par HyperFrames (squabot/motion.py)."""
+    import pathlib
+    from squabot import motion
+    assert set(motion.MODELES) >= {"globe", "barres", "compteur", "titre", "versus"}
+    assert 'vis.get("motion")' in (pathlib.Path(__file__).parent.parent / "squabot" / "fabrique.py").read_text()
+    assert motion._e(0) == "0"
