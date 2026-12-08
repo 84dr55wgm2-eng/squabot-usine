@@ -18,12 +18,13 @@ while time.time() - debut < 11 * 3600 and time.time() - calme < 45 * 60:
         t = json.load(open(f)); i = t["id"]
         if os.path.exists(f"{S}/{i}/fini"): continue
         print("tâche", i, flush=True); calme = time.time()
-        shutil.rmtree("/kaggle/input/entrees", ignore_errors=True); shutil.rmtree("/kaggle/working/out", ignore_errors=True)
-        os.makedirs("/kaggle/input/entrees", exist_ok=True)
-        for e in t.get("entrees", []): sh(f"cp -r {U}/{e}/. /kaggle/input/entrees/")
+        # /kaggle/input est en lecture seule en session manuelle : les entrées vont dans /kaggle/temp/entrees
+        shutil.rmtree("/kaggle/temp/entrees", ignore_errors=True); os.makedirs("/kaggle/temp/entrees")
+        for e in t.get("entrees", []): sh(f"cp -r {U}/{e}/. /kaggle/temp/entrees/")
+        open("/kaggle/temp/job.py", "w").write(open(f"{U}/{t['script']}").read().replace("/kaggle/input/entrees", "/kaggle/temp/entrees"))
         os.makedirs(f"{S}/{i}", exist_ok=True); t0 = time.time()
         with open(f"{S}/{i}/job.log", "w") as log:
-            r = subprocess.run(["python", "-u", f"{U}/{t['script']}"], stdout=log, stderr=subprocess.STDOUT, cwd="/kaggle/working")
+            r = subprocess.run(["python", "-u", "/kaggle/temp/job.py"], stdout=log, stderr=subprocess.STDOUT, cwd="/kaggle/working")
         for x in glob.glob("/kaggle/working/*"):
             if os.path.isfile(x): shutil.move(x, f"{S}/{i}/")
         json.dump({"code": r.returncode, "secondes": round(time.time() - t0)}, open(f"{S}/{i}/fini", "w"))
