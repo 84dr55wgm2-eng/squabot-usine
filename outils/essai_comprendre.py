@@ -1,4 +1,5 @@
 """Essai « Squabot comprend le clip » : Gemini regarde les sources en entier ; découpage écrit dans data/x/vus/<id>/vu.json."""
+import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import json, sys
 from squabot import x
 for url in sys.argv[1:]:
