@@ -40,11 +40,24 @@ def ecrire(texte, s=None):
     r.raise_for_status()
 
 
+def consignes(s=None):
+    """Garde les consignes permanentes (recette privée) tout en haut du Doc ; les remet si elles ont disparu."""
+    from . import config
+    f = config.RACINE / "recettes" / "passerelle.CONSIGNES.txt"
+    if not f.exists(): return
+    s = s or _session()
+    if "=== CONSIGNES PERMANENTES" in lire(s): return
+    r = s.post(f"https://docs.googleapis.com/v1/documents/{doc_id(s)}:batchUpdate", json={"requests": [
+        {"insertText": {"location": {"index": 1}, "text": f.read_text()}}]})
+    r.raise_for_status(); print("consignes placées en haut du Doc", flush=True)
+
+
 def recolter():
     """Range les nouvelles lignes [GEMINI…] du Doc dans data/analyse/gemini_passerelle.md (lu par le rédacteur)."""
     from . import config
     f = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
     deja = f.read_text() if f.exists() else "# Réponses de Gemini (chat du créateur) via le Doc Passerelle\n"
+    consignes()
     nouv = [l.strip() for l in lire().splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
     if nouv:
         f.parent.mkdir(parents=True, exist_ok=True)
