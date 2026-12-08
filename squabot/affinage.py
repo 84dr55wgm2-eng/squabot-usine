@@ -51,8 +51,9 @@ def affiner(cid, par, forcer=False):
     l = par.get(cid, [])
     act = next((x for x in c["versions"] if x["v"] == c.get("active")), None)
     if act:
-        mures = [x["indice"] for x in l if x.get("consigne") == act["v"] and not x["jeune"]]
-        if len(mures) < 4 and not forcer: return               # pas encore assez de preuves pour la version active
+        # 08/12 (créateur : apprendre plus vite) : un Short fait l'essentiel de ses vues en 24 h → 3 vidéos de 24 h suffisent
+        mures = [x["indice"] for x in l if x.get("consigne") == act["v"] and (x.get("age_h") or 0) >= 24]
+        if len(mures) < 3 and not forcer: return               # pas encore assez de preuves pour la version active
         if mures:
             act["note"] = round(statistics.median(mures), 2); act["n"] = len(mures)
         notees = [x for x in c["versions"] if x.get("note") is not None and x["v"] != act["v"]]

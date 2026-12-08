@@ -64,3 +64,30 @@ def recolter():
         f.write_text(deja.rstrip("\n") + "\n" + "\n".join(nouv) + "\n")
     print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
     return nouv
+
+
+def rapport():
+    """Message quotidien au conseiller Gemini : nos vidéos des dernières 36 h (lien YouTube à regarder, vues, rétention)."""
+    from . import config
+    try: par = json.loads((config.RACINE / "data" / "analyse" / "palmares.json").read_text())
+    except Exception: return
+    lignes = []
+    for cid, l in par.items():
+        for x in sorted(l, key=lambda x: x.get("age_h") or 999):
+            if (x.get("age_h") or 999) > 36 or not x.get("youtube_id"): continue
+            lignes.append(f"- {cid} | « {x.get('titre')} » | https://youtube.com/shorts/{x['youtube_id']} | {x.get('vues')} vues en "
+                          f"{x.get('age_h')} h ({x.get('verdict')}, ×{x.get('indice')} la médiane de la chaîne)"
+                          + (f" | regardée à {round(x['regarde_pct'])} %" if x.get("regarde_pct") else ""))
+    if not lignes: return
+    ecrire("STATS + MONTAGE : regarde chacune de ces vidéos (lien), puis réponds selon les consignes [BOT] STATS et "
+           "[BOT] MONTAGE (critique seconde par seconde, effets précis, 2 règles par vidéo, lignes [GEMINI-RÈGLE] pour "
+           "ce qui vaut pour toujours).\n" + "\n".join(lignes))
+    print(f"rapport envoyé : {len(lignes)} vidéo(s)", flush=True)
+
+
+def regles(n=15):
+    """Les dernières règles durables données par Gemini (lignes [GEMINI-RÈGLE]), pour le rédacteur."""
+    from . import config
+    f = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
+    if not f.exists(): return []
+    return [l.split("]", 1)[1].strip() for l in f.read_text().splitlines() if l.startswith("[GEMINI-R")][-n:]

@@ -7,6 +7,7 @@ on:
     - cron: "17 * * * *"      # toutes les heures (prudence avec le compte 𝕏)
 permissions:
   contents: read
+  actions: write
 concurrency: {group: veille-x, cancel-in-progress: false}
 jobs:
   x:
@@ -40,3 +41,7 @@ jobs:
           git commit -m "Veille X [skip ci]"
           for i in 1 2 3 4; do git pull --rebase --autostash -X theirs origin main && git push && exit 0; sleep $((i * 5)); done
           exit 1
+      - name: "Actu express (08/12) : un moment fort détecté part tout de suite"
+        if: always()
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: bash outils/relancer.sh express.yml || true

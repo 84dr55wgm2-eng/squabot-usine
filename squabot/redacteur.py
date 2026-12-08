@@ -493,6 +493,11 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
         ef = effets_pour_redacteur()
         if ef: corps[0]["text"] += "\n\n" + ef
     except Exception as e: print("  effets appris :", e, flush=True)
+    try:                                       # 08/12 : règles durables du conseiller Gemini (Doc Passerelle)
+        from .passerelle import regles
+        rg = regles()
+        if rg: corps[0]["text"] += "\n\nRÈGLES DU CONSEILLER GEMINI (il a regardé nos vidéos) :\n" + "\n".join("- " + r for r in rg)
+    except Exception as e: print("  règles Gemini :", e, flush=True)
     if os.environ.get("SQUABOT_VITRINE"):     # 08/12 (créateur) : vidéo vitrine, jamais publiée — tout ce que le moteur sait faire
         corps[0]["text"] += ("\n\nMODE VITRINE (essai non publié) : vidéo d'environ 60 secondes, 22 à 30 plans, une coupe toutes "
             "les 1,5 à 2,5 s. Utilise AU MOINS une fois chaque outil du moteur : clips 𝕏 (plusieurs différents, jamais le même "
