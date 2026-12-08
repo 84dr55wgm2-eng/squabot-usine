@@ -40,7 +40,7 @@ def clip(mp4, paroles=None, contexte="", chaine=""):
     import time
     for m in MODELES:
         for cle in cles:
-          for essai in range(3):
+          for essai in range(2):
             try:
                 from . import budget
                 r = budget.gemini(cle, m, corps, 300, vital=True)
@@ -48,8 +48,11 @@ def clip(mp4, paroles=None, contexte="", chaine=""):
                 d = json.loads(t[t.find("{"): t.rfind("}") + 1]); d["modele"] = m
                 return d
             except Exception as e:
-                err = f"{m} : {str(e)[:120]}"; print("  comprendre", err, flush=True)
-                if "429" in str(e) and essai < 2: time.sleep(25 * (essai + 1)); continue
+                corps_err = ""
+                try: corps_err = e.read().decode()[:300]
+                except Exception: pass
+                err = f"{m} : {str(e)[:120]} {corps_err}"; print("  comprendre", err, flush=True)
+                if "429" in str(e) and essai < 1: time.sleep(40 * (essai + 1)); continue
                 break
     return {"erreur": err}
 
