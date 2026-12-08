@@ -286,6 +286,45 @@ def _qualite(mp4):
     except (ValueError, json.JSONDecodeError): return 0, 0
 
 
+def normaliser(mp4, cote_max=3840):
+    """08/12 (créateur : « lire n'importe quel format, même de la 8K, de façon sécuritaire » ; leçon ffmpeg-fige) :
+    une source exotique est convertie UNE fois en format de montage standard : plus grand côté ≤ 3840 (4K, assez pour
+    recadrer en vertical net), H.264 yuv420p 8 bits, au plus 60 images/s à cadence fixe, HDR ramené en SDR. Une source
+    déjà standard n'est pas touchée (aucune perte). Délai borné : si la conversion coince, l'original reste."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=codec_name,width,height,pix_fmt,avg_frame_rate,r_frame_rate,color_transfer", "-of", "json", str(mp4)],
+                       capture_output=True, text=True, timeout=60)
+    try: st = (json.loads(r.stdout).get("streams") or [{}])[0]
+    except (ValueError, json.JSONDecodeError): return False
+    def ips(x):
+        try: a, b = str(x or "0/1").split("/"); return float(a) / float(b or 1)
+        except (ValueError, ZeroDivisionError): return 0.0
+    w, h = int(st.get("width") or 0), int(st.get("height") or 0)
+    hdr = st.get("color_transfer") in ("smpte2084", "arib-std-b67")
+    vfr = abs(ips(st.get("avg_frame_rate")) - ips(st.get("r_frame_rate"))) > 0.5
+    trop_grand, trop_rapide = max(w, h) > cote_max, ips(st.get("r_frame_rate")) > 61
+    exotique = st.get("codec_name") != "h264" or st.get("pix_fmt") not in ("yuv420p", "yuvj420p")
+    if not (trop_grand or trop_rapide or hdr or vfr or exotique): return False
+    vf = []
+    if trop_grand: vf.append(f"scale='if(gt(iw,ih),{cote_max},-2)':'if(gt(iw,ih),-2,{cote_max})':flags=lanczos")
+    if hdr: vf.append("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv")
+    vf += ["fps=" + ("60" if trop_rapide or ips(st.get("r_frame_rate")) > 31 else "30"), "format=yuv420p"]
+    tmp = Path(mp4).with_name(Path(mp4).stem + "_norm.mp4")
+    for filtre in ([",".join(vf)] + ([",".join(x for x in vf if not x.startswith("zscale"))] if hdr else [])):
+        try:
+            r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-vf", filtre, "-c:v", "libx264",
+                                "-preset", "fast", "-crf", "16", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)],
+                               capture_output=True, text=True, timeout=900)
+        except subprocess.TimeoutExpired: r = subprocess.CompletedProcess([], 1, "", "délai dépassé")
+        if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000:
+            tmp.replace(mp4)
+            print(f"  vidéo {Path(mp4).name} normalisée ({st.get('codec_name')} {w}×{h}"
+                  f"{' HDR' if hdr else ''}{' cadence variable' if vfr else ''} → H.264)", flush=True)
+            return True
+    tmp.unlink(missing_ok=True); print(f"  vidéo {Path(mp4).name} : normalisation ratée, original gardé", flush=True)
+    return False
+
+
 def _cookies_netscape():
     jeton, ct0 = os.environ.get("X_AUTH_TOKEN", "").strip(), os.environ.get("X_CT0", "").strip()
     f = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
@@ -339,6 +378,7 @@ def telecharger(url, dossier):
                 print(f"  yt-dlp : meilleure version gardée ({_qualite(cible)[0]}p)", flush=True)
         if r.returncode != 0 and not meilleures: print("  yt-dlp :", (r.stderr or "")[-160:], flush=True)
     for f in dossier.glob("*.mp4"):
+        normaliser(f)
         h, b = _qualite(f); print(f"  vidéo {f.name} : {h}p, {b // 1000} kb/s", flush=True)
         if trop_faible(f):                   # 04/12 (créateur) : basse qualité refusée partout, on ne la montre jamais
             print(f"  vidéo {f.name} refusée : moins de {MIN_COTE} px de côté", flush=True); f.unlink()

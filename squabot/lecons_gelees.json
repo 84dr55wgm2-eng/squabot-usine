@@ -1699,5 +1699,15 @@
   "etape": "fabrication",
   "motif": "operation was canceled",
   "statut": "reglee"
+ },
+ "source-normalisee": {
+  "id": "source-normalisee",
+  "date": "2026-12-08",
+  "symptome": "Créateur : « lire n'importe quel format, même de la 8K, de façon sécuritaire » (après le ffmpeg figé sur une source 1920p).",
+  "regle": "Toute source téléchargée est ramenée une fois à du H.264 yuv420p, plus grand côté ≤ 3840, ≤ 60 i/s à cadence fixe, HDR en SDR ; délai borné, l'original reste si ça coince.",
+  "garde": "x.normaliser() appelé par x.telecharger() ; test_source_normalisee.",
+  "etape": "fabrication",
+  "motif": "hevc|av1|vp9|cadence variable|HDR",
+  "statut": "reglee"
  }
 }
