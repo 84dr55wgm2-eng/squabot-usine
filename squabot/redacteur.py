@@ -75,6 +75,7 @@ def _vu(url):
 
 def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     """Posts vidéo déjà regardés pour cette chaîne (𝕏 puis Reddit), pas encore utilisés, du plus viral au moins viral."""
+    from . import x as _x; _x.THEME_COURANT[0] = f"{cid} ({(theme or {}).get('nom', '') if isinstance(theme, dict) else theme})"
     out = []
     cand = sorted((config.RACINE / "data" / "x" / "candidats").glob("*.json"))
     vus_ids = set()
@@ -105,7 +106,18 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     if exclus:
         rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I)
         out = [o for o in out if not rx.search(o["texte"])]
-    return sans_ecran(sorted(out, key=lambda o: -o["vues"]))
+    out = sans_ecran(sorted(out, key=lambda o: -o["vues"]))
+    # 08/12 (leçon raconte-donc-montre, correctif rétroactif) : les meilleurs clips regardés avant que Gemini les
+    # comprenne en entier sont regardés à nouveau (3 par passage, pour la clé payante) avant que le rédacteur écrive
+    from .x import regarder as _regarder
+    refaits = 0
+    for o in out[:6]:
+        if refaits >= 3: break
+        if any(m.get("type") == "video" and "comprendre" not in m for m in o["vu"].get("medias", [])):
+            refaits += 1
+            try: o["vu"] = _regarder(o["url"])
+            except Exception as e: print("  regard complet impossible :", o["url"][:80], str(e)[:80], flush=True)
+    return out
 
 
 def resume_clip(o, n=1):
@@ -124,6 +136,10 @@ def resume_clip(o, n=1):
         if te: lignes.append("Textes à l'écran : " + " ; ".join(te))
         pa = [f"{p.get('de')}-{p.get('a')}s « {p.get('texte')} »" for p in (m.get("paroles") or []) if p.get("texte")]
         if pa: lignes.append("Paroles : " + " ".join(pa)[:900])
+        if m.get("comprendre"):
+            from .comprendre import resume
+            r = resume(m["comprendre"])
+            if r: lignes.append(r)
         mo = (m.get("interet") or {}).get("moments") or []
         if mo: lignes.append("MEILLEURS PASSAGES (note d'intérêt par seconde : son, action, mots forts"
                              + (", moments les plus revus sur YouTube" if m["interet"].get("source_revus") else "") + ") : "
@@ -195,6 +211,8 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
     for p in sorted(trouves.values(), key=lambda p: -(p.get("likes") or 0))[:n + 3]:
         vu, d = _vu(p["url"])
         vieux = vu and not any(t.get("pos") for m in vu.get("medias", []) for t in m.get("textes_ecran") or [])
+        # 08/12 (leçon raconte-donc-montre) : clip regardé avant que Gemini le comprenne en entier → on le regarde à nouveau
+        vieux = vieux or (vu and any(m.get("type") == "video" and "comprendre" not in m for m in vu.get("medias", [])))
         if vu is None or vieux:              # regardé avant la lecture de la position du score : on regarde à nouveau
             try: vu = x.regarder(p["url"]); d = _vu(p["url"])[1]
             except Exception as e: print("  clip illisible :", p["url"], str(e)[:100], flush=True); continue

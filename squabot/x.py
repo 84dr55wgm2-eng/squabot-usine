@@ -385,6 +385,9 @@ def telecharger(url, dossier):
     return sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
 
 
+THEME_COURANT = [""]      # chaîne pour qui on regarde (posé par le rédacteur), donné à Gemini
+
+
 def regarder(url):
     """« Regarde » un post avant d'écrire dessus : planche d'images minutées (1/s) + ce qui est dit dans la vidéo.
     Résultat dans data/x/vus/<id>/ : planche_<n>.jpg et vu.json. Le script doit décrire CE QU'ON VOIT, plan par plan."""
@@ -394,11 +397,13 @@ def regarder(url):
     d = config.RACINE / "data" / "x" / "vus" / tid; d.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp())
     medias = telecharger(url, tmp)
-    vu = {"url": url, "medias": [], "v": 2}             # v2 : Reddit réessayé par yt-dlp (07/12)
+    vu = {"url": url, "medias": [], "v": 2}
+    video_1 = None             # v2 : Reddit réessayé par yt-dlp (07/12)
     for k, f in enumerate(medias, 1):
         if not f.endswith(".mp4"):
             im = Image.open(f).convert("RGB"); im.thumbnail((720, 720)); im.save(d / f"photo_{k}.jpg", quality=85)
             vu["medias"].append({"n": k, "type": "photo", "image": f"photo_{k}.jpg"}); continue
+        video_1 = video_1 or f
         cap = cv2.VideoCapture(f); fps = cap.get(cv2.CAP_PROP_FPS) or 30
         duree = cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps
         pas = 0.5 if duree <= 40 else (1.0 if duree <= 90 else 2.0)        # plus d'images quand le clip est court
@@ -442,6 +447,11 @@ def regarder(url):
                              "qualite": dict(zip(("hauteur", "debit"), _qualite(f)))})
     try: vu["post"] = contexte(url)
     except Exception as e: vu["post"] = {"erreur": str(e)[:160]}
+    # 08/12 (créateur : « le bot est aveugle ») : Gemini regarde la 1re vidéo EN ENTIER avec le son → découpage minuté
+    vid = [m for m in vu["medias"] if m.get("type") == "video"]
+    if vid and video_1:
+        from . import comprendre
+        vid[0]["comprendre"] = comprendre.clip(video_1, vid[0].get("paroles"), (vu.get("post") or {}).get("texte", ""), THEME_COURANT[0])
     (d / "vu.json").write_text(json.dumps(vu, ensure_ascii=False, indent=1))
     print(f"{url} : {len(vu['medias'])} média(s) regardé(s) → {d}", flush=True)
     return vu

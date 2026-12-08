@@ -2508,3 +2508,19 @@ def test_raconte_donc_montre():
     assert "MONTRÉE ET ENTENDUE" in recette.texte("redacteur.REGLES_CLIP")
     assert "se décompose" in recette.texte("vision.JUGE")
     assert "même couleur que le fond" in recette.texte("realisateur.CONSIGNE")
+
+
+def test_squabot_comprend_le_clip():
+    """08/12 (créateur : « le bot est aveugle ») : chaque clip regardé passe par Gemini en vidéo entière ; le rédacteur
+    reçoit le découpage minuté (qui, quoi, où, répliques traduites, VO, ralentis) et un vieux regard est refait."""
+    import inspect
+    from squabot import comprendre, x, redacteur, recette
+    assert "comprendre.clip" in inspect.getsource(x.regarder)
+    assert '"comprendre" not in m' in inspect.getsource(redacteur.clips_disponibles)
+    assert '"comprendre" not in m' in inspect.getsource(redacteur.clips_actu)
+    assert "comprendre" in inspect.getsource(redacteur.resume_clip)
+    assert "EXHAUSTIF" in recette.texte("comprendre.CONSIGNE")
+    r = comprendre.resume({"comprehension": "Raze tue ses 4 alliés", "moments": [
+        {"de": 0, "a": 2, "quoi": "Clove entre dans le sas", "ou_x": 0.2, "cadre": "large", "replique": "oh no",
+         "traduction": "oh non", "vo": True, "ralenti": True, "ne_pas_couper": True}]})
+    assert "x=0.2" in r and "VO" in r and "ralenti" in r and "NE PAS COUPER" in r and "« oh non »" in r
