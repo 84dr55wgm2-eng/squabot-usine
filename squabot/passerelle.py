@@ -38,3 +38,16 @@ def ecrire(texte, s=None):
     r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": [
         {"insertText": {"location": {"index": max(1, fin)}, "text": f"\n[BOT {h}] {texte}\n"}}]})
     r.raise_for_status()
+
+
+def recolter():
+    """Range les nouvelles lignes [GEMINI…] du Doc dans data/analyse/gemini_passerelle.md (lu par le rédacteur)."""
+    from . import config
+    f = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
+    deja = f.read_text() if f.exists() else "# Réponses de Gemini (chat du créateur) via le Doc Passerelle\n"
+    nouv = [l.strip() for l in lire().splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
+    if nouv:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(deja.rstrip("\n") + "\n" + "\n".join(nouv) + "\n")
+    print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
+    return nouv

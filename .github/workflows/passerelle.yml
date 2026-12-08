@@ -1,20 +1,32 @@
 # Passerelle Gemini (08/12) : le bot écrit et lit le Google Doc « Passerelle » (robot pont, secret GOOGLE_PONT_JSON).
+# Gemini (4 tâches programmées du créateur, à :00 :15 :30 :45) y répond ; le bot récolte toutes les 15 min.
 name: Passerelle Gemini
 on:
   workflow_dispatch:
     inputs:
-      message: {description: "Texte à écrire (vide = seulement lire)", default: ""}
+      message: {description: "Texte à écrire (vide = récolter les réponses)", default: ""}
+  schedule: [{cron: "7,22,37,52 * * * *"}]
 permissions: {contents: read}
+concurrency: {group: passerelle, cancel-in-progress: false}
 jobs:
   pont:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       GOOGLE_PONT_JSON: ${{ secrets.GOOGLE_PONT_JSON }}
+      SQUABOT_DONNEES: donnees
       MSG: ${{ inputs.message }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: pip install -q google-auth requests PyYAML
-      - run: if [ -n "$MSG" ]; then python -m squabot passerelle ecrire "$MSG"; else python -m squabot passerelle lire; fi
+      - run: if [ -n "$MSG" ]; then python -m squabot passerelle ecrire "$MSG"; fi; python -m squabot passerelle recolter
+      - name: Enregistrer
+        working-directory: donnees
+        run: |
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/gemini_passerelle.md 2>/dev/null && git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
+          for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done

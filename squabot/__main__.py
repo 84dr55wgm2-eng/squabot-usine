@@ -176,7 +176,8 @@ def main(a):
     elif cmd == "passerelle":                       # passerelle ecrire "<texte>" | passerelle lire
         from . import passerelle
         if a[1] == "ecrire": passerelle.ecrire(" ".join(a[2:]))
-        print(passerelle.lire())
+        if a[1] == "recolter": passerelle.recolter()
+        else: print(passerelle.lire())
     elif cmd == "express":                          # 08/12 : moment fort sur 𝕏 → vidéo publiée en moins de 2 h
         from .express import lancer
         lancer()
