@@ -45,3 +45,29 @@ def noter(noyau, decision, statut, lance):
     h.append({"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "noyau": noyau, "decision": decision,
               "statut": (statut or "")[-80:], "lance": lance})
     f.write_text(json.dumps(h[-300:], ensure_ascii=False, indent=0))
+
+
+# 08/12 : notebook Kaggle ouvert à la main (T4, Internet on, dernier environnement) = travailleur outils/nb_boucle.py.
+# Il lit taches/*.json (branche main) et pousse ses sorties sur la branche « sorties » (<id>/, pouls « vivant »).
+POULS_MAX_MIN = 15
+
+
+def notebook_vivant(depot=None):
+    """Le travailleur de notebook a-t-il donné signe de vie depuis moins de POULS_MAX_MIN minutes ?"""
+    import subprocess, time
+    depot = depot or str(config.RACINE_MOTEUR if hasattr(config, "RACINE_MOTEUR") else ".")
+    try:
+        subprocess.run(["git", "-C", depot, "fetch", "-q", "origin", "sorties"], check=True, timeout=60)
+        t = subprocess.run(["git", "-C", depot, "show", "FETCH_HEAD:vivant"], capture_output=True, text=True, timeout=30).stdout
+        return time.time() - int(t.strip()) < POULS_MAX_MIN * 60
+    except Exception:
+        return False
+
+
+def tache_notebook(ident, script, entrees=(), depot="."):
+    """Dépose une tâche pour le travailleur (à pousser sur main par l'appelant) ; → chemin du fichier."""
+    import pathlib
+    f = pathlib.Path(depot) / "taches" / f"{ident}.json"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(json.dumps({"id": ident, "script": script, "entrees": list(entrees)}, ensure_ascii=False))
+    return f

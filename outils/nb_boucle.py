@@ -11,7 +11,7 @@ def sorties_pretes():
             sh(f"mkdir -p {S} && cd {S} && git init -q -b sorties && git remote add origin {DEPOT}")
     sh(f"cd {S} && git pull -q origin sorties 2>/dev/null")
     sh(f"cd {S} && git config user.name nb && git config user.email nb@localhost")
-debut, calme = time.time(), time.time()
+debut, calme, pouls = time.time(), time.time(), 0.0
 while time.time() - debut < 11 * 3600 and time.time() - calme < 45 * 60:
     sh(f"cd {U} && git pull -q"); sorties_pretes()
     for f in sorted(glob.glob(f"{U}/taches/*.json")):
@@ -30,5 +30,8 @@ while time.time() - debut < 11 * 3600 and time.time() - calme < 45 * 60:
         json.dump({"code": r.returncode, "secondes": round(time.time() - t0)}, open(f"{S}/{i}/fini", "w"))
         sh(f"cd {S} && git add -A && git commit -qm {i} && git push -q origin sorties")
         print("  fini", i, "code", r.returncode, flush=True)
+    if time.time() - pouls > 600:        # pouls : le répartiteur (squabot/calcul.py) sait que le notebook est allumé
+        open(f"{S}/vivant", "w").write(str(int(time.time()))); pouls = time.time()
+        sh(f"cd {S} && git add vivant && git commit -qm pouls && git push -q origin sorties")
     time.sleep(60)
 print("travailleur arrêté", flush=True)
