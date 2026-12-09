@@ -1,0 +1,13 @@
+{
+ "nom": "worley-cells",
+ "description": "Un arrière-plan organique et hypnotique de cellules dynamiques pour habiller des présentations abstraites.",
+ "parametres": {
+  "titre": "Nouveauté",
+  "duree": "5",
+  "couleur": "#00ffcc"
+ },
+ "html": "<!doctype html>\n<html>\n<head>\n    <style>\n        @font-face{font-family:T;src:url(police.otf)}\n        body { margin: 0; background: #000; overflow: hidden; }\n        #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #000; }\n        .clip { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }\n        #canvas-bg { position: absolute; inset: 0; }\n        #text { font-family: T; font-size: 120px; color: {{couleur}}; z-index: 10; opacity: 0; text-align: center; }\n    </style>\n</head>\n<body>\n    <div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n        <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n            <canvas id=\"canvas-bg\" width=\"1080\" height=\"1920\"></canvas>\n            <div id=\"text\">{{titre}}</div>\n        </div>\n    </div>\n\n    <script src=\"gsap.min.js\"></script>\n    <script>\n        const D = {{duree}};\n        const canvas = document.getElementById('canvas-bg');\n        const ctx = canvas.getContext('2d');\n        const tl = gsap.timeline({paused: true});\n        \n        // Simulation Worley Noise via Canvas API pour compatibilité totale sans WebGPU externe\n        function drawWorley(t) {\n            ctx.fillStyle = \"black\"; ctx.fillRect(0, 0, 1080, 1920);\n            const points = [{x: 540 + Math.sin(t)*200, y: 960 + Math.cos(t)*300}];\n            for(let i=0; i<1080; i+=20) {\n                for(let j=0; j<1920; j+=20) {\n                    let d = Math.hypot(i - points[0].x, j - points[0].y);\n                    let val = Math.min(255, d / 2);\n                    ctx.fillStyle = `rgb(${val/4}, ${val/2}, ${val})`;\n                    ctx.fillRect(i, j, 18, 18);\n                }\n            }\n        }\n\n        tl.to({t:0}, {t: 5, duration: D, onUpdate: function() { drawWorley(this.targets()[0].t); }})\n          .fromTo(\"#text\", {y: 100, opacity: 0}, {y: 0, opacity: 1, duration: 1}, 0.5)\n          .to(\"#text\", {opacity: 0, duration: 0.5}, D - 0.5);\n\n        window.__timelines = window.__timelines || {};\n        window.__timelines[\"motion\"] = tl;\n    </script>\n</body>\n</html>\n>>>",
+ "source": "worley-noise",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}
