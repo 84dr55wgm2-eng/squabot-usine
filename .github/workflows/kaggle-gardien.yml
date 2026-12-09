@@ -22,7 +22,7 @@ jobs:
       - env: {MODE: "${{ inputs.mode || 'menage' }}"}
         run: |
           if [ "$MODE" = essai ]; then
-            printf '{"id": "squajv/squabot-sonde-true", "title": "squabot-sonde-true", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": false, "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' > kaggle/sonde/kernel-metadata.json
+            printf '{"id": "squajv/squabot-sonde-true", "title": "squabot-sonde-true", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": true, "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' > kaggle/sonde/kernel-metadata.json
             KAGGLE_ATTENTE_MAX=300 bash "$GITHUB_WORKSPACE/outils/kaggle_pousser.sh" kaggle/sonde
             python outils/kaggle_gardien.py etat
             python outils/kaggle_gardien.py annuler squajv/squabot-sonde-true
@@ -33,7 +33,7 @@ jobs:
               n=${v%%:*}; r=${v#*:}; acc=${r%%:*}; pin=${r#*:}
               mkdir -p /tmp/s-$n && cp kaggle/sonde/sonde.py /tmp/s-$n/
               gpu=$([ -n "$acc" ] && echo true || echo false)
-              printf '{"id": "squajv/squabot-sonde-%s", "title": "squabot-sonde-%s", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": %s, "enable_internet": false, "docker_image_pinning_type": "%s", "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' "$n" "$n" "$gpu" "$pin" > /tmp/s-$n/kernel-metadata.json
+              printf '{"id": "squajv/squabot-sonde-%s", "title": "squabot-sonde-%s", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": %s, "enable_internet": true, "docker_image_pinning_type": "%s", "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' "$n" "$n" "$gpu" "$pin" > /tmp/s-$n/kernel-metadata.json
               if [ -n "$acc" ]; then KAGGLE_ATTENTE_MAX=60 bash outils/kaggle_pousser.sh /tmp/s-$n --accelerator "$acc"; else KAGGLE_ATTENTE_MAX=60 bash outils/kaggle_pousser.sh /tmp/s-$n; fi
             done
             for i in $(seq 1 12); do sleep 60; echo "--- $(date -u +%H:%M)"; for n in p100 t4orig cpuorig; do echo "$n : $(kaggle kernels status squajv/squabot-sonde-$n 2>&1 | tail -1)"; done; done
