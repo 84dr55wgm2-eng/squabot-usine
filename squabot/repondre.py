@@ -44,6 +44,15 @@ def ecrire(c, chaine, deja=()):
     from .llm import demander, extraire_json
     consigne = recette.texte("repondre.CONSIGNE").replace("{chaine}", chaine)
     if consigne.startswith("[recette privée absente"): raise RuntimeError("consigne privée repondre.CONSIGNE absente")
+    # 09/12 (créateur : « je veux que Gemini développe ça ») : règles de réponse écrites par le conseiller Gemini dans le Doc
+    # Passerelle, lignes « [GEMINI-RÈGLE] COMMENTAIRES | <chaîne ou TOUTES> | règle ».
+    g = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
+    if g.exists():
+        regles = [l.split("|", 2)[2].strip() for l in g.read_text().splitlines()
+                  if "COMMENTAIRES" in l and "[GEMINI-R" in l and l.count("|") >= 2
+                  and (chaine.lower() in l.split("|")[1].lower() or "toutes" in l.split("|")[1].lower())]
+        if regles:
+            consigne += "\n\nRÈGLES DU CONSEILLER (prioritaires sur le style, jamais sur les interdits) :\n- " + "\n- ".join(dict.fromkeys(regles[-40:]))
     ctx = _contexte(c)
     msg = (f"VIDÉO : {json.dumps(ctx, ensure_ascii=False)}\n\nCOMMENTAIRE de {c.get('auteur')} "
            f"({c.get('likes', 0)} like(s)) :\n{c.get('texte')}")
