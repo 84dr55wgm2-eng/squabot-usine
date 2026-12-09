@@ -255,17 +255,17 @@ def _dossier_drive(e, jeton):
     r.raise_for_status(); e["dossier_drive"] = r.json()["id"]; return e["dossier_drive"]
 
 
-def deposer(mp4, nom, e):
+def deposer(mp4, nom, e, mime="video/mp4"):
     """Dépose un mp4 dans le Drive du créateur → lien à donner à Gemini."""
     import requests
     jeton = _jeton_drive(); dossier = _dossier_drive(e, jeton)
     h = {"Authorization": f"Bearer {jeton}"}
     r = requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink",
-                      headers={**h, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4"},
+                      headers={**h, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": mime},
                       json={"name": nom, "parents": [dossier]}, timeout=30)
     r.raise_for_status()
     with open(mp4, "rb") as f:
-        r2 = requests.put(r.headers["Location"], data=f, headers={"Content-Type": "video/mp4"}, timeout=600)
+        r2 = requests.put(r.headers["Location"], data=f, headers={"Content-Type": mime}, timeout=600)
     r2.raise_for_status(); return r2.json().get("webViewLink") or f"https://drive.google.com/file/d/{r2.json()['id']}/view"
 
 
@@ -274,7 +274,7 @@ def avant_publication(e, n=2):
     import subprocess, tempfile, datetime as dt
     from pathlib import Path
     from . import config
-    vues = set(e.get("drive_vues", [])); faites = 0
+    vues = set(e.get("drive_vues2", [])); faites = 0
     maintenant = dt.datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M")
     for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json")):
         if faites >= n: break
@@ -288,14 +288,26 @@ def avant_publication(e, n=2):
                                capture_output=True, text=True, env={**os.environ, "GH_TOKEN": os.environ.get("SQUABOT_TOKEN", "")})
             mp4 = Path(tmp) / "video.mp4"
             if r.returncode != 0 or not mp4.exists(): print("  vidéo introuvable :", v["id"], r.stderr[-120:], flush=True); continue
-            lien = deposer(mp4, f"{v['id']}.mp4", e)
+            # 09/12 (Gemini : « limite de 10 Mo par fichier Drive ») : copie allégée 540×960 24 i/s sous 9 Mo + planche
+            dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
+                                       capture_output=True, text=True).stdout.strip() or 30)
+            kbps = max(300, int(9 * 8192 / dur) - 80)
+            leger = Path(tmp) / "leger.mp4"; planche = Path(tmp) / "planche.jpg"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp4), "-vf", "scale=540:-2,fps=24", "-c:v", "libx264",
+                            "-b:v", f"{kbps}k", "-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k", "-c:a", "aac", "-b:a", "64k",
+                            str(leger)], check=True)
+            lignes_p = max(1, int(dur + 5) // 6)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp4), "-vf",
+                            f"fps=1,scale=180:-1,tile=6x{lignes_p}", "-frames:v", "1", "-q:v", "4", str(planche)], check=True)
+            lien = deposer(leger, f"{v['id']}.mp4", e)
+            lien_p = deposer(planche, f"{v['id']}-planche.jpg", e, "image/jpeg")
         vues.add(v["id"]); faites += 1
         ecrire(f"MONTAGE AVANT PUBLICATION id={v['id']} — chaîne {v.get('compte')}, prévue {v.get('date_prevue')} (heure de Paris). "
-               f"Regarde la vidéo : {lien}\nTitre : {v.get('titre')}\nTexte dit : {v.get('script', '')[:1200]}\n"
+               f"Regarde la vidéo (copie allégée < 10 Mo) : {lien}\nPlanche-contact (1 image par seconde) : {lien_p}\nTitre : {v.get('titre')}\nTexte dit : {v.get('script', '')[:1200]}\n"
                f"Réponds d'abord une ligne « [GEMINI] VERDICT id={v['id']} : PUBLIER » ou « … : À CORRIGER : <défauts graves> », "
                "puis ta critique plan par plan selon les consignes [BOT] MONTAGE.")
         print(f"  envoyée à Gemini avant publication : {v['id']}", flush=True)
-    e["drive_vues"] = sorted(vues)[-500:]
+    e["drive_vues2"] = sorted(vues)[-500:]
 
 
 def verdicts(nouv):

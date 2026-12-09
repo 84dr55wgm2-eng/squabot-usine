@@ -27,6 +27,7 @@ jobs:
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null
       - run: pip install -q google-auth requests PyYAML json-repair==0.64.10 cryptography==50.0.1
       - run: if [ -n "$MSG" ]; then python -m squabot passerelle ecrire "$MSG"; fi; python -m squabot passerelle tour
       - name: Rapport quotidien au conseiller (vers 16 h Ottawa)
