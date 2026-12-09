@@ -524,10 +524,21 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             if etat == "attend": print(f"  {cid} {creneau} : réponse du conseiller Gemini attendue", flush=True); return None
             print(f"  {cid} {creneau} : pas de réponse de Gemini (chat) à temps → clé API", flush=True)
         except Exception as e: print("  passerelle d'abord :", str(e)[:200], flush=True)
+    # 09/12 (créateur : vidéo d'essai sans passer d'abord par la clé API) : la vitrine demande au Gemini du chat et
+    # attend sa réponse dans le même atelier (jamais rangée comme vidéo à publier) ; clé API seulement si pas de réponse.
+    du_chat = None
+    if os.environ.get("SQUABOT_VITRINE") and os.environ.get("GOOGLE_PONT_JSON"):
+        try:
+            from . import passerelle
+            du_chat = passerelle.script_direct(cid, mode, creneau, messages, minutes=35)
+        except Exception as e: print("  vitrine par le chat :", str(e)[:200], flush=True)
     for essai in range(essais + 1):
         try:
-            rep, qui = demander(messages, json_attendu=True, vision=(mode != "actu" or bool(matiere.get("clips"))))
-            v = extraire_json(rep)
+            if du_chat is not None:
+                v, qui, du_chat = du_chat, "gemini-chat (passerelle)", None
+            else:
+                rep, qui = demander(messages, json_attendu=True, vision=(mode != "actu" or bool(matiere.get("clips"))))
+                v = extraire_json(rep)
         except ValueError as e:                  # JSON mal formé (IA de repli) : on redemande
             print(f"  JSON illisible, nouvel essai ({e})"[:200], flush=True); continue
         except Exception as e:
