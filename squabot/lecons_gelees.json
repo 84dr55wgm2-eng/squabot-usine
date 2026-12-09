@@ -1733,5 +1733,16 @@
   "motif": "nuit en France",
   "depuis": "2026-12-09",
   "statut": "reglee"
+ },
+ "monetisable-sans-strike": {
+  "id": "monetisable-sans-strike",
+  "date": "2026-12-09",
+  "symptome": "risque de strike, de démonétisation ou de refus de monétisation (créateur 09/12 : « je veux des vidéos monétisables à 100 % »)",
+  "regle": "toute vidéo doit pouvoir être monétisée par YouTube. 1) Contenu transformé : notre voix, nos mots et un propos en plus du clip ; jamais un clip seul, jamais plus de 15 s d'un même extrait sans commentaire, jamais une compilation de clips sans propos. 2) Pas deux vidéos construites sur le même gabarit sans variation (contenu répétitif). 3) Musique libre de droits ou originale seulement, jamais une musique du commerce. 4) Pas de violence graphique ni de sang gratuit, pas de gros mots dans les 7 premières secondes, pas de nudité, pas d'armes mises en scène, pas de drogue, pas de moquerie d'une tragédie ou d'un deuil, pas de sujet politique ou de haine. 5) Titre, miniature et début honnêtes : la vidéo tient ce que le titre promet. 6) Une vidéo douteuse est jetée et réécrite, jamais publiée en espérant que ça passe. 7) Une vidéo en avertissement de droit d'auteur est retirée.",
+  "garde": "qualite.controler (le contrôle IA reçoit toutes les leçons, y compris celle-ci) + audit GitHub Models toutes les 6 h + clip-pas-compilation + compilation-controlee + jamais-sexualiser-un-mineur ; à renforcer par une mesure (part de voix et d'écrit propre à la chaîne dans chaque vidéo)",
+  "etape": "controle",
+  "motif": "démonétis|monétis|strike|contenu réutilisé|contenu répétitif|droit d'auteur|content id|avertissement",
+  "depuis": "2026-12-09 17:00",
+  "statut": "reglee"
  }
 }
