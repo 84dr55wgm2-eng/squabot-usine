@@ -327,3 +327,14 @@ def verdicts(nouv):
         v["statut"] = "rejete"; v["raison_rejet"] = "conseiller Gemini avant publication : " + m.group(2)[:400]
         f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
         print(f"  jetée avant publication (Gemini) : {v['id']} — {m.group(2)[:120]}", flush=True)
+
+
+def veille(minutes=4.0):
+    """09/12 (créateur : « le bot aussi toutes les minutes ») : GitHub ne lance l'atelier que toutes les 5 min ;
+    entre deux lancements, le bot relit le Doc chaque minute (dépôt public = minutes d'atelier gratuites)."""
+    import time
+    fin = time.time() + minutes * 60
+    while time.time() + 60 < fin:
+        time.sleep(60)
+        try: recolter()
+        except Exception as x: print("  veille :", str(x)[:200], flush=True)
