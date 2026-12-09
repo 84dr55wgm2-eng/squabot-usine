@@ -2734,3 +2734,11 @@ def test_doc_allege_echanges_termines(monkeypatch):
     assert "question 2 en attente" in texte and "question 1" not in texte and "[CLAUDE] note" not in texte
     assert "FIN DES CONSIGNES" in texte
     assert passerelle._gros("SCRIPT À ÉCRIRE id=1").startswith("[GROS]") and not passerelle._gros("STATS").startswith("[GROS]")
+
+
+def test_audit_regles_gemini():
+    """09/12 : l'audit GitHub Models lit les règles de Gemini (hors commentaires) et ne passe que par GitHub Models."""
+    from squabot import audit
+    import inspect
+    assert all("COMMENTAIRES" not in r[:40] for r in audit.regles())
+    assert 'seulement=("github/",)' in inspect.getsource(audit.juger)

@@ -36,6 +36,7 @@ jobs:
             [ "$(age_h cerveau.yml)" -ge 10 ] && lance cerveau.yml     # Opus : ~2 fois par jour
             # 04/12 : les horaires « schedule » de GitHub ne partent pas → le cœur lance aussi le rédacteur (2 h) et la récolte H3
             [ "$(age_h redacteur.yml)" -ge 2 ] && lance redacteur.yml
+            [ "$(age_h audit.yml)" -ge 6 ] && { lance audit.yml || true; }     # 09/12 : audit GitHub Models toutes les 6 h
             # 07/12 (créateur : « on avait dit qu'on changeait de cap ») : drama abandonné, ateliers drama DÉSACTIVÉS sur GitHub ;
             # ces lancements échouent sans bruit tant qu'aucune chaîne drama n'est réactivée
             lance drama-h3-recolte.yml || true

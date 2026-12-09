@@ -1,0 +1,31 @@
+# 09/12 (créateur) : audit des vidéos pas encore sorties par GitHub Models (gratuit, voit les images) contre les règles
+# de Gemini ; Gemini du chat confirme les refus quand il est disponible (un seul court message dans la passerelle).
+name: Audit GitHub Models
+on: {workflow_dispatch: {}}
+permissions: {contents: read, models: read}
+concurrency: {group: audit, cancel-in-progress: false}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GOOGLE_PONT_JSON: ${{ secrets.GOOGLE_PONT_JSON }}
+      SQUABOT_DONNEES: donnees
+      GITHUB_TOKEN: ${{ github.token }}
+      SQUABOT_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+      SQUABOT_CLE: ${{ secrets.SQUABOT_CLE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q google-auth requests PyYAML json-repair==0.64.10 cryptography==50.0.1
+      - run: python -m squabot.audit
+      - name: Enregistrer
+        working-directory: donnees
+        run: |
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add -A data/videos data/analyse/audit_regles.json 2>/dev/null; git diff --cached --quiet && exit 0
+          git commit -qm "Audit GitHub Models [skip ci]" || exit 0
+          for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done
