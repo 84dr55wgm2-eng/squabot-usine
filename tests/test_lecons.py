@@ -2670,3 +2670,16 @@ def test_quotas_appris(tmp_path, monkeypatch):
     assert not passerelle.sature("chat") and passerelle._quotas()["chat"]["durees_min"] == [0]
     passerelle.noter_sature("api")
     assert passerelle.chat_disponible("c", "x") and all(passerelle.chat_disponible("c", f"y{i}") for i in range(9))
+
+
+def test_reponse_floue_relancee(tmp_path, monkeypatch):
+    """09/12 : une critique de Gemini sans repère précis (seconde, plan, %, px, dB) lui est renvoyée pour précision."""
+    from squabot import passerelle
+    envoyes = []
+    monkeypatch.setattr(passerelle, "ETAT", lambda: tmp_path / "e.json")
+    monkeypatch.setattr(passerelle, "ecrire", lambda t, s=None: envoyes.append(t))
+    passerelle.relancer_si_flou(["[GEMINI] Le rythme est un peu lent, il faudrait dynamiser.",
+                                 "[GEMINI] Plan 3, 4,2 s : zoom 115 % sur le ballon, centre bas."])
+    assert len(envoyes) == 1 and "dynamiser" in envoyes[0] and "115" not in envoyes[0]
+    passerelle.relancer_si_flou(["[GEMINI] Le rythme est un peu lent, il faudrait dynamiser."])
+    assert len(envoyes) == 1

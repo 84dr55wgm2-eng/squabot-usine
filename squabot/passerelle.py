@@ -47,7 +47,7 @@ def consignes(s=None):
     f = config.RACINE / "recettes" / "passerelle.CONSIGNES.txt"
     if not f.exists(): return
     s = s or _session()
-    if "=== CONSIGNES PERMANENTES" in lire(s): return
+    if "=== CONSIGNES PERMANENTES v2" in lire(s): return     # 09/12 : v2 placée au-dessus de l'ancienne
     r = s.post(f"https://docs.googleapis.com/v1/documents/{doc_id(s)}:batchUpdate", json={"requests": [
         {"insertText": {"location": {"index": 1}, "text": f.read_text()}}]})
     r.raise_for_status(); print("consignes placées en haut du Doc", flush=True)
@@ -64,6 +64,8 @@ def recolter():
     nouv = [l.strip() for l in lire().splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
     if nouv:
         noter_retour("chat")
+        try: relancer_si_flou(nouv)
+        except Exception as e: print("  relance précision :", str(e)[:150], flush=True)
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(deja.rstrip("\n") + "\n" + "\n".join(nouv) + "\n")
     print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
@@ -301,6 +303,10 @@ def _etat():
     except Exception: return {}
 
 
+def _sauver_etat(e):
+    ETAT().parent.mkdir(parents=True, exist_ok=True); ETAT().write_text(json.dumps(e, ensure_ascii=False))
+
+
 def _gh(chemin):
     import urllib.request
     req = urllib.request.Request("https://api.github.com/repos/" + chemin, headers={
@@ -447,10 +453,43 @@ def avant_publication(e, n=2):
         vues.add(v["id"]); faites += 1
         ecrire(f"MONTAGE AVANT PUBLICATION id={v['id']} — chaîne {v.get('compte')}, prévue {v.get('date_prevue')} (heure de Paris). "
                f"Regarde la vidéo (copie allégée < 10 Mo) : {lien}\nPlanche-contact (1 image par seconde) : {lien_p}\nTitre : {v.get('titre')}\nTexte dit : {v.get('script', '')[:1200]}\n"
+               f"PLAN DE MONTAGE DU BOT (numéro | phrase dite | type | texte à l'écran | source) :\n{_plans(v)}\n"
                f"Réponds d'abord une ligne « [GEMINI] VERDICT id={v['id']} : PUBLIER » ou « … : À CORRIGER : <défauts graves> », "
-               "puis ta critique plan par plan selon les consignes [BOT] MONTAGE.")
+               "puis UNE LIGNE PAR DÉFAUT au format strict des CONSIGNES v2 (plan n°, seconde, zone de l'image, constat, "
+               "correction chiffrée). Le bot NE VOIT PAS la vidéo : décris tout ce qu'il doit savoir, ne suppose rien.")
         print(f"  envoyée à Gemini avant publication : {v['id']}", flush=True)
     e["drive_vues2"] = sorted(vues)[-500:]
+
+
+def _plans(v):
+    out = []
+    for i, p in enumerate(v.get("plans") or [], 1):
+        src = ", ".join(str(x.get("x") or x.get("image") or x.get("url") or "")[:70] + (f" @{x['debut']}s" if x.get("debut") is not None else "")
+                        for x in (p.get("visuels") or [])[:2])
+        out.append(f"{i} | {str(p.get('a', ''))[:90]} | {p.get('type', '')} | {p.get('texte', '')} | {src}")
+    return "\n".join(out)[:3500] or "(aucun plan détaillé)"
+
+
+FLOU = re.compile(r"\d+[,.]?\d*\s?s\b|\bplan\s?n?°?\s?\d|\d{1,3}\s?%|#[0-9a-f]{6}|\d+\s?(px|dB|ms)", re.I)
+
+
+def relancer_si_flou(nouv):
+    """09/12 (créateur : « réponses paresseuses, pas assez détaillées ; le bot ne voit pas ce qu'il fait ») : une critique
+    sans repère précis (seconde, plan, %, px, dB, couleur) est renvoyée à Gemini avec une demande de précision.
+    Une seule relance par réponse, au plus 3 par heure."""
+    st = _etat(); rel = st.setdefault("relances", {})
+    maint = datetime.datetime.now(datetime.timezone.utc)
+    recentes = [t for t in rel.values() if maint - datetime.datetime.fromisoformat(t) < datetime.timedelta(hours=1)]
+    floues = [l for l in nouv if l.startswith("[GEMINI]") and "VERDICT" not in l and "PUBLIER" not in l
+              and not FLOU.search(l) and l[:120] not in rel]
+    if not floues or len(recentes) >= 3: return
+    for l in floues[:6]: rel[l[:120]] = maint.isoformat()
+    _sauver_etat(st)
+    ecrire("RELANCE PRÉCISION — tes réponses ci-dessous sont trop vagues pour que le bot les applique sans erreur "
+           "(il ne voit pas la vidéo). Réécris chacune selon le format strict des CONSIGNES v2 : plan n°, seconde exacte, "
+           "zone de l'image, ce qu'on voit, problème, correction chiffrée (durée, %, px, dB, couleur, nom d'effet), puis "
+           "pousse plus loin : ce qu'un monteur de Shorts à 10 M de vues ferait en plus.\n- " + "\n- ".join(l[:300] for l in floues[:6]))
+    print(f"  {len(floues[:6])} réponse(s) floue(s) renvoyée(s) à Gemini pour précision", flush=True)
 
 
 def verdicts(nouv):
