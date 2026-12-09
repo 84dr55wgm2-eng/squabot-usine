@@ -178,6 +178,30 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     print(f"  demande d'écriture envoyée au conseiller Gemini ({rid})", flush=True)
 
 
+def script_direct(cid, mode, creneau, messages, minutes=35):
+    """Demande un script au Gemini du chat et ATTEND la réponse (vidéo d'essai) : rien n'est rangé en attente, donc
+    scripts() ne peut jamais en faire une vidéo à publier. → dict du script, ou None au bout de `minutes`."""
+    import time
+    from .llm import extraire_json
+    rid = f"essai-{cid}-{datetime.datetime.now().strftime('%d%H%M%S')}"
+    consigne = "\n\n".join(_texte(m) for m in messages)[-24000:]
+    ecrire(f"SCRIPT À ÉCRIRE id={rid} (VIDÉO D'ESSAI, mode vitrine : montre tout ce que le moteur sait faire)\n"
+           f"Réponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, avec en plus la clé "
+           f"\"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n{consigne}")
+    print(f"  vidéo d'essai : script demandé au conseiller Gemini ({rid}), attente {minutes} min max", flush=True)
+    fin = time.time() + minutes * 60
+    while time.time() < fin:
+        time.sleep(45)
+        for l in lire().splitlines():
+            l = l.strip()
+            if l.startswith("[GEMINI-SCRIPT]") and rid in l:
+                try:
+                    v = extraire_json(l.split("]", 1)[1]); v.pop("id", None)
+                    print("  script reçu du conseiller Gemini", flush=True); return v
+                except Exception as e: print("  script du chat illisible :", str(e)[:120], flush=True)
+    print("  pas de réponse du chat à temps : clé API", flush=True); return None
+
+
 def scripts():
     """Récupère les [GEMINI-SCRIPT] du Doc, les complète et contrôle comme une écriture normale, et les range."""
     from . import config, qualite, redacteur as r
