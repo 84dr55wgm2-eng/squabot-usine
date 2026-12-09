@@ -1,6 +1,7 @@
 # Travailleur de notebook (08/12) : tourne dans une session GPU ouverte à la main. Toutes les minutes, il lit taches/*.json
 # (branche main), exécute chaque tâche pas encore faite (même contrat que les scripts kaggle/ : /kaggle/input/entrees →
-# /kaggle/working), puis pousse les sorties sur la branche « sorties » sous <id>/. S'arrête après 11 h ou 45 min sans tâche.
+# /kaggle/working), puis pousse les sorties sur la branche « sorties » sous <id>/. S'arrête après 11 h 45 (limite Kaggle : 12 h) ; 09/12 : plus d'arrêt quand il n'y a pas de travail (le créateur ne
+# doit relancer qu'une fois par jour).
 import glob, json, os, shutil, subprocess, time
 T = os.environ["SYNC_TOKEN"]; DEPOT = f"https://x:{T}@github.com/84dr55wgm2-eng/squabot-usine"
 U, S = "/kaggle/temp/u", "/kaggle/temp/s"
@@ -12,7 +13,7 @@ def sorties_pretes():
     sh(f"cd {S} && git pull -q origin sorties 2>/dev/null")
     sh(f"cd {S} && git config user.name nb && git config user.email nb@localhost")
 debut, calme, pouls = time.time(), time.time(), 0.0
-while time.time() - debut < 11 * 3600 and time.time() - calme < 45 * 60:
+while time.time() - debut < 11.75 * 3600:
     sh(f"cd {U} && git pull -q"); sorties_pretes()
     for f in sorted(glob.glob(f"{U}/taches/*.json")):
         t = json.load(open(f)); i = t["id"]
@@ -33,5 +34,6 @@ while time.time() - debut < 11 * 3600 and time.time() - calme < 45 * 60:
     if time.time() - pouls > 600:        # pouls : le répartiteur (squabot/calcul.py) sait que le notebook est allumé
         open(f"{S}/vivant", "w").write(str(int(time.time()))); pouls = time.time()
         sh(f"cd {S} && git add vivant && git commit -qm pouls && git push -q origin sorties")
+    print("en attente de travail", time.strftime("%H:%M"), flush=True) if int(time.time()) % 900 < 60 else None
     time.sleep(60)
 print("travailleur arrêté", flush=True)
