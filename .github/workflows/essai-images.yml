@@ -17,6 +17,7 @@ jobs:
         env:
           QUOI: ${{ inputs.quoi }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
           AI_HORDE_KEY: ${{ secrets.AI_HORDE_KEY }}
