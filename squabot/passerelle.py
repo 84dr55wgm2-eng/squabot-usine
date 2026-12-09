@@ -47,7 +47,7 @@ def consignes(s=None):
     f = config.RACINE / "recettes" / "passerelle.CONSIGNES.txt"
     if not f.exists(): return
     s = s or _session()
-    if "=== CONSIGNES PERMANENTES v2" in lire(s): return     # 09/12 : v2 placée au-dessus de l'ancienne
+    if "=== CONSIGNES PERMANENTES v3" in lire(s): return     # 09/12 : v2 placée au-dessus de l'ancienne
     r = s.post(f"https://docs.googleapis.com/v1/documents/{doc_id(s)}:batchUpdate", json={"requests": [
         {"insertText": {"location": {"index": 1}, "text": f.read_text()}}]})
     r.raise_for_status(); print("consignes placées en haut du Doc", flush=True)
@@ -470,7 +470,7 @@ def avant_publication(e, n=2):
                f"Regarde la vidéo (copie allégée < 10 Mo) : {lien}\nPlanche-contact (1 image par seconde) : {lien_p}\nTitre : {v.get('titre')}\nTexte dit : {v.get('script', '')[:1200]}\n"
                f"PLAN DE MONTAGE DU BOT (numéro | phrase dite | type | texte à l'écran | source) :\n{_plans(v)}\n"
                f"Réponds d'abord une ligne « [GEMINI] VERDICT id={v['id']} : PUBLIER » ou « … : À CORRIGER : <défauts graves> », "
-               "puis UNE LIGNE PAR DÉFAUT au format strict des CONSIGNES v2 (plan n°, seconde, zone de l'image, constat, "
+               "puis UNE LIGNE PAR DÉFAUT au format strict des CONSIGNES v3 (plan n°, seconde, zone de l'image, constat, "
                "correction chiffrée). Le bot NE VOIT PAS la vidéo : décris tout ce qu'il doit savoir, ne suppose rien.")
         print(f"  envoyée à Gemini avant publication : {v['id']}", flush=True)
     e["drive_vues2"] = sorted(vues)[-500:]
@@ -503,7 +503,7 @@ def relancer_si_flou(nouv):
     for l in floues[:6]: rel[l[:120]] = maint.isoformat()
     _sauver_etat(st)
     ecrire("RELANCE PRÉCISION — tes réponses ci-dessous sont trop vagues pour que le bot les applique sans erreur "
-           "(il ne voit pas la vidéo). Réécris chacune selon le format strict des CONSIGNES v2 : plan n°, seconde exacte, "
+           "(il ne voit pas la vidéo). Réécris chacune selon le format strict des CONSIGNES v3 : plan n°, seconde exacte, "
            "zone de l'image, ce qu'on voit, problème, correction chiffrée (durée, %, px, dB, couleur, nom d'effet), puis "
            "pousse plus loin : ce qu'un monteur de Shorts à 10 M de vues ferait en plus.\n- " + "\n- ".join(l[:300] for l in floues[:6]))
     print(f"  {len(floues[:6])} réponse(s) floue(s) renvoyée(s) à Gemini pour précision", flush=True)
