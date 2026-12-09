@@ -1,0 +1,15 @@
+{
+ "nom": "liquid-glass-vertical",
+ "description": "Interface élégante en verre dépoli avec cartes de statistiques et puces interactives pour habillage de Shorts.",
+ "parametres": {
+  "duree": "8",
+  "couleur": "#06e3fa",
+  "titre": "Performance",
+  "valeur": "87%",
+  "label": "Système"
+ },
+ "html": "<style>\n  @font-face{font-family:T;src:url(police.otf)}\n  body { margin: 0; background: #050505; color: #fff; font-family: T; overflow: hidden; }\n  #root { width: 1080px; height: 1920px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; }\n  .glass { background: rgba(255,255,255,0.05); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-radius: 40px; padding: 60px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }\n  .stat-card { width: 800px; text-align: center; }\n  .pill { display: inline-flex; align-items: center; gap: 20px; padding: 20px 40px; border-radius: 100px; font-size: 60px; border: 1px solid {{couleur}}; }\n  .val { font-size: 180px; font-weight: 800; color: {{couleur}}; margin: 20px 0; }\n  .label { font-size: 70px; opacity: 0.8; }\n</style>\n\n<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n  <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n    <div class=\"glass stat-card\" id=\"card\">\n      <div class=\"label\">{{titre}}</div>\n      <div class=\"val\" id=\"val\">{{valeur}}</div>\n      <div class=\"pill\"><div style=\"width:30px;height:30px;border-radius:50%;background:{{couleur}}\"></div>{{label}}</div>\n    </div>\n  </div>\n</div>\n\n<script src=\"gsap.min.js\"></script>\n<script>\n  var D = {{duree}};\n  var tl = gsap.timeline({paused: true});\n  tl.fromTo(\"#card\", {y: 200, opacity: 0, scale: 0.9}, {y: 0, opacity: 1, scale: 1, duration: 1.5, ease: \"power4.out\"})\n    .fromTo(\"#val\", {opacity: 0}, {opacity: 1, duration: 1}, \"-=0.5\");\n  window.__timelines = window.__timelines || {};\n  window.__timelines[\"motion\"] = tl;\n</script>",
+ "source": "liquid-glass-widgets",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}
