@@ -2644,6 +2644,7 @@ def test_passerelle_alterne_avec_l_api(tmp_path, monkeypatch):
     """09/12 : chat saturé → clé API pendant 3 h ; sinon 1 script sur 3 par l'API pour répartir les quotas."""
     from squabot import passerelle
     monkeypatch.setattr(passerelle, "ATTENTE", lambda: tmp_path)
+    monkeypatch.setattr(passerelle, "_etat", lambda: {"gemini_vu": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()})
     monkeypatch.setattr(passerelle, "QUOTAS", lambda: tmp_path / "_quotas.json")
     tours = [passerelle.chat_disponible("c", f"2026-12-{j:02d} 1{h}:00") for j in range(1, 11) for h in range(6)]
     assert 0 < tours.count(False) < len(tours)
@@ -2663,6 +2664,7 @@ def test_quotas_appris(tmp_path, monkeypatch):
     """09/12 : chaque accès (chat, api) note sa saturation et sa durée ; le bot bascule seul sur l'autre."""
     from squabot import passerelle
     monkeypatch.setattr(passerelle, "ATTENTE", lambda: tmp_path)
+    monkeypatch.setattr(passerelle, "_etat", lambda: {"gemini_vu": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()})
     monkeypatch.setattr(passerelle, "QUOTAS", lambda: tmp_path / "_quotas.json")
     passerelle.noter_sature("chat")
     assert passerelle.sature("chat") and not passerelle.chat_disponible("c", "x")
@@ -2797,3 +2799,17 @@ def test_monetisable_sans_strike():
     for mot in ("transformé", "répétitif", "Musique", "7 premières secondes", "honnêtes", "jetée"):
         assert mot in l["regle"], mot
     assert re.search(l["motif"], "risque de démonétisation") and l["statut"] == "reglee"
+
+
+def test_chat_consulte_seulement_si_gemini_repond(tmp_path, monkeypatch):
+    """09/12 (créateur : les tâches Gemini ne tournent pas toutes seules) : sans réponse de Gemini dans le Doc depuis 3 h,
+    le bot n'attend plus le chat, il écrit tout de suite avec les IA gratuites et la clé API."""
+    import datetime as dt
+    from squabot import passerelle
+    monkeypatch.setattr(passerelle, "ATTENTE", lambda: tmp_path)
+    monkeypatch.setattr(passerelle, "QUOTAS", lambda: tmp_path / "_quotas.json")
+    monkeypatch.setattr(passerelle, "_etat", lambda: {})
+    assert not any(passerelle.chat_disponible("c", f"z{i}") for i in range(10))
+    recent = dt.datetime.now(dt.timezone.utc).isoformat()
+    monkeypatch.setattr(passerelle, "_etat", lambda: {"gemini_vu": recent})
+    assert any(passerelle.chat_disponible("c", f"z{i}") for i in range(10))

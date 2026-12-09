@@ -143,6 +143,9 @@ def recolter():
     except Exception as e: print("  scripts Gemini :", str(e)[:200], flush=True)
     nouv = [l.strip() for l in lire().splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
     if nouv:
+        try:                                        # 09/12 : « Gemini a répondu » est mémorisé (voir chat_disponible)
+            e = _etat(); e["gemini_vu"] = datetime.datetime.now(datetime.timezone.utc).isoformat(); _sauver_etat(e)
+        except Exception: pass
         noter_retour("chat")
         try: relancer_si_flou(nouv)
         except Exception as e: print("  relance précision :", str(e)[:150], flush=True)
@@ -295,6 +298,13 @@ def chat_disponible(cid="", creneau=""):
     """False = passer par la clé API : chat saturé il y a moins de 3 h, ou 1 script sur 3 (répartir les deux quotas)."""
     import zlib
     if sature("chat"): return False
+    # 09/12 (créateur : les tâches Gemini ne peuvent ni tourner plus d'une fois par jour ni écrire dans le Doc) : le chat ne
+    # répond plus tout seul. Il n'est consulté que si Gemini a répondu dans le Doc depuis moins de 3 h (le créateur est
+    # en train de lui parler) ; sinon les IA gratuites et la clé API écrivent tout de suite, sans attendre 10 minutes pour rien.
+    try:
+        vu = datetime.datetime.fromisoformat(_etat().get("gemini_vu") or "2000-01-01T00:00:00+00:00")
+    except Exception: vu = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
+    if datetime.datetime.now(datetime.timezone.utc) - vu > datetime.timedelta(hours=3): return False
     if sature("api"): return True          # clé saturée : tout passe par le chat
     # 09/12 (créateur : « 40 min c'est trop long ») : une autre demande sans réponse depuis plus de 8 min = le chat ne
     # suit pas en ce moment → clé API tout de suite, sans attendre l'expiration de cette demande-ci.
