@@ -282,7 +282,12 @@ def combler(pretes, maintenant, jours=2):
             creneaux = ((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or ["19:00"]
             quand = next((f"{jour} {h}" for h in sorted(creneaux)
                           if datetime.datetime.strptime(f"{jour} {h}", "%Y-%m-%d %H:%M").replace(tzinfo=PARIS) > maintenant + datetime.timedelta(minutes=30)),
-                         None) or (maintenant + datetime.timedelta(minutes=40)).strftime("%Y-%m-%d %H:%M")
+                         None)
+            if quand is None:                    # plus de créneau aujourd'hui : dans 40 min seulement en journée (créateur 09/12 : « toujours aux bons créneaux »)
+                tard = maintenant + datetime.timedelta(minutes=40)
+                if not 8 <= tard.hour < 22 or tard.strftime("%Y-%m-%d") != jour:
+                    print(f"{cid} : rien le {jour} mais plus de créneau ni d'heure de jour : on n'avance pas la nuit", flush=True); continue
+                quand = tard.strftime("%Y-%m-%d %H:%M")
             # 05/12 (leçon combler-dans-l-ordre, Frigo Drama) : d'abord la vidéo DÉJÀ ENVOYÉE et programmée plus tard
             # (sinon l'épisode 3 passait avant l'épisode 2) ; on change son heure de sortie sur YouTube.
             envoyees = []

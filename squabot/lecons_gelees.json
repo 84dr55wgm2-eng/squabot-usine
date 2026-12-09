@@ -1755,5 +1755,16 @@
   "motif": "instructions de correction|corrigeable|remontée avec les instructions",
   "depuis": "2026-12-09 22:30",
   "statut": "reglee"
+ },
+ "toujours-au-bon-creneau": {
+  "id": "toujours-au-bon-creneau",
+  "date": "2026-12-09",
+  "symptome": "une vidéo avancée pour combler un jour vide pouvait sortir à 23 h 41 (créateur 09/12 : « faut toujours poster aux bons créneaux »)",
+  "regle": "une vidéo sort à un créneau de sa chaîne ; combler un jour vide la ramène au prochain créneau du jour, sinon dans 40 min seulement entre 8 h et 22 h (heure de Paris) ; jamais de sortie de nuit, un jour manqué vaut mieux qu'une vidéo à 3 h du matin",
+  "garde": "publier.combler (pas d'avance la nuit) + express-pas-la-nuit",
+  "etape": "publication",
+  "motif": "sortie de nuit|hors créneau|heure de nuit",
+  "depuis": "2026-12-09 23:30",
+  "statut": "reglee"
  }
 }
