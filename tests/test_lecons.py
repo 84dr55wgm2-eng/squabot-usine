@@ -2742,3 +2742,32 @@ def test_audit_regles_gemini():
     import inspect
     assert all("COMMENTAIRES" not in r[:40] for r in audit.regles())
     assert 'seulement=("github/",)' in inspect.getsource(audit.juger)
+
+
+def test_consignes_courtes_remplacent_les_longues(monkeypatch):
+    """09/12 (créateur : forfait du chat épuisé) : les consignes v3 (6 600 car.) sont remplacées en haut du Doc par la
+    version courte v4, une seule fois ; les règles complètes vivent dans un autre Doc."""
+    from squabot import passerelle, config
+    f = config.RACINE / "recettes" / "passerelle.CONSIGNES.txt"
+    if not f.exists(): return                              # recettes privées absentes (dépôt public seul)
+    assert len(f.read_text()) < 2000 and "=== CONSIGNES PERMANENTES v4" in f.read_text() and "FIN DES CONSIGNES" in f.read_text()
+    textes = ["=== CONSIGNES PERMANENTES v3 POUR GEMINI\n", "long texte\n", "=== FIN DES CONSIGNES ===\n", "[BOT] question\n"]
+    paras, n = [], 1
+    for t in textes:
+        paras.append({"startIndex": n, "endIndex": n + len(t), "paragraph": {"elements": [{"textRun": {"content": t}}]}}); n += len(t)
+    envoye = []
+    class S:
+        def get(self, *a, **k):
+            class R:
+                def json(self): return {"body": {"content": paras}}
+            return R()
+        def post(self, url, json):
+            envoye.append(json)
+            class R:
+                def raise_for_status(self): pass
+            return R()
+    monkeypatch.setattr(passerelle, "doc_id", lambda s=None: "x")
+    passerelle.consignes(S())
+    reqs = envoye[0]["requests"]
+    assert "deleteContentRange" in reqs[0] and reqs[0]["deleteContentRange"]["range"] == {"startIndex": 1, "endIndex": 1 + sum(len(t) for t in textes[:3])}
+    assert "insertText" in reqs[1] and "v4" in reqs[1]["insertText"]["text"]

@@ -48,15 +48,54 @@ def ecrire(texte, s=None):
 
 
 def consignes(s=None):
-    """Garde les consignes permanentes (recette privée) tout en haut du Doc ; les remet si elles ont disparu."""
+    """Consignes COURTES (v4, ~1 400 car.) tout en haut du Doc, relues à chaque passage de Gemini ; les anciennes
+    (v3, longues) sont retirées. Le détail vit dans le Doc « Règles complètes » (regles_completes), lu seulement par les
+    tâches « Gros travaux » (créateur, 09/12 : forfait du chat épuisé par des consignes relues pour rien)."""
     from . import config
     f = config.RACINE / "recettes" / "passerelle.CONSIGNES.txt"
     if not f.exists(): return
-    s = s or _session()
-    if "=== CONSIGNES PERMANENTES v3" in lire(s): return     # 09/12 : v2 placée au-dessus de l'ancienne
-    r = s.post(f"https://docs.googleapis.com/v1/documents/{doc_id(s)}:batchUpdate", json={"requests": [
-        {"insertText": {"location": {"index": 1}, "text": f.read_text()}}]})
-    r.raise_for_status(); print("consignes placées en haut du Doc", flush=True)
+    s = s or _session(); i = doc_id(s)
+    paras = []
+    for b in s.get(f"https://docs.googleapis.com/v1/documents/{i}").json().get("body", {}).get("content", []):
+        if "paragraph" in b:
+            t = "".join(e["textRun"]["content"] for e in b["paragraph"].get("elements", []) if "textRun" in e)
+            paras.append((b["startIndex"], b["endIndex"], t))
+    if any("=== CONSIGNES PERMANENTES v4" in t for _, _, t in paras): return
+    reqs = []
+    debut = next((d for d, _, t in paras if "=== CONSIGNES PERMANENTES" in t), None)
+    fin = next((e for _, e, t in paras if "FIN DES CONSIGNES" in t), None)
+    if debut is not None and fin is not None and fin > debut:
+        reqs.append({"deleteContentRange": {"range": {"startIndex": debut, "endIndex": fin}}})
+    reqs.append({"insertText": {"location": {"index": 1}, "text": f.read_text()}})
+    r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": reqs})
+    r.raise_for_status(); print("consignes courtes (v4) placées en haut du Doc", flush=True)
+
+
+def regles_completes():
+    """Doc « Règles complètes » (Drive du créateur, créé par le bot via la connexion drive.file) : créé s'il manque,
+    mis à jour si la recette change. Hors du dossier nettoyé par nettoyer_drive."""
+    import hashlib, requests
+    from . import config
+    f = config.RACINE / "recettes" / "passerelle.REGLES.txt"
+    if not f.exists(): return
+    texte = f.read_text(); h = hashlib.sha1(texte.encode()).hexdigest()
+    e = _etat()
+    if e.get("regles_hash") == h: return
+    jeton = _jeton_drive(); a = {"Authorization": f"Bearer {jeton}"}
+    if e.get("regles_id"):
+        r = requests.patch(f"https://www.googleapis.com/upload/drive/v3/files/{e['regles_id']}?uploadType=media",
+                           headers={**a, "Content-Type": "text/plain; charset=utf-8"}, data=texte.encode(), timeout=60)
+        if r.status_code == 404: e.pop("regles_id", None)
+        else: r.raise_for_status()
+    if not e.get("regles_id"):
+        limite = "squabot-regles"
+        corps = (f"--{limite}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
+                 + json.dumps({"name": "Règles complètes", "mimeType": "application/vnd.google-apps.document"}, ensure_ascii=False)
+                 + f"\r\n--{limite}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n{texte}\r\n--{limite}--").encode()
+        r = requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+                          headers={**a, "Content-Type": f"multipart/related; boundary={limite}"}, data=corps, timeout=60)
+        r.raise_for_status(); e["regles_id"] = r.json()["id"]
+    e["regles_hash"] = h; _sauver_etat(e); print("Doc « Règles complètes » à jour", flush=True)
 
 
 def elaguer(s=None):
@@ -98,6 +137,8 @@ def recolter():
     f = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
     deja = f.read_text() if f.exists() else "# Réponses de Gemini (chat du créateur) via le Doc Passerelle\n"
     consignes()
+    try: regles_completes()
+    except Exception as ex: print("  règles complètes :", str(ex)[:150], flush=True)
     try: scripts()
     except Exception as e: print("  scripts Gemini :", str(e)[:200], flush=True)
     nouv = [l.strip() for l in lire().splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
