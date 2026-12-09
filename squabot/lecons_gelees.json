@@ -1717,5 +1717,13 @@
   "motif": "kaggle.*(queued|file d'attente)",
   "depuis": "2026-12-08",
   "statut": "reglee"
+ },
+ "titre-morceau-de-json": {
+  "id": "titre-morceau-de-json",
+  "symptome": "Story2fou (express Goretzka, 09/12) publiée avec le titre « formule_accroche\": \"question » : la liste de titres de l'IA était mal réparée, le tournoi a pris un morceau de JSON comme candidat et le juge l'a préféré.",
+  "regle": "Un titre ne contient jamais de guillemets droits, crochets, accolades ni mot_avec_tiret_bas, et ne finit pas par une virgule : il est écarté au tournoi et bloqué au contrôle, pour TOUTES les chaînes, express compris.",
+  "motif": "titre cassé",
+  "depuis": "2026-12-09",
+  "statut": "reglee"
  }
 }
