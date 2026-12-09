@@ -418,6 +418,21 @@ def deposer(mp4, nom, e, mime="video/mp4"):
     r2.raise_for_status(); return r2.json().get("webViewLink") or f"https://drive.google.com/file/d/{r2.json()['id']}/view"
 
 
+def nettoyer_drive(e, heures=36):
+    """09/12 (créateur : « mettre à jour le cloud où il y a les vidéos pour ménager le stockage ») : les copies allégées
+    et planches déposées pour Gemini sont supprimées 36 h après dépôt (le verdict est rendu en quelques minutes).
+    Le bot ne voit que ses propres fichiers (accès drive.file) : rien d'autre du Drive ne peut être touché."""
+    import requests
+    jeton = _jeton_drive(); dossier = _dossier_drive(e, jeton); h = {"Authorization": f"Bearer {jeton}"}
+    limite = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=heures)).strftime("%Y-%m-%dT%H:%M:%S")
+    r = requests.get("https://www.googleapis.com/drive/v3/files", headers=h, timeout=30, params={
+        "q": f"'{dossier}' in parents and createdTime < '{limite}' and trashed = false", "fields": "files(id,name)", "pageSize": 100})
+    r.raise_for_status(); n = 0
+    for f in r.json().get("files", []):
+        if requests.delete(f"https://www.googleapis.com/drive/v3/files/{f['id']}", headers=h, timeout=30).ok: n += 1
+    if n: print(f"  Drive : {n} ancien(s) fichier(s) supprimé(s)", flush=True)
+
+
 def avant_publication(e, n=2):
     """Jusqu'à n vidéos prêtes (pas encore publiques) par passage : Drive + demande de verdict à Gemini."""
     import subprocess, tempfile, datetime as dt
@@ -459,6 +474,8 @@ def avant_publication(e, n=2):
                "correction chiffrée). Le bot NE VOIT PAS la vidéo : décris tout ce qu'il doit savoir, ne suppose rien.")
         print(f"  envoyée à Gemini avant publication : {v['id']}", flush=True)
     e["drive_vues2"] = sorted(vues)[-500:]
+    try: nettoyer_drive(e)
+    except Exception as x: print("  nettoyage Drive :", str(x)[:150], flush=True)
 
 
 def _plans(v):
