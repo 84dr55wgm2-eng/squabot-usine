@@ -2649,3 +2649,10 @@ def test_passerelle_alterne_avec_l_api(tmp_path, monkeypatch):
     import json, datetime
     (tmp_path / "_sature.json").write_text(json.dumps({"le": datetime.datetime.now(datetime.timezone.utc).isoformat()}))
     assert not any(passerelle.chat_disponible("c", f"x{i}") for i in range(10))
+
+
+def test_autre_sport_reconnu():
+    """09/12 : le créneau « autre sport » de Story2fou prend le sujet le plus chaud hors foot."""
+    from squabot.redacteur import AUTRE_SPORT
+    assert AUTRE_SPORT.search("Wembanyama claque 40 points") and AUTRE_SPORT.search("Ciryl Gane KO à l'UFC")
+    assert not AUTRE_SPORT.search("Mbappé marque un doublé contre l'OM")

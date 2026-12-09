@@ -352,6 +352,11 @@ def dementi(sujet):
     return None
 
 
+AUTRE_SPORT = re.compile(r"\b(NBA|basket|Wembanyama|UFC|MMA|boxe|Gane|F1|Formule 1|Grand Prix|Verstappen|Hamilton|Leclerc|"
+                         r"rugby|Top 14|XV de France|Dupont|tennis|Djokovic|Alcaraz|Sinner|Roland|handball|cyclisme|Tour de France|"
+                         r"Pogačar|Pogacar|ski|biathlon|athlétisme|natation|Marchand|NFL|Super Bowl|NHL|hockey|JO|olympique)\b", re.I)
+
+
 def sujets_actu(cid, theme, utilises, vids):
     """Sujets chauds de la veille du thème (Reddit, Google Actus, tendances), sans politique, pas déjà traités."""
     deja = set(re.findall(r"\w{4,}", _norm_slug(" ".join(v.get("titre") or "" for v in vids if v.get("compte") == cid))))
@@ -764,6 +769,12 @@ def rediger(jours=3, max_par_chaine=3):
             if n >= max_par_chaine: break
             matiere = None
             if mode == "actu":
+                # 09/12 (créateur : « on parle de l'autre sport qui fait le plus de buzz en ce moment ») : au créneau
+                # `autre_sport` de la chaîne, le sujet le plus chaud qui n'est PAS du foot passe en tête.
+                if compte.get("autre_sport") and str(creneau).endswith(str(compte["autre_sport"])):
+                    i = next((k for k, t in enumerate(sujets) if AUTRE_SPORT.search(t)), None)
+                    if i is not None:
+                        sujets.insert(0, sujets.pop(i)); print(f"  créneau autre sport : « {sujets[0][:60]} »", flush=True)
                 while sujets and not matiere:
                     s = sujets.pop(0)
                     d = dementi(s)
