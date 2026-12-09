@@ -232,7 +232,11 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     if (d / f"{rid}.json").exists(): return
     (d / f"{rid}.json").write_text(json.dumps({"cid": cid, "theme": theme_id, "mode": mode, "matiere": matiere,
                                                 "creneau": creneau, "le": datetime.datetime.now(datetime.timezone.utc).isoformat()}, ensure_ascii=False, default=str))
-    consigne = "\n\n".join(_texte(m) for m in messages)[-24000:]
+    # 09/12 (bilan Gemini : 39/39 demandes coupées au début, sujet et clips perdus) : la demande du créneau (sujet,
+    # articles, clips) passe EN PREMIER et entière ; la consigne générale suit, coupée par la fin s'il faut.
+    parts = [_texte(m) for m in messages]
+    consigne = ("SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n"
+                + "\n\n".join(parts[:-1]))[:24000]
     ecrire(f"SCRIPT À ÉCRIRE id={rid}\nRéponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, "
            f"avec en plus la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n{consigne}")
     print(f"  demande d'écriture envoyée au conseiller Gemini ({rid})", flush=True)
@@ -245,7 +249,9 @@ def script_direct(cid, mode, creneau, messages, minutes=35):
     from .llm import extraire_json
     if sature("chat"): print("  chat Gemini saturé (quota) : clé API directement", flush=True); return None
     rid = f"essai-{cid}-{datetime.datetime.now().strftime('%d%H%M%S')}"
-    consigne = "\n\n".join(_texte(m) for m in messages)[-24000:]
+    parts = [_texte(m) for m in messages]
+    consigne = ("SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n"
+                + "\n\n".join(parts[:-1]))[:24000]
     ecrire(f"SCRIPT À ÉCRIRE id={rid} (VIDÉO D'ESSAI, mode vitrine : montre tout ce que le moteur sait faire)\n"
            f"Réponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, avec en plus la clé "
            f"\"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n{consigne}")

@@ -2693,3 +2693,14 @@ def test_animaux_wtf_reconnus():
     t = config.themes()["insolite-wtf"]["mots_requis"]
     for titre in ("Schwarzenegger partage sa salade avec son poney", "L'oie qui frime", "Un alligator dans la piscine"):
         assert re.search(t, titre), titre
+
+
+def test_demande_script_sujet_en_tete(tmp_path, monkeypatch):
+    """09/12 (bilan Gemini) : la demande SCRIPT À ÉCRIRE était coupée au début ; le sujet doit passer en premier."""
+    from squabot import passerelle
+    vu = []
+    monkeypatch.setattr(passerelle, "ecrire", lambda t, s=None: vu.append(t))
+    monkeypatch.setattr(passerelle, "ATTENTE", lambda: tmp_path)
+    msgs = [{"role": "system", "content": "x" * 40000}, {"role": "user", "content": "SUJET : Witsel"}]
+    passerelle.demander_script("story2fou", "t", "actu", {}, "2026-12-09 12:30", msgs)
+    assert "SUJET : Witsel" in vu[0][:600]
