@@ -2683,3 +2683,13 @@ def test_reponse_floue_relancee(tmp_path, monkeypatch):
     assert len(envoyes) == 1 and "dynamiser" in envoyes[0] and "115" not in envoyes[0]
     passerelle.relancer_si_flou(["[GEMINI] Le rythme est un peu lent, il faudrait dynamiser."])
     assert len(envoyes) == 1
+
+
+def test_animaux_wtf_reconnus():
+    """09/12 (ronde) : « … sa salade avec son poney » jeté comme hors sujet sur WTF Club (animaux) : la liste des
+    mots requis du thème doit couvrir les animaux courants."""
+    import re
+    from squabot import config
+    t = config.themes()["insolite-wtf"]["mots_requis"]
+    for titre in ("Schwarzenegger partage sa salade avec son poney", "L'oie qui frime", "Un alligator dans la piscine"):
+        assert re.search(t, titre), titre
