@@ -141,3 +141,91 @@ def scripts():
         d.mkdir(parents=True, exist_ok=True); (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
         faits.append(v["id"]); print(f"  écrite par le conseiller Gemini : {v['id']} pour {a['creneau']}", flush=True)
     return faits
+
+
+# 09/12 (créateur : « le bot doit toujours être en train d'écrire à Gemini, jamais de stop ; une tâche bloquée attend sa
+# solution, de nous ou de Gemini, et le bot passe à autre chose en attendant ») : à chaque passage (5 min),
+# 1) tout atelier GitHub en échec depuis le dernier passage devient une QUESTION à Gemini (cause + journal) ;
+# 2) au moins un message utile par quart d'heure, à tour de rôle (sujets, critique, script à relire, effets, chaîne).
+ETAT = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_etat.json"
+ORDRE = ("sujets", "script", "effets", "question_chaine")
+
+
+def _etat():
+    try: return json.loads(ETAT().read_text())
+    except Exception: return {}
+
+
+def _gh(chemin):
+    import urllib.request
+    req = urllib.request.Request("https://api.github.com/repos/" + chemin, headers={
+        "Authorization": "Bearer " + os.environ.get("GITHUB_TOKEN", ""), "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=30) as r: return r.read()
+
+
+def blocages(e):
+    """Ateliers en échec depuis le dernier passage → une question à Gemini par atelier (pas deux fois le même lancement)."""
+    if not os.environ.get("GITHUB_TOKEN"): return 0
+    vus = set(e.get("echecs_vus", [])); n = 0
+    runs = json.loads(_gh("84dr55wgm2-eng/squabot-usine/actions/runs?status=failure&per_page=10"))["workflow_runs"]
+    if "echecs_vus" not in e:                     # premier passage : les vieux échecs ne sont pas renvoyés
+        e["echecs_vus"] = [str(r["id"]) for r in runs]; return 0
+    for run in runs:
+        if str(run["id"]) in vus: continue
+        vus.add(str(run["id"]))
+        if run["name"] in ("Passerelle Gemini",): continue
+        journal = ""
+        try:
+            jobs = json.loads(_gh(f"84dr55wgm2-eng/squabot-usine/actions/runs/{run['id']}/jobs"))["jobs"]
+            j = next((j for j in jobs if j.get("conclusion") == "failure"), None)
+            if j:
+                brut = _gh(f"84dr55wgm2-eng/squabot-usine/actions/jobs/{j['id']}/logs").decode(errors="replace")
+                lignes = [l[29:] for l in brut.splitlines() if any(m in l for m in ("rror", "impossible", "refus", "Traceback", "429", "échec"))]
+                journal = " | ".join(lignes[-6:])[:1500]
+        except Exception as x: journal = f"(journal illisible : {x})"
+        ecrire(f"QUESTION — BLOCAGE de l'atelier « {run['name']} » ({run['created_at']}). Ce que dit le journal : {journal or '?'}\n"
+               "Dis-moi la cause la plus probable et ce que je dois faire (réglage, contournement, ou attendre). Le travail "
+               "continue ailleurs en attendant ta réponse.")
+        n += 1
+    e["echecs_vus"] = sorted(vus)[-200:]
+    return n
+
+
+def agenda(e):
+    """Un message utile à tour de rôle, au plus un par quart d'heure."""
+    import time
+    if time.time() - e.get("dernier_message", 0) < 14 * 60: return False
+    from . import config
+    tour = ORDRE[e.get("tour", 0) % len(ORDRE)]; e["tour"] = e.get("tour", 0) + 1
+    comptes = [c for c, v in config.comptes().items() if v.get("actif", True)]
+    cid = comptes[e["tour"] % len(comptes)] if comptes else "story2fou"
+    nom = (config.comptes().get(cid) or {}).get("nom", cid)
+    if tour == "sujets":
+        ecrire(f"SUJETS — chaîne {nom} : donne les 5 meilleurs sujets des dernières 12 h (moment visible à l'image, source + lien).")
+    elif tour == "script":
+        vids = []
+        for f in (config.RACINE / "data" / "videos").glob("*/video.json"):
+            try: v = json.loads(f.read_text())
+            except Exception: continue
+            if v.get("statut") in ("a_fabriquer", "prete") and v.get("compte") == cid: vids.append(v)
+        if not vids: return False
+        v = sorted(vids, key=lambda v: str(v.get("date_prevue")))[0]
+        ecrire(f"SCRIPT — relis avant fabrication ({nom}, prévue {v.get('date_prevue')}) : titre « {v.get('titre')} »\n"
+               f"Texte dit : {v.get('script', '')[:1500]}\nPlans : {json.dumps(v.get('plans', []), ensure_ascii=False)[:2500]}")
+    elif tour == "effets":
+        ecrire("MONTAGE — invente 3 effets de motion design verticaux (1080×1920) qu'on n'a pas encore, utiles pour nos Shorts "
+               "d'actu : nom, à quoi il sert, description animation seconde par seconde. Une ligne [GEMINI-RÈGLE] si c'est durable.")
+    else:
+        ecrire(f"QUESTION — chaîne {nom} : qu'est-ce qui manque le plus à nos Shorts pour doubler les vues cette semaine ? "
+               "Une décision concrète, une seule, et comment on mesure si ça marche.")
+    e["dernier_message"] = time.time()
+    return True
+
+
+def tour():
+    """Appelé toutes les 5 min : récolte, blocages → questions, agenda. Jamais d'arrêt : chaque étape est isolée."""
+    e = _etat()
+    for etape in (recolter, lambda: blocages(e), lambda: agenda(e)):
+        try: etape()
+        except Exception as x: print("  passerelle :", str(x)[:200], flush=True)
+    ETAT().parent.mkdir(parents=True, exist_ok=True); ETAT().write_text(json.dumps(e, ensure_ascii=False))
