@@ -225,7 +225,72 @@ def agenda(e):
 def tour():
     """Appelé toutes les 5 min : récolte, blocages → questions, agenda. Jamais d'arrêt : chaque étape est isolée."""
     e = _etat()
-    for etape in (recolter, lambda: blocages(e), lambda: agenda(e)):
+    for etape in (recolter, lambda: blocages(e), lambda: avant_publication(e), lambda: agenda(e)):
         try: etape()
         except Exception as x: print("  passerelle :", str(x)[:200], flush=True)
     ETAT().parent.mkdir(parents=True, exist_ok=True); ETAT().write_text(json.dumps(e, ensure_ascii=False))
+
+
+# 09/12 (créateur : Drive branché) : chaque vidéo fabriquée et pas encore publique est déposée dans le Drive du créateur
+# (dossier « Passerelle vidéos », créé par le bot ; permission drive.file = le bot ne voit que ses propres fichiers),
+# et Gemini la regarde AVANT publication.
+def _jeton_drive():
+    import urllib.parse, urllib.request
+    from . import coffre
+    r = coffre.lire("drive", "createur")
+    if not r: raise RuntimeError("Drive pas branché")
+    corps = urllib.parse.urlencode({"client_id": os.environ["GOOGLE_CLIENT_ID"], "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
+                                    "refresh_token": r["refresh_token"], "grant_type": "refresh_token"}).encode()
+    with urllib.request.urlopen("https://oauth2.googleapis.com/token", corps, timeout=30) as rep:
+        return json.load(rep)["access_token"]
+
+
+def _dossier_drive(e, jeton):
+    import requests
+    if e.get("dossier_drive"): return e["dossier_drive"]
+    r = requests.post("https://www.googleapis.com/drive/v3/files", headers={"Authorization": f"Bearer {jeton}"},
+                      json={"name": "Passerelle vidéos", "mimeType": "application/vnd.google-apps.folder"}, timeout=30)
+    r.raise_for_status(); e["dossier_drive"] = r.json()["id"]; return e["dossier_drive"]
+
+
+def deposer(mp4, nom, e):
+    """Dépose un mp4 dans le Drive du créateur → lien à donner à Gemini."""
+    import requests
+    jeton = _jeton_drive(); dossier = _dossier_drive(e, jeton)
+    h = {"Authorization": f"Bearer {jeton}"}
+    r = requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink",
+                      headers={**h, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4"},
+                      json={"name": nom, "parents": [dossier]}, timeout=30)
+    r.raise_for_status()
+    with open(mp4, "rb") as f:
+        r2 = requests.put(r.headers["Location"], data=f, headers={"Content-Type": "video/mp4"}, timeout=600)
+    r2.raise_for_status(); return r2.json().get("webViewLink") or f"https://drive.google.com/file/d/{r2.json()['id']}/view"
+
+
+def avant_publication(e, n=2):
+    """Jusqu'à n vidéos prêtes (pas encore publiques) par passage : Drive + demande de verdict à Gemini."""
+    import subprocess, tempfile, datetime as dt
+    from pathlib import Path
+    from . import config
+    vues = set(e.get("drive_vues", [])); faites = 0
+    maintenant = dt.datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M")
+    for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json")):
+        if faites >= n: break
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v["id"] in vues or not v.get("video_url") or str(v.get("date_prevue", "")) < maintenant: continue
+        if v.get("statut") not in ("prete", "envoyee"): continue
+        with tempfile.TemporaryDirectory() as tmp:
+            depot = v["video_url"].split("github.com/")[-1].split("/releases")[0]
+            r = subprocess.run(["gh", "release", "download", v["id"], "-R", depot, "-p", "video.mp4", "-D", tmp],
+                               capture_output=True, text=True, env={**os.environ, "GH_TOKEN": os.environ.get("SQUABOT_TOKEN", "")})
+            mp4 = Path(tmp) / "video.mp4"
+            if r.returncode != 0 or not mp4.exists(): print("  vidéo introuvable :", v["id"], r.stderr[-120:], flush=True); continue
+            lien = deposer(mp4, f"{v['id']}.mp4", e)
+        vues.add(v["id"]); faites += 1
+        ecrire(f"MONTAGE AVANT PUBLICATION id={v['id']} — chaîne {v.get('compte')}, prévue {v.get('date_prevue')} (heure de Paris). "
+               f"Regarde la vidéo : {lien}\nTitre : {v.get('titre')}\nTexte dit : {v.get('script', '')[:1200]}\n"
+               f"Réponds d'abord une ligne « [GEMINI] VERDICT id={v['id']} : PUBLIER » ou « … : À CORRIGER : <défauts graves> », "
+               "puis ta critique plan par plan selon les consignes [BOT] MONTAGE.")
+        print(f"  envoyée à Gemini avant publication : {v['id']}", flush=True)
+    e["drive_vues"] = sorted(vues)[-500:]
