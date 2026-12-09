@@ -1,0 +1,15 @@
+{
+ "nom": "titlecard-lockup-vertical",
+ "description": "Une carte de titre minimaliste et élégante avec animation fluide, idéale pour introduire une section ou un sujet dans un Short.",
+ "parametres": {
+  "wordmark": "TITRE",
+  "label": "SOUS-TITRE",
+  "kicker": "INTRODUCTION",
+  "couleur": "#71f5a7",
+  "duree": "4"
+ },
+ "html": "<style>\n  @font-face { font-family: 'T'; src: url('police.otf'); }\n  #root {\n    width: 1080px; height: 1920px;\n    background: #0b0c0e;\n    display: flex; justify-content: center; align-items: center;\n    font-family: 'T', sans-serif; color: #f8fafc;\n    overflow: hidden;\n  }\n  .lockup { display: flex; flex-direction: column; align-items: center; }\n  .kicker { font-size: 60px; letter-spacing: 0.3em; text-transform: uppercase; margin-bottom: 40px; }\n  .wordmark { font-size: 140px; font-weight: 700; margin: 20px 0; }\n  .rule { width: 500px; height: 4px; background: {{couleur}}; margin: 20px 0; }\n  .label { font-size: 70px; letter-spacing: 0.2em; text-transform: uppercase; margin-top: 40px; }\n</style>\n\n<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n  <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n    <div class=\"lockup\">\n      <div class=\"kicker\">{{kicker}}</div>\n      <div class=\"wordmark\">{{wordmark}}</div>\n      <div class=\"rule\" id=\"rule\"></div>\n      <div class=\"label\">{{label}}</div>\n    </div>\n  </div>\n</div>\n\n<script src=\"gsap.min.js\"></script>\n<script>\n  var tl = gsap.timeline({paused: true});\n  var D = {{duree}};\n  \n  tl.fromTo(\".kicker\", {autoAlpha: 0, y: 50}, {autoAlpha: 1, y: 0, duration: 0.8}, 0.2)\n    .fromTo(\".wordmark\", {autoAlpha: 0, scale: 0.96}, {autoAlpha: 1, scale: 1, duration: 1, ease: \"power2.out\"}, 0.4)\n    .fromTo(\".rule\", {scaleX: 0, transformOrigin: \"left center\"}, {scaleX: 1, duration: 0.8, ease: \"power2.out\"}, 0.8)\n    .fromTo(\".label\", {autoAlpha: 0, y: 30}, {autoAlpha: 1, y: 0, duration: 0.8}, 1.2);\n\n  window.__timelines = window.__timelines || {};\n  window.__timelines[\"motion\"] = tl;\n</script>",
+ "source": "titlecard-lockup",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}
