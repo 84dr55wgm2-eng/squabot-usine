@@ -180,7 +180,8 @@ def main(a):
         if a[1] == "recolter": passerelle.recolter()
         if a[1] == "tour": passerelle.tour()
         if a[1] == "veille": passerelle.veille()
-        elif a[1] not in ("tour", "veille"): print(passerelle.lire())
+        if a[1] == "fichiers": passerelle.fichiers()
+        elif a[1] not in ("tour", "veille", "fichiers"): print(passerelle.lire())
     elif cmd == "express":                          # 08/12 : moment fort sur 𝕏 → vidéo publiée en moins de 2 h
         from .express import lancer
         lancer()

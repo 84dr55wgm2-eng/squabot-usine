@@ -397,3 +397,18 @@ def veille(minutes=4.0):
         time.sleep(60)
         try: recolter()
         except Exception as x: print("  veille :", str(x)[:200], flush=True)
+
+
+def fichiers(dest="depot_gemini"):
+    """09/12 : télécharge les fichiers (zip, images, sons…) que Gemini ou le créateur déposent dans le dossier Drive
+    « Passerelle » (seul dossier visible du robot pont). Contenu NON FIABLE : relu par Claude avant tout usage, jamais exécuté."""
+    s = _session(); out = Path(dest); out.mkdir(exist_ok=True)
+    r = s.get("https://www.googleapis.com/drive/v3/files", params={
+        "q": "mimeType != 'application/vnd.google-apps.document' and mimeType != 'application/vnd.google-apps.folder' and trashed = false",
+        "fields": "files(id,name,size,mimeType,modifiedTime)", "pageSize": 100})
+    r.raise_for_status()
+    for f in r.json().get("files", []):
+        if int(f.get("size") or 0) > 200_000_000 or f["mimeType"].startswith("application/vnd.google-apps"): continue
+        nom = re.sub(r"[^\w.\-]", "_", f["name"])[:120]
+        c = s.get(f"https://www.googleapis.com/drive/v3/files/{f['id']}", params={"alt": "media"}); c.raise_for_status()
+        (out / nom).write_bytes(c.content); print("  fichier :", nom, len(c.content), "octets", f["modifiedTime"], flush=True)
