@@ -39,6 +39,11 @@ def lancer():
         if faites and max(v.get("ecrite_le", "") for v in faites) > (maintenant - dt.timedelta(hours=ECART_H)).isoformat():
             print(f"{cid} : express trop récent", flush=True); continue
         posts = [p for p in choix.get(cid, []) if p.get("buzz", 0) >= SEUIL and r._cle(p["url"]) not in utilises]
+        # 09/12 : les veilles de Gemini (chat du créateur) passent en premier ; mêmes garde-fous (2 articles, pas de démenti)
+        from . import passerelle
+        for d in passerelle.idees(compte.get("nom", cid), FENETRE_H):
+            u = (d.get("liens") or [""])[-1] or d["ligne"][:80]
+            if r._cle(u) not in utilises: posts.insert(0, {"url": u, "texte": d["moment"], "buzz": SEUIL, "gemini": True})
         print(f"{cid} : {len(posts)} moment(s) fort(s) des {FENETRE_H} dernières heures", flush=True)
         theme = config.themes().get(compte.get("theme"), {})
         for p in posts[:2]:

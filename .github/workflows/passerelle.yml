@@ -40,5 +40,5 @@ jobs:
         working-directory: donnees
         run: |
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          for p in data/analyse/gemini_passerelle.md data/analyse/passerelle_attente data/analyse/passerelle_etat.json data/videos; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
+          for p in data/analyse/gemini_passerelle.md data/analyse/gemini_idees.jsonl data/analyse/passerelle_attente data/analyse/passerelle_etat.json data/videos; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
           for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done

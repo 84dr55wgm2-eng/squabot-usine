@@ -2,7 +2,7 @@
 `pont` (compte de service Google Cloud, clé dans le secret GOOGLE_PONT_JSON). Le robot ne voit QUE ce que le créateur
 lui partage (le dossier Passerelle) ; jamais le compte Google du créateur. Gemini (chat du téléphone) lit le Doc,
 répond dedans, et le bot relit ses réponses."""
-import datetime, json, os
+import datetime, json, os, re
 from zoneinfo import ZoneInfo
 
 PORTEES = ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/documents"]
@@ -67,7 +67,43 @@ def recolter():
     print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
     try: verdicts(nouv)
     except Exception as e: print("  verdicts :", str(e)[:200], flush=True)
+    try: ranger_idees(nouv)
+    except Exception as e: print("  idées :", str(e)[:200], flush=True)
     return nouv
+
+
+def ranger_idees(nouv):
+    """09/12 : les veilles de Gemini (sport, insolite, streamers, bouffe) écrivent « [GEMINI-IDÉE] chaîne | moment |
+    date | sources | lien ». Rangées avec l'heure de récolte dans gemini_idees.jsonl, lues par l'actu express."""
+    import datetime as dt
+    from . import config
+    f = config.RACINE / "data" / "analyse" / "gemini_idees.jsonl"
+    with f.open("a") as o:
+        for l in nouv:
+            if not l.startswith("[GEMINI-ID"): continue
+            parts = [x.strip() for x in l.split("]", 1)[1].split("|")]
+            if len(parts) < 2: continue
+            liens = re.findall(r"https?://\S+", l)
+            o.write(json.dumps({"le": dt.datetime.now(dt.timezone.utc).isoformat(), "chaine": parts[0], "moment": parts[1],
+                                "liens": liens, "ligne": l[:1000]}, ensure_ascii=False) + "\n")
+
+
+def idees(nom_chaine, heures=2):
+    """Idées de Gemini récoltées depuis moins de `heures` pour une chaîne (nom affiché, ex. « Story2fou »)."""
+    import datetime as dt
+    from . import config
+    f = config.RACINE / "data" / "analyse" / "gemini_idees.jsonl"
+    if not f.exists(): return []
+    lim = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=heures); r = []
+    for l in f.read_text().splitlines():
+        try: d = json.loads(l)
+        except Exception: continue
+        if dt.datetime.fromisoformat(d["le"]) >= lim and _norm(nom_chaine) in _norm(d["chaine"]): r.append(d)
+    return r[::-1]
+
+
+def _norm(t):
+    return re.sub(r"[^a-z0-9]", "", str(t).lower())
 
 
 def rapport():

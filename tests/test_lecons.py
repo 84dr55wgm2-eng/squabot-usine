@@ -2611,3 +2611,13 @@ def test_express_pas_la_nuit():
     from squabot import express
     assert not express.de_jour({}, dt.datetime(2026, 12, 9, 3, 0))
     assert express.de_jour({}, dt.datetime(2026, 12, 9, 18, 0))
+
+
+def test_idees_gemini_vers_express(tmp_path, monkeypatch):
+    """09/12 : une ligne [GEMINI-IDÉE] des veilles Gemini est rangée et relue par l'actu express (moins de 2 h)."""
+    from squabot import passerelle, config
+    monkeypatch.setattr(config, "RACINE", tmp_path); (tmp_path / "data" / "analyse").mkdir(parents=True)
+    passerelle.ranger_idees(["[GEMINI-IDÉE] Story2fou | but de 50 m de X | 09/12 20 h | https://a.fr https://b.fr | https://x.com/v/1"])
+    i = passerelle.idees("Story2fou")
+    assert i and i[0]["moment"].startswith("but") and i[0]["liens"][-1] == "https://x.com/v/1"
+    assert not passerelle.idees("WTF Club")
