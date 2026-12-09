@@ -1,3 +1,4 @@
+import re
 """Emballage d'une vidéo : formules d'accroche, contrôle titre + miniature, tournoi de titres.
 
 Idées reprises (reformulées en français, adaptées aux Shorts) de Jakeschincariol/youtube-agent-skill (MIT) :
@@ -66,9 +67,14 @@ def tournoi(v, compte, tops=None):
     connaît les titres gagnants de la chaîne. Écrit v["titre"], v["tournoi_titres"]. Ne lève jamais."""
     mini = (v.get("miniature") or {}).get("titre", "")
     cands = []
+    from .qualite import titre_casse
+    bruts = []
     for t in [v.get("titre")] + list(v.get("titres_possibles") or []):
-        t = str(t or "").strip().strip('"«» ')
-        if t and t.lower() not in {c.lower() for c in cands}: cands.append(t)
+        bruts += re.split(r'"\s*,\s*"', str(t or ""))          # 09/12 : liste JSON collée en une seule chaîne
+    for t in bruts:
+        t = str(t or "").strip().strip('"«»[], ')
+        if titre_casse(t): continue                              # 09/12 (leçon titre-morceau-de-json)
+        if t.lower() not in {c.lower() for c in cands}: cands.append(t)
     if len(cands) < 2: return v
     notes = {t: controle(t, mini) for t in cands}
     gardes = sorted(cands, key=lambda t: -notes[t][0])[:5]

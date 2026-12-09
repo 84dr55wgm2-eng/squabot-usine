@@ -61,6 +61,16 @@ MINEUR = re.compile(r"[ée]coli[èe]re?s?|coll[ée]gien(ne)?s?|lyc[ée]en(ne)?s?
 VOIX_SECOURS = ("pocket", "edge", "kokoro", "edge-multi", "voxcpm-timbre", "voxcpm-autre")   # 06/12 : toute voix ≠ voix de la chaîne
 
 
+# 09/12 (leçon titre-morceau-de-json : Story2fou a publié « formule_accroche": "question » comme titre) : un titre
+# qui contient un morceau de JSON (guillemets droits, clé_avec_tiret_bas, crochets, accolades) est refusé partout.
+TITRE_CASSE = re.compile(r'["\[\]{}<>\\]|\b[a-z]+_[a-z_]+\b|^[\s,:;.\-]|[,:;\-]\s*$')
+
+
+def titre_casse(t):
+    t = str(t or "").strip()
+    return not t or len(t) < 8 or bool(TITRE_CASSE.search(t))
+
+
 def controler(v, autres=()):
     """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
     if v.get("type") == "compilation": return controler_compilation(v)
@@ -181,6 +191,7 @@ def controler(v, autres=()):
     if len(sortes) > 1: bloq.append(f"plusieurs appels à l'action ({', '.join(sorted(sortes))}) : une seule action par vidéo")
     titre = v.get("titre", "")
     if not titre: bloq.append("titre manquant")
+    elif titre_casse(titre): bloq.append(f"titre cassé (morceau de code ou de JSON) : « {titre} »")
     ia = sonne_ia(script)
     if len(ia) >= 2:     # leçon ecrit-comme-une-ia
         bloq.append(f"le script sonne écrit par une IA ({' ; '.join(ia[:4])}) : réécrire comme un vrai fan qui raconte à un pote")
