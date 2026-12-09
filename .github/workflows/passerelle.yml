@@ -6,7 +6,7 @@ on:
     inputs:
       message: {description: "Texte à écrire (vide = récolter les réponses)", default: ""}
   schedule: [{cron: "*/5 * * * *"}]   # 08/12 : 12 tâches Gemini (~toutes les 5 min)
-permissions: {contents: read, actions: read}
+permissions: {contents: read, actions: write}
 concurrency: {group: passerelle, cancel-in-progress: false}
 jobs:
   pont:
@@ -31,14 +31,18 @@ jobs:
       - run: pip install -q google-auth requests PyYAML json-repair==0.64.10 cryptography==50.0.1
       - run: if [ -n "$MSG" ]; then python -m squabot passerelle ecrire "$MSG"; fi; python -m squabot passerelle tour
       - name: "Veille : relire le Doc chaque minute jusqu'au prochain lancement"
-        if: github.event_name == 'schedule'
         run: python -m squabot passerelle veille
       - name: Rapport quotidien au conseiller (vers 16 h Ottawa)
-        if: github.event_name == 'schedule'
-        run: if [ "$(date -u +%H)" = "21" ] && [ "$(date -u +%M)" -lt 15 ]; then python -m squabot passerelle rapport; fi
+        run: if [ "$(date -u +%H)" = "21" ] && true; then python -m squabot passerelle rapport; fi
       - name: Enregistrer
         working-directory: donnees
         run: |
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          for p in data/analyse/gemini_passerelle.md data/analyse/gemini_idees.jsonl data/analyse/passerelle_attente data/analyse/passerelle_etat.json data/videos; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
+          for p in data/analyse/gemini_passerelle.md data/analyse/gemini_idees.jsonl data/analyse/gemini_effets.jsonl data/analyse/passerelle_attente data/analyse/passerelle_etat.json data/videos; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
           for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done
+      # 09/12 : les horaires « schedule » de GitHub ne partent pas sur ce dépôt (leçon horaires-github) : la passerelle se
+      # relance elle-même à la fin de chaque tour (boucle continue) ; le cœur la relance aussi toutes les 30 min en secours.
+      - name: Se relancer
+        if: always()
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: bash outils/relancer.sh passerelle.yml --repo "${{ github.repository }}" || true

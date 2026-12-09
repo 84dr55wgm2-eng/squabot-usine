@@ -27,6 +27,7 @@ jobs:
           }
           for i in $(seq 1 12); do
             lance publier.yml
+            lance passerelle.yml           # 09/12 : secours de la boucle de la passerelle (Gemini du chat)
             lance fabriquer.yml
             lance veille.yml
             lance tendances.yml

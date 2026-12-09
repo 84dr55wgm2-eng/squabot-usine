@@ -80,6 +80,12 @@ def ranger_idees(nouv):
     f = config.RACINE / "data" / "analyse" / "gemini_idees.jsonl"
     with f.open("a") as o:
         for l in nouv:
+            if l.startswith("[GEMINI-EFFET]"):           # 09/12 : effet codé par Gemini (HTML/GSAP sur une ligne)
+                nom, _, code = l.split("]", 1)[1].partition("|")
+                (config.RACINE / "data" / "analyse" / "gemini_effets.jsonl").open("a").write(json.dumps(
+                    {"le": dt.datetime.now(dt.timezone.utc).isoformat(), "nom": nom.strip()[:80], "html": code.strip()},
+                    ensure_ascii=False) + "\n")
+                continue
             if not l.startswith("[GEMINI-ID"): continue
             parts = [x.strip() for x in l.split("]", 1)[1].split("|")]
             if len(parts) < 2: continue
@@ -109,6 +115,9 @@ def _norm(t):
 def rapport():
     """Message quotidien au conseiller Gemini : nos vidéos des dernières 36 h (lien YouTube à regarder, vues, rétention)."""
     from . import config
+    e = _etat(); jour = datetime.date.today().isoformat()
+    if e.get("rapport_le") == jour: return                       # 09/12 : boucle continue → une seule fois par jour
+    e["rapport_le"] = jour; ETAT().parent.mkdir(parents=True, exist_ok=True); ETAT().write_text(json.dumps(e, ensure_ascii=False))
     try: par = json.loads((config.RACINE / "data" / "analyse" / "palmares.json").read_text())
     except Exception: return
     lignes = []
