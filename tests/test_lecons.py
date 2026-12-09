@@ -2644,10 +2644,11 @@ def test_passerelle_alterne_avec_l_api(tmp_path, monkeypatch):
     """09/12 : chat saturé → clé API pendant 3 h ; sinon 1 script sur 3 par l'API pour répartir les quotas."""
     from squabot import passerelle
     monkeypatch.setattr(passerelle, "ATTENTE", lambda: tmp_path)
+    monkeypatch.setattr(passerelle, "QUOTAS", lambda: tmp_path / "_quotas.json")
     tours = [passerelle.chat_disponible("c", f"2026-12-{j:02d} 1{h}:00") for j in range(1, 11) for h in range(6)]
     assert 0 < tours.count(False) < len(tours)
-    import json, datetime
-    (tmp_path / "_sature.json").write_text(json.dumps({"le": datetime.datetime.now(datetime.timezone.utc).isoformat()}))
+    monkeypatch.setattr(passerelle, "QUOTAS", lambda: tmp_path / "_quotas.json")
+    passerelle.noter_sature("chat")
     assert not any(passerelle.chat_disponible("c", f"x{i}") for i in range(10))
 
 
@@ -2656,3 +2657,16 @@ def test_autre_sport_reconnu():
     from squabot.redacteur import AUTRE_SPORT
     assert AUTRE_SPORT.search("Wembanyama claque 40 points") and AUTRE_SPORT.search("Ciryl Gane KO à l'UFC")
     assert not AUTRE_SPORT.search("Mbappé marque un doublé contre l'OM")
+
+
+def test_quotas_appris(tmp_path, monkeypatch):
+    """09/12 : chaque accès (chat, api) note sa saturation et sa durée ; le bot bascule seul sur l'autre."""
+    from squabot import passerelle
+    monkeypatch.setattr(passerelle, "ATTENTE", lambda: tmp_path)
+    monkeypatch.setattr(passerelle, "QUOTAS", lambda: tmp_path / "_quotas.json")
+    passerelle.noter_sature("chat")
+    assert passerelle.sature("chat") and not passerelle.chat_disponible("c", "x")
+    passerelle.noter_retour("chat")
+    assert not passerelle.sature("chat") and passerelle._quotas()["chat"]["durees_min"] == [0]
+    passerelle.noter_sature("api")
+    assert passerelle.chat_disponible("c", "x") and all(passerelle.chat_disponible("c", f"y{i}") for i in range(9))

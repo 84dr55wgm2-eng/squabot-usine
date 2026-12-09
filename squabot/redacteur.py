@@ -545,6 +545,10 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
                 v, qui, du_chat = du_chat, "gemini-chat (passerelle)", None
             else:
                 rep, qui = demander(messages, json_attendu=True, vision=(mode != "actu" or bool(matiere.get("clips"))))
+                try:
+                    from .passerelle import noter_retour
+                    noter_retour("api")
+                except Exception: pass
                 v = extraire_json(rep)
         except ValueError as e:                  # JSON mal formé (IA de repli) : on redemande
             print(f"  JSON illisible, nouvel essai ({e})"[:200], flush=True); continue
@@ -552,7 +556,8 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             print(f"  écriture impossible ({e})"[:300], flush=True)
             # 08/12 (créateur) : clé saturée → le conseiller Gemini du chat écrit à la place (Doc Passerelle)
             try:
-                from .passerelle import demander_script
+                from .passerelle import demander_script, noter_sature
+                if "429" in str(e) or "quota" in str(e).lower() or "épuis" in str(e).lower(): noter_sature("api")
                 demander_script(cid, compte.get("theme"), mode, matiere, creneau, messages)
             except Exception as e2: print("  secours passerelle :", str(e2)[:200], flush=True)
             return None

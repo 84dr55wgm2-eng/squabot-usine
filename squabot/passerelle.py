@@ -63,6 +63,7 @@ def recolter():
     except Exception as e: print("  scripts Gemini :", str(e)[:200], flush=True)
     nouv = [l.strip() for l in lire().splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
     if nouv:
+        noter_retour("chat")
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(deja.rstrip("\n") + "\n" + "\n".join(nouv) + "\n")
     print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
@@ -165,19 +166,52 @@ def attente_ecriture(cid, creneau):
     f.unlink()
     # 09/12 (créateur : « il peut se donner à fond sur l'API et revenir par la passerelle plus tard ») : une demande sans
     # réponse = le chat Gemini est sans doute au bout de son forfait ; on le note pour passer par la clé API 3 h.
-    (ATTENTE() / "_sature.json").write_text(json.dumps({"le": datetime.datetime.now(datetime.timezone.utc).isoformat()}))
+    noter_sature("chat")
     return "expiree"
+
+
+QUOTAS = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_attente" / "_quotas.json"
+
+
+def _quotas():
+    try: return json.loads(QUOTAS().read_text())
+    except Exception: return {}
+
+
+def noter_sature(acces, jusqu_a=None):
+    """09/12 (créateur : « prends en note la durée des quotas pour chaque accès, qu'il switch automatiquement ») :
+    acces = « chat » (Gemini du créateur via le Doc) ou « api » (clé). Sans heure connue, on prend la durée moyenne
+    apprise des saturations passées (3 h au départ)."""
+    q = _quotas(); a = q.setdefault(acces, {"durees_min": []})
+    maint = datetime.datetime.now(datetime.timezone.utc)
+    if a.get("sature_depuis") and not jusqu_a: return
+    d = a["durees_min"][-5:]; moy = sum(d) / len(d) if d else 180
+    a["sature_depuis"] = maint.isoformat()
+    a["jusqu_a"] = jusqu_a or (maint + datetime.timedelta(minutes=moy)).isoformat()
+    QUOTAS().parent.mkdir(parents=True, exist_ok=True); QUOTAS().write_text(json.dumps(q, indent=1))
+    print(f"  quota {acces} épuisé → autre accès jusqu'à {a['jusqu_a'][:16]} UTC", flush=True)
+
+
+def noter_retour(acces):
+    """L'accès répond de nouveau : on apprend combien de temps il a été bloqué."""
+    q = _quotas(); a = q.get(acces) or {}
+    if not a.get("sature_depuis"): return
+    duree = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(a["sature_depuis"])).total_seconds() / 60
+    a.setdefault("durees_min", []).append(round(duree)); a.pop("sature_depuis", None); a.pop("jusqu_a", None)
+    QUOTAS().write_text(json.dumps(q, indent=1)); print(f"  quota {acces} revenu après {round(duree)} min", flush=True)
+
+
+def sature(acces):
+    a = _quotas().get(acces) or {}
+    if not a.get("jusqu_a"): return False
+    return datetime.datetime.now(datetime.timezone.utc) < datetime.datetime.fromisoformat(a["jusqu_a"])
 
 
 def chat_disponible(cid="", creneau=""):
     """False = passer par la clé API : chat saturé il y a moins de 3 h, ou 1 script sur 3 (répartir les deux quotas)."""
     import zlib
-    f = ATTENTE() / "_sature.json"
-    if f.exists():
-        try:
-            le = datetime.datetime.fromisoformat(json.loads(f.read_text())["le"])
-            if datetime.datetime.now(datetime.timezone.utc) - le < datetime.timedelta(hours=3): return False
-        except Exception: pass
+    if sature("chat"): return False
+    if sature("api"): return True          # clé saturée : tout passe par le chat
     # 09/12 (créateur : « 40 min c'est trop long ») : une autre demande sans réponse depuis plus de 8 min = le chat ne
     # suit pas en ce moment → clé API tout de suite, sans attendre l'expiration de cette demande-ci.
     maintenant = datetime.datetime.now(datetime.timezone.utc)
@@ -207,6 +241,7 @@ def script_direct(cid, mode, creneau, messages, minutes=35):
     scripts() ne peut jamais en faire une vidéo à publier. → dict du script, ou None au bout de `minutes`."""
     import time
     from .llm import extraire_json
+    if sature("chat"): print("  chat Gemini saturé (quota) : clé API directement", flush=True); return None
     rid = f"essai-{cid}-{datetime.datetime.now().strftime('%d%H%M%S')}"
     consigne = "\n\n".join(_texte(m) for m in messages)[-24000:]
     ecrire(f"SCRIPT À ÉCRIRE id={rid} (VIDÉO D'ESSAI, mode vitrine : montre tout ce que le moteur sait faire)\n"
