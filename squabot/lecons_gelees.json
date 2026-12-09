@@ -1725,5 +1725,13 @@
   "motif": "titre cassé",
   "depuis": "2026-12-09",
   "statut": "reglee"
+ },
+ "express-pas-la-nuit": {
+  "id": "express-pas-la-nuit",
+  "symptome": "Express Goretzka publiée à 2 h du matin en France (20 h Ottawa) : audience endormie, et une vraie page tenue par un humain ne poste pas la nuit.",
+  "regle": "Une vidéo express ne sort qu'entre 8 h et 23 h (heure de Paris, audience française) ; la nuit, le moment est laissé aux créneaux du jour.",
+  "motif": "nuit en France",
+  "depuis": "2026-12-09",
+  "statut": "reglee"
  }
 }

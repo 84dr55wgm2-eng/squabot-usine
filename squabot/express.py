@@ -9,6 +9,14 @@ from . import config
 
 PARIS = ZoneInfo("Europe/Paris")
 SEUIL, MAX_JOUR, ECART_H, FENETRE_H = 1500, 3, 3, 2
+# 09/12 (créateur : « la nuit on se calme, les gens dorment ; une vraie page tenue par un humain ») : audience en France,
+# donc une express ne sort qu'entre 8 h et 23 h (Paris) = 2 h–17 h à Ottawa ; « express_heures: [debut, fin] » par chaîne.
+HEURES = (8, 23)
+
+
+def de_jour(compte, quand):
+    debut, fin = compte.get("express_heures") or HEURES
+    return debut <= quand.hour < fin
 
 
 def _express_du_jour(cid, vids, maintenant):
@@ -24,6 +32,8 @@ def lancer():
     if not comptes: print("aucune chaîne en express", flush=True); return []
     choix = x.candidats(par_chaine=5, heures=FENETRE_H, regarder_aussi=False, enregistrer=False)
     for cid, compte in comptes.items():
+        if not de_jour(compte, maintenant + dt.timedelta(minutes=50)):
+            print(f"{cid} : nuit en France, pas d'express", flush=True); continue
         faites = _express_du_jour(cid, vids, maintenant)
         if len(faites) >= MAX_JOUR: print(f"{cid} : {len(faites)} express aujourd'hui, plafond atteint", flush=True); continue
         if faites and max(v.get("ecrite_le", "") for v in faites) > (maintenant - dt.timedelta(hours=ECART_H)).isoformat():
