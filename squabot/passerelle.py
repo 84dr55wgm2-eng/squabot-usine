@@ -432,6 +432,7 @@ def blocages(e):
                 lignes = [l[29:] for l in brut.splitlines() if any(m in l for m in ("rror", "impossible", "refus", "Traceback", "429", "échec"))]
                 journal = " | ".join(lignes[-6:])[:1500]
         except Exception as x: journal = f"(journal illisible : {x})"
+        if not autorise(e, "blocages", 3): break                  # 3 questions de blocage par jour au plus
         ecrire(f"QUESTION — BLOCAGE de l'atelier « {run['name']} » ({run['created_at']}). Ce que dit le journal : {journal or '?'}\n"
                "Dis-moi la cause la plus probable et ce que je dois faire (réglage, contournement, ou attendre). Le travail "
                "continue ailleurs en attendant ta réponse.")
@@ -440,10 +441,23 @@ def blocages(e):
     return n
 
 
+def autorise(e, cle, maxi):
+    """09/12 (créateur : Gemini ne passe plus qu'une fois par jour, le Doc doit rester léger) : au plus `maxi` messages de
+    ce type par jour (heure de Paris). Compte et renvoie True si on peut écrire."""
+    jour = datetime.datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d")
+    c = e.setdefault("compteurs", {})
+    if c.get("jour") != jour: c.clear(); c["jour"] = jour
+    if c.get(cle, 0) >= maxi: return False
+    c[cle] = c.get(cle, 0) + 1
+    return True
+
+
 def agenda(e):
     """Un message utile à tour de rôle, au plus un par quart d'heure."""
     import time
     if time.time() - e.get("dernier_message", 0) < 14 * 60: return False
+    if not 7 <= datetime.datetime.now(ZoneInfo("Europe/Paris")).hour < 23: return False        # la nuit (Paris) : calme
+    if not autorise(e, "agenda", 6): return False                                              # 6 messages par jour, pas 96
     from . import config
     tour = ORDRE[e.get("tour", 0) % len(ORDRE)]; e["tour"] = e.get("tour", 0) + 1
     comptes = [c for c, v in config.comptes().items() if v.get("actif", True)]
@@ -563,6 +577,7 @@ def avant_publication(e, n=2):
                             f"fps=1,scale=180:-1,tile=6x{lignes_p}", "-frames:v", "1", "-q:v", "4", str(planche)], check=True)
             lien = deposer(leger, f"{v['id']}.mp4", e)
             lien_p = deposer(planche, f"{v['id']}-planche.jpg", e, "image/jpeg")
+        if not autorise(e, "avant_publication", 4): break          # 4 vidéos par jour envoyées à Gemini (l'audit GitHub fait le reste)
         vues.add(v["id"]); faites += 1
         ecrire(f"MONTAGE AVANT PUBLICATION id={v['id']} — chaîne {v.get('compte')}, prévue {v.get('date_prevue')} (heure de Paris). "
                f"Regarde la vidéo (copie allégée < 10 Mo) : {lien}\nPlanche-contact (1 image par seconde) : {lien_p}\nTitre : {v.get('titre')}\nTexte dit : {v.get('script', '')[:1200]}\n"

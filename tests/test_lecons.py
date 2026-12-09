@@ -2813,3 +2813,14 @@ def test_chat_consulte_seulement_si_gemini_repond(tmp_path, monkeypatch):
     recent = dt.datetime.now(dt.timezone.utc).isoformat()
     monkeypatch.setattr(passerelle, "_etat", lambda: {"gemini_vu": recent})
     assert any(passerelle.chat_disponible("c", f"z{i}") for i in range(10))
+
+
+def test_messages_du_bot_a_gemini_plafonnes_par_jour():
+    """09/12 (créateur : une seule tâche Gemini par jour, Doc léger) : le bot ne remplit plus le Doc d'un message toutes
+    les 15 minutes ; au plus N messages par type et par jour (heure de Paris)."""
+    from squabot import passerelle
+    e = {}
+    assert [passerelle.autorise(e, "agenda", 3) for _ in range(5)] == [True, True, True, False, False]
+    assert passerelle.autorise(e, "blocages", 1) and not passerelle.autorise(e, "blocages", 1)
+    e["compteurs"]["jour"] = "2000-01-01"                       # le lendemain, les compteurs repartent
+    assert passerelle.autorise(e, "agenda", 3)
