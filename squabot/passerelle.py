@@ -3,6 +3,7 @@
 lui partage (le dossier Passerelle) ; jamais le compte Google du créateur. Gemini (chat du téléphone) lit le Doc,
 répond dedans, et le bot relit ses réponses."""
 import datetime, json, os, re
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 PORTEES = ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/documents"]
