@@ -1,0 +1,20 @@
+# 09/12 : écrire un message dans le Doc Passerelle sans passer par la file de la boucle (qui annulerait la demande).
+name: Passerelle — message
+on:
+  workflow_dispatch:
+    inputs:
+      message: {description: "Texte à écrire dans le Doc", required: true}
+permissions: {contents: read}
+jobs:
+  ecrire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOOGLE_PONT_JSON: ${{ secrets.GOOGLE_PONT_JSON }}
+      MSG: ${{ inputs.message }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q google-auth requests PyYAML
+      - run: python -m squabot passerelle ecrire "$MSG"
