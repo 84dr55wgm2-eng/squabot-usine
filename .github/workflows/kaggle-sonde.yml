@@ -14,10 +14,10 @@ jobs:
       KAGGLE_USERNAME: squajv
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q "kaggle>=1.8"
+      - run: pip install -q "kaggle==2.2.5"
       - env: {GPU: "${{ inputs.gpu }}"}
         run: |
-          printf '{"id": "squajv/squabot-sonde-%s", "title": "squabot-sonde-%s", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": %s, "enable_internet": true, "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' "$GPU" "$GPU" "$GPU" > kaggle/sonde/kernel-metadata.json
+          printf '{"id": "squajv/squabot-sonde-%s", "title": "squabot-sonde-%s", "code_file": "sonde.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": %s, "enable_internet": true, "docker_image_pinning_type": "latest", "machine_shape": "%s", "dataset_sources": [], "competition_sources": [], "kernel_sources": []}' "$GPU" "$GPU" "$GPU" "$( [ "$GPU" = true ] && echo NvidiaTeslaT4 || echo None )" > kaggle/sonde/kernel-metadata.json
           KAGGLE_ATTENTE_MAX=600 bash "$GITHUB_WORKSPACE/outils/kaggle_pousser.sh" kaggle/sonde
           for i in $(seq 1 30); do s=$(kaggle kernels status squajv/squabot-sonde-$GPU 2>&1 | tail -1); echo "$(date -u +%H:%M) $s"; echo "$s" | grep -qiE "complete|error|cancel" && break; sleep 60; done
           mkdir -p o && kaggle kernels output squajv/squabot-sonde-$GPU -p o >/dev/null 2>&1; cat o/*.log 2>/dev/null | head -20
