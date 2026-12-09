@@ -53,6 +53,30 @@ def consignes(s=None):
     r.raise_for_status(); print("consignes placées en haut du Doc", flush=True)
 
 
+def elaguer(s=None, maxi=40000, garder=15000):
+    """09/12 (créateur : le forfait du chat fondait, Doc > 1 Mo relu en entier à chaque tâche) : le Doc reste léger.
+    Tout ce qui est plus vieux que les `garder` derniers caractères est retiré (déjà rangé dans gemini_passerelle.md
+    par recolter) ; les consignes permanentes en haut restent. Appelé APRÈS la récolte."""
+    s = s or _session(); i = doc_id(s)
+    paras = []
+    for b in s.get(f"https://docs.googleapis.com/v1/documents/{i}").json().get("body", {}).get("content", []):
+        if "paragraph" in b:
+            t = "".join(e["textRun"]["content"] for e in b["paragraph"].get("elements", []) if "textRun" in e)
+            paras.append((b["startIndex"], b["endIndex"], t))
+    total = sum(len(t) for _, _, t in paras)
+    if total <= maxi: return 0
+    debut = next((f for _, f, t in paras if "FIN DES CONSIGNES" in t), paras[0][0] if paras else 1)
+    reste, fin = 0, None
+    for d, f, t in reversed(paras):
+        reste += len(t)
+        if reste >= garder: fin = d; break
+    if not fin or fin <= debut: return 0
+    r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": [
+        {"deleteContentRange": {"range": {"startIndex": debut, "endIndex": fin}}}]})
+    r.raise_for_status(); print(f"  Doc allégé : {total} → ~{total - (fin - debut)} caractères", flush=True)
+    return fin - debut
+
+
 def recolter():
     """Range les nouvelles lignes [GEMINI…] du Doc dans data/analyse/gemini_passerelle.md (lu par le rédacteur)."""
     from . import config
@@ -68,6 +92,8 @@ def recolter():
         except Exception as e: print("  relance précision :", str(e)[:150], flush=True)
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(deja.rstrip("\n") + "\n" + "\n".join(nouv) + "\n")
+    try: elaguer()
+    except Exception as e: print("  élagage du Doc :", str(e)[:150], flush=True)
     print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
     try: verdicts(nouv)
     except Exception as e: print("  verdicts :", str(e)[:200], flush=True)
