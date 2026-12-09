@@ -1744,5 +1744,16 @@
   "motif": "démonétis|monétis|strike|contenu réutilisé|contenu répétitif|droit d'auteur|content id|avertissement",
   "depuis": "2026-12-09 17:00",
   "statut": "reglee"
+ },
+ "correction-precise-sans-rejet": {
+  "id": "correction-precise-sans-rejet",
+  "date": "2026-12-09",
+  "symptome": "226 vidéos rejetées pour 53 publiées : on jette plus qu'on ne produit (créateur 09/12 : « on gaspille plus qu'on produit »)",
+  "regle": "règle fixe du 03/12 ajustée : un défaut GRAVE (droits d'auteur, nudité, haine, fait inventé, hors sujet, écran ou son cassé) = vidéo jetée et réécrite ; un défaut NON grave = Gemini donne des instructions exactes (plan, seconde, zone, action, valeur chiffrée), le bot remonte la vidéo UNE fois avec elles, la fait vérifier par le contrôle automatique (pas par Gemini), la publie, et range le défaut en règle pour les prochaines vidéos",
+  "garde": "passerelle.verdicts (CORRIGEABLE → a_fabriquer + retouches_monteur) + qualite.controler + realisateur.a_retoucher",
+  "etape": "controle",
+  "motif": "instructions de correction|corrigeable|remontée avec les instructions",
+  "depuis": "2026-12-09 22:30",
+  "statut": "reglee"
  }
 }

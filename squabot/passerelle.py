@@ -616,9 +616,11 @@ def avant_publication(e, n=2):
         ecrire(f"MONTAGE AVANT PUBLICATION id={v['id']} — chaîne {v.get('compte')}, prévue {v.get('date_prevue')} (heure de Paris). "
                f"Regarde la vidéo (copie allégée < 10 Mo) : {lien}\nPlanche-contact (1 image par seconde) : {lien_p}\nTitre : {v.get('titre')}\nTexte dit : {v.get('script', '')[:1200]}\n"
                f"PLAN DE MONTAGE DU BOT (numéro | phrase dite | type | texte à l'écran | source) :\n{_plans(v)}\n"
-               f"Réponds d'abord une ligne « [GEMINI] VERDICT id={v['id']} : PUBLIER » ou « … : À CORRIGER : <défauts graves> », "
-               "puis UNE LIGNE PAR DÉFAUT au format strict des CONSIGNES v3 (plan n°, seconde, zone de l'image, constat, "
-               "correction chiffrée). Le bot NE VOIT PAS la vidéo : décris tout ce qu'il doit savoir, ne suppose rien.")
+               f"Réponds d'abord une ligne : « [GEMINI] VERDICT id={v['id']} : PUBLIER », ou « … : CORRIGEABLE : <résumé> » (défauts non graves : le bot "
+               "corrige seul avec tes instructions, sans te redemander de regarder), ou « … : À CORRIGER : GRAVE <défaut> » (droits d'auteur, nudité, "
+               "haine, fait inventé, hors sujet, écran ou son cassé : la vidéo est jetée). Puis UNE LIGNE [GEMINI] PAR DÉFAUT, instruction exacte "
+               "au pixel près : plan n°, seconde (m:ss–m:ss), élément, zone de l'image, action ET valeur chiffrée (position en %, taille, durée, volume). "
+               "Le bot NE VOIT PAS la vidéo : n'écris jamais « améliorer », ne suppose rien.")
         print(f"  envoyée à Gemini avant publication : {v['id']}", flush=True)
     e["drive_vues2"] = sorted(vues)[-500:]
     try: nettoyer_drive(e)
@@ -656,23 +658,46 @@ def relancer_si_flou(nouv):
     print(f"  {len(floues[:6])} réponse(s) floue(s) renvoyée(s) à Gemini pour précision", flush=True)
 
 
+GRAVE = re.compile(r"GRAVE|nudité|mineur|droit d'auteur|content id|invent|haine|hors sujet|écran noir|son cass|illisible", re.I)
+
+
 def verdicts(nouv):
-    """« [GEMINI] VERDICT id=… : À CORRIGER : … » sur une vidéo pas encore publique → jetée et réécrite (règle 2 :
-    ce qui rate est jeté et remplacé ; créateur 08/12 : « on corrige avant publication »). Le défaut est gardé comme
-    retour pour le rédacteur."""
-    import re, datetime as dt
+    """09/12 (créateur : « Gemini donne les instructions au pixel près, le bot corrige, applique la règle et passe à la
+    suite ; on ne jette pas ce qui est utilisable ») — règle fixe du 03/12 ajustée :
+    « [GEMINI] VERDICT id=… : PUBLIER » → rien ; « : À CORRIGER : GRAVE … » (droits, nudité, haine, fait inventé, hors sujet,
+    écran ou son cassé) → jetée et réécrite comme avant ; « : CORRIGEABLE : … » (défauts non graves) → la vidéo est remontée
+    UNE fois avec les instructions exactes de Gemini (lignes qui suivent le verdict), vérifiée par le contrôle automatique,
+    puis publiée sans repasser sous les yeux de Gemini ; le défaut devient une règle pour les prochaines vidéos."""
+    import datetime as dt
     from . import config
     maintenant = dt.datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M")
-    for l in nouv:
-        m = re.search(r"VERDICT id=([\w-]+)\s*:\s*À CORRIGER\s*:?\s*(.*)", l, re.I)
+    for i, l in enumerate(nouv):
+        m = re.search(r"VERDICT id=([\w-]+)\s*:\s*(À CORRIGER|CORRIGEABLE)\s*:?\s*(.*)", l, re.I)
         if not m: continue
         f = config.RACINE / "data" / "videos" / m.group(1) / "video.json"
         if not f.exists(): continue
         v = json.loads(f.read_text())
         if str(v.get("date_prevue", "")) < maintenant or v.get("statut") in ("rejete", "publiee"): continue
-        v["statut"] = "rejete"; v["raison_rejet"] = "conseiller Gemini avant publication : " + m.group(2)[:400]
+        texte = m.group(3)
+        if m.group(2).upper().startswith("À") and GRAVE.search(texte) or (m.group(2).upper().startswith("C") and "GRAVE" in texte.upper()):
+            v["statut"] = "rejete"; v["raison_rejet"] = "conseiller Gemini avant publication : " + texte[:400]
+            f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
+            print(f"  jetée avant publication (Gemini, défaut grave) : {v['id']} — {texte[:120]}", flush=True)
+            continue
+        suite = []
+        for x in nouv[i + 1:]:
+            if "VERDICT id=" in x or "TRAITÉ" in x: break
+            if x.startswith("[GEMINI"): suite.append(x)
+        corrections = suite or [texte]
+        v["retouches_monteur"] = [{"ou": "", "action": "correction de Gemini", "quoi": c[:400]} for c in corrections[:12]]
+        v["retouchee"] = 1; v["verdict_gemini"] = texte[:400]; v["statut"] = "a_fabriquer"
         f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
-        print(f"  jetée avant publication (Gemini) : {v['id']} — {m.group(2)[:120]}", flush=True)
+        try:
+            with (config.RACINE / "data" / "analyse" / "apprentissages.md").open("a") as fh:
+                fh.write(f"\n- {dt.date.today().strftime('%d/%m/%Y')} · correction Gemini ({v.get('compte')}) : « {v.get('titre')} » — "
+                         + " | ".join(corrections)[:600] + ". Appliquer aux prochaines vidéos.\n")
+        except Exception: pass
+        print(f"  remontée avec les instructions de Gemini : {v['id']} ({len(corrections)} correction(s))", flush=True)
 
 
 def veille(minutes=4.0):

@@ -20,6 +20,11 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 1. **1 vidéo par jour minimum sur chaque chaîne active**, à son créneau. Un jour vide est une panne, à corriger sans attendre.
 2. **Ce qui rate le contrôle est jeté et remplacé tout de suite**, qu'il rate au script ou après fabrication :
    on ne termine pas, on ne demande pas, on réécrit le créneau (rédacteur toutes les 2 h, refus → rédacteur relancé).
+   **Ajusté le 09/12 (créateur : « on gaspille plus qu'on produit »)** : seul un défaut GRAVE (droits d'auteur, nudité, haine,
+   fait inventé, hors sujet, écran ou son cassé, risque de démonétisation) jette la vidéo. Un défaut NON grave n'est plus jeté :
+   Gemini donne des instructions exactes (plan, seconde, zone, action, valeur chiffrée), le bot remonte la vidéo UNE fois avec
+   elles, le contrôle automatique la vérifie (sans repasser par Gemini), elle est publiée, et le défaut devient une règle pour
+   les suivantes (leçon `correction-precise-sans-rejet`).
 3. **Si rien ne sort aujourd'hui sur une chaîne**, la prochaine vidéo prête est avancée à aujourd'hui (`publier.combler`).
 4. **Pas d'attente du créateur** : toutes les chaînes publiées sont en `validation: auto` ; « à vérifier » n'existe
    plus (créateur, 06/12 : « j'ai pas le temps ») : tout refus est jeté et réécrit (jusqu'à 8 par jour et par chaîne).
@@ -27,7 +32,7 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 5. **Fausse alerte = Claude la règle à la source** (seuil, règle du contrôle), après l'avoir vérifiée sur l'image, sans
    la remonter au créateur. Maillot de bain, torse de sportif = pas de la nudité (seuil NudeNet 0,75).
 7. **Lever une alerte = lire TOUT le contrôle de la vidéo** (`controle.problemes`) : un seul défaut grave réel et
-   elle reste jetée. Regarder la planche entière, pas seulement la seconde signalée (erreur du 03/12 : Marchand, Bolt).
+   elle reste jetée. (09/12 : « grave » = la liste de la règle 2 ; les défauts non graves sont corrigés, pas jetés.) Regarder la planche entière, pas seulement la seconde signalée (erreur du 03/12 : Marchand, Bolt).
 6. Le créateur n’entend parler que de ce qu'il doit décider lui-même (clé, compte, direction). Le reste, Claude le gère.
 8. **Besoin d'illustrer quelque chose de nouveau** (la Terre, une carte, un graphique, un objet qui parle…) : chercher
    d'abord l'outil le plus simple déjà sur GitHub (gratuit, licence libre), l'ajouter à `docs/outils-illustration.md`
