@@ -58,7 +58,8 @@ def lancer():
         clips = r.sans_compilation(r.clips_actu(sujet, arts, utilises))     # le post du moment y est retrouvé par la veille
         if not clips: print("  aucun clip lisible du moment", flush=True); continue
         creneau = (maintenant + dt.timedelta(minutes=50)).strftime("%Y-%m-%d %H:%M")
-        v = r.ecrire(cid, compte, theme, "actu", {"sujet": sujet, "articles": arts, "clips": clips}, creneau, vids)
+        v = r.ecrire(cid, compte, theme, "actu", {"sujet": sujet, "articles": arts, "clips": clips}, creneau, vids,
+                     passerelle_dabord=False)       # express : pas le temps d'attendre le chat
         if not v: continue
         v["express"] = True; v["ecrite_le"] = maintenant.isoformat(); v["moment"] = p["url"]
         d = config.RACINE / "data" / "videos" / v["id"]

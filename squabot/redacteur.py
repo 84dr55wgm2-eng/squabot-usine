@@ -398,7 +398,7 @@ def contexte_du_jour():
     return f"Nous sommes le {dt.datetime.now(PARIS):%d/%m/%Y}.\n{txt}"
 
 
-def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
+def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerelle_dabord=True):
     if SYSTEME.startswith("[recette privée absente"):
         raise RuntimeError("consignes privées absentes : SQUABOT_DONNEES doit pointer vers le dépôt privé (recettes/)")
     registre = compte.get("registre", "jeune")
@@ -512,6 +512,18 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2):
                "\nNe présente jamais comme à venir, rumeur ou fuite ce qui est déjà sorti ou arrivé. Si la matière est périmée, "
                "réponds {\"refus\": \"périmé\"}.")
     messages = [{"role": "system", "content": sysmsg}, {"role": "user", "content": corps}]
+    # 09/12 (créateur : « passer par les tâches Gemini en priorité, c'est ce qui marche à 100 % ») : la demande part
+    # d'abord dans le Doc Passerelle (Gemini du chat, quotas de l'abonnement) ; la clé API ne prend le relais que si
+    # aucune réponse n'est arrivée au bout de PASSERELLE_DELAI minutes (passage suivant du rédacteur).
+    if passerelle_dabord and os.environ.get("GOOGLE_PONT_JSON") and not os.environ.get("SQUABOT_VITRINE"):
+        try:
+            from . import passerelle
+            etat = passerelle.attente_ecriture(cid, creneau)
+            if etat is None:
+                passerelle.demander_script(cid, compte.get("theme"), mode, matiere, creneau, messages); return None
+            if etat == "attend": print(f"  {cid} {creneau} : réponse du conseiller Gemini attendue", flush=True); return None
+            print(f"  {cid} {creneau} : pas de réponse de Gemini (chat) à temps → clé API", flush=True)
+        except Exception as e: print("  passerelle d'abord :", str(e)[:200], flush=True)
     for essai in range(essais + 1):
         try:
             rep, qui = demander(messages, json_attendu=True, vision=(mode != "actu" or bool(matiere.get("clips"))))

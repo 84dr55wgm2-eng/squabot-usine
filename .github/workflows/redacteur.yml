@@ -23,6 +23,7 @@ jobs:
       GITHUB_TOKEN: ${{ github.token }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+      GOOGLE_PONT_JSON: ${{ secrets.GOOGLE_PONT_JSON }}
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -64,6 +65,7 @@ jobs:
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git add -A data/avatars 2>/dev/null || true
           git add -A data/analyse/conso 2>/dev/null || true
+          git add -A data/analyse/passerelle_attente 2>/dev/null || true
           git add -A data/videos data/journal data/x/vus data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/creneaux.json data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes data/analyse/directives 2>/dev/null || git add -A data/videos data/journal data/x/vus data/etat.json
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
           git commit -m "Rédacteur : vidéos écrites [skip ci]"

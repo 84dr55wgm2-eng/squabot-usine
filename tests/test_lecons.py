@@ -2621,3 +2621,20 @@ def test_idees_gemini_vers_express(tmp_path, monkeypatch):
     i = passerelle.idees("Story2fou")
     assert i and i[0]["moment"].startswith("but") and i[0]["liens"][-1] == "https://x.com/v/1"
     assert not passerelle.idees("WTF Club")
+
+
+def test_passerelle_d_abord(tmp_path, monkeypatch):
+    """09/12 (créateur) : l'écriture passe d'abord par Gemini du chat (Doc Passerelle) ; la clé API seulement si pas de
+    réponse au bout de PASSERELLE_DELAI minutes."""
+    import json, datetime as dt
+    from squabot import passerelle, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    assert passerelle.attente_ecriture("story2fou", "2026-12-10 07:00") is None
+    d = passerelle.ATTENTE(); d.mkdir(parents=True)
+    f = d / "story2fou-2026-12-10-0700.json"
+    f.write_text(json.dumps({"le": dt.datetime.now(dt.timezone.utc).isoformat()}))
+    assert passerelle.attente_ecriture("story2fou", "2026-12-10 07:00") == "attend"
+    f.write_text(json.dumps({"le": (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)).isoformat()}))
+    assert passerelle.attente_ecriture("story2fou", "2026-12-10 07:00") == "expiree" and not f.exists()
+    import pathlib
+    assert "passerelle_dabord" in (pathlib.Path(__file__).parent.parent / "squabot" / "redacteur.py").read_text()

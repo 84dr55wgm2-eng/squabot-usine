@@ -141,13 +141,27 @@ def _texte(m):
     return c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
 
 
+PASSERELLE_DELAI = 40          # minutes : au-delà, la clé API reprend la main (le chat répond en 1 à 5 min en général)
+
+
+def attente_ecriture(cid, creneau):
+    """None = rien demandé ; « attend » = demande récente sans réponse ; « expiree » = trop vieille (supprimée)."""
+    rid = f"{cid}-{creneau.replace(' ', '-').replace(':', '')}"
+    f = ATTENTE() / f"{rid}.json"
+    if not f.exists(): return None
+    try: le = datetime.datetime.fromisoformat(json.loads(f.read_text()).get("le"))
+    except Exception: le = datetime.datetime.fromtimestamp(f.stat().st_mtime, datetime.timezone.utc)
+    if datetime.datetime.now(datetime.timezone.utc) - le < datetime.timedelta(minutes=PASSERELLE_DELAI): return "attend"
+    f.unlink(); return "expiree"
+
+
 def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     """Clé API saturée : la demande d'écriture part dans le Doc ; une tâche Gemini du chat répond [GEMINI-SCRIPT]."""
     rid = f"{cid}-{creneau.replace(' ', '-').replace(':', '')}"
     d = ATTENTE(); d.mkdir(parents=True, exist_ok=True)
     if (d / f"{rid}.json").exists(): return
     (d / f"{rid}.json").write_text(json.dumps({"cid": cid, "theme": theme_id, "mode": mode, "matiere": matiere,
-                                                "creneau": creneau}, ensure_ascii=False, default=str))
+                                                "creneau": creneau, "le": datetime.datetime.now(datetime.timezone.utc).isoformat()}, ensure_ascii=False, default=str))
     consigne = "\n\n".join(_texte(m) for m in messages)[-24000:]
     ecrire(f"SCRIPT À ÉCRIRE id={rid}\nRéponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, "
            f"avec en plus la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n{consigne}")
