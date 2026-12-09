@@ -65,6 +65,8 @@ def recolter():
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(deja.rstrip("\n") + "\n" + "\n".join(nouv) + "\n")
     print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
+    try: verdicts(nouv)
+    except Exception as e: print("  verdicts :", str(e)[:200], flush=True)
     return nouv
 
 
@@ -294,3 +296,22 @@ def avant_publication(e, n=2):
                "puis ta critique plan par plan selon les consignes [BOT] MONTAGE.")
         print(f"  envoyée à Gemini avant publication : {v['id']}", flush=True)
     e["drive_vues"] = sorted(vues)[-500:]
+
+
+def verdicts(nouv):
+    """« [GEMINI] VERDICT id=… : À CORRIGER : … » sur une vidéo pas encore publique → jetée et réécrite (règle 2 :
+    ce qui rate est jeté et remplacé ; créateur 08/12 : « on corrige avant publication »). Le défaut est gardé comme
+    retour pour le rédacteur."""
+    import re, datetime as dt
+    from . import config
+    maintenant = dt.datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M")
+    for l in nouv:
+        m = re.search(r"VERDICT id=([\w-]+)\s*:\s*À CORRIGER\s*:?\s*(.*)", l, re.I)
+        if not m: continue
+        f = config.RACINE / "data" / "videos" / m.group(1) / "video.json"
+        if not f.exists(): continue
+        v = json.loads(f.read_text())
+        if str(v.get("date_prevue", "")) < maintenant or v.get("statut") in ("rejete", "publiee"): continue
+        v["statut"] = "rejete"; v["raison_rejet"] = "conseiller Gemini avant publication : " + m.group(2)[:400]
+        f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
+        print(f"  jetée avant publication (Gemini) : {v['id']} — {m.group(2)[:120]}", flush=True)
