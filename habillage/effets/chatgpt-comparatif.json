@@ -1,0 +1,27 @@
+{
+ "nom": "chatgpt-comparatif",
+ "description": "Une interface de chat simulée qui génère dynamiquement un tableau comparatif pour présenter des outils ou solutions.",
+ "parametres": {
+  "duree": "12",
+  "couleur": "#48aaff",
+  "prompt": "Quelle est la meilleure IA pour créer des avatars ?",
+  "intro1": "Le choix dépend de vos besoins spécifiques.",
+  "intro2": "Voici un comparatif rapide :",
+  "tableHeadUse": "Usage",
+  "tableHeadTool": "Outil",
+  "tableHeadWhy": "Pourquoi",
+  "row1Use": "Réalisme",
+  "row1Tool": "HeyGen",
+  "row1Why": "Le plus naturel et complet.",
+  "row2Use": "Entreprise",
+  "row2Tool": "Synthesia",
+  "row2Why": "Workflow collaboratif pro.",
+  "row3Use": "Mobile",
+  "row3Tool": "Captions",
+  "row3Why": "Idéal pour les réseaux sociaux."
+ },
+ "html": "<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n  <style>\n    @font-face{font-family:T;src:url(police.otf)}\n    body { margin:0; background:#000; font-family:T; color:#fff; overflow:hidden; }\n    #root { width:1080px; height:1920px; display:flex; flex-direction:column; padding:100px; }\n    .chat-bubble { background:#212121; padding:40px; border-radius:30px; font-size:48px; margin-bottom:40px; max-width:80%; }\n    .user { align-self:flex-end; background:{{couleur}}; }\n    .ai { align-self:flex-start; }\n    .table { width:100%; border-collapse:collapse; margin-top:60px; font-size:42px; background:#111; }\n    th, td { padding:30px; border-bottom:2px solid #333; text-align:left; }\n    .hl { color:{{couleur}}; }\n  </style>\n\n  <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n    <div id=\"ui-container\">\n      <div class=\"chat-bubble user\" id=\"prompt-box\" style=\"opacity:0\">{{prompt}}</div>\n      <div class=\"chat-bubble ai\" id=\"ans-1\" style=\"opacity:0\">{{intro1}}</div>\n      <div class=\"chat-bubble ai\" id=\"ans-2\" style=\"opacity:0\">{{intro2}}</div>\n      <table class=\"table\" id=\"comp-table\" style=\"opacity:0\">\n        <thead><tr><th>{{tableHeadUse}}</th><th>{{tableHeadTool}}</th><th>{{tableHeadWhy}}</th></tr></thead>\n        <tbody>\n          <tr><td>{{row1Use}}</td><td class=\"hl\">{{row1Tool}}</td><td>{{row1Why}}</td></tr>\n          <tr><td>{{row2Use}}</td><td class=\"hl\">{{row2Tool}}</td><td>{{row2Why}}</td></tr>\n          <tr><td>{{row3Use}}</td><td class=\"hl\">{{row3Tool}}</td><td>{{row3Why}}</td></tr>\n        </tbody>\n      </table>\n    </div>\n  </div>\n\n  <script src=\"gsap.min.js\"></script>\n  <script>\n    var tl = gsap.timeline({paused:true});\n    tl.to(\"#prompt-box\", {opacity:1, y:0, duration:0.5})\n      .to(\"#ans-1\", {opacity:1, y:0, duration:0.5, delay:0.5})\n      .to(\"#ans-2\", {opacity:1, y:0, duration:0.5})\n      .to(\"#comp-table\", {opacity:1, y:0, duration:1, ease:\"power2.out\"});\n    \n    window.__timelines = window.__timelines || {};\n    window.__timelines[\"motion\"] = tl;\n  </script>\n</div>",
+ "source": "chatgpt-exchange",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}
