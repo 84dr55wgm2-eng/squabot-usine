@@ -122,16 +122,12 @@ def fournisseurs(vision=False):
                   choisir_modele("nvidia", "https://integrate.api.nvidia.com/v1/models", k, "meta/llama-3.3-70b-instruct")))
     if k and vision:      # 08/12 : relais de vision quand Gemini est plein (modèle vision de NVIDIA, crédits gratuits)
         l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k, "meta/llama-3.2-90b-vision-instruct"))
-    # 09/12 (créateur : « le maximum d'IA gratuites ») : SambaNova (gros modèles, très rapide, clé gratuite d'un an) et
-    # Cloudflare Workers AI en texte (clés déjà en secrets). Un modèle retiré (404) est mis au repos 24 h tout seul.
+    # 09/12 (créateur : « le maximum d'IA gratuites ») : SambaNova (gros modèles, très rapide, clé gratuite d'un an).
+    # Cloudflare n'écrit plus (leçon quota-jour-memorise, gelée). Un modèle retiré (404) est mis au repos 24 h tout seul.
     k = _env("SAMBANOVA_API_KEY")
     if k:
         for m in (("Llama-4-Maverick-17B-128E-Instruct",) if vision else ("DeepSeek-V3.1", "Meta-Llama-3.3-70B-Instruct", "gpt-oss-120b")):
             l.append(("sambanova", "https://api.sambanova.ai/v1/chat/completions", k, m))
-    cf, cj = _env("CLOUDFLARE_ACCOUNT_ID"), _env("CLOUDFLARE_API_TOKEN")
-    if cf and cj and not vision:
-        l.append(("cloudflare", f"https://api.cloudflare.com/client/v4/accounts/{cf}/ai/v1/chat/completions", cj,
-                  "@cf/meta/llama-3.3-70b-instruct-fp8-fast"))
     k = _env("OPENROUTER_API_KEY")
     if k and vision:      # 08/12 : relais de vision gratuit (Qwen VL, modèle « :free » d'OpenRouter)
         l.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", k, "qwen/qwen2.5-vl-72b-instruct:free"))
@@ -158,7 +154,7 @@ def _sans_images(messages):
     return out
 
 
-FORTS = ("tpu", "gemini", "geminipro", "github", "sambanova", "cloudflare", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
+FORTS = ("tpu", "gemini", "geminipro", "github", "sambanova", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
 
 # Ménager les IA gratuites (créateur, 02/12 : « évite de surcharger Gemini »), à la manière du Router de LiteLLM
 # (github.com/BerriAI/litellm) : écart minimum entre deux appels au même modèle, pause imposée après un refus
