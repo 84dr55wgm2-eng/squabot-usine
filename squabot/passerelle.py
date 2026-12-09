@@ -151,7 +151,7 @@ def _texte(m):
     return c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
 
 
-PASSERELLE_DELAI = 40          # minutes : au-delà, la clé API reprend la main (le chat répond en 1 à 5 min en général)
+PASSERELLE_DELAI = 10          # minutes : au-delà, la clé API reprend la main (le chat répond en 1 à 5 min en général)
 
 
 def attente_ecriture(cid, creneau):
@@ -178,6 +178,14 @@ def chat_disponible(cid="", creneau=""):
             le = datetime.datetime.fromisoformat(json.loads(f.read_text())["le"])
             if datetime.datetime.now(datetime.timezone.utc) - le < datetime.timedelta(hours=3): return False
         except Exception: pass
+    # 09/12 (créateur : « 40 min c'est trop long ») : une autre demande sans réponse depuis plus de 8 min = le chat ne
+    # suit pas en ce moment → clé API tout de suite, sans attendre l'expiration de cette demande-ci.
+    maintenant = datetime.datetime.now(datetime.timezone.utc)
+    for a in ATTENTE().glob("*.json") if ATTENTE().exists() else []:
+        if a.name.startswith("_"): continue
+        try: le = datetime.datetime.fromisoformat(json.loads(a.read_text()).get("le"))
+        except Exception: continue
+        if maintenant - le > datetime.timedelta(minutes=8): return False
     return zlib.crc32(f"{cid}{creneau}".encode()) % 3 != 0
 
 

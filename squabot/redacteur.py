@@ -532,7 +532,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
     if os.environ.get("SQUABOT_VITRINE") and os.environ.get("GOOGLE_PONT_JSON"):
         try:
             from . import passerelle
-            du_chat = passerelle.script_direct(cid, mode, creneau, messages, minutes=35)
+            du_chat = passerelle.script_direct(cid, mode, creneau, messages, minutes=10)
         except Exception as e: print("  vitrine par le chat :", str(e)[:200], flush=True)
     for essai in range(essais + 1):
         try:
