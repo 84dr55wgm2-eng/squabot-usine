@@ -1,0 +1,31 @@
+name: Curiosité du bot
+on:
+  workflow_dispatch:
+permissions: {contents: read, models: read}
+concurrency: {group: curiosite, cancel-in-progress: false}
+jobs:
+  fouille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SQUABOT_DONNEES: donnees
+      GH_TOKEN: "${{ github.token }}"
+      GITHUB_TOKEN: "${{ github.token }}"
+      GOOGLE_PONT_JSON: "${{ secrets.GOOGLE_PONT_JSON }}"
+      GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+      GROQ_API_KEY: "${{ secrets.GROQ_API_KEY }}"
+      MISTRAL_API_KEY: "${{ secrets.MISTRAL_API_KEY }}"
+      SAMBANOVA_API_KEY: "${{ secrets.SAMBANOVA_API_KEY }}"
+      NVIDIA_API_KEY: "${{ secrets.NVIDIA_API_KEY }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q PyYAML==6.0.3 numpy google-auth requests && python -m squabot curiosite
+      - if: always()
+        run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/curiosite.md data/analyse/curiosite_etat.json 2>/dev/null; git commit -qm "Curiosité du bot [skip ci]" || exit 0
+          for i in 1 2 3 4; do git pull -q --rebase --autostash -X theirs origin main && git push -q && exit 0; sleep $((i * 5)); done; exit 1

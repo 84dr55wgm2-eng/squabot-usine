@@ -150,6 +150,9 @@ def main(a):
     elif cmd == "viraux":
         from .decortiquer import viraux
         viraux(int(a[1]) if len(a) > 1 else 7)
+    elif cmd == "curiosite":                        # 09/12 : le bot fouille GitHub à partir de ce qui le bloque
+        from .curiosite import tourner
+        tourner()
     elif cmd == "veille-outils":                    # 07/12 : nouveautés des outils qu'on utilise (modèles Google, 𝕏)
         from .veille_outils import tourner
         tourner()

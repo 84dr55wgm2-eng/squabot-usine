@@ -2771,3 +2771,20 @@ def test_consignes_courtes_remplacent_les_longues(monkeypatch):
     reqs = envoye[0]["requests"]
     assert "deleteContentRange" in reqs[0] and reqs[0]["deleteContentRange"]["range"] == {"startIndex": 1, "endIndex": 1 + sum(len(t) for t in textes[:3])}
     assert "insertText" in reqs[1] and "v4" in reqs[1]["insertText"]["text"]
+
+
+def test_curiosite_part_des_blocages(tmp_path, monkeypatch):
+    """09/12 (créateur : « le bot doit avoir la DA des contournements ») : la fouille GitHub quotidienne part de ce qui
+    bloque le bot (échecs d'ateliers, défauts de l'audit) puis des manques fixes ; jamais deux fois le même échec."""
+    from squabot import curiosite
+    monkeypatch.setattr(curiosite, "ANALYSE", tmp_path)
+    (tmp_path / "lancements.jsonl").write_text("\n".join(json.dumps(x) for x in [
+        {"atelier": "a.yml", "fin": "failure", "cause": "HTTP 429 quota 12345"},
+        {"atelier": "b.yml", "fin": "success", "cause": ""},
+        {"atelier": "c.yml", "fin": "failure", "cause": "HTTP 429 quota 99999"},
+        {"atelier": "d.yml", "fin": "failure", "cause": "ffmpeg introuvable"}]))
+    (tmp_path / "audit_regles.json").write_text(json.dumps({"bandes noires": 5, "début flou": 2, "autre": 1}))
+    m = curiosite.manques(6, jour=0)
+    assert len(m) == 6 and sum("429" in x for x in m) == 1 and any("ffmpeg" in x for x in m)
+    assert any("bandes noires" in x for x in m) and any(x in curiosite.MANQUES_FIXES for x in m)
+    assert curiosite.manques(6, jour=1) != m                      # les manques fixes tournent d'un jour à l'autre

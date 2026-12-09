@@ -30,6 +30,7 @@ jobs:
             lance passerelle.yml           # 09/12 : secours de la boucle de la passerelle (Gemini du chat)
             lance fabriquer.yml
             lance veille.yml
+            [ "$(age_h curiosite.yml)" -ge 24 ] && { lance curiosite.yml || true; }
             lance tendances.yml
             [ $((i % 2)) -eq 1 ] && lance x.yml
             # 07/12 (créateur : « alléger Kaggle avec Gemini ») : plus de voix VoxCPM2 en lot (seule la voix Gemini est publiée)
