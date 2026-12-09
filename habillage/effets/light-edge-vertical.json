@@ -1,0 +1,13 @@
+{
+ "nom": "light-edge-vertical",
+ "description": "Un effet de lumière dynamique tournant autour d'un point central, idéal pour dynamiser vos intros ou transitions.",
+ "parametres": {
+  "duree": "5",
+  "couleur": "#8A2BE2",
+  "titre": "Lumière"
+ },
+ "html": "<!doctype html>\n<html>\n<head>\n    <meta charset=\"utf-8\">\n    <style>\n        @font-face { font-family: 'T'; src: url('police.otf'); }\n        body { margin: 0; padding: 0; background: #000; overflow: hidden; }\n        #root { width: 1080px; height: 1920px; position: relative; display: flex; align-items: center; justify-content: center; font-family: 'T'; }\n        .clip { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }\n        #orb { width: 600px; height: 600px; border-radius: 50%; border: 15px solid {{couleur}}; box-shadow: 0 0 50px {{couleur}}; }\n        .text { font-size: 80px; color: #fff; margin-top: 100px; opacity: 0; }\n    </style>\n</head>\n<body>\n    <div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n        <div class=\"clip\" data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n            <div id=\"orb\"></div>\n            <div class=\"text\">{{titre}}</div>\n        </div>\n    </div>\n\n    <script src=\"gsap.min.js\"></script>\n    <script>\n        var D = {{duree}};\n        var tl = gsap.timeline({paused: true});\n        \n        // Animation de rotation et pulsation de l'orbe\n        tl.fromTo(\"#orb\", {rotation: 0, scale: 0.8}, {rotation: 360, scale: 1.2, duration: D, ease: \"power1.inOut\"})\n          .to(\"#orb\", {borderColor: \"#00ffff\", duration: D/2, yoyo: true, repeat: 1}, 0)\n          .to(\".text\", {opacity: 1, y: 0, duration: 1}, 0.5);\n\n        window.__timelines = window.__timelines || {};\n        window.__timelines[\"motion\"] = tl;\n    </script>\n</body>\n</html>\n>>>",
+ "source": "light-edge",
+ "licence": "Apache-2.0 (HyperFrames)",
+ "ecrit_par": "gemini/gemini-3.1-flash-lite"
+}
