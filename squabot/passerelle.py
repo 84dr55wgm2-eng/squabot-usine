@@ -32,12 +32,18 @@ def lire(s=None):
                    for e in (b.get("paragraph") or {}).get("elements", []) if "textRun" in e)
 
 
+def _gros(texte):
+    """09/12 (créateur) : les gros travaux (écrire un script, critiquer une vidéo) sont étiquetés [GROS] : seule la
+    tâche Néon du créateur y répond ; les tâches Hydrogène les laissent."""
+    return "[GROS] " + texte if texte.startswith(("SCRIPT À ÉCRIRE", "MONTAGE AVANT PUBLICATION")) else texte
+
+
 def ecrire(texte, s=None):
     s = s or _session(); i = doc_id(s)
     fin = s.get(f"https://docs.googleapis.com/v1/documents/{i}").json()["body"]["content"][-1]["endIndex"] - 1
     h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
     r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": [
-        {"insertText": {"location": {"index": max(1, fin)}, "text": f"\n[BOT {h}] {texte}\n"}}]})
+        {"insertText": {"location": {"index": max(1, fin)}, "text": f"\n[BOT {h}] {_gros(texte)}\n"}}]})
     r.raise_for_status()
 
 
@@ -53,28 +59,37 @@ def consignes(s=None):
     r.raise_for_status(); print("consignes placées en haut du Doc", flush=True)
 
 
-def elaguer(s=None, maxi=40000, garder=15000):
-    """09/12 (créateur : le forfait du chat fondait, Doc > 1 Mo relu en entier à chaque tâche) : le Doc reste léger.
-    Tout ce qui est plus vieux que les `garder` derniers caractères est retiré (déjà rangé dans gemini_passerelle.md
-    par recolter) ; les consignes permanentes en haut restent. Appelé APRÈS la récolte."""
+def elaguer(s=None):
+    """09/12 (créateur : « le bot supprime tout ce qu'il a déjà lu ») : après la récolte, chaque échange terminé — un
+    message [BOT]/[CLAUDE]/[CRÉATEUR] suivi d'au moins une ligne [GEMINI…] — est retiré du Doc (déjà rangé dans
+    gemini_passerelle.md). Restent : les consignes en haut et les messages qui attendent encore Gemini."""
     s = s or _session(); i = doc_id(s)
     paras = []
     for b in s.get(f"https://docs.googleapis.com/v1/documents/{i}").json().get("body", {}).get("content", []):
         if "paragraph" in b:
             t = "".join(e["textRun"]["content"] for e in b["paragraph"].get("elements", []) if "textRun" in e)
-            paras.append((b["startIndex"], b["endIndex"], t))
-    total = sum(len(t) for _, _, t in paras)
-    if total <= maxi: return 0
-    debut = next((f for _, f, t in paras if "FIN DES CONSIGNES" in t), paras[0][0] if paras else 1)
-    reste, fin = 0, None
-    for d, f, t in reversed(paras):
-        reste += len(t)
-        if reste >= garder: fin = d; break
-    if not fin or fin <= debut: return 0
-    r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": [
-        {"deleteContentRange": {"range": {"startIndex": debut, "endIndex": fin}}}]})
-    r.raise_for_status(); print(f"  Doc allégé : {total} → ~{total - (fin - debut)} caractères", flush=True)
-    return fin - debut
+            paras.append([b["startIndex"], b["endIndex"], t.strip()])
+    k = next((n + 1 for n, p in enumerate(paras) if "FIN DES CONSIGNES" in p[2]), 0)
+    blocs, cour = [], None
+    for d, f, t in paras[k:]:
+        if t.startswith(("[BOT", "[CLAUDE", "[CRÉATEUR")):
+            cour = {"d": d, "f": f, "rep": False}; blocs.append(cour)
+        elif cour is None:
+            cour = {"d": d, "f": f, "rep": t.startswith("[GEMINI") or not t}; blocs.append(cour)
+        else:
+            cour["f"] = f
+            if t.startswith("[GEMINI"): cour["rep"] = True
+    a_retirer = [b for b in blocs if b["rep"]]
+    if not a_retirer: return 0
+    reqs = [{"deleteContentRange": {"range": {"startIndex": b["d"], "endIndex": b["f"]}}} for b in reversed(a_retirer)]
+    fin_doc = paras[-1][1] if paras else 0
+    if reqs and a_retirer[-1]["f"] >= fin_doc:                  # la dernière fin de paragraphe du Doc ne se supprime pas
+        r0 = reqs[0]["deleteContentRange"]["range"]; r0["endIndex"] -= 1
+        if r0["endIndex"] <= r0["startIndex"]: reqs.pop(0)
+    if not reqs: return 0
+    r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": reqs})
+    r.raise_for_status(); print(f"  Doc allégé : {len(reqs)} échange(s) terminé(s) retiré(s)", flush=True)
+    return len(reqs)
 
 
 def recolter():

@@ -2704,3 +2704,33 @@ def test_demande_script_sujet_en_tete(tmp_path, monkeypatch):
     msgs = [{"role": "system", "content": "x" * 40000}, {"role": "user", "content": "SUJET : Witsel"}]
     passerelle.demander_script("story2fou", "t", "actu", {}, "2026-12-09 12:30", msgs)
     assert "SUJET : Witsel" in vu[0][:600]
+
+
+def test_doc_allege_echanges_termines(monkeypatch):
+    """09/12 (créateur) : chaque échange déjà répondu par Gemini est retiré du Doc ; restent les consignes et les
+    messages qui attendent ; les gros travaux sont étiquetés [GROS]."""
+    from squabot import passerelle
+    textes = ["=== CONSIGNES\n", "=== FIN DES CONSIGNES ===\n", "[BOT 09/12 08:00] question 1\n", "[GEMINI] réponse\n",
+              "[BOT 09/12 08:05] question 2 en attente\n", "[CLAUDE] note\n", "[GEMINI-RÈGLE] règle\n", "\n"]
+    paras, n = [], 1
+    for t in textes:
+        paras.append({"startIndex": n, "endIndex": n + len(t), "paragraph": {"elements": [{"textRun": {"content": t}}]}}); n += len(t)
+    envoye = []
+    class S:
+        def get(self, *a, **k):
+            class R:
+                def json(self): return {"body": {"content": paras}}
+            return R()
+        def post(self, url, json):
+            envoye.append(json)
+            class R:
+                def raise_for_status(self): pass
+            return R()
+    monkeypatch.setattr(passerelle, "doc_id", lambda s=None: "x")
+    assert passerelle.elaguer(S()) == 2
+    plages = [r["deleteContentRange"]["range"] for r in envoye[0]["requests"]]
+    gardes = [p for p in paras if not any(r["startIndex"] <= p["startIndex"] < r["endIndex"] for r in plages)]
+    texte = "".join(p["paragraph"]["elements"][0]["textRun"]["content"] for p in gardes)
+    assert "question 2 en attente" in texte and "question 1" not in texte and "[CLAUDE] note" not in texte
+    assert "FIN DES CONSIGNES" in texte
+    assert passerelle._gros("SCRIPT À ÉCRIRE id=1").startswith("[GROS]") and not passerelle._gros("STATS").startswith("[GROS]")
