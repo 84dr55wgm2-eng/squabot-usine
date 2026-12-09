@@ -2824,3 +2824,26 @@ def test_messages_du_bot_a_gemini_plafonnes_par_jour():
     assert passerelle.autorise(e, "blocages", 1) and not passerelle.autorise(e, "blocages", 1)
     e["compteurs"]["jour"] = "2000-01-01"                       # le lendemain, les compteurs repartent
     assert passerelle.autorise(e, "agenda", 3)
+
+
+def test_message_bot_sans_reponse_perime():
+    """09/12 (créateur : « la passerelle est énorme ») : un message du bot sans réponse depuis plus de 12 h sort du Doc."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    from squabot import passerelle
+    now = dt.datetime(2026, 12, 9, 20, 0, tzinfo=ZoneInfo("America/Toronto"))
+    assert passerelle.perime("[BOT 09/12 05:30] QUESTION", maintenant=now)
+    assert not passerelle.perime("[BOT 09/12 12:30] QUESTION", maintenant=now)
+    assert passerelle.perime("[BOT 08/12 22:00] SCRIPT", maintenant=now)
+    assert not passerelle.perime("[CLAUDE] consigne", maintenant=now) and not passerelle.perime("", maintenant=now)
+
+
+def test_question_deja_posee_pas_reposee(tmp_path, monkeypatch):
+    """09/12 (créateur : « le bot apprend : une question similaire n'est pas reposée ») : même question (chiffres et dates
+    à part) dans les 72 h = pas renvoyée ; 3 jours plus tard, elle l'est."""
+    from squabot import passerelle
+    monkeypatch.setattr(passerelle, "ATTENTE", lambda: tmp_path)
+    q = "QUESTION — BLOCAGE de l'atelier « Fabriquer » (2026-12-09T10:00). journal : 429 quota 12"
+    assert not passerelle.deja_posee(q, maintenant=1_000_000)
+    assert passerelle.deja_posee(q.replace("12-09T10", "12-10T11").replace("quota 12", "quota 99"), maintenant=1_000_000 + 3600)
+    assert not passerelle.deja_posee(q, maintenant=1_000_000 + 80 * 3600)

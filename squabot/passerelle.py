@@ -38,7 +38,26 @@ def _gros(texte):
     return "[GROS] " + texte if texte.startswith(("SCRIPT À ÉCRIRE", "MONTAGE AVANT PUBLICATION")) else texte
 
 
+def deja_posee(texte, heures=72, maintenant=None):
+    """09/12 (créateur : « le bot stocke les messages résolus et apprend : une question similaire n'est pas reposée »).
+    Clé = texte sans chiffres ni ponctuation ; une question équivalente posée il y a moins de `heures` h n'est pas reposée
+    (la réponse de Gemini est déjà rangée dans gemini_passerelle.md, lue par le rédacteur). Mémoire gardée 7 jours."""
+    import hashlib, time
+    t = re.sub(r"\W+", " ", re.sub(r"\d+", "#", texte.lower()))[:400]
+    cle = hashlib.sha1(t.encode()).hexdigest()[:16]
+    f = ATTENTE() / "_memoire.json"
+    try: d = json.loads(f.read_text())
+    except Exception: d = {}
+    now = maintenant if maintenant is not None else time.time()
+    if now - d.get(cle, 0) < heures * 3600: return True
+    d = {k: v for k, v in d.items() if now - v < 7 * 86400}; d[cle] = now
+    f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d))
+    return False
+
+
 def ecrire(texte, s=None):
+    if texte.startswith("QUESTION") and deja_posee(texte):
+        print("  question déjà posée (réponse en mémoire), pas renvoyée", flush=True); return
     s = s or _session(); i = doc_id(s)
     fin = s.get(f"https://docs.googleapis.com/v1/documents/{i}").json()["body"]["content"][-1]["endIndex"] - 1
     h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
@@ -98,6 +117,19 @@ def regles_completes():
     e["regles_hash"] = h; _sauver_etat(e); print("Doc « Règles complètes » à jour", flush=True)
 
 
+def perime(entete, heures=12, maintenant=None):
+    """09/12 (créateur : « la passerelle est énorme ») : un message [BOT jj/mm hh:mm] (heure d'Ottawa) resté sans réponse
+    depuis plus de `heures` h est périmé (les questions de ce matin ne servent plus ce soir) : il sort du Doc."""
+    m = re.match(r"\[BOT (\d\d)/(\d\d) (\d\d):(\d\d)\]", entete or "")
+    if not m: return False
+    now = maintenant or datetime.datetime.now(ZoneInfo("America/Toronto"))
+    j, mo, h, mi = (int(x) for x in m.groups())
+    try: d = datetime.datetime(now.year, mo, j, h, mi, tzinfo=now.tzinfo)
+    except ValueError: return False
+    if d > now + datetime.timedelta(days=1): d = d.replace(year=now.year - 1)
+    return now - d > datetime.timedelta(hours=heures)
+
+
 def elaguer(s=None):
     """09/12 (créateur : « le bot supprime tout ce qu'il a déjà lu ») : après la récolte, chaque échange terminé — un
     message [BOT]/[CLAUDE]/[CRÉATEUR] suivi d'au moins une ligne [GEMINI…] — est retiré du Doc (déjà rangé dans
@@ -112,12 +144,14 @@ def elaguer(s=None):
     blocs, cour = [], None
     for d, f, t in paras[k:]:
         if t.startswith(("[BOT", "[CLAUDE", "[CRÉATEUR")):
-            cour = {"d": d, "f": f, "rep": False}; blocs.append(cour)
+            cour = {"d": d, "f": f, "rep": False, "t": t}; blocs.append(cour)
         elif cour is None:
             cour = {"d": d, "f": f, "rep": t.startswith("[GEMINI") or not t}; blocs.append(cour)
         else:
             cour["f"] = f
             if t.startswith("[GEMINI"): cour["rep"] = True
+    for b in blocs:
+        if not b["rep"] and perime(b.get("t", "")): b["rep"] = True        # sans réponse depuis plus de 12 h : périmé
     a_retirer = [b for b in blocs if b["rep"]]
     if not a_retirer: return 0
     reqs = [{"deleteContentRange": {"range": {"startIndex": b["d"], "endIndex": b["f"]}}} for b in reversed(a_retirer)]
