@@ -4,7 +4,7 @@ Gemini regarde la vidéo source EN ENTIER (image + son, en vidéo native, pas un
 qui est qui, chaque action, où elle se passe dans l'image, les répliques traduites, les passages à faire entendre (VO
 façon MTV), les ralentis d'origine, ce qu'il ne faut pas couper. Le rédacteur écrit dessus, le monteur cadre avec.
 La consigne vit dans le dépôt privé (recettes/comprendre.CONSIGNE)."""
-import base64, json, os, subprocess, tempfile
+import base64, json, os, re, subprocess, tempfile
 from pathlib import Path
 from . import recette
 
@@ -20,6 +20,9 @@ def _leger(mp4):
                     "-crf", "30", "-preset", "veryfast", "-c:a", "aac", "-ac", "1", "-b:a", "64k", str(out)],
                    check=True, timeout=300)
     return out
+
+
+MORTES = set()      # 09/12 : clé au plafond du mois ou au quota du jour → plus essayée de tout le passage (2 h perdues)
 
 
 def clip(mp4, paroles=None, contexte="", chaine=""):
@@ -40,6 +43,7 @@ def clip(mp4, paroles=None, contexte="", chaine=""):
     import time
     for m in MODELES:
         for cle in cles:
+          if cle in MORTES: continue
           for essai in range(2):
             try:
                 from . import budget
@@ -52,6 +56,8 @@ def clip(mp4, paroles=None, contexte="", chaine=""):
                 try: corps_err = e.read().decode()[:300]
                 except Exception: pass
                 err = f"{m} : {str(e)[:120]} {corps_err}"; print("  comprendre", err, flush=True)
+                if re.search(r"spending cap|per ?day|daily|exceeded your current quota", corps_err, re.I):
+                    MORTES.add(cle); break
                 if "429" in str(e) and essai < 1: time.sleep(40 * (essai + 1)); continue
                 break
     # 08/12 (créateur : « quelque chose qui prend le relais quand Gemini est plein ») : planches d'images minutées

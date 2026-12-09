@@ -90,6 +90,13 @@ def fournisseurs(vision=False):
         for m in ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash",
                   "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"):
             l.append(("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", g, m))
+    # 09/12 (créateur : clé Gemini payante au plafond) : GitHub Models, gratuit avec le jeton des ateliers (permission
+    # « models: read »), sans clé à créer. Quotas modestes par jour : renfort d'écriture, pas fournisseur principal.
+    k = _env("GITHUB_TOKEN")
+    if k and os.environ.get("GITHUB_ACTIONS"):
+        for m in ("openai/gpt-4.1", "deepseek/deepseek-v3-0324", "openai/gpt-4.1-mini"):
+            if vision and "deepseek" in m: continue
+            l.append(("github", "https://models.github.ai/inference/chat/completions", k, m))
     # Sans clé ni compte : OVHcloud (France/UE, 2 requêtes/min par modèle) et la passerelle gratuite de Kilo.
     ovh = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
     kilo = "https://api.kilo.ai/api/gateway/chat/completions"
@@ -141,7 +148,7 @@ def _sans_images(messages):
     return out
 
 
-FORTS = ("tpu", "gemini", "geminipro", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
+FORTS = ("tpu", "gemini", "geminipro", "github", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
 
 # Ménager les IA gratuites (créateur, 02/12 : « évite de surcharger Gemini »), à la manière du Router de LiteLLM
 # (github.com/BerriAI/litellm) : écart minimum entre deux appels au même modèle, pause imposée après un refus
