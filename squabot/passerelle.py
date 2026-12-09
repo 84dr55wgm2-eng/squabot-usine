@@ -162,7 +162,23 @@ def attente_ecriture(cid, creneau):
     try: le = datetime.datetime.fromisoformat(json.loads(f.read_text()).get("le"))
     except Exception: le = datetime.datetime.fromtimestamp(f.stat().st_mtime, datetime.timezone.utc)
     if datetime.datetime.now(datetime.timezone.utc) - le < datetime.timedelta(minutes=PASSERELLE_DELAI): return "attend"
-    f.unlink(); return "expiree"
+    f.unlink()
+    # 09/12 (créateur : « il peut se donner à fond sur l'API et revenir par la passerelle plus tard ») : une demande sans
+    # réponse = le chat Gemini est sans doute au bout de son forfait ; on le note pour passer par la clé API 3 h.
+    (ATTENTE() / "_sature.json").write_text(json.dumps({"le": datetime.datetime.now(datetime.timezone.utc).isoformat()}))
+    return "expiree"
+
+
+def chat_disponible(cid="", creneau=""):
+    """False = passer par la clé API : chat saturé il y a moins de 3 h, ou 1 script sur 3 (répartir les deux quotas)."""
+    import zlib
+    f = ATTENTE() / "_sature.json"
+    if f.exists():
+        try:
+            le = datetime.datetime.fromisoformat(json.loads(f.read_text())["le"])
+            if datetime.datetime.now(datetime.timezone.utc) - le < datetime.timedelta(hours=3): return False
+        except Exception: pass
+    return zlib.crc32(f"{cid}{creneau}".encode()) % 3 != 0
 
 
 def demander_script(cid, theme_id, mode, matiere, creneau, messages):

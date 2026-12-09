@@ -519,7 +519,9 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         try:
             from . import passerelle
             etat = passerelle.attente_ecriture(cid, creneau)
-            if etat is None:
+            if etat is None and not passerelle.chat_disponible(cid, creneau):
+                print(f"  {cid} {creneau} : clé API (chat saturé ou tour de l'API)", flush=True)
+            elif etat is None:
                 passerelle.demander_script(cid, compte.get("theme"), mode, matiere, creneau, messages); return None
             if etat == "attend": print(f"  {cid} {creneau} : réponse du conseiller Gemini attendue", flush=True); return None
             print(f"  {cid} {creneau} : pas de réponse de Gemini (chat) à temps → clé API", flush=True)
