@@ -129,7 +129,11 @@ def controler(v, mp4, ia=False):
             pb.append({"gravite": GRAVE if len(flous) > 0.4 * len(im) else MOYEN, "quoi": "images floues",
                        "ou": ", ".join(f"{x['t']:g} s" for x in flous[:8])})
         # 04/12 (créateur) : les 2 premières secondes sont les plus importantes, jamais floues (mesure sur le fond sans texte)
-        ouv = (v.get("mesures_fond") or {}).get("ouverture")
+        mfond = v.get("mesures_fond") or {}
+        ouv = mfond.get("ouverture")
+        if mfond.get("net"):                     # 10/12 : rejugé avec la règle du jour (une règle corrigée vaut aussi pour le stock)
+            from . import placement
+            ouv = placement.ouverture_floue(mfond["net"])
         # 10/12 (règle du 09/12 : seul un défaut grave jette) : un début mou n'est pas un écran cassé. Il est signalé,
         # la fabrique l'évite à la source (ouverture_nette, critère absolu), mais la vidéo n'est plus jetée pour ça.
         if ouv: pb.append({"gravite": MOYEN, "quoi": ouv, "ou": "0-2 s",
