@@ -3692,3 +3692,21 @@ def test_assembleur_de_perception(tmp_path, monkeypatch):
     m2 = c2["moments"][0]
     assert m2["verifie"] == "conteste" and m2["importance"] == 2 and m2["quoi"] == "une cage vide" and "filet" in m2["non_vu"]
     assert "NE SE VOIT PAS" in comprendre.resume(c2) and "TEMPS MORT" in comprendre.resume(c)
+
+
+def test_gros_oeil_jamais_bloquant(tmp_path, monkeypatch):
+    """10/12 (créateur : « si un jour sans Modal… que le bot puisse se débrouiller ») : le gros œil sur carte graphique passe
+    avant les planches de vignettes, compte ses secondes, s'arrête à son plafond mensuel, et sans clé il rend None sans bloquer."""
+    import inspect, json
+    from squabot import oeil_gpu, comprendre, config
+    src = inspect.getsource(comprendre.clip)
+    assert src.index("oeil_gpu.decouper") < src.index("relais(mp4, consigne)")
+    monkeypatch.delenv("MODAL_TOKEN_ID", raising=False)
+    assert oeil_gpu.disponible() is False and oeil_gpu.regarder("x.mp4", "c") is None and oeil_gpu.decouper("x.mp4", "c") is None
+    monkeypatch.setattr(config, "RACINE", tmp_path); (tmp_path / "data" / "analyse").mkdir(parents=True)
+    import datetime as dt
+    mois = dt.datetime.utcnow().strftime("%Y-%m")
+    (tmp_path / "data" / "analyse" / "gpu.json").write_text(json.dumps([{"quand": mois + "-01 10:00", "secondes": oeil_gpu.PLAFOND_H * 3600}]))
+    monkeypatch.setenv("MODAL_TOKEN_ID", "x"); monkeypatch.setenv("MODAL_TOKEN_SECRET", "y")
+    assert oeil_gpu.consomme() >= oeil_gpu.PLAFOND_H * 3600 and oeil_gpu.disponible() is False      # plafond atteint : plus de carte
+    assert "Apache" in open("kaggle/oeil/oeil.py").read()

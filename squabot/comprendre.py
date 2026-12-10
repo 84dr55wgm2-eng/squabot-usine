@@ -49,6 +49,7 @@ def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices=""):
     print(f"  comprendre : {len(cles)} clé(s), {f.stat().st_size // 1024} ko", flush=True)
     err = "pas de clé Gemini"
     import time
+    if os.environ.get("SQUABOT_OEIL_FORCE") == "gpu": cles = []          # essai : on saute Gemini pour juger le gros œil seul
     for m in MODELES:
         for cle in cles:
           if cle in MORTES: continue
@@ -70,6 +71,10 @@ def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices=""):
                 break
     # 08/12 (créateur : « quelque chose qui prend le relais quand Gemini est plein ») : planches d'images minutées
     # (méthode de claude-real-video : images serrées + transcription) envoyées aux autres IA de vision gratuites
+    # 10/12 : avant les planches de vignettes, le gros œil sur carte graphique (Modal) regarde les images du clip lui-même
+    from . import oeil_gpu
+    g = oeil_gpu.decouper(f, consigne)
+    if g: return perception.assembler(mp4, g, mes)
     r = relais(mp4, consigne)
     if r and not r.get("erreur"): return perception.assembler(mp4, r, mes)
     return {"erreur": err + (f" ; relais : {r.get('erreur')}" if r else "")}

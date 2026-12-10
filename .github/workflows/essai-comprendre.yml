@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       urls: {description: "liens des posts (espace entre chaque)", required: true}
+      oeil: {description: "gpu = forcer le gros œil sur carte graphique", required: false, default: ""}
 permissions: {contents: read}
 jobs:
   essai:
@@ -18,7 +19,7 @@ jobs:
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null) && pip install -q -r requirements.txt
+      - run: (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null) && pip install -q -r requirements.txt modal==1.6.4
       - name: Regarder
         env:
           X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
@@ -27,6 +28,9 @@ jobs:
           GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          SQUABOT_OEIL_FORCE: ${{ inputs.oeil }}
           SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -38,5 +42,5 @@ jobs:
         working-directory: donnees
         run: |
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add data/x/vus 2>/dev/null || true; git commit -qm "Essai comprendre [skip ci]" || exit 0
+          git add data/x/vus data/analyse/gpu.json 2>/dev/null || true; git commit -qm "Essai comprendre [skip ci]" || exit 0
           for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done
