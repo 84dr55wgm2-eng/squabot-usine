@@ -1953,5 +1953,27 @@
   "motif": "cadrage|recadrage|sujet coupé|hors champ|suivi|aveugle",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "article-propre-et-du-sujet": {
+  "id": "article-propre-et-du-sujet",
+  "date": "2026-12-10",
+  "symptome": "Les consignes d'écriture contenaient des menus de sites, des bandeaux de cookies, des listes de paris sportifs et du code de mise en page à la place des articles ; et pour « Axel Witsel », deux articles sans rapport (Pepe, un arbitre) trouvés par le même mot-clé. La demande à Gemini était coupée à 7 000 caractères avant la vraie consigne.",
+  "regle": "Un article n'entre dans une consigne que si c'est le corps de l'article (pas la page) et s'il parle du sujet : au moins la moitié des noms propres du sujet y figurent. Mieux vaut aucun article qu'un faux. La consigne de format passe avant la matière, et la demande complète part par fichier, jamais coupée.",
+  "garde": "redacteur._texte_page (trafilatura, repli phrases hors menus) ; redacteur.pertinent dans articles() et refaire() ; passerelle.en_boite range la demande entière.",
+  "etape": "ecriture",
+  "motif": "hors sujet|fait inventé|article|cookies|prompt tronqué",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
+ },
+ "relais-par-fichier": {
+  "id": "relais-par-fichier",
+  "date": "2026-12-10",
+  "symptome": "Clé Gemini saturée pour le mois et quota du chat épuisé en quelques heures (le Doc est relu en entier à chaque passage) → scripts et verdicts en attente, production arrêtée.",
+  "regle": "Le bot n'attend jamais un seul conseiller. Chaque demande part aussi, entière, dans la boîte du dépôt privé ; un relais (Claude en tâche programmée, jusqu'au 10/01/2027) y répond par fichier avec les mêmes lignes que le chat. La première réponse reçue (chat ou relais) gagne. Les IA gratuites restent le dernier recours.",
+  "garde": "passerelle.en_boite + passerelle.reponses_relais lus par recolter() et scripts() ; SQUABOT_SANS_DOC=1 coupe le Doc.",
+  "etape": "ecriture",
+  "motif": "quota|saturé|passerelle|attente",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

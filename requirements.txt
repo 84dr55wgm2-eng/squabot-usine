@@ -20,3 +20,4 @@ json-repair==0.64.10
 sherpa-onnx==2.0.3          # SenseVoice : événements sonores (interet.py)
 cairosvg==2.9.1
 google-auth
+trafilatura==2.4.0

@@ -303,14 +303,39 @@ def planche_b64(o):
 
 
 def _texte_page(url, n=3500):
+    """Le texte de l'ARTICLE, pas la page. 10/12 : l'ancienne lecture prenait tous les <p> → menus, bandeaux de cookies,
+    listes de paris sportifs et même du code de mise en page partaient dans les consignes d'écriture (vu dans la passerelle).
+    trafilatura (Apache-2.0) isole le corps de l'article ; sinon repli : paragraphes de vraies phrases, hors menus et scripts."""
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
             h = r.read(800_000).decode("utf-8", "replace")
     except Exception:
         return ""
-    ps = re.findall(r"<p[^>]*>(.*?)</p>", h, re.S | re.I)
-    t = " ".join(html.unescape(re.sub(r"<[^>]+>", "", p)).strip() for p in ps)
+    t = ""
+    try:
+        import trafilatura
+        t = trafilatura.extract(h, include_comments=False, include_tables=False, favor_precision=True) or ""
+    except Exception: pass
+    if len(t) < 300:
+        h2 = re.sub(r"<(script|style|nav|header|footer|aside|form|noscript|figure)\b.*?</\1>", " ", h, flags=re.S | re.I)
+        ps = [html.unescape(re.sub(r"<[^>]+>", "", p)).strip() for p in re.findall(r"<p[^>]*>(.*?)</p>", h2, re.S | re.I)]
+        t = " ".join(p for p in ps if len(p) >= 60 and "{" not in p and re.search(r"[.!?…]", p))
     return re.sub(r"\s+", " ", t)[:n]
+
+
+_NOMS_VAGUES = {"ligue", "coupe", "champions", "league", "france", "monde", "europe", "premier", "serie", "liga", "video", "vidéo"}
+
+
+def pertinent(texte, sujet):
+    """L'article parle-t-il vraiment du sujet ? 10/12 : pour « Axel Witsel », le bot avait gardé un article sur Pepe et un
+    autre sur un arbitre (même mot-clé « geste fou ») → script hors sujet ou fait inventé. Il faut au moins la moitié des
+    noms propres du sujet dans le texte (un au minimum) ; sans nom propre, 40 % des mots importants."""
+    bas = texte.lower()
+    mots = re.findall(r"[\wà-ÿ'-]+", sujet)
+    noms = {m.lower() for i, m in enumerate(mots) if i and m[:1].isupper() and len(m) >= 4 and m.lower() not in _NOMS_VAGUES}
+    if noms: return sum(1 for m in noms if m in bas) >= max(1, (len(noms) + 1) // 2)
+    gros = {m.lower() for m in mots if len(m) >= 5}
+    return not gros or sum(1 for m in gros if m in bas) >= 0.4 * len(gros)
 
 
 def articles(sujet, n=3):
@@ -328,7 +353,7 @@ def articles(sujet, n=3):
         m = re.search(r"[?&]url=([^&]+)", lien)
         if m: lien = urllib.parse.unquote(m.group(1))
         t = _texte_page(lien)
-        if len(t) > 600: out.append({"lien": lien, "titre": it.findtext("title"), "texte": t})
+        if len(t) > 600 and pertinent((it.findtext("title") or "") + " " + t, sujet): out.append({"lien": lien, "titre": it.findtext("title"), "texte": t})
         if len(out) >= n: break
     return out
 
@@ -854,7 +879,7 @@ def refaire(vid, suffixe="v2"):
     for lien in old.get("sources") or []:
         if "x.com/" in lien: continue
         t = _texte_page(lien)
-        if len(t) > 400: arts.append({"titre": old["titre"], "lien": lien, "texte": t})
+        if len(t) > 400 and pertinent(t, old["titre"]): arts.append({"titre": old["titre"], "lien": lien, "texte": t})
     if len(arts) < 2: arts += [a for a in articles(old["titre"]) if a["lien"] not in {b["lien"] for b in arts}]
     vids = videos()
     matiere = {"sujet": old["titre"], "articles": arts[:3], "clips": clips_actu(old["titre"], arts, set(),

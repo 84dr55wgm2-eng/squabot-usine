@@ -55,9 +55,40 @@ def deja_posee(texte, heures=72, maintenant=None):
     return False
 
 
-def ecrire(texte, s=None):
+# 10/12 (créateur : « la clé est saturée, prends le relais de Gemini jusqu'au 10 janvier, en économisant ») : le RELAIS.
+# Chaque message du bot est aussi rangé ENTIER dans un fichier du dépôt privé (la boîte) ; un conseiller (Claude, en tâche
+# programmée) y répond par fichier, avec les mêmes lignes [GEMINI…] que le chat : tout le reste du bot marche sans changement.
+# Pas de Doc à relire (cher), pas de coupe à 7 000 caractères, pas de quota de chat.
+BOITE = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_boite"
+REPONSES = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_reponses.md"
+
+
+def en_boite(texte, complet=None):
+    """Range le message entier dans la boîte du relais. → nom du fichier. Jamais bloquant."""
+    try:
+        d = BOITE(); d.mkdir(parents=True, exist_ok=True)
+        for vieux in d.glob("*.md"):                                   # une demande restée 24 h sans réponse n'a plus d'intérêt
+            if datetime.datetime.now().timestamp() - vieux.stat().st_mtime > 86400: vieux.unlink()
+        h = datetime.datetime.now(ZoneInfo("America/Toronto"))
+        m = re.search(r"id=([\w.-]+)", texte)
+        nom = h.strftime("%m%d-%H%M%S-") + (m.group(1) if m else re.sub(r"[^a-z0-9]+", "-", texte[:30].lower()).strip("-")) + ".md"
+        (d / nom).write_text(f"[BOT {h:%d/%m %H:%M}] {_gros(complet or texte)}\n")
+        return nom
+    except Exception as e:
+        print("  boîte du relais :", str(e)[:100], flush=True); return None
+
+
+def reponses_relais():
+    """Les lignes de réponse écrites par le relais dans le dépôt privé (mêmes formats que le chat Gemini)."""
+    try: return REPONSES().read_text()
+    except Exception: return ""
+
+
+def ecrire(texte, s=None, complet=None):
     if texte.startswith("QUESTION") and deja_posee(texte):
         print("  question déjà posée (réponse en mémoire), pas renvoyée", flush=True); return
+    en_boite(texte, complet)
+    if os.environ.get("SQUABOT_SANS_DOC") == "1": return               # relais seul : rien n'est écrit dans le Doc
     s = s or _session(); i = doc_id(s)
     if len(texte) > 7000: texte = texte[:7000] + "\n(coupé par le bot : 7 000 caractères au maximum par message)"
     fin = s.get(f"https://docs.googleapis.com/v1/documents/{i}").json()["body"]["content"][-1]["endIndex"] - 1
@@ -183,7 +214,9 @@ def recolter():
     except Exception as ex: print("  règles complètes :", str(ex)[:150], flush=True)
     try: scripts()
     except Exception as e: print("  scripts Gemini :", str(e)[:200], flush=True)
-    nouv = [l.strip() for l in lire().splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
+    try: doc = lire()
+    except Exception as ex: print("  Doc illisible, réponses du relais seules :", str(ex)[:100], flush=True); doc = ""
+    nouv = [l.strip() for l in (doc + "\n" + reponses_relais()).splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
     if nouv:
         try:                                        # 09/12 : « Gemini a répondu » est mémorisé (voir chat_disponible)
             e = _etat(); e["gemini_vu"] = datetime.datetime.now(datetime.timezone.utc).isoformat(); _sauver_etat(e)
@@ -375,9 +408,11 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     parts = [_texte(m) for m in messages]
     consigne = ("SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n"
                 + "\n\n".join(parts[:-1]))[:6000]   # 09/12 : Doc léger (Gemini : « gros blocs = quota »)
-    ecrire(f"SCRIPT À ÉCRIRE id={rid}\nRéponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, "
-           f"avec en plus la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n{consigne}")
-    print(f"  demande d'écriture envoyée au conseiller Gemini ({rid})", flush=True)
+    tete = (f"SCRIPT À ÉCRIRE id={rid}\nRéponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, "
+            f"avec en plus la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n")
+    entier = "SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n" + "\n\n".join(parts[:-1])
+    ecrire(tete + consigne, complet=tete + entier)
+    print(f"  demande d'écriture envoyée aux conseillers ({rid})", flush=True)
 
 
 def script_direct(cid, mode, creneau, messages, minutes=35):
@@ -411,9 +446,13 @@ def scripts():
     """Récupère les [GEMINI-SCRIPT] du Doc, les complète et contrôle comme une écriture normale, et les range."""
     from . import config, qualite, redacteur as r
     vids = r.videos(); faits = []
-    for l in lire().splitlines():
+    try: doc = lire()
+    except Exception: doc = ""
+    relais = reponses_relais()
+    for l in (doc + "\n" + relais).splitlines():
         l = l.strip()
         if not l.startswith("[GEMINI-SCRIPT]"): continue
+        du_relais = l in relais
         try: v = r.extraire_json(l.split("]", 1)[1])
         except Exception as e: print("  script Gemini illisible :", str(e)[:100], flush=True); continue
         f = ATTENTE() / f"{v.get('id', '')}.json"
@@ -427,7 +466,7 @@ def scripts():
         v = r.completer(v, a["cid"], theme, a["mode"], a["matiere"], a["creneau"])
         bloq, _ = qualite.controler(v, vids)
         if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); continue
-        v["redige_par"] = "gemini-chat (passerelle)"
+        v["redige_par"] = "claude (relais)" if du_relais else "gemini-chat (passerelle)"
         d = config.RACINE / "data" / "videos" / v["id"]
         d.mkdir(parents=True, exist_ok=True); (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
         faits.append(v["id"]); print(f"  écrite par le conseiller Gemini : {v['id']} pour {a['creneau']}", flush=True)

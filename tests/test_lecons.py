@@ -852,7 +852,7 @@ LECONS_MINIMUM = [
     'cle-google-reservee-a-story2fou',
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
-    "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet",
+    "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
 ]
 
 
@@ -2708,7 +2708,7 @@ def test_reponse_floue_relancee(tmp_path, monkeypatch):
     from squabot import passerelle
     envoyes = []
     monkeypatch.setattr(passerelle, "ETAT", lambda: tmp_path / "e.json")
-    monkeypatch.setattr(passerelle, "ecrire", lambda t, s=None: envoyes.append(t))
+    monkeypatch.setattr(passerelle, "ecrire", lambda t, s=None, **k: envoyes.append(t))
     passerelle.relancer_si_flou(["[GEMINI] Le rythme est un peu lent, il faudrait dynamiser.",
                                  "[GEMINI] Plan 3, 4,2 s : zoom 115 % sur le ballon, centre bas."])
     assert len(envoyes) == 1 and "dynamiser" in envoyes[0] and "115" not in envoyes[0]
@@ -2730,7 +2730,7 @@ def test_demande_script_sujet_en_tete(tmp_path, monkeypatch):
     """09/12 (bilan Gemini) : la demande SCRIPT À ÉCRIRE était coupée au début ; le sujet doit passer en premier."""
     from squabot import passerelle
     vu = []
-    monkeypatch.setattr(passerelle, "ecrire", lambda t, s=None: vu.append(t))
+    monkeypatch.setattr(passerelle, "ecrire", lambda t, s=None, **k: vu.append(t))
     monkeypatch.setattr(passerelle, "ATTENTE", lambda: tmp_path)
     msgs = [{"role": "system", "content": "x" * 40000}, {"role": "user", "content": "SUJET : Witsel"}]
     passerelle.demander_script("story2fou", "t", "actu", {}, "2026-12-09 12:30", msgs)
@@ -2932,7 +2932,7 @@ def test_demandes_script_limitees_pour_gemini(tmp_path, monkeypatch):
     demandes en attente, 6 000 caractères chacune."""
     from squabot import passerelle
     vu = []
-    monkeypatch.setattr(passerelle, "ecrire", lambda t, s=None: vu.append(t))
+    monkeypatch.setattr(passerelle, "ecrire", lambda t, s=None, **k: vu.append(t))
     monkeypatch.setattr(passerelle, "ATTENTE", lambda: tmp_path)
     msgs = [{"role": "system", "content": "x" * 40000}, {"role": "user", "content": "SUJET : A"}]
     for i in range(5):
@@ -3207,3 +3207,42 @@ def test_cadre_suit_le_sujet():
     assert all(x["gravite"] == "conseil" and x.get("ou") and x.get("action") for x in c)
     assert "regard.regarder(v, mp4)" in open("squabot/controle.py").read()
     assert "Textes lus" in R.resume(fiche)
+
+
+def test_article_propre_et_du_sujet(monkeypatch):
+    """10/12 : menus, cookies et code de mise en page partaient dans les consignes ; articles sans rapport gardés."""
+    import io, urllib.request
+    from squabot import redacteur as r
+    page = ("<html><head><style>.tdi_9{vertical-align:baseline}</style></head><body><nav><p>En direct Résultats Transferts Ligue 1 Ligue 2 Paris sportifs Code promo.</p></nav>"
+            "<p>.tdi_10{margin-bottom:30px!important;border-color:rgba(255,255,255,0.15)!important}</p><p>Accepter les cookies</p>"
+            "<article><h1>Witsel répond aux critiques</h1>" + "".join(f"<p>Axel Witsel a répondu aux critiques après la défaite de son équipe, phrase numéro {i} de l'article qui raconte la suite du match.</p>" for i in range(8))
+            + "</article><footer><p>Mentions légales et inscription aux paris sportifs pour les joueurs majeurs.</p></footer></body></html>")
+    class R(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: R(page.encode()))
+    t = r._texte_page("https://exemple.test/a")
+    assert "Axel Witsel a répondu" in t and "tdi_" not in t and "cookies" not in t.lower() and "Code promo" not in t and "Mentions légales" not in t
+    sujet = "Ligue 1 : la mise au point cash d'Axel Witsel"
+    assert r.pertinent(t, sujet)
+    assert not r.pertinent("Cristiano Ronaldo était prêt à sacrifier son salaire pour garder Pepe au Real Madrid, en Ligue des champions.", sujet)   # « Ligue » seul ne suffit pas
+    assert not r.pertinent("Tony Chapron raconte sa honte huit ans après son geste sur Diego Carlos.", sujet)
+    assert r.pertinent("Ce chat ouvre la porte du frigo et vole le poulet.", "ce chat vole le poulet du frigo")       # sans nom propre : mots importants
+    import inspect
+    assert "pertinent(" in inspect.getsource(r.articles) and "pertinent(" in inspect.getsource(r.refaire)
+
+
+def test_relais_par_fichier(tmp_path, monkeypatch):
+    """10/12 : la demande part entière dans la boîte du dépôt privé ; la réponse du relais revient par fichier, mêmes lignes que le chat."""
+    from squabot import passerelle as P
+    monkeypatch.setattr(P, "BOITE", lambda: tmp_path / "boite"); monkeypatch.setattr(P, "REPONSES", lambda: tmp_path / "reponses.md")
+    monkeypatch.setenv("SQUABOT_SANS_DOC", "1")
+    long = "SCRIPT À ÉCRIRE id=story2fou-2026-12-11-0900\n" + "x" * 20000
+    P.ecrire(long[:7000], complet=long)                                  # le Doc n'est pas touché (SANS_DOC), la boîte reçoit tout
+    f = list((tmp_path / "boite").glob("*.md")); assert len(f) == 1 and "story2fou-2026-12-11-0900" in f[0].name
+    assert len(f[0].read_text()) > 20000 and f[0].read_text().startswith("[BOT ") and "[GROS] SCRIPT À ÉCRIRE" in f[0].read_text()
+    (tmp_path / "reponses.md").write_text('[GEMINI-RÈGLE] MONTAGE | TOUTES | essai du relais\n')
+    assert "[GEMINI-RÈGLE]" in P.reponses_relais()
+    import inspect
+    assert "reponses_relais()" in inspect.getsource(P.recolter) and "reponses_relais()" in inspect.getsource(P.scripts)
+    assert "complet=tete + entier" in inspect.getsource(P.demander_script)
