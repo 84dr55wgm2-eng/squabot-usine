@@ -16,6 +16,14 @@ image = (modal.Image.from_registry("pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtim
          .apt_install("git", "ffmpeg", "libgl1", "libglib2.0-0")
          .pip_install("opencv-python-headless", "numpy", "pillow", "soundfile"))
 
+# 10/12 : image du gros œil (kaggle/oeil) — bibliothèques accordées entre elles et modèle de vision déjà téléchargé dans l'image
+# (construite une fois, gardée par Modal) : le calcul démarre sans rien installer ni télécharger.
+if os.environ.get("SQUABOT_IMAGE") == "oeil":
+    _m = os.environ.get("SQUABOT_OEIL_GPU", "Qwen/Qwen3-VL-8B-Instruct")
+    image = (modal.Image.debian_slim(python_version="3.12").apt_install("ffmpeg", "libgl1", "libglib2.0-0")
+             .pip_install("torch", "torchvision", "transformers", "accelerate", "opencv-python-headless", "pillow", "numpy", "huggingface_hub")
+             .run_commands(f"hf download {_m} || huggingface-cli download {_m}"))
+
 
 @app.function(image=image, gpu=os.environ.get("SQUABOT_GPU", "T4"), timeout=5 * 3600)
 def lancer(script: str, entrees: bytes) -> bytes:

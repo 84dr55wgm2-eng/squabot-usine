@@ -32,7 +32,7 @@ def disponible():
     return consomme() < PLAFOND_H * 3600
 
 
-def regarder(mp4, consigne="", questions=(), delai=1500):
+def regarder(mp4, consigne="", questions=(), delai=1800):
     """→ {"decoupage": texte, "reponses": [{"id", "texte"}], "modele", "secondes"} ou None."""
     if not disponible(): return None
     d = Path(tempfile.mkdtemp(prefix="oeil_")); e, s = d / "e", d / "s"; e.mkdir(); s.mkdir()
@@ -41,7 +41,7 @@ def regarder(mp4, consigne="", questions=(), delai=1500):
         (e / "demande.json").write_text(json.dumps({"modele": MODELE, "consigne": consigne, "questions": list(questions)}, ensure_ascii=False))
         debut = dt.datetime.utcnow()
         r = subprocess.run([sys.executable, "-m", "modal", "run", "calcul/modal_job.py", "--script", "kaggle/oeil/oeil.py",
-                            "--entrees", str(e), "--sortie", str(s)], cwd=str(MOTEUR), env={**os.environ, "SQUABOT_GPU": CARTE},
+                            "--entrees", str(e), "--sortie", str(s)], cwd=str(MOTEUR), env={**os.environ, "SQUABOT_GPU": CARTE, "SQUABOT_IMAGE": "oeil", "SQUABOT_OEIL_GPU": MODELE},
                            capture_output=True, text=True, timeout=delai)
         ecoule = (dt.datetime.utcnow() - debut).total_seconds()
         f = s / "oeil.json"

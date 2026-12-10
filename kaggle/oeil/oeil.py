@@ -4,13 +4,17 @@
 # Sortie  : /kaggle/working/oeil.json {"modele", "carte", "secondes", "decoupage", "reponses": [{"id", "texte"}]}
 import json, os, subprocess, sys, time
 t0 = time.time()
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "transformers", "accelerate"], check=False)
 import cv2, torch
 from PIL import Image
 E, S = "/kaggle/input/entrees", "/kaggle/working"
 d = json.load(open(f"{E}/demande.json"))
 MODELE = d.get("modele") or "Qwen/Qwen3-VL-8B-Instruct"
-from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+try:
+    from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+except Exception as e:                      # image sans les bonnes bibliothèques : on installe un ensemble accordé, une fois
+    print("installation :", str(e)[:120], flush=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "torch", "torchvision", "transformers", "accelerate"], check=False)
+    from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
 m = Qwen3VLForConditionalGeneration.from_pretrained(MODELE, dtype=torch.float16, device_map="cuda")
 p = AutoProcessor.from_pretrained(MODELE)
 charge = round(time.time() - t0, 1); print("modèle chargé en", charge, "s", flush=True)
