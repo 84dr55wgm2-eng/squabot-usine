@@ -211,19 +211,13 @@ def serrage(s, cible=0.24):
     return z, round(cy, 3)
 
 
-def trajectoire(s, piste=None, part_cadre=None, xs=None):
-    """Centre horizontal du cadre vertical au fil du temps : [(t, x)] avec x en fraction de la largeur source.
-    Le cadre ne bouge pas tant que le sujet reste dans son tiers central (pas de tremblement), se déplace à vitesse limitée
-    (pas de coup de fouet) et la courbe est lissée. → liste, ou None s'il n'y a pas de sujet net."""
+def cibles(s, piste=None, xs=None):
+    """Ce qu'on suit, instant par instant (x en fraction de la largeur), trous comblés par la dernière position connue. → liste ou None."""
     if xs is None:
         piste = piste or sujet(s)
         if piste is None: return None
-    if part_cadre is None: part_cadre = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"]))      # largeur du cadre 9:16 dans la source
-    if part_cadre >= 0.98: return None                                 # source déjà verticale : rien à suivre
-    ts = s["instants"]
-    if xs is None:
         pts = {x[0]: x[1] for x in piste["points"]}; xs, dernier = [], None
-        for t in ts:                                                   # trous comblés par la dernière position connue
+        for t in s["instants"]:
             if round(t, 2) in pts: dernier = pts[round(t, 2)]
             xs.append(dernier)
     else:
@@ -231,16 +225,55 @@ def trajectoire(s, piste=None, part_cadre=None, xs=None):
         for i, x in enumerate(xs):
             if x is None: xs[i] = dernier
             else: dernier = x
-    premier = next((x for x in xs if x is not None), 0.5); xs = [premier if x is None else x for x in xs]
-    xs = [sum(xs[max(0, i - 2):i + 3]) / len(xs[max(0, i - 2):i + 3]) for i in range(len(xs))]      # lissage
-    morte, cam, out = part_cadre * 0.17, xs[0], []
-    vmax = 0.28 * (ts[1] - ts[0] if len(ts) > 1 else 0.2)              # au plus 28 % de la largeur par seconde
-    for t, x in zip(ts, xs):
-        ecart = x - cam
+    premier = next((x for x in xs if x is not None), 0.5)
+    return [premier if x is None else x for x in xs]
+
+
+def _camera(ts, xs, part_cadre, vmax_s, sens=1):
+    """Un passage de caméra (zone morte + vitesse limitée), dans le sens du temps (1) ou à rebours (-1)."""
+    ordre = list(range(len(xs))) if sens == 1 else list(range(len(xs) - 1, -1, -1))
+    morte = part_cadre * 0.17; vmax = vmax_s * (ts[1] - ts[0] if len(ts) > 1 else 0.2)
+    out, cam = [0.0] * len(xs), xs[ordre[0]]
+    for i in ordre:
+        ecart = xs[i] - cam
         if abs(ecart) > morte: cam += max(-vmax, min(vmax, ecart - morte * (1 if ecart > 0 else -1)))
-        out.append((t, min(1 - part_cadre / 2, max(part_cadre / 2, cam))))
-    out = [(t, sum(v for _, v in out[max(0, i - 1):i + 2]) / len(out[max(0, i - 1):i + 2])) for i, (t, _) in enumerate(out)]
-    return [(round(t, 2), round(x, 4)) for t, x in out]
+        out[i] = cam
+    return out
+
+
+def tenue(centres, cible, part_cadre, marge=0.08):
+    """Part des instants où ce qu'on suit est DANS le cadre vertical, à plus de `marge` (part du cadre) de ses bords.
+    C'est la mesure du cadrage : le bot sait, sans regarder la vidéo, si le ballon ou le sujet est sorti de l'image."""
+    demi = part_cadre / 2 * (1 - 2 * marge)
+    return round(sum(1 for c, x in zip(centres, cible) if abs(x - c) <= demi + 1e-9) / max(1, len(cible)), 3)
+
+
+VITESSES = (0.28, 0.42, 0.6)       # part de la largeur par seconde : la plus douce qui garde l'action dans le cadre
+
+
+def trajectoire(s, piste=None, part_cadre=None, xs=None):
+    """Centre horizontal du cadre vertical au fil du temps : [(t, x)] avec x en fraction de la largeur source.
+    Le cadre ne bouge pas tant que le sujet reste dans son tiers central (pas de tremblement), se déplace à vitesse limitée
+    (pas de coup de fouet) et la courbe est lissée. → liste, ou None s'il n'y a pas de sujet net.
+    10/12 (créateur : « il a encore un problème de cadrage » ; idée de la caméra virtuelle d'AutoCam-AI, MIT, refaite sans
+    carte graphique) : le montage connaît la suite du clip, donc la caméra ANTICIPE — un passage dans le sens du temps (elle
+    court derrière l'action) et un passage à rebours (elle la précède), puis la moyenne des deux : elle part avant la longue
+    passe au lieu de la rattraper. Si l'action sort quand même du cadre (`tenue` < 92 %), elle a le droit d'aller plus vite."""
+    brut = cibles(s, piste, xs)
+    if brut is None: return None
+    if part_cadre is None: part_cadre = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"]))      # largeur du cadre 9:16 dans la source
+    if part_cadre >= 0.98: return None                                 # source déjà verticale : rien à suivre
+    ts = s["instants"]
+    lisse = [sum(brut[max(0, i - 2):i + 3]) / len(brut[max(0, i - 2):i + 3]) for i in range(len(brut))]
+    meilleur = None
+    for v in VITESSES:
+        aller, retour = _camera(ts, lisse, part_cadre, v), _camera(ts, lisse, part_cadre, v, -1)
+        cam = [min(1 - part_cadre / 2, max(part_cadre / 2, (a + b) / 2)) for a, b in zip(aller, retour)]
+        cam = [sum(cam[max(0, i - 1):i + 2]) / len(cam[max(0, i - 1):i + 2]) for i in range(len(cam))]
+        t = tenue(cam, brut, part_cadre)
+        if meilleur is None or t > meilleur[0] + 0.02: meilleur = (t, cam)
+        if t >= 0.92: break
+    return [(round(t, 2), round(x, 4)) for t, x in zip(ts, meilleur[1])]
 
 
 def expression(traj, maxi=10):
@@ -262,15 +295,21 @@ def axe(mp4, debut, duree):
         s = suivre(mp4, debut, duree)
         xs, genre = foyer(s)
         if xs is not None:                                             # plan large de sport : on suit l'action (ballon, groupe), pas une personne
-            tr = trajectoire(s, xs=xs)
             z, cy = serrage(s)
+            pc = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"])) / z       # cadre resserré = cadre plus étroit dans la source
+            tr = trajectoire(s, xs=xs, part_cadre=pc)
             if tr: return expression(tr), {"zoom": z, "cy": cy, "classe": "action:" + genre, "presence": round(sum(1 for x in xs if x is not None) / len(xs), 2),
-                                           "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3)}
-        p = sujet(s); tr = trajectoire(s, p)
-        if not tr: return None, {}
+                                           "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3),
+                                           "tenue": tenue([x for _, x in tr], cibles(s, xs=xs), pc)}
+        p = sujet(s)
+        if p is None: return None, {}
         z, cy = serrage(s) if p["classe"] == "personne" else (1.0, 0.5)      # duel, joueur seul filmé de loin : même resserrage
+        pc = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"])) / z
+        tr = trajectoire(s, p, part_cadre=pc)
+        if not tr: return None, {}
         return expression(tr), {"zoom": z, "cy": cy, "classe": p["classe"], "presence": round(len(p["points"]) / max(1, len(s["instants"])), 2),
-                                "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3)}
+                                "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3),
+                                "tenue": tenue([x for _, x in tr], cibles(s, p), pc)}
     except Exception as e:
         print(f"  suivi impossible ({str(e)[:80]}) : centre d'action habituel", flush=True); return None, {}
 

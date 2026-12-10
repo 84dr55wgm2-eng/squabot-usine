@@ -730,7 +730,7 @@ def vertical(f, d, vis, duree):
             from . import suivi
             e, quoi = suivi.axe(str(f), debut, min(12.0, duree * max(1.0, vit) + 0.6))
             if e:
-                axe = e; print(f"    cadre qui suit : {quoi.get('classe')} (présent {quoi.get('presence', 0):.0%}, course {quoi.get('course', 0):.0%})", flush=True)
+                axe = e; print(f"    cadre qui suit : {quoi.get('classe')} (présent {quoi.get('presence', 0):.0%}, course {quoi.get('course', 0):.0%}, dans le cadre {quoi.get('tenue', 0):.0%})", flush=True)
                 if quoi.get("zoom", 1) > 1 and not large:
                     # 10/12 (Mbappé–Arsenal, planche regardée : joueurs minuscules au-dessus d'une pelouse vide) : en plan
                     # large de sport, le cadre se resserre sur le groupe et se pose à sa hauteur

@@ -2349,5 +2349,16 @@
   "motif": "matiere",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "camera-anticipe-l-action": {
+  "id": "camera-anticipe-l-action",
+  "date": "2026-12-10",
+  "symptome": "En plan large de sport, la caméra du cadre vertical courait derrière le ballon : sur une longue passe ou une contre-attaque, l'action sortait du cadre le temps qu'elle la rattrape (créateur, 10/12 : « il a encore un problème de cadrage »). Et rien ne disait au bot que l'action était sortie de l'image.",
+  "regle": "Le montage connaît la suite du clip : la caméra anticipe (un passage dans le sens du temps, un passage à rebours, la moyenne des deux) et part avant l'action. Elle garde la vitesse la plus douce qui tient l'action dans le cadre et n'a le droit d'accélérer que si l'action sortirait. La part du temps où ce qu'on suit est dans le cadre est mesurée (tenue) et écrite au journal de fabrication.",
+  "garde": "suivi.trajectoire (aller + retour, VITESSES), suivi.tenue, suivi.axe (clé « tenue », cadre resserré pris en compte) ; fabrique : « cadre qui suit … dans le cadre N % ».",
+  "etape": "montage",
+  "motif": "cadrage",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
