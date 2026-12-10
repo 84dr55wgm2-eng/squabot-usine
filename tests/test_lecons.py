@@ -861,7 +861,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
-    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne",
 ]
 
 
@@ -4413,3 +4413,48 @@ def test_source_x_en_panne(tmp_path, monkeypatch):
     vieux = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=4)).strftime("%Y-%m-%d %H:%M")
     x._f_compte().write_text(json.dumps({"ko": True, "depuis": vieux, "vu": vieux, "motif": "suspended"}))
     assert x.compte_ko() is None
+
+
+def test_stock_etale_en_panne(tmp_path, monkeypatch):
+    """10/12 (compte 𝕏 suspendu, plus aucun clip) : le stock sortait presque entier le 11/12 puis laissait les 12 et 13
+    vides. Tant que la source est en panne, un jour vide reçoit le surplus d'un jour précédent ; rien ne bouge quand la
+    source marche, ni quand YouTube refuse de reprogrammer ; etaler ne ramène pas une vidéo étalée."""
+    import datetime
+    from squabot import publier, config, x
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(config, "comptes", lambda: {c: {"actif": True, "rythme": {"creneaux": ["10:00", "12:30", "15:00"]}}
+                                                    for c in ("story2fou", "wtfclub")})
+    mnt = datetime.datetime(2026, 12, 10, 23, 0, tzinfo=publier.PARIS)
+    def video(vid, prevue, compte="story2fou", statut="envoyee", **k):
+        (tmp_path / vid).mkdir()
+        v = {"id": vid, "compte": compte, "statut": statut, "date_prevue": prevue, "format": "short", **k}
+        if statut == "envoyee": v["youtube_id"] = "yt-" + vid
+        (tmp_path / vid / "video.json").write_text(json.dumps(v)); return v
+    lire = lambda vid: json.loads((tmp_path / vid / "video.json").read_text())
+    video("a", "2026-12-11 10:00"); video("b", "2026-12-11 12:30"); video("c", "2026-12-11 15:00")
+    video("seule", "2026-12-11 10:00", compte="wtfclub")
+    video("express", "2026-12-11 16:00", express=True)
+    appels = []
+    monkeypatch.setattr(publier, "reprogrammer_youtube", lambda cid, yid, quand: appels.append((yid, quand.strftime("%Y-%m-%d %H:%M"))))
+    monkeypatch.setattr(x, "compte_ko", lambda: None)                 # la source marche : on ne touche à rien
+    assert publier.rationner([], mnt) == [] and not appels
+    monkeypatch.setattr(x, "compte_ko", lambda: {"ko": True, "depuis": "2026-12-10 21:13"})
+    faits = publier.rationner([], mnt)
+    assert [(i, apres) for i, _, apres in faits] == [("c", "2026-12-12 15:00"), ("b", "2026-12-13 12:30")], faits
+    assert appels == [("yt-c", "2026-12-12 15:00"), ("yt-b", "2026-12-13 12:30")]
+    assert lire("a")["date_prevue"] == "2026-12-11 10:00" and lire("c")["rationnee_de"] == "2026-12-11 15:00"
+    assert lire("seule")["date_prevue"] == "2026-12-11 10:00" and lire("express")["date_prevue"] == "2026-12-11 16:00"
+    assert publier.rationner([], mnt) == []                           # déjà étalé : plus rien à faire
+    # YouTube refuse de reprogrammer : la vidéo ne bouge pas (jamais un fichier qui dit autre chose que YouTube)
+    video("d", "2026-12-12 10:00", compte="wtfclub"); video("e", "2026-12-12 12:30", compte="wtfclub")
+    def refus(*a): raise RuntimeError("quotaExceeded")
+    monkeypatch.setattr(publier, "reprogrammer_youtube", refus)
+    assert publier.rationner([], mnt) == [] and lire("e")["date_prevue"] == "2026-12-12 12:30"
+    # une vidéo prête étalée n'est pas re-tassée par etaler tant que la panne dure
+    v = video("p", "2026-12-14 10:00", statut="prete", rationnee_de="2026-12-11 12:30")
+    pretes = [(tmp_path / "p", v)]
+    publier.etaler(pretes, mnt)
+    assert v["date_prevue"] == "2026-12-14 10:00"
+    monkeypatch.setattr(x, "compte_ko", lambda: None)
+    publier.etaler(pretes, mnt)
+    assert v["date_prevue"] < "2026-12-14"                             # la source revenue : elle reprend le créneau libre le plus proche

@@ -2448,5 +2448,16 @@
   "motif": "source",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "stock-etale-en-panne": {
+  "id": "stock-etale-en-panne",
+  "date": "2026-12-10",
+  "symptome": "Compte 𝕏 suspendu le 10/12 vers 16 h (Ottawa) : plus aucun clip ne se télécharge (Reddit n'en a jamais donné depuis les ateliers). Le stock déjà monté sortait presque entièrement le 11/12 (3 vidéos sur Story2fou, 4 sur Frigo Drama), puis plus rien les 12 et 13 sur trois chaînes.",
+  "regle": "Source de clips en panne = on étale ce qui est déjà monté et contrôlé : un jour vide à venir reçoit le surplus d'un jour précédent (une vidéo par jour au minimum, jamais de jour vide tant qu'il reste du stock). On ne publie pas pour autant des vidéos jetées dont le défaut est réel.",
+  "garde": "publier.rationner (appelé après combler et etaler quand x.compte_ko) : sur 4 jours, la dernière vidéo d'un jour qui en a deux ou plus passe au jour vide suivant, à la même heure ; une vidéo déjà envoyée est reprogrammée sur YouTube ; etaler ne re-tasse pas une vidéo étalée tant que la panne dure.",
+  "etape": "publication",
+  "motif": "source",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

@@ -340,9 +340,14 @@ def etaler(pretes, maintenant):
             pris.add((v["compte"], str(v["date_prevue"])[:16]))
     def nb_jour(cid, jour): return sum(1 for c, q in pris if c == cid and q.startswith(jour))
     depart = (maintenant + datetime.timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M")
+    try:
+        from . import x as _x; panne = _x.compte_ko()
+    except Exception: panne = None
     for d, v in sorted([x for x in pretes if not x[1].get("express")], key=lambda x: x[1].get("date_prevue", "")):  # express : hors créneaux
         if v.get("statut") != "prete" or not v.get("date_prevue") or v.get("remplace"): continue
         cid, q = v["compte"], str(v["date_prevue"])[:16]
+        if v.get("rationnee_de") and panne and q > depart:                        # 10/12 : stock étalé pendant la panne de
+            pris.add((cid, q)); continue                                          # la source : on ne le re-tasse pas
         if v.get("avancee_de") and q[:10] == maintenant.strftime("%Y-%m-%d"):     # avancée par combler (jour vide) :
             pris.add((cid, q)); continue                                          # on n'y touche pas (bug du 05/12)
         rythme = (comptes.get(cid) or {}).get("rythme") or {}
@@ -359,6 +364,53 @@ def etaler(pretes, maintenant):
             print(f"{v['id']} : {q} → {libre} (créneaux de {cid})", flush=True)
             v["date_prevue"] = libre
             (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+
+
+RATION_JOURS = 4
+
+
+def rationner(pretes, maintenant):
+    """10/12 (compte 𝕏 suspendu : plus aucun clip ne se télécharge, plus rien de neuf ne s'écrit) : tant que la source est
+    en panne (x.compte_ko), le stock déjà monté et contrôlé est ÉTALÉ au lieu de sortir tout le même jour puis de laisser
+    des jours vides (règle 1 : un jour vide est une panne). Sur les RATION_JOURS jours à venir, un jour sans rien sur une
+    chaîne reçoit la dernière vidéo d'un jour précédent qui en a au moins deux ; elle garde son heure (toujours un créneau de
+    la chaîne). On ne déplace que le surplus, jamais vers le passé, jamais une express ni une longue. Une vidéo déjà
+    envoyée est reprogrammée sur YouTube ; si YouTube refuse, elle ne bouge pas. → [(id, avant, après)]."""
+    from . import x
+    if not x.compte_ko(): return []
+    comptes, faits = config.comptes(), []
+    depart = maintenant + datetime.timedelta(minutes=60)
+    stock = {}
+    connus = {v["id"]: (d / "video.json", v) for d, v in pretes if v.get("statut") == "prete"}
+    for f in VIDEOS.glob("*/video.json"):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v.get("statut") == "envoyee" and v.get("youtube_id"): connus.setdefault(v["id"], (f, v))
+    for f, v in connus.values():
+        if _longue(v) or v.get("express") or v.get("tel_quel"): continue
+        q = _date(v)
+        if not q or q <= depart: continue
+        stock.setdefault(v["compte"], []).append((f, v))
+    for cid, lot in stock.items():
+        if (comptes.get(cid) or {}).get("actif") is False: continue
+        jours = [(depart + datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(RATION_JOURS)]
+        jours = [j for j in jours if jour_de_publication(comptes.get(cid), j)]
+        def du(j): return sorted((x for x in lot if str(x[1]["date_prevue"]).startswith(j)), key=lambda x: str(x[1]["date_prevue"]))
+        for j in jours:
+            if du(j) or _jour_couvert(cid, j, pretes): continue
+            riches = [k for k in jours if k < j and len(du(k)) >= 2]
+            if not riches: continue
+            f, v = du(riches[-1])[-1]                      # le surplus le plus proche, la dernière de son jour
+            avant = str(v["date_prevue"])[:16]; apres = f"{j} {avant[11:16]}"
+            if v.get("statut") == "envoyee":
+                try: reprogrammer_youtube(cid, v["youtube_id"], datetime.datetime.strptime(apres, "%Y-%m-%d %H:%M").replace(tzinfo=PARIS))
+                except Exception as e:
+                    print(f"{v['id']} : sortie non reculée ({str(e)[:80]})", flush=True); continue
+            v["rationnee_de"] = v.get("rationnee_de") or avant; v["date_prevue"] = apres
+            f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+            faits.append((v["id"], avant, apres))
+            print(f"{v['id']} : source en panne, stock étalé sur {cid} : {avant} → {apres}", flush=True)
+    return faits
 
 
 def garantie(maintenant=None, jours=2):
@@ -558,6 +610,8 @@ def publier():
     replanifier(pretes, maintenant)
     combler(pretes, maintenant)
     etaler(pretes, maintenant)
+    try: rationner(pretes, maintenant)
+    except Exception as e: print("étalement du stock :", e, flush=True)
     pretes += longues
     pretes.sort(key=lambda x: x[1].get("date_prevue", ""))
     for d, v in pretes:
