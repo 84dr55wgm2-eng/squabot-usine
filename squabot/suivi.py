@@ -364,6 +364,28 @@ def expression(traj, maxi=10):
     return f"({e})"
 
 
+TENUE_VOULUE = 0.9     # part du temps où l'action doit rester dans le cadre
+
+
+def cadre_qui_tient(s, xs):
+    """Le cadre le plus serré qui garde l'action à l'image. Essai du 10/12 sur un vrai contre (1920×1080, longue passe) :
+    resserré ×1,6, le cadre vertical ne couvre plus que 20 % de la largeur et le ballon en sort (tenue 77 %). Quand le jeu
+    va trop vite pour la caméra, on élargit par paliers jusqu'à tenir ; sinon on garde le plus tenu.
+    → (zoom, hauteur, trajectoire, part du cadre, tenue)."""
+    z0, cy0 = serrage(s); base = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"])); c = cibles(s, xs=xs)
+    essais, mieux = [z0] + [z for z in (round((z0 + 1) / 2, 2), 1.0) if z < z0 - 0.05], None
+    for z in essais:
+        pc = base / z                                                  # cadre resserré = cadre plus étroit dans la source
+        tr = trajectoire(s, xs=xs, part_cadre=pc)
+        if not tr: continue
+        tn = tenue([x for _, x in tr], c, pc)
+        cy = 0.5 if z < 1.08 else min(1 - 0.5 / z, max(0.5 / z, cy0))
+        r = (1.0 if z < 1.08 else z, round(cy, 3), tr, pc, tn)
+        if tn >= TENUE_VOULUE: return r
+        if mieux is None or tn > mieux[4] + 0.02: mieux = r
+    return mieux or (1.0, 0.5, None, base, 0.0)
+
+
 def axe(mp4, debut, duree):
     """Pour la fabrique : l'expression du centre du cadre vertical qui suit le sujet, et ce qui a été suivi.
     → (expression, {"classe", "presence", "course"}) ou (None, {}) : la fabrique garde alors son centre d'action habituel."""
@@ -371,12 +393,9 @@ def axe(mp4, debut, duree):
         s = suivre(mp4, debut, duree)
         xs, genre = foyer(s)
         if xs is not None:                                             # plan large de sport : on suit l'action (ballon, groupe), pas une personne
-            z, cy = serrage(s)
-            pc = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"])) / z       # cadre resserré = cadre plus étroit dans la source
-            tr = trajectoire(s, xs=xs, part_cadre=pc)
+            z, cy, tr, pc, tn = cadre_qui_tient(s, xs)
             if tr: return expression(tr), {"zoom": z, "cy": cy, "classe": "action:" + genre, "presence": round(sum(1 for x in xs if x is not None) / len(xs), 2),
-                                           "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3),
-                                           "tenue": tenue([x for _, x in tr], cibles(s, xs=xs), pc)}
+                                           "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3), "tenue": tn}
         p = sujet(s)
         if p is None: return None, {}
         z, cy = serrage(s) if p["classe"] == "personne" else (1.0, 0.5)      # duel, joueur seul filmé de loin : même resserrage

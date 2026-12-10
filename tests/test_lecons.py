@@ -4267,3 +4267,27 @@ def test_passage_ecrit_sur_une_image_vue():
     assert len(x.instants_planche(160.0, 2.0, serre)) <= x.PLANCHE_MAX
     src = Path(x.__file__).with_name("fabrique.py").read_text()
     assert "plan_vu(" in src and "plan jamais montré" in src               # branché dans la fabrique, pour les passages exacts
+
+
+def test_cadre_elargi_quand_le_jeu_va_vite():
+    """10/12 (essai sur un vrai contre, 1920×1080) : resserré ×1,6, le cadre vertical ne couvre que 20 % de la largeur et
+    une longue passe en sort (tenue 77 %). Le cadre s'élargit par paliers jusqu'à garder l'action ; un jeu lent reste serré."""
+    from squabot import suivi
+    inst = [round(i / 5, 2) for i in range(30)]
+    def scene(passe, dt):
+        brut = []
+        for t in inst:
+            x = 0.2 if t < 2 else min(0.2 + passe * (t - 2) / dt, 0.2 + passe)
+            det = [("personne", x - 0.05 + 0.02 * k, 0.45, 0.03, 0.13, 0.8) for k in range(6)]
+            det.append(("ballon", x, 0.5, 0.008, 0.014, 0.5)); brut.append(det)
+        return {"pistes": [], "largeur": 1920, "hauteur": 1080, "instants": inst, "brut": brut}
+    base = 1080 * 9 / 16 / 1920
+    vite = scene(0.7, 0.6); xs, genre = suivi.foyer(vite); z0, _ = suivi.serrage(vite)
+    assert genre == "ballon" and z0 > 1.3
+    serre = suivi.tenue([x for _, x in suivi.trajectoire(vite, xs=xs, part_cadre=base / z0)], suivi.cibles(vite, xs=xs), base / z0)
+    z, cy, tr, pc, tn = suivi.cadre_qui_tient(vite, xs)
+    assert serre < suivi.TENUE_VOULUE <= tn and z < z0 and abs(pc - base / z) < 1e-6 and tr       # contre éclair : on élargit, l'action tient
+    assert 0.5 / z <= cy <= 1 - 0.5 / z                                                            # le cadre élargi reste dans l'image
+    lent = scene(0.1, 1.2); xs, _ = suivi.foyer(lent)
+    assert suivi.cadre_qui_tient(lent, xs)[0] == suivi.serrage(lent)[0]                            # jeu posé : on garde le cadre serré
+    assert "cadre_qui_tient(s, xs)" in Path(suivi.__file__).read_text()                            # branché dans axe (fabrique)
