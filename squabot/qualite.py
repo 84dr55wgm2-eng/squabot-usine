@@ -131,6 +131,11 @@ def controler(v, autres=()):
         if 0 < dispo < 0.6 * besoin:
             bloq.append(f"clips trop courts : {dispo:.0f} s de clip pour ~{besoin:.0f} s de voix : ajouter des clips différents ou raccourcir")
     if script and not re.search(r"[.!?…»\"')]\s*$", script): bloq.append("script coupé en plein milieu : finir la dernière phrase")
+    try:                                  # 10/12 (leçon mot-qui-n-existe-pas, « vousisseriez-vous » lu et sous-titré sur Story2fou)
+        from . import orthographe
+        faux = orthographe.mots_inconnus(script, " ".join(str(v.get(k) or "") for k in ("titre", "description", "sujet")))
+        if faux: bloq.append("mot qui n'existe pas : " + ", ".join(f"« {w} »" for w in faux[:4]) + " : corriger l'orthographe ou employer un mot courant")
+    except Exception as e: print("  orthographe :", str(e)[:100], flush=True)
     # 05/12 (leçon fin-moment-fort, manège WTF : « le clip coupe trop tôt à la fin ») : chaque plan de clip doit avoir
     # assez de clip après son "debut" pour toute sa phrase (+ pause), sinon l'image s'arrête avant la voix.
     mots_s = [_n for _n in re.findall(r"[\wÀ-ÿ'’-]+", script.lower())]

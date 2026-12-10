@@ -2470,5 +2470,16 @@
   "motif": "suivi",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "mot-qui-n-existe-pas": {
+  "id": "mot-qui-n-existe-pas",
+  "date": "2026-12-10",
+  "symptome": "Vidéo Mbappé de Story2fou (10/12, publiée) : la petite IA qui a écrit le script en urgence a sorti « Et vous, vousisseriez-vous encore le Français… ». La voix l'a lu, le sous-titre a affiché « VOUSISSERIEZ-VOUS ». Même genre de mot abîmé le 06/12 (« disparaát »).",
+  "regle": "Un script ne contient que des mots qui existent. Un mot inconnu du français et de l'anglais, que la matière n'emploie pas et que le créateur n'a pas admis, est renvoyé au rédacteur pour correction avant toute fabrication.",
+  "garde": "orthographe.mots_inconnus (dictionnaires libres Grammalecte et SCOWL dans squabot/dico, lus par spylls) appelé par qualite.controler ; mots admis dans data/mots_connus.txt. Mesuré sur 322 scripts : 3 mots abîmés trouvés, aucun vrai mot refusé après la liste d'admis.",
+  "etape": "ecriture",
+  "motif": "script",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
