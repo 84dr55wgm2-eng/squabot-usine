@@ -23,7 +23,8 @@ def etudier(url, secondes=150, pas=0.5):
                         "--merge-output-format", "mp4", "--download-sections", f"*0-{secondes}", "-o", str(mp4), url],
                        capture_output=True, text=True, timeout=900)
     if not mp4.exists():
-        print("  téléchargement impossible :", (r.stderr or r.stdout)[-300:], flush=True); return None
+        print("  téléchargement impossible (YouTube exige un compte) : Gemini regarde le lien à la place", flush=True)
+        return par_gemini(url, d)
     p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=width,height,r_frame_rate",
                         "-select_streams", "v:0", "-of", "json", str(mp4)], capture_output=True, text=True).stdout
     info = json.loads(p); duree = float(info["format"]["duration"]); st = info["streams"][0]
@@ -47,3 +48,40 @@ def etudier(url, secondes=150, pas=0.5):
     print(f"  référence {identifiant(url)} : {meta['coupes_par_minute']} coupes/min, plan moyen {meta['plan_moyen_s']} s, "
           f"{len(meta['planches'])} planches", flush=True)
     return meta
+
+
+def par_gemini(url, d):
+    """Gemini regarde le lien YouTube lui-même (aucun téléchargement) et rend l'inventaire minuté des effets.
+    → data/analyse/references/<id>/motion.json + les effets à construire ajoutés à effets_voulus.txt (liste de courses
+    de l'atelier d'effets)."""
+    import os, urllib.request
+    from . import recette
+    consigne = recette.texte("reference.MOTION")
+    corps = {"contents": [{"parts": [{"file_data": {"file_uri": url, "mime_type": "video/*"}}, {"text": consigne}]}],
+             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}}
+    texte, erreurs = None, []
+    for cle in [c for c in ((os.environ.get("GEMINI_API_KEY") or "").strip(), (os.environ.get("GEMINI_CLE_PRO") or "").strip()) if c]:
+        for modele in ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"):
+            req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent?key={cle}",
+                                         data=json.dumps(corps).encode(), headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=600) as r: rep = json.load(r)
+                texte = "".join(p.get("text", "") for p in rep["candidates"][0]["content"]["parts"])
+                if texte.strip(): break
+            except Exception as e:
+                erreurs.append(f"{modele} : {str(e)[:60]}")
+        if texte: break
+    if not texte:
+        print("  Gemini n'a pas pu regarder la vidéo (quota ?) :", " | ".join(erreurs)[:300], flush=True); return None
+    try:
+        from json_repair import loads as reparer
+        etude = reparer(texte)
+    except Exception:
+        etude = json.loads(texte)
+    (d / "motion.json").write_text(json.dumps({"url": url, **etude}, ensure_ascii=False, indent=1))
+    f = config.RACINE / "data" / "analyse" / "effets_voulus.txt"
+    deja = f.read_text() if f.exists() else ""
+    nouveaux = [str(x).strip() for x in etude.get("liste_de_courses", []) if str(x).strip() and str(x).strip() not in deja]
+    if nouveaux: f.write_text(deja.rstrip("\n") + ("\n" if deja.strip() else "") + "\n".join(nouveaux) + "\n")
+    print(f"  référence {identifiant(url)} : {len(etude.get('effets', []))} effets décrits, {len(nouveaux)} ajoutés à la liste de courses", flush=True)
+    return etude

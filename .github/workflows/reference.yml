@@ -10,19 +10,19 @@ jobs:
   etude:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env: {SQUABOT_DONNEES: donnees}
+    env: {SQUABOT_DONNEES: donnees, GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", GEMINI_CLE_PRO: "${{ secrets.GEMINI_CLE_PRO }}"}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp json-repair cryptography
       - env: {URL: "${{ inputs.url }}", SECONDES: "${{ inputs.secondes }}"}
         run: python -m squabot reference "$URL" "$SECONDES"
       - run: |
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add data/analyse/references && git diff --cached --quiet && exit 0
+          git add data/analyse/references data/analyse/effets_voulus.txt 2>/dev/null; git add data/analyse/references && git diff --cached --quiet && exit 0
           git commit -qm "Référence étudiée [skip ci]"
           for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q && exit 0; sleep $((i * 5)); done
           exit 1
