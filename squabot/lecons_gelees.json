@@ -2382,5 +2382,16 @@
   "motif": "hors sujet",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "ballon-vu-de-loin": {
+  "id": "ballon-vu-de-loin",
+  "date": "2026-12-10",
+  "symptome": "Sur un plan large de match, le cadre vertical suivait le groupe de joueurs et ratait la passe : le détecteur regardait l'image réduite à 416 px, où un ballon de 12 px n'en fait plus que 4. Mesuré sur un vrai clip (1920×1080, 57 s) : ballon vu sur 8 images larges sur 72. Et un casque jaune dans la tribune ou un objet au bord de la touche passait pour le ballon.",
+  "regle": "Sur un plan large (au moins 4 joueurs petits à l'image), quand l'image entière ne montre aucun ballon sûr, la zone de jeu est relue par tuiles à taille réelle. Un ballon n'est gardé que s'il a la taille et la forme d'un ballon, s'il est près d'un joueur, et, sur une pelouse, s'il a de l'herbe dessous et de l'herbe ou un joueur dessus.",
+  "garde": "suivi.ballons (plan_large, ballon_fin, sur_pelouse), appelé par suivi.suivre ; atelier essai-ballon.yml : planche data/analyse/essais/ballon/<id>.jpg (jaune = gardé, rouge = faux retiré) à regarder après tout changement.",
+  "etape": "montage",
+  "motif": "cadrage",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

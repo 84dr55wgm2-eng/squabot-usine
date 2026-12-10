@@ -149,6 +149,39 @@ def ballon_fin(im, det, seuil=0.3):
     return sorted(out, key=lambda b: -b[4])[:3]
 
 
+def sur_pelouse(im, ballons, det):
+    """Sur un terrain en herbe, un vrai ballon a de l'herbe juste dessous, et au-dessus de l'herbe ou un joueur. Vu sur les
+    planches de l'essai du 10/12 : le casque jaune d'un stadier dans la tribune et un objet posé au bord de la touche,
+    devant les panneaux, étaient pris pour le ballon. Sans pelouse (salle, parquet), on ne retire rien."""
+    herbe = terrain(im)
+    if herbe is None or not ballons: return list(ballons)
+    H, L = herbe.shape
+    kp = next((c for c, n in CLASSES.items() if n == "personne"), None)
+    pers = [d for d in det if d[5] == kp]
+    def vert(x1, x2, y1, y2):
+        z = herbe[max(0, int(y1 * H)):min(H, int(y2 * H) + 1), max(0, int(x1 * L)):min(L, int(x2 * L) + 1)]
+        return float(z.mean()) if z.size else 0.0
+    out = []
+    for b in ballons:
+        cx, cy, h = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[3] - b[1]
+        dessous = vert(cx - 0.015, cx + 0.015, cy + h / 2 + 0.004, cy + h / 2 + 0.035)
+        dessus = vert(cx - 0.015, cx + 0.015, cy - h / 2 - 0.035, cy - h / 2 - 0.004)
+        joueur = any(q[0] - 0.02 <= cx <= q[2] + 0.02 and q[1] - 0.02 <= cy <= q[3] + 0.02 for q in pers)
+        if dessous >= 0.5 and (dessus >= 0.5 or joueur): out.append(b)
+    return out
+
+
+def ballons(im, det):
+    """Détections d'une image où les ballons sont revus : sur un plan large, ceux de l'image entière, complétés par la
+    relecture par tuiles quand aucun n'est sûr, puis filtrés par la pelouse. → (détections, nombre de ballons venus des tuiles)."""
+    if not plan_large(det): return det, 0
+    kb = next((c for c, n in CLASSES.items() if n == "ballon"), None)
+    b = [d for d in det if d[5] == kb]; fins = []
+    if not any(d[4] >= 0.3 for d in sur_pelouse(im, b, det)): fins = ballon_fin(im, det)
+    gardes = sur_pelouse(im, b + fins, det)
+    return [d for d in det if d[5] != kb] + gardes, sum(1 for d in gardes if d in fins)
+
+
 def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
     """Suit les objets du passage. → {"pistes": [{"id", "classe", "points": [(t, cx, cy, l, h, score)]}], "largeur", "hauteur", "instants"}.
     t est compté depuis `debut`. Une piste survit à 0,6 s d'absence (sujet caché, flou de bougé)."""
@@ -163,9 +196,7 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
         cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000); ok, im = cap.read()
         if not ok: break
         instants.append(t)
-        det = sans_tribunes(im, detecter(im, 0.12))
-        if plan_large(det) and not any(CLASSES[d[5]] == "ballon" and d[4] >= 0.3 for d in det):       # ballon trop petit pour l'image réduite
-            fins = ballon_fin(im, det); det = det + fins; n_fins += len(fins)
+        det, k = ballons(im, sans_tribunes(im, detecter(im, 0.12))); n_fins += k       # ballon trop petit pour l'image réduite : relu par tuiles
         brut.append([(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)) for d in det]); fortes = [d for d in det if d[4] >= 0.35]; faibles = [d for d in det if d[4] < 0.35]
         libres = list(actives)
         for lot, mini in ((fortes, 0.25), (faibles, 0.4)):              # d'abord les détections sûres, puis les faibles pour les pistes restées seules
