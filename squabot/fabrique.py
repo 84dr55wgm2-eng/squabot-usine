@@ -487,6 +487,8 @@ def ordre_du_recit(plans):
             lo = float(l[i - 1]["debut"]) if i and float(l[i - 1]["debut"]) < d else None
             hi = float(l[i + 1]["debut"]) if i + 1 < len(l) and float(l[i + 1]["debut"]) > d else None
             if lo is not None or hi is not None: w["_bornes"] = [lo, hi]; n += 1
+            # passages que les AUTRES plans ont choisis dans ce clip (≈ 3 s chacun) : l'ouverture ne s'y installe pas
+            w["_reserves"] = [[float(o["debut"]), float(o["debut"]) + 3.0] for o in l if o is not w]
     return n
 
 
@@ -647,7 +649,19 @@ def vertical(f, d, vis, duree):
         # que la célébration ») : le passage est calé sur la seconde qui MONTRE ce que dit la voix (CLIP, leçon montrer-ce-qui-est-dit)
         debut = montrer(str(f), debut, duree * vit0 / ral, deja, str(vis["montre"]), bornes=vis.get("_bornes"))
     if not rappel: debut = debut_net(str(f), debut, duree)
-    if vis.get("_ouverture"): debut = ouverture_nette(str(f), debut, duree * vit0 / ral, deja_clip)
+    accroche = False
+    if vis.get("_ouverture"):
+        # 10/12 (chien perdu, 2e rejet : « images floues ») : l'ouverture, floue à 25,5 s, était envoyée à 11 s… sur les
+        # passages des plans 4 et 5, qui étaient alors repoussés un par un jusque dans la partie floue du clip (10,1 → 13,8 s,
+        # 12,5 → 24,5 s, 15,5 → 27,5 s). L'ouverture nette se cherche d'abord HORS des passages choisis par les autres plans ;
+        # s'il n'y en a pas, elle reprend 2 s d'un passage montré plus loin sans le « consommer » (une accroche, pas un doublon
+        # qui bouscule tout le récit).
+        res = [tuple(r) for r in vis.get("_reserves") or []]
+        d1 = ouverture_nette(str(f), debut, duree * vit0 / ral, deja_clip + res)
+        if d1 == debut and res:
+            d1 = ouverture_nette(str(f), debut, duree * vit0 / ral, deja_clip)
+            accroche = d1 != debut
+        debut = d1
     # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
     vit = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
     # 10/12 (leçon jamais-apres-la-fin-du-clip) : après TOUS les réglages (déjà-vu, coupe, montrer, début net), le
@@ -656,7 +670,7 @@ def vertical(f, d, vis, duree):
     debut, lent_repli = dans_le_clip(str(f), float(debut), duree, vit, lent_repli, deja_clip, vis.get("_textes") or ())
     if isinstance(vis.get("debut"), (int, float)) and vis.get("x") and abs(float(debut) - float(vis["debut"])) >= 1.0:
         RECALES.append((vis["x"], float(vis["debut"]), round(float(debut), 2)))
-    deja_clip.append((debut, debut + duree * vit / (ral if vit == 1 else 1)))
+    if not accroche: deja_clip.append((debut, debut + duree * vit / (ral if vit == 1 else 1)))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")

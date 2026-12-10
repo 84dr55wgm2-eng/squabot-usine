@@ -2305,5 +2305,16 @@
   "motif": "clips sans rapport",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "ouverture-ne-bouscule-pas-le-recit": {
+  "id": "ouverture-ne-bouscule-pas-le-recit",
+  "date": "2026-12-10",
+  "symptome": "Chien perdu (WTF Club), 2e rejet : « images floues ». L'ouverture écrite à 25,5 s était floue ; le moteur l'a envoyée sur la fenêtre nette la plus proche, 11 s, qui était le passage des plans 4 et 5. Ceux-ci ont été repoussés un à un jusque dans la partie floue du clip (10,1 → 13,8 s, 12,5 → 24,5 s, 15,5 → 27,5 s) : plus de 40 % d'images floues.",
+  "regle": "L'ouverture nette se cherche hors des passages que les autres plans ont choisis dans le clip. S'il n'existe aucune fenêtre nette libre, l'accroche reprend 2 s d'un passage montré plus loin sans le retirer aux plans suivants : un recalage ne déclenche jamais une cascade de recalages.",
+  "garde": "fabrique.ordre_du_recit (_reserves) ; fabrique.vertical (ouverture_nette avec réserves, accroche non consommée) ; test_ouverture_ne_bouscule_pas_le_recit.",
+  "etape": "montage",
+  "motif": "images floues",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
