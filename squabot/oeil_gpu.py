@@ -64,14 +64,34 @@ def regarder(mp4, consigne="", questions=(), delai=1800):
         shutil.rmtree(d, ignore_errors=True)
 
 
-def decouper(mp4, consigne):
-    """Découpage complet du clip par le gros œil → dict comme comprendre.clip, ou None."""
-    from .llm import extraire_json
-    r = regarder(mp4, consigne=consigne)
-    if not r or not r.get("decoupage"): return None
-    try: d = extraire_json(r["decoupage"])
-    except Exception: d = None
+def decouper(mp4, consigne, mes=None, contexte=""):
+    """Découpage du clip en deux temps (10/12 : d'un seul bloc, le modèle 8B répète la même phrase en boucle) :
+    1. le gros œil regarde chaque passage court délimité par les mesures et le décrit en deux phrases ;
+    2. une IA d'écriture assemble ces descriptions, les faits mesurés et la consigne en un découpage complet.
+    → dict comme comprendre.clip, ou None (sans carte, sans mesure ou en cas d'échec : la suite de la chaîne continue)."""
+    if not disponible() or not mes: return None
+    from . import perception, recette
+    from .llm import demander, extraire_json
+    seg = perception.segments(mes)
+    if not seg: return None
+    q0 = recette.texte("perception.SEGMENT")
+    qs = [{"id": k, "de": de, "a": a, "texte": q0.format(de=de, a=a, contexte=str(contexte)[:300] or "?",
+                                                          mesure=perception.faits_du_passage(mes, de, a))} for k, (de, a) in enumerate(seg)]
+    r = regarder(mp4, questions=qs)
+    if not r or not r.get("reponses"): return None
+    vus = []
+    for rep in r["reponses"]:
+        k = rep.get("id")
+        if isinstance(k, int) and 0 <= k < len(seg) and str(rep.get("texte") or "").strip():
+            vus.append(f"{seg[k][0]:g}–{seg[k][1]:g} s : {str(rep['texte']).strip()[:500]}")
+    if not vus: return None
+    try:
+        rep, qui = demander([{"role": "user", "content": consigne + "\n\n" + recette.texte("perception.MONTAGE").format(passages="\n".join(vus))}],
+                            json_attendu=True, temperature=0.2, max_tokens=8000)
+        d = extraire_json(rep)
+    except Exception as e:
+        print("  gros œil : assemblage impossible", str(e)[:120], flush=True); return None
     if not isinstance(d, dict) or not d.get("moments"):
         print("  gros œil : découpage illisible", flush=True); return None
-    d["modele"] = f"gros œil {r.get('modele')} ({r.get('carte')})"
+    d["modele"] = f"gros œil {r.get('modele')} ({r.get('carte')}) + {qui}"; d["passages_vus"] = vus
     return d

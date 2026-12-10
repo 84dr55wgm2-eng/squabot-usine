@@ -3741,3 +3741,20 @@ def test_temps_mort_jamais_monte():
     assert P.eviter_temps_morts(8.0, 3.0, tm, 16.9) == 8.0 and P.eviter_temps_morts(0.0, 5.3, tm, 16.9) == 0.0      # pas de recouvrement gênant
     assert P.eviter_temps_morts(None, 3, tm) is None and P.eviter_temps_morts(4.5, 3.0, [], 16.9) == 4.5
     assert "eviter_temps_morts" in inspect.getsource(fabrique)
+
+
+def test_gros_oeil_passage_par_passage():
+    """10/12 (1er essai du gros œil sur le but de Mbappé : 35 moments, la même phrase répétée en boucle) : le clip est découpé
+    par les mesures en passages courts, jamais dans un temps mort ; le gros œil décrit chaque passage, une IA d'écriture assemble."""
+    import inspect
+    from squabot import perception as P, oeil_gpu, recette
+    p = {"duree": 16.88, "plans": [{"de": 0, "a": 7.68, "cadre": "large"}, {"de": 7.68, "a": 10.16, "cadre": "serre"}, {"de": 10.16, "a": 16.88, "cadre": "large"}],
+         "temps_morts": [[5.0, 6.5]], "instants": [{"t": t / 2, "n": 3, "ballon": (0.5, 0.5) if t > 20 else None, "sol": t == 28} for t in range(34)]}
+    seg = P.segments(p)
+    assert seg[0][0] == 0 and seg[-1][1] == 16.88 and all(a - de <= 3.6 for de, a in seg)
+    assert not any(de < 6.5 and a > 5.0 for de, a in seg)                       # aucun passage ne recouvre le temps mort
+    assert [7.68, 10.16] in seg and len(P.segments(p, maxi=4)) == 4
+    assert "au sol" in P.faits_du_passage(p, 14.0, 16.88) and "ballon détecté" in P.faits_du_passage(p, 14.0, 16.88)
+    src = inspect.getsource(oeil_gpu.decouper)
+    assert "perception.segments" in src and "perception.MONTAGE" in src and "repetition_penalty" in open("kaggle/oeil/oeil.py").read()
+    assert "{mesure}" in recette.texte("perception.SEGMENT") and "{passages}" in recette.texte("perception.MONTAGE")

@@ -74,7 +74,7 @@ def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices="", pre
     # (méthode de claude-real-video : images serrées + transcription) envoyées aux autres IA de vision gratuites
     # 10/12 : avant les planches de vignettes, le gros œil sur carte graphique (Modal) regarde les images du clip lui-même
     from . import oeil_gpu
-    g = oeil_gpu.decouper(f, consigne)
+    g = oeil_gpu.decouper(f, consigne, mes, contexte)
     if g: return perception.assembler(mp4, g, mes)
     r = relais(mp4, consigne)
     if r and not r.get("erreur"): return perception.assembler(mp4, r, mes)

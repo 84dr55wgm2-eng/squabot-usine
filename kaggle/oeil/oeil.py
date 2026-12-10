@@ -40,7 +40,7 @@ def demander(ims, texte, jetons):
     contenu.append({"type": "text", "text": texte})
     x = p.apply_chat_template([{"role": "user", "content": contenu}], tokenize=True, add_generation_prompt=True,
                               return_dict=True, return_tensors="pt").to("cuda")
-    with torch.inference_mode(): o = m.generate(**x, max_new_tokens=jetons, do_sample=False)
+    with torch.inference_mode(): o = m.generate(**x, max_new_tokens=jetons, do_sample=False, repetition_penalty=1.15)
     return p.batch_decode(o[:, x["input_ids"].shape[1]:], skip_special_tokens=True)[0].strip()
 
 
@@ -53,7 +53,8 @@ try:
         print("découpage :", len(r["decoupage"]), "caractères", flush=True)
     for q in d.get("questions") or []:
         ims = images(float(q["de"]), float(q["a"]), 8, 672)       # 8 images du passage, plus grandes
-        r["reponses"].append({"id": q.get("id"), "texte": demander(ims, q["texte"], 400)})
+        r["reponses"].append({"id": q.get("id"), "texte": demander(ims, q["texte"], 220)})
+        print("passage", q.get("id"), round(time.time() - t0), "s", flush=True)
 except Exception as e:
     r["erreur"] = str(e)[:300]; print("erreur :", r["erreur"], flush=True)
 r["secondes"] = round(time.time() - t0, 1)

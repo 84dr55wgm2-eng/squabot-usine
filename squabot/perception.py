@@ -348,3 +348,34 @@ def erreurs_passees(n=6):
         vus.add(cle); out.append(f"affirmé « {str(e.get('affirme', ''))[:110]} » alors que ne se voyait pas : {str(e.get('pas_vu', ''))[:110]}")
         if len(out) >= n: break
     return out
+
+
+def segments(p, maxi=14, long_max=3.0):
+    """Le clip découpé en passages courts à faire regarder un par un : bornes = plans, temps morts, chutes ; 3 s au plus chacun."""
+    if not p or not p.get("plans"): return []
+    bornes = {0.0, float(p["duree"])}
+    for pl in p["plans"]: bornes |= {float(pl["de"]), float(pl["a"])}
+    for de, a in p.get("temps_morts", []): bornes |= {float(de), float(a)}
+    bornes = sorted(b for b in bornes if 0 <= b <= p["duree"])
+    morts = [tuple(x) for x in p.get("temps_morts", [])]
+    out = []
+    for de, a in zip(bornes, bornes[1:]):
+        if a - de < 0.4 or any(de >= m0 - 0.01 and a <= m1 + 0.01 for m0, m1 in morts): continue
+        n = max(1, round((a - de) / long_max + 0.35))
+        for k in range(n): out.append([round(de + (a - de) * k / n, 2), round(de + (a - de) * (k + 1) / n, 2)])
+    while len(out) > maxi:                                    # clip long : on fusionne les deux passages voisins les plus courts
+        k = min(range(len(out) - 1), key=lambda i: out[i + 1][1] - out[i][0])
+        out[k:k + 2] = [[out[k][0], out[k + 1][1]]]
+    return out
+
+
+def faits_du_passage(p, de, a):
+    """Ce que la mesure sait de ce passage, en une ligne, pour la question posée au gros œil."""
+    lot = [i for i in p.get("instants", []) if de - 0.01 <= i["t"] < a]
+    if not lot: return "aucune mesure"
+    L = [f"{round(statistics.median(i['n'] for i in lot))} sujet(s) détecté(s)"]
+    L.append("ballon détecté" if any(i["ballon"] for i in lot) else "ballon non détecté")
+    if any(i["sol"] for i in lot): L.append("une personne au sol")
+    pl = next((x for x in p.get("plans", []) if x["de"] <= de < x["a"]), None)
+    if pl: L.append(f"plan {pl['cadre']}")
+    return ", ".join(L)
