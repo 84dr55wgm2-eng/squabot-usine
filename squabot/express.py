@@ -55,7 +55,7 @@ def lancer():
             print(f"  « {sujet[:60]} » : pas encore 2 articles, on réessaie dans 30 min", flush=True)
         else:
             continue
-        clips = r.sans_compilation(r.clips_actu(sujet, arts, utilises))     # le post du moment y est retrouvé par la veille
+        clips = r.en_rapport(sujet, arts, r.sans_compilation(r.clips_actu(sujet, arts, utilises)))     # le post du moment y est retrouvé par la veille
         if not clips: print("  aucun clip lisible du moment", flush=True); continue
         creneau = (maintenant + dt.timedelta(minutes=50)).strftime("%Y-%m-%d %H:%M")
         v = r.ecrire(cid, compte, theme, "actu", {"sujet": sujet, "articles": arts, "clips": clips}, creneau, vids,

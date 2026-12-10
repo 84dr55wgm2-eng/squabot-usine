@@ -718,7 +718,7 @@ POLITIQUE = re.compile(r"🗳|\b(d[ée]put[ée]e?s?|ministres?|s[ée]nat(eur|ric
                        r"[ée]lections?|[ée]lecteurs?|pr[ée]sidentielles?|l[ée]gislatives?|municipales|politologue|politique|"
                        r"extr[êe]me[- ]droite|extr[êe]me[- ]gauche|lfi|insoumis\w*|rassemblement national|\brn\b|macron|"
                        r"m[ée]lenchon|le pen|bardella|bollor[ée]|parti socialiste|[ée]lys[ée]e|matignon|motion de censure|"
-                       r"vivre[- ]ensemble|immigration|cnews|attal|lecornu|panot|villepin|zemmour|sarkozy|in[ée]ligibilit[ée])\b", re.I)
+                       r"vivre[- ]ensemble|immigration|cnews|cour des comptes|financement public|projet de loi|attal|lecornu|panot|villepin|zemmour|sarkozy|in[ée]ligibilit[ée])\b", re.I)
 
 
 def sans_politique(clips):
@@ -796,6 +796,60 @@ def completer(v, cid, theme, mode, matiere, creneau):
     return v
 
 
+_FREQ = {}
+
+
+def _frequences():
+    """Veille 𝕏 récente : dans combien de posts chaque mot apparaît (préfixes de 5 lettres, sans accents), et les mots
+    déjà lus en minuscules (donc des mots courants, pas des noms)."""
+    if "df" not in _FREQ:
+        df, bas, n = {}, set(), 0
+        for fx in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-8:]:
+            try: posts = json.loads(fx.read_text())
+            except Exception: continue
+            for p in posts:
+                n += 1; t = str(p.get("texte") or "")
+                for m in {w[:5] for w in re.findall(r"\w{3,}", _norm_slug(t))}: df[m] = df.get(m, 0) + 1
+                bas |= {_norm_slug(w) for w in re.findall(r"\b[a-zà-ÿ][\w'’-]{2,}", t)}
+        _FREQ["df"], _FREQ["bas"], _FREQ["n"] = df, bas, n
+    return _FREQ["df"], _FREQ["bas"], _FREQ["n"]
+
+
+def mots_distinctifs(sujet, arts=()):
+    """Les mots qui désignent CE sujet : noms propres et sigles du sujet et des titres d'articles (« NBA », « Lanier »,
+    « Emirates »). Un mot qu'on lit aussi en minuscules dans la veille (« Les », « Financement », « Quand ») ou qui revient
+    dans plus d'un post sur vingt (« FLASH », « Ligue ») ne distingue aucun sujet."""
+    df, bas, n = _frequences()
+    noms, larges = set(), set()
+    for t in [sujet] + [a.get("titre", "") for a in list(arts or ())[:3]]:
+        for bout in re.split(r"[:|.!?–—«»]", str(t)):
+            for k, w in enumerate(re.findall(r"[\w'’-]+", bout)):
+                w = re.sub(r"^[ldjnsLDJNS]['’]", "", w)              # « l'Emirates » → « Emirates »
+                if len(w) < 3 or not w[0].isupper(): continue
+                nu = _norm_slug(w)
+                if df.get(nu[:5], 0) > max(3, 0.05 * n): continue
+                if nu not in bas: noms.add(nu[:5])
+                # repli : sigle (« NBA », lu aussi en « #nba ») ou majuscule en cours de phrase (« la Cour des comptes »)
+                if w.isupper() or k > 0: larges.add(nu[:5])
+    return noms or larges
+
+
+def en_rapport(sujet, arts, clips):
+    """10/12 (relais : sujet « meilleures actions de la saison NBA » livré avec 4 clips de foot et d'e-sport ; « finances
+    publiques du sport » avec un Rennes-Brest) : un clip n'accompagne un sujet d'actu que si sa légende, son auteur ou ses
+    paroles contiennent au moins un mot qui désigne ce sujet. Les mots communs à tout le sport ne comptent pas."""
+    mots = mots_distinctifs(sujet, arts)
+    if not mots: return list(clips or [])
+    garde = []
+    for o in clips or []:
+        # tout ce que le bot sait du clip : légende, auteur, paroles, textes lus à l'écran, compréhension du clip
+        # (une légende réduite à un émoji n'écarte pas le but de Yamal : le score et les noms sont à l'image)
+        t = " ".join([str(o.get("texte") or ""), str(o.get("auteur") or ""), json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]])
+        if mots & {w[:5] for w in re.findall(r"\w{3,}", _norm_slug(t))}: garde.append(o)
+        else: print(f"  clip écarté : sans rapport avec « {str(sujet)[:50]} » — {o.get('url', '')}", flush=True)
+    return garde
+
+
 def _norm_slug(s):
     import unicodedata
     return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
@@ -860,7 +914,8 @@ def rediger(jours=3, max_par_chaine=3):
         print(f"{cid} : {len(libres)} créneau(x) libre(s) sur {jours} jours", flush=True)
         if not libres: continue
         mode = mode_de(cid, theme)
-        sujets = [t for t in (sujets_actu(cid, theme, utilises, vids) if mode == "actu" else []) if str(t).strip().lower() not in refusee["sujets"]]
+        sujets = [t for t in (sujets_actu(cid, theme, utilises, vids) if mode == "actu" else [])
+                  if str(t).strip().lower() not in refusee["sujets"] and not POLITIQUE.search(str(t))]
         if sujets:
             try:
                 from .palmares import palmares, favoris_en_tete
@@ -894,8 +949,11 @@ def rediger(jours=3, max_par_chaine=3):
                     d = dementi(s)
                     if d: print(f"  « {s[:60]} » écarté : démenti par les fact-checkeurs — {d}", flush=True); continue
                     arts = articles(s)
-                    if len(arts) >= 2: matiere = {"sujet": s, "articles": arts, "clips": sans_compilation(clips_actu(s, arts, utilises))}
-                    else: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True)
+                    if len(arts) < 2: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True); continue
+                    cl = en_rapport(s, arts, sans_compilation(clips_actu(s, arts, utilises)))
+                    # une actu se MONTRE : sans une seule image du sujet, on passe au sujet suivant
+                    if not cl: print(f"  « {s[:60]} » : aucun clip en rapport, sujet suivant", flush=True); continue
+                    matiere = {"sujet": s, "articles": arts, "clips": cl}
             elif mode == "compil" and len(clips) >= 2:
                 matiere = {"clips": [clips.pop(0) for _ in range(min(3, len(clips)))]}
             elif clips:

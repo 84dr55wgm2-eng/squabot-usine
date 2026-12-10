@@ -2294,5 +2294,16 @@
   "motif": "clip politique",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "clip-en-rapport-avec-le-sujet": {
+  "id": "clip-en-rapport-avec-le-sujet",
+  "date": "2026-12-10",
+  "symptome": "Sujets d'actu livrés avec des clips sans rapport : « meilleures actions de la saison NBA » avec 4 clips de foot et d'e-sport, « financement public du sport » avec un Rennes-Brest, et la vidéo « FSU vs Florida » (flop) montrait Speed au ping-pong. Les clips étaient retenus sur des mots communs à tout le sport (saison, meilleur, match, but).",
+  "regle": "Un clip n'accompagne un sujet d'actu que si sa légende, son auteur, ses paroles ou ses textes à l'écran portent au moins un nom du sujet (nom propre ou sigle du sujet et des titres d'articles). Un sujet sans aucun clip en rapport n'est pas écrit : sujet suivant. Un sujet politique n'est jamais proposé.",
+  "garde": "redacteur.mots_distinctifs / en_rapport (redacteur et express) ; filtre POLITIQUE sur les sujets ; test_clip_en_rapport_avec_le_sujet. Rejoué sur les 32 clips des vidéos Story2fou de décembre : 26 gardés, les 6 écartés étaient de vrais hors-sujet.",
+  "etape": "ecriture",
+  "motif": "clips sans rapport",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
