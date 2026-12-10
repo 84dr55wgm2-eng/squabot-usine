@@ -400,6 +400,12 @@ SONS = {}         # clé de visuel → volume du son d'origine à garder sous la
 VOIX_SEULES = set()   # clés dont on ne garde que les voix (Demucs), quand le clip porte une musique protégée
 
 
+def clip_continu(w, dernier_clip, prec, suite):
+    """Vrai si ce passage est la suite directe du passage précédent du MÊME clip (il le recouvre ou le suit de près)."""
+    return bool(dernier_clip and suite is not None and prec is not None and w.get("x") == dernier_clip
+                and not w.get("rappel") and isinstance(w.get("debut"), (int, float)) and prec - 2.0 <= w["debut"] <= suite + 1.5)
+
+
 def suite_clip(url, suite):
     """Visuel qui continue un clip à la seconde `suite` (là où le dernier passage montré s'est arrêté) ; sans repère,
     le monteur choisit lui-même."""
@@ -1279,10 +1285,17 @@ def fabriquer(dossier, planche_seule=False):
     v["_plans"] = resoudre_plans(v, mots, duree)
     # vidéos de clips : un plan sans image (carton « MAGIE ? »…) garde le clip en cours au lieu d'un écran noir
     dernier_clip, suite = None, None
+    prec = None
     for p in v["_plans"]:
         vs = visuels(p)
         if any(w.get("x") for w in vs):
-            w0 = [w for w in vs if w.get("x")][-1]; dernier_clip = w0["x"]
+            w0 = [w for w in vs if w.get("x")][-1]
+            if len(vs) == 1 and clip_continu(w0, dernier_clip, prec, suite):
+                # 10/12 (créateur, Mbappé–Arsenal : « une transition alors que le clip continue », « un rembobinage, on
+                # repart quelques secondes avant ») : le même clip qui continue s'enchaîne sans effet, pile où il s'est arrêté
+                print(f"  même clip qui continue : {w0['debut']:g} → {suite:g} s, sans transition", flush=True)
+                w0["debut"] = suite; p["transition"] = "coupe"
+            dernier_clip = w0["x"]; prec = w0["debut"] if isinstance(w0.get("debut"), (int, float)) else None
             # 10/12 (œufs, planche regardée : le clip « reprenait » sur le plat fini, avant que la voix y arrive) : la
             # suite d'un clip, c'est la seconde qui suit le dernier passage montré, pas son moment le plus fort
             suite = round(float(w0["debut"]) + (p["_fin"] - p["_debut"]) * max(1.0, float(w0.get("vitesse") or 1)), 1) \

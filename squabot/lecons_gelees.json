@@ -2184,5 +2184,16 @@
   "motif": "(vision, vu deux fois) la voix dit « C'est son",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "meme-clip-continue-sans-transition": {
+  "id": "meme-clip-continue-sans-transition",
+  "date": "2026-12-10",
+  "symptome": "Story2fou « Le doublé éclair de Mbappé » (créateur) : une transition au milieu d'une action alors que le clip continue, puis un retour en arrière de quelques secondes avant que le ballon entre (plans sur le même clip aux débuts qui se recouvrent).",
+  "regle": "Deux plans de suite sur le même clip qui se recouvrent ou se suivent : le second reprend pile où le premier s'est arrêté, en coupe franche, sans effet ni retour en arrière.",
+  "garde": "fabrique.clip_continu + boucle des plans (debut = suite, transition « coupe ») ; test.",
+  "etape": "montage",
+  "motif": "même clip qui continue",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
