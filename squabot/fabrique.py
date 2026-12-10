@@ -940,7 +940,10 @@ def preparer_images(v, theme, dossier):
                     # 05/12 (leçon designe-visible) : la caméra glisse vers ce que la flèche montre (x lu sur l'image entière)
                     vis = {**vis, "cible_x": float(p["fleche"].get("x", .5))}
                 if p["_debut"] < 0.1 and k == 0: vis = {**vis, "_ouverture": True}   # leçon ouverture-nette
-                if n_clips == 1 and not vis.get("rappel") and (ACTION.search(str(p.get("texte", ""))) or ACTION.search(_phrase(v, p))):
+                # 10/12 (Ronaldo) : un passage choisi seconde par seconde sur le découpage (« passages_exacts ») n'est pas recalé
+                # sur les coups : le recalage (11 → 14,4 s) avait mangé les images des plans suivants.
+                exact = v.get("passages_exacts") and isinstance(vis.get("debut"), (int, float))
+                if n_clips == 1 and not exact and not vis.get("rappel") and (ACTION.search(str(p.get("texte", ""))) or ACTION.search(_phrase(v, p))):
                     vis = {**vis, "_action": True}        # leçon action-audible : le passage est calé sur les coups qu'on entend
                 if n_clips == 1 and p.get("_arret_t") is not None:
                     fl = p["fleche"]; d_arret = 1.0 if fl.get("arret") is True else min(1.1, max(0.6, float(fl["arret"])))

@@ -2129,5 +2129,16 @@
   "motif": "plan 3D non rendu",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "passages-choisis-respectes": {
+  "id": "passages-choisis-respectes",
+  "date": "2026-12-10",
+  "symptome": "Story2fou « Il marque et s'excuse auprès de Ronaldo » (script du relais) jetée par le contrôle : sur les 6 dernières secondes la voix parle de Ronaldo et des excuses, l'image montre du jeu en plan large (planche regardée, alerte fondée).",
+  "regle": "Deux plans ne prennent jamais le même passage d'un clip ; un passage choisi seconde par seconde sur le découpage n'est pas déplacé par le monteur.",
+  "garde": "passerelle.recouvrements (bloquant dans le vérificateur du relais) ; v.passages_exacts posé au rangement, fabrique ne recale pas ces passages sur les coups.",
+  "etape": "ecriture",
+  "motif": "(vision, vu deux fois) la voix dit",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

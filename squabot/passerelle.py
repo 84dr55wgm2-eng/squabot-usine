@@ -541,6 +541,7 @@ def _ranger(v, a, vids, du_relais, r, config, qualite):
         bloq, _ = qualite.controler(v, vids)
         if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); return None
         v["redige_par"] = "claude (relais)" if du_relais else "gemini-chat (passerelle)"
+        v["passages_exacts"] = True       # 10/12 : écrit seconde par seconde sur le découpage : le monteur ne déplace pas ces passages
         d = config.RACINE / "data" / "videos" / v["id"]
         d.mkdir(parents=True, exist_ok=True); (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
         return v
@@ -881,6 +882,31 @@ def diagnostic(s=None):
     print("  paragraphes mentionnant le 5 décembre :", len(anc), "dont dans les consignes :", len([n for n in anc if k is not None and n <= k]), flush=True)
 
 
+def recouvrements(v, debit=2.9):
+    """10/12 (vidéo « il marque et s'excuse auprès de Ronaldo », jetée) : deux plans prenaient le même clip à 11 s et
+    13,3 s ; le monteur ne remontre jamais un passage, il a donc repoussé le second, puis tous les suivants, et la voix
+    ne décrivait plus l'image. → les paires de plans dont les passages du même clip se recouvrent (durée estimée au
+    débit de la voix), à corriger AVANT d'envoyer."""
+    texte, pos, plans, out = str(v.get("script") or ""), 0, v.get("plans") or [], []
+    debuts = []
+    for p in plans:
+        i = texte.find(str(p.get("a") or "\0"), pos)
+        if i >= 0: pos = i
+        debuts.append(pos)
+    pris = []
+    for k, p in enumerate(plans):
+        fin = debuts[k + 1] if k + 1 < len(plans) else len(texte)
+        duree = max(1.0, len(texte[debuts[k]:fin].split()) / debit) + float(p.get("pause") or 0)
+        vs = [w for w in p.get("visuels") or [] if isinstance(w, dict) and w.get("x") and isinstance(w.get("debut"), (int, float)) and not w.get("rappel")]
+        for w in vs:
+            d0, d1 = float(w["debut"]), float(w["debut"]) + duree / len(vs) * max(1.0, float(w.get("vitesse") or 1))
+            for (x, a0, a1, j) in pris:
+                if x == w["x"] and d0 < a1 - 0.3 and d1 > a0 + 0.3:
+                    out.append(f"plans {j + 1} et {k + 1} : même clip, passages {a0:.1f}-{a1:.1f} s et {d0:.1f}-{d1:.1f} s qui se recouvrent")
+            pris.append((w["x"], d0, d1, k))
+    return out
+
+
 def verifier_relais(rid, fichier):
     """Pour le relais : complète et contrôle un script COMME le fera le bot, sans rien ranger. Affiche les reproches bloquants
     (à corriger avant d'envoyer) et les conseils. → nombre de reproches bloquants."""
@@ -891,6 +917,7 @@ def verifier_relais(rid, fichier):
     v = r.completer(v, a["cid"], config.themes().get(a["theme"], {}), a["mode"], a["matiere"], a["creneau"])
     bloq, cons = qualite.controler(v, r.videos())
     print(f"« {v.get('titre')} » {len(str(v.get('script', '')).split())} mots, {len(v.get('plans') or [])} plans")
+    bloq = list(bloq) + recouvrements(v)
     for b in bloq: print("  BLOQUANT :", b)
     for c in cons[:8]: print("  conseil :", c)
     if not bloq: print("  OK : prêt à envoyer")
