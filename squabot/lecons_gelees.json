@@ -2074,5 +2074,16 @@
   "motif": "(aucune ligne « créneau(x) libre(s) » pour une chaîne active)",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "relais-voit-les-clips": {
+  "id": "relais-voit-les-clips",
+  "date": "2026-12-10",
+  "symptome": "7 demandes d'écriture sur 8 arrivaient au relais avec un clip « non compris » (Gemini saturé) : écrire dessus aurait été écrire à l'aveugle, donc inventer.",
+  "regle": "Personne n'écrit sur un clip qu'il n'a pas vu : la planche d'images minutées du clip part avec la demande, et une demande sans description ni planche n'est pas écrite.",
+  "garde": "passerelle.planches_boite range <rid>-clipN.jpg dans la boîte du relais avant la demande.",
+  "etape": "ecriture",
+  "motif": "(clip sans découpage dans une demande)",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

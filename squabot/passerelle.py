@@ -104,7 +104,7 @@ def en_boite(texte, complet=None):
     """Range le message entier dans la boîte du relais. → nom du fichier. Jamais bloquant."""
     try:
         d = BOITE(); d.mkdir(parents=True, exist_ok=True)
-        for vieux in d.glob("*.md"):                                   # une demande restée 24 h sans réponse n'a plus d'intérêt
+        for vieux in list(d.glob("*.md")) + list(d.glob("*.jpg")):     # une demande restée 24 h sans réponse n'a plus d'intérêt
             if datetime.datetime.now().timestamp() - vieux.stat().st_mtime > 86400: vieux.unlink()
         h = datetime.datetime.now(ZoneInfo("America/Toronto"))
         m = re.search(r"id=([\w.-]+)", texte)
@@ -434,6 +434,23 @@ def chat_disponible(cid="", creneau=""):
     return zlib.crc32(f"{cid}{creneau}".encode()) % 3 != 0
 
 
+def planches_boite(rid, matiere):
+    """10/12 : Gemini saturé, les clips partaient au relais « non compris » (description vide) : il aurait écrit à
+    l'aveugle. La planche d'images minutées de chaque clip part avec la demande (<rid>-clipN.jpg) : le relais REGARDE
+    le clip avant d'écrire. → nombre d'images rangées. Jamais bloquant."""
+    n = 0
+    try:
+        from PIL import Image
+        d = BOITE(); d.mkdir(parents=True, exist_ok=True)
+        for i, c in enumerate((matiere or {}).get("clips") or [], 1):
+            f = Path(str(c.get("dossier") or "")) / "planche_1.jpg"
+            if not c.get("dossier") or not f.exists(): continue
+            im = Image.open(f).convert("RGB"); im.thumbnail((1536, 1536))
+            im.save(d / f"{rid}-clip{i}.jpg", "JPEG", quality=70); n += 1
+    except Exception as e: print("  planches du relais :", str(e)[:100], flush=True)
+    return n
+
+
 def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     """Clé API saturée : la demande d'écriture part dans le Doc ; une tâche Gemini du chat répond [GEMINI-SCRIPT]."""
     rid = f"{cid}-{creneau.replace(' ', '-').replace(':', '')}"
@@ -453,6 +470,7 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     tete = (f"SCRIPT À ÉCRIRE id={rid}\nRéponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, "
             f"avec en plus la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n")
     entier = "SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n" + "\n\n".join(parts[:-1])
+    if relais_actif(): planches_boite(rid, matiere)                     # avant la demande : poussées avec elle
     ecrire(tete + consigne, complet=tete + entier)
     print(f"  demande d'écriture envoyée aux conseillers ({rid})", flush=True)
 
