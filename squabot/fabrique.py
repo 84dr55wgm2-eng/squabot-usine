@@ -876,9 +876,12 @@ def preparer_images(v, theme, dossier):
                                    # 10/12 : la couleur d'accent et le fond de la CHAÎNE (style_visuel.couleurs du thème) ; avant,
                                    # « couleur » n'existait dans aucun thème : tous les plans motion sortaient en jaune par défaut.
                                    couleur=style.get("couleur") or (style.get("couleurs") or {}).get("accent") or "#ffd60a",
-                                   fond=(style.get("couleurs") or {}).get("fond") or "#0b1020")
+                                   fond=(style.get("couleurs") or {}).get("fond") or "#0b1020",
+                                   image=next(reversed(list(fichiers.values())), None))       # le décor du plan 3D = le clip d'avant, flouté
                 if mo:
                     import numpy as np
+                    from . import motion3d                        # 10/12 : chaque scène en volume a sa signature sonore
+                    p.setdefault("_bruits", []).extend(motion3d.sons(motion3d.vers_3d(vis["motion"], f"motion_{p['_id']}_{k}"), p["_debut"], p["_fin"] - p["_debut"]))
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(str(mo))
                     clips[cle] = (str(mo), "animation Squabot"); assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
                     sources[cle] = "animation Squabot"; fichiers.setdefault(p["_id"], jpg)

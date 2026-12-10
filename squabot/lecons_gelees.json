@@ -1920,5 +1920,16 @@
   "motif": "grain|rugueux|pixelis|flou de compression|image sale",
   "depuis": "2026-12-10 08:10",
   "statut": "reglee"
+ },
+ "motion-en-volume": {
+  "id": "motion-en-volume",
+  "date": "2026-12-10",
+  "symptome": "Les plans motion (score, classement, compteur, titre, globe) sortaient à plat, façon diaporama de 2018 ; les effets « appris » réécrits par une petite IA étaient vides et minuscules ; premiers essais 3D coupés par le bord de l'écran, lettres à trou creuses, sens de l'anneau inversé.",
+  "regle": "Tout plan motion est joué en volume (three.js local : verre, chrome, or, relief, liquide) par un gabarit écrit et vérifié à l'image ; le plan à plat ne sert que de secours. Chaque scène a son décor (clip voisin flouté) et sa signature sonore. Le bot refuse seul un plan dont un élément est coupé par le bord.",
+  "garde": "motion.rendre passe d'abord par motion3d.vers_3d + motion3d.rendre ; motion3d.deborde (mesure sans IA) refuse le rendu coupé ; motion3d.sons pose les bruitages ; gabarits dans habillage/motion3d (page.html + une scène par modèle).",
+  "etape": "fabrication",
+  "motif": "motion|3d|relief|verre|chrome|powerpoint|plat",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

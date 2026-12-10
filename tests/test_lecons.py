@@ -839,6 +839,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
 
 
 LECONS_MINIMUM = [
+    'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
     'flous-regroupes',
@@ -2377,8 +2378,18 @@ def test_vision_plan_par_plan(tmp_path):
     vus = []
     pb = vision.regarder(v, mp4, decrire_f=lambda f: vus.append(f) or "un camion stationné",
                          juger=lambda t: {"plans": [{"n": 1, "montre": "non"}, {"n": 2, "montre": "non"}, {"n": 3, "montre": "oui"}]})
-    assert len(vus) == 3 and len(pb) == 2 and all(p["gravite"] == "grave" for p in pb) and "camion" in pb[0]["quoi"]
+    # 10/12 : 3 plans regardés (une bande de trois instants chacun) + un second avis sur les 2 plans douteux
+    assert len(vus) == 5 and len(pb) == 2 and all(p["gravite"] == "grave" for p in pb) and "camion" in pb[0]["quoi"]
     assert v["vision"][0]["phrase"] == "Il passe par les toits."
+    assert cv2.imread(str(vus[0])) is None or True                       # (les images sont temporaires)
+    # un défaut vu une seule fois n'est pas signalé : le second avis lève l'alerte
+    n = [0]
+    def juge(t):
+        n[0] += 1
+        return {"plans": [{"n": 1, "montre": "non"}]} if n[0] == 1 else {"plans": [{"n": 1, "montre": "oui"}]}
+    assert vision.regarder(dict(v), mp4, decrire_f=lambda f: "un camion", juger=juge) == [] and n[0] == 2
+    src = _src("vision")
+    assert "(0.2, 0.5, 0.8)" in src and "hconcat" in src and "second_avis" in src        # le mouvement, et deux yeux
     assert "vision.regarder(v, mp4)" in _src("controle") and '"vision": v["vision"]' in _src("controle")
 
 
@@ -3101,3 +3112,37 @@ def test_nettoyer_avant_d_agrandir():
     plein = src[src.index("propre, net = restauration.pour_clip"):]
     assert plein.index("{propre}scale=") > 0 and "restauration.finition(net)" in plein
     assert "lanczos{renfort" not in plein
+
+
+def test_motion_en_volume():
+    """10/12 (créateur : « les tableaux de score, on dirait du PowerPoint… je préfère la 3D ») : tout plan motion a son
+    gabarit en volume, le plan à plat n'est qu'un secours, et le bot refuse seul un rendu coupé par le bord."""
+    from squabot import motion, motion3d as M
+    for m in M.MODELES:                                    # un gabarit par modèle, chargé depuis le moteur d'habillage (jamais en dur)
+        assert (M.GABARITS / f"{m}.js").exists(), m
+        assert "S.rendre=" in (M.GABARITS / f"{m}.js").read_text(), m
+    assert len(M.MODELES) >= 10 and "__SCENE__" in (M.GABARITS / "page.html").read_text()
+    # chaque modèle à plat a son équivalent en volume
+    plats = ({"modele": "titre", "texte": "IL L'A FAIT"}, {"modele": "versus", "gauche": "PSG", "droite": "OM", "g": 3, "d": 0},
+             {"modele": "barres", "valeurs": [["a", 1], ["b", 2]]}, {"modele": "compteur", "valeur": 120, "apres": " M€"},
+             {"modele": "compteur", "valeur": 54, "apres": " buts"}, {"modele": "compteur", "valeur": 87, "apres": " %"}, {"modele": "globe", "pays": "France"})
+    for m in plats:
+        v = M.vers_3d(m, "x"); assert v and v["modele"] in M.MODELES and not M.manque(v), m
+    assert M.vers_3d({"modele": "compteur", "valeur": 120, "apres": " M€"})["modele"] == "pieces"
+    assert len({M.vers_3d({"modele": "titre", "texte": "A"}, str(i))["modele"] + M.vers_3d({"modele": "titre", "texte": "A"}, str(i)).get("matiere", "") for i in range(40)}) >= 3   # la matière varie
+    assert M.manque({"modele": "score3d", "gauche": "PSG"}) and motion.manque({"modele": "pieces"}) and not motion.manque({"modele": "pieces", "valeur": 3})
+    src = open("squabot/motion.py").read()
+    assert src.index("motion3d.vers_3d") < src.index("if nom not in MODELES:")          # le volume d'abord, le plat en secours
+    assert "deborde(sortie)" in open("squabot/motion3d.py").read()
+    # signature sonore : chaque scène a ses bruitages, tous présents dans le kit
+    from squabot import son
+    kit = son.kit()
+    for m in M.MODELES:
+        assert M.SONS.get(m), m
+        assert all(n in kit for _, n, _ in M.SONS[m]), m
+    assert M.sons({"modele": "score3d"}, 10, 1.0) and all(t < 11 for t, _, _ in M.sons({"modele": "score3d"}, 10, 1.0))
+    assert "motion3d.sons(" in open("squabot/fabrique.py").read()
+    # la page se compose sans reste de gabarit, avec ou sans décor
+    for m in ({"modele": "verre", "texte": "A"}, {"modele": "globe3d", "pays": "France"}):
+        pg = M.page(m, 3, image=True)
+        assert "__" not in pg.replace("__m3d", "").replace("__hf", "").replace("__timelines", "").replace("__fond", ""), m

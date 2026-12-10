@@ -1,14 +1,15 @@
 const lignes=String(P.texte||"").toUpperCase().split("\n").slice(0,4), fort=String(P.fort||"").toUpperCase();
 function dessus(g,t){
-  const n=lignes.length, haut=Math.min(330,1180/n); let y0=H*0.44-(n-1)*haut*0.5;
-  lignes.forEach((l,i)=>{ const a=sortie((t-0.12-i*0.13)/0.45), taille=ajuste(g,l,900,haut*0.98,W*0.9);
+  const n=lignes.length, haut=Math.min(300,1100/n); let y0=H*0.44-(n-1)*haut*0.5;
+  lignes.forEach((l,i)=>{ const a=sortie((t-0.12-i*0.13)/0.45), taille=ajuste(g,l,900,haut*0.98,W*0.76);
     g.save(); g.globalAlpha=a; g.textAlign="center"; g.textBaseline="middle";
     const y=y0+i*haut+(1-a)*90;
     if(fort&&l.includes(fort)){ g.shadowColor=rgba(ACC,0.9); g.shadowBlur=60; g.fillStyle=ACC; } else g.fillStyle="#f6f3ec";
     g.fillText(l,W/2,y); g.restore(); });
   if(P.sous_texte){ const a=sortie((t-0.75)/0.5); g.save(); g.globalAlpha=a*0.86; g.textAlign="center"; g.fillStyle="#ffffff";
-    ajuste(g,String(P.sous_texte),700,64,W*0.84); g.fillText(String(P.sous_texte),W/2,y0+n*haut+40+(1-a)*30); g.restore(); }
+    ajuste(g,String(P.sous_texte),700,64,W*0.74); g.fillText(String(P.sous_texte),W/2,y0+n*haut+40+(1-a)*30); g.restore(); }
 }
+cam.fov=30; caleFond(20);                                  // longue focale : le verre déforme le texte sans l'écraser
 const anneau=P.forme==="anneau";
 const geo=anneau?new THREE.TorusGeometry(1.5,0.52,96,220):(()=>{const s=new THREE.SphereGeometry(1.9,128,64);s.scale(1,1,0.42);return s;})();
 const objet=new THREE.Mesh(geo,verre()); scene.add(objet);

@@ -22,11 +22,11 @@ def _charger():
     return _M["m"], _M["p"]
 
 
-def decrire(image):
+def decrire(image, question=None):
     m, p = _charger()
-    msgs = [{"role": "user", "content": [{"type": "image", "image": str(image)}, {"type": "text", "text": QUESTION}]}]
+    msgs = [{"role": "user", "content": [{"type": "image", "image": str(image)}, {"type": "text", "text": question or QUESTION}]}]
     x = p.apply_chat_template(msgs, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt")
-    o = m.generate(**x, max_new_tokens=70, do_sample=False)
+    o = m.generate(**x, max_new_tokens=110 if question else 70, do_sample=False)
     return p.batch_decode(o[:, x["input_ids"].shape[1]:], skip_special_tokens=True)[0].strip()
 
 
@@ -43,23 +43,33 @@ def phrases_des_plans(v, duree):
     return out
 
 
-def regarder(v, mp4, juger=None, decrire_f=None):
-    """→ liste de défauts (format du contrôle). Rien si le modèle ou le juge manquent (le contrôle continue sans)."""
-    import cv2
-    cap = cv2.VideoCapture(str(mp4)); fps = cap.get(5) or 30; duree = (cap.get(7) or 0) / fps
-    plans = phrases_des_plans(v, duree)
-    if not plans: return []
-    decrire_f = decrire_f or decrire
-    vus = []
-    with tempfile.TemporaryDirectory() as d:
-        for n, t0, t1, ph in plans:
-            cap.set(1, int((t0 + 0.45 * (t1 - t0)) * fps)); ok, im = cap.read()
-            if not ok: continue
-            h, w = im.shape[:2]; s = 448 / max(h, w)
-            f = Path(d) / f"{n}.jpg"; cv2.imwrite(str(f), cv2.resize(im, (int(w * s), int(h * s))))
-            vus.append({"n": n, "de": round(t0, 1), "a": round(t1, 1), "phrase": ph, "image": decrire_f(f)})
-    if not vus: return []
-    v["vision"] = vus                                        # gardé dans le contrôle : ce que le bot a VU, plan par plan
+QUESTION_BANDE = ("Cette bande montre trois instants successifs du même plan vidéo, de gauche à droite (début, milieu, fin). "
+                  "Décris en une ou deux phrases ce qui se passe : qui, quelle action, quel mouvement entre les trois images, quel lieu. "
+                  "Précise si c'est une vraie vidéo filmée, un jeu vidéo ou une animation. Ignore les sous-titres.")
+
+
+def decrire_bande(image):
+    """Décrit une bande de trois instants (le mouvement du plan), avec le regard local."""
+    return decrire(image, QUESTION_BANDE)
+
+
+def second_avis(image):
+    """Un autre œil que le regard local : une IA distante qui a réussi l'épreuve de vision (yeux.py) ; sinon le regard
+    local sur une image différente (l'instant du milieu, seule et plus grande)."""
+    import base64
+    try:
+        from .llm import demander
+        b = base64.b64encode(Path(image).read_bytes()).decode()
+        t, _ = demander([{"role": "user", "content": [{"type": "text", "text": QUESTION},
+                                                       {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b}}]}],
+                        vision=True, temperature=0.1, max_tokens=300, leger=True)
+        if t and len(t.strip()) > 15: return t.strip()
+    except Exception as e: print("  vision : pas d'œil distant pour le second avis", str(e)[:80], flush=True)
+    return decrire(image)
+
+
+def _juger(v, vus, juger=None):
+    """Le juge compare phrase et description. → (réponse, [plans jugés « non »])"""
     from . import recette
     texte = recette.texte("vision.JUGE").format(titre=v.get("titre", ""), plans="\n".join(
         f"{x['n']}. Voix : « {x['phrase']} » — Image : {x['image']}" for x in vus))
@@ -68,13 +78,52 @@ def regarder(v, mp4, juger=None, decrire_f=None):
         juger = lambda t: extraire_json(demander([{"role": "user", "content": t}], json_attendu=True, temperature=0.1, leger=True)[0])
     try: rep = juger(texte) or {}
     except Exception as e:
-        print("  vision : juge indisponible", str(e)[:100], flush=True); return []
+        print("  vision : juge indisponible", str(e)[:100], flush=True); return {}, []
     par = {x["n"]: x for x in vus}
-    non = [(par[r["n"]], r) for r in rep.get("plans") or [] if r.get("montre") == "non" and r.get("n") in par]
+    return rep, [par[r["n"]] for r in rep.get("plans") or [] if r.get("montre") == "non" and r.get("n") in par]
+
+
+def regarder(v, mp4, juger=None, decrire_f=None):
+    """→ liste de défauts (format du contrôle). Rien si le modèle ou le juge manquent (le contrôle continue sans)."""
+    import cv2
+    cap = cv2.VideoCapture(str(mp4)); fps = cap.get(5) or 30; duree = (cap.get(7) or 0) / fps
+    plans = phrases_des_plans(v, duree)
+    if not plans: return []
+    essai = decrire_f is not None                         # (tests : un faux regard remplace aussi le second avis)
+    decrire_f = decrire_f or decrire_bande
+    vus, non, rep = [], [], {}
+    with tempfile.TemporaryDirectory() as d:
+        for n, t0, t1, ph in plans:
+            # 10/12 (créateur : « comment améliorer l'intelligence visuelle du bot ? ») : il regardait UNE image fixe par plan,
+            # donc jamais le mouvement. Désormais trois instants du plan côte à côte (début, milieu, fin).
+            vues = []
+            for k in (0.2, 0.5, 0.8):
+                cap.set(1, int((t0 + k * (t1 - t0)) * fps)); ok, im = cap.read()
+                if ok:
+                    h, w = im.shape[:2]; s = 448 / max(h, w); vues.append(cv2.resize(im, (int(w * s), int(h * s))))
+            if not vues: continue
+            f = Path(d) / f"{n}.jpg"; cv2.imwrite(str(f), cv2.hconcat(vues))
+            cv2.imwrite(str(Path(d) / f"{n}_seule.jpg"), vues[len(vues) // 2])
+            vus.append({"n": n, "de": round(t0, 1), "a": round(t1, 1), "phrase": ph, "image": decrire_f(f)})
+        if vus:
+            rep, non = _juger(v, vus, juger)
+            # deuxième avis avant de signaler (une petite IA se trompe une fois sur cinq → fausses alertes, vidéos jetées
+            # pour rien) : un AUTRE œil regarde les plans douteux ; le défaut ne reste que s'il est vu deux fois.
+            if non:
+                for x in non:
+                    x["image_1"] = x["image"]; f2 = Path(d) / f"{x['n']}_seule.jpg"
+                    try: x["image"] = decrire_f(f2) if essai else second_avis(f2)
+                    except Exception as e: print("  vision : second avis indisponible", str(e)[:80], flush=True)
+                avant = len(non); _, non = _juger(v, non, juger)
+                if avant != len(non): print(f"  vision : {avant - len(non)} alerte(s) levée(s) par le second avis", flush=True)
+    if not vus: return []
+    v["vision"] = vus                                        # gardé dans le contrôle : ce que le bot a VU, plan par plan
+    par = {r.get("n"): r for r in rep.get("plans") or []}
+    non = [(x, par.get(x["n"], {})) for x in non]
     pb = []
     for x, r in non:
         pb.append({"gravite": "grave" if len(non) >= 2 else "moyen",
-                   "quoi": f"(vision) la voix dit « {x['phrase'][:90]} » mais l'image montre : {x['image'][:140]} ({r.get('pourquoi', '')[:60]})",
+                   "quoi": f"(vision, vu deux fois) la voix dit « {x['phrase'][:90]} » mais l'image montre : {x['image'][:140]} ({r.get('pourquoi', '')[:60]})",
                    "ou": f"{x['de']}→{x['a']} s"})
     return pb
 

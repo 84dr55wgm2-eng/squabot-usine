@@ -515,7 +515,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         # qu'en mode vitrine (jamais publié) : les 297 vidéos n'avaient aucun plan motion. Désormais dans les vraies vidéos.
         corps[0]["text"] += ("\n\nMOTION DESIGN (obligatoire quand la matière s'y prête) : si le sujet contient un chiffre, un score, un "
             "classement, une comparaison, un lieu ou une date, remplace un plan de remplissage par 1 ou 2 plans "
-            "{\"type\": \"motion\", \"a\": ..., \"motion\": {\"modele\": globe|barres|compteur|titre|versus ou un effet appris de la "
+            "{\"type\": \"motion\", \"a\": ..., \"motion\": {\"modele\": texte3d|verre|score3d|podium3d|anneau|liquide|pieces|carte3d|orbe|globe3d (en volume, à préférer) ou globe|barres|compteur|titre|versus ou un effet appris de la "
             "liste, ...paramètres}}. Jamais sur le moment fort du clip, jamais plus de 2 par vidéo, durée 1,5 à 3 s.")
         total, sans = sans_motion(vids)
         if total >= 3 and sans == total:
@@ -532,7 +532,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             "deux fois), « graphique » (chiffres animés, comparaison de stats), « score », « badge », « vo » avec traduction, "
             "ralenti sur le temps fort, recadrage centré sur l'action, gros titres animés (« texte » court et percutant), "
             "transitions variées, bruitage sur chaque temps fort, et AU MOINS 4 plans motion design : {\"type\": \"motion\", "
-            "\"a\": ..., \"motion\": {\"modele\": globe|barres|compteur|titre|versus ou un effet appris, ...paramètres}}. "
+            "\"a\": ..., \"motion\": {\"modele\": texte3d|verre|score3d|podium3d|anneau|liquide|pieces|carte3d|orbe|globe3d (en volume, à préférer) ou globe|barres|compteur|titre|versus ou un effet appris, ...paramètres}}. "
             "Chaque phrase dite est MONTRÉE à l'image au même moment.")
     if exp_txt: corps[0]["text"] += "\n\n" + exp_txt
     corps[0]["text"] += (f"\n\nTitres déjà publiés par la chaîne (ne pas répéter l'angle) : {titres_recents}\n\n{schema}")

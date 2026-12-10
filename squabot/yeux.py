@@ -88,7 +88,9 @@ def _appel(url, cle, modele, jpeg, question, delai=120):
     h = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
     if cle: h["Authorization"] = f"Bearer {cle}"
     with urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(corps).encode(), headers=h, method="POST"), timeout=delai) as r:
-        d = json.loads(r.read().decode("utf-8", "replace"))
+        brut = r.read().decode("utf-8", "replace")
+    try: d = json.loads(brut)
+    except ValueError: raise ValueError(f"réponse illisible ({len(brut)} caractères) : {brut[:120]!r}")     # 10/12 : GitHub rendait « Expecting value » sans qu'on sache quoi
     m = (d.get("choices") or [{}])[0].get("message") or {}
     c = m.get("content") or ""
     if isinstance(c, list): c = " ".join(str(x.get("text") or "") for x in c if isinstance(x, dict))

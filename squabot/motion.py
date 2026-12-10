@@ -114,10 +114,12 @@ def manque(m):
     if nom == "titre": return "" if str(m.get("texte") or "").strip() else "titre sans « texte »"
     if nom == "versus": return "" if str(m.get("gauche") or "").strip() and str(m.get("droite") or "").strip() else "versus sans « gauche » et « droite »"
     if nom == "globe": return "" if str(m.get("pays") or "").strip() else "globe sans « pays »"
+    from . import motion3d
+    if nom in motion3d.MODELES: return motion3d.manque(m)
     return ""
 
 
-def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020"):
+def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None):
     """Rend le plan motion en mp4 vertical. → chemin, ou None si l'outil manque (le plan retombe sur son clip/image)."""
     from .habillage_html import outil, ICI
     outils = outil()
@@ -125,6 +127,13 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020"):
     if outils is None: return None
     if manque(m):
         print("  plan motion incomplet, non rendu :", manque(m), flush=True); return None
+    # 10/12 : la version en volume d'abord (verre, chrome, relief) ; si elle ne sort pas, la version à plat prend le relais
+    from . import motion3d
+    m3 = motion3d.vers_3d(m, Path(sortie).stem)
+    if m3 and not motion3d.manque(m3):
+        mo = motion3d.rendre(m3, duree, sortie, couleur, fond if fond != "#0b1020" else "#0b0b10", image)
+        if mo: return mo
+        if nom in motion3d.MODELES: return None
     if nom not in MODELES:                  # effet appris par l'atelier (habillage/effets/<nom>.json)
         from . import atelier_effets as ae
         f = ae.EFFETS / f"{nom}.json"

@@ -14,8 +14,9 @@ Inspiré des blocs glass-hero et extruded-logo du catalogue HyperFrames (Apache-
 import json, shutil, subprocess
 from pathlib import Path
 
-MODELES = ("verre", "score3d", "podium3d", "liquide")
+MODELES = ("verre", "score3d", "podium3d", "liquide", "texte3d", "anneau", "orbe", "carte3d", "pieces", "globe3d")
 
+LIBS = {"globe3d": ("d3.min.js", "topojson-client.min.js", "atlas.js")}       # bibliothèques en plus du socle, par modèle
 GABARITS = Path(__file__).resolve().parent.parent / "habillage" / "motion3d"      # page.html (socle commun) + une scène .js par modèle
 
 
@@ -33,8 +34,80 @@ def manque(m):
         v = m.get("valeurs")
         ok = isinstance(v, list) and len(v) >= 2 and all(isinstance(x, (list, tuple)) and len(x) == 2 and str(x[0]).strip() and nombre(x[1]) for x in v)
         return "" if ok else "podium3d sans « valeurs » [[nom, nombre], …] (2 à 5)"
+    if nom in ("texte3d", "orbe", "carte3d"): return "" if str(m.get("texte") or "").strip() else f"{nom} sans « texte »"
+    if nom in ("anneau", "pieces"): return "" if nombre(m.get("valeur")) else f"{nom} sans « valeur » chiffrée"
+    if nom == "globe3d": return "" if str(m.get("pays") or "").strip() else "globe3d sans « pays »"
     if nom == "liquide": return "" if nombre(m.get("valeur")) else "liquide sans « valeur » chiffrée"
     return ""
+
+
+STYLES_TITRE = ("verre", "chrome", "gonfle", "irise", "or")       # un « titre » change de matière d'une vidéo à l'autre (jamais deux fois le même habillage)
+
+
+def vers_3d(m, graine=""):
+    """10/12 (créateur : « les tableaux de score, on dirait du PowerPoint… je préfère la 3D ») : tout plan motion à plat
+    (titre, versus, barres, compteur, globe) est joué par son équivalent en volume. → plan 3D, ou None si aucun équivalent."""
+    m = m or {}; nom = m.get("modele")
+    if nom in MODELES: return m
+    if nom == "titre":
+        import hashlib
+        texte = str(m.get("texte") or ""); st = m.get("matiere")
+        if st not in STYLES_TITRE: st = STYLES_TITRE[int(hashlib.md5((str(graine) + texte).encode()).hexdigest(), 16) % len(STYLES_TITRE)]
+        if st == "verre": return {"modele": "verre", "texte": texte, "sous_texte": m.get("sous") or "", "fort": m.get("fort") or ""}
+        return {"modele": "texte3d", "texte": texte, "sous_texte": m.get("sous") or "", "matiere": st, "fort": m.get("fort") or ""}
+    if nom == "versus":
+        return {"modele": "score3d", "gauche": m.get("gauche"), "droite": m.get("droite"), "score_gauche": m.get("g", 0), "score_droite": m.get("d", 0), "titre": m.get("titre") or ""}
+    if nom == "barres":
+        v = m.get("valeurs") or []
+        return {"modele": "podium3d", "valeurs": v[:5], "titre": m.get("titre") or "", "unite": m.get("unite") or ""} if 2 <= len(v) else None
+    if nom == "compteur":
+        unite = (str(m.get("avant") or "") + str(m.get("apres") or "")).strip(); val = m.get("valeur")
+        if any(x in unite for x in ("€", "$", "£")): return {"modele": "pieces", "valeur": val, "unite": unite, "texte": m.get("titre") or ""}
+        if "%" in unite: return {"modele": "liquide", "valeur": val, "unite": "%", "texte": m.get("titre") or ""}
+        return {"modele": "anneau", "valeur": val, "max": val or 1, "unite": unite, "texte": m.get("titre") or ""}
+    if nom == "globe": return {"modele": "globe3d", "pays": m.get("pays"), "puis": m.get("puis") or "", "titre": m.get("titre") or ""}
+    return None
+
+
+# signature sonore de chaque scène : (instant dans le plan en s, son du kit, niveau). Une animation muette paraît plaquée.
+SONS = {"verre": ((0.0, "whoosh-slow-soft", 0.4), (0.25, "foley-glass-slide", 0.45)),
+        "texte3d": ((0.0, "whoosh-fast-medium", 0.4), (0.55, "impact-deep-firm", 0.5)),
+        "score3d": ((0.0, "whoosh-medium-hard", 0.4), (0.75, "data-countup-short", 0.4), (1.65, "boom-hit-medium", 0.45)),
+        "podium3d": ((0.1, "data-chart-reveal", 0.45), (1.6, "impact-light-firm", 0.4)),
+        "liquide": ((0.1, "riser-1s-soft", 0.35), (1.3, "pop-large-bubble", 0.45)),
+        "anneau": ((0.1, "data-countup-medium", 0.4), (1.9, "tone-ding-high", 0.4)),
+        "orbe": ((0.0, "bass-sub-drop-short", 0.5), (0.45, "shimmer-short-bright", 0.35)),
+        "carte3d": ((0.0, "foley-card-slide", 0.5), (0.5, "data-tick", 0.3)),
+        "pieces": ((0.15, "money-coins-pour", 0.5), (2.0, "money-coin-stack", 0.45)),
+        "globe3d": ((0.0, "whoosh-slow-medium", 0.4), (1.2, "tone-ding-mid", 0.35))}
+
+
+def sons(m, debut, duree):
+    """Bruitages d'un plan 3D, calés sur la vidéo : [(instant, son, niveau)] (ceux qui tomberaient après la fin sont omis)."""
+    return [(round(debut + t, 2), n, g) for t, n, g in SONS.get((m or {}).get("modele"), ()) if t < duree - 0.25]
+
+
+def deborde(mp4, seuil=0.05):
+    """Contrôle mesurable d'un plan rendu, sans IA : quelque chose de net (texte, carte) est-il coupé par le bord gauche ou
+    droit ? Un fond en dégradé ne déclenche rien ; une lettre ou un panneau tranché par le bord, si. → part de bord touchée (0 = propre)."""
+    import numpy as np
+    l, h = 270, 480
+    r = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(mp4), "-vf", f"fps=2,scale={l}:{h},format=gray", "-f", "rawvideo", "-"], capture_output=True)
+    n = len(r.stdout) // (l * h)
+    if not n: return 1.0
+    im = np.frombuffer(r.stdout[:n * l * h], np.uint8).reshape(n, h, l).astype(np.int16)[n // 2:]      # une fois les entrées terminées
+    pire = 0.0
+    for bande in (im[:, :, :3], im[:, :, -3:]):                       # 3 colonnes de chaque côté
+        v = bande.mean(axis=2)                                        # (images, hauteur)
+        noyau = np.ones(81) / 81
+        fondu = np.stack([np.convolve(np.pad(x, 40, mode="edge"), noyau, mode="valid") for x in v])
+        tache = np.abs(v - fondu) > 38                                # ce qui tranche sur le dégradé du fond, collé au bord
+        for ligne in tache:                                           # on ne compte que les suites d'au moins 8 lignes (une particule ne compte pas)
+            suite = best = 0
+            for x in ligne:
+                suite = suite + 1 if x else 0; best = max(best, suite)
+            if best >= 8: pire = max(pire, float(ligne.mean()))
+    return round(pire, 4) if pire >= seuil else 0.0
 
 
 def _lignes(texte, maxi=11):
@@ -48,14 +121,16 @@ def _lignes(texte, maxi=11):
     return "\n".join(lignes[:4])
 
 
-def page(m, duree, couleur="#ff375f", fond="#0b0b10"):
+def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False):
     p = {k: v for k, v in m.items() if k != "modele"}
-    if m["modele"] == "verre": p["texte"] = _lignes(str(p.get("texte") or ""))
-    return ((GABARITS / "page.html").read_text().replace("__SCENE__", (GABARITS / f"{m['modele']}.js").read_text()).replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
+    if image: p["__fond"] = 1
+    if m["modele"] in ("verre", "texte3d"): p["texte"] = _lignes(str(p.get("texte") or ""), 8 if m["modele"] == "verre" else 7)
+    libs = "".join(f'<script src="{l}"></script>' for l in LIBS.get(m["modele"], ()))
+    return ((GABARITS / "page.html").read_text().replace("__LIBS__", libs).replace("__SCENE__", (GABARITS / f"{m['modele']}.js").read_text()).replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
             .replace("__ACCENT__", couleur).replace("__FOND__", fond).replace("__DUREE__", f"{float(duree):.2f}"))
 
 
-def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10"):
+def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, controle=True):
     """Rend le plan 3D en mp4 vertical. → chemin, ou None (le plan retombe alors sur son clip)."""
     from .habillage_html import outil, ICI
     outils = outil()
@@ -68,9 +143,17 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10"):
     projet = Path(sortie).resolve().parent / f"motion3d_{Path(sortie).stem}"; shutil.rmtree(projet, ignore_errors=True); projet.mkdir(parents=True)
     shutil.copy(nm / "gsap/dist/gsap.min.js", projet / "gsap.min.js")
     for f in ("three.module.js", "three.core.js"): shutil.copy(nm / "three/build" / f, projet / f)
+    jsm = nm / "three/examples/jsm"                                    # modules d'exemple : texte 3D dans notre police, géométries
+    for f in ("loaders/TTFLoader.js", "loaders/FontLoader.js", "libs/opentype.module.js", "geometries/TextGeometry.js", "geometries/RoundedBoxGeometry.js"):
+        (projet / "jsm" / f).parent.mkdir(parents=True, exist_ok=True); shutil.copy(jsm / f, projet / "jsm" / f)
+    if m["modele"] in LIBS:
+        shutil.copy(nm / "d3/dist/d3.min.js", projet / "d3.min.js"); shutil.copy(nm / "topojson-client/dist/topojson-client.min.js", projet / "topojson-client.min.js")
+        (projet / "atlas.js").write_text("var ATLAS=" + (nm / "world-atlas/countries-110m.json").read_text() + ";")
     police = next(iter(sorted((ICI / "polices").glob("InterDisplay-Black.otf"))), None) or next(iter(sorted((ICI / "polices").glob("*.ttf"))))
     shutil.copy(police, projet / "police.otf")
-    (projet / "index.html").write_text(page(m, duree, couleur, fond))
+    avec = bool(image) and Path(str(image)).exists()                   # image du clip voisin : fond flouté, le plan 3D reste dans le décor de la vidéo
+    if avec: subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(image), "-vf", "scale=540:-2", "-frames:v", "1", str(projet / "fond.jpg")]); avec = (projet / "fond.jpg").exists()
+    (projet / "index.html").write_text(page(m, duree, couleur, fond, avec))
     try:
         r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
                            capture_output=True, text=True, cwd=outils, timeout=900)
@@ -78,4 +161,8 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10"):
         print("  plan 3D trop long à rendre : abandonné, le plan garde son clip", flush=True); return None
     if r.returncode != 0 or not Path(sortie).exists():
         print("  plan 3D non rendu :", ((r.stdout or "") + (r.stderr or ""))[-300:], flush=True); return None
+    d = deborde(sortie) if controle else 0
+    if d:                                                              # le bot juge lui-même son rendu : coupé par le bord = refusé
+        print(f"  plan 3D {m['modele']} refusé : un élément est coupé par le bord de l'écran ({d:.0%} du bord)", flush=True)
+        Path(sortie).unlink(missing_ok=True); return None
     return Path(sortie)
