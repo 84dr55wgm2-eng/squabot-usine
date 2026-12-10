@@ -183,11 +183,11 @@ def _pause_refus(ident, code, msg):
 
 
 def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False, forts_seulement=True, leger=False,
-             gros=False, seulement=None):
+             gros=False, seulement=None, sans=None):
     """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué.
     leger=True : petite tâche (mots-clés, tri) → petits modèles d'abord, les gros restent libres pour l'écriture."""
     import hashlib
-    cle_cache = hashlib.sha1(json.dumps([messages, json_attendu, temperature, vision, leger], sort_keys=True,
+    cle_cache = hashlib.sha1(json.dumps([messages, json_attendu, temperature, vision, leger, sans], sort_keys=True,
                                         ensure_ascii=False).encode()).hexdigest()
     if cle_cache in CACHE: return CACHE[cle_cache]
     erreurs = []
@@ -198,6 +198,7 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
     for nom, url, cle, modele in liste:
         ident = f"{nom}/{modele}"
         if seulement and not ident.startswith(seulement): continue     # 09/12 : audit réservé à GitHub Models
+        if sans and ident.startswith(tuple(sans)): continue            # 10/12 : clé Google réservée à Story2fou
         if forts_seulement and not leger and not ident.startswith(FORTS): continue      # un texte médiocre vaut moins que pas de texte
         if time.time() < PAUSE.get(ident, 0) or time.time() - ECHECS.get(ident, 0) < 600: continue
         if nom == "geminipro":                # 07/12 : plafonnée aux crédits mensuels de l'abonnement Google

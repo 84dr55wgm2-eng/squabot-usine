@@ -544,7 +544,15 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             if du_chat is not None:
                 v, qui, du_chat = du_chat, "gemini-chat (passerelle)", None
             else:
-                rep, qui = demander(messages, json_attendu=True, vision=(mode != "actu" or bool(matiere.get("clips"))))
+                # 10/12 (créateur : « réserver l'API Google à Story2fou ») : les autres chaînes écrivent d'abord avec les IA
+                # gratuites ; la clé Google ne sert qu'en dernier recours, quand toutes les autres ont échoué.
+                sans_google = None if cid == "story2fou" else ("gemini/", "geminipro/")
+                vis = (mode != "actu" or bool(matiere.get("clips")))
+                try: rep, qui = demander(messages, json_attendu=True, vision=vis, sans=sans_google)
+                except RuntimeError:
+                    if not sans_google: raise
+                    print(f"  {cid} : IA gratuites sans réponse, dernier recours : clé Google", flush=True)
+                    rep, qui = demander(messages, json_attendu=True, vision=vis)
                 try:
                     from .passerelle import noter_retour
                     noter_retour("api")

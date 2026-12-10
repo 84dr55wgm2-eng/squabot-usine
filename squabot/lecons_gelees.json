@@ -1799,5 +1799,16 @@
   "motif": "passerelle pleine|Doc trop lourd|forfait Gemini épuisé|prompt tronqué",
   "depuis": "2026-12-10 02:15",
   "statut": "reglee"
+ },
+ "cle-google-reservee-a-story2fou": {
+  "id": "cle-google-reservee-a-story2fou",
+  "date": "2026-12-10",
+  "symptome": "les quatre chaînes écrivaient d'abord avec la clé Google : quota gratuit saturé (429) et plafond payant atteint, donc attentes et rejets, alors que l'actu chaude de Story2fou en a le plus besoin",
+  "regle": "la clé Google (gratuite puis payante) est réservée à Story2fou ; les autres chaînes écrivent avec les IA gratuites et n'utilisent Gemini qu'en dernier recours, quand toutes les autres ont échoué",
+  "garde": "llm.demander(sans=…) + redacteur (sans_google pour toute chaîne autre que story2fou) + test_cle_google_reservee_a_story2fou",
+  "etape": "redaction",
+  "motif": "quota Google saturé|429 Gemini|clé payante plafonnée",
+  "depuis": "2026-12-10 02:50",
+  "statut": "reglee"
  }
 }
