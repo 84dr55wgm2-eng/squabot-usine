@@ -2459,5 +2459,16 @@
   "motif": "source",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "rejet-perime-apres-refabrication": {
+  "id": "rejet-perime-apres-refabrication",
+  "date": "2026-12-10",
+  "symptome": "« Ce poisson cuit sous une carapace » (Frigo Drama, 11/12 midi) : jetée au recontrôle (plan 7 trop court), corrigée et refabriquée, de nouveau « prête »… mais jamais envoyée. Le vieux motif de rejet restait dans sa fiche et la publication la sautait sans rien écrire dans le journal.",
+  "regle": "Une vidéo refabriquée repart de zéro : son ancien motif de rejet ne la retient plus, c'est le contrôle d'aujourd'hui qui décide. Rien n'est jamais sauté en silence.",
+  "garde": "fabrique : une vidéo qui redevient « prête » range son motif (rejet_ancien). publier.rejet_perime : une « prête » qui porte encore un motif de la machine est remise au recontrôle d'avant publication, avec une ligne au journal.",
+  "etape": "publication",
+  "motif": "suivi",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

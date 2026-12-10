@@ -1619,6 +1619,8 @@ def fabriquer(dossier, planche_seule=False):
     essai = est_essai(v)
     v["statut"] = v.pop("statut_force", None) or ("a_verifier" if v.get("alerte") else "prete")   # prête : partira seule
     if essai: v["statut"] = "essai"; v.pop("alerte", None)      # 10/12 : un essai reste un essai quoi qu'il arrive
+    if v["statut"] == "prete" and v.get("rejet"):               # 10/12 (poisson Frigo Drama) : refabriquée après un rejet, elle
+        v["rejet_ancien"] = v.pop("rejet")                      # gardait le vieux motif et n'était jamais envoyée, sans un mot
     if v.get("alerte"):
         from .notif import envoyer
         envoyer(f"À vérifier : {v.get('titre', v['id'])}", v["alerte"], 4, "warning")

@@ -554,6 +554,17 @@ def repecher(maintenant):
     return faits
 
 
+def rejet_perime(v):
+    """10/12 (poisson Frigo Drama, prête mais jamais envoyée, sans un mot dans le journal) : tout rejet met la vidéo en
+    « rejete » ; une vidéo « prete » qui porte encore un motif de rejet de la machine a donc été refabriquée depuis. Le motif
+    est périmé : on le range (rejet_ancien) et le recontrôle d'avant publication juge la vidéo telle qu'elle est. → True si rangé."""
+    r = str(v.get("rejet") or "")
+    if v.get("statut") != "prete" or v.get("alerte") or not r.startswith(("recontrôle", "contrôle auto", "monteur")): return False
+    v["rejet_ancien"] = v.pop("rejet")
+    print(f"{v.get('id')} : refabriquée depuis son rejet (« {r[:70]} ») : motif périmé rangé, recontrôle", flush=True)
+    return True
+
+
 def publier():
     mode = reglages()["mode"]
     maintenant = datetime.datetime.now(PARIS)
@@ -566,6 +577,8 @@ def publier():
     for f in sorted(VIDEOS.glob("*/video.json")):
         v = json.loads(f.read_text())
         if v.get("statut") not in ("prete", "a_valider"): continue
+        if rejet_perime(v):                     # refabriquée après un rejet : le vieux motif ne la retient plus, le
+            f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")      # recontrôle ci-dessous juge la vidéo d'aujourd'hui
         if v.get("alerte") or v.get("rejet"): continue
         c = config.compte(v.get("compte")) or {}
         if c.get("actif") is False and not v.get("relue"):       # chaîne en préparation : seul ce que le créateur a validé part (04/12)
