@@ -467,6 +467,27 @@ def viser(clip, fleche, t=0.3):
         print("  flèche : vision indisponible,", str(e)[:120], flush=True); return None
 
 
+def dans_le_clip(f, debut, duree, vit=1.0, lent=1.0, deja=(), textes=()):
+    """(début, ralenti) garantissant que le plan a des IMAGES jusqu'au bout : jamais un départ après la fin du clip."""
+    total = duree_media(f)
+    if not total or total <= 0: return debut, lent
+    besoin = duree * vit / max(1.0, lent)                 # secondes de source lues par le plan
+    reste = total - 0.15 - debut                          # 0,15 s : dernière image souvent noire ou fondue
+    if reste * 1.5 >= besoin: return debut, lent          # assez (ralenti ×1,5 automatique compris)
+    from . import passages
+    try: r = passages.repli(f, debut, besoin, list(deja), textes)
+    except Exception: r = None
+    if r and total - 0.15 - r[0] > 0.4 and (total - 0.15 - r[0]) * max(1.0, r[1]) * 1.5 >= duree * vit:
+        print(f"  fin de clip : {r[2]} (×{r[1]:g}) à {r[0]:g} s plutôt qu'un plan noir", flush=True)
+        return r[0], max(lent, r[1])
+    recule = max(0.0, total - 0.15 - besoin)
+    if total - 0.15 < besoin:                             # clip plus court que le plan : tout le clip, ralenti
+        lent = max(lent, min(3.0, duree * vit / max(0.3, total - 0.15) / 1.0))
+        recule = 0.0
+    print(f"  fin de clip : départ reculé de {debut:g} à {recule:g} s (×{lent:g}) plutôt qu'un plan noir", flush=True)
+    return recule, lent
+
+
 def vertical(f, d, vis, duree):
     """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
     debut = vis.get("debut", "auto")
@@ -516,6 +537,10 @@ def vertical(f, d, vis, duree):
     if vis.get("_ouverture"): debut = ouverture_nette(str(f), debut, duree * vit0 / ral, deja_clip)
     # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
     vit = max(1.0, min(4.0, float(vis.get("vitesse") or 1)))
+    # 10/12 (leçon jamais-apres-la-fin-du-clip) : après TOUS les réglages (déjà-vu, coupe, montrer, début net), le
+    # départ pouvait tomber à la fin du clip ou après : ffmpeg ne recevait aucune image → plan NOIR (34 vidéos jetées
+    # pour 2 publiées le 10/12). Dernier filet : s'il ne reste pas assez de clip, replay ralenti ; sinon on recule.
+    debut, lent_repli = dans_le_clip(str(f), float(debut), duree, vit, lent_repli, deja_clip, vis.get("_textes") or ())
     deja_clip.append((debut, debut + duree * vit / (ral if vit == 1 else 1)))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
@@ -612,9 +637,19 @@ def vertical(f, d, vis, duree):
         if vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
-        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
-                        "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
-                        "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True, timeout=600)   # 08/12 : leçon ffmpeg-fige   # intermédiaire quasi sans perte
+        def _rendre(fl, delai):
+            subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
+                            "-t", f"{duree + 0.6:.2f}", "-filter_complex", fl, "-an", "-c:v", "libx264", "-crf", "10",
+                            "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True, timeout=delai)   # 08/12 : leçon ffmpeg-fige   # intermédiaire quasi sans perte
+        try: _rendre(filtre, 420)
+        except subprocess.TimeoutExpired:
+            # 10/12 (leçon flous-regroupes) : un plan trop lourd ne fait plus tomber toute la vidéo — on le refait
+            # avec UN seul flou et sans images calculées (ralenti simple)
+            print(f"  plan trop lent à rendre ({Path(f).name} à {debut:g} s) : refait en version légère", flush=True)
+            lourd = passages.flou_bande(f, debut, fenetre=duree * 6 + 1)
+            leger = filtre.replace(lourd, passages.flou_bande(f, debut, fenetre=duree * 6 + 1, maxi=1)) if lourd else filtre
+            leger = re.sub(r",minterpolate=[^,]*", "", leger)
+            _rendre(leger, 420)
     ORIGINE[str(sortie)] = (str(f), debut)
     return str(sortie)
 

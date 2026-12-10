@@ -63,7 +63,35 @@ _PROFILS = {}
 BANDES = {}     # clip → (haut, bas) en fraction de hauteur : bande des sous-titres de la source, à flouter
 
 
-def flou_bande(mp4, debut=0.0, marge=0.008, fenetre=120.0):
+MAX_FLOUS = 12
+
+
+def regrouper_flous(morceaux, maxi=MAX_FLOUS):
+    """10/12 (leçon flous-regroupes) : un sous-titre lu chaque seconde donnait un flou PAR lecture (71 flous enchaînés
+    pour 5 s d'extrait : ffmpeg dépassait 10 min et toute la fabrication tombait). Les lectures du même sous-titre
+    (même endroit, moments qui se suivent) deviennent UN flou tenu ; au-delà de `maxi`, on fusionne par ligne."""
+    def fusion(tol_x):
+        groupes = []
+        for a, b, x0, y0, w, h in sorted(morceaux):
+            for g in groupes:
+                rec_y = min(g[3] + g[5], y0 + h) - max(g[3], y0)
+                rec_x = min(g[2] + g[4], x0 + w) - max(g[2], x0)
+                if a <= g[1] + 0.3 and rec_y > 0.5 * min(g[5], h) and (tol_x or rec_x > 0.3 * min(g[4], w)):
+                    nx0, ny0 = min(g[2], x0), min(g[3], y0)
+                    g[4], g[5] = max(g[2] + g[4], x0 + w) - nx0, max(g[3] + g[5], y0 + h) - ny0
+                    g[2], g[3], g[1] = nx0, ny0, max(g[1], b); break
+            else: groupes.append([a, b, x0, y0, w, h])
+        return groupes
+    g = fusion(False)
+    if len(g) > maxi: g = fusion(True)
+    if len(g) > maxi:       # dernier recours : une seule bande, tout le temps où il y a du texte
+        x0 = min(m[2] for m in g); y0 = min(m[3] for m in g)
+        g = [[min(m[0] for m in g), max(m[1] for m in g), x0, y0,
+              max(m[2] + m[4] for m in g) - x0, max(m[3] + m[5] for m in g) - y0]]
+    return [tuple(m) for m in g]
+
+
+def flou_bande(mp4, debut=0.0, marge=0.008, fenetre=120.0, maxi=MAX_FLOUS):
     """Début de chaîne ffmpeg qui floute UNIQUEMENT le cadre de chaque sous-titre de la source, pendant qu'il est à
     l'écran (OCR chaque seconde : ±0,6 s autour de la lecture). Vide s'il n'y en a pas. `debut` = seconde de source où
     commence l'extrait (l'horloge du filtre repart de 0)."""
@@ -80,6 +108,7 @@ def flou_bande(mp4, debut=0.0, marge=0.008, fenetre=120.0):
         if w <= 0.01 or h <= 0.005: continue
         morceaux.append((max(0.0, a), b, x0, y0, w, h)); n += 1
     if not morceaux: return ""
+    morceaux = regrouper_flous(morceaux, maxi)
     ch, cur = "", "fsin"
     ch = "null[fsin];"
     for i, (a, b, x0, y0, w, h) in enumerate(morceaux):

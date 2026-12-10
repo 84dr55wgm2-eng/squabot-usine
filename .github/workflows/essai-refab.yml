@@ -23,7 +23,7 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg espeak-ng
           pip install -q -r requirements.txt
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q "transformers>=4.57" accelerate
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install -q "transformers>=4.57" accelerate
       - uses: actions/setup-node@v4
         with: {node-version: "22", cache: npm, cache-dependency-path: habillage/package-lock.json}
       - name: Habillage

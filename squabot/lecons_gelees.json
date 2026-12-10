@@ -1876,5 +1876,38 @@
   "motif": "motion jaune partout|plan motion vide|A 1",
   "depuis": "2026-12-10 06:05",
   "statut": "reglee"
+ },
+ "jamais-apres-la-fin-du-clip": {
+  "id": "jamais-apres-la-fin-du-clip",
+  "date": "2026-12-10",
+  "symptome": "écran noir de 2 à 6 s au milieu ou à la fin de la vidéo (34 vidéos jetées pour 2 publiées le 10/12 : œufs en nuage, tacos express, gratin, canard, termites) : après les réglages (déjà montré, coupe, montrer, début net), le départ d'un plan tombait à la fin du clip ou après, ffmpeg ne recevait aucune image",
+  "regle": "le départ d'un plan est toujours DANS le clip avec assez d'images jusqu'au bout : sinon replay ralenti d'un passage propre, sinon on recule le départ ; jamais un plan sans image",
+  "garde": "fabrique.dans_le_clip (dernier filet de vertical) + test_jamais_apres_la_fin_du_clip",
+  "etape": "fabrication",
+  "motif": "écran noir|fond noir|passage noir|plans vides",
+  "depuis": "2026-12-10 07:20",
+  "statut": "reglee"
+ },
+ "flous-regroupes": {
+  "id": "flous-regroupes",
+  "date": "2026-12-10",
+  "symptome": "la vidéo « Speed se marie en Chine » a échoué 6 fois de suite à la fabrication : un sous-titre de la source lu chaque seconde donnait un flou par lecture (71 flous enchaînés pour un plan de 5 s), ffmpeg dépassait le délai et toute la fabrication tombait",
+  "regle": "les lectures d'un même sous-titre deviennent un seul flou tenu (12 flous maximum par plan) ; un plan trop lent à rendre est refait en version légère au lieu de faire tomber la vidéo",
+  "garde": "passages.regrouper_flous + repli TimeoutExpired dans fabrique.vertical + test_flous_regroupes",
+  "etape": "fabrication",
+  "motif": "TimeoutExpired|ffmpeg fige|fabrication en échec",
+  "depuis": "2026-12-10 07:20",
+  "statut": "reglee"
+ },
+ "regard-local-installe": {
+  "id": "regard-local-installe",
+  "date": "2026-12-10",
+  "symptome": "à chaque fabrication : « regard local impossible : Qwen3VLVideoProcessor requires the Torchvision library » — le regard plan par plan du bot (vision.py) n'a jamais tourné en fabrication, la pièce torchvision manquait à l'installation",
+  "regle": "tout atelier qui installe le regard local installe torch ET torchvision ; un regard impossible se voit dans le journal et dans l'audit",
+  "garde": "fabriquer.yml (torch torchvision) + test_regard_local_installe",
+  "etape": "fabrication",
+  "motif": "regard local impossible|Torchvision",
+  "depuis": "2026-12-10 07:20",
+  "statut": "reglee"
  }
 }

@@ -838,6 +838,9 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
 
 
 LECONS_MINIMUM = [
+    'regard-local-installe',
+    'flous-regroupes',
+    'jamais-apres-la-fin-du-clip',
     'motion-couleurs-de-la-chaine-et-parametres',
     'le-bot-n-est-jamais-aveugle',
     'auto-audit-stock-sans-usage',
@@ -2477,7 +2480,7 @@ def test_etudes_du_createur(tmp_path, monkeypatch):
 def test_ffmpeg_fige():
     """08/12 : un ffmpeg figé 3 h a vidé la journée de WTF Club."""
     src = open("squabot/fabrique.py").read()
-    assert src.count("check=True, timeout=600)") >= 2
+    assert src.count("check=True, timeout=600)") + src.count("check=True, timeout=delai)") >= 2     # 10/12 : délai + repli léger
     import re
     m = re.search(r"timeout-minutes: (\d+)", open(".github/workflows/fabriquer.yml").read())
     assert int(m.group(1)) <= 90
@@ -3041,3 +3044,42 @@ def test_motion_couleurs_de_la_chaine_et_parametres():
     assert not motion.manque({"modele": "barres", "valeurs": [["A", 3], ["B", 5]]})
     assert not motion.manque({"modele": "compteur", "valeur": "54"}) and not motion.manque({"modele": "un-effet-appris"})
     assert motion.rendre({"modele": "compteur"}, 2, "/tmp/x.mp4") is None
+
+
+def test_jamais_apres_la_fin_du_clip(tmp_path):
+    """10/12 : un plan dont le départ tombe à la fin du clip (ou après) ne sort jamais noir : replay ou départ reculé."""
+    import subprocess
+    from squabot import fabrique
+    f = str(tmp_path / "clip.mp4")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x568:rate=30:duration=8",
+                    "-pix_fmt", "yuv420p", f], check=True)
+    for debut in (7.9, 9.5, 30.0):
+        d, lent = fabrique.dans_le_clip(f, debut, 2.3)
+        assert d + 2.3 / lent <= 8.0 and d >= 0, (debut, d, lent)
+    assert fabrique.dans_le_clip(f, 2.0, 2.3) == (2.0, 1.0)             # assez de clip : rien ne change
+    d, lent = fabrique.dans_le_clip(f, 6.5, 12)                           # plan plus long que le clip : ralenti, pas de noir
+    assert lent > 1 and d < 1
+    import inspect
+    assert "dans_le_clip(" in inspect.getsource(fabrique.vertical)
+
+
+def test_flous_regroupes():
+    """10/12 : 60 lectures du même sous-titre = 2 flous tenus, jamais plus de 12 par plan ; un plan trop lent est refait léger."""
+    import inspect
+    from squabot import passages, fabrique
+    m = [(t - 0.6, t + 0.6, 0.235, 0.80 + 0.06 * l, 0.4, 0.058) for t in range(30) for l in range(2)]
+    assert len(passages.regrouper_flous(m)) == 2
+    partout = [(t, t + 1.2, (t * 0.07) % 0.6, (t * 0.11) % 0.4 + 0.5, 0.1, 0.03) for t in range(40)]
+    assert len(passages.regrouper_flous(partout)) <= passages.MAX_FLOUS
+    assert len(passages.regrouper_flous(partout, 1)) == 1
+    src = inspect.getsource(fabrique.vertical)
+    assert "except subprocess.TimeoutExpired" in src and "maxi=1" in src
+
+
+def test_regard_local_installe():
+    """10/12 : l'atelier de fabrication installe torchvision avec torch (sinon le regard local ne tourne jamais)."""
+    from pathlib import Path
+    for nom in ("fabriquer.yml", "essai-refab.yml"):
+        y = (Path(__file__).parent.parent / ".github/workflows" / nom).read_text()
+        for l in y.splitlines():
+            if "pip install" in l and " torch " in l and "transformers" in l: assert "torchvision" in l, nom
