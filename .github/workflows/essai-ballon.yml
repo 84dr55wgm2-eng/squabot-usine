@@ -1,0 +1,33 @@
+name: Essai ballon vu de loin
+on:
+  workflow_dispatch:
+    inputs:
+      urls: {description: "liens des posts (espace entre chaque)", required: true}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SQUABOT_DONNEES: donnees
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null) && pip install -q -r requirements.txt
+      - name: Essai
+        env:
+          X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
+          X_CT0: ${{ secrets.X_CT0 }}
+          URLS: ${{ inputs.urls }}
+        run: python outils/essai_ballon.py $URLS
+      - name: Enregistrer
+        if: always()
+        working-directory: donnees
+        run: |
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/essais/ballon 2>/dev/null || true; git commit -qm "Essai ballon [skip ci]" || exit 0
+          for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done

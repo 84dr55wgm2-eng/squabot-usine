@@ -107,6 +107,48 @@ def sans_tribunes(im, det):
     return [d for d in det if d[5] != k or pieds(d)]
 
 
+TUILE = 480            # côté d'une tuile dans une image de 720 px de haut : le ballon y garde presque sa taille réelle
+
+
+def plan_large(det):
+    """Au moins 4 personnes petites à l'image : un sport d'équipe filmé de loin (même règle que foyer)."""
+    k = next((c for c, n in CLASSES.items() if n == "personne"), None)
+    pers = [d for d in det if d[5] == k and d[4] >= 0.3]
+    return len(pers) >= 4 and sorted(d[3] - d[1] for d in pers)[len(pers) // 2] < 0.45
+
+
+def ballon_fin(im, det, seuil=0.3):
+    """10/12 (leçon ballon-vu-de-loin) : le détecteur regarde l'image réduite à 416 px ; sur un plan large de match (1280 px),
+    un ballon de 12 px n'en fait plus que 4 et disparaît, le cadre suit alors le groupe et rate la passe. Ici on relit la
+    zone de jeu par tuiles à la taille réelle (chevauchement d'un quart), et on ne garde que ce qui a la forme d'un ballon :
+    petit (0,4 à 4 % de la largeur), à peu près carré, près d'un joueur. → détections (x1, y1, x2, y2, score, classe)."""
+    kp = next((c for c, n in CLASSES.items() if n == "personne"), None); kb = next((c for c, n in CLASSES.items() if n == "ballon"), None)
+    pers = [d for d in det if d[5] == kp and d[4] >= 0.25]
+    if not pers or kb is None: return []
+    H, L = im.shape[:2]; cote = int(TUILE * H / 720) if H >= 600 else min(H, L)
+    haut = max(0.0, min(d[1] for d in pers) - 0.12); bas = min(1.0, max(d[3] for d in pers) + 0.06)      # la bande où l'on joue (ballon en l'air compris)
+    y1, y2 = int(haut * H), int(bas * H)
+    pas = max(1, int(cote * 0.75))
+    ys = list(range(y1, max(y1 + 1, y2 - cote + 1), pas)) or [max(0, min(y1, H - cote))]
+    if ys[-1] + cote < y2: ys.append(max(0, y2 - cote))
+    xs = list(range(0, max(1, L - cote + 1), pas))
+    if xs[-1] + cote < L: xs.append(max(0, L - cote))
+    out = []
+    for y in ys:
+        for x in xs:
+            t = im[y:y + cote, x:x + cote]
+            if t.shape[0] < 32 or t.shape[1] < 32: continue
+            for d in detecter(t, seuil):
+                if d[5] != kb: continue
+                b = ((x + d[0] * t.shape[1]) / L, (y + d[1] * t.shape[0]) / H, (x + d[2] * t.shape[1]) / L, (y + d[3] * t.shape[0]) / H, d[4], kb)
+                l, h = (b[2] - b[0]) * L, (b[3] - b[1]) * H
+                if not (0.004 * L <= l <= 0.04 * L) or not (0.6 <= l / max(1.0, h) <= 1.6): continue
+                cx = (b[0] + b[2]) / 2
+                if not any(abs((q[0] + q[2]) / 2 - cx) < 0.22 for q in pers): continue
+                if all(_iou(b, c) < 0.3 for c in out): out.append(b)
+    return sorted(out, key=lambda b: -b[4])[:3]
+
+
 def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
     """Suit les objets du passage. → {"pistes": [{"id", "classe", "points": [(t, cx, cy, l, h, score)]}], "largeur", "hauteur", "instants"}.
     t est compté depuis `debut`. Une piste survit à 0,6 s d'absence (sujet caché, flou de bougé)."""
@@ -114,14 +156,17 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
     cap = cv2.VideoCapture(str(mp4))
     if not cap.isOpened() or _session() is None: return None
     L, H = int(cap.get(3)), int(cap.get(4))
-    pistes, actives, suivant, instants, brut = [], [], 0, [], []
+    pistes, actives, suivant, instants, brut = [], [], 0, [], []; n_fins = 0
     n = max(2, int(duree * par_seconde))
     for i in range(n):
         t = i / par_seconde
         cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000); ok, im = cap.read()
         if not ok: break
         instants.append(t)
-        det = sans_tribunes(im, detecter(im, 0.12)); brut.append([(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)) for d in det]); fortes = [d for d in det if d[4] >= 0.35]; faibles = [d for d in det if d[4] < 0.35]
+        det = sans_tribunes(im, detecter(im, 0.12))
+        if plan_large(det) and not any(CLASSES[d[5]] == "ballon" and d[4] >= 0.3 for d in det):       # ballon trop petit pour l'image réduite
+            fins = ballon_fin(im, det); det = det + fins; n_fins += len(fins)
+        brut.append([(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)) for d in det]); fortes = [d for d in det if d[4] >= 0.35]; faibles = [d for d in det if d[4] < 0.35]
         libres = list(actives)
         for lot, mini in ((fortes, 0.25), (faibles, 0.4)):              # d'abord les détections sûres, puis les faibles pour les pistes restées seules
             for d in lot:
@@ -140,7 +185,7 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
         actives = [p for p in actives if t - p["vu"] <= 0.6]
     cap.release()
     return {"pistes": [{"id": p["id"], "classe": CLASSES[p["classe"]], "points": p["points"]} for p in pistes if len(p["points"]) >= 2],
-            "largeur": L, "hauteur": H, "instants": instants, "brut": brut}
+            "largeur": L, "hauteur": H, "instants": instants, "brut": brut, "ballons_fins": n_fins}
 
 
 def sujet(s):
