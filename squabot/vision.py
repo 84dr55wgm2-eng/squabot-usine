@@ -169,8 +169,13 @@ def regarder(v, mp4, juger=None, decrire_f=None):
     par = {r.get("n"): r for r in rep.get("plans") or []}
     non = [(x, par.get(x["n"], {})) for x in non]
     pb = []
+    # 10/12 (chien perdu, planche regardée : 1 vrai décalage, 1 fausse alerte « le passant est absent » sur une vidéo filmée
+    # par le passant → vidéo JETÉE) : règle 2 ajustée le 09/12, seul le HORS SUJET est grave. Deux plans qui ne collent pas
+    # à la voix se corrigent (fabrique.caler_les_plans) ; grave seulement si au moins 2 plans ET la moitié des plans jugés ne
+    # montrent pas ce qui est dit (la vidéo ne montre pas son histoire : NickEh30, 2 plans sur 3).
+    hors_sujet = len(non) >= 2 and len(non) * 2 >= len(vus)
     for x, r in non:
-        pb.append({"gravite": "grave" if len(non) >= 2 else "moyen",
+        pb.append({"gravite": "grave" if hors_sujet else "moyen",
                    "quoi": f"(vision, vu deux fois) la voix dit « {x['phrase'][:90]} » mais l'image montre : {x['image'][:140]} ({r.get('pourquoi', '')[:60]})",
                    "ou": f"{x['de']}→{x['a']} s"})
     return pb

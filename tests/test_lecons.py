@@ -861,7 +861,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
-    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit",
 ]
 
 
@@ -2424,7 +2424,7 @@ def test_montrer_ce_qui_est_dit():
     """07/12 (créateur, Højbjerg : « cage vide, on ne voit pas la cage vide ») : un visuel qui porte "montre" fait caler
     le passage sur la seconde qui le montre (CLIP), sans passage déjà vu."""
     src = open(__import__("squabot.fabrique", fromlist=["x"]).__file__).read()
-    assert 'if vis.get("montre") and not rappel:' in src and "def montrer(" in src
+    assert 'if vis.get("montre") and not rappel and not cale:' in src and "def montrer(" in src
     assert "passages.valide(prof, a, lng)" in src
 
 
@@ -3854,3 +3854,65 @@ def test_cadre_ignore_les_tribunes():
     assert len(S.sans_tribunes(im, joueurs[:1] + tribunes)) == 11                 # une personne dans un jardin : rien n'est retiré
     assert len(S.sans_tribunes(np.zeros((720, 1280, 3), np.uint8), joueurs + tribunes)) == 14      # pas de pelouse : rien n'est retiré
     assert "sans_tribunes(im, detecter(" in inspect.getsource(S.suivre) and P.terrain is S.terrain
+
+
+def test_recalage_respecte_le_recit(tmp_path, monkeypatch):
+    """10/12 (chien perdu, WTF Club, planche et journal regardés) : le script avait les bonnes secondes (10,1 s « il relève la
+    tête », 12,5 s « il se lève ») mais le recalage automatique « montrer » a déplacé le 1er passage à 16,1 s pour +0,02 de
+    ressemblance : l'histoire s'est déroulée à l'envers, la vision l'a vu deux fois, la vidéo a été jetée. Désormais :
+    1) un passage ne sort jamais de l'ordre du récit (bornes de ses voisins dans le clip) ; 2) plus l'écart est grand, plus
+    le gain exigé est grand ; 3) « la voix ne colle pas à l'image » n'est grave que si la moitié des plans jugés sont touchés
+    (hors sujet) ; 4) un passage déplacé puis signalé est remonté UNE fois aux secondes exactes du rédacteur ("cale")."""
+    import cv2, numpy as np
+    from squabot import fabrique as F, passages, pertinence, vision
+    X = "https://x.com/a/status/9"
+    plans = [{"visuels": [{"x": X, "debut": d}]} for d in (25.0, 2.5, 8.0, 10.1, 12.5, 15.5)] + [{"visuels": []}]
+    assert F.ordre_du_recit(plans) == 5
+    assert [p["visuels"][0].get("_bornes") for p in plans[:6]] == [None, [None, 8.0], [2.5, 10.1], [8.0, 12.5], [10.1, 15.5], [12.5, None]]
+    assert not F.dans_l_ordre(16.1, [8.0, 12.5]) and F.dans_l_ordre(10.6, [8.0, 12.5]) and F.dans_l_ordre(3, None)
+    # les repères de travail ne sont pas écrits dans la fiche
+    F.ecrire(tmp_path, {"id": "t", "plans": plans})
+    assert "_bornes" not in (tmp_path / "video.json").read_text()
+    # montrer : un clip de 30 s, la « ressemblance » est maximale à 16 s (comme le chien qui marche vers la caméra)
+    mp4 = str(tmp_path / "c.mp4")
+    w = cv2.VideoWriter(mp4, cv2.VideoWriter_fourcc(*"mp4v"), 10, (64, 64))
+    for i in range(300): w.write(np.full((64, 64, 3), i % 255, np.uint8))
+    w.release()
+    monkeypatch.setattr(passages, "profil", lambda f, textes=(): [])
+    def faux(ecart):
+        def scores(chemins, textes):
+            ts = [max(0.0, 10.1 - 6) + 0.5 * i for i in range(len(chemins))]
+            return np.array([[0.25 + (ecart if 15.9 <= t <= 17.6 else 0.0)] for t in ts])
+        return scores
+    monkeypatch.setattr(pertinence, "scores", faux(0.02))
+    assert F.montrer(mp4, 10.1, 2.4, [], "the dog lifts its head") == 10.1            # +0,02 à 6 s de là : on ne bouge plus
+    monkeypatch.setattr(pertinence, "scores", faux(0.12))
+    assert F.montrer(mp4, 10.1, 2.4, [], "the dog lifts its head") > 15               # nettement mieux, sans bornes : on y va
+    assert F.montrer(mp4, 10.1, 2.4, [], "the dog lifts its head", bornes=[8.0, 12.5]) == 10.1   # jamais hors du récit
+    src = _src("fabrique")
+    assert 'bornes=vis.get("_bornes")' in src and "ordre_du_recit(v[\"_plans\"])" in src and "RECALES.append" in src
+    assert 'if vis.get("_action") and not rappel and not cale:' in src and "caler_les_plans(v)" in src
+    # correction précise sans rejet : le plan signalé par la vision ET déplacé par le moteur reprend la seconde du rédacteur
+    v = {"script": "Il dort. Un passant approche. Le chien relève la tête et le fixe. Puis il se lève.",
+         "plans": [{"a": "Il dort", "visuels": [{"x": X, "debut": 2.5}]}, {"a": "Un passant", "visuels": [{"x": X, "debut": 8.0}]},
+                   {"a": "Le chien relève", "visuels": [{"x": X, "debut": 10.1}]}, {"a": "Puis il", "visuels": [{"x": X, "debut": 12.5}]}],
+         "recalages": [{"x": "9", "ecrit": 8.0, "monte": 12.0}, {"x": "9", "ecrit": 10.1, "monte": 16.1}],
+         "controle": {"problemes": [{"gravite": "moyen", "quoi": "(vision, vu deux fois) la voix dit « Le chien relève la tête et le fixe. » mais l'image montre : un chien qui marche"}]}}
+    assert F.caler_les_plans(v) == 1 and v["plans"][2]["visuels"][0] == {"x": X, "debut": 10.1, "cale": True} and v["calee"] == 1
+    assert "cale" not in v["plans"][1]["visuels"][0]                 # déplacé mais pas signalé : on n'y touche pas
+    assert F.caler_les_plans(v) == 0                                  # une seule fois
+    assert F.caler_les_plans({**v, "calee": 0, "alerte": "nudité possible"}) == 0     # refusée pour autre chose : pas de remontée
+    # gravité : 2 plans sur 8 qui ne collent pas = à corriger (moyen) ; la moitié des plans = hors sujet (grave)
+    mp4b = str(tmp_path / "d.mp4")
+    w = cv2.VideoWriter(mp4b, cv2.VideoWriter_fourcc(*"mp4v"), 10, (160, 284))
+    for i in range(160): w.write(np.full((284, 160, 3), i, np.uint8))
+    w.release()
+    ph = ["Il dort au milieu de la rue.", "Un passant approche.", "Le chien relève la tête.", "Il se lève d'un coup.",
+          "Il marche vers lui.", "Il lui saute dessus.", "La queue remue.", "Deux ans, rien oublié."]
+    vv = {"titre": "t", "script": " ".join(ph), "minutage": [[2.0 * i, "clip", x[:12], "clip", ""] for i, x in enumerate(ph)]}
+    non2 = lambda t: {"plans": [{"n": 2, "montre": "non"}, {"n": 3, "montre": "non"}]}
+    pb = vision.regarder(dict(vv), mp4b, decrire_f=lambda f: "un chien sur du béton", juger=non2)
+    assert len(pb) == 2 and all(p["gravite"] == "moyen" for p in pb)
+    non5 = lambda t: {"plans": [{"n": n, "montre": "non"} for n in (1, 2, 3, 4, 5)]}
+    pb = vision.regarder(dict(vv), mp4b, decrire_f=lambda f: "une voiture de course", juger=non5)
+    assert len(pb) == 5 and all(p["gravite"] == "grave" for p in pb)

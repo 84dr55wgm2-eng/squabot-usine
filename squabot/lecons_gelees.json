@@ -2250,5 +2250,16 @@
   "motif": "cadre sur les tribunes",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "recalage-respecte-le-recit": {
+  "id": "recalage-respecte-le-recit",
+  "date": "2026-12-10",
+  "symptome": "Chien perdu (WTF Club) : le script avait les bonnes secondes (10,1 s « il relève la tête », 12,5 s « il se lève »), mais le recalage automatique « montrer ce qui est dit » a déplacé le premier passage à 16,1 s pour +0,02 de ressemblance. L'histoire s'est déroulée à l'envers, la vision l'a signalé deux fois (dont une fausse alerte : « le passant est absent » sur une vidéo filmée par le passant) et la vidéo a été jetée.",
+  "regle": "Un recalage automatique ne sort jamais un passage de l'ordre du récit : il reste entre le passage qui le précède et celui qui le suit dans le clip. Plus il s'éloigne du choix du rédacteur, plus le gain exigé est grand. « La voix ne colle pas à l'image » n'est grave que si au moins 2 plans et la moitié des plans jugés sont touchés (hors sujet) ; sinon le passage déplacé par le moteur est remonté une fois aux secondes exactes du rédacteur, sans rejet.",
+  "garde": "fabrique.ordre_du_recit / dans_l_ordre / montrer(bornes, GAIN_PAR_SECONDE) ; fabrique.RECALES → video.recalages ; fabrique.caler_les_plans (visuel \"cale\") ; vision.regarder (hors_sujet) ; test_recalage_respecte_le_recit.",
+  "etape": "montage",
+  "motif": "la voix dit",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

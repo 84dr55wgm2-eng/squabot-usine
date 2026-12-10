@@ -15,6 +15,10 @@ def lire(dossier):
 
 def ecrire(dossier, v):
     v = {k: x for k, x in v.items() if not k.startswith("_")}
+    if isinstance(v.get("plans"), list):     # les repères de travail posés sur les visuels (« _bornes »…) ne sont pas gardés
+        v["plans"] = [{**p, "visuels": [{k: x for k, x in w.items() if not str(k).startswith("_")} if isinstance(w, dict) else w
+                                         for w in p["visuels"]]} if isinstance(p, dict) and isinstance(p.get("visuels"), list) else p
+                      for p in v["plans"]]
     (Path(dossier) / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
 
 
@@ -400,6 +404,7 @@ def sans_personnes(requete):
 
 
 DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
+RECALES = []      # (post 𝕏, début écrit par le rédacteur, début monté) quand le moteur a déplacé un passage d'au moins 1 s
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
 SUIVI = {}        # clip vertical qui glisse vers la cible de la flèche → abscisse (0-1) de la cible dans le cadre final
 LARGE = {}        # clip vertical en cadre large → part de la hauteur 9:16 occupée par l'image entière (pour placer la flèche)
@@ -463,9 +468,70 @@ def rythme(duree, graine="", tf=None, z=1.0):
     return (f",zoompan=z='{expr}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={W}x{H}:fps={FPS}")
 
 
-def montrer(f, debut, lng, deja, texte, rayon=6.0, pas=0.5, gain=0.015):
+GAIN_PAR_SECONDE = 0.012   # ressemblance en plus exigée par seconde d'écart au choix du rédacteur
+
+
+def ordre_du_recit(plans):
+    """10/12 (chien perdu, planche regardée : le script avait les BONNES secondes — 10,1 s « il relève la tête », 12,5 s « il se
+    lève » — mais le recalage automatique a envoyé le 1er à 16,1 s et l'histoire s'est déroulée à l'envers → vidéo jetée).
+    Chaque passage d'un clip reçoit ses bornes : il ne démarre jamais avant le passage qui le précède dans le script ni
+    après celui qui le suit, quand le rédacteur les a écrits dans l'ordre du clip. → nombre de passages bornés."""
+    suites, n = {}, 0
+    for p in plans:
+        vs = [w for w in (p.get("visuels") or []) if isinstance(w, dict) and w.get("x")]
+        if len(vs) == 1 and isinstance(vs[0].get("debut"), (int, float)) and not vs[0].get("rappel"):
+            suites.setdefault((vs[0]["x"], int(vs[0].get("media", 1))), []).append(vs[0])
+    for l in suites.values():
+        for i, w in enumerate(l):
+            d = float(w["debut"])
+            lo = float(l[i - 1]["debut"]) if i and float(l[i - 1]["debut"]) < d else None
+            hi = float(l[i + 1]["debut"]) if i + 1 < len(l) and float(l[i + 1]["debut"]) > d else None
+            if lo is not None or hi is not None: w["_bornes"] = [lo, hi]; n += 1
+    return n
+
+
+def caler_les_plans(v):
+    """Correction précise sans rejet (règle 2 ajustée le 09/12) : un plan dont « la voix ne colle pas à l'image » (vision) alors
+    que le moteur avait déplacé son passage d'au moins 1 s est remonté UNE fois aux secondes exactes écrites par le rédacteur
+    ("cale": true : plus de recalage sur ce passage). → nombre de plans calés ; 0 si rien à faire, si déjà fait, ou si la
+    vidéo est refusée pour autre chose."""
+    if v.get("calee") or v.get("statut_force") or v.get("alerte") or not v.get("recalages"): return 0
+    deplaces = {(r["x"], float(r["monte"])) : float(r["ecrit"]) for r in v["recalages"]}
+    signales = set()
+    for pb in (v.get("controle") or {}).get("problemes") or []:
+        m = re.match(r"\(vision, vu deux fois\) la voix dit « (.{8,40})", str(pb.get("quoi")))
+        if m: signales.add(m.group(1)[:20].lower())
+    if not signales: return 0
+    phr = [x.strip() for x in re.split(r"(?<=[.!?…])\s+|\n+", v.get("script") or "") if x.strip()]
+    n = 0
+    for p in v.get("plans") or []:
+        ancre = str(p.get("a") or "").strip()
+        ph = next((x for x in phr if ancre and x.startswith(ancre[:25])), "")
+        if not ph or ph[:20].lower() not in signales: continue
+        for w in p.get("visuels") or []:
+            if not (isinstance(w, dict) and w.get("x") and isinstance(w.get("debut"), (int, float))): continue
+            ident = w["x"].rstrip("/").split("/")[-1]
+            # le plan porte le début MONTÉ (« même clip qui continue ») ou le début écrit : on retrouve l'écrit dans les deux cas
+            ecrit = deplaces.get((ident, float(w["debut"])))
+            if ecrit is None and any(x == ident and abs(e - float(w["debut"])) < 0.05 for (x, _), e in deplaces.items()): ecrit = float(w["debut"])
+            if ecrit is None: continue
+            w["debut"] = ecrit; w["cale"] = True; n += 1
+    if n: v["calee"] = n
+    return n
+
+
+def dans_l_ordre(debut, bornes):
+    """Le départ respecte-t-il les bornes d'ordre du récit ([avant, après], None = libre) ?"""
+    if not bornes: return True
+    lo, hi = bornes
+    return (lo is None or debut > lo - 0.05) and (hi is None or debut < hi - 0.2)
+
+
+def montrer(f, debut, lng, deja, texte, rayon=6.0, pas=0.5, gain=0.015, bornes=None):
     """Début (±rayon s) dont les images ressemblent le plus à `texte` (anglais, ce qu'on doit voir : « empty goal net »),
-    sans passage déjà montré ni fenêtre invalide. On ne bouge que si c'est nettement mieux que le choix du rédacteur."""
+    sans passage déjà montré ni fenêtre invalide. On ne bouge que si c'est nettement mieux que le choix du rédacteur :
+    plus on s'en éloigne, plus le gain exigé est grand (10/12 : +0,02 de ressemblance suffisait à sauter de 6 s), et
+    jamais hors des bornes d'ordre du récit."""
     try:
         import cv2, numpy as np
         from . import passages, pertinence
@@ -484,11 +550,13 @@ def montrer(f, debut, lng, deja, texte, rayon=6.0, pas=0.5, gain=0.015):
             v = [x for t, x in zip(ts, sc) if a - 1e-6 <= t <= a + max(pas, lng / 2)]
             return float(np.mean(v)) if v else -1
         cands = [a for a in ts if a + lng <= fin + 0.1 and not any(a < b - 0.2 and a + lng > c + 0.2 for c, b in deja)
-                 and (not prof or passages.valide(prof, a, lng))]
+                 and (not prof or passages.valide(prof, a, lng)) and dans_l_ordre(a, bornes)]
         if not cands: return debut
-        ref = note(debut); best = max(cands, key=note)
-        print(f"  montrer « {texte} » : {debut:g} s ({ref:.3f}) → {best:g} s ({note(best):.3f})", flush=True)
-        return best if note(best) > ref + gain else debut
+        ref = note(debut); best = max(cands, key=lambda a: note(a) - GAIN_PAR_SECONDE * abs(a - debut))
+        bouge = note(best) > ref + gain + GAIN_PAR_SECONDE * abs(best - debut)
+        print(f"  montrer « {texte} » : {debut:g} s ({ref:.3f}) → {best:g} s ({note(best):.3f})"
+              + ("" if bouge or best == debut else " : gain trop faible pour cet écart, on garde le choix du rédacteur"), flush=True)
+        return best if bouge else debut
     except Exception as e:
         print("  montrer : impossible,", str(e)[:120], flush=True); return debut
 
@@ -547,10 +615,14 @@ def vertical(f, d, vis, duree):
             chev = [b for a, b in deja if debut < b - 0.2 and debut + lng > a + 0.2]
             if not chev: break
             debut = max(chev)
-    if vis.get("_action") and not rappel:
+    cale = bool(vis.get("cale")) and vis.get("debut", "auto") != "auto"     # secondes du rédacteur gardées telles quelles
+    if vis.get("_action") and not rappel and not cale:
         # 07/12 (créateur, machette : « on voit pas assez les coups », « cuts au mauvais moment ») : une phrase d'action
         # montre le passage où l'action s'ENTEND (pics de son du clip, ±4 s autour du choix du rédacteur, jamais déjà vu)
+        d0 = debut
         debut = sur_les_coups(str(f), debut, duree * max(1.0, min(4.0, float(vis.get("vitesse") or 1))), deja)
+        if not dans_l_ordre(debut, vis.get("_bornes")):
+            print(f"  action audible à {debut:g} s : hors de l'ordre du récit, on garde {d0:g} s", flush=True); debut = d0
     # 03/12 : on ne démarre pas une demi-seconde avant un changement de plan (flash d'un plan coupé net) : on part du
     # nouveau plan
     # "ralenti" (×1 à ×5, rappel d'un instant court comme l'ours de 0,5 s) : on lit duree/ralenti secondes de source
@@ -570,10 +642,10 @@ def vertical(f, d, vis, duree):
         if mode == "replay": vis = {**vis, "zoom": max(float(vis.get("zoom") or 1), 1.25)}     # le replay, plus serré
         print(f"  repli : {mode} (×{lent_repli:g}) à {debut:g} s plutôt qu'une image figée", flush=True)
     if evite: print(f"  passage corrigé ({evite} évité) : {Path(f).name} part de {debut:g} s", flush=True)
-    if vis.get("montre") and not rappel:
+    if vis.get("montre") and not rappel and not cale:
         # 07/12 (créateur, Højbjerg : « quand on dit cage vide, on ne voit pas la cage vide ; il frappe, but : on ne voit
         # que la célébration ») : le passage est calé sur la seconde qui MONTRE ce que dit la voix (CLIP, leçon montrer-ce-qui-est-dit)
-        debut = montrer(str(f), debut, duree * vit0 / ral, deja, str(vis["montre"]))
+        debut = montrer(str(f), debut, duree * vit0 / ral, deja, str(vis["montre"]), bornes=vis.get("_bornes"))
     if not rappel: debut = debut_net(str(f), debut, duree)
     if vis.get("_ouverture"): debut = ouverture_nette(str(f), debut, duree * vit0 / ral, deja_clip)
     # 03/12 (créateur) : un geste long (fabrication, chantier, trajet) se montre ACCÉLÉRÉ, du début à la fin (×1 à ×4)
@@ -582,6 +654,8 @@ def vertical(f, d, vis, duree):
     # départ pouvait tomber à la fin du clip ou après : ffmpeg ne recevait aucune image → plan NOIR (34 vidéos jetées
     # pour 2 publiées le 10/12). Dernier filet : s'il ne reste pas assez de clip, replay ralenti ; sinon on recule.
     debut, lent_repli = dans_le_clip(str(f), float(debut), duree, vit, lent_repli, deja_clip, vis.get("_textes") or ())
+    if isinstance(vis.get("debut"), (int, float)) and vis.get("x") and abs(float(debut) - float(vis["debut"])) >= 1.0:
+        RECALES.append((vis["x"], float(vis["debut"]), round(float(debut), 2)))
     deja_clip.append((debut, debut + duree * vit / (ral if vit == 1 else 1)))
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
@@ -929,7 +1003,7 @@ def preparer_images(v, theme, dossier):
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
-    DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear()
+    DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear(); RECALES.clear()
     ETALONNAGE[0] = style.get("etalonnage")
     CADRE_AUTO[0] = bool(style.get("cadre_auto"))   # jamais sport ni jeu : leurs plans larges deviendraient minuscules
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
@@ -1291,6 +1365,8 @@ def fabriquer(dossier, planche_seule=False):
         realisateur.realiser(v)
     except Exception as e: print("  réalisateur :", str(e)[:120], flush=True)
     v["_plans"] = resoudre_plans(v, mots, duree)
+    nb = ordre_du_recit(v["_plans"])
+    if nb: print(f"  ordre du récit : {nb} passage(s) bornés par leurs voisins dans le clip", flush=True)
     # vidéos de clips : un plan sans image (carton « MAGIE ? »…) garde le clip en cours au lieu d'un écran noir
     dernier_clip, suite = None, None
     prec = None
@@ -1420,6 +1496,9 @@ def fabriquer(dossier, planche_seule=False):
                       "clip" if any(w.get("x") for w in (p.get("visuels") or [])) else
                       "image" if p.get("visuels") or p.get("fichier") else "graphique", (p.get("texte") or "")[:30]]
                      for p in v["_plans"]]
+    # 10/12 : ce que le moteur a déplacé par rapport aux secondes du rédacteur (visible dans la fiche, lu par caler_les_plans)
+    v["recalages"] = [{"x": x.rstrip("/").split("/")[-1], "ecrit": e, "monte": m} for x, e, m in RECALES]
+    if not v["recalages"]: v.pop("recalages")
     from . import surete                         # filet NudeNet : rien de dénudé ne part seul
     nu = surete.nudite(sortie)
     if nu:
@@ -1473,6 +1552,11 @@ def fabriquer(dossier, planche_seule=False):
             if deja < 8: (config.RACINE.parent / "refaire.flag").write_text(v["id"])
             print(("  refusée, créneau réécrit : " if deja < 8 else "  refusée (8 refus aujourd'hui, pas de réécriture) : ")
                   + v["rejet"][:200], flush=True)
+    try:                                         # 10/12 : la voix ne colle pas à l'image sur un passage que le moteur a déplacé
+        if not est_essai(v) and caler_les_plans(v):
+            v["statut_force"] = "a_fabriquer"
+            print(f"  passages recalés à tort ({v['calee']}) : vidéo remontée une fois aux secondes exactes du rédacteur", flush=True)
+    except Exception as e: print("  calage :", str(e)[:120], flush=True)
     try:                                         # 07/12 : bonne mais perfectible → remontée une fois avec les retouches du monteur
         from . import realisateur
         if not est_essai(v) and realisateur.a_retoucher(v):
