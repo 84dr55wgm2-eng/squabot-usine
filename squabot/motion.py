@@ -99,12 +99,32 @@ tl.from("#vs",{scale:0,rotation:-180,duration:.4,ease:"back.out(3)"},.4);tl.from
     return corps, script, ("gsap.min.js",)
 
 
+def manque(m):
+    """10/12 : ce qui manque à un plan motion pour être montrable ('' si complet). Une IA d'écriture qui se trompe de nom
+    de paramètre donnait un plan vide (« A 1 », un VS sans équipes) : ce plan n'est plus rendu, il retombe sur son clip."""
+    m = m or {}; nom = m.get("modele")
+    def nombre(x):
+        try: float(x); return True
+        except (TypeError, ValueError): return False
+    if nom == "barres":
+        v = m.get("valeurs")
+        ok = isinstance(v, list) and len(v) >= 2 and all(isinstance(x, (list, tuple)) and len(x) == 2 and str(x[0]).strip() and nombre(x[1]) for x in v)
+        return "" if ok else "barres sans « valeurs » [[nom, nombre], …] (2 au moins)"
+    if nom == "compteur": return "" if nombre(m.get("valeur")) else "compteur sans « valeur » chiffrée"
+    if nom == "titre": return "" if str(m.get("texte") or "").strip() else "titre sans « texte »"
+    if nom == "versus": return "" if str(m.get("gauche") or "").strip() and str(m.get("droite") or "").strip() else "versus sans « gauche » et « droite »"
+    if nom == "globe": return "" if str(m.get("pays") or "").strip() else "globe sans « pays »"
+    return ""
+
+
 def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020"):
     """Rend le plan motion en mp4 vertical. → chemin, ou None si l'outil manque (le plan retombe sur son clip/image)."""
     from .habillage_html import outil, ICI
     outils = outil()
     nom = (m or {}).get("modele")
     if outils is None: return None
+    if manque(m):
+        print("  plan motion incomplet, non rendu :", manque(m), flush=True); return None
     if nom not in MODELES:                  # effet appris par l'atelier (habillage/effets/<nom>.json)
         from . import atelier_effets as ae
         f = ae.EFFETS / f"{nom}.json"

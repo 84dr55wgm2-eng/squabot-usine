@@ -833,7 +833,10 @@ def preparer_images(v, theme, dossier):
                 # 08/12 (créateur : montage 2026) : séquence de motion design (globe, barres, compteur, titre, versus…)
                 from . import motion
                 mo = motion.rendre(vis["motion"], max(1.5, p["_fin"] - p["_debut"]), cache / f"motion_{p['_id']}_{k}.mp4",
-                                   couleur=style.get("couleur") or "#ffd60a")
+                                   # 10/12 : la couleur d'accent et le fond de la CHAÎNE (style_visuel.couleurs du thème) ; avant,
+                                   # « couleur » n'existait dans aucun thème : tous les plans motion sortaient en jaune par défaut.
+                                   couleur=style.get("couleur") or (style.get("couleurs") or {}).get("accent") or "#ffd60a",
+                                   fond=(style.get("couleurs") or {}).get("fond") or "#0b1020")
                 if mo:
                     import numpy as np
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(str(mo))

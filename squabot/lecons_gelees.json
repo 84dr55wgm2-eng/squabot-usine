@@ -1865,5 +1865,16 @@
   "motif": "juge indisponible|aucune IA de vision|aveugle",
   "depuis": "2026-12-10 07:00",
   "statut": "reglee"
+ },
+ "motion-couleurs-de-la-chaine-et-parametres": {
+  "id": "motion-couleurs-de-la-chaine-et-parametres",
+  "date": "2026-12-10",
+  "symptome": "les plans motion sortaient tous en jaune sur fond bleu nuit quelle que soit la chaîne (la fabrique lisait style.couleur, qui n'existe dans aucun thème, au lieu de style_visuel.couleurs) ; et une IA d'écriture qui se trompe de nom de paramètre donnait un plan vide (barre « A 1 », VS sans équipes)",
+  "regle": "un plan motion prend l'accent et le fond de la chaîne (style_visuel.couleurs du thème) ; un plan motion aux paramètres incomplets n'est pas rendu et retombe sur son clip",
+  "garde": "fabrique (couleurs.accent, couleurs.fond) + motion.manque + test_motion_couleurs_de_la_chaine_et_parametres",
+  "etape": "fabrication",
+  "motif": "motion jaune partout|plan motion vide|A 1",
+  "depuis": "2026-12-10 06:05",
+  "statut": "reglee"
  }
 }

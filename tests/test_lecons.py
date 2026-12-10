@@ -838,6 +838,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
 
 
 LECONS_MINIMUM = [
+    'motion-couleurs-de-la-chaine-et-parametres',
     'le-bot-n-est-jamais-aveugle',
     'auto-audit-stock-sans-usage',
     'le-bot-voit-ce-qu-il-n-utilise-pas',
@@ -3027,3 +3028,16 @@ def test_le_bot_n_est_jamais_aveugle(monkeypatch):
     assert "messages_ont_image" in src and "demarrer_locale" in src
     assert llm.messages_ont_image([{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "x"}}]}])
     assert "juge indisponible" in inspect.getsource(__import__("squabot.atelier_effets", fromlist=["x"]).juge)
+
+
+def test_motion_couleurs_de_la_chaine_et_parametres():
+    """10/12 : un plan motion prend l'accent et le fond de la chaîne (style_visuel.couleurs) et n'est pas rendu si ses
+    paramètres sont incomplets (une barre « A 1 », un VS sans équipes)."""
+    import inspect
+    from squabot import motion, fabrique
+    src = inspect.getsource(fabrique)
+    assert '(style.get("couleurs") or {}).get("accent")' in src and '(style.get("couleurs") or {}).get("fond")' in src
+    assert motion.manque({"modele": "barres", "barres": [1]}) and motion.manque({"modele": "versus", "gauche": "PSG"})
+    assert not motion.manque({"modele": "barres", "valeurs": [["A", 3], ["B", 5]]})
+    assert not motion.manque({"modele": "compteur", "valeur": "54"}) and not motion.manque({"modele": "un-effet-appris"})
+    assert motion.rendre({"modele": "compteur"}, 2, "/tmp/x.mp4") is None
