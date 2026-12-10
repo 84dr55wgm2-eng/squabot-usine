@@ -300,3 +300,19 @@ def assembler(mp4, c, p):
     try: c = verifier(mp4, c)
     except Exception as e: print("  perception : vérification impossible", str(e)[:100], flush=True)
     return c
+
+
+def eviter_temps_morts(debut, duree, temps_morts, duree_clip=None, tolere=0.6):
+    """Le passage [debut, debut+duree] d'un clip ne doit pas montrer un temps mort mesuré (créateur, but de Mbappé : « 2 s creuses
+    pendant le mouvement de caméra »). → nouveau début : après le temps mort s'il tombe au début du passage, sinon le passage
+    est reculé pour finir quand le temps mort commence ; inchangé s'il n'y a pas de place ou pas de recouvrement."""
+    try: debut, duree = float(debut), float(duree)
+    except (TypeError, ValueError): return debut
+    for de, a in sorted(temps_morts or []):
+        commun = min(debut + duree, a) - max(debut, de)
+        if commun <= tolere: continue
+        if de - debut < 1.2:                                   # le temps mort est au début du passage : on démarre juste après
+            if duree_clip is None or a + min(duree, 1.5) <= duree_clip: return round(a, 2)
+        elif de - duree >= 0: return round(de - duree, 2)      # il est à la fin : le passage s'arrête quand il commence
+        elif duree_clip is None or a + min(duree, 1.5) <= duree_clip: return round(a, 2)
+    return debut

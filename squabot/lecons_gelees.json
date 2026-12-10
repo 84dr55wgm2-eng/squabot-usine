@@ -2217,5 +2217,16 @@
   "motif": "ne se voit pas à l'image",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "temps-mort-jamais-monte": {
+  "id": "temps-mort-jamais-monte",
+  "date": "2026-12-10",
+  "symptome": "Créateur, « Le doublé éclair de Mbappé » : 2 s creuses pendant un mouvement de caméra (pelouse vide, image floue) montées dans le Short. Le détecteur prenait aussi les spectateurs des tribunes pour des joueurs, donc l'image n'était jamais vide.",
+  "regle": "Un temps mort mesuré par l'assembleur de perception (aucun sujet au centre, pieds sur la pelouse exigés sur un terrain) n'est jamais monté : le passage est déplacé avant ou après lui.",
+  "garde": "perception.terrain / sur_terrain ; perception.eviter_temps_morts appelé par la fabrique ; comprendre.resume écrit TEMPS MORT ; tests.",
+  "etape": "montage",
+  "motif": "temps mort",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

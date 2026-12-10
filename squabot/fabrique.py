@@ -365,6 +365,14 @@ def preparer_clip(vis, cache, duree):
         m = json.loads(vu.read_text()).get("medias", []) if vu.exists() else []
         vis = {**vis, "_textes": (m[int(vis.get("media", 1)) - 1] if len(m) >= int(vis.get("media", 1)) else {}).get("textes_ecran") or []}
     except Exception: pass
+    try:                                  # 10/12 : un temps mort mesuré par l'assembleur de perception n'est jamais monté
+        from . import perception
+        c1 = (m[0].get("comprendre") or {}) if m and int(vis.get("media", 1)) == 1 else {}
+        if c1.get("temps_morts") and isinstance(vis.get("debut"), (int, float)):
+            nd = perception.eviter_temps_morts(vis["debut"], duree, c1["temps_morts"], m[0].get("duree"))
+            if nd != vis["debut"]:
+                print(f"  temps mort évité : passage déplacé de {vis['debut']:g} à {nd:g} s", flush=True); vis = {**vis, "debut": nd}
+    except Exception as e: print("  temps morts non lus :", str(e)[:80], flush=True)
     try: return {"clip": vertical(f, d, vis, duree)}
     except PassageInvalide as e: print("  clip écarté :", e, flush=True); return None
 
