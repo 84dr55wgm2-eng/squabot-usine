@@ -2360,5 +2360,16 @@
   "motif": "cadrage",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "titre-jamais-sur-un-texte-du-clip": {
+  "id": "titre-jamais-sur-un-texte-du-clip",
+  "date": "2026-12-10",
+  "symptome": "Frigo Drama (seau KFC, 12/12) : notre titre « EAU BOUILLANTE ? » était posé sur l'étiquette « agua hirviendo » déjà incrustée dans le clip pendant les deux premières secondes : deux textes l'un sur l'autre, illisibles, à l'accroche.",
+  "regle": "Avant l'habillage, le texte déjà écrit dans le clip est repéré sur les images du plan ; s'il occupe la bande du titre, notre titre descend juste dessous (encore dessous si la place est prise, jamais jusqu'aux sous-titres du milieu), et le sous-titre ne prend pas la bande où le titre vient d'être posé.",
+  "garde": "placement.place_du_titre (appelé par placement.mesurer, pose _y_titre sur le plan) ; habillage_html lit _y_titre ; journal de fabrication : « titre posé sous un texte du clip ».",
+  "etape": "montage",
+  "motif": "texte",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

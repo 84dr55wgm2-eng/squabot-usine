@@ -238,7 +238,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
         elif p.get("texte") or p.get("type") == "titre":
             txt = p.get("texte") or p.get("grand") or ""
             petit = p.get("petit")
-            corps.append(f'<div class="titre" id="t{i}">' + (f'<div class="petit">{_e(petit)}</div>' if petit else "")
+            yt = p.get("_y_titre")               # 10/12 : un texte du clip occupe le haut → notre titre est posé dessous
+            corps.append(f'<div class="titre" id="t{i}"' + (f' style="top:{int(yt)}px"' if yt else "") + '>' + (f'<div class="petit">{_e(petit)}</div>' if petit else "")
                          + f'<span class="b">{_e(txt)}</span></div>')
             if st.get("split"):              # lettres qui basculent en 3D une par une (SplitText, gratuit depuis 2025)
                 js += [f'tl.set("#t{i}",{{opacity:1}},{t:.2f});',

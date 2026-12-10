@@ -1482,6 +1482,8 @@ def fabriquer(dossier, planche_seule=False):
             mf = placement.mesurer(sortie, v["_plans"], duree)
             v["mesures_fond"] = {"net": mf["net"], "ouverture": placement.ouverture_floue(mf["net"])}
             print("  place du texte :", {k: y for k, y in mf["y"].items() if y != 960} or "milieu partout", flush=True)
+            dep = {i: q["_y_titre"] for i, q in enumerate(v["_plans"]) if q.get("_y_titre")}
+            if dep: print("  titre posé sous un texte du clip :", dep, flush=True)
         except Exception as e: print("  mesures du fond :", e, flush=True)
         for q in v["_plans"]:                    # 10/12 : fenêtres des plans 3D → hauteur de sous-titre imposée
             q["_y3d"] = [(u["debut"], u["fin"], Y3D[u["cle"]]) for u in q.get("_sous") or [] if u.get("cle") in Y3D]

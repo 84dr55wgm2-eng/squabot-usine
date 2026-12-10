@@ -80,7 +80,27 @@ def textes(fr):
         return []
 
 
-def cout_bandes(fr, avec_texte=True):
+TITRE = (150, 400)      # bande du titre posé en haut (px sur 1920) : du sur-titre au bas de deux lignes
+TITRE_HAUT = 200        # hauteur occupée par le titre une fois déplacé
+TITRE_MAX = 640         # plus bas, il gênerait les sous-titres du milieu : on le laisse à sa place
+
+
+def place_du_titre(boites_par_image, hauteur, largeur):
+    """10/12 (Frigo Drama, seau KFC, planche regardée : notre titre « EAU BOUILLANTE ? » posé SUR l'étiquette « agua
+    hirviendo » du clip) : si un texte déjà incrusté dans le clip occupe la bande du titre, le titre descend juste dessous
+    (et encore dessous si la place est prise). → haut du titre en px (sur 1920), ou None s'il peut rester à sa place."""
+    k = hauteur / H
+    gros = [(y / k, (y + h) / k) for boites in boites_par_image for (x, y, w, h) in boites if h > 12 * k and w > 0.12 * largeur]
+    if not any(a < TITRE[1] and b > TITRE[0] for a, b in gros): return None
+    haut = TITRE[0]
+    for _ in range(4):
+        dessous = [b for a, b in gros if a < haut + TITRE_HAUT and b > haut]
+        if not dessous: break
+        haut = max(dessous) + 40
+    return int(haut) if haut <= TITRE_MAX else None
+
+
+def cout_bandes(fr, avec_texte=True, boites=None):
     """Coût de chaque bande pour le texte : saillance moyenne + forte pénalité si un visage ou un texte déjà incrusté
     (04/12, créateur : « l'IA doit savoir positionner le texte selon ce qui est affiché ») est dessous.
     → {bande: coût} ; une bande dont le coût dépasse 1 recouvre un visage ou un texte."""
@@ -88,7 +108,7 @@ def cout_bandes(fr, avec_texte=True):
     k = g.shape[0] / H
     s = saillance(g)
     gene = [(b, 1.0) for b in (visages(fr) if _VISAGES is not False else [])]       # jamais de texte sur un visage
-    if avec_texte and _OCR is not False: gene += [(b, 1.0) for b in textes(fr) if b[3] > 12 * k]   # ni sur un texte
+    if avec_texte and _OCR is not False: gene += [(b, 1.0) for b in (textes(fr) if boites is None else boites) if b[3] > 12 * k]   # ni sur un texte
     out = {}
     for nom, y in BANDES.items():
         a, b = int((y - DEMI) * k), int((y + DEMI) * k)
@@ -113,11 +133,18 @@ def mesurer(fond, plans, duree):
     for i, p in enumerate(plans):
         a, b = p.get("_debut", 0), p.get("_fin", 0)
         if b - a < 0.3: continue
-        cout = {n: 0.0 for n in BANDES}
+        cout = {n: 0.0 for n in BANDES}; lus, taille = [], None
         for u in (0.2, 0.5, 0.8):
             fr = _image(cap, a + u * (b - a))
             if fr is None: continue
-            for n, c in cout_bandes(fr).items(): cout[n] += c / 3
+            bo = textes(fr) if _OCR is not False else []; lus.append(bo); taille = fr.shape[:2]
+            for n, c in cout_bandes(fr, boites=bo).items(): cout[n] += c / 3
+        if p.get("texte") and taille and not p.get("_y3d"):      # notre titre ne se pose jamais sur un texte du clip
+            yt = place_du_titre(lus, *taille)
+            if yt:
+                p["_y_titre"] = yt
+                if yt + TITRE_HAUT > BANDES["haut"] - DEMI: cout["haut"] += 2.0      # … ni notre sous-titre sur notre titre
+                if yt + TITRE_HAUT > BANDES["mi-haut"] - DEMI: cout["mi-haut"] += 2.0
         # le milieu reste préféré : on n'en sort que s'il cache nettement plus que l'autre choix
         meilleur = min(cout, key=cout.get)
         if meilleur != "milieu" and cout["milieu"] < cout[meilleur] * 1.35 + 0.04: meilleur = "milieu"
