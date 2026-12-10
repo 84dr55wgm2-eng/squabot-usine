@@ -16,6 +16,7 @@ from pathlib import Path
 
 MODELES = ("verre", "score3d", "podium3d", "liquide", "texte3d", "anneau", "orbe", "carte3d", "pieces", "globe3d")
 
+SANS_DECOR = ("verre",)                                                       # modèles dont le texte vit sur la toile de fond
 LIBS = {"globe3d": ("d3.min.js", "topojson-client.min.js", "atlas.js")}       # bibliothèques en plus du socle, par modèle
 GABARITS = Path(__file__).resolve().parent.parent / "habillage" / "motion3d"      # page.html (socle commun) + une scène .js par modèle
 
@@ -114,11 +115,13 @@ def _lignes(texte, maxi=11):
     """Coupe un titre en lignes courtes (le vertical veut des mots énormes empilés, pas une ligne minuscule)."""
     if "\n" in texte: return texte
     lignes, cur = [], ""
-    for mot in str(texte).split():
+    # 10/12 (essai Yamal) : « SANS LUI ? » sortait avec le « ? » seul sur sa ligne : la ponctuation reste collée à son mot
+    mots = re.sub(r"\s+([?!:;»]+)", "\u00a0\\1", str(texte)).split(" ")
+    for mot in (x for x in mots if x):
         if cur and len(cur) + 1 + len(mot) > maxi: lignes.append(cur); cur = mot
         else: cur = (cur + " " + mot).strip()
     if cur: lignes.append(cur)
-    return "\n".join(lignes[:4])
+    return "\n".join(lignes[:4]).replace("\u00a0", " ")
 
 # un vrai lieu en 3D derrière chaque plan, celui de la CHAÎNE (son identité), sinon celui du sujet
 DECORS = ("stade", "cuisine", "arcade", "enquete", "studio")
@@ -212,7 +215,9 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
     shutil.copy(police, projet / "police.otf")
     avec = bool(image) and Path(str(image)).exists()                   # image du clip voisin : fond flouté, le plan 3D reste dans le décor de la vidéo
     if avec: subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(image), "-vf", "scale=540:-2", "-frames:v", "1", str(projet / "fond.jpg")]); avec = (projet / "fond.jpg").exists()
-    lieu = decor(theme, sujet, m)
+    # 10/12 (essai Yamal, image regardée) : le verre écrit son titre sur la toile de fond ; derrière un décor 3D (tribunes)
+    # le titre disparaissait. Ce modèle se rend sans décor : le texte reste lisible à travers la lentille.
+    lieu = "" if m["modele"] in SANS_DECOR else decor(theme, sujet, m)
     objs = objets(m, sujet)                                            # ballon, trophée, burger, manette… : le décor parle du sujet
     for i, f in enumerate(objs): shutil.copy(f, projet / f"obj{i}.png")
     (projet / "index.html").write_text(page(m, duree, couleur, fond, avec, len(objs), lieu))

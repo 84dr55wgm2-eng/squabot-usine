@@ -12,13 +12,13 @@ function dessus(g,t){
 cam.fov=30; caleFond(20);                                  // longue focale : le verre déforme le texte sans l'écraser
 const anneau=P.forme==="anneau";
 const geo=anneau?new THREE.TorusGeometry(1.5,0.52,96,220):(()=>{const s=new THREE.SphereGeometry(1.9,128,64);s.scale(1,1,0.42);return s;})();
-const objet=new THREE.Mesh(geo,verre()); scene.add(objet);
+const lentille=new THREE.Mesh(geo,verre()); scene.add(lentille);
 S.rendre=t=>{
   peindreFond(t,dessus);
   const m=sortie(t/1.5), p=lisse(t/D);
-  objet.position.set(Math.sin(t*0.9+0.4)*1.25, -6.2*(1-m)+1.9-3.2*p+Math.sin(t*1.3)*0.08, 2.2);   // monte, puis balaie les lignes de haut en bas
-  objet.scale.setScalar(0.72+0.2*m);
-  objet.rotation.set(anneau?0.5+t*0.32:Math.sin(t*0.8)*0.4, anneau?t*0.5:Math.sin(t*0.6)*0.55+0.2, anneau?0.2+t*0.1:0);
+  lentille.position.set(Math.sin(t*0.9+0.4)*1.25, -6.2*(1-m)+1.9-3.2*p+Math.sin(t*1.3)*0.08, 2.2);   // monte, puis balaie les lignes de haut en bas
+  lentille.scale.setScalar(0.72+0.2*m);
+  lentille.rotation.set(anneau?0.5+t*0.32:Math.sin(t*0.8)*0.4, anneau?t*0.5:Math.sin(t*0.6)*0.55+0.2, anneau?0.2+t*0.1:0);
   cam.position.set(Math.sin(t*0.35)*0.5,0,16-0.9*p); cam.lookAt(0,0,0);
   R.render(scene,cam);
 };

@@ -2118,5 +2118,16 @@
   "motif": "statut inattendu a_fabriquer : jamais publier la vitrine",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "plans-3d-tous-rendables": {
+  "id": "plans-3d-tous-rendables",
+  "date": "2026-12-10",
+  "symptome": "Essai Yamal : le plan en verre « SANS LUI ? » absent de la vidéo. Il ne se rendait plus du tout (nom déjà pris dans la page commune depuis l'ajout des décors) et, une fois réparé, son titre était caché derrière le décor de stade (image regardée).",
+  "regle": "Un modèle de plan qui ne se rend pas est une panne, pas un détail : chaque modèle est vérifié avec chaque décor à chaque changement, et un rendu n'est annoncé qu'après l'avoir regardé.",
+  "garde": "test : page de chaque modèle × chaque décor passée à « node --check » ; motion3d.SANS_DECOR (verre) ; _lignes garde la ponctuation avec son mot.",
+  "etape": "montage",
+  "motif": "plan 3D non rendu",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
