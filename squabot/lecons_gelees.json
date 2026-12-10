@@ -1909,5 +1909,16 @@
   "motif": "regard local impossible|Torchvision",
   "depuis": "2026-12-10 07:20",
   "statut": "reglee"
+ },
+ "nettoyer-avant-d-agrandir": {
+  "id": "nettoyer-avant-d-agrandir",
+  "date": "2026-12-10",
+  "symptome": "créateur : « les clips sont rugueux, remplis de grain, manquent de finesse » — un clip 𝕏 720p recadré en vertical était agrandi ×2,7 PUIS renforcé (unsharp + cas 0,5) : le grain et les blocs de compression étaient agrandis et accentués (vérifié sur 2 vrais clips, data/analyse/essais/restauration)",
+  "regle": "on retire les blocs de compression et le grain à la taille d'origine (dosé selon le débit du clip), ENSUITE on agrandit, ENSUITE une netteté douce ; jamais de netteté forte sur une image agrandie",
+  "garde": "restauration.pour_clip + restauration.finition dans fabrique.vertical + test_nettoyer_avant_d_agrandir",
+  "etape": "fabrication",
+  "motif": "grain|rugueux|pixelis|flou de compression|image sale",
+  "depuis": "2026-12-10 08:10",
+  "statut": "reglee"
  }
 }

@@ -188,7 +188,8 @@ def test_upscale_ia_deforme():
     """04/12 (créateur : « l'upscale IA déformait ») : renfort léger non génératif seulement quand le clip est agrandi."""
     from squabot import fabrique
     src = (ICI / "squabot/fabrique.py").read_text()
-    assert "renfort(str(f), z, b)" in src and "esrgan" not in src.lower()
+    # 10/12 : le renfort est remplacé par restauration.pour_clip (nettoyage non génératif avant agrandissement) ; toujours aucune IA
+    assert ("renfort(str(f), z, b)" in src or "restauration.pour_clip" in src) and "esrgan" not in src.lower()
     assert fabrique.renfort("/inexistant.mp4") == ""
 
 
@@ -838,6 +839,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
 
 
 LECONS_MINIMUM = [
+    'nettoyer-avant-d-agrandir',
     'regard-local-installe',
     'flous-regroupes',
     'jamais-apres-la-fin-du-clip',
@@ -2505,7 +2507,10 @@ def test_belles_images():
     vibrance, contraste en S) puis le look de sa chaîne ; chaque chaîne active a un look connu."""
     from squabot import fabrique, config
     assert all(k in fabrique.BASE_IMAGE for k in ("hqdn3d", "cas=", "vibrance", "curves"))
-    assert open("squabot/fabrique.py").read().count('filtre += "," + BASE_IMAGE') == 2
+    from squabot import restauration                       # 10/12 : plein écran = nettoyage avant agrandissement + finition
+    src = open("squabot/fabrique.py").read()
+    assert src.count('filtre += "," + BASE_IMAGE') + src.count('filtre += "," + restauration.finition(net)') == 2
+    assert all(k in restauration.finition() for k in ("cas=", "vibrance", "curves"))
     for cid, c in config.comptes().items():
         if c.get("actif", True):
             et = ((config.themes().get(c.get("theme")) or {}).get("style_visuel") or {}).get("etalonnage")
@@ -3083,3 +3088,16 @@ def test_regard_local_installe():
         y = (Path(__file__).parent.parent / ".github/workflows" / nom).read_text()
         for l in y.splitlines():
             if "pip install" in l and " torch " in l and "transformers" in l: assert "torchvision" in l, nom
+
+
+def test_nettoyer_avant_d_agrandir():
+    """10/12 : le grain et les blocs se retirent AVANT l'agrandissement ; plus de netteté forte sur l'image agrandie."""
+    import inspect
+    from squabot import fabrique, restauration
+    assert "nlmeans" in restauration.nettoyage(1288, 1280, 720) and "deblock" in restauration.nettoyage(1288, 1280, 720)
+    assert "nlmeans" not in restauration.nettoyage(9000, 1080, 1920)             # un clip propre n'est presque pas touché
+    assert "hqdn3d" not in restauration.finition() and "unsharp" not in restauration.finition()
+    src = inspect.getsource(fabrique.vertical)
+    plein = src[src.index("propre, net = restauration.pour_clip"):]
+    assert plein.index("{propre}scale=") > 0 and "restauration.finition(net)" in plein
+    assert "lanczos{renfort" not in plein

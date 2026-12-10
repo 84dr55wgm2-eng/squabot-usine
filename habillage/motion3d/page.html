@@ -1,0 +1,78 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=1080, height=1920">
+<script src="gsap.min.js"></script>
+<style>@font-face{font-family:T;src:url(police.otf)}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:__FOND__}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:__FOND__}
+#c{position:absolute;inset:0;width:1080px;height:1920px;display:block}</style></head>
+<body><div id="root" data-composition-id="m3d" data-start="0" data-duration="__DUREE__" data-width="1080" data-height="1920">
+<canvas id="c" class="clip" data-start="0" data-duration="__DUREE__" data-track-index="1"></canvas></div>
+<script>
+(function(){
+  var D=__DUREE__, clock={t:0}, S={duree:D, clock:clock, rendre:null};
+  window.__m3d=S; window.__hf=window.__hf||{}; window.__hf.buildReady=window.__hf.buildReady||{};
+  window.__hf.buildReady["m3d"]=new Promise(function(ok){S.pret=ok;});
+  var tl=gsap.timeline({paused:true});
+  tl.to(clock,{t:D,duration:D,ease:"none",onUpdate:function(){ if(S.rendre) S.rendre(clock.t); }});
+  window.__timelines=window.__timelines||{}; window.__timelines["m3d"]=tl;
+})();
+</script>
+<script type="module">
+import * as THREE from "./three.module.js";
+const S=window.__m3d, P=__PARAMS__, ACC="__ACCENT__", FOND="__FOND__", D=S.duree, W=1080, H=1920;
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const sortie=x=>1-Math.pow(1-cl(x),3);                       // décélère
+const ressort=x=>{x=cl(x);return 1-Math.exp(-6.5*x)*Math.cos(9.5*x);};   // dépasse puis se pose
+const lisse=x=>{x=cl(x);return x*x*(3-2*x);};
+try{ const f=new FontFace("T","url(police.otf)"); document.fonts.add(await f.load()); }catch(e){}
+
+const R=new THREE.WebGLRenderer({canvas:document.getElementById("c"),antialias:true,preserveDrawingBuffer:true});
+R.setPixelRatio(1); R.setSize(W,H,false); R.outputColorSpace=THREE.SRGBColorSpace;
+R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.08;
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(30,W/H,0.1,100); cam.position.set(0,0,16);
+// studio de reflets : une grande boîte à lumière en haut, deux bandes sur les côtés dont une à la couleur de la chaîne
+{ const st=new THREE.Scene(); st.background=new THREE.Color(0.05,0.05,0.06);
+  const boite=(w,h,x,y,z,c)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);st.add(m);};
+  boite(9,3.5,-1,7,3,new THREE.Color(3,3,3)); boite(1.4,10,-8,0,-1,new THREE.Color(4,4,4));
+  boite(1.6,10,8,1,-1,new THREE.Color(ACC).multiplyScalar(5)); boite(6,2,0,-7,4,new THREE.Color(ACC).multiplyScalar(1.6));
+  scene.environment=new THREE.PMREMGenerator(R).fromScene(st,0.03).texture; }
+const cle=new THREE.DirectionalLight(0xffffff,2.2); cle.position.set(-4,6,8); scene.add(cle);
+const contre=new THREE.PointLight(new THREE.Color(ACC),60,40); contre.position.set(5,-3,5); scene.add(contre);
+
+// fond : dégradé sombre de la chaîne + deux halos de couleur qui dérivent (le verre les réfracte)
+const toile=document.createElement("canvas"); toile.width=W; toile.height=H; const g=toile.getContext("2d");
+const texFond=new THREE.CanvasTexture(toile); texFond.colorSpace=THREE.SRGBColorSpace;
+const hFond=2*Math.tan(THREE.MathUtils.degToRad(15))*20;
+const fond=new THREE.Mesh(new THREE.PlaneGeometry(hFond*W/H,hFond),new THREE.MeshBasicMaterial({map:texFond,toneMapped:false}));
+fond.position.z=-4; scene.add(fond);
+function rgba(hex,a){const c=new THREE.Color(hex);return `rgba(${Math.round(c.r*255)},${Math.round(c.g*255)},${Math.round(c.b*255)},${a})`;}
+function peindreFond(t,dessus){
+  g.fillStyle=FOND; g.fillRect(0,0,W,H);
+  const halo=(x,y,r,a)=>{const d=g.createRadialGradient(x,y,0,x,y,r);d.addColorStop(0,rgba(ACC,a));d.addColorStop(1,rgba(ACC,0));g.fillStyle=d;g.fillRect(0,0,W,H);};
+  halo(W*(0.22+0.08*Math.sin(t*0.5)),H*(0.2+0.04*Math.cos(t*0.4)),760,0.42);
+  halo(W*(0.82+0.06*Math.cos(t*0.45)),H*(0.82+0.05*Math.sin(t*0.6)),820,0.30);
+  g.strokeStyle="rgba(255,255,255,0.045)"; g.lineWidth=2;                      // fine trame en perspective, donne l'échelle
+  for(let i=0;i<=12;i++){const y=H*0.5+Math.pow(i/12,2.2)*H*0.5; g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke();}
+  for(let i=-8;i<=8;i++){g.beginPath(); g.moveTo(W/2+i*40,H*0.5); g.lineTo(W/2+i*190,H); g.stroke();}
+  if(dessus) dessus(g,t);
+  const v=g.createRadialGradient(W/2,H/2,H*0.25,W/2,H/2,H*0.75); v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,"rgba(0,0,0,0.55)");
+  g.fillStyle=v; g.fillRect(0,0,W,H); texFond.needsUpdate=true;
+}
+// un panneau de texte net (toile → plan), jamais passé par le ton de la scène
+function panneau(l,h,px=256){const c=document.createElement("canvas");c.width=Math.round(l*px);c.height=Math.round(h*px);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(l,h),new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false,depthWrite:false}));
+  m.userData={c,g:c.getContext("2d"),t}; return m;}
+function ajuste(g2,txt,graisse,taille,largeur){g2.font=`${graisse} ${taille}px T, system-ui, sans-serif`;
+  while(g2.measureText(txt).width>largeur&&taille>20){taille-=4;g2.font=`${graisse} ${taille}px T, system-ui, sans-serif`;} return taille;}
+function dalle(l,h,ep,r){const s=new THREE.Shape(),x=-l/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+l-r,y);s.quadraticCurveTo(x+l,y,x+l,y+r);
+  s.lineTo(x+l,y+h-r);s.quadraticCurveTo(x+l,y+h,x+l-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);
+  const geo=new THREE.ExtrudeGeometry(s,{depth:ep,bevelEnabled:true,bevelThickness:0.06,bevelSize:0.06,bevelSegments:6,curveSegments:24});geo.translate(0,0,-ep/2);return geo;}
+const verre=(o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:0xffffff,transmission:1,thickness:0.7,ior:1.32,roughness:0.04,metalness:0,
+  dispersion:0.7,attenuationColor:new THREE.Color(ACC).lerp(new THREE.Color(0xffffff),0.72),attenuationDistance:2.4,specularIntensity:1,clearcoat:1,clearcoatRoughness:0.04},o));
+const laque=(c,o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,roughness:0.22,metalness:0.15,clearcoat:1,clearcoatRoughness:0.08},o));
+
+__SCENE__
+
+S.rendre(S.clock.t); S.pret();
+</script></body></html>

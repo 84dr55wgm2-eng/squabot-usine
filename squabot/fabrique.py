@@ -553,7 +553,7 @@ def vertical(f, d, vis, duree):
         # couché (arme, voiture, planche…) dans une source horizontale déborde du cadre 9:16 → image entière (cadre large)
         large, mesure = sujet_large(str(f), float(debut), duree)
         if large: print(f"  cadre large : sujet plus large que le cadre ({mesure})", flush=True)
-    sortie = Path(d) / f"vertical7_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
+    sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
@@ -607,11 +607,16 @@ def vertical(f, d, vis, duree):
             cw = min(lw, lh * W / H); gauche = min(max(0, lw * bx - cw / 2), lw - cw)
             SUIVI[str(sortie)] = round((lw * bx - gauche) / cw, 3)
             vis = {**vis, "rythme": False}          # pas de saut de zoom pendant le glissement
+        # 10/12 (leçon nettoyer-avant-d-agrandir, créateur : « clips rugueux, remplis de grain ») : on retire les blocs de
+        # compression et le grain À LA TAILLE D'ORIGINE, puis on agrandit, puis une netteté douce. Avant : on agrandissait
+        # d'abord (×2,7 pour un clip 720p) et on renforçait la netteté → le grain était agrandi ET accentué.
+        from . import restauration
+        propre, net = restauration.pour_clip(str(f), z)
         filtre = ((f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}") +
                   f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
                   f"'min(max(0,iw*{axe}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
                   f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
-                  f"scale={W}:{H}:flags=lanczos{renfort(str(f), z, b)},setsar=1,fps={FPS}")
+                  f"{propre}scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS}")
         # clip trop court : on le ralentit (jusqu'à ×1,5) plutôt que de figer la dernière image
         reste = (duree_media(str(f)) - debut) / vit
         if tf is not None and vit == 1:
@@ -633,7 +638,7 @@ def vertical(f, d, vis, duree):
             t0, d0 = vis["arret"]
             filtre += (f",loop=loop={int(d0 * FPS)}:size=1:start={int(t0 * FPS)},setpts=N/{FPS}/TB"
                        f",eq=saturation=0.55:brightness=-0.04:enable='between(t,{t0:.2f},{t0 + d0:.2f})'")
-        filtre += "," + BASE_IMAGE + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
+        filtre += "," + restauration.finition(net) + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
         if vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"

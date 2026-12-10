@@ -15,18 +15,39 @@ ANCIENNE = "scale=1080:1920:flags=lanczos,unsharp=5:5:0.6:5:5:0,hqdn3d=1.2:1.2:2
 MODELE_IA = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth"
 
 
-def nettoyage(debit_kbps, hauteur):
+def nettoyage(debit_kbps, hauteur, largeur=None):
     """Filtres à poser AVANT l'agrandissement, dosés selon la compression du clip (kb/s par million de pixels)."""
-    largeur = hauteur * 16 / 9 if hauteur <= 1080 else hauteur * 9 / 16
-    densite = debit_kbps / max(0.2, largeur * hauteur / 1e6)          # 720p à 1300 kb/s ≈ 1400 ; 1080p à 6000 kb/s ≈ 2900
-    if densite < 1800: return "deblock=filter=strong:block=8,nlmeans=s=2.6:p=5:r=9"      # très compressé
-    if densite < 3200: return "deblock=filter=weak:block=8,nlmeans=s=1.8:p=5:r=7"        # moyen
+    if not largeur: largeur = hauteur * 16 / 9 if hauteur <= 1080 else hauteur * 9 / 16
+    if not debit_kbps: return "hqdn3d=1:1:2:2"                        # débit inconnu : on ne force rien
+    densite = debit_kbps / max(0.2, largeur * hauteur / 1e6)          # 720×1280 à 1300 kb/s ≈ 1400 ; 1080p à 6000 kb/s ≈ 2900
+    if densite < 1800: return "deblock=filter=strong:block=8,nlmeans=s=2.6:p=5:r=7"      # très compressé (vérifié sur image le 10/12)
+    if densite < 3200: return "deblock=filter=weak:block=8,nlmeans=s=1.8:p=5:r=5"        # moyen
     return "hqdn3d=1:1:2:2"                                                               # propre : presque rien
 
 
 def nouvelle(debit_kbps, hauteur, zoom=1.0):
     net = 0.42 if 1920 / max(1, hauteur / zoom) > 1.6 else 0.3
     return f"{nettoyage(debit_kbps, hauteur)},scale=1080:1920:flags=lanczos,cas={net}"
+
+
+_CLIPS = {}
+
+
+def pour_clip(mp4, zoom=1.0):
+    """(filtres de nettoyage à poser avant l'agrandissement, avec la virgule finale ; force de la netteté finale)."""
+    if mp4 not in _CLIPS:
+        try: _CLIPS[mp4] = _infos(mp4)
+        except Exception: _CLIPS[mp4] = None
+    i = _CLIPS[mp4]
+    if not i: return "hqdn3d=1:1:2:2,", 0.3
+    w, h, kb, _ = i
+    net = 0.42 if 1920 / max(1.0, h / max(1.0, zoom)) > 1.6 else 0.3
+    return nettoyage(kb, h, w) + ",", net
+
+
+def finition(net=0.3):
+    """Après l'agrandissement : netteté douce (jamais de débruitage ici, il est fait avant) + couleurs."""
+    return f"cas={net},vibrance=intensity=0.14,curves=all='0/0 0.25/0.225 0.75/0.79 1/1'"
 
 
 def _infos(mp4):
