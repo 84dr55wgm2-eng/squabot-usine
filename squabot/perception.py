@@ -44,6 +44,26 @@ def detecter_fin(im):
              round(d[4], 2)) for d in garde]
 
 
+def terrain(im):
+    """Masque de la pelouse (vert dominant) si elle couvre au moins 30 % de l'image, sinon None. Sur un terrain, un sujet a les
+    pieds sur l'herbe : ça écarte les spectateurs des tribunes, que le détecteur prend pour des joueurs (but de Mbappé)."""
+    import cv2, numpy as np
+    p = cv2.resize(im, (160, int(160 * im.shape[0] / im.shape[1])))
+    hsv = cv2.cvtColor(p, cv2.COLOR_BGR2HSV)
+    m = ((hsv[..., 0] >= 30) & (hsv[..., 0] <= 90) & (hsv[..., 1] >= 60) & (hsv[..., 2] >= 40)).astype(np.uint8)
+    return m if m.mean() >= 0.30 else None
+
+
+def sur_terrain(m, d):
+    """Les pieds du sujet (bas de sa boîte) sont-ils sur la pelouse ?"""
+    if m is None: return True
+    H, L = m.shape; cx, bas, l = d[1], d[2] + d[4] / 2, d[3]
+    y1, y2 = int(max(0, bas - 0.01) * H), int(min(1, bas + 0.035) * H) + 1
+    x1, x2 = int(max(0, cx - l / 2) * L), int(min(1, cx + l / 2) * L) + 1
+    z = m[y1:y2, x1:x2]
+    return bool(z.size) and float(z.mean()) >= 0.45
+
+
 def _foyer(pers, ballon):
     """Où est l'action à cet instant : le ballon mène, sinon le groupe le plus dense, sinon le plus grand sujet."""
     if not pers: return ballon[0] if ballon else None
@@ -70,7 +90,8 @@ def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
         # sujets = personnes, animaux, véhicules (tout sauf le ballon) : un clip de chat ou de course a aussi ses temps morts
         # (but de Mbappé : les spectateurs des tribunes étaient comptés comme des joueurs → jamais de temps mort ; un sujet
         #  fait au moins 3 % de la hauteur de l'image, un spectateur en fait 1 à 2)
-        pers = [d for d in det if d[0] != "ballon" and d[5] >= 0.3 and d[4] >= MINI_SUJET]
+        herbe = terrain(im)
+        pers = [d for d in det if d[0] != "ballon" and d[5] >= 0.3 and d[4] >= MINI_SUJET and sur_terrain(herbe, d)]
         ballons = [d for d in det if d[0] == "ballon" and d[3] < 0.1 and d[5] >= 0.2
                    and any(abs(q[1] - d[1]) < 0.3 and abs(q[2] - d[2]) < 0.3 for q in pers)]
         b = max(ballons, key=lambda d: d[5]) if ballons else None
@@ -79,8 +100,8 @@ def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
                      "x": _foyer(pers, ballon), "ballon": ballon,
                      "centre": any(0.12 < q[1] < 0.88 for q in pers),
                      # couché = bien plus large que haut, petit dans l'image, pas coupé par un bord (une webcam n'est pas un tacle)
-                     "det": det,
-                     "sol": any(q[0] == "personne" and q[5] >= 0.4 and q[3] > 1.3 * q[4] and MINI_SUJET < q[4] < 0.3 and q[2] + q[4] / 2 < 0.96
+                     "det": [d for d in det if d[0] == "ballon" or d in pers], "herbe": herbe is not None,
+                     "sol": any(q[0] == "personne" and q[5] >= 0.4 and q[3] > 1.5 * q[4] and MINI_SUJET < q[4] < 0.3 and q[2] + q[4] / 2 < 0.96
                                 and 0.03 < q[1] - q[3] / 2 and q[1] + q[3] / 2 < 0.97 for q in pers),
                      "net": round(float(cv2.Laplacian(gris, cv2.CV_64F).var()), 1)})
         t += pas
@@ -127,6 +148,7 @@ def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
         try: planche_preuve(mp4, p, preuve)
         except Exception as e: print("  perception : planche de preuve impossible", str(e)[:100], flush=True)
     for i in inst: i.pop("det", None)
+    p["terrain"] = sum(i.pop("herbe", False) for i in inst) >= 0.5 * len(inst)
     return p
 
 
@@ -144,7 +166,7 @@ def planche_preuve(mp4, p, sortie, cote=300):
         for (cl, cx, cy, l, h, sc) in i.get("det", []):
             if cl == "ballon": coul = (255, 230, 0)
             elif h < MINI_SUJET or sc < 0.3: continue
-            else: coul = (255, 40, 40) if (cl == "personne" and l > 1.3 * h and h < 0.3) else (0, 255, 90)
+            else: coul = (255, 40, 40) if (cl == "personne" and l > 1.5 * h and h < 0.3) else (0, 255, 90)
             dr.rectangle([(cx - l / 2) * L, (cy - h / 2) * H, (cx + l / 2) * L, (cy + h / 2) * H], outline=coul, width=2)
         if i["x"] is not None: dr.line([i["x"] * L, 0, i["x"] * L, H], fill=(0, 200, 255), width=1)
         c = Image.new("RGB", (cote, cote + 26), (150, 20, 20) if i["vide"] else (0, 0, 0)); c.paste(im, ((cote - L) // 2, 26))

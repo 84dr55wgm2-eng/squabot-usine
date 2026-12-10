@@ -52,7 +52,9 @@ def regarder(mp4, consigne="", questions=(), delai=1500):
                   "ok": bool(out and not out.get("erreur"))})
         _journal().write_text(json.dumps(h[-500:], ensure_ascii=False, indent=0))
         if not out:
-            print("  gros œil : pas de réponse —", (r.stderr or r.stdout)[-300:].replace("\n", " "), flush=True); return None
+            jl = s / "job.log"                               # le script a tourné mais a planté : sa fin dit pourquoi
+            fin = jl.read_text(errors="ignore")[-900:] if jl.exists() else (r.stderr or r.stdout)[-600:]
+            print("  gros œil : pas de réponse —", fin.replace("\n", " | "), flush=True); return None
         print(f"  gros œil : {out.get('modele')} sur {out.get('carte')}, {out.get('secondes')} s"
               + (f", erreur {out['erreur'][:120]}" if out.get("erreur") else ""), flush=True)
         return None if out.get("erreur") and not out.get("decoupage") else out

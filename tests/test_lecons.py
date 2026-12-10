@@ -3710,3 +3710,15 @@ def test_gros_oeil_jamais_bloquant(tmp_path, monkeypatch):
     monkeypatch.setenv("MODAL_TOKEN_ID", "x"); monkeypatch.setenv("MODAL_TOKEN_SECRET", "y")
     assert oeil_gpu.consomme() >= oeil_gpu.PLAFOND_H * 3600 and oeil_gpu.disponible() is False      # plafond atteint : plus de carte
     assert "Apache" in open("kaggle/oeil/oeil.py").read()
+
+
+def test_spectateurs_ne_sont_pas_des_joueurs():
+    """10/12 (planche de preuve du but de Mbappé : boîtes sur les tribunes, temps mort de 5-6 s jamais détecté) : sur une pelouse,
+    un sujet a les pieds sur l'herbe ; hors terrain de sport, la règle ne s'applique pas."""
+    import numpy as np
+    from squabot import perception as P
+    im = np.zeros((1920, 1080, 3), np.uint8); im[400:] = (40, 140, 50); im[:400] = (60, 60, 160)
+    m = P.terrain(im)
+    assert m is not None and P.sur_terrain(m, ("personne", 0.5, 0.6, 0.05, 0.1, 0.9))          # joueur sur l'herbe
+    assert not P.sur_terrain(m, ("personne", 0.5, 0.1, 0.05, 0.08, 0.9))                       # spectateur en tribune
+    assert P.terrain(np.full((720, 1280, 3), 90, np.uint8)) is None and P.sur_terrain(None, ("personne", 0.5, 0.1, 0.05, 0.08, 0.9))
