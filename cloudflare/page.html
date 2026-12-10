@@ -273,6 +273,41 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
 setInterval(() => { if (!document.hidden) charger(); }, 5 * 60 * 1000);
+/* 10/12 : onglet « En direct » (travaux GitHub en cours, relance avec confirmation) */
+IC.direct = '<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>';
+ONGLETS.splice(1, 0, ["direct", "Direct"]);
+let DIR = null, DIRerr = "", CONF = null;
+const ATELIERS = [["redacteur","Écrire les vidéos"],["fabriquer","Fabriquer"],["publier","Publier"],["coeur","Relancer le cœur"]];
+const depuis = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0"); };
+function htmlDirect() {
+  const liste = !DIR ? `<p class="vide">${esc(DIRerr || "Chargement…")}</p>` : DIR.en_cours.length ? DIR.en_cours.map(x => `<div class="carte" style="margin-bottom:8px"><b>${esc(x.nom)}</b> <span class="sous">${x.statut === "queued" ? "en attente" : "tourne depuis " + depuis(x.debut)}</span>${x.etape ? `<div class="sous">${esc(x.etape)}</div>` : ""}</div>`).join("") : `<p class="vide">Rien ne tourne en ce moment.</p>`;
+  const fin = DIR ? DIR.finis.map(x => `<div class="sous">${x.resultat === "success" ? "✓" : x.resultat === "cancelled" ? "–" : "✗"} ${esc(x.nom)} · il y a ${depuis(x.fin)}</div>`).join("") : "";
+  const btns = ATELIERS.map(([k, t]) => CONF === k ? `<div class="carte" style="margin-bottom:8px">Lancer « ${esc(t)} » maintenant ?<div style="display:flex;gap:8px;margin-top:8px"><button class="btn rose" data-oui="${k}">Oui, lancer</button><button class="btn" data-non="1">Annuler</button></div></div>` : `<button class="btn" style="display:block;width:100%;box-sizing:border-box;margin-bottom:8px" data-lancer="${k}">${esc(t)}</button>`).join("");
+  return `<h2>En ce moment</h2><div id="direct-liste">${liste}</div><h2 style="margin-top:18px">Relancer à la main</h2><div id="direct-btn">${btns}</div><p id="direct-msg" class="sous"></p><h2 style="margin-top:18px">Terminé récemment</h2><div id="direct-fin">${fin}</div>`;
+}
+VUES.direct = () => { setTimeout(chargerDirect, 0); return htmlDirect(); };
+async function chargerDirect() {
+  if (onglet !== "direct" || document.hidden) return;
+  try { const r = await fetch("/direct", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({code:lire("squabot-code")})});
+    if (!r.ok) throw new Error(r.status === 401 ? "Code refusé" : "Erreur " + r.status);
+    DIR = await r.json(); DIRerr = "";
+  } catch (x) { DIRerr = x.message || "Hors ligne"; }
+  const t = document.createElement("div"); t.innerHTML = htmlDirect();
+  for (const id of ["direct-liste", "direct-fin"]) { const n = document.getElementById(id), s = t.querySelector("#" + id); if (n && s) n.innerHTML = s.innerHTML; }
+}
+document.addEventListener("click", async e => {
+  const l = e.target.closest("[data-lancer]"), o = e.target.closest("[data-oui]"), n = e.target.closest("[data-non]");
+  if (!l && !o && !n) return;
+  e.preventDefault();
+  if (l) CONF = l.dataset.lancer; else if (n) CONF = null;
+  if (o) { const k = o.dataset.oui; CONF = null; o.disabled = true; o.textContent = "…"; let msg;
+    try { const r = await fetch("/lancer", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({code:lire("squabot-code"), atelier:k})});
+      msg = r.ok ? "Lancé ✓ — il apparaît dans « En ce moment » dans une minute." : r.status === 401 ? "Code refusé" : "Erreur " + r.status; } catch (x) { msg = "Hors ligne"; }
+    rendre(); const m = document.getElementById("direct-msg"); if (m) m.textContent = msg; setTimeout(chargerDirect, 4000); return; }
+  rendre();
+});
+setInterval(chargerDirect, 15000);
+
 charger();
 </script>
 </body></html>

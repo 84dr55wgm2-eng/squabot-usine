@@ -71,6 +71,30 @@ export default {
       return r.ok ? html("TikTok branché ✓", "Le compte sera relié dans une minute. Les vidéos arriveront en brouillon dans ta boîte de réception TikTok.")
                   : html("Erreur", "GitHub : " + r.status + ". Réessaie dans quelques minutes.");
     }
+    // 10/12 (créateur : « voir ce que fait GitHub en direct » + boutons avec confirmation) : état des travaux en cours et relance.
+    const hg = { "Authorization": "Bearer " + env.REVEIL_TOKEN, "Accept": "application/vnd.github+json", "User-Agent": "squabot-reveil", "X-GitHub-Api-Version": "2022-11-28" };
+    const BASE = "https://api.github.com/repos/84dr55wgm2-eng/squabot-usine/actions/";
+    if ((url.pathname === "/direct" || url.pathname === "/lancer") && req.method === "POST") {
+      let d; try { d = await req.json(); } catch { return new Response("JSON invalide", { status: 400 }); }
+      if (!(await codeOk(d.code, env))) return new Response("Code refusé", { status: 401 });
+      if (url.pathname === "/lancer") {
+        const ATELIERS = { redacteur: "redacteur.yml", fabriquer: "fabriquer.yml", publier: "publier.yml", coeur: "coeur.yml" };
+        if (!ATELIERS[d.atelier]) return new Response("Atelier inconnu", { status: 400 });
+        const r = await fetch(DEPOT + ATELIERS[d.atelier] + "/dispatches", { method: "POST", headers: hg, body: JSON.stringify({ ref: "main" }) });
+        return new Response(r.ok ? "OK" : "GitHub : " + r.status, { status: r.ok ? 200 : 502 });
+      }
+      const en_cours = [];
+      for (const st of ["in_progress", "queued"]) {
+        const r = await (await fetch(BASE + "runs?status=" + st + "&per_page=12", { headers: hg })).json();
+        for (const w of (r.workflow_runs || [])) en_cours.push({ id: w.id, nom: w.name, statut: st, debut: w.run_started_at || w.created_at, etape: "" });
+      }
+      await Promise.all(en_cours.filter(x => x.statut === "in_progress").slice(0, 8).map(async x => {
+        try { const j = await (await fetch(BASE + "runs/" + x.id + "/jobs", { headers: hg })).json();
+          const c = (((j.jobs || [])[0] || {}).steps || []).find(t => t.status === "in_progress"); x.etape = c ? c.name : ""; } catch (e) {} }));
+      const f = await (await fetch(BASE + "runs?status=completed&per_page=8", { headers: hg })).json();
+      const finis = (f.workflow_runs || []).map(w => ({ nom: w.name, resultat: w.conclusion, fin: w.updated_at }));
+      return new Response(JSON.stringify({ en_cours, finis }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...sur } });
+    }
     if (url.pathname !== "/decision" || req.method !== "POST") return new Response("Squabot réveil : OK");
     let d; try { d = await req.json(); } catch { return new Response("JSON invalide", { status: 400 }); }
     if (!(await codeOk(d.code, env))) return new Response("Code refusé", { status: 401 });

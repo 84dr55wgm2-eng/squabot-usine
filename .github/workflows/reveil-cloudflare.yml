@@ -50,3 +50,10 @@ jobs:
           curl -s -o /dev/null -w "icône %{http_code} %{content_type}\n" "$U/icone.png"
           curl -s "$U/manifest.json" | head -c 100; echo
           echo "PAGE OK : $U"
+      - name: Vérifier « En direct » avec le vrai code (10/12) — aucun contenu affiché
+        run: |
+          U=$(curl -s "https://api.cloudflare.com/client/v4/accounts/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/workers/subdomain" -H "Authorization: Bearer $(echo "${{ secrets.CLOUDFLARE_API_TOKEN }}" | grep -oE '[A-Za-z0-9_.-]{20,}' | tail -1)" | python3 -c "import json,sys;print('https://squabot-reveil.'+json.load(sys.stdin)['result']['subdomain']+'.workers.dev')")
+          curl -s -o /dev/null -w "faux code : HTTP %{http_code}\n" -X POST "$U/direct" -d '{"code":"FAUX"}'
+          python3 -c "import yaml,json;print(json.dumps({'code':yaml.safe_load(open('donnees/cerveau.yaml'))['appli']['code']}))" > code.json
+          curl -s -X POST "$U/direct" --data-binary @code.json | python3 -c "import json,sys;d=json.load(sys.stdin);print('en cours :',len(d['en_cours']),'| finis :',len(d['finis']))"
+          rm -f code.json
