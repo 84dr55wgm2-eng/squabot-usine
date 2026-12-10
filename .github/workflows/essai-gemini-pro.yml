@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - name: Essai
-        run: sudo apt-get install -y -q ffmpeg >/dev/null && pip install -q -r requirements.txt && python outils/essai_gemini_pro.py
+        run: (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null) && pip install -q -r requirements.txt && python outils/essai_gemini_pro.py
       - name: Enregistrer
         if: always()
         run: |
