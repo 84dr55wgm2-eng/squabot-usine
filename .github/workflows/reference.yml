@@ -1,0 +1,28 @@
+# Étudie une vidéo de référence sans Gemini : rythme (coupes par minute) + planches minutées, rangées dans le dépôt privé.
+name: Étudier une vidéo de référence
+on:
+  workflow_dispatch:
+    inputs:
+      url: {description: "Lien de la vidéo", required: true}
+      secondes: {description: "Durée étudiée (s)", required: false, default: "150"}
+permissions: {contents: read}
+jobs:
+  etude:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: {SQUABOT_DONNEES: donnees}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp
+      - env: {URL: "${{ inputs.url }}", SECONDES: "${{ inputs.secondes }}"}
+        run: python -m squabot reference "$URL" "$SECONDES"
+      - run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/references && git diff --cached --quiet && exit 0
+          git commit -qm "Référence étudiée [skip ci]"
+          for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q && exit 0; sleep $((i * 5)); done
+          exit 1

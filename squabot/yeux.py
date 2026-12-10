@@ -34,7 +34,7 @@ VOIT = re.compile(r"(vision|[-_/.:]vl\b|vl[-_]|pixtral|llava|scout|maverick|gemm
                   r"minicpm|internvl|molmo|moondream|smolvlm|qwen.*vl|mistral-(small|medium)|llama-4|phi-[34].*(vision|multi)|kimi|grok)", re.I)
 AVEUGLE = re.compile(r"(embed|guard|rerank|whisper|tts|audio|speech|flux|diffusion|imagen|veo|lyria|moderation|coder|realtime|"
                      r"transcri|aqa|robotics|computer-use|native-audio|live|image-generation|-image\b|nano-banana|deep-research|safety)", re.I)
-LOCAUX = ("qwen3-vl:4b", "gemma3:4b", "qwen2.5vl:3b", "minicpm-v:8b")     # essayés dans cet ordre, le meilleur est gardé
+LOCAUX = ("gemma3:4b", "qwen3-vl:4b", "minicpm-v:8b", "qwen2.5vl:3b")     # essayés dans cet ordre, le meilleur est gardé
 OLLAMA = "http://127.0.0.1:11434"
 PAR_FOURNISSEUR = 5        # modèles essayés par fournisseur et par sonde (ménage les quotas gratuits)
 SEUIL = 4                  # points sur 5 pour servir de juge
@@ -70,25 +70,42 @@ def epreuve():
     return out
 
 
+# candidats essayés quand un catalogue est illisible (un identifiant disparu coûte un refus immédiat, rien de plus)
+SECOURS = {"github": ("openai/gpt-4.1", "openai/gpt-4.1-mini", "openai/gpt-4o", "openai/gpt-4o-mini", "openai/gpt-5-mini",
+                      "meta/llama-4-maverick-17b-128e-instruct-fp8", "microsoft/phi-4-multimodal-instruct",
+                      "mistral-ai/mistral-small-2503", "mistral-ai/mistral-medium-2505"),
+           "mistral": ("pixtral-12b-latest", "pixtral-large-latest", "mistral-small-latest")}
+PASSAGER = re.compile(r"HTTP (408|409|425|429|5\d\d)|timed out|timeout|temporar|Connection|reset", re.I)   # à retenter demain
+SANS_ISSUE = re.compile(r"HTTP (400|401|402|403|404|410|422)")                                              # payant, retiré, interdit
+
+
 def _appel(url, cle, modele, jpeg, question, delai=120):
-    corps = {"model": modele, "temperature": 0, "max_tokens": 60, "messages": [{"role": "user", "content": [
+    # 10/12 (1re sonde : 0/5 sans erreur pour 3 modèles) : un modèle « qui réfléchit » dépensait ses 60 jetons à penser
+    # et rendait une réponse vide → 1500 jetons, et on lit aussi le champ de réflexion si la réponse est vide
+    corps = {"model": modele, "temperature": 0, "max_tokens": 1500, "messages": [{"role": "user", "content": [
         {"type": "text", "text": question},
         {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}]}]}
     h = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
     if cle: h["Authorization"] = f"Bearer {cle}"
     with urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(corps).encode(), headers=h, method="POST"), timeout=delai) as r:
         d = json.loads(r.read().decode("utf-8", "replace"))
-    return ((d.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    m = (d.get("choices") or [{}])[0].get("message") or {}
+    c = m.get("content") or ""
+    if isinstance(c, list): c = " ".join(str(x.get("text") or "") for x in c if isinstance(x, dict))
+    c = re.sub(r"<think>.*?</think>", "", c, flags=re.S).strip()
+    return c or str(m.get("reasoning_content") or m.get("reasoning") or "")
 
 
-def passer(url, cle, modele, delai=120):
+def passer(url, cle, modele, delai=120, eclair=True):
     """Fait passer l'épreuve à un modèle. → {"score": 0-5, "s": secondes par image, "rate": [...], "erreur": ""}"""
     score, rate, t0, n = 0, [], time.time(), 0
     for nom, jpeg, question, ok in epreuve():
         try:
             rep = _appel(url, cle, modele, jpeg, question, delai); n += 1
             if ok(rep): score += 1
-            else: rate.append(nom)
+            else:
+                rate.append(nom)
+                if n == 1 and eclair: return {"score": 0, "s": round(time.time() - t0, 1), "rate": ["lecture (essai éclair)"], "erreur": ""}
         except urllib.error.HTTPError as e:
             return {"score": score, "s": 0, "rate": rate, "erreur": f"HTTP {e.code} {e.read().decode(errors='replace')[:120]}"}
         except Exception as e:
@@ -101,10 +118,17 @@ def passer(url, cle, modele, delai=120):
 def catalogue(nom):
     """Modèles du fournisseur qui acceptent une image, les plus prometteurs d'abord."""
     url, _, _ = SOURCES[nom]; cle = _cle(nom)
-    h = {"User-Agent": "squabot", "Accept": "application/json"}
+    h = {"User-Agent": "squabot", "Accept": "application/vnd.github+json" if nom == "github" else "application/json"}
+    if nom == "github": h["X-GitHub-Api-Version"] = "2022-11-28"
     if cle: h["Authorization"] = f"Bearer {cle}"
-    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30) as r:
-        d = json.loads(r.read().decode("utf-8", "replace"))
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30) as r:
+            brut = r.read().decode("utf-8", "replace")
+        d = json.loads(brut)
+    except Exception as e:
+        if nom not in SECOURS: raise
+        print(f"  {nom} : catalogue illisible ({str(e)[:60]}), candidats connus essayés", flush=True)
+        return list(SECOURS[nom])
     lignes = d if isinstance(d, list) else d.get("data", [])
     ids = []
     for m in lignes:
@@ -114,10 +138,12 @@ def catalogue(nom):
         declare = "image" in entrees or bool((m.get("capabilities") or {}).get("vision")) if isinstance(m.get("capabilities"), dict) else "image" in entrees
         if nom == "openrouter" and not i.endswith(":free"): continue          # jamais un modèle payant
         if declare or VOIT.search(i): ids.append((not declare, i))
+        elif nom in ("groq", "sambanova") and re.search(r"(llama|qwen|gemma|mistral|gpt|kimi)", i, re.I): ids.append((True, i))   # à l'essai éclair
     def rang(x):          # déclaré « voit » d'abord, puis les familles récentes et grandes
         t = x[1].lower()
-        return (x[0], -sum(k in t for k in ("4.1", "gpt-5", "maverick", "scout", "pixtral-large", "medium", "90b", "72b", "hydrogen", "flash", "qwen3", "gemma-4", "llama-4")), t)
-    return [i for _, i in sorted(set(ids), key=rang)]
+        return (x[0], -sum(k in t for k in ("4.1", "gpt-5", "maverick", "scout", "pixtral", "small", "90b", "72b", "hydrogen", "flash", "qwen3", "gemma-4", "llama-4")),
+                "magistral" in t or "medium" in t or "preview" in t, t)
+    return [i for _, i in sorted(set(ids), key=rang)] + [i for i in SECOURS.get(nom, ()) if i not in {x[1] for x in ids}]
 
 
 def charger():
@@ -130,7 +156,7 @@ def sonder(local=True):
     import datetime as dt
     avant = charger()
     etat = {"le": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "ok": [], "ko": {}, "local": avant.get("local", {})}
-    deja_ko = {k for k, v in avant.get("ko", {}).items() if "HTTP 404" in v or "HTTP 400" in v}       # inutile de les retenter chaque jour
+    deja_ko = {k for k, v in avant.get("ko", {}).items() if SANS_ISSUE.search(v)}       # inutile de les retenter chaque jour
     for nom in SOURCES:
         if not _cle(nom) or (nom == "github" and not os.environ.get("GITHUB_ACTIONS")):
             print(f"  {nom} : pas de clé ici", flush=True); continue
@@ -138,13 +164,22 @@ def sonder(local=True):
         except Exception as e:
             print(f"  {nom} : catalogue illisible ({str(e)[:80]})", flush=True); continue
         connus = [x["modele"] for x in avant.get("ok", []) if x["nom"] == nom]
-        essais = (connus + [i for i in ids if i not in connus and f"{nom}/{i}" not in deja_ko])[:PAR_FOURNISSEUR]
-        print(f"  {nom} : {len(ids)} modèles qui voient au catalogue, {len(essais)} essayés", flush=True)
-        for i in essais:
+        candidats = connus + [i for i in ids if i not in connus and f"{nom}/{i}" not in deja_ko]
+        print(f"  {nom} : {len(ids)} candidats au catalogue", flush=True)
+        complets = refus = bons = 0
+        for i in candidats:
+            if complets >= PAR_FOURNISSEUR or refus >= 14 or bons >= 2: break       # 2 bons yeux par fournisseur suffisent
             r = passer(SOURCES[nom][1], _cle(nom), i)
             print(f"    {nom}/{i} : {r['score']}/5 en {r['s']} s/image {('— ' + r['erreur']) if r['erreur'] else ''} {('raté : ' + ', '.join(r['rate'])) if r['rate'] else ''}", flush=True)
-            if r["score"] >= SEUIL: etat["ok"].append({"nom": nom, "modele": i, "score": r["score"], "s": r["s"]})
-            else: etat["ko"][f"{nom}/{i}"] = r["erreur"] or f"{r['score']}/5 (raté : {', '.join(r['rate'])})"
+            if r["score"] >= SEUIL and not r["erreur"]:
+                etat["ok"].append({"nom": nom, "modele": i, "score": r["score"], "s": r["s"]}); bons += 1; complets += 1
+            elif r["erreur"] and PASSAGER.search(r["erreur"]):
+                etat.setdefault("plus_tard", {})[f"{nom}/{i}"] = r["erreur"][:80]; refus += 1     # saturé aujourd'hui : pas condamné
+                if i in connus: etat["ok"].append(next(x for x in avant["ok"] if x["nom"] == nom and x["modele"] == i))   # reste connu
+            elif r["erreur"] and SANS_ISSUE.search(r["erreur"]):
+                etat["ko"][f"{nom}/{i}"] = r["erreur"]; refus += 1
+            else:
+                etat["ko"][f"{nom}/{i}"] = r["erreur"] or f"{r['score']}/5 (raté : {', '.join(r['rate'])})"; complets += 1
         for k in deja_ko:
             if k.startswith(nom + "/"): etat["ko"].setdefault(k, avant["ko"][k])
     etat["ok"].sort(key=lambda x: (-x["score"], x["s"]))

@@ -255,6 +255,9 @@ def main(a):
         from . import yeux
         yeux.sonder(local="--sans-locale" not in a)
         print(yeux.bilan())
+    elif cmd == "reference":                        # 10/12 : étudier une vidéo de référence sans Gemini (rythme + planches)
+        from .reference import etudier
+        etudier(a[1], int(a[2]) if len(a) > 2 else 150)
     elif cmd == "vision-bilan":
         from . import yeux
         print(yeux.bilan())
