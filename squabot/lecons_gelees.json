@@ -2041,5 +2041,16 @@
   "motif": "graphiques animés sans rapport",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "vision-ne-juge-pas-le-dessin": {
+  "id": "vision-ne-juge-pas-le-dessin",
+  "date": "2026-12-10",
+  "symptome": "Frigo Drama jetée : « la voix dit l'écrasage au presse-purée mais l'image montre : <thought>* Task… » et « …Lieu (Location):** Fast-food ». Le regard comparait la voix à un plan de motion design et prenait la réflexion brute du modèle pour une description.",
+  "regle": "Le regard ne compare la voix qu'à des images filmées (clip, photo), jamais à une animation dessinée par le bot ; une réponse qui n'est pas une description ne compte pas comme un regard.",
+  "garde": "vision.phrases_des_plans saute les plans dessinés (plan_dessine) ; vision.lisible écarte la réflexion brute ; un second avis illisible lève l'alerte.",
+  "etape": "controle",
+  "motif": "(vision, vu deux fois)",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

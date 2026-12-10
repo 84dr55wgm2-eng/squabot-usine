@@ -30,14 +30,33 @@ def decrire(image, question=None):
     return p.batch_decode(o[:, x["input_ids"].shape[1]:], skip_special_tokens=True)[0].strip()
 
 
+def plan_dessine(p):
+    """Plan fait d'une animation dessinée par le bot (motion design), sans clip ni photo à regarder."""
+    vis = [w for w in p.get("visuels") or [] if isinstance(w, dict)]
+    if vis: return all(isinstance(w.get("motion"), dict) for w in vis)
+    return isinstance(p.get("motion"), dict) or p.get("type") == "motion"
+
+
+def lisible(desc):
+    """La description rendue par un œil, nettoyée ; '' si ce n'est pas une description (réflexion brute du modèle :
+    « <thought>* Task: … », « Lieu (Location):** … » — prise pour ce que l'image montrait, elle a fait jeter une vidéo)."""
+    t = re.sub(r"<thought>.*?</thought>|<think>.*?</think>", " ", str(desc or ""), flags=re.S).strip()
+    if re.search(r"<thought>|<think>|\*\s*Task\s*:|\(Location\)\s*:|^\s*\*\*?\s*\w+\s*\(", t): return ""
+    return t if len(t) >= 4 else ""
+
+
 def phrases_des_plans(v, duree):
     """[(n, début, fin, phrase)] à partir du minutage (ancre du plan) et du script."""
     mt = v.get("minutage") or []
     phr = [x.strip() for x in re.split(r"(?<=[.!?…])\s+|\n+", v.get("script") or "") if x.strip()]
+    # 10/12 : un plan de motion design (titre, score en volume) n'a pas à « montrer » le geste dit par la voix ; le comparer
+    # à la phrase donnait « la voix dit l'écrasage… mais l'image montre un fast-food » (le décor 3D) → vidéo jetée à tort.
+    dessines = {str(p.get("a") or "").strip()[:25] for p in v.get("plans") or [] if isinstance(p, dict) and plan_dessine(p)}
     out = []
     for i, x in enumerate(mt):
         t0, ancre = float(x[0]), str(x[2] or "")
         t1 = float(mt[i + 1][0]) if i + 1 < len(mt) else duree
+        if ancre.strip()[:25] in dessines: continue
         ph = next((p for p in phr if ancre and p.startswith(ancre[:25])), "")
         if ph and t1 - t0 >= 0.8: out.append((i + 1, t0, t1, ph))
     return out
@@ -104,7 +123,8 @@ def regarder(v, mp4, juger=None, decrire_f=None):
             if not vues: continue
             f = Path(d) / f"{n}.jpg"; cv2.imwrite(str(f), cv2.hconcat(vues))
             cv2.imwrite(str(Path(d) / f"{n}_seule.jpg"), vues[len(vues) // 2])
-            vus.append({"n": n, "de": round(t0, 1), "a": round(t1, 1), "phrase": ph, "image": decrire_f(f)})
+            vu = lisible(decrire_f(f))
+            if vu: vus.append({"n": n, "de": round(t0, 1), "a": round(t1, 1), "phrase": ph, "image": vu})
         if vus:
             rep, non = _juger(v, vus, juger)
             # deuxième avis avant de signaler (une petite IA se trompe une fois sur cinq → fausses alertes, vidéos jetées
@@ -112,9 +132,10 @@ def regarder(v, mp4, juger=None, decrire_f=None):
             if non:
                 for x in non:
                     x["image_1"] = x["image"]; f2 = Path(d) / f"{x['n']}_seule.jpg"
-                    try: x["image"] = decrire_f(f2) if essai else second_avis(f2)
+                    try: x["image"] = lisible(decrire_f(f2) if essai else second_avis(f2))
                     except Exception as e: print("  vision : second avis indisponible", str(e)[:80], flush=True)
-                avant = len(non); _, non = _juger(v, non, juger)
+                avant = len(non); non = [x for x in non if x["image"]]          # second avis illisible : pas « vu deux fois »
+                if non: _, non = _juger(v, non, juger)
                 if avant != len(non): print(f"  vision : {avant - len(non)} alerte(s) levée(s) par le second avis", flush=True)
     if not vus: return []
     v["vision"] = vus                                        # gardé dans le contrôle : ce que le bot a VU, plan par plan
