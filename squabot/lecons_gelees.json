@@ -1843,5 +1843,16 @@
   "motif": "outil jamais utilisé|motion absent|apprend sans s'en servir",
   "depuis": "2026-12-10 03:50",
   "statut": "reglee"
+ },
+ "auto-audit-stock-sans-usage": {
+  "id": "auto-audit-stock-sans-usage",
+  "date": "2026-12-10",
+  "symptome": "38 effets appris sur 39 n'ont jamais servi, 3 effets écrits par Gemini n'étaient lus par personne, 1 198 effets refusés faute d'IA de vision : le bot rangeait sans jamais mesurer l'usage (créateur : « il peut pas s'auto-surveiller pour ne pas procrastiner ? »)",
+  "regle": "tout ce que le bot range (effets appris, effets de Gemini, liste de courses) est comparé à son usage réel à chaque script ; un stock jamais utilisé devient une consigne du script suivant ; un effet peut être validé sans IA (contrôle des pixels), marqué mecanique, puis revu par une IA de vision dès qu'il y en a une",
+  "garde": "audit_procrastination.auditer/consigne appelés par redacteur.ecrire + atelier_effets.juge_mecanique/juge2/adopter_gemini/rejuger + test_auto_audit_stock_sans_usage",
+  "etape": "redaction",
+  "motif": "stock jamais utilisé|procrastine|effet jamais adopté",
+  "depuis": "2026-12-10 05:00",
+  "statut": "reglee"
  }
 }

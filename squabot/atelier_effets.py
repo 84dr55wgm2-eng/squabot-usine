@@ -23,17 +23,17 @@ TRANCHE = int(os.environ.get("SQUABOT_TRANCHE", "0")); TRANCHES = int(os.environ
 def etat():
     """État fusionné de toutes les tranches ; on écrit dans celle de cette machine (pas de conflit en parallèle)."""
     d = config.RACINE / "data" / "analyse" / "effets"; d.mkdir(parents=True, exist_ok=True)
-    tout = {"essayes": [], "gardes": [], "rates": {}, "inventes_essayes": []}
+    tout = {"essayes": [], "gardes": [], "rates": {}, "inventes_essayes": [], "gemini_vus": []}
     for g in [config.RACINE / "data" / "analyse" / "effets.json"] + sorted(d.glob("*.json")):
         try:
             x = json.loads(g.read_text())
-            for k in ("essayes", "gardes", "inventes_essayes"): tout[k] += x.get(k, [])
+            for k in ("essayes", "gardes", "inventes_essayes", "gemini_vus"): tout[k] += x.get(k, [])
             tout["rates"].update(x.get("rates", {}))
         except Exception: pass
     f = d / f"tranche{TRANCHE}.json"
     try: mien = json.loads(f.read_text())
-    except Exception: mien = {"essayes": [], "gardes": [], "rates": {}, "inventes_essayes": []}
-    for k in ("essayes", "gardes", "inventes_essayes"): tout["_avant_" + k] = list(tout[k])
+    except Exception: mien = {"essayes": [], "gardes": [], "rates": {}, "inventes_essayes": [], "gemini_vus": []}
+    for k in ("essayes", "gardes", "inventes_essayes", "gemini_vus"): tout["_avant_" + k] = list(tout[k])
     return f, {**tout, "_mien": mien}
 
 
@@ -102,6 +102,32 @@ def vivant(mp4):
     return max(i.std() for i in ims) > 12 and max(abs(ims[k] - ims[k + 1]).mean() for k in range(2)) > 1.5
 
 
+def juge_mecanique(mp4):
+    """10/12 (créateur : « il n'a pas de quoi valider sans les IA ? ») : contrôle SANS IA, sur les pixels. Un effet est
+    refusé s'il est vide, s'il couvre presque tout l'écran (cache la vidéo) ou si son contenu est coupé par les bords."""
+    import numpy as np
+    for t in (1.0, 2.0, 3.0):
+        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", str(t), "-i", str(mp4), "-frames:v", "1", "-vf", "scale=108:192",
+                            "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
+        if len(r.stdout) != 108 * 192: return False, "image illisible"
+        im = np.frombuffer(r.stdout, np.uint8).reshape(192, 108).astype(float)
+        plein = im > 40
+        if plein.mean() > 0.7: return False, "cache presque tout l'écran"
+        cotes = (plein[:3].mean(), plein[-3:].mean(), plein[:, :2].mean(), plein[:, -2:].mean())
+        if t >= 2.0 and plein.mean() > 0.02 and max(cotes) > 0.15: return False, "contenu coupé par les bords (ou pleine largeur)"
+    return True, ""
+
+
+def juge2(mp4):
+    """→ (ok, défaut, par) : l'IA de vision d'abord ; si AUCUNE ne répond, contrôle mécanique (au lieu de tout refuser,
+    1 198 effets perdus ainsi). L'effet est marqué « mecanique » et revu par une IA dès qu'il y en a une (rejuger)."""
+    ok, defaut = juge(mp4)
+    if not ok and defaut.startswith(("juge indisponible", "aucune image")):
+        ok, defaut = juge_mecanique(mp4)
+        return ok, defaut, "mecanique"
+    return ok, defaut, "ia"
+
+
 def juge(mp4):
     """Juge visuel (08/12, mots collés « SUCCÈSEST », pièces sur le chiffre) : une IA de vision regarde 3 images.
     → (True, '') si propre, sinon (False, raison). Sans IA disponible : refus (on ne garde rien d'invérifié)."""
@@ -138,9 +164,9 @@ def apprendre(n=3):
             assert "{{duree}}" in g["html"] and "__timelines" in g["html"] and not re.search(r"https?://", g["html"])
             nom = re.sub(r"[^a-z0-9-]", "", g["nom"].lower())[:40] or x["name"]
             mp4 = rendre(g, g.get("parametres"), 3.5, f"/tmp/effet_{nom}.mp4")
-            ok, defaut = juge(mp4) if mp4 and vivant(mp4) else (False, "rendu vide ou figé")
+            ok, defaut, par = juge2(mp4) if mp4 and vivant(mp4) else (False, "rendu vide ou figé", "")
             if ok:
-                g.update({"source": x["name"], "licence": "Apache-2.0 (HyperFrames)", "ecrit_par": qui})
+                g.update({"source": x["name"], "licence": "Apache-2.0 (HyperFrames)", "ecrit_par": qui, "verifie": par})
                 (EFFETS / f"{nom}.json").write_text(json.dumps(g, ensure_ascii=False, indent=1))
                 e["gardes"].append(nom); gardes.append(nom); print("  effet appris :", nom, "←", x["name"], flush=True)
             else: e["rates"][x["name"]] = defaut
@@ -203,9 +229,9 @@ def inventer(n=2):
             assert "{{duree}}" in g["html"] and "__timelines" in g["html"] and not re.search(r"https?://", g["html"])
             nom = re.sub(r"[^a-z0-9-]", "", g["nom"].lower())[:40]
             mp4 = rendre(g, g.get("parametres"), 3.5, f"/tmp/effet_{nom}.mp4")
-            ok, defaut = juge(mp4) if mp4 and vivant(mp4) else (False, "rendu vide ou figé")
+            ok, defaut, par = juge2(mp4) if mp4 and vivant(mp4) else (False, "rendu vide ou figé", "")
             if ok:
-                g.update({"source": "inventé : " + desc, "inspirations": [x["name"] for x in ins], "ecrit_par": qui})
+                g.update({"source": "inventé : " + desc, "inspirations": [x["name"] for x in ins], "ecrit_par": qui, "verifie": par})
                 (EFFETS / f"{nom}.json").write_text(json.dumps(g, ensure_ascii=False, indent=1))
                 e["gardes"].append(nom); gardes.append(nom); print("  effet inventé :", nom, "←", desc, flush=True)
             else: e["rates"]["inventé : " + desc] = defaut
@@ -215,10 +241,60 @@ def inventer(n=2):
     return gardes
 
 
+def adopter_gemini(n=2):
+    """10/12 : les effets HTML/GSAP écrits par Gemini dans la passerelle (gemini_effets.jsonl) n'étaient lus par personne.
+    Une IA les adapte au gabarit du moteur, puis même contrôle que les autres. → noms gardés."""
+    from .llm import demander
+    f, e = etat(); EFFETS.mkdir(exist_ok=True); e.setdefault("gemini_vus", []); gardes = []
+    src = config.RACINE / "data" / "analyse" / "gemini_effets.jsonl"
+    lignes = []
+    for l in (src.read_text().splitlines() if src.exists() else []):
+        try: lignes.append(json.loads(l))
+        except Exception: pass
+    for x in [x for x in lignes if x.get("nom") not in e["gemini_vus"] and _a_moi(x.get("nom", ""))][:n]:
+        e["gemini_vus"].append(x["nom"])
+        try:
+            rep, qui = demander([{"role": "system", "content": recette.texte("atelier_effets.CONSIGNE")},
+                                 {"role": "user", "content": f"Effet « {x['nom']} » écrit par Gemini : adapte-le au gabarit du moteur "
+                                  f"(une seule animation, {{{{duree}}}}, window.__timelines, aucun lien externe).\n\n{x['html'][:9000]}"}],
+                                max_tokens=8000, gros=True)
+            g = lire(rep)
+            assert "{{duree}}" in g["html"] and "__timelines" in g["html"] and not re.search(r"https?://", g["html"])
+            nom = re.sub(r"[^a-z0-9-]", "", g["nom"].lower())[:40] or x["nom"]
+            mp4 = rendre(g, g.get("parametres"), 3.5, f"/tmp/effet_{nom}.mp4")
+            ok, defaut, par = juge2(mp4) if mp4 and vivant(mp4) else (False, "rendu vide ou figé", "")
+            if ok:
+                g.update({"source": "écrit par Gemini", "ecrit_par": qui, "verifie": par})
+                (EFFETS / f"{nom}.json").write_text(json.dumps(g, ensure_ascii=False, indent=1))
+                e["gardes"].append(nom); gardes.append(nom); print("  effet de Gemini adopté :", nom, flush=True)
+            else: e["rates"]["gemini : " + x["nom"]] = defaut
+        except Exception as ex:
+            e["rates"]["gemini : " + x["nom"]] = str(ex)[:160]
+    _sauver(f, e)
+    return gardes
+
+
+def rejuger(n=3):
+    """Les effets gardés sur contrôle mécanique seulement (« verifie »: « mecanique ») repassent devant une IA de vision dès
+    qu'il y en a une ; refusés → retirés."""
+    out = []
+    for f in sorted(EFFETS.glob("*.json")):
+        try: g = json.loads(f.read_text())
+        except Exception: continue
+        if g.get("verifie") != "mecanique": continue
+        mp4 = rendre(g, g.get("parametres"), 3.5, f"/tmp/rejuge_{f.stem}.mp4")
+        ok, defaut = juge(mp4) if mp4 else (False, "rendu vide")
+        if defaut.startswith("juge indisponible"): break
+        if ok: g["verifie"] = "ia"; f.write_text(json.dumps(g, ensure_ascii=False, indent=1)); out.append(f.stem)
+        else: f.unlink(); out.append("retiré " + f.stem)
+        if len(out) >= n: break
+    return out
+
+
 def _sauver(f, e):
     """N'écrit que ce que cette tranche a ajouté (son fichier)."""
     m = e.pop("_mien")
-    for k in ("essayes", "gardes", "inventes_essayes"):
+    for k in ("essayes", "gardes", "inventes_essayes", "gemini_vus"):
         m[k] = sorted(set(m.get(k, [])) | (set(e.get(k, [])) - set(e.get("_avant_" + k, []))))
     m["rates"] = {**m.get("rates", {}), **e.get("rates", {})}
     f.write_text(json.dumps(m, ensure_ascii=False, indent=1))

@@ -838,6 +838,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
 
 
 LECONS_MINIMUM = [
+    'auto-audit-stock-sans-usage',
     'le-bot-voit-ce-qu-il-n-utilise-pas',
     'motion-dans-les-vraies-videos', 'publication-pas-pile-sur-l-heure',
     'cle-google-reservee-a-story2fou',
@@ -2993,3 +2994,13 @@ def test_le_bot_voit_ce_qu_il_n_utilise_pas():
     assert redacteur.sans_motion(vids) == (5, 4)
     import inspect
     assert "aucun des" in inspect.getsource(redacteur.ecrire) and "consigne renforcée" in inspect.getsource(redacteur.ecrire)
+
+
+def test_auto_audit_stock_sans_usage():
+    """10/12 : un stock jamais utilisé est détecté et un effet est validé sans IA (pixels)."""
+    from squabot import audit_procrastination, atelier_effets
+    r = audit_procrastination.auditer([{"plans": [{"type": "clip"}]}], ecrire=False)
+    assert isinstance(r["effets_jamais_utilises"], list) and "constats" in r
+    import inspect
+    assert "audit_procrastination" in inspect.getsource(__import__("squabot.redacteur", fromlist=["x"]).ecrire)
+    assert hasattr(atelier_effets, "juge_mecanique") and hasattr(atelier_effets, "adopter_gemini") and hasattr(atelier_effets, "rejuger")

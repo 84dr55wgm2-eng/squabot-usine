@@ -522,6 +522,10 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             corps[0]["text"] += (f"\nALERTE : aucun des {total} derniers scripts n'a de plan motion design. Dans CE script, place au moins "
                                  "2 plans motion, avec un modèle de la liste ; c'est un défaut que le bot doit corriger lui-même.")
             print(f"  motion : {sans}/{total} derniers scripts sans plan motion → consigne renforcée", flush=True)
+        try:
+            from .audit_procrastination import consigne as _audit
+            corps[0]["text"] += _audit(vids)
+        except Exception as ex: print("  audit indisponible :", str(ex)[:100], flush=True)
     if os.environ.get("SQUABOT_VITRINE"):     # 08/12 (créateur) : vidéo vitrine, jamais publiée — tout ce que le moteur sait faire
         corps[0]["text"] += ("\n\nMODE VITRINE (essai non publié) : vidéo d'environ 60 secondes, 22 à 30 plans, une coupe toutes "
             "les 1,5 à 2,5 s. Utilise AU MOINS une fois chaque outil du moteur : clips 𝕏 (plusieurs différents, jamais le même "
