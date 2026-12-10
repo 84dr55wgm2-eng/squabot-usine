@@ -2052,5 +2052,16 @@
   "motif": "(vision, vu deux fois)",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "script-recu-jamais-perdu": {
+  "id": "script-recu-jamais-perdu",
+  "date": "2026-12-10",
+  "symptome": "Deux scripts du relais (Story2fou 10/12 15 h et 11/12 10 h) perdus : la passerelle effaçait la demande avant de ranger le script, puis plantait sur « No module named 'numpy' ».",
+  "regle": "On n'efface une demande qu'après avoir rangé sa réponse ; un atelier installe tout ce que son code importe (vérifié par un test).",
+  "garde": "passerelle.scripts garde la demande si le rangement échoue ; passerelle.yml installe numpy et soundfile.",
+  "etape": "ecriture",
+  "motif": "scripts Gemini : No module named",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

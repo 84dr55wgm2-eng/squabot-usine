@@ -500,20 +500,32 @@ def scripts():
         except Exception as e: print("  script Gemini illisible :", str(e)[:100], flush=True); continue
         f = ATTENTE() / f"{v.get('id', '')}.json"
         if not f.exists(): continue
-        a = json.loads(f.read_text()); f.unlink()
+        # 10/12 : la demande était effacée AVANT d'être traitée ; l'atelier plantait ensuite (module manquant) et le script
+        # du relais était perdu sans trace. Elle n'est retirée qu'une fois la vidéo rangée ou le script vraiment refusé.
+        a = json.loads(f.read_text())
+        try: v = _ranger(v, a, vids, du_relais, r, config, qualite)
+        except Exception as e:
+            print(f"  script reçu pour {a.get('cid')} {a.get('creneau')} non rangé (demande gardée) : {str(e)[:150]}", flush=True); continue
+        f.unlink()
+        if v: faits.append(v["id"]); print(f"  écrite par le conseiller Gemini : {v['id']} pour {a['creneau']}", flush=True)
+    return faits
+
+
+def _ranger(v, a, vids, du_relais, r, config, qualite):
+    """Complète, contrôle et range un script reçu. → la vidéo, ou None s'il est refusé (créneau déjà pris, reproche bloquant)."""
+    if True:
         if any(w.get("compte") == a["cid"] and str(w.get("date_prevue", ""))[:16] == a["creneau"][:16]
                and w.get("statut") not in ("rejete", "perimee") for w in vids):
-            print(f"  {a['cid']} {a['creneau']} : créneau déjà rempli entre-temps", flush=True); continue
+            print(f"  {a['cid']} {a['creneau']} : créneau déjà rempli entre-temps", flush=True); return None
         theme = config.themes().get(a["theme"], {})
         v.pop("id", None)
         v = r.completer(v, a["cid"], theme, a["mode"], a["matiere"], a["creneau"])
         bloq, _ = qualite.controler(v, vids)
-        if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); continue
+        if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); return None
         v["redige_par"] = "claude (relais)" if du_relais else "gemini-chat (passerelle)"
         d = config.RACINE / "data" / "videos" / v["id"]
         d.mkdir(parents=True, exist_ok=True); (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
-        faits.append(v["id"]); print(f"  écrite par le conseiller Gemini : {v['id']} pour {a['creneau']}", flush=True)
-    return faits
+        return v
 
 
 # 09/12 (créateur : « le bot doit toujours être en train d'écrire à Gemini, jamais de stop ; une tâche bloquée attend sa
