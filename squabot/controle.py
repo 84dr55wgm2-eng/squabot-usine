@@ -209,6 +209,10 @@ def controler(v, mp4, ia=False):
                 pb.append({"gravite": GRAVE, "quoi": f"GTA à l'image ({int(g['part'] * 100)} % des images, mesure CLIP) : interdit sur "
                            f"cette chaîne (leçon gta-a-l-image)", "ou": "toute la vidéo"})
         except Exception as e: print("  mesure GTA impossible :", str(e)[:120], flush=True)
+    try:                                           # 10/12 : les yeux compilés (sujets, textes lus, netteté, saccades) — constats « conseil », jamais bloquants
+        from . import regard
+        pb += regard.regarder(v, mp4)
+    except Exception as e: print("  yeux compilés ignorés :", str(e)[:80], flush=True)
     mvt = mouvement_local(mp4)
     if v.get("theme") == "drama-objets" and v.get("video_h3_url") and mvt is not None and mvt < SEUIL_MOUVEMENT:
         pb.append({"gravite": GRAVE, "quoi": f"personnages quasi immobiles (mouvement {mvt:g} < {SEUIL_MOUVEMENT:g}) : un diaporama, "

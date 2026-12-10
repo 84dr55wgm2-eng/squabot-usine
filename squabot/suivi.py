@@ -1,0 +1,233 @@
+"""10/12 (créateur : « attaque le suivi » ; liste de pistes : suivi du sujet, mouvement vu sans IA).
+Le bot SUIT ce qui bouge à l'image, d'image en image, sans IA payante ni carte graphique :
+  - détecteur YOLOX (licence Apache 2.0, modèle ONNX, tourne avec onnxruntime sur processeur) : personnes, ballons, voitures, animaux… ;
+  - suivi par recouvrement des boîtes d'une image à l'autre (principe de ByteTrack : on garde aussi les détections faibles
+    pour ne pas perdre un sujet flou ou à moitié caché) ;
+  - choix du SUJET (grand, présent longtemps, au centre, qui bouge) ;
+  - trajectoire lissée du cadre vertical : la caméra suit le sujet sans trembler ni courir derrière lui ;
+  - mesures du mouvement sans IA : saccades (images répétées), énergie, part de l'écran occupée.
+Trois usages : recadrage 9:16 qui suit l'action (fabrique), yeux du bot sur le mouvement (contrôle), étiquettes et repères
+qui suivent un objet sur le vrai clip (incrustations)."""
+import os, subprocess
+from pathlib import Path
+
+MODELE_URL = "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx"
+TAILLE = 416
+CLASSES = {0: "personne", 1: "vélo", 2: "voiture", 3: "moto", 5: "bus", 7: "camion", 14: "oiseau", 15: "chat", 16: "chien", 17: "cheval",
+           18: "mouton", 19: "vache", 20: "éléphant", 21: "ours", 22: "zèbre", 23: "girafe", 32: "ballon", 36: "skate", 37: "surf", 38: "raquette",
+           62: "écran", 63: "ordinateur", 67: "téléphone"}
+POIDS = {"personne": 1.0, "ballon": 1.6, "chien": 1.2, "chat": 1.2, "voiture": 0.9, "moto": 1.0}        # ce que l'œil suit d'abord
+_SESSION = [None]
+
+
+def _modele():
+    """Le fichier du détecteur, téléchargé une fois (20 Mo). → chemin, ou None si absent et sans réseau."""
+    f = Path(os.environ.get("SQUABOT_MODELES") or Path.home() / ".cache" / "squabot-modeles") / "yolox_tiny.onnx"
+    if not f.exists() or f.stat().st_size < 5_000_000:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["curl", "-s", "-L", "--max-time", "180", "-o", str(f), MODELE_URL], capture_output=True)
+    return f if f.exists() and f.stat().st_size >= 5_000_000 else None
+
+
+def _session():
+    if _SESSION[0] is None:
+        try:
+            import onnxruntime as ort
+            f = _modele()
+            if f is None: _SESSION[0] = False
+            else:
+                o = ort.SessionOptions(); o.intra_op_num_threads = max(1, min(4, os.cpu_count() or 2))
+                _SESSION[0] = ort.InferenceSession(str(f), o, providers=["CPUExecutionProvider"])
+        except Exception as e:
+            print(f"  suivi : détecteur indisponible ({str(e)[:80]})", flush=True); _SESSION[0] = False
+    return _SESSION[0] or None
+
+
+def _iou(a, b):
+    x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    return inter / max(1e-9, (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
+
+
+def detecter(image, seuil=0.25):
+    """Une image BGR → [(x1, y1, x2, y2, score, classe)] en fractions de l'image (0 à 1)."""
+    import numpy as np, cv2
+    s = _session()
+    if s is None: return []
+    h, l = image.shape[:2]; k = min(TAILLE / h, TAILLE / l)
+    toile = np.full((TAILLE, TAILLE, 3), 114, np.uint8)
+    r = cv2.resize(image, (int(l * k), int(h * k))); toile[:r.shape[0], :r.shape[1]] = r
+    out = s.run(None, {s.get_inputs()[0].name: toile.transpose(2, 0, 1)[None].astype(np.float32)})[0][0]
+    grilles, pas = [], []
+    for p in (8, 16, 32):
+        n = TAILLE // p; gx, gy = np.meshgrid(np.arange(n), np.arange(n))
+        grilles.append(np.stack((gx, gy), 2).reshape(-1, 2)); pas.append(np.full((n * n, 1), p))
+    g, p = np.concatenate(grilles), np.concatenate(pas)
+    xy = (out[:, :2] + g) * p; wh = np.exp(out[:, 2:4]) * p
+    scores = out[:, 4:5] * out[:, 5:]; cl = scores.argmax(1); sc = scores.max(1)
+    garde = [i for i in np.where(sc >= seuil)[0] if int(cl[i]) in CLASSES]
+    boites = sorted(((float(xy[i, 0] - wh[i, 0] / 2) / k / l, float(xy[i, 1] - wh[i, 1] / 2) / k / h, float(xy[i, 0] + wh[i, 0] / 2) / k / l,
+                      float(xy[i, 1] + wh[i, 1] / 2) / k / h, float(sc[i]), int(cl[i])) for i in garde), key=lambda b: -b[4])
+    out2 = []
+    for b in boites:                                                   # on retire les doublons d'un même objet
+        if all(_iou(b, c) < 0.5 or b[5] != c[5] for c in out2): out2.append(tuple(min(1.0, max(0.0, v)) for v in b[:4]) + b[4:])
+    return out2[:40]
+
+
+def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
+    """Suit les objets du passage. → {"pistes": [{"id", "classe", "points": [(t, cx, cy, l, h, score)]}], "largeur", "hauteur", "instants"}.
+    t est compté depuis `debut`. Une piste survit à 0,6 s d'absence (sujet caché, flou de bougé)."""
+    import numpy as np, cv2
+    cap = cv2.VideoCapture(str(mp4))
+    if not cap.isOpened() or _session() is None: return None
+    L, H = int(cap.get(3)), int(cap.get(4))
+    pistes, actives, suivant, instants, brut = [], [], 0, [], []
+    n = max(2, int(duree * par_seconde))
+    for i in range(n):
+        t = i / par_seconde
+        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000); ok, im = cap.read()
+        if not ok: break
+        instants.append(t)
+        det = detecter(im, 0.12); brut.append([(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)) for d in det]); fortes = [d for d in det if d[4] >= 0.35]; faibles = [d for d in det if d[4] < 0.35]
+        libres = list(actives)
+        for lot, mini in ((fortes, 0.25), (faibles, 0.4)):              # d'abord les détections sûres, puis les faibles pour les pistes restées seules
+            for d in lot:
+                best, bi = None, mini
+                for p in libres:
+                    if p["classe"] != d[5]: continue
+                    v = _iou(p["boite"], d)
+                    if v > bi: best, bi = p, v
+                if best is not None:
+                    libres.remove(best); best["boite"] = d[:4]; best["vu"] = t
+                    best["points"].append((round(t, 2), round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)))
+                elif lot is fortes:                                    # une nouvelle piste ne naît que d'une détection sûre
+                    p = {"id": suivant, "classe": d[5], "boite": d[:4], "vu": t,
+                         "points": [(round(t, 2), round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2))]}
+                    suivant += 1; actives.append(p); pistes.append(p)
+        actives = [p for p in actives if t - p["vu"] <= 0.6]
+    cap.release()
+    return {"pistes": [{"id": p["id"], "classe": CLASSES[p["classe"]], "points": p["points"]} for p in pistes if len(p["points"]) >= 2],
+            "largeur": L, "hauteur": H, "instants": instants, "brut": brut}
+
+
+def sujet(s):
+    """La piste que l'œil suit : grande, longtemps à l'image, plutôt au centre, qui bouge, d'une classe qui compte. → piste ou None."""
+    if not s or not s["pistes"]: return None
+    n = max(1, len(s["instants"]))
+    def note(p):
+        pts = p["points"]; surf = sum(x[3] * x[4] for x in pts) / len(pts); pres = len(pts) / n
+        centre = 1 - min(1.0, abs(sum(x[1] for x in pts) / len(pts) - 0.5) * 1.6)
+        bouge = min(0.3, max(x[1] for x in pts) - min(x[1] for x in pts))
+        return (surf ** 0.5) * pres * (0.5 + 0.5 * centre) * (1 + 2 * bouge) * POIDS.get(p["classe"], 0.8)
+    p = max(s["pistes"], key=note)
+    return p if len(p["points"]) / n >= 0.3 else None
+
+
+def foyer(s):
+    """Où regarder à chaque instant quand il n'y a pas UN sujet mais une ACTION (match, course, foule). → ([x ou None], genre) ou (None, "").
+    Plan large de sport = au moins 4 personnes petites à l'image la moitié du temps. Le foyer est alors :
+      - le ballon quand on le voit (il mène le jeu) ; un ballon isolé loin de tous les joueurs est ignoré (faux ballon : logo, tête, lampe) ;
+      - sinon le groupe de joueurs le plus dense (là où ça se joue), pas la moyenne de tout le terrain ;
+      - entre deux apparitions du ballon, on garde sa dernière place 0,8 s puis on revient au groupe."""
+    if not s or not s.get("brut"): return None, ""
+    larges = 0
+    for det in s["brut"]:
+        pers = [d for d in det if d[0] == "personne" and d[5] >= 0.3]
+        if len(pers) >= 4 and sorted(d[4] for d in pers)[len(pers) // 2] < 0.45: larges += 1
+    if larges < 0.5 * len(s["brut"]): return None, ""
+    xs, vu_ballon, n_ballon = [], None, 0
+    for t, det in zip(s["instants"], s["brut"]):
+        pers = [d for d in det if d[0] == "personne" and d[5] >= 0.25]
+        groupe = None
+        if pers:                                                       # le groupe le plus dense : la personne qui a le plus de voisins à moins de 18 % de la largeur
+            dens = [(sum(q[3] * q[4] for q in pers if abs(q[1] - d[1]) < 0.18), d) for d in pers]
+            m = max(dens, key=lambda z: z[0])[1]; proches = [q for q in pers if abs(q[1] - m[1]) < 0.18]
+            groupe = sum(q[1] * q[3] * q[4] for q in proches) / max(1e-6, sum(q[3] * q[4] for q in proches))
+        ballons = [d for d in det if d[0] == "ballon" and d[5] >= 0.15 and d[3] < 0.08 and any(abs(q[1] - d[1]) < 0.22 for q in pers)]
+        if ballons:
+            b = max(ballons, key=lambda d: d[5]) if vu_ballon is None else min(ballons, key=lambda d: abs(d[1] - vu_ballon[1]))
+            vu_ballon = (t, b[1]); n_ballon += 1
+            xs.append(b[1] if groupe is None else 0.7 * b[1] + 0.3 * groupe)            # le ballon mène, les joueurs autour restent dans le cadre
+        elif vu_ballon and t - vu_ballon[0] <= 0.8: xs.append(vu_ballon[1] if groupe is None else 0.5 * vu_ballon[1] + 0.5 * groupe)
+        else: xs.append(groupe)
+    if all(x is None for x in xs): return None, ""
+    return xs, ("ballon" if n_ballon >= 0.25 * len(xs) else "groupe")
+
+
+def trajectoire(s, piste=None, part_cadre=None, xs=None):
+    """Centre horizontal du cadre vertical au fil du temps : [(t, x)] avec x en fraction de la largeur source.
+    Le cadre ne bouge pas tant que le sujet reste dans son tiers central (pas de tremblement), se déplace à vitesse limitée
+    (pas de coup de fouet) et la courbe est lissée. → liste, ou None s'il n'y a pas de sujet net."""
+    if xs is None:
+        piste = piste or sujet(s)
+        if piste is None: return None
+    if part_cadre is None: part_cadre = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"]))      # largeur du cadre 9:16 dans la source
+    if part_cadre >= 0.98: return None                                 # source déjà verticale : rien à suivre
+    ts = s["instants"]
+    if xs is None:
+        pts = {x[0]: x[1] for x in piste["points"]}; xs, dernier = [], None
+        for t in ts:                                                   # trous comblés par la dernière position connue
+            if round(t, 2) in pts: dernier = pts[round(t, 2)]
+            xs.append(dernier)
+    else:
+        xs, dernier = list(xs), None
+        for i, x in enumerate(xs):
+            if x is None: xs[i] = dernier
+            else: dernier = x
+    premier = next((x for x in xs if x is not None), 0.5); xs = [premier if x is None else x for x in xs]
+    xs = [sum(xs[max(0, i - 2):i + 3]) / len(xs[max(0, i - 2):i + 3]) for i in range(len(xs))]      # lissage
+    morte, cam, out = part_cadre * 0.17, xs[0], []
+    vmax = 0.28 * (ts[1] - ts[0] if len(ts) > 1 else 0.2)              # au plus 28 % de la largeur par seconde
+    for t, x in zip(ts, xs):
+        ecart = x - cam
+        if abs(ecart) > morte: cam += max(-vmax, min(vmax, ecart - morte * (1 if ecart > 0 else -1)))
+        out.append((t, min(1 - part_cadre / 2, max(part_cadre / 2, cam))))
+    out = [(t, sum(v for _, v in out[max(0, i - 1):i + 2]) / len(out[max(0, i - 1):i + 2])) for i, (t, _) in enumerate(out)]
+    return [(round(t, 2), round(x, 4)) for t, x in out]
+
+
+def expression(traj, maxi=10):
+    """La trajectoire en expression ffmpeg de `t` (interpolation entre au plus `maxi` points). Constante → simple nombre."""
+    if not traj: return None
+    if max(x for _, x in traj) - min(x for _, x in traj) < 0.012: return f"{sum(x for _, x in traj) / len(traj):.4f}"
+    pas = max(1, (len(traj) - 1) // (maxi - 1)); cles = traj[::pas]
+    if cles[-1] != traj[-1]: cles.append(traj[-1])
+    e = f"{cles[-1][1]:.4f}"
+    for (t0, x0), (t1, x1) in reversed(list(zip(cles, cles[1:]))):
+        e = f"if(lt(t,{t1:.2f}),{x0:.4f}+({x1 - x0:.4f})*(t-{t0:.2f})/{max(0.01, t1 - t0):.2f},{e})"
+    return f"({e})"
+
+
+def axe(mp4, debut, duree):
+    """Pour la fabrique : l'expression du centre du cadre vertical qui suit le sujet, et ce qui a été suivi.
+    → (expression, {"classe", "presence", "course"}) ou (None, {}) : la fabrique garde alors son centre d'action habituel."""
+    try:
+        s = suivre(mp4, debut, duree)
+        xs, genre = foyer(s)
+        if xs is not None:                                             # plan large de sport : on suit l'action (ballon, groupe), pas une personne
+            tr = trajectoire(s, xs=xs)
+            if tr: return expression(tr), {"classe": "action:" + genre, "presence": round(sum(1 for x in xs if x is not None) / len(xs), 2),
+                                           "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3)}
+        p = sujet(s); tr = trajectoire(s, p)
+        if not tr: return None, {}
+        return expression(tr), {"classe": p["classe"], "presence": round(len(p["points"]) / max(1, len(s["instants"])), 2),
+                                "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3)}
+    except Exception as e:
+        print(f"  suivi impossible ({str(e)[:80]}) : centre d'action habituel", flush=True); return None, {}
+
+
+def mouvement(mp4, debut=0.0, duree=None, par_seconde=12):
+    """Ce que le bot voit du MOUVEMENT sans IA : {"energie" (0-1), "saccades" (part d'images répétées au milieu d'un mouvement),
+    "fige" (part du temps sans aucun mouvement), "coupes" (par seconde)}. Une vidéo fluide : saccades < 0,08."""
+    import numpy as np
+    cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{debut:g}"] + (["-t", f"{duree:g}"] if duree else []) + \
+          ["-i", str(mp4), "-vf", f"fps={par_seconde},scale=96:54,format=gray", "-f", "rawvideo", "-"]
+    r = subprocess.run(cmd, capture_output=True)
+    n = len(r.stdout) // (96 * 54)
+    if n < 4: return {}
+    im = np.frombuffer(r.stdout[:n * 96 * 54], np.uint8).reshape(n, 54, 96).astype(np.int16)
+    d = np.abs(im[1:] - im[:-1]).mean(axis=(1, 2)) / 255                # différence entre images voisines
+    bouge = d > 0.004; arret = d < 0.0008
+    sacc = sum(1 for i in range(1, len(d) - 1) if arret[i] and bouge[i - 1] and bouge[i + 1])       # image répétée ENTRE deux images qui bougent
+    return {"energie": round(float(min(1.0, d.mean() * 12)), 3), "saccades": round(sacc / max(1, int(bouge.sum())), 3),
+            "fige": round(float(arret.mean()), 3), "coupes": round(float((d > 0.12).sum()) / max(0.1, n / par_seconde), 2)}

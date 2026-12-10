@@ -1931,5 +1931,27 @@
   "motif": "motion|3d|relief|verre|chrome|powerpoint|plat",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "essai-ne-meurt-plus-a-l-ecriture": {
+  "id": "essai-ne-meurt-plus-a-l-ecriture",
+  "date": "2026-12-10",
+  "symptome": "La vidéo d'essai demandée par le créateur échouait 7 fois sur 9 sur « réécriture impossible » — soit aucune IA ne répondait (quotas), soit un reproche de script restait (forme répétée, clips trop courts) — et rien n'était montré.",
+  "regle": "Une vidéo d'essai n'est jamais publiée : elle sert à montrer le montage. Elle ne s'arrête donc jamais à l'écriture : brouillon le moins reproché gardé, sinon la version la plus riche, sinon le dernier script connu (essai précédent, puis vidéo d'origine). Seul un brouillon cassé (aucun plan, script coupé ou trop court) est écarté.",
+  "garde": "redacteur.ecrire(essai_libre=True) garde le moins pire ; redacteur.refaire (vitrine) reprend le dernier script connu et n'exige plus de nouveau clip.",
+  "etape": "ecriture",
+  "motif": "réécriture impossible|vitrine|essai",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
+ },
+ "cadre-suit-le-sujet": {
+  "id": "cadre-suit-le-sujet",
+  "date": "2026-12-10",
+  "symptome": "Le cadre vertical restait sur un centre fixe (centre du mouvement) pendant tout le plan — sujet qui sort du cadre, joueur coupé, action de match hors champ ; et le contrôle jugeait la vidéo sans savoir ce qu'il y a à l'image.",
+  "regle": "Le cadre vertical suit ce qu'on regarde : la piste la plus importante (personne, animal, véhicule) ; en plan large de sport, le ballon quand on le voit, sinon le groupe de joueurs le plus dense. Zone morte, vitesse limitée, lissage : jamais de tremblement. Le contrôle reçoit une fiche de vision (sujets suivis, textes lus avec leur place, netteté, saccades) faite d'outils libres empilés, sans IA payante ; ses constats sont des conseils, jamais un rejet.",
+  "garde": "suivi.axe (YOLOX + suivi + suivi.foyer) branché dans fabrique.vertical ; regard.fiche / regard.constats branchés dans controle.controler (vision.json à côté de la vidéo) ; sans modèle disponible, repli sur le centre du mouvement.",
+  "etape": "fabrication",
+  "motif": "cadrage|recadrage|sujet coupé|hors champ|suivi|aveugle",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

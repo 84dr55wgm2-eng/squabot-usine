@@ -1,0 +1,202 @@
+"""10/12 (créateur : « compiler plusieurs outils pour qu'il voie enfin ; ne te limite pas »).
+LES YEUX COMPILÉS DU BOT. Aucun outil ne voit tout : on en empile plusieurs, chacun fiable sur UNE chose, gratuits, sur processeur.
+Chaque capteur est indépendant : s'il manque (modèle absent, bibliothèque non installée), sa colonne est vide et rien ne bloque.
+Le tout donne une FICHE DE VISION : des faits minutés (ce qui est à l'image, où, comment ça bouge, ce qui est écrit), puis des
+CONSTATS précis (plan, seconde, zone, valeur). L'IA (Gemini, regard local) ne juge plus à l'aveugle : elle reçoit la fiche.
+
+Capteurs en service :
+  mouvement  énergie, saccades, images figées, coupes                        (suivi.mouvement, sans modèle)
+  image      netteté, lumière, contraste, couleurs, par seconde             (OpenCV, sans modèle)
+  sujets     personnes, ballons, véhicules, animaux suivis d'image en image  (suivi.suivre, YOLOX Apache 2.0)
+  textes     tout ce qui est écrit à l'écran, avec sa place                  (RapidOCR = PaddleOCR en ONNX, Apache 2.0)
+Capteurs prévus (colonnes déjà réservées) : visages et expressions, saillance (où va l'œil), note esthétique, sons (rires, cris,
+applaudissements), profondeur, ressemblance aux références (étalon)."""
+import json, re, subprocess
+from pathlib import Path
+
+ZONE_INTERFACE = {"bas": 0.86, "droite": 0.86}     # sous 86 % de la hauteur et à droite de 86 % : boutons et légende de YouTube Shorts
+_OCR = [None]
+
+
+def _ocr():
+    """Lecteur de texte : rapidocr (celui de la fabrique), sinon son ancien paquet rapidocr_onnxruntime. Faux s'il n'y en a aucun."""
+    if _OCR[0] is None:
+        _OCR[0] = False
+        for module in ("rapidocr", "rapidocr_onnxruntime"):
+            try:
+                _OCR[0] = getattr(__import__(module), "RapidOCR")(); break
+            except Exception: continue
+        if not _OCR[0]: print("  regard : lecture de texte indisponible", flush=True)
+    return _OCR[0] or None
+
+
+def _lire(o, im):
+    """→ [(boîte de 4 points, texte, confiance)] quel que soit le paquet."""
+    r = o(im)
+    if hasattr(r, "txts"): return list(zip(r.boxes if r.boxes is not None else [], r.txts or [], r.scores or []))
+    return [(b, t, c) for b, t, c in (r[0] or [])]
+
+
+def _images(mp4, pas=1.0, hauteur=640):
+    """Une image toutes les `pas` secondes → [(t, image BGR)] (hauteur réduite : assez pour lire un texte et voir une personne)."""
+    import cv2
+    cap = cv2.VideoCapture(str(mp4)); out = []
+    if not cap.isOpened(): return out
+    duree = cap.get(cv2.CAP_PROP_FRAME_COUNT) / max(1.0, cap.get(cv2.CAP_PROP_FPS)); t = pas / 2
+    while t < duree:
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, im = cap.read()
+        if not ok: break
+        h, l = im.shape[:2]; out.append((round(t, 2), cv2.resize(im, (max(2, int(l * hauteur / h)), hauteur)) if h > hauteur else im)); t += pas
+    cap.release(); return out
+
+
+def image(im):
+    """Qualité mesurée d'une image, sans modèle : netteté (variance du laplacien), lumière, contraste, couleur, parts brûlée et bouchée."""
+    import cv2, numpy as np
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); b, v, r = [c.astype(np.float32) for c in cv2.split(im)]
+    rg, yb = r - v, (r + v) / 2 - b
+    return {"nettete": round(float(cv2.Laplacian(g, cv2.CV_64F).var()), 1), "lumiere": round(float(g.mean()) / 255, 3), "contraste": round(float(g.std()) / 255, 3),
+            "couleur": round(float(np.sqrt(rg.std() ** 2 + yb.std() ** 2) + 0.3 * np.sqrt(rg.mean() ** 2 + yb.mean() ** 2)) / 100, 3),
+            "brule": round(float((g > 250).mean()), 3), "bouche": round(float((g < 6).mean()), 3)}
+
+
+def textes(im):
+    """Ce qui est écrit sur l'image → [{"texte", "x1", "y1", "x2", "y2" (fractions), "sur"}]."""
+    o = _ocr()
+    if o is None: return []
+    try: res = _lire(o, im)
+    except Exception: return []
+    h, l = im.shape[:2]; out = []
+    for boite, txt, conf in res:
+        try: conf = float(conf)
+        except Exception: conf = 0.0
+        if conf < 0.6 or len(str(txt).strip()) < 2: continue
+        xs, ys = [p[0] for p in boite], [p[1] for p in boite]
+        out.append({"texte": str(txt).strip(), "x1": round(min(xs) / l, 3), "y1": round(min(ys) / h, 3), "x2": round(max(xs) / l, 3), "y2": round(max(ys) / h, 3), "sur": round(conf, 2)})
+    return out
+
+
+def fiche(mp4, plans=None, pas=1.0):
+    """La fiche de vision d'une vidéo. `plans` = [(n, début, fin)] facultatif (sinon un seul plan = toute la vidéo).
+    → {"duree", "mouvement", "secondes": [{t, image, textes, sujets}], "plans": [{n, debut, fin, mouvement, sujet}], "capteurs"}."""
+    from . import suivi
+    capteurs = {"mouvement": True, "image": True, "sujets": suivi._session() is not None, "textes": _ocr() is not None,
+                "visages": False, "saillance": False, "esthetique": False, "sons": False, "profondeur": False, "etalon": False}
+    ims = _images(mp4, pas)
+    if not ims: return {}
+    duree = ims[-1][0] + pas / 2
+    secondes = []
+    for t, im in ims:
+        s = {"t": t, "image": image(im), "textes": textes(im) if capteurs["textes"] else []}
+        if capteurs["sujets"]:
+            s["sujets"] = [{"classe": suivi.CLASSES[d[5]], "x1": round(d[0], 3), "y1": round(d[1], 3), "x2": round(d[2], 3), "y2": round(d[3], 3), "sur": round(d[4], 2)}
+                           for d in suivi.detecter(im, 0.3)]
+        secondes.append(s)
+    out_plans = []
+    for n, d, f in (plans or [(1, 0.0, duree)]):
+        p = {"n": n, "debut": round(d, 2), "fin": round(f, 2), "mouvement": suivi.mouvement(mp4, d, max(0.5, f - d))}
+        if capteurs["sujets"] and f - d >= 0.8:
+            s = suivi.suivre(mp4, d, min(8.0, f - d), par_seconde=4); sj = suivi.sujet(s)
+            if sj:
+                pts = sj["points"]
+                p["sujet"] = {"classe": sj["classe"], "presence": round(len(pts) / max(1, len(s["instants"])), 2),
+                              "part_ecran": round(sum(x[3] * x[4] for x in pts) / len(pts), 3), "centre_x": round(sum(x[1] for x in pts) / len(pts), 3),
+                              "course_x": round(max(x[1] for x in pts) - min(x[1] for x in pts), 3),
+                              "touche_bord": round(sum(1 for x in pts if x[1] - x[3] / 2 < 0.01 or x[1] + x[3] / 2 > 0.99) / len(pts), 2)}
+        out_plans.append(p)
+    return {"duree": round(duree, 2), "mouvement": suivi.mouvement(mp4), "secondes": secondes, "plans": out_plans, "capteurs": capteurs}
+
+
+def _norm(t): return re.sub(r"[^a-z0-9àâäçéèêëîïôöùûüÿœ]+", " ", str(t).lower()).strip()
+
+
+def constats(f, script="", incrustes=()):
+    """Les faits de la fiche qui méritent une action, chacun avec plan/seconde, zone et valeur chiffrée.
+    `script` et `incrustes` (nos propres titres, source, pseudo…) servent à distinguer NOTRE texte de celui du clip.
+    Gravité « conseil » : ces constats renseignent le monteur et l'IA ; ils ne jettent rien tant qu'ils n'ont pas été vérifiés sur le stock."""
+    if not f: return []
+    out, notre = [], _norm(script + " " + " ".join(incrustes))
+    def plan_de(t): return next((p["n"] for p in f["plans"] if p["debut"] <= t < p["fin"]), None)
+    coupes, etrangers = {}, {}
+    for s in f["secondes"]:
+        t = s["t"]
+        for x in s["textes"]:
+            mots = [m for m in _norm(x["texte"]).split() if len(m) >= 3]
+            a_nous = bool(mots) and sum(1 for m in mots if m in notre) / len(mots) >= 0.6
+            # un texte du clip tranché par le bord gauche ou droit (filigrane coupé, légende étrangère qui dépasse)
+            if (x["x1"] <= 0.004 or x["x2"] >= 0.996) and not a_nous and len(x["texte"]) >= 4:
+                coupes.setdefault(x["texte"][:40], []).append((t, x))
+            if not a_nous and mots: etrangers.setdefault(" ".join(mots)[:40], []).append((t, x))
+            # notre texte dans la zone des boutons de YouTube Shorts
+            if a_nous and (x["y2"] > ZONE_INTERFACE["bas"] + 0.06 or (x["x2"] > ZONE_INTERFACE["droite"] + 0.1 and x["y1"] > 0.55)):
+                out.append({"gravite": "conseil", "quoi": f"notre texte « {x['texte'][:30]} » passe sous les boutons de YouTube",
+                            "ou": f"plan {plan_de(t)}, {t:g} s, bas de l'écran (y jusqu'à {x['y2']:.0%})", "action": "remonter le texte au-dessus de 86 % de la hauteur"})
+            # un texte posé sur la tête d'une personne
+            for p in s.get("sujets") or []:
+                if p["classe"] != "personne" or p["y2"] - p["y1"] < 0.3: continue
+                tete = (p["x1"], p["y1"], p["x2"], p["y1"] + 0.24 * (p["y2"] - p["y1"]))
+                ix, iy = min(x["x2"], tete[2]) - max(x["x1"], tete[0]), min(x["y2"], tete[3]) - max(x["y1"], tete[1])
+                if a_nous and ix > 0 and iy > 0 and ix * iy > 0.5 * (x["x2"] - x["x1"]) * (x["y2"] - x["y1"]):
+                    out.append({"gravite": "conseil", "quoi": f"notre texte « {x['texte'][:30]} » couvre le visage de la personne",
+                                "ou": f"plan {plan_de(t)}, {t:g} s, zone x {x['x1']:.0%}-{x['x2']:.0%}, y {x['y1']:.0%}-{x['y2']:.0%}",
+                                "action": f"déplacer le texte sous y = {p['y1'] + 0.3 * (p['y2'] - p['y1']):.0%}"})
+        im = s["image"]
+        if im["bouche"] > 0.92: out.append({"gravite": "conseil", "quoi": "image presque entièrement noire", "ou": f"plan {plan_de(t)}, {t:g} s", "action": "remplacer le passage"})
+    for txt, vus in coupes.items():
+        t, x = vus[0]
+        out.append({"gravite": "conseil", "quoi": f"texte du clip coupé par le bord : « {txt} » ({len(vus)} s à l'écran)",
+                    "ou": f"plan {plan_de(t)}, dès {t:g} s, bord {'gauche' if x['x1'] <= 0.004 else 'droit'}, y {x['y1']:.0%}-{x['y2']:.0%}",
+                    "action": "recadrer pour l'exclure ou le montrer en entier (cadre large)"})
+    n = max(1, len(f["secondes"]))
+    for txt, vus in etrangers.items():                                 # un texte du clip présent presque tout le temps au même endroit : filigrane ou bandeau
+        if len(vus) / n >= 0.6 and max(v[1]["y1"] for v in vus) - min(v[1]["y1"] for v in vus) < 0.05:
+            x = vus[0][1]
+            out.append({"gravite": "conseil", "quoi": f"texte fixe du clip pendant {len(vus)} s sur {n} : « {txt} » (filigrane ou bandeau)",
+                        "ou": f"zone x {x['x1']:.0%}-{x['x2']:.0%}, y {x['y1']:.0%}-{x['y2']:.0%}", "action": "vérifier que ce n'est pas le logo d'un diffuseur ; sinon le laisser, source citée"})
+    for p in f["plans"]:
+        m, sj = p.get("mouvement") or {}, p.get("sujet")
+        if m.get("saccades", 0) >= 0.15:
+            out.append({"gravite": "conseil", "quoi": f"mouvement saccadé (une image sur {max(1, round(1 / m['saccades']))} répétée)", "ou": f"plan {p['n']}, {p['debut']:g}-{p['fin']:g} s",
+                        "action": "ne pas ralentir ce clip, ou interpoler les images"})
+        if sj and sj["touche_bord"] >= 0.7 and sj["part_ecran"] < 0.5 and sj["classe"] == "personne":
+            out.append({"gravite": "conseil", "quoi": f"le sujet (personne) est coupé par le bord pendant {sj['touche_bord']:.0%} du plan",
+                        "ou": f"plan {p['n']}, {p['debut']:g}-{p['fin']:g} s, centre du sujet à x = {sj['centre_x']:.0%}", "action": f"recentrer le cadre sur x = {sj['centre_x']:.0%} ou passer en cadre large"})
+    vus_, uniques = set(), []
+    for c in out:                                                      # un même constat n'est dit qu'une fois
+        cle = (c["quoi"][:50], str(c["ou"])[:14])
+        if cle not in vus_: vus_.add(cle); uniques.append(c)
+    return uniques
+
+
+def resume(f, maxi=1400):
+    """La fiche en quelques lignes lisibles, à donner à une IA avant qu'elle juge la vidéo (elle part des faits, pas de zéro)."""
+    if not f: return ""
+    m = f.get("mouvement") or {}
+    l = [f"Durée {f['duree']:g} s. Mouvement : énergie {m.get('energie')}, saccades {m.get('saccades')}, figé {m.get('fige')}, {m.get('coupes')} coupe(s)/s."]
+    for p in f["plans"]:
+        sj = p.get("sujet")
+        if sj: l.append(f"Plan {p['n']} ({p['debut']:g}-{p['fin']:g} s) : sujet = {sj['classe']}, {sj['part_ecran']:.0%} de l'écran, centre x {sj['centre_x']:.0%}, se déplace de {sj['course_x']:.0%}.")
+    lus = {}
+    for s in f["secondes"]:
+        for x in s["textes"]: lus.setdefault(x["texte"][:40], []).append(s["t"])
+    if lus: l.append("Textes lus à l'écran : " + " ; ".join(f"« {t} » ({v[0]:g}-{v[-1]:g} s)" for t, v in list(lus.items())[:14]))
+    flous = [s["t"] for s in f["secondes"] if s["image"]["nettete"] < 25]
+    if flous: l.append("Images peu nettes à : " + ", ".join(f"{t:g} s" for t in flous[:10]))
+    return "\n".join(l)[:maxi]
+
+
+def regarder(v, mp4):
+    """Pour le contrôle : calcule la fiche, la range à côté de la vidéo (vision.json) et rend les constats."""
+    try:
+        from .vision import phrases_des_plans
+        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout or 0)
+        plans = [(n, d, f) for n, d, f, _ in phrases_des_plans(v, dur)] or None
+        f = fiche(mp4, plans)
+        if not f: return []
+        incr = [str(v.get(k) or "") for k in ("titre", "accroche", "source", "credit")] + [str(p.get("texte") or "") for p in v.get("plans") or []]
+        c = constats(f, v.get("script") or "", incr)
+        f["constats"] = c
+        (Path(mp4).parent / "vision.json").write_text(json.dumps(f, ensure_ascii=False))
+        return c
+    except Exception as e:
+        print("  yeux compilés impossibles :", str(e)[:120], flush=True); return []

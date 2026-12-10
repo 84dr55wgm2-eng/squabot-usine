@@ -594,6 +594,14 @@ def vertical(f, d, vis, duree):
         b = bords_noirs(str(f), debut, duree)
         axe = ax
         cible = vis.get("cible_x")
+        if cible is None and z == 1 and not isinstance(vis.get("centre"), list) and os.environ.get("SQUABOT_SUIVI") != "0":
+            # 10/12 (leçon cadre-suit-le-sujet) : le cadre vertical SUIT ce qu'on regarde au lieu de rester sur un centre fixe.
+            # Personne, animal, véhicule : la piste la plus importante. Match en plan large : le ballon, sinon le groupe de joueurs.
+            # Zone morte + vitesse limitée + lissage : la caméra ne tremble pas. Rien de net à suivre → centre du mouvement, comme avant.
+            from . import suivi
+            e, quoi = suivi.axe(str(f), debut, min(12.0, duree * max(1.0, vit) + 0.6))
+            if e:
+                axe = e; print(f"    cadre qui suit : {quoi.get('classe')} (présent {quoi.get('presence', 0):.0%}, course {quoi.get('course', 0):.0%})", flush=True)
         if cible is not None and z == 1:
             # 05/12 (créateur : « décaler la vidéo progressivement à l'endroit où est l'autre perso, même ratio ») : la caméra
             # GLISSE en 0,6 s du centre de l'action vers ce que la voix désigne (flèche), puis s'arrête dessus. Plein écran.

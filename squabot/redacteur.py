@@ -410,7 +410,7 @@ def sans_motion(vids, n=8):
     return len(recents), sum(1 for v in recents if not any((p or {}).get("type") == "motion" for p in v["plans"]))
 
 
-def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerelle_dabord=True):
+def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerelle_dabord=True, essai_libre=False):
     if SYSTEME.startswith("[recette privée absente"):
         raise RuntimeError("consignes privées absentes : SQUABOT_DONNEES doit pointer vers le dépôt privé (recettes/)")
     registre = compte.get("registre", "jeune")
@@ -562,6 +562,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             from . import passerelle
             du_chat = passerelle.script_direct(cid, mode, creneau, messages, minutes=10)
         except Exception as e: print("  vitrine par le chat :", str(e)[:200], flush=True)
+    moins_pire = None          # 10/12 : vidéo d'essai (jamais publiée) → on garde le brouillon qui a le moins de reproches au lieu d'abandonner
     for essai in range(essais + 1):
         try:
             if du_chat is not None:
@@ -605,9 +606,12 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             v["redige_par"] = qui
             emballage.tournoi(v, compte, emballage.titres_gagnants(cid))   # écrire cinq titres, garder le meilleur
             return v
+        if essai_libre and not any(b.startswith(("aucun plan", "script coupé", "script trop court")) for b in bloq) and (moins_pire is None or len(bloq) < len(moins_pire.get("defauts_script") or [0] * 99)):
+            moins_pire = dict(v, redige_par=qui, defauts_script=list(bloq))
         messages += [{"role": "assistant", "content": json.dumps({k: v[k] for k in ("titre", "script", "plans") if k in v}, ensure_ascii=False)[:6000]},
                      {"role": "user", "content": "Corrige ces problèmes et renvoie le JSON complet : " + " ; ".join(bloq)}]
-    return None
+    if moins_pire: print(f"  vidéo d'essai : brouillon gardé malgré {len(moins_pire['defauts_script'])} reproche(s) (jamais publiée)", flush=True)
+    return moins_pire
 
 
 # Garde-fou « action-dite-montree » (05/12, Yamal : « penalty » dit sur le dribble, la frappe dite sur la fête d'après-match).
@@ -855,13 +859,28 @@ def refaire(vid, suffixe="v2"):
     vids = videos()
     matiere = {"sujet": old["titre"], "articles": arts[:3], "clips": clips_actu(old["titre"], arts, set(),
                                                                                   quand=dt.datetime.fromisoformat(old.get("fabriquee_le", old["date_prevue"])[:16]))}
-    if not matiere["clips"]: raise SystemExit("aucun clip de l'événement trouvé : rien de réécrit (on ne refait pas une vidéo de photos)")
-    for essai in range(3 if suffixe.startswith("vitrine") else 1):
-        v = ecrire(cid, compte, theme, "actu", matiere, old["date_prevue"], [w for w in vids if w.get("id") != vid])
-        if not v or not suffixe.startswith("vitrine"): break
+    vitrine, riche = suffixe.startswith("vitrine"), None
+    if not matiere["clips"] and not vitrine: raise SystemExit("aucun clip de l'événement trouvé : rien de réécrit (on ne refait pas une vidéo de photos)")
+    v = None
+    for essai in range((3 if vitrine else 1) if matiere["clips"] else 0):
+        v = ecrire(cid, compte, theme, "actu", matiere, old["date_prevue"], [w for w in vids if w.get("id") != vid], essai_libre=vitrine)
+        if not v or not vitrine: break
         nm = sum(1 for p in v["plans"] if p.get("type") == "motion" or isinstance(p.get("motion"), dict))
+        if riche is None or (nm, len(v["plans"])) > riche[0]: riche = ((nm, len(v["plans"])), v)
         if len(v["plans"]) >= 15 and nm >= 2: break          # vitrine trop pauvre (08/12 : 6 plans, 0 motion) → réécrire
         print(f"  vitrine trop pauvre ({len(v['plans'])} plans, {nm} motion) : réécriture", flush=True); v = None
+    if not v and riche: v = riche[1]; print("  vitrine : on garde la plus riche des versions écrites (l'essai ne s'arrête plus là)", flush=True)   # 10/12
+    if not v and vitrine:
+        # 10/12 (créateur : « le bug de la vidéo d'essai, au moins la 50e fois ») : 7 essais sur 9 morts ici, parce qu'aucune IA ne répondait
+        # ou qu'un reproche de script restait. Un essai sert à montrer le MONTAGE : sans IA, il reprend le dernier script connu
+        # (essai précédent, sinon la vidéo d'origine) et se fabrique quand même.
+        prec = config.RACINE / "data" / "videos" / f"{vid}-{suffixe}" / "video.json"
+        for src_v in (prec, src):
+            try: w = json.loads(src_v.read_text())
+            except Exception: continue
+            if w.get("script") and w.get("plans"):
+                v = {k: w[k] for k in w if k not in ("statut", "controle", "youtube", "publiee_le", "fabriquee_le", "correction", "note")}
+                print(f"  vidéo d'essai : aucune IA n'a écrit, script repris de {src_v.parent.name}", flush=True); break
     if not v: raise SystemExit("réécriture impossible")
     v["id"] = f"{vid}-{suffixe}"
     v["alerte"] = "ESSAI : version refaite (clips du match, score), ne pas publier sans accord du créateur"
