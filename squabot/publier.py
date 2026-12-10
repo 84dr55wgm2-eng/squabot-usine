@@ -366,13 +366,13 @@ def etaler(pretes, maintenant):
             (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
 
 
-RATION_JOURS = 4
+RATION_JOURS = 7
 
 
 def rationner(pretes, maintenant):
     """10/12 (compte 𝕏 suspendu : plus aucun clip ne se télécharge, plus rien de neuf ne s'écrit) : tant que la source est
     en panne (x.compte_ko), le stock déjà monté et contrôlé est ÉTALÉ au lieu de sortir tout le même jour puis de laisser
-    des jours vides (règle 1 : un jour vide est une panne). Sur les RATION_JOURS jours à venir, un jour sans rien sur une
+    des jours vides (règle 1 : un jour vide est une panne). 11/12 (créateur : « une vidéo peut sortir mais pas 2 ») : sur les RATION_JOURS jours à venir, un jour sans rien sur une
     chaîne reçoit la dernière vidéo d'un jour précédent qui en a au moins deux ; elle garde son heure (toujours un créneau de
     la chaîne). On ne déplace que le surplus, jamais vers le passé, jamais une express ni une longue. Une vidéo déjà
     envoyée est reprogrammée sur YouTube ; si YouTube refuse, elle ne bouge pas. → [(id, avant, après)]."""
