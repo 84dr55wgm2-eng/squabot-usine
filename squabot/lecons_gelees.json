@@ -2228,5 +2228,27 @@
   "motif": "temps mort",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "regard-dirige-par-les-mesures": {
+  "id": "regard-dirige-par-les-mesures",
+  "date": "2026-12-10",
+  "symptome": "But de Mbappé, gros œil (Qwen3-VL sur carte) comparé à la planche : numéros de maillot inventés sur des joueurs de 20 pixels, porteur du ballon inversé, « maillot blanc » inexistant, relance longue décrite comme un tir, numéros 15 et 10 non lus en gros plan.",
+  "regle": "Une IA qui voit ne décrit jamais seule : les mesures lui disent où regarder (zoom sur l'action), quels sont les deux camps (couleur des torses) et lequel a le ballon ; elle répond par champs fermés (porteur, action, chute, numéros, tir, ballon dans le but) et chaque champ est recoupé avec la mesure, qui prime. Un numéro ne s'écrit que sur un plan serré ; un tir suivi d'un balayage de caméra est une longue passe. La carte est comptée : seuls les clips retenus pour un script sont relus par le gros œil.",
+  "garde": "perception.equipes / _porteur / zone_du_passage / recouper / enchainer / sans_numeros ; oeil_gpu.decouper ; x.approfondir appelé par redacteur.clips_actu ; plafond oeil_gpu.PLAFOND_JOUR_S ; planche de preuve mesures_1.jpg ; tests.",
+  "etape": "comprendre",
+  "motif": "numéro inventé",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
+ },
+ "cadre-ignore-les-tribunes": {
+  "id": "cadre-ignore-les-tribunes",
+  "date": "2026-12-10",
+  "symptome": "But de Mbappé : le détecteur comptait les spectateurs des tribunes comme des joueurs. La mesure avait été corrigée (pieds sur la pelouse), mais le cadrage vertical utilisait le même détecteur sans ce filtre : un groupe dense de spectateurs pouvait attirer le cadre ou fausser le resserrage.",
+  "regle": "Sur un match (au moins 3 personnes les pieds sur la pelouse), une personne dont les pieds ne touchent pas l'herbe est un spectateur : elle est retirée avant le suivi qui pilote le cadre. Ailleurs (jardin, fond vert, une seule personne), rien n'est retiré.",
+  "garde": "suivi.sans_tribunes dans suivi.suivre ; suivi.terrain / sur_terrain partagés avec perception ; tests.",
+  "etape": "montage",
+  "motif": "cadre sur les tribunes",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

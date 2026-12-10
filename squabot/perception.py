@@ -46,24 +46,7 @@ def detecter_fin(im):
              round(d[4], 2)) for d in garde]
 
 
-def terrain(im):
-    """Masque de la pelouse (vert dominant) si elle couvre au moins 30 % de l'image, sinon None. Sur un terrain, un sujet a les
-    pieds sur l'herbe : ça écarte les spectateurs des tribunes, que le détecteur prend pour des joueurs (but de Mbappé)."""
-    import cv2, numpy as np
-    p = cv2.resize(im, (160, int(160 * im.shape[0] / im.shape[1])))
-    hsv = cv2.cvtColor(p, cv2.COLOR_BGR2HSV)
-    m = ((hsv[..., 0] >= 30) & (hsv[..., 0] <= 90) & (hsv[..., 1] >= 60) & (hsv[..., 2] >= 40)).astype(np.uint8)
-    return m if m.mean() >= 0.30 else None
-
-
-def sur_terrain(m, d):
-    """Les pieds du sujet (bas de sa boîte) sont-ils sur la pelouse ?"""
-    if m is None: return True
-    H, L = m.shape; cx, bas, l = d[1], d[2] + d[4] / 2, d[3]
-    y1, y2 = int(max(0, bas - 0.01) * H), int(min(1, bas + 0.035) * H) + 1
-    x1, x2 = int(max(0, cx - l / 2) * L), int(min(1, cx + l / 2) * L) + 1
-    z = m[y1:y2, x1:x2]
-    return bool(z.size) and float(z.mean()) >= 0.45
+terrain, sur_terrain = suivi.terrain, suivi.sur_terrain       # pelouse et pieds sur l'herbe : partagés avec le cadrage
 
 
 def _foyer(pers, ballon):
@@ -550,6 +533,19 @@ def recouper(fiche, brut, p, de, a):
         out[cle] = "oui" if v.startswith("oui") else "non" if v.startswith("non") else "incertain"
     if any(i.get("ballon") for i in lot): out["ballon"] = "oui"                      # le détecteur l'a vu
     return out
+
+
+def enchainer(fiches, p):
+    """Recoupe les fiches entre elles : un « tir » juste avant un TEMPS MORT (la caméra balaie le terrain pour suivre le ballon)
+    alors que le clip continue n'est pas un tir, c'est une longue passe ou un dégagement (but de Mbappé, 4,5 s : la relance
+    du défenseur était décrite comme un tir vers la cage)."""
+    morts = [tuple(x) for x in (p.get("temps_morts") or [])]
+    for k, f in enumerate(fiches):
+        if f.get("action") == "tir" and f.get("ballon_dans_le_but") != "oui" and k < len(fiches) - 1 \
+           and any(abs(m0 - f["a"]) <= 0.6 for m0, _ in morts):
+            f["action"] = "longue passe ou dégagement (la caméra suit le ballon, le jeu continue)"; f["tir"] = "non"
+            f["description"] = re.sub(r"\btire?\b[^.,;]*", "envoie le ballon loin devant", f["description"], count=1, flags=re.I)
+    return fiches
 
 
 def ligne_passage(f):

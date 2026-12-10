@@ -74,6 +74,39 @@ def detecter(image, seuil=0.25):
     return out2[:40]
 
 
+def terrain(im):
+    """Masque de la pelouse (vert dominant) si elle couvre au moins 30 % de l'image, sinon None. Sur un terrain, un sujet a les
+    pieds sur l'herbe : ça écarte les spectateurs des tribunes, que le détecteur prend pour des joueurs (but de Mbappé)."""
+    import cv2, numpy as np
+    p = cv2.resize(im, (160, int(160 * im.shape[0] / im.shape[1])))
+    hsv = cv2.cvtColor(p, cv2.COLOR_BGR2HSV)
+    m = ((hsv[..., 0] >= 30) & (hsv[..., 0] <= 90) & (hsv[..., 1] >= 60) & (hsv[..., 2] >= 40)).astype(np.uint8)
+    return m if m.mean() >= 0.30 else None
+
+
+def sur_terrain(m, d):
+    """Les pieds du sujet (bas de sa boîte) sont-ils sur la pelouse ? d = (classe, cx, cy, l, h, score)."""
+    if m is None: return True
+    H, L = m.shape; cx, bas, l = d[1], d[2] + d[4] / 2, d[3]
+    y1, y2 = int(max(0, bas - 0.01) * H), int(min(1, bas + 0.035) * H) + 1
+    x1, x2 = int(max(0, cx - l / 2) * L), int(min(1, cx + l / 2) * L) + 1
+    z = m[y1:y2, x1:x2]
+    return bool(z.size) and float(z.mean()) >= 0.45
+
+
+def sans_tribunes(im, det):
+    """Détections (x1, y1, x2, y2, score, classe) sans les spectateurs : sur un terrain où au moins 3 personnes ont les pieds
+    sur l'herbe (un match), une « personne » dont les pieds ne touchent pas la pelouse est dans les tribunes. Ailleurs
+    (jardin, studio à fond vert, une seule personne), on ne retire rien."""
+    herbe = terrain(im)
+    if herbe is None: return det
+    k = next((c for c, n in CLASSES.items() if n == "personne"), None)
+    def pieds(d): return sur_terrain(herbe, (None, (d[0] + d[2]) / 2, (d[1] + d[3]) / 2, d[2] - d[0], d[3] - d[1], d[4]))
+    dessus = [d for d in det if d[5] == k and pieds(d)]
+    if len(dessus) < 3: return det
+    return [d for d in det if d[5] != k or pieds(d)]
+
+
 def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
     """Suit les objets du passage. → {"pistes": [{"id", "classe", "points": [(t, cx, cy, l, h, score)]}], "largeur", "hauteur", "instants"}.
     t est compté depuis `debut`. Une piste survit à 0,6 s d'absence (sujet caché, flou de bougé)."""
@@ -88,7 +121,7 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
         cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000); ok, im = cap.read()
         if not ok: break
         instants.append(t)
-        det = detecter(im, 0.12); brut.append([(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)) for d in det]); fortes = [d for d in det if d[4] >= 0.35]; faibles = [d for d in det if d[4] < 0.35]
+        det = sans_tribunes(im, detecter(im, 0.12)); brut.append([(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)) for d in det]); fortes = [d for d in det if d[4] >= 0.35]; faibles = [d for d in det if d[4] < 0.35]
         libres = list(actives)
         for lot, mini in ((fortes, 0.25), (faibles, 0.4)):              # d'abord les détections sûres, puis les faibles pour les pistes restées seules
             for d in lot:

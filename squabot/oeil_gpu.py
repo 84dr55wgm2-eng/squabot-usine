@@ -87,7 +87,8 @@ def decouper(mp4, consigne, mes=None, contexte=""):
         k = rep.get("id")
         if not (isinstance(k, int) and 0 <= k < len(seg) and str(rep.get("texte") or "").strip()): continue
         fi = perception.recouper(extraire_json(rep["texte"]) if "{" in str(rep["texte"]) else None, str(rep["texte"]), mes, *seg[k])
-        fiches.append(fi); vus.append(perception.ligne_passage(fi))
+        fiches.append(fi)
+    vus = [perception.ligne_passage(fi) for fi in perception.enchainer(fiches, mes)]
     if not vus: return None
     try:
         rep, qui = demander([{"role": "user", "content": consigne + "\n\n" + recette.texte("perception.MONTAGE").format(passages="\n".join(vus))}],
