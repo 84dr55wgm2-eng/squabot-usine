@@ -137,6 +137,34 @@ def _porteur(pers, ballon, larg):
     return best
 
 
+def _fixes(inst, bornes, case=0.03):
+    """Positions où un « ballon » est détecté sans bouger pendant une bonne partie du clip : c'est un logo incrusté (écusson de
+    club, pastille de chaîne), pas un ballon. Fixe = présent dans 25 % des instants ET de part et d'autre d'une coupe, ou 50 %."""
+    vus = {}
+    for i in inst:
+        pl = sum(1 for b in bornes if b <= i["t"])
+        for c in {(round(d[1] / case), round(d[2] / case)) for d in i.get("det", []) if d[0] == "ballon"}:
+            vus.setdefault(c, []).append(pl)
+    n = len(inst)
+    return {c for c, pls in vus.items() if len(pls) >= max(4, 0.25 * n) and (len(set(pls)) >= 2 or len(pls) >= 0.5 * n)}
+
+
+def _placer(i, fixes, case=0.03):
+    """Le ballon de cet instant (le plus sûr, près d'un sujet à l'échelle de ce sujet, jamais un logo fixe), puis où est
+    l'action et la boîte qui contient les sujets et le ballon (elle sert à zoomer pour le gros œil)."""
+    pers = i["_pers"]
+    cands = [d for d in i.get("det", []) if d[0] == "ballon" and d[3] < 0.12 and d[5] >= 0.2
+             and (round(d[1] / case), round(d[2] / case)) not in fixes
+             and any(abs(q[1] - d[1]) < max(0.3, 0.9 * q[3]) and abs(q[2] - d[2]) < max(0.3, 0.9 * q[4]) for q in pers)]
+    b = max(cands, key=lambda d: d[5]) if cands else None
+    ballon = (b[1], b[2]) if b else None
+    i["ballon"] = ballon; i["x"] = _foyer(pers, ballon)
+    i["boite"] = ([round(min([q[1] - q[3] / 2 for q in pers] + ([ballon[0]] if ballon else [])), 3),
+                   round(min([q[2] - q[4] / 2 for q in pers] + ([ballon[1]] if ballon else [])), 3),
+                   round(max([q[1] + q[3] / 2 for q in pers] + ([ballon[0]] if ballon else [])), 3),
+                   round(max([q[2] + q[4] / 2 for q in pers] + ([ballon[1]] if ballon else [])), 3)] if pers else None)
+
+
 def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
     """Tout ce que le bot mesure du clip sans IA. → dict (voir l'en-tête) ou {} si le clip ne s'ouvre pas."""
     import cv2
@@ -156,27 +184,22 @@ def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
         #  fait au moins 3 % de la hauteur de l'image, un spectateur en fait 1 à 2)
         herbe = terrain(im)
         pers = [d for d in det if d[0] != "ballon" and d[5] >= 0.3 and d[4] >= MINI_SUJET and sur_terrain(herbe, d)]
-        ballons = [d for d in det if d[0] == "ballon" and d[3] < 0.1 and d[5] >= 0.2
-                   and any(abs(q[1] - d[1]) < 0.3 and abs(q[2] - d[2]) < 0.3 for q in pers)]
-        b = max(ballons, key=lambda d: d[5]) if ballons else None
-        ballon = (b[1], b[2]) if b else None
+        ballon = None                                           # choisi après la boucle (_placer) : il faut tout le clip pour écarter un logo
         inst.append({"t": round(t, 2), "n": len(pers), "grand": round(max((q[4] for q in pers), default=0), 3),
                      "x": _foyer(pers, ballon), "ballon": ballon,
                      "centre": any(0.12 < q[1] < 0.88 for q in pers),
                      # couché = bien plus large que haut, petit dans l'image, pas coupé par un bord (une webcam n'est pas un tacle)
                      "det": [d for d in det if d[0] == "ballon" or d in pers], "herbe": herbe is not None,
                      "_pers": pers, "_coul": [_torse(im, q) for q in pers], "_larg": im.shape[1] / im.shape[0],
-                     # où regarder : la boîte qui contient tous les sujets et le ballon (sert à zoomer pour le gros œil)
-                     "boite": ([round(min([q[1] - q[3] / 2 for q in pers] + ([ballon[0]] if ballon else [])), 3),
-                                round(min([q[2] - q[4] / 2 for q in pers] + ([ballon[1]] if ballon else [])), 3),
-                                round(max([q[1] + q[3] / 2 for q in pers] + ([ballon[0]] if ballon else [])), 3),
-                                round(max([q[2] + q[4] / 2 for q in pers] + ([ballon[1]] if ballon else [])), 3)] if pers else None),
                      "sol": any(q[0] == "personne" and q[5] >= 0.4 and q[3] > 1.5 * q[4] and MINI_SUJET < q[4] < 0.3 and q[2] + q[4] / 2 < 0.96
                                 and 0.03 < q[1] - q[3] / 2 and q[1] + q[3] / 2 < 0.97 for q in pers),
                      "net": round(float(cv2.Laplacian(gris, cv2.CV_64F).var()), 1)})
         t += pas
     cap.release()
     if not inst: return {}
+    bornes = sorted({0.0} | {round(float(c), 2) for c in (coupes or []) if 0 < float(c) < duree}) + [round(duree, 2)]
+    fixes = _fixes(inst, bornes)
+    for i in inst: _placer(i, fixes)
     med = statistics.median(i["net"] for i in inst) or 1
     # un clip sans sujet détectable (plat cuisiné, jeu vidéo, paysage) n'a pas de « temps mort » mesurable de cette façon :
     # on ne parle de vide que si un sujet est au centre de l'image au moins la moitié du temps
@@ -202,7 +225,6 @@ def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
         i["_eqs"] = [_camp(c, eq) for c in i["_coul"]]
         k = _porteur(i["_pers"], i["ballon"], i["_larg"]); i["_port"] = k
         i["balle"] = i["_eqs"][k] if k is not None else None
-    bornes = sorted({0.0} | {round(float(c), 2) for c in (coupes or []) if 0 < float(c) < duree}) + [round(duree, 2)]
     plans = []
     for de, a in zip(bornes, bornes[1:]):
         lot = [i for i in inst if de <= i["t"] < a]
@@ -249,7 +271,9 @@ def planche_preuve(mp4, p, sortie, cote=300):
         if not ok: continue
         im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)); im.thumbnail((cote, cote)); L, H = im.size; dr = ImageDraw.Draw(im)
         for (cl, cx, cy, l, h, sc) in i.get("det", []):
-            if cl == "ballon": dr.rectangle([(cx - l / 2) * L, (cy - h / 2) * H, (cx + l / 2) * L, (cy + h / 2) * H], outline=(255, 230, 0), width=2)
+            if cl == "ballon":
+                retenu = i["ballon"] and abs(i["ballon"][0] - cx) < 1e-6 and abs(i["ballon"][1] - cy) < 1e-6
+                dr.rectangle([(cx - l / 2) * L, (cy - h / 2) * H, (cx + l / 2) * L, (cy + h / 2) * H], outline=(255, 230, 0) if retenu else (120, 120, 120), width=2)
         for k, (cl, cx, cy, l, h, sc) in enumerate(i.get("_pers", [])):
             coul = (255, 40, 40) if (cl == "personne" and l > 1.5 * h and h < 0.3) else (0, 255, 90)
             x0, y0, x1, y1 = (cx - l / 2) * L, (cy - h / 2) * H, (cx + l / 2) * L, (cy + h / 2) * H
@@ -307,7 +331,13 @@ def corriger(c, p):
         m["ballon_vu"] = round(sum(bool(i["ballon"]) for i in lot) / len(lot), 2)
         if any(i["sol"] for i in lot): m["au_sol"] = True
         camps = [i["balle"] for i in lot if i.get("balle")]
-        if camps: m["balle"] = max(set(camps), key=camps.count)
+        if camps:
+            m["balle"] = max(set(camps), key=camps.count)
+            autre = next((e for e in (p.get("equipes") or []) if e != m["balle"]), None)
+            if autre and camps.count(m["balle"]) >= 2 and re.search(rf"en {autre}\w* (?:dribble|conduit|contrôle|garde|porte|avance avec)", str(m.get("quoi", "")), re.I):
+                m["porteur_conteste"] = True
+                c.setdefault("pieges", []).append(f"{de:g}–{a:g} s : la mesure voit le ballon aux pieds du camp {m['balle']}, "
+                                                  f"le récit le donne au camp {autre} — se fier à la mesure")
         if statistics.median(i.get("grand") or 0 for i in lot) < 0.2:      # plan large : un numéro de maillot n'est pas lisible
             for cle in ("quoi", "qui"):
                 if isinstance(m.get(cle), str): m[cle] = sans_numeros(m[cle])

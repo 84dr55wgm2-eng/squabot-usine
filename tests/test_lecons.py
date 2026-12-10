@@ -3798,3 +3798,16 @@ def test_regard_dirige_par_les_mesures():
     src = open(P.__file__.replace("squabot/perception.py", "kaggle/oeil/oeil.py")).read()
     assert "zoom sur l'action" in src and "vue entière" in src
     assert "AUCUN numéro" in recette.texte("perception.SEGMENT") and "camps mesurés" in recette.texte("perception.MONTAGE")
+    # un logo incrusté (écusson du club en haut de l'image) n'est pas un ballon : fixe de part et d'autre d'une coupe = écarté
+    inst = [{"t": t / 2, "_pers": [("personne", 0.5, 0.5, 0.3, 0.6, 0.9)],
+             "det": [("ballon", 0.88, 0.17, 0.04, 0.04, 0.6)] + ([("ballon", 0.3, 0.6, 0.05, 0.05, 0.5)] if t in (3, 4) else [])} for t in range(20)]
+    fx = P._fixes(inst, [0.0, 5.0, 10.0])
+    for i in inst: P._placer(i, fx)
+    assert fx and all(i["ballon"] is None for k, i in enumerate(inst) if k not in (3, 4)) and inst[3]["ballon"] == (0.3, 0.6)
+    assert inst[3]["boite"][0] <= 0.3 and inst[0]["x"] is not None
+    # le récit donne le ballon au mauvais camp : c'est écrit comme un piège, la mesure prime
+    inst = [{"t": t / 2, "n": 4, "grand": 0.05, "x": 0.5, "ballon": (0.5, 0.5), "sol": False, "vide": False, "balle": "sombre"} for t in range(8)]
+    c = P.corriger({"moments": [{"de": 0, "a": 3, "quoi": "Le joueur en rouge dribble le ballon vers la droite"}]},
+                   {"pas": 0.5, "instants": inst, "plans": [], "equipes": ["rouge", "sombre"]})
+    assert c["moments"][0]["porteur_conteste"] and any("se fier à la mesure" in x for x in c["pieges"])
+    assert "course au ballon" in recette.texte("perception.SEGMENT")
