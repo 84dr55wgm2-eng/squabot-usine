@@ -168,8 +168,9 @@ const DECORS={
 };
 if(DECOR&&DECORS[DECOR]){ try{ await DECORS[DECOR](); }catch(e){ console.error("décor",e); }
   // voile de profondeur : le décor reste un lieu, mais sombre et calme derrière le sujet (un seul point d'attention par image, comme les références)
-  const tv=dTex(256,256,c=>{const d=c.createRadialGradient(128,118,10,128,128,150);d.addColorStop(0,"rgba(0,0,0,0.62)");d.addColorStop(0.55,"rgba(0,0,0,0.5)");d.addColorStop(1,"rgba(0,0,0,0.3)");c.fillStyle=d;c.fillRect(0,0,256,256);});
+  const tv=dTex(256,512,(c,w,h)=>{const d=c.createRadialGradient(w/2,h*0.42,10,w/2,h*0.45,h*0.6);d.addColorStop(0,"rgba(0,0,0,0.62)");d.addColorStop(0.55,"rgba(0,0,0,0.5)");d.addColorStop(1,"rgba(0,0,0,0.32)");c.fillStyle=d;c.fillRect(0,0,w,h);
+    c.globalCompositeOperation="destination-out";const f=c.createLinearGradient(0,h*0.765,0,h*0.845);f.addColorStop(0,"rgba(0,0,0,0)");f.addColorStop(1,"rgba(0,0,0,1)");c.fillStyle=f;c.fillRect(0,h*0.765,w,h);});   // s'efface avant de toucher le sol : pas de ligne de coupe
   const voile=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:tv,transparent:true,depthWrite:false,fog:false,toneMapped:false})); DEC.add(voile);
   const suite=animeDecor, dv=new THREE.Vector3();
-  animeDecor=t=>{ if(suite) suite(t); cam.getWorldDirection(dv); voile.position.copy(cam.position).addScaledVector(dv,20.4); voile.quaternion.copy(cam.quaternion); voile.scale.set(30,44,1); };
+  animeDecor=t=>{ if(suite) suite(t); cam.getWorldDirection(dv); voile.position.copy(cam.position).addScaledVector(dv,20.4); voile.quaternion.copy(cam.quaternion); const hv=2*Math.tan(THREE.MathUtils.degToRad(cam.fov/2))*20.4*1.03; voile.scale.set(hv*W/H*1.2,hv,1); };
   DEC.traverse(o=>o.layers.set(2)); fond.layers.set(2); cam.layers.enable(2); }
