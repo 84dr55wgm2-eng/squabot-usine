@@ -180,6 +180,7 @@ def main(a):
         from . import passerelle
         if a[1] == "ecrire": passerelle.ecrire(" ".join(a[2:]))
         if a[1] == "rapport": passerelle.rapport()
+        if a[1] == "verifier": raise SystemExit(1 if passerelle.verifier_relais(a[2], a[3]) else 0)
         if a[1] == "recolter": passerelle.recolter()
         if a[1] == "tour": passerelle.tour()
         if a[1] == "veille": passerelle.veille()

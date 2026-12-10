@@ -63,6 +63,24 @@ BOITE = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data
 REPONSES = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_reponses.md"
 
 
+def relais_actif():
+    """Un conseiller remplace Gemini dans la boucle (fichier data/analyse/relais.json du dépôt privé : {"qui", "jusqu_au"}).
+    Passé la date, tout redevient comme avant, sans rien toucher."""
+    try:
+        from . import config
+        r = json.loads((config.RACINE / "data" / "analyse" / "relais.json").read_text())
+        return datetime.date.today().isoformat() <= str(r.get("jusqu_au", ""))[:10]
+    except Exception: return False
+
+
+def minutes_avant(creneau):
+    """Minutes restantes avant un créneau « AAAA-MM-JJ HH:MM » (heure de Paris). Illisible → très grand."""
+    try:
+        c = datetime.datetime.strptime(str(creneau)[:16].replace("T", " "), "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("Europe/Paris"))
+        return (c - datetime.datetime.now(datetime.timezone.utc)).total_seconds() / 60
+    except Exception: return 1e9
+
+
 def en_boite(texte, complet=None):
     """Range le message entier dans la boîte du relais. → nom du fichier. Jamais bloquant."""
     try:
@@ -89,6 +107,7 @@ def ecrire(texte, s=None, complet=None):
         print("  question déjà posée (réponse en mémoire), pas renvoyée", flush=True); return
     en_boite(texte, complet)
     if os.environ.get("SQUABOT_SANS_DOC") == "1": return               # relais seul : rien n'est écrit dans le Doc
+    if relais_actif() and texte.startswith("SCRIPT À ÉCRIRE"): return   # le relais écrit les scripts : le quota du chat Gemini est gardé pour regarder les vidéos
     s = s or _session(); i = doc_id(s)
     if len(texte) > 7000: texte = texte[:7000] + "\n(coupé par le bot : 7 000 caractères au maximum par message)"
     fin = s.get(f"https://docs.googleapis.com/v1/documents/{i}").json()["body"]["content"][-1]["endIndex"] - 1
@@ -324,8 +343,11 @@ def attente_ecriture(cid, creneau):
     if not f.exists(): return None
     try: le = datetime.datetime.fromisoformat(json.loads(f.read_text()).get("le"))
     except Exception: le = datetime.datetime.fromtimestamp(f.stat().st_mtime, datetime.timezone.utc)
-    if datetime.datetime.now(datetime.timezone.utc) - le < datetime.timedelta(minutes=PASSERELLE_DELAI): return "attend"
+    relais = relais_actif()                       # le relais passe une fois par heure : on lui laisse 100 min, sauf créneau tout proche
+    delai = min(100, max(PASSERELLE_DELAI, minutes_avant(creneau) - 45)) if relais else PASSERELLE_DELAI
+    if datetime.datetime.now(datetime.timezone.utc) - le < datetime.timedelta(minutes=delai): return "attend"
     f.unlink()
+    if relais: return "expiree"
     # 09/12 (créateur : « il peut se donner à fond sur l'API et revenir par la passerelle plus tard ») : une demande sans
     # réponse = le chat Gemini est sans doute au bout de son forfait ; on le note pour passer par la clé API 3 h.
     noter_sature("chat")
@@ -399,7 +421,7 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     if (d / f"{rid}.json").exists(): return
     # 10/12 : Gemini ne lit que les ~24 000 derniers caractères du Doc ; 13 demandes de 10 000 car. empilées => ses
     # réponses « prompt tronqué par le bot » (refus). Au plus 3 demandes en attente à la fois, 6 000 car. chacune.
-    if len([f for f in d.glob("*.json") if not f.name.startswith("_")]) >= 3:
+    if len([f for f in d.glob("*.json") if not f.name.startswith("_")]) >= (12 if relais_actif() else 3):
         print("  demandes d'écriture déjà nombreuses chez Gemini : celle-ci attend", flush=True); return
     (d / f"{rid}.json").write_text(json.dumps({"cid": cid, "theme": theme_id, "mode": mode, "matiere": matiere,
                                                 "creneau": creneau, "le": datetime.datetime.now(datetime.timezone.utc).isoformat()}, ensure_ascii=False, default=str))
@@ -421,6 +443,7 @@ def script_direct(cid, mode, creneau, messages, minutes=35):
     import time
     from .llm import extraire_json
     if sature("chat"): print("  chat Gemini saturé (quota) : clé API directement", flush=True); return None
+    if relais_actif(): return None                 # le relais ne répond pas en direct : l'essai n'attend pas 10 min pour rien
     rid = f"essai-{cid}-{datetime.datetime.now().strftime('%d%H%M%S')}"
     parts = [_texte(m) for m in messages]
     consigne = ("SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n"
@@ -806,3 +829,19 @@ def diagnostic(s=None):
     print("  5 plus gros paragraphes (longueur, rang) :", gros, flush=True)
     anc = [n for n, (_, _, t) in enumerate(paras) if re.search(r"\b0?5/12\b|5 décembre", t)]
     print("  paragraphes mentionnant le 5 décembre :", len(anc), "dont dans les consignes :", len([n for n in anc if k is not None and n <= k]), flush=True)
+
+
+def verifier_relais(rid, fichier):
+    """Pour le relais : complète et contrôle un script COMME le fera le bot, sans rien ranger. Affiche les reproches bloquants
+    (à corriger avant d'envoyer) et les conseils. → nombre de reproches bloquants."""
+    from . import config, qualite, redacteur as r
+    f = ATTENTE() / f"{rid}.json"
+    if not f.exists(): print("demande inconnue ou déjà traitée :", rid); return -1
+    a = json.loads(f.read_text()); v = json.loads(Path(fichier).read_text()); v.pop("id", None)
+    v = r.completer(v, a["cid"], config.themes().get(a["theme"], {}), a["mode"], a["matiere"], a["creneau"])
+    bloq, cons = qualite.controler(v, r.videos())
+    print(f"« {v.get('titre')} » {len(str(v.get('script', '')).split())} mots, {len(v.get('plans') or [])} plans")
+    for b in bloq: print("  BLOQUANT :", b)
+    for c in cons[:8]: print("  conseil :", c)
+    if not bloq: print("  OK : prêt à envoyer")
+    return len(bloq)

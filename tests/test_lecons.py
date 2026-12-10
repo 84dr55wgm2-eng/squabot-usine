@@ -1,3 +1,4 @@
+import pytest
 """Une leçon apprise = un garde-fou + un test ici (règle 9, 04/12). Si un test casse, une erreur déjà réglée revient.
 
 Lancer : SQUABOT_DONNEES=../squabot python -m pytest -q tests/test_lecons.py
@@ -35,6 +36,13 @@ def _clip(tmp, segments):
 
 
 # --- montage ---------------------------------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def _boite_du_relais_hors_depot(tmp_path, monkeypatch):
+    """10/12 : aucun test n'écrit dans la vraie boîte du relais (deux faux messages étaient partis dans le dépôt privé)."""
+    from squabot import passerelle
+    monkeypatch.setattr(passerelle, "BOITE", lambda: tmp_path / "_boite")
+
 def test_debut_flou():
     # 06/12 (régression ×6) : le 1er plan cherche une fenêtre nette par rapport au CLIP entier (fabrique.ouverture_nette)
     import os, subprocess, tempfile
@@ -2930,6 +2938,7 @@ def test_redacteur_sauve_meme_coupe():
 def test_demandes_script_limitees_pour_gemini(tmp_path, monkeypatch):
     """10/12 : 13 demandes empilées => Gemini (24 000 derniers caractères lus) répondait « prompt tronqué » : au plus 3
     demandes en attente, 6 000 caractères chacune."""
+    from squabot import passerelle as _P; monkeypatch.setattr(_P, "relais_actif", lambda: False)      # la limite de 3 vaut pour le chat Gemini, sans relais
     from squabot import passerelle
     vu = []
     monkeypatch.setattr(passerelle, "ecrire", lambda t, s=None, **k: vu.append(t))
@@ -3246,3 +3255,23 @@ def test_relais_par_fichier(tmp_path, monkeypatch):
     import inspect
     assert "reponses_relais()" in inspect.getsource(P.recolter) and "reponses_relais()" in inspect.getsource(P.scripts)
     assert "complet=tete + entier" in inspect.getsource(P.demander_script)
+
+
+def test_relais_dans_la_boucle(tmp_path, monkeypatch):
+    """10/12 (créateur : « remplace Gemini dans la boucle pendant un mois ») : relais actif jusqu'à une date ; les scripts ne
+    vont plus dans le Doc ; un créneau proche n'attend pas ; passé la date, tout redevient comme avant."""
+    import datetime, json, inspect
+    from squabot import passerelle as P, config, redacteur
+    monkeypatch.setattr(config, "RACINE", tmp_path); (tmp_path / "data" / "analyse").mkdir(parents=True)
+    assert not P.relais_actif()                                              # pas de fichier : pas de relais
+    f = tmp_path / "data" / "analyse" / "relais.json"
+    f.write_text(json.dumps({"qui": "claude", "jusqu_au": (datetime.date.today() + datetime.timedelta(days=3)).isoformat()})); assert P.relais_actif()
+    f.write_text(json.dumps({"qui": "claude", "jusqu_au": (datetime.date.today() - datetime.timedelta(days=1)).isoformat()})); assert not P.relais_actif()
+    f.write_text(json.dumps({"qui": "claude", "jusqu_au": (datetime.date.today() + datetime.timedelta(days=3)).isoformat()}))
+    monkeypatch.setattr(P, "_session", lambda: (_ for _ in ()).throw(AssertionError("le Doc ne doit pas être touché pour un script")))
+    P.ecrire("SCRIPT À ÉCRIRE id=story2fou-x\nconsigne")                    # relais actif : boîte seulement
+    assert list((tmp_path / "_boite").glob("*story2fou-x.md"))
+    dans = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=50)).astimezone(P.ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %H:%M")
+    assert 45 < P.minutes_avant(dans) < 55 and P.minutes_avant("n'importe quoi") > 1e8
+    src = inspect.getsource(redacteur.ecrire); assert "passerelle.relais_actif() and passerelle.minutes_avant(creneau) > 100" in src
+    assert "relais_actif(): return None" in inspect.getsource(P.script_direct)

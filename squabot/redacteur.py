@@ -572,6 +572,10 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         try:
             from . import passerelle
             etat = passerelle.attente_ecriture(cid, creneau)
+            if etat is None and passerelle.relais_actif() and passerelle.minutes_avant(creneau) > 100:
+                # 10/12 (créateur : « remplace Gemini dans la boucle pendant un mois ») : le relais écrit ; un créneau à moins de
+                # 100 min n'attend pas (le relais passe une fois par heure) et part tout de suite aux IA disponibles.
+                passerelle.demander_script(cid, compte.get("theme"), mode, matiere, creneau, messages); return None
             if etat is None and not passerelle.chat_disponible(cid, creneau):
                 print(f"  {cid} {creneau} : clé API (chat saturé ou tour de l'API)", flush=True)
             elif etat is None:
