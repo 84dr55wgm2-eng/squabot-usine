@@ -296,7 +296,7 @@ def noter(p):
     return round(inter / age ** 0.8 * bonus, 1)
 
 
-def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 60))):
+def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 12))):     # 11/12 : 60 comptes par passage ont coûté le compte (suspendu le 10/12)
     """Lit les comptes les moins récemment lus (par_passage à chaque fois : prudence avec 𝕏), les classe, note les posts."""
     conf = _conf()
     etat, etat_f = comptes_suivis(conf)
