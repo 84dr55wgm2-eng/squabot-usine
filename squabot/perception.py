@@ -17,6 +17,8 @@ from . import suivi
 PAS = 0.5
 MINI_SUJET = 0.03          # part de la hauteur de l'image en dessous de laquelle une « personne » est un spectateur, pas un sujet
 MAX_INSTANTS = 240
+PASTILLES = {"sombre": (20, 20, 20), "blanc": (255, 255, 255), "gris": (140, 140, 140), "rouge": (230, 30, 30), "orange": (255, 140, 0),
+             "jaune": (255, 225, 0), "vert": (0, 170, 60), "bleu": (40, 90, 255), "violet": (140, 60, 200), "rose": (255, 110, 180)}
 
 
 def _tuiles(h, l):
@@ -73,6 +75,68 @@ def _foyer(pers, ballon):
     return round(0.7 * ballon[0] + 0.3 * g, 3) if ballon else round(g, 3)
 
 
+def _torse(im, d):
+    """Couleur du torse d'un sujet, en Lab, pixels de pelouse retirés. → (L, a, b) ou None si la boîte est trop petite."""
+    import cv2, numpy as np
+    H, L = im.shape[:2]; cx, cy, l, h = d[1], d[2], d[3], d[4]
+    z = im[max(0, int((cy - h * 0.32) * H)):int((cy - h * 0.02) * H) + 1, max(0, int((cx - l * 0.22) * L)):int((cx + l * 0.22) * L) + 1]
+    if z.size < 36: return None
+    hsv = cv2.cvtColor(z, cv2.COLOR_BGR2HSV).reshape(-1, 3)
+    px = z.reshape(-1, 3)[~((hsv[:, 0] >= 30) & (hsv[:, 0] <= 90) & (hsv[:, 1] >= 60) & (hsv[:, 2] >= 90))]
+    if len(px) < 6: return None
+    lab = cv2.cvtColor(np.ascontiguousarray(px).reshape(-1, 1, 3), cv2.COLOR_BGR2LAB).reshape(-1, 3)
+    return tuple(round(float(v), 1) for v in np.median(lab, axis=0))
+
+
+def nom_couleur(lab):
+    """Couleur Lab (échelle OpenCV 0-255) → mot simple : sombre, blanc, gris, rouge, orange, jaune, vert, bleu, violet, rose."""
+    import cv2, numpy as np
+    px = np.uint8([[[min(255, max(0, round(v))) for v in lab]]])
+    h, s, v = (int(x) for x in cv2.cvtColor(cv2.cvtColor(px, cv2.COLOR_LAB2BGR), cv2.COLOR_BGR2HSV)[0, 0])
+    if v < 95 or (v < 125 and s < 90): return "sombre"
+    if s < 45: return "blanc" if v > 165 else "gris"
+    for borne, nom in ((9, "rouge"), (22, "orange"), (34, "jaune"), (85, "vert"), (130, "bleu"), (150, "violet"), (169, "rose")):
+        if h <= borne: return nom
+    return "rouge"
+
+
+def equipes(couleurs):
+    """Deux camps d'après la couleur des torses (2-moyennes en Lab, sans IA). → {"centres", "noms"} ou None quand il n'y a pas
+    deux groupes nets (un seul camp à l'image, trop peu de sujets, couleurs trop proches)."""
+    import numpy as np
+    if len(couleurs) < 12: return None
+    X = np.array(couleurs, dtype=float)
+    # départ robuste aux intrus (arbitre, gardien) : on coupe en deux le long de l'axe où les couleurs varient le plus
+    axe = np.linalg.svd(X - X.mean(0), full_matrices=False)[2][0]; pr = (X - X.mean(0)) @ axe
+    c0, c1 = np.median(X[pr <= np.median(pr)], 0), np.median(X[pr > np.median(pr)], 0)
+    for _ in range(12):
+        e = ((X - c0) ** 2).sum(1) > ((X - c1) ** 2).sum(1)
+        if e.all() or not e.any(): return None
+        c0, c1 = np.median(X[~e], 0), np.median(X[e], 0)
+    if min(e.mean(), 1 - e.mean()) < 0.2 or float(np.sqrt(((c0 - c1) ** 2).sum())) < 28: return None
+    noms = [nom_couleur(c0), nom_couleur(c1)]
+    if noms[0] == noms[1]: return None
+    return {"centres": [[round(float(v), 1) for v in c] for c in (c0, c1)], "noms": noms}
+
+
+def _camp(lab, eq, loin=48):
+    """À quel camp appartient cette couleur de torse ? → nom, ou None (arbitre, gardien, couleur trop loin des deux camps)."""
+    if not eq or lab is None: return None
+    d = [sum((a - b) ** 2 for a, b in zip(lab, c)) ** 0.5 for c in eq["centres"]]
+    k = 0 if d[0] <= d[1] else 1
+    return eq["noms"][k] if d[k] < loin and d[k] < 0.75 * d[1 - k] else None
+
+
+def _porteur(pers, ballon, larg):
+    """Indice du sujet dont les pieds sont le plus près du ballon (à moins d'une hauteur de corps), ou None. larg = largeur/hauteur."""
+    if not ballon or not pers: return None
+    best, bd = None, 1e9
+    for k, q in enumerate(pers):
+        d = (((ballon[0] - q[1]) * larg) ** 2 + (ballon[1] - (q[2] + q[4] / 2)) ** 2) ** 0.5
+        if d < 0.9 * q[4] and d < bd: best, bd = k, d
+    return best
+
+
 def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
     """Tout ce que le bot mesure du clip sans IA. → dict (voir l'en-tête) ou {} si le clip ne s'ouvre pas."""
     import cv2
@@ -101,6 +165,12 @@ def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
                      "centre": any(0.12 < q[1] < 0.88 for q in pers),
                      # couché = bien plus large que haut, petit dans l'image, pas coupé par un bord (une webcam n'est pas un tacle)
                      "det": [d for d in det if d[0] == "ballon" or d in pers], "herbe": herbe is not None,
+                     "_pers": pers, "_coul": [_torse(im, q) for q in pers], "_larg": im.shape[1] / im.shape[0],
+                     # où regarder : la boîte qui contient tous les sujets et le ballon (sert à zoomer pour le gros œil)
+                     "boite": ([round(min([q[1] - q[3] / 2 for q in pers] + ([ballon[0]] if ballon else [])), 3),
+                                round(min([q[2] - q[4] / 2 for q in pers] + ([ballon[1]] if ballon else [])), 3),
+                                round(max([q[1] + q[3] / 2 for q in pers] + ([ballon[0]] if ballon else [])), 3),
+                                round(max([q[2] + q[4] / 2 for q in pers] + ([ballon[1]] if ballon else [])), 3)] if pers else None),
                      "sol": any(q[0] == "personne" and q[5] >= 0.4 and q[3] > 1.5 * q[4] and MINI_SUJET < q[4] < 0.3 and q[2] + q[4] / 2 < 0.96
                                 and 0.03 < q[1] - q[3] / 2 and q[1] + q[3] / 2 < 0.97 for q in pers),
                      "net": round(float(cv2.Laplacian(gris, cv2.CV_64F).var()), 1)})
@@ -124,6 +194,14 @@ def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
                 a = None
         return out
     for i in inst: i["a_ballon"] = bool(i["ballon"])
+    # les deux camps, à la couleur du maillot, puis qui a le ballon à chaque instant (créateur, but de Mbappé : le gros œil
+    # inversait le porteur du ballon et inventait un « maillot blanc »)
+    # deux camps n'ont de sens que là où plusieurs sujets se partagent l'image (match) : jamais sur un clip à un personnage
+    eq = equipes([c for i in inst if i["grand"] < 0.45 and i["n"] >= 3 for c in i["_coul"] if c])
+    for i in inst:
+        i["_eqs"] = [_camp(c, eq) for c in i["_coul"]]
+        k = _porteur(i["_pers"], i["ballon"], i["_larg"]); i["_port"] = k
+        i["balle"] = i["_eqs"][k] if k is not None else None
     bornes = sorted({0.0} | {round(float(c), 2) for c in (coupes or []) if 0 < float(c) < duree}) + [round(duree, 2)]
     plans = []
     for de, a in zip(bornes, bornes[1:]):
@@ -143,11 +221,18 @@ def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
          "temps_morts": suites("vide", 1.0), "au_sol": [i["t"] for i in inst if i["sol"]],
          "ballon": {"vu": suites("a_ballon", pas), "part": round(sum(i["a_ballon"] for i in inst) / len(inst), 2),
                     "fin": any(i["a_ballon"] for i in fin)}}
+    if eq:
+        p["equipes"] = eq["noms"]; p["possession"] = {}
+        for nom in eq["noms"]:
+            for i in inst: i["_b"] = i["balle"] == nom
+            p["possession"][nom] = suites("_b", pas)
+        for i in inst: i.pop("_b", None)
     p["faits"] = faits(p)
     if preuve:
         try: planche_preuve(mp4, p, preuve)
         except Exception as e: print("  perception : planche de preuve impossible", str(e)[:100], flush=True)
-    for i in inst: i.pop("det", None)
+    for i in inst:
+        for cle in ("det", "_pers", "_coul", "_larg", "_eqs", "_port"): i.pop(cle, None)
     p["terrain"] = sum(i.pop("herbe", False) for i in inst) >= 0.5 * len(inst)
     return p
 
@@ -164,13 +249,18 @@ def planche_preuve(mp4, p, sortie, cote=300):
         if not ok: continue
         im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)); im.thumbnail((cote, cote)); L, H = im.size; dr = ImageDraw.Draw(im)
         for (cl, cx, cy, l, h, sc) in i.get("det", []):
-            if cl == "ballon": coul = (255, 230, 0)
-            elif h < MINI_SUJET or sc < 0.3: continue
-            else: coul = (255, 40, 40) if (cl == "personne" and l > 1.5 * h and h < 0.3) else (0, 255, 90)
-            dr.rectangle([(cx - l / 2) * L, (cy - h / 2) * H, (cx + l / 2) * L, (cy + h / 2) * H], outline=coul, width=2)
+            if cl == "ballon": dr.rectangle([(cx - l / 2) * L, (cy - h / 2) * H, (cx + l / 2) * L, (cy + h / 2) * H], outline=(255, 230, 0), width=2)
+        for k, (cl, cx, cy, l, h, sc) in enumerate(i.get("_pers", [])):
+            coul = (255, 40, 40) if (cl == "personne" and l > 1.5 * h and h < 0.3) else (0, 255, 90)
+            x0, y0, x1, y1 = (cx - l / 2) * L, (cy - h / 2) * H, (cx + l / 2) * L, (cy + h / 2) * H
+            dr.rectangle([x0, y0, x1, y1], outline=coul, width=2)
+            camp = (i.get("_eqs") or [None] * (k + 1))[k]
+            if camp:                                           # pastille de la couleur du camp, au-dessus de la boîte
+                dr.rectangle([x0, y0 - 9, x0 + 8, y0 - 1], fill=PASTILLES.get(camp, (128, 128, 128)), outline=(255, 255, 255))
+            if i.get("_port") == k: dr.rectangle([x0 - 3, y0 - 3, x1 + 3, y1 + 3], outline=(255, 255, 255), width=1)
         if i["x"] is not None: dr.line([i["x"] * L, 0, i["x"] * L, H], fill=(0, 200, 255), width=1)
         c = Image.new("RGB", (cote, cote + 26), (150, 20, 20) if i["vide"] else (0, 0, 0)); c.paste(im, ((cote - L) // 2, 26))
-        ImageDraw.Draw(c).text((6, 6), f"{i['t']:g} s  {i['n']} sujet(s)" + ("  VIDE" if i["vide"] else "") + ("  ballon" if i["ballon"] else ""), fill=(255, 255, 255))
+        ImageDraw.Draw(c).text((6, 6), f"{i['t']:g} s  {i['n']} sujet(s)" + ("  VIDE" if i["vide"] else "") + ("  ballon" if i["ballon"] else "") + (f" → {i['balle']}" if i.get("balle") else ""), fill=(255, 255, 255))
         vign.append(c)
     cap.release()
     if not vign: return
@@ -190,6 +280,11 @@ def faits(p):
         L.append(s)
     for de, a in p.get("temps_morts", []):
         L.append(f"{de:g}–{a:g} s : TEMPS MORT mesuré (personne d'important à l'image ou image floue : mouvement de caméra) — à couper")
+    if p.get("equipes"):
+        L.append("deux camps mesurés à la couleur du maillot : " + " et ".join(p["equipes"])
+                 + " — désigne les joueurs par ces deux couleurs seulement, n'en invente aucune autre")
+        for nom, v in (p.get("possession") or {}).items():
+            if v: L.append(f"ballon aux pieds du camp {nom} à : " + ", ".join(f"{de:g}–{a:g} s" for de, a in v[:10]))
     if p.get("au_sol"): L.append("personne au sol ou couchée à : " + ", ".join(f"{t:g} s" for t in p["au_sol"][:12]))
     b = p.get("ballon") or {}
     if b.get("vu"):
@@ -211,6 +306,11 @@ def corriger(c, p):
         if xs: m["ou_x"] = round(statistics.median(xs), 2); m["ou_x_mesure"] = True
         m["ballon_vu"] = round(sum(bool(i["ballon"]) for i in lot) / len(lot), 2)
         if any(i["sol"] for i in lot): m["au_sol"] = True
+        camps = [i["balle"] for i in lot if i.get("balle")]
+        if camps: m["balle"] = max(set(camps), key=camps.count)
+        if statistics.median(i.get("grand") or 0 for i in lot) < 0.2:      # plan large : un numéro de maillot n'est pas lisible
+            for cle in ("quoi", "qui"):
+                if isinstance(m.get(cle), str): m[cle] = sans_numeros(m[cle])
         if sum(i["vide"] for i in lot) / len(lot) >= 0.6:
             m["temps_mort"] = True; m["importance"] = 1; m["ne_pas_couper"] = False; m["vo"] = False
     if p.get("temps_morts"):
@@ -219,6 +319,7 @@ def corriger(c, p):
         c["pieges"] += [f"{de:g}–{a:g} s : temps mort mesuré, rien à montrer — couper" for de, a in p["temps_morts"]]
     # mémoire visuelle horodatée, compacte : [t, sujets, taille du plus grand, x de l'action, ballon, au sol, flou, vide]
     c["mesures"] = {"faits": p.get("faits", []), "plans": p.get("plans", []), "ballon": p.get("ballon", {}),
+                    "equipes": p.get("equipes"), "possession": p.get("possession"),
                     "instants": [[i["t"], i.get("n"), i.get("grand"), i.get("x"), int(bool(i.get("ballon"))), int(i.get("sol", 0)), int(i.get("flou", 0)), int(i.get("vide", 0))] for i in inst]}
     return c
 
@@ -378,4 +479,33 @@ def faits_du_passage(p, de, a):
     if any(i["sol"] for i in lot): L.append("une personne au sol")
     pl = next((x for x in p.get("plans", []) if x["de"] <= de < x["a"]), None)
     if pl: L.append(f"plan {pl['cadre']}")
+    if p.get("equipes"):
+        L.append("deux camps : " + " et ".join(p["equipes"]))
+        camps = [i["balle"] for i in lot if i.get("balle")]
+        if camps: L.append("ballon aux pieds du camp " + max(set(camps), key=camps.count))
     return ", ".join(L)
+
+
+def zone_du_passage(p, de, a, marge=0.07, mini=(0.45, 0.3)):
+    """Où le gros œil doit regarder pendant ce passage : la boîte qui contient les sujets et le ballon, élargie, en fractions
+    de l'image [x0, y0, x1, y1]. None si rien n'est mesuré ou si la zone couvre déjà presque toute l'image (zoom inutile)."""
+    b = [i["boite"] for i in p.get("instants", []) if de - 0.01 <= i["t"] < a and i.get("boite")]
+    if not b: return None
+    x0, y0, x1, y1 = min(z[0] for z in b) - marge, min(z[1] for z in b) - marge, max(z[2] for z in b) + marge, max(z[3] for z in b) + marge
+    for k, (lo, hi, m) in enumerate(((x0, x1, mini[0]), (y0, y1, mini[1]))):          # jamais plus serré que le minimum
+        if hi - lo < m:
+            c = (lo + hi) / 2; lo, hi = c - m / 2, c + m / 2
+        if lo < 0: lo, hi = 0.0, min(1.0, hi - lo)
+        if hi > 1: lo, hi = max(0.0, lo - (hi - 1)), 1.0
+        if k == 0: x0, x1 = lo, hi
+        else: y0, y1 = lo, hi
+    if (x1 - x0) * (y1 - y0) > 0.72: return None
+    return [round(v, 3) for v in (x0, y0, x1, y1)]
+
+
+NUMERO = re.compile(r"\s*[\(\[]?\s*(?:#|n°|nº|numéro|numero|num\.?)\s*\d{1,2}(?:\s+(?:visible|lisible))?\s*[\)\]]?", re.I)
+
+
+def sans_numeros(texte):
+    """Retire les numéros de maillot d'un texte : sur un plan large, un joueur fait 20 pixels de haut, son numéro est une invention."""
+    return re.sub(r"\s{2,}", " ", NUMERO.sub(" ", str(texte))).replace(" ,", ",").replace(" .", ".").strip()

@@ -75,15 +75,20 @@ def decouper(mp4, consigne, mes=None, contexte=""):
     seg = perception.segments(mes)
     if not seg: return None
     q0 = recette.texte("perception.SEGMENT")
-    qs = [{"id": k, "de": de, "a": a, "texte": q0.format(de=de, a=a, contexte=str(contexte)[:300] or "?",
-                                                          mesure=perception.faits_du_passage(mes, de, a))} for k, (de, a) in enumerate(seg)]
+    qs = [{"id": k, "de": de, "a": a, "zone": perception.zone_du_passage(mes, de, a),      # les mesures dirigent le regard
+           "texte": q0.format(de=de, a=a, contexte=str(contexte)[:300] or "?",
+                              mesure=perception.faits_du_passage(mes, de, a))} for k, (de, a) in enumerate(seg)]
+    print("  gros œil :", len(qs), "passages,", sum(1 for q in qs if q["zone"]), "avec zoom sur l'action", flush=True)
     r = regarder(mp4, questions=qs)
     if not r or not r.get("reponses"): return None
     vus = []
     for rep in r["reponses"]:
         k = rep.get("id")
         if isinstance(k, int) and 0 <= k < len(seg) and str(rep.get("texte") or "").strip():
-            vus.append(f"{seg[k][0]:g}–{seg[k][1]:g} s : {str(rep['texte']).strip()[:500]}")
+            t = str(rep["texte"]).strip()[:500]
+            pl = next((x for x in mes.get("plans", []) if x["de"] <= seg[k][0] < x["a"]), None)
+            if not pl or pl["cadre"] != "serre": t = perception.sans_numeros(t)        # numéro illisible hors gros plan
+            vus.append(f"{seg[k][0]:g}–{seg[k][1]:g} s : {t}")
     if not vus: return None
     try:
         rep, qui = demander([{"role": "user", "content": consigne + "\n\n" + recette.texte("perception.MONTAGE").format(passages="\n".join(vus))}],

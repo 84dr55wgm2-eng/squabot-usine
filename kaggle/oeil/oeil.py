@@ -23,20 +23,26 @@ duree = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / (cap.get(cv2.CAP_PROP_FPS) or
 os.makedirs("/tmp/im", exist_ok=True)
 
 
-def images(de, a, n, cote):
+def images(de, a, n, cote, zone=None, nom="[{t} s]"):
+    """n images du passage. zone = [x0, y0, x1, y1] en fractions : l'image est recadrée sur l'action puis agrandie, pour que
+    des joueurs de 20 pixels deviennent lisibles (10/12 : en vue entière, le modèle inventait numéros et porteur du ballon)."""
     cap = cv2.VideoCapture(f"{E}/clip.mp4"); out = []
     for k in range(n):
         t = de + (a - de) * (k + 0.5) / n
         cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
         if not ok: continue
-        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)); im.thumbnail((cote, cote))
-        f = f"/tmp/im/{de:.2f}_{k}_{cote}.jpg"; im.save(f, quality=88); out.append((round(t, 1), f))
+        if zone:
+            H, L = fr.shape[:2]; x0, y0, x1, y1 = zone
+            fr = fr[max(0, int(y0 * H)):max(int(y0 * H) + 8, int(y1 * H)), max(0, int(x0 * L)):max(int(x0 * L) + 8, int(x1 * L))]
+        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)); k_ = cote / max(im.size)
+        im = im.resize((max(8, round(im.width * k_)), max(8, round(im.height * k_))), Image.LANCZOS)
+        f = f"/tmp/im/{de:.2f}_{k}_{cote}_{int(bool(zone))}.jpg"; im.save(f, quality=90); out.append((nom.format(t=round(t, 1)), f))
     cap.release(); return out
 
 
 def demander(ims, texte, jetons):
     contenu = []
-    for t, f in ims: contenu += [{"type": "text", "text": f"[{t} s]"}, {"type": "image", "image": f}]
+    for etiq, f in ims: contenu += [{"type": "text", "text": etiq}, {"type": "image", "image": f}]
     contenu.append({"type": "text", "text": texte})
     x = p.apply_chat_template([{"role": "user", "content": contenu}], tokenize=True, add_generation_prompt=True,
                               return_dict=True, return_tensors="pt").to("cuda")
@@ -52,7 +58,10 @@ try:
                                   "chacune précédée de son minutage entre crochets. Réponds par le JSON demandé, rien d'autre.", 6000)
         print("découpage :", len(r["decoupage"]), "caractères", flush=True)
     for q in d.get("questions") or []:
-        ims = images(float(q["de"]), float(q["a"]), 8, 672)       # 8 images du passage, plus grandes
+        de, a = float(q["de"]), float(q["a"]); z = q.get("zone")
+        if z:                                                    # 2 vues entières pour le contexte, puis 8 images zoomées sur l'action
+            ims = images(de, a, 2, 384, nom="[vue entière, {t} s]") + images(de, a, 8, 672, zone=z, nom="[zoom sur l'action, {t} s]")
+        else: ims = images(de, a, 8, 672)                         # 8 images du passage, plus grandes
         r["reponses"].append({"id": q.get("id"), "texte": demander(ims, q["texte"], 220)})
         print("passage", q.get("id"), round(time.time() - t0), "s", flush=True)
 except Exception as e:

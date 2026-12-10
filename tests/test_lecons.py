@@ -3685,6 +3685,8 @@ def test_assembleur_de_perception(tmp_path, monkeypatch):
     assert m[2].get("au_sol") and m[2]["ballon_vu"] == 0 and c["temps_morts"] == [[4.0, 6.0]]
     assert P.verdict({"vu": "oui"}, {"vu": "oui"}) == "confirme" and P.verdict({"vu": "oui"}, {"vu": "non"}) == "conteste"
     assert P.verdict({"vu": "oui"}, None) == "un_seul_oeil" and P.verdict(None, None) == "inconnu"
+    from squabot import config
+    monkeypatch.setattr(config, "RACINE", tmp_path)          # jamais dans le vrai fichier d'exemples (10/12 : le test y écrivait)
     # un moment contesté est rétrogradé et ce qui ne se voit pas est écrit noir sur blanc pour le rédacteur
     vus = iter([({"vu": "non", "vois": "une cage vide", "pas_vu": "le ballon dans le filet"}, "gemini/a"), ({"vu": "oui"}, "nvidia/b")])
     monkeypatch.setattr(P, "_oeil", lambda *a, **k: next(vus)); monkeypatch.setattr(P, "bande", lambda *a, **k: "data:image/jpeg;base64,xx")
@@ -3693,8 +3695,6 @@ def test_assembleur_de_perception(tmp_path, monkeypatch):
     assert m2["verifie"] == "conteste" and m2["importance"] == 2 and m2["quoi"] == "une cage vide" and "filet" in m2["non_vu"]
     assert "NE SE VOIT PAS" in comprendre.resume(c2) and "TEMPS MORT" in comprendre.resume(c)
     # apprentissage continu : l'erreur contestée est retenue et redonnée à l'IA au clip suivant
-    from squabot import config
-    monkeypatch.setattr(config, "RACINE", tmp_path)
     P.retenir("le ballon secoue les filets", "le ballon dans le filet", "conteste"); P.retenir("autre", "le ballon dans le filet", "partiel")
     e = P.erreurs_passees()
     assert len(e) == 1 and "filet" in e[0] and "{erreurs}" in recette.texte("perception.FAITS")
@@ -3758,3 +3758,43 @@ def test_gros_oeil_passage_par_passage():
     src = inspect.getsource(oeil_gpu.decouper)
     assert "perception.segments" in src and "perception.MONTAGE" in src and "repetition_penalty" in open("kaggle/oeil/oeil.py").read()
     assert "{mesure}" in recette.texte("perception.SEGMENT") and "{passages}" in recette.texte("perception.MONTAGE")
+
+
+def test_regard_dirige_par_les_mesures():
+    """10/12 (but de Mbappé, gros œil comparé à la planche : numéros de maillot inventés sur des joueurs de 20 pixels, porteur du
+    ballon inversé, « maillot blanc » qui n'existe pas) : les mesures disent au gros œil où regarder (zoom sur l'action), quels
+    sont les deux camps (couleur des torses) et lequel a le ballon ; un numéro ne passe jamais hors gros plan."""
+    import inspect
+    import numpy as np, cv2
+    from squabot import perception as P, oeil_gpu, recette
+    def lab(bgr): return tuple(float(v) for v in cv2.cvtColor(np.uint8([[bgr]]), cv2.COLOR_BGR2LAB)[0, 0])
+    rng = np.random.default_rng(1)
+    C = [tuple(np.array(lab((30, 30, 200))) + rng.normal(0, 6, 3)) for _ in range(20)] \
+        + [tuple(np.array(lab((45, 55, 35))) + rng.normal(0, 6, 3)) for _ in range(15)] + [lab((0, 230, 240))] * 2     # 2 intrus jaunes
+    eq = P.equipes(C)
+    assert eq and eq["noms"] == ["rouge", "sombre"]
+    assert P._camp(lab((35, 35, 190)), eq) == "rouge" and P._camp(lab((0, 230, 240)), eq) is None      # l'arbitre n'est d'aucun camp
+    assert P.equipes(C[:20]) is None and P.equipes(C[:5]) is None                                     # un seul camp, ou trop peu de sujets
+    assert "i[\"n\"] >= 3" in inspect.getsource(P.mesurer)                                             # jamais sur un clip à un personnage
+    # le porteur est celui dont les pieds touchent le ballon, pas le plus proche du centre
+    pers = [("personne", 0.5, 0.5, 0.03, 0.05, 0.9), ("personne", 0.6, 0.5, 0.03, 0.05, 0.9)]
+    assert P._porteur(pers, (0.59, 0.53), 0.56) == 1 and P._porteur(pers, (0.9, 0.9), 0.56) is None
+    # zoom : la zone contient les sujets, n'est jamais plus serrée que le minimum, et n'existe pas si elle couvre presque tout
+    p = {"instants": [{"t": 0.0, "boite": [0.3, 0.1, 0.6, 0.25]}, {"t": 0.5, "boite": [0.35, 0.12, 0.7, 0.3]}, {"t": 1.0, "boite": None}]}
+    z = P.zone_du_passage(p, 0, 1.5)
+    assert z and z[0] <= 0.3 and z[2] >= 0.7 and z[3] - z[1] >= 0.3 and z[2] - z[0] >= 0.45
+    assert P.zone_du_passage({"instants": [{"t": 0, "boite": [0.02, 0.05, 0.98, 0.9]}]}, 0, 1) is None
+    # numéros : retirés hors gros plan, sans toucher aux autres chiffres
+    assert P.sans_numeros("Le joueur rouge #3 dribble le bleu (numéro 6 visible)") == "Le joueur rouge dribble le bleu"
+    assert P.sans_numeros("3 joueurs à 15 m") == "3 joueurs à 15 m"
+    inst = [{"t": t / 2, "n": 4, "grand": 0.05, "x": 0.5, "ballon": (0.5, 0.5), "sol": False, "vide": False, "balle": "sombre"} for t in range(8)]
+    c = P.corriger({"moments": [{"de": 0, "a": 3, "quoi": "le joueur rouge #7 dribble", "qui": "Joueur #7"}]},
+                   {"pas": 0.5, "instants": inst, "plans": [], "equipes": ["rouge", "sombre"], "possession": {"sombre": [[0, 4]]}})
+    assert c["moments"][0]["quoi"] == "le joueur rouge dribble" and c["moments"][0]["balle"] == "sombre"
+    assert c["mesures"]["equipes"] == ["rouge", "sombre"]
+    f = P.faits({"habite": True, "plans": [], "equipes": ["rouge", "sombre"], "possession": {"rouge": [], "sombre": [[11, 15.5]]}})
+    assert any("deux camps" in x for x in f) and any("camp sombre" in x and "11–15.5" in x for x in f)
+    assert "zone_du_passage" in inspect.getsource(oeil_gpu.decouper) and "sans_numeros" in inspect.getsource(oeil_gpu.decouper)
+    src = open(P.__file__.replace("squabot/perception.py", "kaggle/oeil/oeil.py")).read()
+    assert "zoom sur l'action" in src and "vue entière" in src
+    assert "AUCUN numéro" in recette.texte("perception.SEGMENT") and "camps mesurés" in recette.texte("perception.MONTAGE")
