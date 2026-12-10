@@ -861,7 +861,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
-    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique",
 ]
 
 
@@ -3957,3 +3957,52 @@ def test_boite_du_relais_sans_doublons(tmp_path, monkeypatch):
     P.en_boite(f"SCRIPT À ÉCRIRE id=wtfclub-{demain}-1730\nsujet")
     assert len(list(b.glob(f"*-wtfclub-{demain}-1730.md"))) == 1
     assert "purger_boite()" in _src("passerelle") and '"purger"' in _src("__main__")
+
+
+def test_refus_du_relais_lu(tmp_path, monkeypatch):
+    """10/12 (relais) : « [GEMINI] REFUS id=X : clip politique » n'était lu par personne. La demande expirait puis repartait
+    avec la même matière, à chaque passage : 3 demandes sur 8 dans la boîte étaient inutilisables depuis des heures."""
+    import datetime, json, inspect
+    from squabot import config, passerelle as P, redacteur as R
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    b, a = P.BOITE(), P.ATTENTE(); b.mkdir(parents=True); a.mkdir(parents=True)
+    u = "https://x.com/SirenesFR/status/2130289899244867617"
+    (a / "wtfclub-2026-12-12-1730.json").write_text(json.dumps({"mode": "clip", "matiere": {"clips": [{"url": u}]}}))
+    (a / "story2fou-2026-12-12-1230.json").write_text(json.dumps({"mode": "actu", "matiere": {"sujet": "Meilleures actions NBA ",
+                                                                  "clips": [{"url": "https://x.com/a/status/1"}]}}))
+    (a / "glitch2fou-2026-12-12-1500.json").write_text("{}")
+    for n in ("1210-120000-wtfclub-2026-12-12-1730.md", "wtfclub-2026-12-12-1730-clip1.jpg", "1210-120000-glitch2fou-2026-12-12-1500.md"):
+        (b / n).write_text("x")
+    clos = P.refus(["[GEMINI] REFUS id=wtfclub-2026-12-12-1730 : clip politique", "bla",
+                    "[GEMINI] REFUS id=story2fou-2026-12-12-1230 : clips sans rapport avec le sujet",
+                    "[GEMINI] REFUS id=inconnu-2026-12-12-0700 : rien"])
+    assert clos == ["wtfclub-2026-12-12-1730", "story2fou-2026-12-12-1230"]
+    assert sorted(f.name for f in a.iterdir()) == ["glitch2fou-2026-12-12-1500.json"]            # demandes closes
+    assert sorted(f.name for f in b.iterdir()) == ["1210-120000-glitch2fou-2026-12-12-1500.md"]   # boîte nettoyée
+    m = P.matiere_refusee()
+    assert m["clips"] == {R._cle(u)} and m["sujets"] == {"meilleures actions nba"}   # actu : le sujet, pas ses clips
+    assert P.refus(["[GEMINI] REFUS id=wtfclub-2026-12-12-1730 : clip politique"]) == []          # déjà clos : rien à refaire
+    vieux = json.loads(P.REFUSEE().read_text())
+    for k in vieux.values():
+        for v in k.values(): v["le"] = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=8)).isoformat()
+    P.REFUSEE().write_text(json.dumps(vieux))
+    assert P.matiere_refusee() == {"clips": set(), "sujets": set()}                                # oubli après 7 jours
+    src = inspect.getsource(R)
+    assert "passerelle.refus()" in src and 'utilises |= refusee["clips"]' in src and 'not in refusee["sujets"]' in src
+    assert "refus()" in inspect.getsource(P.recolter)
+
+
+def test_jamais_de_clip_politique():
+    """10/12 (relais) : le seul clip proposé à WTF Club était la déclaration d'un député sur une chaîne d'info ; un autre, pour
+    Frigo Drama, un fait divers étiqueté « vivre-ensemble ». La politique est interdite sur toutes les chaînes : ces clips
+    ne doivent jamais arriver devant un rédacteur."""
+    from squabot import redacteur as R
+    c = [{"url": "a", "vu": {"post": {"texte": "DÉCLARATION | « Je ne parle pas aux chiens de Bolloré » lance le député"}, "medias": []}},
+         {"url": "b", "vu": {"post": {"texte": "Ce chat ne bouge pas face à 4 ratons laveurs"}, "medias": []}},
+         {"url": "c", "texte": "Le politologue prévient : si l'extrême droite gagne", "vu": {"medias": []}},
+         {"url": "d", "vu": {"post": {"texte": "Mbappé marque à l'Emirates, le Real mène 1-0"}, "medias": []}},
+         {"url": "e", "vu": {"post": {"texte": "VIVRE-ENSEMBLE | Un individu perturbe un fast-food"}, "medias": []}},
+         {"url": "f", "vu": {"post": {"texte": "Le ministre des Sports annonce une réforme"}, "medias": []}},
+         {"url": "g", "vu": {"post": {"texte": "Un journaliste en direct se fait voler son micro par un chien"}, "medias": []}}]
+    assert [o["url"] for o in R.sans_politique(c)] == ["b", "d", "g"]
+    assert [o["url"] for o in R.sans_compilation(c)] == ["b", "d", "g"]      # branché sur le tri de tous les clips

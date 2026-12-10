@@ -711,6 +711,27 @@ def sous_titres_incrustes(o, mini=4):
     return len(lus) if cjk >= mini or differents >= 12 else 0
 
 
+# 10/12 (relais : le seul clip proposé à WTF Club était « Je ne parle pas aux chiens de Bolloré… » d'un député sur une chaîne
+# d'info) : la règle « jamais de politique » vaut pour toutes les chaînes ; un clip dont la légende ou l'auteur est politique
+# n'arrive plus jamais devant un rédacteur.
+POLITIQUE = re.compile(r"🗳|\b(d[ée]put[ée]e?s?|ministres?|s[ée]nat(eur|rice)s?|assembl[ée]e nationale|gouvernement|"
+                       r"[ée]lections?|[ée]lecteurs?|pr[ée]sidentielles?|l[ée]gislatives?|municipales|politologue|politique|"
+                       r"extr[êe]me[- ]droite|extr[êe]me[- ]gauche|lfi|insoumis\w*|rassemblement national|\brn\b|macron|"
+                       r"m[ée]lenchon|le pen|bardella|bollor[ée]|parti socialiste|[ée]lys[ée]e|matignon|motion de censure|"
+                       r"vivre[- ]ensemble|immigration|cnews|attal|lecornu|panot|villepin|zemmour|sarkozy|in[ée]ligibilit[ée])\b", re.I)
+
+
+def sans_politique(clips):
+    garde = []
+    for o in clips or []:
+        post = (o.get("vu") or {}).get("post") or {}
+        t = f"{post.get('texte') or ''} {o.get('texte') or ''}"
+        m = POLITIQUE.search(t)
+        if m: print(f"  clip écarté : politique (« {m.group(0)} ») — {o.get('url', '')}", flush=True)
+        else: garde.append(o)
+    return garde
+
+
 def sans_compilation(clips):
     """07/12 (leçon clip-pas-compilation) : un clip regardé de plus de DUREE_MAX_CLIP n'est jamais proposé (le rédacteur
     gardait une compilation de 7 min trois fois de suite et laissait le créneau Frigo Drama vide)."""
@@ -722,7 +743,7 @@ def sans_compilation(clips):
         if d > DUREE_MAX_CLIP: print(f"  clip écarté : vidéo de {d / 60:.0f} min (compilation) — {o.get('url', '')}", flush=True)
         elif st: print(f"  clip écarté : sous-titres incrustés ({st} lus, ex. chinois) — {o.get('url', '')}", flush=True)
         else: garde.append(o)
-    return garde
+    return sans_politique(garde)
 
 
 def completer(v, cid, theme, mode, matiere, creneau):
@@ -824,6 +845,12 @@ def rediger(jours=3, max_par_chaine=3):
     except Exception as e: print("leçons :", e, flush=True)
     vids = videos()
     utilises = deja_utilises(vids)
+    refusee = {"clips": set(), "sujets": set()}
+    try:                                  # 10/12 : ce qu'un conseiller a refusé d'écrire n'est pas reproposé (7 jours)
+        from . import passerelle
+        passerelle.refus(); refusee = passerelle.matiere_refusee()
+        utilises |= refusee["clips"]
+    except Exception as e: print("  matière refusée non lue :", str(e)[:100], flush=True)
     ecrites, etat = [], {}
     for cid, compte in config.comptes().items():
         if not compte.get("actif", True): continue
@@ -833,7 +860,7 @@ def rediger(jours=3, max_par_chaine=3):
         print(f"{cid} : {len(libres)} créneau(x) libre(s) sur {jours} jours", flush=True)
         if not libres: continue
         mode = mode_de(cid, theme)
-        sujets = sujets_actu(cid, theme, utilises, vids) if mode == "actu" else []
+        sujets = [t for t in (sujets_actu(cid, theme, utilises, vids) if mode == "actu" else []) if str(t).strip().lower() not in refusee["sujets"]]
         if sujets:
             try:
                 from .palmares import palmares, favoris_en_tete

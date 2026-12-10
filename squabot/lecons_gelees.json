@@ -2272,5 +2272,27 @@
   "motif": "boîte du relais",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "refus-du-relais-lu": {
+  "id": "refus-du-relais-lu",
+  "date": "2026-12-10",
+  "symptome": "Le relais refusait d'écrire une demande (« [GEMINI] REFUS id=… : clip politique », « clips sans rapport avec le sujet ») mais personne ne lisait ce refus : la demande expirait, puis le rédacteur la redéposait avec la même matière à chaque passage. 3 demandes sur 8 dans la boîte étaient inutilisables depuis des heures, et les créneaux restaient vides.",
+  "regle": "Un refus motivé clôt la demande et écarte sa matière 7 jours : le clip d'une vidéo virale n'est plus proposé, le sujet d'une actu non plus (ses clips restent libres). Le rédacteur lit les refus avant de choisir sa matière.",
+  "garde": "passerelle.refus / matiere_refusee (data/analyse/matiere_refusee.json), appelés par passerelle.recolter et redacteur ; test_refus_du_relais_lu.",
+  "etape": "ecriture",
+  "motif": "refus du conseiller",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
+ },
+ "jamais-de-clip-politique": {
+  "id": "jamais-de-clip-politique",
+  "date": "2026-12-10",
+  "symptome": "Le seul clip proposé à WTF Club pour le 12/12 était la déclaration d'un député sur une chaîne d'info ; un autre, pour Frigo Drama, un fait divers étiqueté « vivre-ensemble ». Rien ne triait les clips politiques avant l'écriture.",
+  "regle": "Jamais de politique, sur aucune chaîne : un clip dont la légende parle d'élu, de parti, de gouvernement, d'élection ou de polémique de chaîne d'info est écarté avant d'arriver au rédacteur.",
+  "garde": "redacteur.POLITIQUE / sans_politique, branché dans sans_compilation (tri de tous les clips) ; test_jamais_de_clip_politique.",
+  "etape": "ecriture",
+  "motif": "clip politique",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

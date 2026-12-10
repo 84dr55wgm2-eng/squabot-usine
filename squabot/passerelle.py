@@ -311,6 +311,8 @@ def recolter():
     except Exception as ex: print("  règles complètes :", str(ex)[:150], flush=True)
     try: scripts()
     except Exception as e: print("  scripts Gemini :", str(e)[:200], flush=True)
+    try: refus()
+    except Exception as e: print("  refus des conseillers :", str(e)[:200], flush=True)
     try: doc = lire()
     except Exception as ex: print("  Doc illisible, réponses du relais seules :", str(ex)[:100], flush=True); doc = ""
     nouv = [l.strip() for l in (doc + "\n" + reponses_relais()).splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
@@ -559,6 +561,55 @@ def script_direct(cid, mode, creneau, messages, minutes=35):
                     print("  script reçu du conseiller Gemini", flush=True); return v
                 except Exception as e: print("  script du chat illisible :", str(e)[:120], flush=True)
     print("  pas de réponse du chat à temps : clé API", flush=True); return None
+
+
+REFUSEE = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "matiere_refusee.json"
+LIGNE_REFUS = re.compile(r"^\[GEMINI\] REFUS id=([\w.-]+)\s*:?\s*(.*)$")
+
+
+def matiere_refusee(jours=7):
+    """Ce qu'un conseiller a refusé d'écrire ces derniers jours → {"clips": {clé du post}, "sujets": {titre en minuscules}}.
+    Le rédacteur ne les repropose pas (sinon la même demande revenait à chaque passage)."""
+    try: m = json.loads(REFUSEE().read_text())
+    except Exception: m = {}
+    lim = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=jours)).isoformat()
+    return {k: {x for x, v in (m.get(k) or {}).items() if str(v.get("le", "")) >= lim} for k in ("clips", "sujets")}
+
+
+def refus(lignes=None):
+    """10/12 (relais) : un refus motivé du conseiller (« [GEMINI] REFUS id=X : clip politique », « clips sans rapport avec
+    le sujet ») n'était lu par personne : la demande expirait, puis repartait avec la MÊME matière, en boucle. Désormais la
+    demande est close et la matière retenue 7 jours : le clip seul d'une vidéo virale (jamais reproposé), ou le sujet d'une
+    actu (ses clips restent libres pour un autre sujet). → identifiants clos."""
+    from .redacteur import _cle
+    if lignes is None:
+        try: doc = lire()
+        except Exception: doc = ""
+        lignes = (doc + "\n" + reponses_relais()).splitlines()
+    clos = []
+    try: m = json.loads(REFUSEE().read_text())
+    except Exception: m = {}
+    for l in lignes:
+        r = LIGNE_REFUS.match(l.strip())
+        if not r: continue
+        rid, raison = r.group(1), r.group(2).strip()[:200]
+        f = ATTENTE() / f"{rid}.json"
+        if not f.exists(): continue
+        try: a = json.loads(f.read_text())
+        except Exception: a = {}
+        mat = a.get("matiere") if isinstance(a.get("matiere"), dict) else {}
+        quand = {"le": datetime.datetime.now(datetime.timezone.utc).isoformat(), "raison": raison, "id": rid}
+        if mat.get("sujet"): m.setdefault("sujets", {})[str(mat["sujet"]).strip().lower()] = quand
+        else:
+            for c in mat.get("clips") or []:
+                if isinstance(c, dict) and c.get("url"): m.setdefault("clips", {})[_cle(c["url"])] = quand
+        f.unlink(); clos.append(rid)
+        for b in list(BOITE().glob(f"*-{rid}.md")) + list(BOITE().glob(f"{rid}-clip*.jpg")): b.unlink()
+        print(f"  refus du conseiller pour {rid} : {raison[:120]} (matière écartée 7 jours)", flush=True)
+    if clos:
+        REFUSEE().parent.mkdir(parents=True, exist_ok=True)
+        REFUSEE().write_text(json.dumps(m, ensure_ascii=False, indent=1) + "\n")
+    return clos
 
 
 def scripts():
