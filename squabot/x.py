@@ -455,7 +455,7 @@ def regarder(url):
         rep = [str(r.get("texte") or "") for r in ((vu.get("post") or {}).get("reponses") or []) if (r.get("likes") or 0) >= 5]
         ind = " | ".join(re.sub(r"@\w+\s*", "", t).strip() for t in rep[:8] if len(t) > 25)
         vid[0]["comprendre"] = comprendre.clip(video_1, vid[0].get("paroles"), (vu.get("post") or {}).get("texte", ""), THEME_COURANT[0],
-                                               coupes=vid[0].get("coupes"), indices=ind)
+                                               coupes=vid[0].get("coupes"), indices=ind, preuve=d / "mesures_1.jpg")
     (d / "vu.json").write_text(json.dumps(vu, ensure_ascii=False, indent=1))
     print(f"{url} : {len(vu['medias'])} média(s) regardé(s) → {d}", flush=True)
     return vu

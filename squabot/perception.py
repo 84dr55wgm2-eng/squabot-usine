@@ -15,6 +15,7 @@ import base64, io, json, statistics
 from . import suivi
 
 PAS = 0.5
+MINI_SUJET = 0.03          # part de la hauteur de l'image en dessous de laquelle une « personne » est un spectateur, pas un sujet
 MAX_INSTANTS = 240
 
 
@@ -52,7 +53,7 @@ def _foyer(pers, ballon):
     return round(0.7 * ballon[0] + 0.3 * g, 3) if ballon else round(g, 3)
 
 
-def mesurer(mp4, coupes=None, pas=PAS):
+def mesurer(mp4, coupes=None, pas=PAS, preuve=None):
     """Tout ce que le bot mesure du clip sans IA. → dict (voir l'en-tête) ou {} si le clip ne s'ouvre pas."""
     import cv2
     cap = cv2.VideoCapture(str(mp4))
@@ -67,7 +68,9 @@ def mesurer(mp4, coupes=None, pas=PAS):
         gris = cv2.cvtColor(cv2.resize(im, (320, int(320 * im.shape[0] / im.shape[1]))), cv2.COLOR_BGR2GRAY)
         det = detecter_fin(im)
         # sujets = personnes, animaux, véhicules (tout sauf le ballon) : un clip de chat ou de course a aussi ses temps morts
-        pers = [d for d in det if d[0] != "ballon" and d[5] >= 0.3]
+        # (but de Mbappé : les spectateurs des tribunes étaient comptés comme des joueurs → jamais de temps mort ; un sujet
+        #  fait au moins 3 % de la hauteur de l'image, un spectateur en fait 1 à 2)
+        pers = [d for d in det if d[0] != "ballon" and d[5] >= 0.3 and d[4] >= MINI_SUJET]
         ballons = [d for d in det if d[0] == "ballon" and d[3] < 0.1 and d[5] >= 0.2
                    and any(abs(q[1] - d[1]) < 0.3 and abs(q[2] - d[2]) < 0.3 for q in pers)]
         b = max(ballons, key=lambda d: d[5]) if ballons else None
@@ -76,7 +79,8 @@ def mesurer(mp4, coupes=None, pas=PAS):
                      "x": _foyer(pers, ballon), "ballon": ballon,
                      "centre": any(0.12 < q[1] < 0.88 for q in pers),
                      # couché = bien plus large que haut, petit dans l'image, pas coupé par un bord (une webcam n'est pas un tacle)
-                     "sol": any(q[0] == "personne" and q[3] > 1.3 * q[4] and 0.02 < q[4] < 0.3 and q[2] + q[4] / 2 < 0.96
+                     "det": det,
+                     "sol": any(q[0] == "personne" and q[5] >= 0.4 and q[3] > 1.3 * q[4] and MINI_SUJET < q[4] < 0.3 and q[2] + q[4] / 2 < 0.96
                                 and 0.03 < q[1] - q[3] / 2 and q[1] + q[3] / 2 < 0.97 for q in pers),
                      "net": round(float(cv2.Laplacian(gris, cv2.CV_64F).var()), 1)})
         t += pas
@@ -119,7 +123,38 @@ def mesurer(mp4, coupes=None, pas=PAS):
          "ballon": {"vu": suites("a_ballon", pas), "part": round(sum(i["a_ballon"] for i in inst) / len(inst), 2),
                     "fin": any(i["a_ballon"] for i in fin)}}
     p["faits"] = faits(p)
+    if preuve:
+        try: planche_preuve(mp4, p, preuve)
+        except Exception as e: print("  perception : planche de preuve impossible", str(e)[:100], flush=True)
+    for i in inst: i.pop("det", None)
     return p
+
+
+def planche_preuve(mp4, p, sortie, cote=300):
+    """Ce que le détecteur a vu, dessiné sur les images (1 par seconde) : sujets en vert, ballon en jaune, « au sol » en rouge,
+    bandeau rouge sur les instants vides. C'est la preuve qu'on montre au créateur : le bot voit-il ce qu'un humain voit ?"""
+    import cv2
+    from PIL import Image, ImageDraw
+    cap = cv2.VideoCapture(str(mp4)); vign = []
+    pas_im = max(1, round(1.0 / p["pas"])) * max(1, len(p["instants"]) // (40 * max(1, round(1.0 / p["pas"]))) + 0)
+    for i in p["instants"][::pas_im][:40]:
+        cap.set(cv2.CAP_PROP_POS_MSEC, i["t"] * 1000); ok, fr = cap.read()
+        if not ok: continue
+        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)); im.thumbnail((cote, cote)); L, H = im.size; dr = ImageDraw.Draw(im)
+        for (cl, cx, cy, l, h, sc) in i.get("det", []):
+            if cl == "ballon": coul = (255, 230, 0)
+            elif h < MINI_SUJET or sc < 0.3: continue
+            else: coul = (255, 40, 40) if (cl == "personne" and l > 1.3 * h and h < 0.3) else (0, 255, 90)
+            dr.rectangle([(cx - l / 2) * L, (cy - h / 2) * H, (cx + l / 2) * L, (cy + h / 2) * H], outline=coul, width=2)
+        if i["x"] is not None: dr.line([i["x"] * L, 0, i["x"] * L, H], fill=(0, 200, 255), width=1)
+        c = Image.new("RGB", (cote, cote + 26), (150, 20, 20) if i["vide"] else (0, 0, 0)); c.paste(im, ((cote - L) // 2, 26))
+        ImageDraw.Draw(c).text((6, 6), f"{i['t']:g} s  {i['n']} sujet(s)" + ("  VIDE" if i["vide"] else "") + ("  ballon" if i["ballon"] else ""), fill=(255, 255, 255))
+        vign.append(c)
+    cap.release()
+    if not vign: return
+    P = Image.new("RGB", (cote * 8, (cote + 26) * (-(-len(vign) // 8))))
+    for k, v in enumerate(vign): P.paste(v, ((k % 8) * cote, (k // 8) * (cote + 26)))
+    P.save(str(sortie), "JPEG", quality=80)
 
 
 def faits(p):
@@ -160,7 +195,9 @@ def corriger(c, p):
         c["temps_morts"] = p["temps_morts"]
         c.setdefault("pieges", [])
         c["pieges"] += [f"{de:g}–{a:g} s : temps mort mesuré, rien à montrer — couper" for de, a in p["temps_morts"]]
-    c["mesures"] = {"faits": p.get("faits", []), "plans": p.get("plans", []), "ballon": p.get("ballon", {})}
+    # mémoire visuelle horodatée, compacte : [t, sujets, taille du plus grand, x de l'action, ballon, au sol, flou, vide]
+    c["mesures"] = {"faits": p.get("faits", []), "plans": p.get("plans", []), "ballon": p.get("ballon", {}),
+                    "instants": [[i["t"], i.get("n"), i.get("grand"), i.get("x"), int(bool(i.get("ballon"))), int(i.get("sol", 0)), int(i.get("flou", 0)), int(i.get("vide", 0))] for i in inst]}
     return c
 
 

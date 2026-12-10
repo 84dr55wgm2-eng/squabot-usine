@@ -25,7 +25,7 @@ def _leger(mp4):
 MORTES = set()      # 09/12 : clé au plafond du mois ou au quota du jour → plus essayée de tout le passage (2 h perdues)
 
 
-def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices=""):
+def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices="", preuve=None):
     """→ dict du découpage, ou {"erreur": …}. Coûte un appel Gemini vidéo (clé payante en repli, comptée au budget)."""
     try: f = _leger(mp4)
     except Exception as e: return {"erreur": f"réduction : {e}"[:200]}
@@ -36,7 +36,7 @@ def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices=""):
     # 10/12 (créateur : « chacun voit un bout, personne n'assemble ») : les mesures du bot (plans, temps morts, ballon,
     # position de l'action) sont données à l'IA comme des faits, puis son découpage est corrigé et vérifié par deux yeux.
     from . import perception
-    try: mes = perception.mesurer(mp4, coupes)
+    try: mes = perception.mesurer(mp4, coupes, preuve=preuve)
     except Exception as e: mes = {}; print("  perception : mesure impossible", str(e)[:100], flush=True)
     if mes.get("faits") or indices:
         consigne += "\n\n" + recette.texte("perception.FAITS").format(faits="\n".join("- " + f for f in mes.get("faits", [])) or "aucun",
