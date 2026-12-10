@@ -400,6 +400,12 @@ SONS = {}         # clé de visuel → volume du son d'origine à garder sous la
 VOIX_SEULES = set()   # clés dont on ne garde que les voix (Demucs), quand le clip porte une musique protégée
 
 
+def suite_clip(url, suite):
+    """Visuel qui continue un clip à la seconde `suite` (là où le dernier passage montré s'est arrêté) ; sans repère,
+    le monteur choisit lui-même."""
+    return {"x": url, "debut": suite} if suite is not None else {"x": url}
+
+
 class PassageInvalide(Exception):
     """Le clip n'a aucun passage montrable (tout noir, flou, carton…) : le plan prend un autre visuel."""
 
@@ -1272,16 +1278,23 @@ def fabriquer(dossier, planche_seule=False):
     except Exception as e: print("  réalisateur :", str(e)[:120], flush=True)
     v["_plans"] = resoudre_plans(v, mots, duree)
     # vidéos de clips : un plan sans image (carton « MAGIE ? »…) garde le clip en cours au lieu d'un écran noir
-    dernier_clip = None
+    dernier_clip, suite = None, None
     for p in v["_plans"]:
         vs = visuels(p)
-        if any(w.get("x") for w in vs): dernier_clip = next(w["x"] for w in vs if w.get("x"))
+        if any(w.get("x") for w in vs):
+            w0 = [w for w in vs if w.get("x")][-1]; dernier_clip = w0["x"]
+            # 10/12 (œufs, planche regardée : le clip « reprenait » sur le plat fini, avant que la voix y arrive) : la
+            # suite d'un clip, c'est la seconde qui suit le dernier passage montré, pas son moment le plus fort
+            suite = round(float(w0["debut"]) + (p["_fin"] - p["_debut"]) * max(1.0, float(w0.get("vitesse") or 1)), 1) \
+                if isinstance(w0.get("debut"), (int, float)) else None
         elif not vs and dernier_clip and th.get("images_ia") is False and not th.get("photos"):
-            p["visuels"] = [{"x": dernier_clip}]
+            p["visuels"] = [suite_clip(dernier_clip, suite)]
+            if suite is not None: suite = round(suite + p["_fin"] - p["_debut"], 1)
         elif dernier_clip and len(vs) == 1 and isinstance(vs[0].get("motion"), dict) and p["_fin"] - p["_debut"] > MOTION_MAX + 0.6:
             # 10/12 (œufs écrasés : carton « ÉCRASAGE TOTAL » resté 6 s pendant que la voix décrit l'écrasage) : un plan
             # dessiné ne tient jamais l'écran plus de MOTION_MAX secondes ; ensuite le clip reprend là où il en était.
-            p["visuels"] = [{"motion": vs[0]["motion"]}, {"x": dernier_clip}]
+            p["visuels"] = [{"motion": vs[0]["motion"]}, suite_clip(dernier_clip, suite)]
+            if suite is not None: suite = round(suite + (p["_fin"] - p["_debut"]) / 2, 1)
             print(f"  plan dessiné trop long ({p['_fin'] - p['_debut']:.1f} s) : le clip reprend après {MOTION_MAX} s", flush=True)
     candidats = []
     anime = v.get("format_visuel") == "anime"           # histoire en dessin animé (anime.py)

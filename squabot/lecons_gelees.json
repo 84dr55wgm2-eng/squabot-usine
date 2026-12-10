@@ -2162,5 +2162,16 @@
   "motif": "joueurs minuscules pelouse vide",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "clip-reprend-ou-il-en-etait": {
+  "id": "clip-reprend-ou-il-en-etait",
+  "date": "2026-12-10",
+  "symptome": "Frigo Drama « L'astuce WTF pour écraser des œufs » (planche regardée après remontée) : après le carton, le clip montre le plat fini 3 s avant que la voix y arrive.",
+  "regle": "Quand un plan sans clip (carton, plan dessiné trop long) reprend le clip en cours, il le reprend à la seconde qui suit le dernier passage montré, jamais sur son moment le plus fort.",
+  "garde": "fabrique.suite_clip : le visuel de reprise porte le début de la suite ; test.",
+  "etape": "montage",
+  "motif": "apparaissent à la",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
