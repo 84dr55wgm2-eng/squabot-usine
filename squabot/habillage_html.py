@@ -233,6 +233,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
                    f'tl.to("#c{i}",{{x:8,duration:.05,repeat:5,yoyo:true}},{t + .3:.2f});',
                    f'tl.to("#c{i}",{{opacity:0,y:-40,duration:.25}},{min(fin, t + 2.2) - .25:.2f});']
             k += 1
+        elif p.get("_y3d") and p.get("type") not in ("titre", "fiche", "compteur", "score"):
+            pass                                     # 10/12 : le plan 3D porte déjà son texte, pas de titre posé dessus
         elif p.get("texte") or p.get("type") == "titre":
             txt = p.get("texte") or p.get("grand") or ""
             petit = p.get("petit")
@@ -352,6 +354,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             y = next((q.get("_y") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None) or 960
             if any(q.get("type") == "score" and q.get("_debut", 0) <= a < q.get("_fin", 0) for q in plans):
                 y = max(y, 1250)                     # 05/12 (Yamal) : sous le tableau de score, jamais dedans (texte-sur-texte)
+            y = y_3d(plans, a) or y                 # 10/12 : pendant un plan 3D, la hauteur libre de ce modèle
             k = next((q.get("_echelle") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None)
             pos = ";".join(x for x in (f"top:{y}px" if y != 960 else "", f"transform:translateY(-50%) scale({k})" if k else "") if x)
             pos = f' style="{pos}"' if pos else ""
@@ -386,6 +389,11 @@ def outil():
         if d and ((Path(d) / "node_modules/.bin/kinetograph").exists() or (Path(d) / "node_modules/.bin/hyperframes").exists()):
             return Path(d)
     return None
+
+
+def y_3d(plans, a):
+    """Hauteur imposée au sous-titre qui commence à l'instant `a` s'il tombe pendant un plan 3D, sinon None."""
+    return next((y for q in plans for d, f, y in q.get("_y3d") or [] if d - 0.05 <= a < f), None)
 
 
 def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=None, polices=None):

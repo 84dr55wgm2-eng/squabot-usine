@@ -2140,5 +2140,16 @@
   "motif": "(vision, vu deux fois) la voix dit",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "sous-titre-hors-plan-3d": {
+  "id": "sous-titre-hors-plan-3d",
+  "date": "2026-12-10",
+  "symptome": "Vidéo d'essai Yamal (planche regardée) : les sous-titres tombent sur le texte des plans 3D (minute, score, anneau), illisible.",
+  "regle": "Pendant un plan 3D, le sous-titre prend la hauteur libre de ce modèle (mesurée sur ses images) et aucun titre n'est posé par-dessus.",
+  "garde": "motion3d.Y_SOUS (une hauteur par modèle) ; fabrique pose q._y3d ; habillage_html.y_3d impose la hauteur ; le test exige une hauteur pour chaque modèle.",
+  "etape": "montage",
+  "motif": "texte sur texte plan 3D",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

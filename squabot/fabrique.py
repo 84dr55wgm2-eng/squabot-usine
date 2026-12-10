@@ -395,6 +395,7 @@ DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
 SUIVI = {}        # clip vertical qui glisse vers la cible de la flèche → abscisse (0-1) de la cible dans le cadre final
 LARGE = {}        # clip vertical en cadre large → part de la hauteur 9:16 occupée par l'image entière (pour placer la flèche)
+Y3D = {}          # clé de visuel → hauteur libre des sous-titres pendant un plan 3D
 SONS = {}         # clé de visuel → volume du son d'origine à garder sous la voix
 VOIX_SEULES = set()   # clés dont on ne garde que les voix (Demucs), quand le clip porte une musique protégée
 
@@ -903,7 +904,7 @@ def preparer_images(v, theme, dossier):
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
-    DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear()
+    DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear()
     ETALONNAGE[0] = style.get("etalonnage")
     CADRE_AUTO[0] = bool(style.get("cadre_auto"))   # jamais sport ni jeu : leurs plans larges deviendraient minuscules
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
@@ -927,6 +928,8 @@ def preparer_images(v, theme, dossier):
                     from . import motion3d                        # 10/12 : chaque scène en volume a sa signature sonore
                     p.setdefault("_bruits", []).extend(motion3d.sons(motion3d.vers_3d(vis["motion"], f"motion_{p['_id']}_{k}"), p["_debut"], p["_fin"] - p["_debut"]))
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(str(mo))
+                    y3 = motion3d.y_sous(motion3d.vers_3d(vis["motion"], f"motion_{p['_id']}_{k}"))
+                    if y3: Y3D[cle] = y3                      # 10/12 : le sous-titre passe à la hauteur libre du plan 3D
                     clips[cle] = (str(mo), "animation Squabot"); assets[cle] = (img, np.zeros(img.shape[:2], np.float32), 0.5, 0.45)
                     sources[cle] = "animation Squabot"; fichiers.setdefault(p["_id"], jpg)
                     continue
@@ -1348,6 +1351,8 @@ def fabriquer(dossier, planche_seule=False):
             v["mesures_fond"] = {"net": mf["net"], "ouverture": placement.ouverture_floue(mf["net"])}
             print("  place du texte :", {k: y for k, y in mf["y"].items() if y != 960} or "milieu partout", flush=True)
         except Exception as e: print("  mesures du fond :", e, flush=True)
+        for q in v["_plans"]:                    # 10/12 : fenêtres des plans 3D → hauteur de sous-titre imposée
+            q["_y3d"] = [(u["debut"], u["fin"], Y3D[u["cle"]]) for u in q.get("_sous") or [] if u.get("cle") in Y3D]
         sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, style_h,
                                        (c or {}).get("nom", v["compte"]), srcs, th["style_visuel"].get("polices"))
         try:                                     # 04/12 (lot 2) : titre de l'accroche DERRIÈRE le sujet, s'il reste lisible
