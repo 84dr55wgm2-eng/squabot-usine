@@ -2063,5 +2063,16 @@
   "motif": "scripts Gemini : No module named",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "aucune-chaine-oubliee": {
+  "id": "aucune-chaine-oubliee",
+  "date": "2026-12-10",
+  "symptome": "WTF Club sans vidéo ni demande pour le 11/12 : le rédacteur écrivait 3 vidéos par chaîne dans l'ordre de la liste et la limite de temps (80 min) tombait avant la dernière chaîne.",
+  "regle": "Le rédacteur écrit une vidéo par chaîne à chaque tour, la chaîne la moins fournie d'abord ; aucune chaîne n'attend que les autres soient servies trois fois.",
+  "garde": "redacteur.rediger : boucle par tours, chaînes triées par stock à venir.",
+  "etape": "ecriture",
+  "motif": "(aucune ligne « créneau(x) libre(s) » pour une chaîne active)",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

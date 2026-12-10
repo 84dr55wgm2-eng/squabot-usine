@@ -818,7 +818,7 @@ def rediger(jours=3, max_par_chaine=3):
     except Exception as e: print("leçons :", e, flush=True)
     vids = videos()
     utilises = deja_utilises(vids)
-    ecrites = []
+    ecrites, etat = [], {}
     for cid, compte in config.comptes().items():
         if not compte.get("actif", True): continue
         if compte.get("theme") == "drama-objets": continue      # séries drama : écrites par drama.py (pilote, 04/12)
@@ -836,9 +836,18 @@ def rediger(jours=3, max_par_chaine=3):
         clips = sans_compilation(clips_disponibles(cid, theme, utilises)) if mode != "actu" else []
         sujets, clips = trier_avant_ecriture(cid, theme, vids, sujets, clips)
         print(f"  mode {mode} : {len(clips)} clip(s), {len(sujets)} sujet(s) d'actu", flush=True)
-        n = 0
-        for creneau in libres:
-            if n >= max_par_chaine: break
+        etat[cid] = dict(compte=compte, theme=theme, libres=list(libres), mode=mode, sujets=sujets, clips=clips, n=0)
+    # 10/12 (WTF Club sans vidéo : dernière de la liste, jamais atteinte avant la limite de temps) : une vidéo par chaîne
+    # à chaque tour, la chaîne la moins fournie d'abord — plus jamais trois vidéos pour l'une et zéro pour l'autre.
+    def stock(c):
+        return sum(1 for v in vids if v.get("compte") == c and v.get("statut") in ("prete", "envoyee", "a_fabriquer")
+                   and str(v.get("date_prevue", "")) >= dt.datetime.now(PARIS).strftime("%Y-%m-%d %H:%M"))
+    for _tour in range(max_par_chaine):
+        for cid in sorted(etat, key=stock):
+            e = etat[cid]
+            if e.get("fini") or not e["libres"]: continue
+            compte, theme, mode, sujets, clips = e["compte"], e["theme"], e["mode"], e["sujets"], e["clips"]
+            creneau = e["libres"].pop(0)
             matiere = None
             if mode == "actu":
                 # 09/12 (créateur : « on parle de l'autre sport qui fait le plus de buzz en ce moment ») : au créneau
@@ -858,7 +867,7 @@ def rediger(jours=3, max_par_chaine=3):
                 matiere = {"clips": [clips.pop(0) for _ in range(min(3, len(clips)))]}
             elif clips:
                 matiere = {"clips": [clips.pop(0)]}
-            if not matiere: print("  plus de matière pour", cid, flush=True); break
+            if not matiere: print("  plus de matière pour", cid, flush=True); e["fini"] = True; continue
             v = ecrire(cid, compte, theme, mode, matiere, creneau, vids)
             if not v: continue
             d = config.RACINE / "data" / "videos" / v["id"]
@@ -866,7 +875,7 @@ def rediger(jours=3, max_par_chaine=3):
             d.mkdir(parents=True, exist_ok=True)
             (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
             vids.append(v); utilises |= {_cle(s) for s in v.get("sources", [])}
-            ecrites.append(v["id"]); n += 1
+            ecrites.append(v["id"]); e["n"] += 1
             print(f"  écrite : {v['id']} pour {creneau}", flush=True)
     j = config.RACINE / "data" / "journal" / f"{dt.date.today()}.md"
     j.parent.mkdir(parents=True, exist_ok=True)
