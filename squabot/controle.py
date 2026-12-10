@@ -211,7 +211,7 @@ def controler(v, mp4, ia=False):
         if part_fixe <= 0.3 and total_fige < 3:
             vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
         vus = contre_verifier(v, mp4, vus)
-        vus = [dict(x, gravite=MOYEN, hors_liste_grave=True) if x.get("gravite") == GRAVE and not grave_reel(x.get("quoi")) else x
+        vus = [dict(x, gravite=MOYEN, hors_liste_grave=True) if x.get("gravite") == GRAVE and not grave_reel(x.get("quoi"), x.get("nature")) else x
                for x in vus]                    # 10/12 : seule la liste grave du créateur jette (grave_reel)
         pb += vus
         # 07/12 (créateur : « le bot ne sait pas ce qu'il voit ») : regard local plan par plan (vision.py) : le modèle décrit
@@ -324,9 +324,31 @@ VRAI_GRAVE = re.compile(r"nudit|sexuel|mineur|enfant identifiable|droits? d.aute
                         r"arme|sang|violence|mort|cadavre|main.{0,30}d[ée]form|doigts", re.I)
 
 
-def grave_reel(quoi):
-    """Un défaut « grave » annoncé par une IA l'est-il selon la liste du créateur ?"""
-    return bool(VRAI_GRAVE.search(str(quoi)))
+# 10/12 (revue de 134 défauts « graves » d'IA, stock du 08 au 10/12) : le hors-sujet se dit de vingt façons (« au lieu de
+# montrer le vrai match », « aucun rapport avec le script », « la voix parle de basket alors que les images montrent du
+# football ») : la liste de mots en laissait passer. L'IA qui voit la vidéo classe donc elle-même chaque défaut (« nature »)
+# et les tournures sûres du hors-sujet sont ajoutées. Un détail décalé (un ingrédient, l'ordre de deux gestes) reste non grave.
+NATURES_GRAVES = {"hors-sujet", "droits", "nudite", "haine", "fait-invente", "ecran-casse", "son-casse", "demonetisation"}
+HORS_SUJET = re.compile(r"au lieu de montrer|[àa] la place (du|de la|des) vra|(sans )?aucun rapport avec (le|la|l.) ?(script|sujet|voix|th[èe]me|[ée]v[ée]nement)|"
+                        r"ne correspond\w* (pas du tout|absolument pas|en rien) (au|[àa] la) (script|voix|sujet)|d[ée]calage total entre le script|"
+                        r"alors que (les images?|l.image|le visuel|la vid[ée]o|les plans) (montre\w*|affiche\w*) (un|une|des|du) (autre|match|jeu|sc[èe]ne de jeu)|"
+                        r"absence totale de clips? (de|du|des) (match|l.[ée]v[ée]nement|buts?)|ne sont pas pr[ée]sents? [àa] l.image", re.I)
+
+
+def grave_reel(quoi, nature=None):
+    """Un défaut « grave » annoncé par une IA l'est-il selon la liste du créateur ? `nature` = le classement donné par l'IA."""
+    return str(nature or "").strip().lower() in NATURES_GRAVES or bool(VRAI_GRAVE.search(str(quoi)) or HORS_SUJET.search(str(quoi)))
+
+
+DECLASSES = re.compile(r"^début flou")      # défauts de mesure qui jetaient et ne jettent plus (règle du 09/12) : voir publier.repecher
+
+
+def encore_grave(p):
+    """Un défaut noté « grave » dans un ancien contrôle le serait-il encore avec la règle d'aujourd'hui ?"""
+    q = str(p.get("quoi", ""))
+    if p.get("gravite") != GRAVE: return False
+    if q.startswith("(IA)"): return grave_reel(q, p.get("nature"))
+    return not DECLASSES.search(q)
 
 
 FIXE_IA = re.compile(r"images? fixes?|diaporama|image statique|photos? zoom", re.I)
@@ -363,7 +385,10 @@ def regard_ia(v, planche):
                                      "la voix DÉSIGNE quelqu'un ou quelque chose à l'image (« le gars en noir », « celui de gauche ») et on ne le voit pas "
                                      "à ce moment, ou la flèche rouge pointe autre chose que ce que la voix nomme.\n"
                                      'Liste UNIQUEMENT les défauts visibles, précis, avec la seconde. JSON : {"problemes": '
-                                     '[{"gravite": "grave|moyen|conseil", "quoi": "…", "ou": "12 s"}]}'},
+                                     '[{"gravite": "grave|moyen|conseil", "nature": "hors-sujet|droits|nudite|haine|fait-invente|ecran-casse|'
+                                     'son-casse|demonetisation|autre", "quoi": "…", "ou": "12 s"}]}\n'
+                                     "nature « hors-sujet » = plus de 3 s d'affilée montrent un AUTRE sujet que celui de la voix (autre sport, "
+                                     "jeu vidéo à la place du vrai événement, autres personnes) ; un détail décalé = « autre »."},
             {"type": "image_url", "image_url": {"url": b, "detail": "high"}}]}], json_attendu=True, vision=True, leger=True,
             temperature=0.2, max_tokens=1500)
         return [dict(p, quoi="(IA) " + str(p.get("quoi", ""))) for p in extraire_json(rep).get("problemes", [])

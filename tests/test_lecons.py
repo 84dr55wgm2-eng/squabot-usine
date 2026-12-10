@@ -861,7 +861,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
-    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche",
 ]
 
 
@@ -3328,6 +3328,62 @@ def test_noir_bref_et_liste_grave(tmp_path):
     for q in ("(IA) Le sous-titre 'LA SUITE' à 9 s est mal placé", "(IA) Les images passent brusquement d'un plan à l'autre",
               "(IA) Une flèche rose pointe un peu trop haut", "(IA) Le texte du clip est coupé par le bord"):
         assert not controle.grave_reel(q), q
+
+
+def test_hors_sujet_reconnu():
+    """10/12 (revue de 134 défauts d'IA du stock) : onze vrais hors-sujet (« la voix parle de basket alors que les images montrent
+    du football », « jeu vidéo au lieu de montrer Léon Marchand ») n'étaient pas dans la liste grave : ils seraient partis.
+    L'IA classe chaque défaut (« nature ») et les tournures sûres du hors-sujet sont reconnues ; un détail décalé reste non grave."""
+    from squabot import controle, monteur
+    for q in ("(IA) La voix parle de basketball (Minnesota, Clippers, NBA) alors que les images montrent un match de football (soccer).",
+              "(IA) L'image montre un jeu vidéo (voitures sur une route) au lieu de montrer Léon Marchand et la natation.",
+              "(IA) L'image n'a aucun rapport avec le script : la voix parle d'un robot aspirateur",
+              "(IA) Décalage total entre le script (un robot livreur) et les images affichées (un jeu vidéo)",
+              "(IA) Absence totale de clips de match montrant les buts de Mbappé",
+              "(IA) Les joueurs nommés ne sont pas présents à l'image. Le montage utilise des images génériques",
+              "(IA) L'image ne correspond pas du tout au script : un jeu de tir dans la neige pour parler de basket"):
+        assert controle.grave_reel(q), q
+    for q in ("(IA) À 4 s la voix dit « il verse de la bière » mais le clip montre une bouteille de sauce soja qui n'a aucun rapport avec la bière.",
+              "(IA) L'image ne correspond pas au script au début : l'homme est déjà au sol dès la première seconde.",
+              "(IA) Le sous-titre 'C'EST SUPER' à 4s ne correspond pas au script qui dit 'c'est super bizarre'."):
+        assert not controle.grave_reel(q), q
+    assert controle.grave_reel("(IA) le foot remplace le basket", "hors-sujet") and not controle.grave_reel("(IA) flèche trop haute", "autre")
+    d = monteur.nettoyer({"problemes": [{"gravite": "grave", "nature": "Hors-Sujet", "quoi": "autre sport", "ou": "0-9 s"}], "montage": []})
+    assert d["problemes"][0]["nature"] == "hors-sujet"          # la nature donnée par le monteur arrive jusqu'au contrôle
+
+
+def test_rejet_a_tort_repeche(tmp_path, monkeypatch):
+    """10/12 (Sonic 4, Glitch2fou, jetée pour « début flou » alors que l'image est nette — vu sur la planche — et que le
+    créneau du 12/12 restait vide) : une règle corrigée vaut aussi pour ce qu'elle a jeté à tort. Repêchée seulement si plus
+    AUCUN défaut n'est grave avec la règle du jour, une seule fois, et si le jour n'est pas déjà couvert."""
+    import datetime
+    from squabot import publier, config
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(config, "compte", lambda c: {"validation": "auto", "actif": True})
+    mnt = datetime.datetime(2026, 12, 10, 23, 0, tzinfo=publier.PARIS)
+    def video(vid, pbs, compte="glitch2fou", prevue="2026-12-12 12:30", **k):
+        (tmp_path / vid).mkdir()
+        v = {"id": vid, "compte": compte, "statut": "rejete", "date_prevue": prevue, "rejet_auto": "2026-12-10 06:08", "format": "short",
+             "rejet": "contrôle auto : contrôle : " + pbs[0]["quoi"], "video_url": "https://exemple/video.mp4",
+             "controle": {"problemes": pbs}, **k}
+        (tmp_path / vid / "video.json").write_text(json.dumps(v)); return vid
+    lire = lambda vid: json.loads((tmp_path / vid / "video.json").read_text())
+    flou = {"gravite": "grave", "quoi": "début flou : netteté 38 dans les 2 premières secondes contre 165 pour le reste", "ou": "0-2 s"}
+    video("sonic", [flou, {"gravite": "conseil", "quoi": "(IA) vérifier la synchronisation", "ou": "11 s"}])
+    video("noir", [flou, {"gravite": "grave", "quoi": "écran noir (avec ou sans texte) : jamais de passage uni", "ou": "13 s"}], compte="frigodrama")
+    video("basket", [{"gravite": "grave", "quoi": "(IA) La voix parle de basketball alors que les images montrent un match de football", "ou": "0 s"}], compte="story2fou")
+    video("passee", [flou], compte="wtfclub", prevue="2026-12-10 12:30")
+    assert publier.repecher(mnt) == ["sonic"]
+    v = lire("sonic")
+    assert v["statut"] == "prete" and v["repechee"] and "rejet" not in v and v["rejet_ancien"].startswith("contrôle auto")
+    assert v["controle"]["problemes"][0]["gravite"] == "moyen" and v["controle"]["problemes"][0]["declasse"]
+    assert lire("noir")["statut"] == lire("basket")["statut"] == lire("passee")["statut"] == "rejete"
+    # une seule fois par vidéo ; et jamais si le jour est déjà couvert sur la chaîne
+    v.update(statut="rejete", rejet="contrôle auto : recontrôle"); (tmp_path / "sonic" / "video.json").write_text(json.dumps(v))
+    assert publier.repecher(mnt) == []
+    video("autre", [flou], prevue="2026-12-13 12:30"); video("prete", [flou], prevue="2026-12-13 15:00")
+    w = lire("prete"); w.update(statut="prete"); w.pop("rejet"); (tmp_path / "prete" / "video.json").write_text(json.dumps(w))
+    assert publier.repecher(mnt) == []
 
 
 def test_controle_va_au_bout(tmp_path):

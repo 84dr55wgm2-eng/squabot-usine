@@ -2415,5 +2415,27 @@
   "motif": "cadrage",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "hors-sujet-reconnu": {
+  "id": "hors-sujet-reconnu",
+  "date": "2026-12-10",
+  "symptome": "Revue de 134 défauts « graves » d'IA du stock (08 au 10/12) : onze vrais hors-sujet (« la voix parle de basket alors que les images montrent du football », « jeu vidéo au lieu de montrer Léon Marchand », « aucun rapport avec le script ») n'étaient pas reconnus par la liste grave : depuis que seul le grave jette, ils seraient partis.",
+  "regle": "Le hors-sujet est grave quelle que soit la façon de le dire. L'IA qui regarde la vidéo classe chaque défaut par nature (hors-sujet, droits, nudité, haine, fait inventé, écran cassé, son cassé, démonétisation, autre) ; les tournures sûres du hors-sujet sont reconnues. Un détail décalé (un ingrédient, l'ordre de deux gestes) reste non grave.",
+  "garde": "controle.grave_reel(quoi, nature) avec NATURES_GRAVES et HORS_SUJET ; champ « nature » demandé au monteur (recettes/monteur.CONSIGNE) et au regard sur planche, gardé par monteur.nettoyer.",
+  "etape": "controle",
+  "motif": "hors sujet",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
+ },
+ "rejet-a-tort-repeche": {
+  "id": "rejet-a-tort-repeche",
+  "date": "2026-12-10",
+  "symptome": "« Le design d'Amy dans Sonic 4 choque » (Glitch2fou, 12/12 12 h 30) jetée pour « début flou » alors que l'image est nette (planche regardée, note du monteur 8) ; la règle a été corrigée le même jour, mais la vidéo est restée jetée et son créneau vide. Le correctif ne valait que pour les vidéos à venir.",
+  "regle": "Une règle du contrôle corrigée vaut aussi pour ce qu'elle avait jeté à tort : une vidéo jetée par le contrôle automatique revient « prête » si plus aucun de ses défauts n'est grave avec la règle du jour, si elle a moins de 3 jours, si son créneau est à venir et si son jour n'est pas couvert. Une seule fois par vidéo.",
+  "garde": "publier.repecher (appelé à chaque passage de la publication) avec controle.encore_grave ; la vidéo repêchée repasse le recontrôle d'avant publication.",
+  "etape": "publication",
+  "motif": "gaspillage",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

@@ -50,7 +50,8 @@ def consigne(v):
 def nettoyer(d):
     """Garde ce qui est exploitable ; les défauts portent « (IA) » comme ceux du contrôle sur planche."""
     if not isinstance(d, dict): return None
-    pbs = [dict(gravite=p["gravite"], quoi="(IA) " + str(p.get("quoi", ""))[:300], ou=str(p.get("ou", ""))[:40])
+    pbs = [dict(gravite=p["gravite"], quoi="(IA) " + str(p.get("quoi", ""))[:300], ou=str(p.get("ou", ""))[:40],
+                **({"nature": str(p["nature"])[:20].lower()} if p.get("nature") else {}))
            for p in d.get("problemes") or [] if isinstance(p, dict) and p.get("gravite") in GRAVITES][:10]
     mtg = [dict(ou=str(m.get("ou", ""))[:40], action=m["action"], quoi=str(m.get("quoi", ""))[:300])
            for m in d.get("montage") or [] if isinstance(m, dict) and m.get("action") in ACTIONS][:8]

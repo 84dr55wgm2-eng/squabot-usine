@@ -461,10 +461,53 @@ def refaire_audites():
                 print(f"{vid} : auditée ({l['id']}) → {nid} à fabriquer (remplace {v['youtube_id']})", flush=True)
 
 
+REPECHE_JOURS = 3
+
+
+def repecher(maintenant):
+    """10/12 (créateur : « on gaspille plus qu'on produit ») : une règle du contrôle corrigée vaut aussi pour ce qu'elle avait
+    jeté à tort. Une vidéo jetée par le contrôle automatique revient « prête » si, avec la règle d'aujourd'hui, AUCUN de ses
+    défauts n'est encore grave (controle.encore_grave), qu'elle a moins de 3 jours, que son fichier existe et que son jour
+    n'est pas déjà couvert sur la chaîne. Une seule fois par vidéo, une par chaîne et par passage ; elle repasse ensuite le
+    recontrôle d'avant publication comme toute vidéo prête. → identifiants repêchés."""
+    from . import controle
+    faits, chaines = [], set()
+    tous = []
+    for f in sorted(VIDEOS.glob("*/video.json")):
+        try: tous.append((f, json.loads(f.read_text())))
+        except Exception: continue
+    def couvert(cid, jour):
+        return any(v.get("compte") == cid and v.get("statut") in ("prete", "envoyee", "publie") and not _longue(v)
+                   and str(v.get("date_prevue", "")).startswith(jour) for _, v in tous)
+    for f, v in sorted(tous, key=lambda x: str(x[1].get("date_prevue", ""))):
+        if v.get("statut") != "rejete" or v.get("repechee") or v.get("youtube_id") or not v.get("video_url"): continue
+        if not str(v.get("rejet", "")).startswith("contrôle auto") or _longue(v) or v.get("compte") in chaines: continue
+        pbs = (v.get("controle") or {}).get("problemes") or []
+        if not pbs or any(controle.encore_grave(p) for p in pbs): continue
+        try:
+            quand = datetime.datetime.strptime(str(v.get("rejet_auto")), "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
+            prevue = datetime.datetime.strptime(str(v.get("date_prevue")), "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
+        except Exception: continue
+        if maintenant - quand > datetime.timedelta(days=REPECHE_JOURS) or prevue < maintenant + datetime.timedelta(minutes=30): continue
+        c = config.compte(v.get("compte")) or {}
+        if c.get("actif") is False or str(c.get("validation", "auto")).startswith("manuel"): continue
+        if couvert(v.get("compte"), str(v["date_prevue"])[:10]): continue
+        for p in pbs:                            # le contrôle gardé dit la gravité d'aujourd'hui
+            if p.get("gravite") == "grave": p["gravite"] = "moyen"; p["declasse"] = True
+        v.update(statut="prete", repechee=maintenant.strftime("%Y-%m-%d %H:%M"), rejet_ancien=v.pop("rejet", ""))
+        for k in ("alerte", "statut_force", "lecon"): v.pop(k, None)
+        f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+        chaines.add(v.get("compte")); faits.append(v["id"])
+        print(f"{v['id']} : repêchée (jetée pour « {v['rejet_ancien'][15:90]} », plus grave avec la règle du jour)", flush=True)
+    return faits
+
+
 def publier():
     mode = reglages()["mode"]
     maintenant = datetime.datetime.now(PARIS)
     revoir_programmees(maintenant)
+    try: repecher(maintenant)
+    except Exception as e: print("repêchage :", e, flush=True)
     try: refaire_audites()
     except Exception as e: print("refaire_audites :", e, flush=True)
     pretes = []
