@@ -13,6 +13,7 @@ on:
 permissions:
   contents: write
   actions: write
+  models: read     # 10/12 : GitHub Models voit les images (yeux du bot)
 concurrency:
   group: fabrication-${{ inputs.seul }}
   cancel-in-progress: false
@@ -150,6 +151,9 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}     # 10/12 : toutes les IA de vision vérifiées (yeux.py)
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           ID: ${{ matrix.id }}
         run: |
           dossier="donnees/data/videos/$ID"
