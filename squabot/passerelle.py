@@ -81,6 +81,25 @@ def minutes_avant(creneau):
     except Exception: return 1e9
 
 
+def _pousser_boite(d):
+    """10/12 : la demande ne partait qu'à la FIN du passage du rédacteur (jusqu'à 80 min plus tard) : le relais ne voyait
+    rien et le créneau passait. Dans un atelier, la boîte est poussée tout de suite, elle seule. Jamais bloquant."""
+    if os.environ.get("GITHUB_ACTIONS") != "true": return False
+    import subprocess
+    racine = d.parents[2]
+    g = lambda *a: subprocess.run(["git", "-C", str(racine), "-c", "user.name=squabot", "-c", "user.email=squabot@users.noreply.github.com",
+                                   *a], capture_output=True, text=True, timeout=90)
+    try:
+        g("add", "-A", "data/analyse/passerelle_boite")
+        if g("commit", "-q", "-m", "boîte du relais", "--", "data/analyse/passerelle_boite").returncode: return False
+        for _ in range(3):
+            if g("push", "-q").returncode == 0: return True
+            g("pull", "-q", "--no-rebase", "--no-edit")
+    except Exception as e:
+        print("  boîte du relais non poussée :", str(e)[:80], flush=True)
+    return False
+
+
 def en_boite(texte, complet=None):
     """Range le message entier dans la boîte du relais. → nom du fichier. Jamais bloquant."""
     try:
@@ -91,6 +110,7 @@ def en_boite(texte, complet=None):
         m = re.search(r"id=([\w.-]+)", texte)
         nom = h.strftime("%m%d-%H%M%S-") + (m.group(1) if m else re.sub(r"[^a-z0-9]+", "-", texte[:30].lower()).strip("-")) + ".md"
         (d / nom).write_text(f"[BOT {h:%d/%m %H:%M}] {_gros(complet or texte)}\n")
+        _pousser_boite(d)
         return nom
     except Exception as e:
         print("  boîte du relais :", str(e)[:100], flush=True); return None

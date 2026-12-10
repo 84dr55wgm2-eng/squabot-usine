@@ -2019,5 +2019,16 @@
   "motif": "type « motion » inconnu",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "boite-du-relais-part-tout-de-suite": {
+  "id": "boite-du-relais-part-tout-de-suite",
+  "date": "2026-12-10",
+  "symptome": "Le relais attend des demandes d'écriture qui n'arrivent pas : la boîte n'était enregistrée qu'à la fin du passage du rédacteur (jusqu'à 80 min), Story2fou sans vidéo le 10/12.",
+  "regle": "Une demande faite à quelqu'un d'autre (relais, Gemini) part au moment où elle est écrite, jamais à la fin d'un long travail.",
+  "garde": "passerelle.en_boite pousse la boîte seule dès l'écriture (dans un atelier).",
+  "etape": "ecriture",
+  "motif": "boîte du relais vide",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
