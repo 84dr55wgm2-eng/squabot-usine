@@ -54,6 +54,10 @@ jobs:
         continue-on-error: true
         run: python -m squabot entraineur
       - name: Écrire les vidéos manquantes
+        # 10/12 : coupé net à 120 min AVANT d'enregistrer => tout était perdu, aucune vidéo (leçon redacteur-sauve-meme-coupe).
+        # L'écriture a son propre délai ; coupée ou non, la suite enregistre ce qui est déjà écrit.
+        timeout-minutes: 80
+        continue-on-error: true
         env: {REFAIRE: "${{ inputs.refaire }}"}
         run: |
           if [ -n "$REFAIRE" ]; then python -m squabot refaire "$REFAIRE"; else python -m squabot rediger --max "${{ inputs.max || '3' }}"; fi

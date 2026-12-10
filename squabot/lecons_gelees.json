@@ -1766,5 +1766,16 @@
   "motif": "sortie de nuit|hors créneau|heure de nuit",
   "depuis": "2026-12-09 23:30",
   "statut": "reglee"
+ },
+ "redacteur-sauve-meme-coupe": {
+  "id": "redacteur-sauve-meme-coupe",
+  "date": "2026-12-10",
+  "symptome": "le rédacteur travaillait 2 h puis était coupé à la limite de 120 min avant d'enregistrer : tout était perdu, aucune vidéo pendant plus de 24 h (créateur 10/12 : « la limite est de retour mais aucun travail n'a repris »)",
+  "regle": "l'étape d'écriture a son propre délai (80 min) et ne bloque pas la suite ; l'enregistrement et le lancement de la fabrication passent toujours, même si l'écriture est coupée",
+  "garde": "redacteur.yml (timeout-minutes + continue-on-error sur l'étape d'écriture) + test_redacteur_sauve_meme_coupe",
+  "etape": "redaction",
+  "motif": "coupé à 120 min|rien enregistré|aucune vidéo|travail perdu",
+  "depuis": "2026-12-10 01:00",
+  "statut": "reglee"
  }
 }
