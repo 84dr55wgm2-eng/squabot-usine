@@ -388,6 +388,44 @@ def telecharger(url, dossier):
 THEME_COURANT = [""]      # chaîne pour qui on regarde (posé par le rédacteur), donné à Gemini
 
 
+PLANCHE_MAX = 128      # images au plus sur la planche d'un clip
+
+
+def instants_planche(duree, pas, coupes):
+    """Les instants montrés sur la planche d'un clip : un toutes les `pas` secondes, plus le milieu de chaque plan (entre
+    deux coupes) qui n'en contient aucun. 10/12 (biryani) : sur un clip de 166 s monté serré, la planche à une image
+    toutes les 2 s sautait un plan sur deux ; « Ensuite le poulet » a été minuté sur un plan que personne n'avait vu
+    (un couvercle). Si la place manque, les plans les plus longs passent d'abord."""
+    ts, t = [], 0.0
+    while t < duree: ts.append(round(t, 2)); t += pas
+    bornes = [0.0] + sorted(float(c) for c in (coupes or []) if 0 < float(c) < duree) + [float(duree)]
+    trous = [(b - a, round((a + b) / 2, 2)) for a, b in zip(bornes, bornes[1:]) if b - a >= 0.3 and not any(a <= t < b for t in ts)]
+    place = max(0, PLANCHE_MAX - len(ts))
+    return sorted(ts + [m for _, m in sorted(trous, reverse=True)[:place]])
+
+
+def plan_vu(media, debut, duree_plan=1.0):
+    """Le début d'un passage écrit d'après la planche tombe-t-il dans un plan dont on a montré une image ? Sinon, celui qui a
+    écrit n'a pas vu ce plan : on part du plan VU le plus proche (celui de l'image qu'il regardait), calé pour y tenir.
+    → (début, vrai si déplacé)."""
+    try:
+        duree = float(media.get("duree") or 0); pas = float(media.get("pas") or 0)
+        cp = sorted(float(c) for c in (media.get("coupes") or []) if 0 < float(c) < duree)
+        ts = [float(t) for t in (media.get("instants") or [])]
+        if not ts and pas > 0: ts = [k * pas for k in range(int(duree / pas) + 1)]
+        if not cp or not ts or not duree: return debut, False
+        bornes = [0.0] + cp + [duree]
+        def plan(t): return next(((a, b) for a, b in zip(bornes, bornes[1:]) if a <= t < b), (bornes[-2], bornes[-1]))
+        a, b = plan(debut)
+        if any(a <= t < b for t in ts): return debut, False
+        T = min(ts, key=lambda t: abs(t - debut))
+        if abs(T - debut) > max(2.0, 1.5 * pas): return debut, False
+        a, b = plan(T)
+        return round(min(max(a + 0.05, T - duree_plan / 2), max(a + 0.05, b - duree_plan)), 2), True
+    except Exception:
+        return debut, False
+
+
 def regarder(url, gros_oeil=None):
     """« Regarde » un post avant d'écrire dessus : planche d'images minutées (1/s) + ce qui est dit dans la vidéo.
     Résultat dans data/x/vus/<id>/ : planche_<n>.jpg et vu.json. Le script doit décrire CE QU'ON VOIT, plan par plan."""
@@ -407,15 +445,16 @@ def regarder(url, gros_oeil=None):
         cap = cv2.VideoCapture(f); fps = cap.get(cv2.CAP_PROP_FPS) or 30
         duree = cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps
         pas = 0.5 if duree <= 40 else (1.0 if duree <= 90 else 2.0)        # plus d'images quand le clip est court
+        coupes, textes = coupes_et_textes(f, duree)
+        instants = instants_planche(duree, pas, coupes)                 # chaque plan du clip a son image (leçon passage-ecrit-sur-une-image-vue)
         vignettes = []
-        t = 0.0
-        while t < duree:
+        for t in instants:
             cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
             if not ok: break
             im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)); im.thumbnail((240, 240))
             c = Image.new("RGB", (240, 240 + 26), (0, 0, 0)); c.paste(im, ((240 - im.width) // 2, 26))
-            ImageDraw.Draw(c).text((6, 4), f"{t:.0f} s", fill=(255, 230, 0)); vignettes.append(c)
-            t += pas
+            ImageDraw.Draw(c).text((6, 4), (f"{t:.0f} s" if abs(t - round(t)) < 0.01 else f"{t:.1f} s"), fill=(255, 230, 0)); vignettes.append(c)
+        instants = instants[:len(vignettes)]
         cap.release()
         col = 8; rangs = -(-len(vignettes) // col)
         planche = Image.new("RGB", (240 * col, 266 * max(1, rangs)))
@@ -434,13 +473,12 @@ def regarder(url, gros_oeil=None):
             dit = [{"de": round(s.start, 1), "a": round(s.end, 1), "texte": s.text.strip()} for s in segs]
         except Exception as e:
             dit = [{"erreur": str(e)[:120]}]
-        coupes, textes = coupes_et_textes(f, duree)
         try:
             from .interet import calculer
             interet = calculer(f, duree, son, [p for p in dit if p.get("texte")], coupes, textes, url)
         except Exception as e:
             interet = {"erreur": str(e)[:120]}; print("  intérêt :", e, flush=True)
-        vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "pas": pas,
+        vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "pas": pas, "instants": instants,
                              "planche": f"planche_{k}.jpg", "paroles": dit, "coupes": coupes, "textes_ecran": textes,
                              "interet": interet, "montrable": montrable(f, textes),
                              # 07/12 (créateur, Højbjerg : « pourquoi la vidéo est de mauvaise qualité ? ») : qualité réelle

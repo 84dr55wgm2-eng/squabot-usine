@@ -2393,5 +2393,16 @@
   "motif": "cadrage",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "passage-ecrit-sur-une-image-vue": {
+  "id": "passage-ecrit-sur-une-image-vue",
+  "date": "2026-12-10",
+  "symptome": "Biryani (Frigo Drama) : la voix dit « Ensuite le poulet » et l'image montre un couvercle. Le clip (166 s, une coupe par seconde) avait une planche à une image toutes les 2 s : un plan sur deux n'y figurait pas, et le passage a été minuté (60,6 s) sur un plan que personne n'avait vu. La correction faite à la main est retombée dans le même trou.",
+  "regle": "Personne ne minute un passage sur un plan qu'il n'a pas vu. La planche d'un clip montre une image de CHAQUE plan (entre deux coupes), en plus d'une image régulière. Et quand un passage exact tombe quand même dans un plan sans image, la fabrique repart du plan vu le plus proche, celui de l'image que l'auteur regardait.",
+  "garde": "x.instants_planche (planche et champ « instants » de vu.json) ; x.plan_vu appelé par la fabrique pour tout passage exact (journal : « passage écrit sur un plan jamais montré ») ; vaut aussi pour les clips déjà regardés (planche régulière : instants = multiples du pas).",
+  "etape": "montage",
+  "motif": "image",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

@@ -1062,6 +1062,17 @@ def preparer_images(v, theme, dossier):
                 # gardées telles quelles, ni « action audible » ni « montrer ce qui est dit » — leçon recalage-respecte-le-recit)
                 exact = (v.get("passages_exacts") or str(v.get("redige_par") or "").startswith("claude")) and isinstance(vis.get("debut"), (int, float))
                 if exact: vis = {**vis, "cale": True}
+                if exact:
+                    try:                                  # 10/12 (leçon passage-ecrit-sur-une-image-vue) : jamais un plan que l'auteur n'a pas vu
+                        from .x import plan_vu
+                        tid = vis["x"].rstrip("/").split("/")[-1].split("?")[0]
+                        vuj = json.loads((config.RACINE / "data" / "x" / "vus" / tid / "vu.json").read_text())
+                        med = next(m for m in vuj.get("medias", []) if m.get("type") == "video")
+                        d1, change = plan_vu(med, float(vis["debut"]), (p["_fin"] - p["_debut"]) / n_clips)
+                        if change:
+                            print(f"  passage écrit sur un plan jamais montré ({vis['debut']:g} s) : on part du plan vu, {d1:g} s", flush=True)
+                            vis = {**vis, "debut": d1}
+                    except Exception: pass
                 if n_clips == 1 and not exact and not vis.get("rappel") and (ACTION.search(str(p.get("texte", ""))) or ACTION.search(_phrase(v, p))):
                     vis = {**vis, "_action": True}        # leçon action-audible : le passage est calé sur les coups qu'on entend
                 if n_clips == 1 and p.get("_arret_t") is not None:
