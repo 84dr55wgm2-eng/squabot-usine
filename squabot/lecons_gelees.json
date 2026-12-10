@@ -2404,5 +2404,16 @@
   "motif": "image",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "visage-cadre-en-gros-plan": {
+  "id": "visage-cadre-en-gros-plan",
+  "date": "2026-12-10",
+  "symptome": "« Le doublé éclair de Mbappé à Londres » (Story2fou) : pendant l'interview de Mourinho (21-23 s et 28-31 s), la moitié du visage est hors cadre et les panneaux de sponsors occupent le reste de l'écran. Le bot mesurait pourtant « dans le cadre 100 % ».",
+  "regle": "En gros plan (personne plus haute que 45 % de l'image), le cadre vertical vise le VISAGE, pas le centre de la boîte de la personne (buste et épaules). La mesure « dans le cadre » se fait alors sur le visage.",
+  "garde": "suivi.visages (YuNet d'OpenCV, licence MIT, sans carte graphique) appelé par suivi.suivre dès qu'une personne est en gros plan ; suivi.tete donne la position du visage ; suivi.cadre le suit (classe « visage ») s'il est vu au moins une fois sur deux, sinon le corps comme avant. Outil de vérification sur vrai clip : outils/essai_cadre.py.",
+  "etape": "montage",
+  "motif": "cadrage",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

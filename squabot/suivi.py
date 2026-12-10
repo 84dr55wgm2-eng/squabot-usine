@@ -43,6 +43,39 @@ def _session():
     return _SESSION[0] or None
 
 
+VISAGE_URL = "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx"      # YuNet, licence MIT, 230 Ko
+GROS_PLAN = 0.45                         # une personne plus haute que 45 % de l'image : on est en gros plan, c'est la TÊTE qu'on cadre
+_VISAGES = [None]
+
+
+def visages(image, seuil=0.6):
+    """Les visages d'une image BGR → [(cx, cy, largeur, hauteur, score)] en fractions de l'image, du plus grand au plus petit.
+    10/12 (vidéo de Mbappé : l'interview de Mourinho cadrée sur le buste, le visage coupé en deux par le bord) : le détecteur
+    d'objets donne la boîte de la PERSONNE (tête, épaules, buste), dont le centre n'est pas le visage. YuNet (OpenCV, MIT) tourne
+    sans carte graphique en quelques millisecondes."""
+    import cv2
+    if _VISAGES[0] is None:
+        try:
+            f = Path(os.environ.get("SQUABOT_MODELES") or Path.home() / ".cache" / "squabot-modeles") / "face_detection_yunet_2023mar.onnx"
+            if not f.exists() or f.stat().st_size < 200_000:
+                f.parent.mkdir(parents=True, exist_ok=True)
+                subprocess.run(["curl", "-s", "-L", "--max-time", "60", "-o", str(f), VISAGE_URL], capture_output=True)
+            _VISAGES[0] = cv2.FaceDetectorYN.create(str(f), "", (320, 320), seuil, 0.3, 50) if f.exists() and f.stat().st_size >= 200_000 else False
+        except Exception as e:
+            print(f"  suivi : détecteur de visages indisponible ({str(e)[:80]})", flush=True); _VISAGES[0] = False
+    d = _VISAGES[0]
+    if not d: return []
+    h, l = image.shape[:2]; k = min(1.0, 640 / max(h, l))
+    r = cv2.resize(image, (int(l * k), int(h * k))) if k < 1 else image
+    d.setInputSize((r.shape[1], r.shape[0]))
+    _, f = d.detect(r)
+    if f is None: return []
+    H, L = r.shape[:2]
+    out = [(round(float(x + w / 2) / L, 4), round(float(y + hh / 2) / H, 4), round(float(w) / L, 4), round(float(hh) / H, 4), round(float(v[14]), 2))
+           for v in f for x, y, w, hh in [v[:4]]]
+    return sorted(out, key=lambda v: -v[2] * v[3])
+
+
 def _iou(a, b):
     x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
     inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
@@ -189,7 +222,7 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
     cap = cv2.VideoCapture(str(mp4))
     if not cap.isOpened() or _session() is None: return None
     L, H = int(cap.get(3)), int(cap.get(4))
-    pistes, actives, suivant, instants, brut = [], [], 0, [], []; n_fins = 0
+    pistes, actives, suivant, instants, brut, faces = [], [], 0, [], [], []; n_fins = 0
     n = max(2, int(duree * par_seconde))
     for i in range(n):
         t = i / par_seconde
@@ -197,6 +230,7 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
         if not ok: break
         instants.append(t)
         det, k = ballons(im, sans_tribunes(im, detecter(im, 0.12))); n_fins += k       # ballon trop petit pour l'image réduite : relu par tuiles
+        faces.append(visages(im) if any(d[5] == 0 and d[3] - d[1] >= GROS_PLAN for d in det) else [])
         brut.append([(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)) for d in det]); fortes = [d for d in det if d[4] >= 0.35]; faibles = [d for d in det if d[4] < 0.35]
         libres = list(actives)
         for lot, mini in ((fortes, 0.25), (faibles, 0.4)):              # d'abord les détections sûres, puis les faibles pour les pistes restées seules
@@ -216,7 +250,7 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
         actives = [p for p in actives if t - p["vu"] <= 0.6]
     cap.release()
     return {"pistes": [{"id": p["id"], "classe": CLASSES[p["classe"]], "points": p["points"]} for p in pistes if len(p["points"]) >= 2],
-            "largeur": L, "hauteur": H, "instants": instants, "brut": brut, "ballons_fins": n_fins}
+            "largeur": L, "hauteur": H, "instants": instants, "brut": brut, "ballons_fins": n_fins, "visages": faces}
 
 
 def sujet(s):
@@ -386,25 +420,50 @@ def cadre_qui_tient(s, xs):
     return mieux or (1.0, 0.5, None, base, 0.0)
 
 
+def tete(s, piste):
+    """Gros plan sur une personne : la position de son VISAGE à chaque instant (x en fraction de la largeur, None si on ne le voit pas).
+    → liste, ou None si ce n'est pas un gros plan ou si le visage est vu moins d'une fois sur deux."""
+    if not s or not piste or piste.get("classe") != "personne" or not s.get("visages"): return None
+    pts = {p[0]: p for p in piste["points"]}
+    if sum(p[4] for p in piste["points"]) / len(piste["points"]) < GROS_PLAN: return None
+    xs = []
+    for t, faces in zip(s["instants"], s["visages"]):
+        p = pts.get(round(t, 2))
+        dedans = [f for f in faces if p and abs(f[0] - p[1]) <= p[3] / 2 + 0.02 and abs(f[1] - p[2]) <= p[4] / 2 + 0.02]
+        xs.append(dedans[0][0] if dedans else None)
+    return xs if sum(1 for x in xs if x is not None) >= 0.5 * len(xs) else None
+
+
+def cadre(s):
+    """Le cadre vertical d'un passage déjà suivi : ([(t, x)] centre du cadre, ce qui est suivi) ou (None, {})."""
+    xs, genre = foyer(s)
+    if xs is not None:                                                 # plan large de sport : on suit l'action (ballon, groupe), pas une personne
+        z, cy, tr, pc, tn = cadre_qui_tient(s, xs)
+        if tr: return tr, {"zoom": z, "cy": cy, "classe": "action:" + genre, "presence": round(sum(1 for x in xs if x is not None) / len(xs), 2),
+                           "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3), "tenue": tn, "part": round(pc, 3)}
+    p = sujet(s)
+    if p is None: return None, {}
+    z, cy = serrage(s) if p["classe"] == "personne" else (1.0, 0.5)    # duel, joueur seul filmé de loin : même resserrage
+    pc = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"])) / z
+    xt = tete(s, p)                                                    # gros plan : on cadre le visage, pas le milieu du buste
+    if xt is not None:
+        tr = trajectoire(s, part_cadre=pc, xs=xt)
+        if tr: return tr, {"zoom": z, "cy": cy, "classe": "visage", "presence": round(sum(1 for x in xt if x is not None) / len(xt), 2),
+                           "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3),
+                           "tenue": tenue([x for _, x in tr], cibles(s, xs=xt), pc), "part": round(pc, 3)}
+    tr = trajectoire(s, p, part_cadre=pc)
+    if not tr: return None, {}
+    return tr, {"zoom": z, "cy": cy, "classe": p["classe"], "presence": round(len(p["points"]) / max(1, len(s["instants"])), 2),
+                "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3),
+                "tenue": tenue([x for _, x in tr], cibles(s, p), pc), "part": round(pc, 3)}
+
+
 def axe(mp4, debut, duree):
     """Pour la fabrique : l'expression du centre du cadre vertical qui suit le sujet, et ce qui a été suivi.
     → (expression, {"classe", "presence", "course"}) ou (None, {}) : la fabrique garde alors son centre d'action habituel."""
     try:
-        s = suivre(mp4, debut, duree)
-        xs, genre = foyer(s)
-        if xs is not None:                                             # plan large de sport : on suit l'action (ballon, groupe), pas une personne
-            z, cy, tr, pc, tn = cadre_qui_tient(s, xs)
-            if tr: return expression(tr), {"zoom": z, "cy": cy, "classe": "action:" + genre, "presence": round(sum(1 for x in xs if x is not None) / len(xs), 2),
-                                           "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3), "tenue": tn}
-        p = sujet(s)
-        if p is None: return None, {}
-        z, cy = serrage(s) if p["classe"] == "personne" else (1.0, 0.5)      # duel, joueur seul filmé de loin : même resserrage
-        pc = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"])) / z
-        tr = trajectoire(s, p, part_cadre=pc)
-        if not tr: return None, {}
-        return expression(tr), {"zoom": z, "cy": cy, "classe": p["classe"], "presence": round(len(p["points"]) / max(1, len(s["instants"])), 2),
-                                "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3),
-                                "tenue": tenue([x for _, x in tr], cibles(s, p), pc)}
+        tr, quoi = cadre(suivre(mp4, debut, duree))
+        return (expression(tr), quoi) if tr else (None, {})
     except Exception as e:
         print(f"  suivi impossible ({str(e)[:80]}) : centre d'action habituel", flush=True); return None, {}
 

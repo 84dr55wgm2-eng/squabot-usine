@@ -880,7 +880,9 @@ def relancer_si_flou(nouv):
     st = _etat(); rel = st.setdefault("relances", {})
     maint = datetime.datetime.now(datetime.timezone.utc)
     recentes = [t for t in rel.values() if maint - datetime.datetime.fromisoformat(t) < datetime.timedelta(hours=1)]
+    # 10/12 : un refus de script ou un accusé de traitement n'est pas une critique de montage : rien à préciser
     floues = [l for l in nouv if l.startswith("[GEMINI]") and "VERDICT" not in l and "PUBLIER" not in l
+              and not re.match(r"\[GEMINI\]\s*(REFUS|TRAITÉ)\b", l)
               and not FLOU.search(l) and l[:120] not in rel]
     if not floues or len(recentes) >= 3: return
     for l in floues[:6]: rel[l[:120]] = maint.isoformat()
