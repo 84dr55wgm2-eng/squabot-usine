@@ -3692,6 +3692,12 @@ def test_assembleur_de_perception(tmp_path, monkeypatch):
     m2 = c2["moments"][0]
     assert m2["verifie"] == "conteste" and m2["importance"] == 2 and m2["quoi"] == "une cage vide" and "filet" in m2["non_vu"]
     assert "NE SE VOIT PAS" in comprendre.resume(c2) and "TEMPS MORT" in comprendre.resume(c)
+    # apprentissage continu : l'erreur contestée est retenue et redonnée à l'IA au clip suivant
+    from squabot import config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    P.retenir("le ballon secoue les filets", "le ballon dans le filet", "conteste"); P.retenir("autre", "le ballon dans le filet", "partiel")
+    e = P.erreurs_passees()
+    assert len(e) == 1 and "filet" in e[0] and "{erreurs}" in recette.texte("perception.FAITS")
 
 
 def test_gros_oeil_jamais_bloquant(tmp_path, monkeypatch):

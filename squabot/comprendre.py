@@ -38,9 +38,10 @@ def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices="", pre
     from . import perception
     try: mes = perception.mesurer(mp4, coupes, preuve=preuve)
     except Exception as e: mes = {}; print("  perception : mesure impossible", str(e)[:100], flush=True)
-    if mes.get("faits") or indices:
+    if True:
         consigne += "\n\n" + recette.texte("perception.FAITS").format(faits="\n".join("- " + f for f in mes.get("faits", [])) or "aucun",
-                                                                     indices=str(indices)[:1200] or "aucun")
+                                                                     indices=str(indices)[:1200] or "aucun",
+                                                                     erreurs="\n".join("- " + e for e in perception.erreurs_passees()) or "aucune")
     corps = {"contents": [{"parts": [{"inline_data": {"mime_type": "video/mp4", "data": base64.b64encode(f.read_bytes()).decode()}},
                                      {"text": consigne}]}],
              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2, "maxOutputTokens": 16000}}

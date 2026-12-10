@@ -11,7 +11,7 @@ outils du bot regardent le même clip et leurs réponses sont recoupées :
                    pas d'accord = le moment est rétrogradé et marqué « non vu ».
   5. le gros œil sur carte graphique (calcul/modal_job.py, kaggle/oeil) relit le tout quand la carte est disponible.
 """
-import base64, io, json, statistics
+import base64, datetime as dt, io, json, re, statistics
 from . import suivi
 
 PAS = 0.5
@@ -286,7 +286,9 @@ def verifier(mp4, c, maxi=5):
         if v == "conteste":
             m["quoi_ia"] = m["quoi"]; m["quoi"] = (vois or m["quoi"])[:300]
             m["importance"] = min(int(m.get("importance") or 2), 2); m["ne_pas_couper"] = False
+        if m.get("au_sol") and re.search(r"sol|terre|couch|tomb|allong", pas_vu, re.I): pas_vu = ""     # la mesure l'a vu : elle prime
         if v in ("conteste", "partiel") and pas_vu: m["non_vu"] = pas_vu[:200]
+        if v in ("conteste", "partiel") and pas_vu: retenir(m.get("quoi_ia") or m["quoi"], pas_vu, v)
         print(f"  perception : {m['de']}-{m['a']} s → {v} ({', '.join(m['yeux'])})", flush=True)
     c["verification"] = {v: sum(1 for m in forts if m.get("verifie") == v) for v in ("confirme", "partiel", "conteste", "un_seul_oeil", "inconnu")}
     return c
@@ -316,3 +318,33 @@ def eviter_temps_morts(debut, duree, temps_morts, duree_clip=None, tolere=0.6):
         elif de - duree >= 0: return round(de - duree, 2)      # il est à la fin : le passage s'arrête quand il commence
         elif duree_clip is None or a + min(duree, 1.5) <= duree_clip: return round(a, 2)
     return debut
+
+
+# ── Apprentissage continu (10/12, créateur : « faut que le bot apprenne en continu pour un jour faire sans ») ──────────────
+# Chaque fois que deux yeux contredisent le récit d'une IA, l'erreur est gardée. Les erreurs les plus fréquentes sont redonnées
+# à l'IA au clip suivant (« ne refais pas ça »), et serviront d'exemples pour entraîner nos propres petits modèles.
+def _exemples():
+    from . import config
+    return config.RACINE / "data" / "analyse" / "perception_exemples.jsonl"
+
+
+def retenir(affirme, pas_vu, verdict_):
+    try:
+        f = _exemples(); f.parent.mkdir(parents=True, exist_ok=True)
+        with f.open("a") as o:
+            o.write(json.dumps({"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "affirme": str(affirme)[:300],
+                                "pas_vu": str(pas_vu)[:200], "verdict": verdict_}, ensure_ascii=False) + "\n")
+    except Exception as e: print("  perception : erreur non retenue", str(e)[:80], flush=True)
+
+
+def erreurs_passees(n=6):
+    """Les dernières choses qu'une IA a affirmées sans qu'elles se voient à l'image (une par formulation)."""
+    try: L = [json.loads(l) for l in _exemples().read_text().splitlines() if l.strip()]
+    except Exception: return []
+    out, vus = [], set()
+    for e in reversed(L):
+        cle = re.sub(r"[^a-zàâçéèêëîïôûù ]", "", str(e.get("pas_vu", "")).lower())[:40]
+        if not cle or cle in vus: continue
+        vus.add(cle); out.append(f"affirmé « {str(e.get('affirme', ''))[:110]} » alors que ne se voyait pas : {str(e.get('pas_vu', ''))[:110]}")
+        if len(out) >= n: break
+    return out
