@@ -356,13 +356,17 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     rid = f"{cid}-{creneau.replace(' ', '-').replace(':', '')}"
     d = ATTENTE(); d.mkdir(parents=True, exist_ok=True)
     if (d / f"{rid}.json").exists(): return
+    # 10/12 : Gemini ne lit que les ~24 000 derniers caractères du Doc ; 13 demandes de 10 000 car. empilées => ses
+    # réponses « prompt tronqué par le bot » (refus). Au plus 3 demandes en attente à la fois, 6 000 car. chacune.
+    if len([f for f in d.glob("*.json") if not f.name.startswith("_")]) >= 3:
+        print("  demandes d'écriture déjà nombreuses chez Gemini : celle-ci attend", flush=True); return
     (d / f"{rid}.json").write_text(json.dumps({"cid": cid, "theme": theme_id, "mode": mode, "matiere": matiere,
                                                 "creneau": creneau, "le": datetime.datetime.now(datetime.timezone.utc).isoformat()}, ensure_ascii=False, default=str))
     # 09/12 (bilan Gemini : 39/39 demandes coupées au début, sujet et clips perdus) : la demande du créneau (sujet,
     # articles, clips) passe EN PREMIER et entière ; la consigne générale suit, coupée par la fin s'il faut.
     parts = [_texte(m) for m in messages]
     consigne = ("SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n"
-                + "\n\n".join(parts[:-1]))[:10000]   # 09/12 : Doc léger (Gemini : « gros blocs = quota »)
+                + "\n\n".join(parts[:-1]))[:6000]   # 09/12 : Doc léger (Gemini : « gros blocs = quota »)
     ecrire(f"SCRIPT À ÉCRIRE id={rid}\nRéponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, "
            f"avec en plus la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n{consigne}")
     print(f"  demande d'écriture envoyée au conseiller Gemini ({rid})", flush=True)

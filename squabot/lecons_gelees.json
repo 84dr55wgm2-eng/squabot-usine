@@ -1777,5 +1777,16 @@
   "motif": "coupé à 120 min|rien enregistré|aucune vidéo|travail perdu",
   "depuis": "2026-12-10 01:00",
   "statut": "reglee"
+ },
+ "demandes-script-limitees-pour-gemini": {
+  "id": "demandes-script-limitees-pour-gemini",
+  "date": "2026-12-10",
+  "symptome": "13 demandes SCRIPT À ÉCRIRE de 10 000 caractères empilées dans le Doc : Gemini ne lit que les 24 000 derniers caractères et répondait « prompt tronqué par le bot » (refus), donc aucun script par le chat",
+  "regle": "au plus 3 demandes d'écriture en attente chez Gemini, 6 000 caractères chacune ; les suivantes attendent la fin d'une réponse",
+  "garde": "passerelle.demander_script (plafond de 3 et de 6 000 car.) + test_demandes_script_limitees_pour_gemini",
+  "etape": "redaction",
+  "motif": "prompt tronqué|demandes empilées|Gemini refuse le script",
+  "depuis": "2026-12-10 02:00",
+  "statut": "reglee"
  }
 }
