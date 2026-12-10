@@ -120,6 +120,22 @@ def _lignes(texte, maxi=11):
     if cur: lignes.append(cur)
     return "\n".join(lignes[:4])
 
+# un vrai lieu en 3D derrière chaque plan, celui de la CHAÎNE (son identité), sinon celui du sujet
+DECORS = ("stade", "cuisine", "arcade", "enquete", "studio")
+MOTS_DECORS = ((r"sport|foot|match|ligue|but\b|stade|basket|tennis|rugby|olympi", "stade"), (r"bouffe|cuisine|burger|pizza|recette|manger|restaurant|food", "cuisine"),
+               (r"jeu|gaming|tech|glitch|console|robot|\bia\b|appli|stream", "arcade"), (r"insolite|wtf|mystère|bizarre|étrange|enquête|incroyable", "enquete"))
+
+
+def decor(theme="", sujet="", m=None):
+    """Le décor du plan : celui demandé (« decor »), sinon celui du thème de la chaîne, sinon celui du sujet, sinon le plateau."""
+    voulu = str((m or {}).get("decor") or "")
+    if voulu in DECORS: return voulu
+    for texte in (str(theme).lower(), str(sujet).lower()):
+        for motif, nom in MOTS_DECORS:
+            if texte and re.search(motif, texte): return nom
+    return "studio"
+
+
 OBJETS = Path(__file__).resolve().parent.parent / "habillage" / "objets"
 SOURCE_OBJETS = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/"      # émojis 3D Fluent, licence MIT
 # mots du plan → objets en volume du même univers (le décor a l'identité du sujet, pas des cônes et des anneaux)
@@ -162,17 +178,18 @@ def objets(m, sujet=""):
 
 
 
-def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False, nobjets=0):
-    p = {k: v for k, v in m.items() if k not in ("modele", "objets")}
+def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False, nobjets=0, lieu=""):
+    p = {k: v for k, v in m.items() if k not in ("modele", "objets", "decor")}
     if image: p["__fond"] = 1
     if nobjets: p["__objets"] = nobjets
+    if lieu in DECORS: p["__decor"] = lieu
     if m["modele"] in ("verre", "texte3d"): p["texte"] = _lignes(str(p.get("texte") or ""), 8 if m["modele"] == "verre" else 7)
     libs = "".join(f'<script src="{l}"></script>' for l in LIBS.get(m["modele"], ()))
-    return ((GABARITS / "page.html").read_text().replace("__LIBS__", libs).replace("__SCENE__", (GABARITS / f"{m['modele']}.js").read_text()).replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
+    return ((GABARITS / "page.html").read_text().replace("__LIBS__", libs).replace("__DECOR_JS__", (GABARITS / "decors.js").read_text()).replace("__SCENE__", (GABARITS / f"{m['modele']}.js").read_text()).replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
             .replace("__ACCENT__", couleur).replace("__FOND__", fond).replace("__DUREE__", f"{float(duree):.2f}"))
 
 
-def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, controle=True, sujet=""):
+def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, controle=True, sujet="", theme=""):
     """Rend le plan 3D en mp4 vertical. → chemin, ou None (le plan retombe alors sur son clip)."""
     from .habillage_html import outil, ICI
     outils = outil()
@@ -195,9 +212,10 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
     shutil.copy(police, projet / "police.otf")
     avec = bool(image) and Path(str(image)).exists()                   # image du clip voisin : fond flouté, le plan 3D reste dans le décor de la vidéo
     if avec: subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(image), "-vf", "scale=540:-2", "-frames:v", "1", str(projet / "fond.jpg")]); avec = (projet / "fond.jpg").exists()
+    lieu = decor(theme, sujet, m)
     objs = objets(m, sujet)                                            # ballon, trophée, burger, manette… : le décor parle du sujet
     for i, f in enumerate(objs): shutil.copy(f, projet / f"obj{i}.png")
-    (projet / "index.html").write_text(page(m, duree, couleur, fond, avec, len(objs)))
+    (projet / "index.html").write_text(page(m, duree, couleur, fond, avec, len(objs), lieu))
     try:
         r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
                            capture_output=True, text=True, cwd=outils, timeout=900)
@@ -205,7 +223,7 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
         print("  plan 3D trop long à rendre : abandonné, le plan garde son clip", flush=True); return None
     if r.returncode != 0 or not Path(sortie).exists():
         print("  plan 3D non rendu :", ((r.stdout or "") + (r.stderr or ""))[-300:], flush=True); return None
-    d = deborde(sortie) if controle else 0
+    d = deborde(sortie) if controle and not lieu else 0               # avec un décor, le cadrage est mesuré dans la page (sujet seul, sans décor)
     if d:                                                              # le bot juge lui-même son rendu : coupé par le bord = refusé
         print(f"  plan 3D {m['modele']} refusé : un élément est coupé par le bord de l'écran ({d:.0%} du bord)", flush=True)
         Path(sortie).unlink(missing_ok=True); return None

@@ -119,7 +119,7 @@ def manque(m):
     return ""
 
 
-def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, sujet=""):
+def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, sujet="", theme=""):
     """Rend le plan motion en mp4 vertical. → chemin, ou None si l'outil manque (le plan retombe sur son clip/image)."""
     from .habillage_html import outil, ICI
     outils = outil()
@@ -131,7 +131,7 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, suje
     from . import motion3d
     m3 = motion3d.vers_3d(m, Path(sortie).stem)
     if m3 and not motion3d.manque(m3):
-        mo = motion3d.rendre(m3, duree, sortie, couleur, fond if fond != "#0b1020" else "#0b0b10", image, sujet=sujet)
+        mo = motion3d.rendre(m3, duree, sortie, couleur, fond if fond != "#0b1020" else "#0b0b10", image, sujet=sujet, theme=theme)
         if mo: return mo
         if nom in motion3d.MODELES: return None
     if nom not in MODELES:                  # effet appris par l'atelier (habillage/effets/<nom>.json)

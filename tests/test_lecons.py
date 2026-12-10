@@ -3145,7 +3145,13 @@ def test_motion_en_volume():
     # la page se compose sans reste de gabarit, avec ou sans décor
     for m in ({"modele": "verre", "texte": "A"}, {"modele": "globe3d", "pays": "France"}):
         pg = M.page(m, 3, image=True)
-        assert "__" not in pg.replace("__m3d", "").replace("__hf", "").replace("__timelines", "").replace("__fond", "").replace("__objets", ""), m
+        assert "__" not in pg.replace("__m3d", "").replace("__hf", "").replace("__timelines", "").replace("__fond", "").replace("__objets", "").replace("__decor", ""), m
+    # 10/12 (créateur : « je veux pas que les arrière-plans soient un simple bokeh ») : un vrai lieu en 3D, celui de la chaîne
+    dj = (M.GABARITS / "decors.js").read_text()
+    for lieu in M.DECORS: assert f" async {lieu}()" in dj, lieu
+    assert M.decor("Sport") == "stade" and M.decor("Bouffe WTF") == "cuisine" and M.decor("Jeux et tech") == "arcade" and M.decor("Insolite") == "enquete"
+    assert M.decor("Animaux") == "studio" and M.decor("", "", {"decor": "arcade"}) == "arcade" and M.decor("", "le but de Lens") == "stade"
+    pg = M.page({"modele": "anneau", "valeur": 5}, 3, lieu="stade"); assert '"__decor": "stade"' in pg and "layers.set(2)" in pg and "MESURE" in pg   # décor sur sa couche : le bot mesure le cadrage du sujet seul
     # 10/12 (créateur : « les anneaux et les cônes n'ont aucune identité ») : le décor porte des objets du sujet
     import json as _j
     idx = _j.loads((M.OBJETS / "index.json").read_text()); assert len(idx) >= 140 and "⚽" in idx and "🍔" in idx and "🎮" in idx

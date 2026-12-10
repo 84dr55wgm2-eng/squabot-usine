@@ -19,7 +19,7 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:__FOND_
 </script>
 <script type="module">
 import * as THREE from "./three.module.js";
-const S=window.__m3d, P=__PARAMS__, ACC="__ACCENT__", FOND="__FOND__", D=S.duree, W=1080, H=1920;
+const S=window.__m3d, P=__PARAMS__, ACC="__ACCENT__", FOND="__FOND__", D=S.duree, W=1080, H=1920, DECOR=String(P.__decor||"");
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const sortie=x=>1-Math.pow(1-cl(x),3);                       // décélère
 const ressort=x=>{x=cl(x);return 1-Math.exp(-6.5*x)*Math.cos(9.5*x);};   // dépasse puis se pose
@@ -45,18 +45,22 @@ const contre=new THREE.PointLight(new THREE.Color(ACC),60,40); contre.position.s
 // fond : dégradé sombre de la chaîne + deux halos de couleur qui dérivent (le verre les réfracte)
 const toile=document.createElement("canvas"); toile.width=W; toile.height=H; const g=toile.getContext("2d");
 const texFond=new THREE.CanvasTexture(toile); texFond.colorSpace=THREE.SRGBColorSpace;
-const fond=new THREE.Mesh(new THREE.PlaneGeometry(W/H,1),new THREE.MeshBasicMaterial({map:texFond,toneMapped:false}));
+const fond=new THREE.Mesh(new THREE.PlaneGeometry(W/H,1),new THREE.MeshBasicMaterial({map:texFond,toneMapped:false,fog:false}));
 fond.position.z=-4; scene.add(fond);
 // le fond suit la caméra (toujours plein écran, même quand elle tourne autour de la scène)
-let distFond=21;
-function caleFond(dist=21){ distFond=dist; cam.updateProjectionMatrix(); fond.scale.setScalar(2*Math.tan(THREE.MathUtils.degToRad(cam.fov/2))*dist*1.01); }
+let distFond=21, RECUL=1, MESURE=null, focale=null;
+function caleFond(dist=21){ distFond=DECOR?82:dist;        // avec un décor 3D, la toile de fond recule derrière lui (elle devient le ciel)
+  cam.updateProjectionMatrix(); fond.scale.setScalar(2*Math.tan(THREE.MathUtils.degToRad(cam.fov/2))*dist*1.01); }
 caleFond();
 { const rendu=R.render.bind(R), v=new THREE.Vector3();
-  R.render=(sc,ca)=>{ ca.updateMatrixWorld(); ca.getWorldDirection(v); fond.position.copy(ca.position).addScaledVector(v,distFond); fond.quaternion.copy(ca.quaternion); rendu(sc,ca); }; }
+  R.render=(sc,ca)=>{ if(focale==null) focale=ca.fov; ca.fov=focale*RECUL; ca.updateProjectionMatrix(); fond.scale.setScalar(2*Math.tan(THREE.MathUtils.degToRad(ca.fov/2))*distFond*1.01);
+    ca.updateMatrixWorld(); ca.getWorldDirection(v); fond.position.copy(ca.position).addScaledVector(v,distFond); fond.quaternion.copy(ca.quaternion);
+    if(MESURE){ const m=ca.layers.mask; ca.layers.set(0); R.setRenderTarget(MESURE); R.setClearColor(0x000000,1); R.clear(); rendu(sc,ca); R.setRenderTarget(null); ca.layers.mask=m; }   // le sujet seul, sans décor
+    else rendu(sc,ca); }; }
 function rgba(hex,a){const c=new THREE.Color(hex);return `rgba(${Math.round(c.r*255)},${Math.round(c.g*255)},${Math.round(c.b*255)},${a})`;}
 // fond vivant : une image du clip voisin, floutée et assombrie (le verre réfracte alors la vraie scène, pas un aplat)
-let flou=null;
-try{ if(P.__fond){ const im=new Image(); im.src="fond.jpg"; await im.decode(); flou=document.createElement("canvas"); flou.width=W*1.16; flou.height=H*1.16;
+let flou=null, imClip=null;
+try{ if(P.__fond){ const im=new Image(); im.src="fond.jpg"; await im.decode(); imClip=im; flou=document.createElement("canvas"); flou.width=W*1.16; flou.height=H*1.16;
   const f=flou.getContext("2d"), k=Math.max(flou.width/im.width,flou.height/im.height); f.filter="blur(30px) saturate(1.25) brightness(0.9)";
   f.drawImage(im,(flou.width-im.width*k)/2,(flou.height-im.height*k)/2,im.width*k,im.height*k); } }catch(e){ flou=null; }
 // objets du sujet (ballon, trophée, burger, manette…) : vrais objets reconnaissables à la place des formes abstraites
@@ -69,12 +73,14 @@ function peindreFond(t,dessus){
   g.fillStyle=FOND; g.fillRect(0,0,W,H);
   if(flou){ g.drawImage(flou,-W*0.08+Math.sin(t*0.35)*W*0.03,-H*0.08+Math.cos(t*0.3)*H*0.02); g.fillStyle=rgba(FOND,0.58); g.fillRect(0,0,W,H); }
   const halo=(x,y,r,a)=>{const d=g.createRadialGradient(x,y,0,x,y,r);d.addColorStop(0,rgba(ACC,a));d.addColorStop(1,rgba(ACC,0));g.fillStyle=d;g.fillRect(0,0,W,H);};
-  halo(W*(0.22+0.08*Math.sin(t*0.5)),H*(0.2+0.04*Math.cos(t*0.4)),820,0.55);
-  halo(W*(0.82+0.06*Math.cos(t*0.45)),H*(0.82+0.05*Math.sin(t*0.6)),900,0.44);
-  halo(W*(0.5+0.2*Math.sin(t*0.3)),H*(0.5+0.1*Math.cos(t*0.5)),620,0.22);
-  g.strokeStyle="rgba(255,255,255,0.045)"; g.lineWidth=2;                      // fine trame en perspective, donne l'échelle
-  for(let i=0;i<=12;i++){const y=H*0.5+Math.pow(i/12,2.2)*H*0.5; g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke();}
-  for(let i=-8;i<=8;i++){g.beginPath(); g.moveTo(W/2+i*40,H*0.5); g.lineTo(W/2+i*190,H); g.stroke();}
+  const kh=DECOR?0.4:1;                                                        // avec un vrai décor, la toile n'est plus que le ciel : halos discrets, pas de trame
+  halo(W*(0.22+0.08*Math.sin(t*0.5)),H*(0.2+0.04*Math.cos(t*0.4)),820,0.55*kh);
+  halo(W*(0.82+0.06*Math.cos(t*0.45)),H*(0.82+0.05*Math.sin(t*0.6)),900,0.44*kh);
+  halo(W*(0.5+0.2*Math.sin(t*0.3)),H*(0.5+0.1*Math.cos(t*0.5)),620,0.22*kh);
+  if(!DECOR){ g.strokeStyle="rgba(255,255,255,0.045)"; g.lineWidth=2;          // fine trame en perspective, donne l'échelle
+    for(let i=0;i<=12;i++){const y=H*0.5+Math.pow(i/12,2.2)*H*0.5; g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke();}
+    for(let i=-8;i<=8;i++){g.beginPath(); g.moveTo(W/2+i*40,H*0.5); g.lineTo(W/2+i*190,H); g.stroke();} }
+  if(animeDecor) animeDecor(t);
   if(dessus) dessus(g,t);
   const v=g.createRadialGradient(W/2,H/2,H*0.25,W/2,H/2,H*0.75); v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,"rgba(0,0,0,0.55)");
   g.fillStyle=v; g.fillRect(0,0,W,H); texFond.needsUpdate=true;
@@ -115,7 +121,14 @@ const matiere=n=>(MATIERES[n]||MATIERES.chrome)();
 // bruit lisse à 3 dimensions (déformations organiques : liquide, orbe)
 function bruit(x,y,z){return Math.sin(x*1.3+z*0.7)*Math.cos(y*1.1-x*0.4)+0.5*Math.sin(y*2.3+z*1.9)*Math.cos(z*1.7+x*2.1)+0.25*Math.sin(x*4.1-y*3.7+z*2.9);}
 
+__DECOR_JS__
+
 __SCENE__
 
+// le bot cadre lui-même : il rend le sujet seul (sans décor) à trois instants ; si quelque chose touche le bord gauche ou droit, la caméra s'élargit
+if(DECOR){ const rt=new THREE.WebGLRenderTarget(135,240), px=new Uint8Array(135*240*4);
+  const touche=()=>{ let n=0; for(const t of [D*0.55,D*0.78,D*0.97]){ MESURE=rt; try{S.rendre(t);}finally{MESURE=null;} R.readRenderTargetPixels(rt,0,0,135,240,px);
+      for(let y=0;y<240;y++) for(const x of [0,1,133,134]){const i=(y*135+x)*4; if(px[i]+px[i+1]+px[i+2]>90) n++;} } return n; };
+  for(let k=0;k<5&&touche()>18;k++) RECUL*=1.06; }
 S.rendre(S.clock.t); S.pret();
 </script></body></html>

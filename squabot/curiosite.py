@@ -11,6 +11,9 @@ DONNEES = Path(os.environ.get("SQUABOT_DONNEES", "donnees"))
 ANALYSE = DONNEES / "data" / "analyse"
 MANQUES_FIXES = [
     "voir et comprendre une vidéo sans quota d'IA payante (vision locale, analyse de plans)",
+    "juger le MOUVEMENT d'une vidéo sans IA payante : saccades, fluidité, rythme des coupes, suivi d'un objet d'image en image",
+    "modèles 3D libres (CC0) d'objets du quotidien, du sport, de la bouffe et du jeu vidéo, utilisables dans three.js",
+    "incrustations façon interface (repères, cadres, étiquettes qui suivent un objet) par-dessus une vraie vidéo",
     "télécharger des clips en meilleure qualité que 720p, légalement et sans compte",
     "sous-titres animés mot à mot synchronisés sur la voix",
     "effets sonores et montée de tension automatiques selon le texte",
