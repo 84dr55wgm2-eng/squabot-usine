@@ -1322,6 +1322,21 @@ def faire_miniature(v, dossier, fichiers, th, candidats=()):
                         m.get("tampon"), th["style_visuel"]["couleurs"])
 
 
+def clips_x_absents(dossier, v):
+    """Clips 𝕏 du script qui restent à télécharger alors que la source 𝕏 est en panne. → liste de liens (vide si tout va bien)."""
+    from . import x as _x
+    if not _x.compte_ko(): return []
+    cache = Path(dossier) / "cache"; out = []
+    for p in v.get("plans") or []:
+        for vis in (p.get("visuels") or []) + ([p["visuel"]] if isinstance(p.get("visuel"), dict) else []):
+            lien = vis.get("x") if isinstance(vis, dict) else None
+            if not lien or not _x.est_x(lien): continue
+            d = cache / ("x_" + lien.rstrip("/").split("/")[-1].split("?")[0])
+            if not (d.exists() and any(f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp") for f in d.glob("*"))) and lien not in out:
+                out.append(lien)
+    return out
+
+
 def fabriquer(dossier, planche_seule=False):
     dossier = Path(dossier); v = lire(dossier)
     from . import qualite                     # 04/12 : un brouillon cassé est jeté et réécrit, jamais une panne en boucle
@@ -1330,6 +1345,14 @@ def fabriquer(dossier, planche_seule=False):
         v["statut"] = "rejete"; v["rejet"] = "brouillon cassé : " + " ; ".join(casse); v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
         ecrire(dossier, v); (config.RACINE.parent / "refaire.flag").write_text(v["id"])
         print("  " + v["rejet"] + " → créneau réécrit", flush=True); return
+    manque = clips_x_absents(dossier, v)
+    if manque and not planche_seule:
+        # 10/12 (compte 𝕏 suspendu) : monter sans ses clips donnait une vidéo sans image, jetée, puis réécrite, en boucle.
+        # On attend : le script reste « à fabriquer » et repart dès que la source revient (ou qu'une autre voie est décidée).
+        from . import x as _x
+        v["attend"] = f"source 𝕏 en panne depuis {(_x.compte_ko() or {}).get('depuis')} UTC : {len(manque)} clip(s) à télécharger"
+        ecrire(dossier, v); print("  " + v["attend"] + " → fabrication remise à plus tard", flush=True); return
+    v.pop("attend", None)
     c = verifier(v); th = c["theme_detail"]
     t0 = time.time()
     if v.get("dialogue"): v["script"] = " ".join(r["dit"].strip() for r in v["dialogue"])   # texte dit = toutes les répliques

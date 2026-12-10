@@ -2437,5 +2437,16 @@
   "motif": "gaspillage",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "source-x-en-panne": {
+  "id": "source-x-en-panne",
+  "date": "2026-12-10",
+  "symptome": "Le compte 𝕏 du bot a été suspendu par 𝕏 vers 22 h (heure de Paris) : la veille ne lisait plus aucun post et le téléchargement des clips était refusé (« Your account is suspended »). Rien dans l'usine ne le savait : le rédacteur aurait continué d'écrire sur des clips 𝕏, la fabrique de monter sans image, le contrôle de jeter.",
+  "regle": "Quand 𝕏 refuse le compte, l'usine le sait et ne gaspille rien : pas de script sur un clip 𝕏 qu'on ne peut plus télécharger, pas de fabrication sans ses clips (le script attend). On ne contourne pas une suspension : la suite (appel, autre source) est une décision du créateur.",
+  "garde": "x.noter_compte / x.compte_ko (data/x/compte.json : refus lu dans les erreurs de l'outil, ou 25 comptes vides d'affilée ; oublié après 3 h sans preuve ou dès qu'un compte se relit) ; redacteur.clips_disponibles laisse les clips 𝕏 de côté ; fabrique.clips_x_absents met la vidéo en attente au lieu de la monter.",
+  "etape": "veille",
+  "motif": "source",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

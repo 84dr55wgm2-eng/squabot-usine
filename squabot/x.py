@@ -154,14 +154,83 @@ def comptes_suivis(conf=None):
     return etat, etat_f
 
 
+# 10/12 (le compte du bot suspendu par 𝕏 vers 22 h, heure de Paris : veille à 0 post, clips refusés au téléchargement) :
+# l'usine doit le SAVOIR. Sans cet état, le rédacteur continuait d'écrire sur des clips 𝕏 que la fabrique ne peut plus
+# télécharger : vidéos montées sans image, jetées par le contrôle, créneau réécrit, et ainsi de suite (gaspillage).
+# On ne contourne pas la suspension : la décision (appel, autre source) revient au créateur.
+REFUS_COMPTE = re.compile(r"suspended|DenySuspendedUsers|account is (temporarily )?locked|Could not authenticate you", re.I)
+PANNE_OUBLI_H = 3                         # sans nouvelle preuve depuis 3 h, on ne suppose plus la panne
+
+
+def _f_compte(): return config.RACINE / "data" / "x" / "compte.json"
+
+
+def noter_compte(ok, motif=""):
+    """Ce que 𝕏 vient de répondre au compte du bot : refus (suspension, verrou) ou lecture réussie."""
+    f = _f_compte()
+    try: e = json.loads(f.read_text())
+    except Exception: e = {}
+    mnt = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")
+    if ok:
+        if not e.get("ko"): return
+        e = {"ko": False, "retour": mnt, "panne_du": e.get("depuis")}
+        print(f"  source 𝕏 de retour (en panne depuis {e['panne_du']} UTC)", flush=True)
+    else:
+        if not e.get("ko"):
+            e = {"ko": True, "depuis": mnt, "motif": str(motif)[:200]}
+            print(f"  SOURCE 𝕏 EN PANNE : {e['motif']}", flush=True)
+        e["vu"] = mnt
+    f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(e, ensure_ascii=False, indent=1) + "\n")
+
+
+def compte_ko():
+    """La source 𝕏 est-elle en panne (compte suspendu ou verrouillé) ? → {"depuis", "motif", "vu"} (heures UTC) ou None."""
+    try: e = json.loads(_f_compte().read_text())
+    except Exception: return None
+    if not e.get("ko"): return None
+    try:
+        vu = datetime.datetime.strptime(e.get("vu") or e["depuis"], "%Y-%m-%d %H:%M").replace(tzinfo=datetime.timezone.utc)
+        if datetime.datetime.now(datetime.timezone.utc) - vu > datetime.timedelta(hours=PANNE_OUBLI_H): return None
+    except Exception: return None
+    return e
+
+
+_LECTURES = {"vides": 0, "pleines": 0}    # comptes lus dans ce passage : 25 comptes vides d'affilée et aucun plein = source en panne
+
+
+def _refus_dans(sortie):
+    """gallery-dl range aussi ses erreurs dans sa sortie JSON (entrées de type -1) : y lire un refus du compte, sans jamais
+    le chercher dans le texte des posts (un post peut parler d'un joueur « suspended »)."""
+    try:
+        for e in json.loads(sortie or "[]"):
+            if isinstance(e, list) and e and e[0] == -1:
+                m = REFUS_COMPTE.search(json.dumps(e, ensure_ascii=False))
+                if m: return m.group(0)
+    except Exception: pass
+    return None
+
+
+def _compter_lecture(n_posts, refus=None):
+    if n_posts and not refus: _LECTURES["pleines"] += 1; noter_compte(True)
+    elif not n_posts:
+        _LECTURES["vides"] += 1
+        if _LECTURES["vides"] >= 25 and not _LECTURES["pleines"]: noter_compte(False, "aucun post lu sur 25 comptes d'affilée")
+
+
+def est_x(url):
+    return bool(re.search(r"//(www\.|mobile\.)?(x|twitter)\.com/", str(url or "")))
+
+
 def lire_compte(pseudo, n=25, conf=None):
     """Derniers posts d'un compte : texte, date, stats, médias."""
     conf = conf or _conf()
     r = subprocess.run(["gallery-dl", "--config", conf, "-j", "--range", f"1-{n}", f"https://x.com/{pseudo}/tweets"],
                        capture_output=True, text=True, timeout=300)
+    refus = (REFUS_COMPTE.search(r.stderr or "") or [None])[0] or _refus_dans(r.stdout)
+    if refus: noter_compte(False, refus + " (lecture d'un compte)")
     if r.returncode not in (0, 4) or not r.stdout.strip():
         print(f"  @{pseudo} : lecture impossible ({(r.stderr.strip().splitlines() or ['?'])[-1][:160]})", flush=True)
-        return []
+        _compter_lecture(0, refus); return []
     posts = {}
     for entree in json.loads(r.stdout):
         if not isinstance(entree, list) or len(entree) < 2: continue
@@ -176,6 +245,7 @@ def lire_compte(pseudo, n=25, conf=None):
         if entree[0] == 3 and isinstance(entree[1], str):          # 3 = un fichier (photo ou vidéo)
             p["medias"].append({"type": "video" if m.get("extension") == "mp4" else "photo",
                                 "url": entree[1], "duree": m.get("duration")})
+    _compter_lecture(len(posts), refus)
     return list(posts.values())
 
 
@@ -187,6 +257,8 @@ def chercher(requete, n=40, conf=None, depuis=None):
     q = urllib.parse.quote(f"{requete} filter:native_video" + (f" since:{depuis}" if depuis else ""))
     r = subprocess.run(["gallery-dl", "--config", conf, "-j", "--range", f"1-{n}", f"https://x.com/search?q={q}&f=top"],
                        capture_output=True, text=True, timeout=300)
+    refus = (REFUS_COMPTE.search(r.stderr or "") or [None])[0] or _refus_dans(r.stdout)
+    if refus: noter_compte(False, refus + " (recherche)")
     if not r.stdout.strip():
         print(f"  recherche 𝕏 « {requete} » : rien ({(r.stderr.strip().splitlines() or ['?'])[-1][:160]})", flush=True)
         return []
@@ -356,6 +428,7 @@ def telecharger(url, dossier):
         g = subprocess.run(["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
                            capture_output=True, text=True, timeout=600)
         if g.returncode and not any(dossier.iterdir()): print("  gallery-dl :", (g.stderr or "")[-160:], flush=True)
+        if est_x(url) and REFUS_COMPTE.search(g.stderr or ""): noter_compte(False, REFUS_COMPTE.search(g.stderr).group(0) + " (téléchargement d'un clip)")
     except subprocess.TimeoutExpired:
         print("  gallery-dl : délai dépassé, on passe à yt-dlp", flush=True); bloque = True
     videos = sorted(f for f in dossier.iterdir() if f.suffix.lower() == ".mp4")
