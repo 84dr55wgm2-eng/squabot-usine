@@ -7,7 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ["SQUABOT_VITRINE"] = "1"
 from squabot import config, controle, fabrique, redacteur, public
 sortie = Path("sortie"); sortie.mkdir(exist_ok=True)
-src = next((config.RACINE / "data" / "videos").glob(sys.argv[1] + "*"))
+_base, _nom = config.RACINE / "data" / "videos", sys.argv[1].strip("/")
+src = _base / _nom if (_base / _nom).is_dir() else next(_base.glob(_nom + "*"))      # le dossier exact d'abord (pas « …-vitrine »)
 vid = redacteur.refaire(src.name, "vitrine")
 d = config.RACINE / "data" / "videos" / vid
 fabrique.fabriquer(d)
