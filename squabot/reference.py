@@ -98,7 +98,7 @@ def depuis_drive(secondes=600, pas=1.5):
     r = s.get("https://www.googleapis.com/drive/v3/files", params={"q": "mimeType contains 'video/' and trashed = false", "orderBy": "modifiedTime desc",
               "pageSize": 20, "fields": "files(id,name,size,mimeType)", "supportsAllDrives": "true", "includeItemsFromAllDrives": "true"})
     r.raise_for_status()
-    base = ANALYSE / "references" / "drive"; base.mkdir(parents=True, exist_ok=True)
+    base = config.RACINE / "data" / "analyse" / "references" / "drive"; base.mkdir(parents=True, exist_ok=True)
     faits = 0
     for f in r.json().get("files") or []:
         d = base / f["id"][:10]
