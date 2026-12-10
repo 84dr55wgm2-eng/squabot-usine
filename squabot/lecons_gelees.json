@@ -2371,5 +2371,16 @@
   "motif": "texte",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "clip-dans-l-univers-de-la-chaine": {
+  "id": "clip-dans-l-univers-de-la-chaine",
+  "date": "2026-12-10",
+  "symptome": "Glitch2fou (jeux et tech) s'est vu proposer une annonce de concerts de Ninho, puis un mème d'animation : le compte 𝕏 avait été rangé « jeux/tech » par simple ressemblance de texte (classement qui change d'un jour à l'autre). Chaque clip hors sujet coûtait une demande d'écriture entière et un refus, et laissait le créneau vide.",
+  "regle": "Un clip n'est proposé à une chaîne que s'il appartient à son univers. Avant toute demande d'écriture, une question fermée par clip et par chaîne (légende, paroles, textes à l'écran, compréhension des images) ; la réponse est gardée avec le clip. Hors sujet → écarté tout de suite, le suivant passe. Personne ne répond → le clip reste et sera jugé au passage suivant (le bot n'est jamais bloqué).",
+  "garde": "redacteur.dans_univers (appelé par clips_disponibles, 8 questions au plus par passage, arrêt à 4 clips bons) ; consigne privée recettes/redacteur.UNIVERS.txt ; verdict dans data/x/vus/<id>/univers_<chaîne>.json.",
+  "etape": "ecriture",
+  "motif": "hors sujet",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

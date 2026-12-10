@@ -106,7 +106,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     if exclus:
         rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I)
         out = [o for o in out if not rx.search(o["texte"])]
-    out = sans_ecran(sorted(out, key=lambda o: -o["vues"]))
+    out = dans_univers(sans_ecran(sorted(out, key=lambda o: -o["vues"])), cid, theme)
     # 08/12 (leçon raconte-donc-montre, correctif rétroactif) : les meilleurs clips regardés avant que Gemini les
     # comprenne en entier sont regardés à nouveau (3 par passage, pour la clé payante) avant que le rédacteur écrive
     from .x import regarder as _regarder
@@ -275,6 +275,46 @@ def qualite_clip(o):
         q = m.get("qualite") or {}
         if q.get("hauteur"): best = max(best, min(int(q["hauteur"]), 1080) + min(int(q.get("debit") or 0), 6_000_000) / 20_000)
     return best
+
+
+UNIVERS_JUGES = 8      # clips jugés par passage (une question courte à une IA gratuite, réponse gardée avec le clip)
+UNIVERS_ASSEZ = 4      # on s'arrête dès que la chaîne a ce nombre de clips dans son univers
+
+
+def dans_l_univers(o, cid, theme):
+    """10/12 (leçon clip-dans-l-univers-de-la-chaine : une annonce de concerts de rap proposée à la chaîne jeux et tech,
+    parce que le compte 𝕏 avait été rangé au hasard par ressemblance de texte). Avant toute demande d'écriture, UNE
+    question fermée : ce clip, tel qu'on l'a vu (légende, paroles, textes, compréhension), a-t-il sa place sur cette
+    chaîne ? Réponse gardée dans le dossier du clip (une fois par clip et par chaîne). Personne ne répond → le clip
+    reste (le bot n'est jamais bloqué) et sera jugé au passage suivant."""
+    d = o.get("dossier"); f = (Path(d) / f"univers_{cid}.json") if d else None
+    if f and f.exists():
+        try: return json.loads(f.read_text())
+        except Exception: pass
+    try:
+        q = recette.texte("redacteur.UNIVERS").format(nom=theme.get("nom", cid), description=str(theme.get("description", ""))[:500],
+                                                    ton=" ".join(str(theme.get("ton", "")).split())[:400], clip=resume_clip(o)[:1800])
+        rep, qui = demander([{"role": "user", "content": q}], json_attendu=True, temperature=0, max_tokens=200, forts_seulement=False)
+        r = extraire_json(rep)
+        v = {"ok": bool(r.get("ok")), "raison": str(r.get("raison", ""))[:200], "par": qui}
+    except Exception as ex:
+        print("  univers de la chaîne ? question impossible :", str(ex)[:100], flush=True); return {"ok": True, "raison": "non jugé"}
+    if f:
+        try: f.write_text(json.dumps(v, ensure_ascii=False))
+        except Exception: pass
+    return v
+
+
+def dans_univers(clips, cid, theme):
+    """Garde les clips de l'univers de la chaîne, du plus viral au moins viral ; ceux qu'on n'a pas encore jugés suivent."""
+    bons, n = [], 0
+    for k, o in enumerate(clips):
+        if n >= UNIVERS_JUGES or len(bons) >= UNIVERS_ASSEZ: return bons + clips[k:]
+        d = o.get("dossier"); connu = bool(d) and (Path(d) / f"univers_{cid}.json").exists()
+        v = dans_l_univers(o, cid, theme); n += 0 if connu else 1
+        if v.get("ok"): bons.append(o)
+        else: print(f"  hors de l'univers de {cid}, écarté : {o.get('url')} ({v.get('raison', '')[:90]})", flush=True)
+    return bons
 
 
 def sans_ecran(clips, n=8):
