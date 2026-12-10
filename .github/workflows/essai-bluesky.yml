@@ -1,0 +1,18 @@
+name: Essai Bluesky
+on:
+  workflow_dispatch:
+    inputs:
+      recherches: {description: "recherches séparées par des virgules", required: true}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null) && pip install -q yt-dlp==2026.11.23
+      - env:
+          RECHERCHES: ${{ inputs.recherches }}
+        run: python outils/essai_bluesky.py "$RECHERCHES"
