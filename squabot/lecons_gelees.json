@@ -2085,5 +2085,16 @@
   "motif": "(clip sans découpage dans une demande)",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "plan-dessine-jamais-long": {
+  "id": "plan-dessine-jamais-long",
+  "date": "2026-12-10",
+  "symptome": "Frigo Drama « œufs écrasés » : le carton dessiné « ÉCRASAGE TOTAL » reste 6 s à l'écran, dont 1,2 s de silence, pendant que la voix décrit l'écrasage qu'on ne voit plus (planche regardée).",
+  "regle": "Dans une vidéo de clips, un plan dessiné seul tient au plus 2,6 s ; ensuite le clip reprend. La respiration (voix qui se tait) ne tombe jamais sur un plan sans clip.",
+  "garde": "fabrique : MOTION_MAX, plan dessiné long complété par le clip en cours, decouper plafonne le dessin, appliquer_pauses retire la pause d'un plan sans clip.",
+  "etape": "montage",
+  "motif": "plan dessiné trop long",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

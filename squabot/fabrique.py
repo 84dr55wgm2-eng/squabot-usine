@@ -136,8 +136,11 @@ def appliquer_pauses(v, mots, wav, dossier):
     # clips qui n'a aucune respiration avant la fin en reçoit une d'office, après la 1re phrase d'ACTION (coups, chute…)
     if any((w or {}).get("x") for p in v["plans"] for w in visuels(p)) and not any(p.get("pause") for p in v["plans"][:-1]):
         for p in v["plans"][1:-1]:
+            if not any((w or {}).get("x") for w in visuels(p)): continue          # 10/12 : jamais sur un plan dessiné
             if ACTION.search(" ".join(str(p.get(k, "")) for k in ("a", "dit", "texte"))) or ACTION.search(_phrase(v, p)):
                 p["pause"] = 1.2; print(f"  respiration d'action ajoutée après « {p['a']} »", flush=True); break
+    for p in v["plans"]:                 # 10/12 (œufs écrasés) : une respiration sur un carton dessiné = 1,2 s de carton muet
+        if p.get("pause") and not any((w or {}).get("x") for w in visuels(p)): p.pop("pause")
     for i, p in enumerate(v["plans"]):
         if i:
             try: pos = voix.trouver(mots, p["a"], pos)
@@ -165,6 +168,9 @@ def appliquer_pauses(v, mots, wav, dossier):
     sf.write(str(sortie), np.concatenate(morceaux), sr)
     print(f"  {len(pauses)} pause(s) : le clip respire avec son son d'origine", flush=True)
     return sortie, mots
+
+
+MOTION_MAX = 2.6     # secondes : durée maximale d'un plan dessiné seul à l'écran dans une vidéo de clips
 
 
 def visuels(p):
@@ -1064,10 +1070,21 @@ def decouper(plans, densite=2.2, clips=None):
         d = p["_fin"] - p["_debut"]
         if all(c in clips for c in cles):
             pas = d / len(cles)
-            p["_sous"] = [{"debut": p["_debut"] + j * pas, "fin": p["_debut"] + (j + 1) * pas, "cle": c,
-                           "decalage": joue if (j == 0 and c == dernier) else 0,      # le clip commencé sous un carton continue
-                           "camera": "fixe", "zoom": 1.0, "focus": 0.5} for j, c in enumerate(cles)]
-            dernier, joue = cles[-1], pas; continue
+            dessins = [c for c in cles if clips[c][1] == "animation Squabot"]
+            durs = [pas] * len(cles)
+            if dessins and len(dessins) < len(cles) and pas > MOTION_MAX:      # le dessin est plafonné, les clips prennent le reste
+                reste = (d - MOTION_MAX * len(dessins)) / (len(cles) - len(dessins))
+                durs = [MOTION_MAX if c in dessins else reste for c in cles]
+            t, sous = p["_debut"], []
+            for j, c in enumerate(cles):
+                suite = c == dernier and all(x in dessins for x in cles[:j])   # le clip commencé avant (ou sous un carton) continue
+                sous.append({"debut": t, "fin": t + durs[j], "cle": c, "decalage": joue if suite else 0,
+                             "camera": "fixe", "zoom": 1.0, "focus": 0.5})
+                t += durs[j]
+            p["_sous"] = sous
+            reels = [c for c in cles if c not in dessins]
+            if reels: dernier, joue = reels[-1], (joue if sous[cles.index(reels[-1])]["decalage"] else 0) + durs[cles.index(reels[-1])]
+            continue
         n = max(len(cles), min(int(round(d / densite)), int(d // 1.2) or 1))
         pas = d / n
         p["_sous"] = []
@@ -1242,6 +1259,11 @@ def fabriquer(dossier, planche_seule=False):
         if any(w.get("x") for w in vs): dernier_clip = next(w["x"] for w in vs if w.get("x"))
         elif not vs and dernier_clip and th.get("images_ia") is False and not th.get("photos"):
             p["visuels"] = [{"x": dernier_clip}]
+        elif dernier_clip and len(vs) == 1 and isinstance(vs[0].get("motion"), dict) and p["_fin"] - p["_debut"] > MOTION_MAX + 0.6:
+            # 10/12 (œufs écrasés : carton « ÉCRASAGE TOTAL » resté 6 s pendant que la voix décrit l'écrasage) : un plan
+            # dessiné ne tient jamais l'écran plus de MOTION_MAX secondes ; ensuite le clip reprend là où il en était.
+            p["visuels"] = [{"motion": vs[0]["motion"]}, {"x": dernier_clip}]
+            print(f"  plan dessiné trop long ({p['_fin'] - p['_debut']:.1f} s) : le clip reprend après {MOTION_MAX} s", flush=True)
     candidats = []
     anime = v.get("format_visuel") == "anime"           # histoire en dessin animé (anime.py)
     if anime:
