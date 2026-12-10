@@ -30,6 +30,9 @@ def verifier(v):
         raise SystemExit(f"Vidéo « {niveau} » refusée : le compte {v['compte']} est réglé sur nsfw: {c.get('nsfw', 'non')}.")
     if not config.reseaux_autorises(v["compte"], niveau):
         raise SystemExit(f"Aucun réseau du compte {v['compte']} n'accepte le niveau {niveau}.")
+    from . import motion3d as _m3
+    ret = _m3.chiffres_inventes(v)                 # un chiffre montré est un chiffre dit ou sourcé (leçon chiffre-montre-chiffre-dit)
+    if ret: print(f"  plans motion retirés (chiffres ni dits ni sourcés) : {ret}", flush=True)
     for i, p in enumerate(v["plans"]):
         # 05/12 : « Plan 4 : type «  illustration » inconnu » (espace en trop venu du rédacteur) bloquait toute la
         # fabrication. Le type est nettoyé ; un plan avec des visuels ou une scène reste une illustration.

@@ -228,3 +228,80 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
         print(f"  plan 3D {m['modele']} refusé : un élément est coupé par le bord de l'écran ({d:.0%} du bord)", flush=True)
         Path(sortie).unlink(missing_ok=True); return None
     return Path(sortie)
+
+# 10/12 (première vidéo sortie avec des plans motion : « Étapes clés : lait 30 min, mixer 5 min, cuisson 15 min » — des
+# durées que ni la voix ni la source ne donnent ; contrôle : graphique sans rapport, vidéo jetée). Un chiffre montré est un
+# chiffre dit ou sourcé : sinon c'est un fait inventé (défaut GRAVE de la règle 2).
+CHIFFRES = ("barres", "podium3d", "compteur", "anneau", "liquide", "pieces", "jauge", "versus", "score3d")
+_U = "zéro un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize".split()
+_AVEC_E = {"quatre", "onze", "douze", "treize", "quatorze", "quinze", "seize", "trente", "quarante", "cinquante", "soixante", "mille"}
+_D = {20: "vingt", 30: "trente", 40: "quarante", 50: "cinquante", 60: "soixante", 80: "quatre-vingt"}
+
+
+def en_lettres(n):
+    """Entier 0…999 999 en lettres, comme la voix le dit (« quatre-vingt-quinze »). '' au-delà."""
+    n = int(n)
+    if n < 0 or n > 999999: return ""
+    if n < 17: return _U[n]
+    if n < 20: return "dix-" + _U[n - 10]
+    if n < 100:
+        d, u = (n // 10) * 10, n % 10
+        if d in (70, 90): d, u = d - 10, u + 10
+        if u == 0: return _D[d] + ("s" if d == 80 else "")
+        if u in (1, 11) and d < 80: return f"{_D[d]} et {en_lettres(u)}"
+        return f"{_D[d]}-{en_lettres(u)}"
+    if n < 1000:
+        c, r = divmod(n, 100)
+        return ((_U[c] + " ") if c > 1 else "") + "cent" + ("s" if c > 1 and not r else "") + ((" " + en_lettres(r)) if r else "")
+    m, r = divmod(n, 1000)
+    return ((en_lettres(m) + " ") if m > 1 else "") + "mille" + ((" " + en_lettres(r)) if r else "")
+
+
+def _nombres(m):
+    out = []
+    for k in ("valeur", "score_gauche", "score_droite", "g", "d"):
+        if m.get(k) is not None: out.append(m[k])
+    out += [x[1] for x in (m.get("valeurs") or []) if isinstance(x, (list, tuple)) and len(x) == 2]
+    return out
+
+
+def chiffre_source(x, texte):
+    """Ce nombre est-il dit (en lettres) ou écrit (en chiffres) dans le texte ?"""
+    try: f = float(str(x).replace(",", ".").replace(" ", ""))
+    except ValueError: return True                       # pas un nombre : rien à vérifier
+    t = " " + re.sub(r"[\u00a0\u202f]", " ", str(texte).lower()).replace("-", " ") + " "
+    t = t.replace("neuvième", "neuf").replace("cinquième", "cinq")                        # ordinaux : « huitième » compte pour huit
+    t = re.sub(r"([a-zà-ÿ]+?)i[èe]me", lambda g: g.group(1) + ("e" if g.group(1) + "e" in _AVEC_E else ""), t)
+    formes = {(f"{f:g}").replace(".", ","), f"{f:g}"}
+    if f == int(f):
+        n = int(f); formes |= {str(n), f"{n:,}".replace(",", " "), f"{n:,}".replace(",", ".")}
+        mots = en_lettres(n).replace("-", " ")
+        if mots and re.search(r"(?<![a-zà-ÿ])" + re.escape(mots).replace("cents", "cents?").replace("vingts", "vingts?") + r"(?![a-zà-ÿ])", t): return True
+    return any(re.search(r"(?<![\d,.])" + re.escape(z) + r"(?![\d])", t) for z in formes)
+
+
+def chiffres_inventes(v, source=""):
+    """Retire d'une vidéo les plans motion à chiffres dont un nombre n'est ni dit par la voix ni écrit dans la source.
+    → liste des plans retirés (texte court). Un plan déjà vérifié à l'écriture (« verifie ») n'est pas rejoué."""
+    dit = " ".join(str(v.get(k) or "") for k in ("script", "titre", "description")) + " " + str(source or "")
+    retires, plans = [], []
+    def faux(m):
+        if not isinstance(m, dict) or m.get("modele") not in CHIFFRES or m.get("verifie"): return False
+        ko = [x for x in _nombres(m) if not chiffre_source(x, dit)]
+        if ko: retires.append(f"{m.get('modele')} {ko}")
+        elif source: m["verifie"] = True
+        return bool(ko)
+    for p in v.get("plans") or []:
+        if not isinstance(p, dict): plans.append(p); continue
+        if p.get("visuels"):
+            p["visuels"] = [w for w in p["visuels"] if not (isinstance(w, dict) and faux(w.get("motion")))] or p["visuels"][:0]
+        if faux(p.get("motion")): p.pop("motion")
+        if p.get("visuels") or p.get("motion") or p.get("scene") or p.get("type") in ("titre", "fiche", "compteur", "score") \
+                or p.get("fichier") or p.get("recherche") or p.get("prompt") or not retires:
+            plans.append(p)
+        elif not plans: p["_vide"] = True; plans.append(p)          # premier plan : gardé pour porter le début, repris par le suivant
+    if plans and plans[0].get("_vide"):
+        vide = plans.pop(0)
+        if plans: plans[0]["a"] = vide.get("a", plans[0].get("a"))
+    if retires: v["plans"] = plans
+    return retires

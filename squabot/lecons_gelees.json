@@ -2030,5 +2030,16 @@
   "motif": "boîte du relais vide",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "chiffre-montre-chiffre-dit": {
+  "id": "chiffre-montre-chiffre-dit",
+  "date": "2026-12-10",
+  "symptome": "Première vidéo sortie avec des plans motion (Frigo Drama, foie mixé) : un graphique « lait 30 min, mixer 5 min, cuisson 15 min » aux durées inventées, jugé sans rapport ; vidéo jetée. Une autre portait « niveau de bizarre : 20 % / 95 % ».",
+  "regle": "Un chiffre montré à l'écran (graphique, compteur, jauge, score) est un chiffre dit par la voix ou écrit dans la source. Sinon c'est un fait inventé : pas de graphique pour décorer.",
+  "garde": "motion3d.chiffres_inventes retire le plan à l'écriture (rédacteur.completer, avec la source) et avant fabrication (fabrique.verifier) ; les autres plans motion (titres) restent.",
+  "etape": "ecriture",
+  "motif": "graphiques animés sans rapport",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

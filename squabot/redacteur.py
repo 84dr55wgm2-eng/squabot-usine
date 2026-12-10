@@ -750,6 +750,9 @@ def completer(v, cid, theme, mode, matiere, creneau):
     if plans and mini and not plans[0].get("texte") and len(mini.split()) <= 4 and not v.get("dialogue"):
         plans[0]["texte"] = mini.upper()        # 1re image = vraie miniature d'un Short dans le fil : 2-3 mots énormes
     v["plans"] = plans
+    from . import motion3d as _m3
+    _ret = _m3.chiffres_inventes(v, json.dumps(matiere, ensure_ascii=False, default=str))      # leçon chiffre-montre-chiffre-dit
+    if _ret: print(f"  plans motion retirés (chiffres ni dits ni sourcés) : {_ret}", flush=True)
     if matiere.get("clips"): actions_sans_image(v, {o["url"]: o["vu"] for o in matiere["clips"]})
     v.update({"compte": cid, "date_prevue": creneau, "statut": "a_fabriquer", "format": "short",
               "niveau": theme.get("niveau", "tout-public"),
