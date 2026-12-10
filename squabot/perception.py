@@ -516,6 +516,49 @@ def faits_du_passage(p, de, a):
     return ", ".join(L)
 
 
+OUI_NON = ("ballon", "tir", "ballon_dans_le_but", "gardien", "celebration")
+
+
+def recouper(fiche, brut, p, de, a):
+    """La réponse du gros œil sur un passage (JSON à champs fermés) recoupée champ par champ avec les mesures. → fiche sûre :
+    {"de", "a", "description", "porteur", "porteur_source" (mesuré | vu, non mesuré | inconnu), "action", "chute", "numeros", …}.
+    La mesure prime toujours : porteur du ballon, joueur au sol ; un numéro ne survit que sur un plan serré."""
+    f = fiche if isinstance(fiche, dict) else {}
+    lot = [i for i in p.get("instants", []) if de - 0.01 <= i["t"] < a]
+    pl = next((x for x in p.get("plans", []) if x["de"] <= de < x["a"]), None)
+    serre = bool(pl and pl["cadre"] == "serre")
+    desc = str(f.get("description") or brut or "").strip()[:400]
+    out = {"de": de, "a": a, "description": desc if serre else sans_numeros(desc)}
+    camps = [i["balle"] for i in lot if i.get("balle")]
+    vu = str(f.get("porteur") or "").strip().lower()
+    eq = [e for e in (p.get("equipes") or [])]
+    vu_camp = next((e for e in eq if e in vu), None)
+    if camps:
+        out["porteur"] = max(set(camps), key=camps.count); out["porteur_source"] = "mesuré"
+        if vu_camp and vu_camp != out["porteur"]: out["porteur_vu"] = vu_camp        # l'œil s'est trompé : gardé pour apprendre
+    elif vu_camp: out["porteur"] = vu_camp; out["porteur_source"] = "vu, non mesuré"
+    else: out["porteur"] = "aucun" if "aucun" in vu else "incertain"; out["porteur_source"] = "inconnu"
+    out["action"] = str(f.get("action") or "autre").strip().lower()[:30]
+    if out["action"] == "dribble" and out.get("porteur_vu"): out["action"] = "duel"   # il a décrit le dribble du mauvais camp
+    chute = str(f.get("chute") or "non").strip().lower()[:30]
+    sol = any(i.get("sol") for i in lot)
+    out["chute"] = (chute if chute not in ("non", "", "aucun", "aucune") else "oui") + " (mesurée)" if sol else chute
+    num = str(f.get("numeros") or "aucun").strip()[:80]
+    out["numeros"] = num if serre and re.search(r"\d", num) else "aucun"
+    for cle in OUI_NON:
+        v = str(f.get(cle) or "incertain").strip().lower()
+        out[cle] = "oui" if v.startswith("oui") else "non" if v.startswith("non") else "incertain"
+    if any(i.get("ballon") for i in lot): out["ballon"] = "oui"                      # le détecteur l'a vu
+    return out
+
+
+def ligne_passage(f):
+    """Une fiche recoupée → la ligne donnée à l'IA qui écrit le découpage."""
+    vis = ", ".join(f"{c.replace('_', ' ')} {f[c]}" for c in OUI_NON)
+    return (f"{f['de']:g}–{f['a']:g} s : {f['description']} | porteur du ballon : {f['porteur']} ({f['porteur_source']}) | "
+            f"action : {f['action']} | chute : {f['chute']} | numéros : {f['numeros']} | visible : {vis}")
+
+
 def zone_du_passage(p, de, a, marge=0.07, mini=(0.45, 0.3)):
     """Où le gros œil doit regarder pendant ce passage : la boîte qui contient les sujets et le ballon, élargie, en fractions
     de l'image [x0, y0, x1, y1]. None si rien n'est mesuré ou si la zone couvre déjà presque toute l'image (zoom inutile)."""

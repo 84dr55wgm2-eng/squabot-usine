@@ -25,7 +25,7 @@ def _leger(mp4):
 MORTES = set()      # 09/12 : clé au plafond du mois ou au quota du jour → plus essayée de tout le passage (2 h perdues)
 
 
-def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices="", preuve=None):
+def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices="", preuve=None, gros_oeil=None):
     """→ dict du découpage, ou {"erreur": …}. Coûte un appel Gemini vidéo (clé payante en repli, comptée au budget)."""
     try: f = _leger(mp4)
     except Exception as e: return {"erreur": f"réduction : {e}"[:200]}
@@ -50,7 +50,9 @@ def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices="", pre
     print(f"  comprendre : {len(cles)} clé(s), {f.stat().st_size // 1024} ko", flush=True)
     err = "pas de clé Gemini"
     import time
-    if os.environ.get("SQUABOT_OEIL_FORCE") == "gpu": cles = []          # essai : on saute Gemini pour juger le gros œil seul
+    # gros_oeil : None = dans la chaîne (après Gemini vidéo) ; False = jamais (clip seulement candidat : la carte est comptée) ;
+    # "seul" = lui uniquement (clip retenu pour un script, déjà compris une première fois par les yeux gratuits)
+    if os.environ.get("SQUABOT_OEIL_FORCE") == "gpu" or gros_oeil == "seul": cles = []
     for m in MODELES:
         for cle in cles:
           if cle in MORTES: continue
@@ -74,8 +76,9 @@ def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices="", pre
     # (méthode de claude-real-video : images serrées + transcription) envoyées aux autres IA de vision gratuites
     # 10/12 : avant les planches de vignettes, le gros œil sur carte graphique (Modal) regarde les images du clip lui-même
     from . import oeil_gpu
-    g = oeil_gpu.decouper(f, consigne, mes, contexte)
+    g = oeil_gpu.decouper(f, consigne, mes, contexte) if gros_oeil is not False else None
     if g: return perception.assembler(mp4, g, mes)
+    if gros_oeil == "seul": return {"erreur": "gros œil indisponible"}
     r = relais(mp4, consigne)
     if r and not r.get("erreur"): return perception.assembler(mp4, r, mes)
     return {"erreur": err + (f" ; relais : {r.get('erreur')}" if r else "")}

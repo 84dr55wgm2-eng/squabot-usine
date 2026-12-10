@@ -8,9 +8,10 @@ import datetime as dt, json, os, subprocess, sys, tempfile, shutil
 from pathlib import Path
 from . import config
 
-MODELE = os.environ.get("SQUABOT_OEIL_GPU", "Qwen/Qwen3-VL-8B-Instruct")
-CARTE = os.environ.get("SQUABOT_OEIL_CARTE", "L4")          # 24 Go : le modèle 8B tient en demi-précision
+MODELE = os.environ.get("SQUABOT_OEIL_GPU") or "Qwen/Qwen3-VL-8B-Instruct"
+CARTE = os.environ.get("SQUABOT_OEIL_CARTE") or "L4"          # 24 Go : le modèle 8B tient en demi-précision
 PLAFOND_H = 30                                             # heures de carte par mois, sous le crédit offert
+PLAFOND_JOUR_S = 2700                                      # 45 min de carte par jour : la fin du mois n'est jamais à sec
 MOTEUR = Path(__file__).resolve().parents[1]
 
 
@@ -29,10 +30,10 @@ def disponible():
     if not (os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET")): return False
     try: import modal  # noqa: F401
     except Exception: return False
-    return consomme() < PLAFOND_H * 3600
+    return consomme() < PLAFOND_H * 3600 and consomme(dt.datetime.utcnow().strftime("%Y-%m-%d")) < PLAFOND_JOUR_S
 
 
-def regarder(mp4, consigne="", questions=(), delai=1800):
+def regarder(mp4, consigne="", questions=(), delai=int(os.environ.get("SQUABOT_OEIL_DELAI") or 1800)):
     """→ {"decoupage": texte, "reponses": [{"id", "texte"}], "modele", "secondes"} ou None."""
     if not disponible(): return None
     d = Path(tempfile.mkdtemp(prefix="oeil_")); e, s = d / "e", d / "s"; e.mkdir(); s.mkdir()
@@ -81,14 +82,12 @@ def decouper(mp4, consigne, mes=None, contexte=""):
     print("  gros œil :", len(qs), "passages,", sum(1 for q in qs if q["zone"]), "avec zoom sur l'action", flush=True)
     r = regarder(mp4, questions=qs)
     if not r or not r.get("reponses"): return None
-    vus = []
+    vus, fiches = [], []
     for rep in r["reponses"]:
         k = rep.get("id")
-        if isinstance(k, int) and 0 <= k < len(seg) and str(rep.get("texte") or "").strip():
-            t = str(rep["texte"]).strip()[:500]
-            pl = next((x for x in mes.get("plans", []) if x["de"] <= seg[k][0] < x["a"]), None)
-            if not pl or pl["cadre"] != "serre": t = perception.sans_numeros(t)        # numéro illisible hors gros plan
-            vus.append(f"{seg[k][0]:g}–{seg[k][1]:g} s : {t}")
+        if not (isinstance(k, int) and 0 <= k < len(seg) and str(rep.get("texte") or "").strip()): continue
+        fi = perception.recouper(extraire_json(rep["texte"]) if "{" in str(rep["texte"]) else None, str(rep["texte"]), mes, *seg[k])
+        fiches.append(fi); vus.append(perception.ligne_passage(fi))
     if not vus: return None
     try:
         rep, qui = demander([{"role": "user", "content": consigne + "\n\n" + recette.texte("perception.MONTAGE").format(passages="\n".join(vus))}],
@@ -98,5 +97,5 @@ def decouper(mp4, consigne, mes=None, contexte=""):
         print("  gros œil : assemblage impossible", str(e)[:120], flush=True); return None
     if not isinstance(d, dict) or not d.get("moments"):
         print("  gros œil : découpage illisible", flush=True); return None
-    d["modele"] = f"gros œil {r.get('modele')} ({r.get('carte')}) + {qui}"; d["passages_vus"] = vus
+    d["modele"] = f"gros œil {r.get('modele')} ({r.get('carte')}) + {qui}"; d["passages_vus"] = vus; d["passages"] = fiches
     return d

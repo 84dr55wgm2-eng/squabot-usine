@@ -3794,10 +3794,10 @@ def test_regard_dirige_par_les_mesures():
     assert c["mesures"]["equipes"] == ["rouge", "sombre"]
     f = P.faits({"habite": True, "plans": [], "equipes": ["rouge", "sombre"], "possession": {"rouge": [], "sombre": [[11, 15.5]]}})
     assert any("deux camps" in x for x in f) and any("camp sombre" in x and "11–15.5" in x for x in f)
-    assert "zone_du_passage" in inspect.getsource(oeil_gpu.decouper) and "sans_numeros" in inspect.getsource(oeil_gpu.decouper)
+    assert "zone_du_passage" in inspect.getsource(oeil_gpu.decouper) and "perception.recouper" in inspect.getsource(oeil_gpu.decouper)
     src = open(P.__file__.replace("squabot/perception.py", "kaggle/oeil/oeil.py")).read()
     assert "zoom sur l'action" in src and "vue entière" in src
-    assert "AUCUN numéro" in recette.texte("perception.SEGMENT") and "camps mesurés" in recette.texte("perception.MONTAGE")
+    assert "plan serre" in recette.texte("perception.SEGMENT") and "camps mesurés" in recette.texte("perception.MONTAGE")
     # un logo incrusté (écusson du club en haut de l'image) n'est pas un ballon : fixe de part et d'autre d'une coupe = écarté
     inst = [{"t": t / 2, "_pers": [("personne", 0.5, 0.5, 0.3, 0.6, 0.9)],
              "det": [("ballon", 0.88, 0.17, 0.04, 0.04, 0.6)] + ([("ballon", 0.3, 0.6, 0.05, 0.05, 0.5)] if t in (3, 4) else [])} for t in range(20)]
@@ -3811,3 +3811,21 @@ def test_regard_dirige_par_les_mesures():
                    {"pas": 0.5, "instants": inst, "plans": [], "equipes": ["rouge", "sombre"]})
     assert c["moments"][0]["porteur_conteste"] and any("se fier à la mesure" in x for x in c["pieges"])
     assert "course au ballon" in recette.texte("perception.SEGMENT")
+    # réponse du gros œil par champs fermés, recoupée champ par champ : la mesure prime (porteur, chute), numéro hors gros plan retiré
+    inst = [{"t": t / 2, "balle": "sombre" if t in (3, 4) else None, "sol": t == 5, "ballon": (0.5, 0.5) if t < 6 else None} for t in range(8)]
+    pm = {"instants": inst, "plans": [{"de": 0, "a": 4, "cadre": "large"}], "equipes": ["rouge", "sombre"]}
+    f = P.recouper({"description": "Le joueur en rouge #7 dribble", "porteur": "rouge", "action": "dribble", "chute": "non",
+                    "numeros": "rouge 7", "ballon": "non", "ballon_dans_le_but": "Non."}, "", pm, 0, 4)
+    assert f["porteur"] == "sombre" and f["porteur_source"] == "mesuré" and f["porteur_vu"] == "rouge" and f["action"] == "duel"
+    assert f["chute"].endswith("(mesurée)") and f["numeros"] == "aucun" and "#7" not in f["description"]
+    assert f["ballon"] == "oui" and f["ballon_dans_le_but"] == "non" and f["tir"] == "incertain"
+    assert "porteur du ballon : sombre (mesuré)" in P.ligne_passage(f)
+    g = P.recouper(None, "texte libre", pm, 6, 8)                                  # réponse illisible : rien n'est affirmé
+    assert g["porteur"] == "incertain" and g["porteur_source"] == "inconnu" and g["description"] == "texte libre"
+    assert "(mesuré)" in recette.texte("perception.MONTAGE") and '"porteur"' in recette.texte("perception.SEGMENT")
+    # production : la carte est comptée — les candidats sont regardés sans elle, seuls les clips retenus sont relus par le gros œil
+    from squabot import redacteur, x as X, comprendre
+    src = inspect.getsource(redacteur.clips_actu)
+    assert "gros_oeil=False" in src and "x.approfondir" in src and redacteur.GROS_OEIL_PAR_SCRIPT <= 3
+    assert 'gros_oeil="seul"' in inspect.getsource(X.approfondir) and "gros_oeil is not False" in inspect.getsource(comprendre.clip)
+    assert "PLAFOND_JOUR_S" in inspect.getsource(oeil_gpu.disponible) and X.approfondir("https://x.com/a/status/1") is None

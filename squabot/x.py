@@ -388,7 +388,7 @@ def telecharger(url, dossier):
 THEME_COURANT = [""]      # chaîne pour qui on regarde (posé par le rédacteur), donné à Gemini
 
 
-def regarder(url):
+def regarder(url, gros_oeil=None):
     """« Regarde » un post avant d'écrire dessus : planche d'images minutées (1/s) + ce qui est dit dans la vidéo.
     Résultat dans data/x/vus/<id>/ : planche_<n>.jpg et vu.json. Le script doit décrire CE QU'ON VOIT, plan par plan."""
     import cv2
@@ -452,13 +452,47 @@ def regarder(url):
     if vid and video_1:
         from . import comprendre
         # 10/12 : les réponses du public sont des indices (« passe de Valverde », « pied gauche »), jamais des faits
-        rep = [str(r.get("texte") or "") for r in ((vu.get("post") or {}).get("reponses") or []) if (r.get("likes") or 0) >= 5]
-        ind = " | ".join(re.sub(r"@\w+\s*", "", t).strip() for t in rep[:8] if len(t) > 25)
         vid[0]["comprendre"] = comprendre.clip(video_1, vid[0].get("paroles"), (vu.get("post") or {}).get("texte", ""), THEME_COURANT[0],
-                                               coupes=vid[0].get("coupes"), indices=ind, preuve=d / "mesures_1.jpg")
+                                               coupes=vid[0].get("coupes"), indices=_indices(vu), preuve=d / "mesures_1.jpg",
+                                               gros_oeil=gros_oeil)
     (d / "vu.json").write_text(json.dumps(vu, ensure_ascii=False, indent=1))
     print(f"{url} : {len(vu['medias'])} média(s) regardé(s) → {d}", flush=True)
     return vu
+
+
+def _indices(vu):
+    """Réponses du public au post (≥ 5 likes), mentions retirées : des indices pour savoir quoi chercher à l'image, jamais des faits."""
+    rep = [str(r.get("texte") or "") for r in ((vu.get("post") or {}).get("reponses") or []) if (r.get("likes") or 0) >= 5]
+    return " | ".join(re.sub(r"@\w+\s*", "", t).strip() for t in rep[:8] if len(t) > 25)
+
+
+def approfondir(url):
+    """Le gros œil sur carte graphique relit un clip DÉJÀ regardé, parce qu'il est retenu pour un script (10/12 : la veille
+    parcourt 350 clips par jour, la carte est comptée — elle ne sert qu'aux clips qu'on va vraiment montrer).
+    → vu mis à jour, ou None si rien n'a changé (pas de carte, plafond atteint, déjà fait, échec : l'ancienne lecture reste)."""
+    from . import oeil_gpu, comprendre
+    if not oeil_gpu.disponible(): return None
+    tid = url.rstrip("/").split("/")[-1].split("?")[0]
+    d = config.RACINE / "data" / "x" / "vus" / tid; f = d / "vu.json"
+    try: vu = json.loads(f.read_text())
+    except Exception: return None
+    vid = [m for m in vu.get("medias", []) if m.get("type") == "video"]
+    if not vid or str((vid[0].get("comprendre") or {}).get("modele", "")).startswith("gros œil"): return None
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        mp4 = next((m for m in telecharger(url, tmp) if m.endswith(".mp4")), None)
+        if not mp4: return None
+        c = comprendre.clip(mp4, vid[0].get("paroles"), (vu.get("post") or {}).get("texte", ""), THEME_COURANT[0],
+                            coupes=vid[0].get("coupes"), indices=_indices(vu), preuve=d / "mesures_1.jpg", gros_oeil="seul")
+        if not isinstance(c, dict) or c.get("erreur") or not str(c.get("modele", "")).startswith("gros œil"): return None
+        vid[0]["comprendre"] = c
+        f.write_text(json.dumps(vu, ensure_ascii=False, indent=1))
+        print(f"  gros œil : {url} relu ({len(c.get('moments') or [])} moments)", flush=True)
+        return vu
+    except Exception as e:
+        print("  gros œil : relecture impossible", str(e)[:100], flush=True); return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 DUREE_MAX_CLIP = 300         # s : au-delà, c'est une compilation ou une émission entière, pas UN moment fort

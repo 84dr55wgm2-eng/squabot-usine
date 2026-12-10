@@ -149,6 +149,9 @@ def resume_clip(o, n=1):
     return "\n".join(lignes)
 
 
+GROS_OEIL_PAR_SCRIPT = 2          # clips relus par le gros œil pour un script d'actu (≈ 6 min de carte chacun)
+
+
 def clips_actu(sujet, arts, utilises, n=5, quand=None):
     """Actu : les vraies images de l'événement (action du match, but, score, réaction) cherchées sur 𝕏, regardées
     (planche + paroles) pour que le texte colle aux images. Créateur, 02/12 : « je veux voir le match, le score, des
@@ -214,7 +217,7 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
         # 08/12 (leçon raconte-donc-montre) : clip regardé avant que Gemini le comprenne en entier → on le regarde à nouveau
         vieux = vieux or (vu and any(m.get("type") == "video" and "comprendre" not in m for m in vu.get("medias", [])))
         if vu is None or vieux:              # regardé avant la lecture de la position du score : on regarde à nouveau
-            try: vu = x.regarder(p["url"]); d = _vu(p["url"])[1]
+            try: vu = x.regarder(p["url"], gros_oeil=False); d = _vu(p["url"])[1]
             except Exception as e: print("  clip illisible :", p["url"], str(e)[:100], flush=True); continue
         if vu and any(m.get("type") == "video" for m in vu.get("medias", [])):
             out.append({"url": p["url"], "vu": vu, "dossier": d, "vues": p.get("vues") or 0, "texte": p.get("texte") or "",
@@ -226,6 +229,9 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
     # événement, le plus net passe devant (définition réelle, puis débit) ; le score à l'écran reste prioritaire
     out.sort(key=lambda o: (not score_visible(o), -qualite_clip(o)))
     out = sans_ecran(out, n + 3)[:n]
+    for o in out[:GROS_OEIL_PAR_SCRIPT]:                     # 10/12 : les clips qu'on va montrer sont relus par le gros œil (carte comptée)
+        v = x.approfondir(o["url"])
+        if v: o["vu"] = v
     print(f"  {len(out)} clip(s) de l'événement retenu(s), dont {sum(map(score_visible, out))} avec le score à l'écran", flush=True)
     return out
 

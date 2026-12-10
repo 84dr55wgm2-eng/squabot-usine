@@ -5,11 +5,13 @@ on:
     inputs:
       urls: {description: "liens des posts (espace entre chaque)", required: true}
       oeil: {description: "gpu = forcer le gros œil sur carte graphique", required: false, default: ""}
+      modele: {description: "modèle du gros œil (vide = Qwen3-VL 8B)", required: false, default: ""}
+      carte: {description: "carte Modal (vide = L4)", required: false, default: ""}
 permissions: {contents: read}
 jobs:
   essai:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       SQUABOT_DONNEES: donnees
     steps:
@@ -31,6 +33,9 @@ jobs:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
           SQUABOT_OEIL_FORCE: ${{ inputs.oeil }}
+          SQUABOT_OEIL_GPU: ${{ inputs.modele }}
+          SQUABOT_OEIL_CARTE: ${{ inputs.carte }}
+          SQUABOT_OEIL_DELAI: "3300"
           SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

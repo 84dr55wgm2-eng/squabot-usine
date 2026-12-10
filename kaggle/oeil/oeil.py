@@ -62,7 +62,7 @@ try:
         if z:                                                    # 2 vues entières pour le contexte, puis 8 images zoomées sur l'action
             ims = images(de, a, 2, 384, nom="[vue entière, {t} s]") + images(de, a, 8, 672, zone=z, nom="[zoom sur l'action, {t} s]")
         else: ims = images(de, a, 8, 672)                         # 8 images du passage, plus grandes
-        r["reponses"].append({"id": q.get("id"), "texte": demander(ims, q["texte"], 220)})
+        r["reponses"].append({"id": q.get("id"), "texte": demander(ims, q["texte"], 320)})
         print("passage", q.get("id"), round(time.time() - t0), "s", flush=True)
 except Exception as e:
     r["erreur"] = str(e)[:300]; print("erreur :", r["erreur"], flush=True)

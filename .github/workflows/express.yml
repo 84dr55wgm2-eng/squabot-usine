@@ -19,6 +19,8 @@ jobs:
       GITHUB_TOKEN: ${{ github.token }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -41,7 +43,7 @@ jobs:
           path: donnees
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
-      - run: bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg && pip install -q -r requirements.txt
+      - run: bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg && pip install -q -r requirements.txt modal==1.6.4
       - name: Moments forts
         run: python -m squabot express
       - name: État pour les applis
@@ -53,6 +55,7 @@ jobs:
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git add -A data/avatars 2>/dev/null || true
           git add -A data/analyse/conso 2>/dev/null || true
+          git add -A data/analyse/gpu.json data/analyse/perception_exemples.jsonl 2>/dev/null || true
           git add -A data/videos data/journal data/x/vus data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/creneaux.json data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes data/analyse/directives 2>/dev/null || git add -A data/videos data/journal data/x/vus data/etat.json
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
           git commit -m "Actu express [skip ci]"
