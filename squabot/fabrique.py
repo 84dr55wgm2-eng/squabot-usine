@@ -170,6 +170,14 @@ def appliquer_pauses(v, mots, wav, dossier):
     return sortie, mots
 
 
+def est_essai(v):
+    """10/12 : l'essai « Yamal » (écrit tel quel) est ressorti « à fabriquer » (retouches du monteur) dans le dépôt :
+    l'usine l'aurait fabriqué puis publié. Un essai (vitrine, « tel_quel », statut ou statut forcé « essai ») ne prend
+    JAMAIS un statut publiable."""
+    return bool(v.get("tel_quel") or v.get("statut") == "essai" or v.get("statut_force") == "essai"
+                or os.environ.get("SQUABOT_VITRINE") == "1")
+
+
 MOTION_MAX = 2.6     # secondes : durée maximale d'un plan dessiné seul à l'écran dans une vidéo de clips
 
 
@@ -1420,11 +1428,13 @@ def fabriquer(dossier, planche_seule=False):
                   + v["rejet"][:200], flush=True)
     try:                                         # 07/12 : bonne mais perfectible → remontée une fois avec les retouches du monteur
         from . import realisateur
-        if realisateur.a_retoucher(v):
+        if not est_essai(v) and realisateur.a_retoucher(v):
             v["statut_force"] = "a_fabriquer"
             print(f"  retouches du monteur ({len(v['retouches_monteur'])}) : vidéo remontée au prochain passage", flush=True)
     except Exception as e: print("  retouches :", str(e)[:120], flush=True)
+    essai = est_essai(v)
     v["statut"] = v.pop("statut_force", None) or ("a_verifier" if v.get("alerte") else "prete")   # prête : partira seule
+    if essai: v["statut"] = "essai"; v.pop("alerte", None)      # 10/12 : un essai reste un essai quoi qu'il arrive
     if v.get("alerte"):
         from .notif import envoyer
         envoyer(f"À vérifier : {v.get('titre', v['id'])}", v["alerte"], 4, "warning")

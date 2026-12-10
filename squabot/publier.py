@@ -369,7 +369,7 @@ def garantie(maintenant=None, jours=2):
     for f in VIDEOS.glob("*/video.json"):
         try: v = json.loads(f.read_text())
         except Exception: continue
-        if v.get("statut") == "prete": pretes.append((f.parent, v))
+        if v.get("statut") == "prete" and not v.get("tel_quel"): pretes.append((f.parent, v))      # 10/12 : un essai écrit tel quel ne part jamais
     trous = []
     for cid, c in config.comptes().items():
         if c.get("actif") is False or "youtube" not in (c.get("publier_sur") or {"youtube": 1}): continue

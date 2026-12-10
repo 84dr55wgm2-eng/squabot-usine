@@ -2107,5 +2107,16 @@
   "motif": "Unable to locate package",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "essai-reste-essai": {
+  "id": "essai-reste-essai",
+  "date": "2026-12-10",
+  "symptome": "L'essai « Yamal » (écrit tel quel, jamais destiné à sortir) est ressorti en « à fabriquer » après fabrication, à cause des retouches du monteur : l'usine l'aurait refabriqué puis publié sur Story2fou. Rattrapé à la main avant le passage suivant.",
+  "regle": "Un essai ne prend jamais un statut publiable : ni les retouches, ni le contrôle, ni une alerte ne changent son statut.",
+  "garde": "fabrique.est_essai (tel_quel, statut essai, vitrine) impose « essai » à la fin de la fabrication ; publier ignore « tel_quel ».",
+  "etape": "fabrication",
+  "motif": "statut inattendu a_fabriquer : jamais publier la vitrine",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
