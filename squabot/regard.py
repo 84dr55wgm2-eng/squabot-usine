@@ -158,7 +158,9 @@ def constats(f, script="", incrustes=()):
         if m.get("saccades", 0) >= 0.15:
             out.append({"gravite": "conseil", "quoi": f"mouvement saccadé (une image sur {max(1, round(1 / m['saccades']))} répétée)", "ou": f"plan {p['n']}, {p['debut']:g}-{p['fin']:g} s",
                         "action": "ne pas ralentir ce clip, ou interpoler les images"})
-        if sj and sj["touche_bord"] >= 0.7 and sj["part_ecran"] < 0.5 and sj["classe"] == "personne":
+        # 10/12 : une personne large et centrée touche forcément un côté en 9:16 ; seul un sujet DÉCENTRÉ est « coupé »
+        if sj and sj["touche_bord"] >= 0.7 and sj["part_ecran"] < 0.5 and sj["classe"] == "personne" \
+                and not 0.3 <= sj["centre_x"] <= 0.7:
             out.append({"gravite": "conseil", "quoi": f"le sujet (personne) est coupé par le bord pendant {sj['touche_bord']:.0%} du plan",
                         "ou": f"plan {p['n']}, {p['debut']:g}-{p['fin']:g} s, centre du sujet à x = {sj['centre_x']:.0%}", "action": f"recentrer le cadre sur x = {sj['centre_x']:.0%} ou passer en cadre large"})
     vus_, uniques = set(), []
