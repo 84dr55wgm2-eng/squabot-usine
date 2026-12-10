@@ -56,8 +56,17 @@ def images(mp4, duree):
         # empreinte de l'image (hors titres et sous-titres) : repère une même image qui revient plus loin
         z2 = cv2.resize(g[int(g.shape[0] * .15):int(g.shape[0] * .62)], (9, 8), interpolation=cv2.INTER_AREA)
         emp = int("".join("1" if b else "0" for b in (z2[:, 1:] > z2[:, :-1]).flatten()), 2)
+        noir = float((g < 22).mean()) > 0.95
         res.append({"t": round(t, 1), "utile": round(utile, 2), "net": round(net), "blanc": float(g.mean()) > 225,
-                    "noir": float((g < 22).mean()) > 0.95, "emp": emp})
+                    "noir": noir, "emp": emp})
+        if noir:
+            # 10/12 (Harry Potter HBO : 1 image noire isolée = fondu de la bande-annonce, vidéo jetée) : le noir n'est un
+            # écran cassé que s'il TIENT. On regarde 0,4 s avant et après ; hors de la vidéo, on compte noir.
+            def _noir(u):
+                if u < 0 or u >= duree: return True
+                cap.set(cv2.CAP_PROP_POS_MSEC, u * 1000); ok2, f2 = cap.read()
+                return (not ok2) or float((cv2.cvtColor(f2, cv2.COLOR_BGR2GRAY) < 22).mean()) > 0.95
+            res[-1]["noir_tenu"] = _noir(t - 0.4) or _noir(t + 0.4)
         t += 1.0
     cap.release()
     return res
@@ -121,7 +130,10 @@ def controler(v, mp4, ia=False):
                        "ou": ", ".join(f"{x['t']:g} s" for x in flous[:8])})
         # 04/12 (créateur) : les 2 premières secondes sont les plus importantes, jamais floues (mesure sur le fond sans texte)
         ouv = (v.get("mesures_fond") or {}).get("ouverture")
-        if ouv: pb.append({"gravite": GRAVE, "quoi": ouv, "ou": "0-2 s"})
+        # 10/12 (règle du 09/12 : seul un défaut grave jette) : un début mou n'est pas un écran cassé. Il est signalé,
+        # la fabrique l'évite à la source (ouverture_nette, critère absolu), mais la vidéo n'est plus jetée pour ça.
+        if ouv: pb.append({"gravite": MOYEN, "quoi": ouv, "ou": "0-2 s",
+                           "action": "ouvrir sur le passage le plus net du clip (ou sur le clip le plus net)"})
         rev = revues([x for x in im if "emp" in x])
         if len(rev) >= 3:
             pb.append({"gravite": MOYEN, "quoi": f"même image revue {len(rev)} fois (une image nouvelle à chaque plan)",
@@ -130,8 +142,12 @@ def controler(v, mp4, ia=False):
         if blancs: pb.append({"gravite": MOYEN, "quoi": "image blanche / flash", "ou": ", ".join(f"{x['t']:g} s" for x in blancs[:5])})
         # 05/12 (Avengers : écran noir avec texte 1 s, vu seulement par l'IA) : leçon passage-noir-blanc-uni mesurée
         noirs = [x for x in im if x.get("noir")]
-        if noirs: pb.append({"gravite": GRAVE, "quoi": "écran noir (avec ou sans texte) : jamais de passage uni",
-                             "ou": ", ".join(f"{x['t']:g} s" for x in noirs[:5])})
+        tenus = [x for x in noirs if x.get("noir_tenu", True)]
+        if tenus: pb.append({"gravite": GRAVE, "quoi": "écran noir (avec ou sans texte) : jamais de passage uni",
+                             "ou": ", ".join(f"{x['t']:g} s" for x in tenus[:5])})
+        elif noirs: pb.append({"gravite": CONSEIL, "quoi": "noir très bref (moins de 0,8 s : coupe au noir de la source)",
+                               "ou": ", ".join(f"{x['t']:g} s" for x in noirs[:5]),
+                               "action": "décaler le plan de 0,5 s pour sortir du fondu"})
     l = lufs(mp4)
     if l is not None and not -17.5 <= l <= -10.5:
         pb.append({"gravite": MOYEN, "quoi": f"volume {l:.1f} LUFS (cible -14)", "ou": "toute la vidéo"})
@@ -191,6 +207,8 @@ def controler(v, mp4, ia=False):
         if part_fixe <= 0.3 and total_fige < 3:
             vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
         vus = contre_verifier(v, mp4, vus)
+        vus = [dict(x, gravite=MOYEN, hors_liste_grave=True) if x.get("gravite") == GRAVE and not grave_reel(x.get("quoi")) else x
+               for x in vus]                    # 10/12 : seule la liste grave du créateur jette (grave_reel)
         pb += vus
         # 07/12 (créateur : « le bot ne sait pas ce qu'il voit ») : regard local plan par plan (vision.py) : le modèle décrit
         # l'image sans connaître la phrase, un modèle de texte gratuit compare. Gratuit ; sauté si le modèle manque.
@@ -210,8 +228,8 @@ def controler(v, mp4, ia=False):
                            f"cette chaîne (leçon gta-a-l-image)", "ou": "toute la vidéo"})
         except Exception as e: print("  mesure GTA impossible :", str(e)[:120], flush=True)
     try:                                           # 10/12 : les yeux compilés (sujets, textes lus, netteté, saccades) — constats « conseil », jamais bloquants
-        from . import regard
-        pb += regard.regarder(v, mp4)
+        from . import regard as _yeux           # jamais « regard » : ce nom porte déjà l'avis du monteur dans cette fonction
+        pb += _yeux.regarder(v, mp4)
     except Exception as e: print("  yeux compilés ignorés :", str(e)[:80], flush=True)
     mvt = mouvement_local(mp4)
     if v.get("theme") == "drama-objets" and v.get("video_h3_url") and mvt is not None and mvt < SEUIL_MOUVEMENT:
@@ -288,6 +306,23 @@ def mouvement_local(mp4, pas=0.5, dt=0.2):
 
 
 SEUIL_MOUVEMENT = 5.0       # drama : en dessous, personnages quasi immobiles = diaporama (grave)
+
+
+# 10/12 (règle du 09/12, appliquée aussi à la fabrication) : un défaut vu par l'IA ne JETTE que s'il est dans la liste
+# grave du créateur (droits d'auteur, nudité, haine, fait inventé, hors sujet, écran ou son cassé, démonétisation).
+# Le reste devient « moyen » : gardé dans le contrôle, lu par le verdict avant publication, corrigé, pas jeté.
+VRAI_GRAVE = re.compile(r"nudit|sexuel|mineur|enfant identifiable|droits? d.auteur|copyright|content id|revendication|"
+                        r"haine|racis|insulte|invent|faux fait|fausse info|hors[- ]sujet|sans rapport|autre sujet|"
+                        r"ne montre (jamais|pas|absolument pas|aucun)|montre autre chose|"
+                        r"[ée]crans? (noir|vide|blanc)|passages? noirs?|noir complet|image (noire|vide)|aucune image|sans image|"
+                        r"[ée]cran \w+ uni|fonds? unis?|aplat|carton de (fin|cha[iî]ne)|logo d.un diffuseur|"
+                        r"son (cass|coup|absent|satur)|muet|inaudible|illisible|d[ée]mon[ée]tis|casino|paris? sportif|"
+                        r"arme|sang|violence|mort|cadavre|main.{0,30}d[ée]form|doigts", re.I)
+
+
+def grave_reel(quoi):
+    """Un défaut « grave » annoncé par une IA l'est-il selon la liste du créateur ?"""
+    return bool(VRAI_GRAVE.search(str(quoi)))
 
 
 FIXE_IA = re.compile(r"images? fixes?|diaporama|image statique|photos? zoom", re.I)

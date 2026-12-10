@@ -1975,5 +1975,38 @@
   "motif": "quota|saturé|passerelle|attente",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "debut-net-a-l-oeil": {
+  "id": "debut-net-a-l-oeil",
+  "date": "2026-12-10",
+  "symptome": "« début flou » = 1er motif de rejet (16 vidéos en 2 jours). Sur les planches, les débuts mesurés à 80-135 de netteté sont nets à l'œil (plongeur 128 contre 332, pizza 121 contre 362, Mbappé 80 contre 232) : la comparaison au reste de la vidéo les jetait dès que la suite était très détaillée. Les vrais cas (source basse définition, filé de caméra) passaient la fabrique parce que l'ouverture n'était comparée qu'à son propre clip.",
+  "regle": "Un début à 75 ou plus de netteté n'est jamais « flou ». Un vrai début mou est signalé (défaut moyen, corrigé, pas jeté : règle du 09/12) et la fabrique ouvre sur la fenêtre la plus nette du clip quand le début est mou dans l'absolu.",
+  "garde": "placement.NET_NET + placement.ouverture_floue + fabrique.ouverture_nette (critère absolu) + controle (moyen) + test_debut_net_a_l_oeil",
+  "etape": "controle",
+  "motif": "début flou|netteté .* dans les 2 premières secondes",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
+ },
+ "noir-bref-et-liste-grave": {
+  "id": "noir-bref-et-liste-grave",
+  "date": "2026-12-10",
+  "symptome": "Vidéos correctes jetées à la fabrication pour une seule image noire (fondu d'une bande-annonce, Harry Potter HBO) ou pour un défaut annoncé « grave » par une petite IA de vision alors qu'il n'est pas dans la liste grave du créateur (sous-titre mal placé, coupe brusque, flèche un peu haute).",
+  "regle": "Le noir ne jette que s'il tient (noir aussi 0,4 s avant ou après, ou en fin de vidéo). Un défaut vu par une IA ne jette que s'il est dans la liste grave du créateur (droits d'auteur, nudité, haine, fait inventé, hors sujet, écran ou son cassé, démonétisation) ; les autres deviennent « moyen » : gardés dans le contrôle, lus par le verdict avant publication, corrigés, pas jetés.",
+  "garde": "controle.images (noir_tenu) + controle.grave_reel appliqué après contre_verifier + test_noir_bref_et_liste_grave",
+  "etape": "controle",
+  "motif": "écran noir|contrôle IA",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
+ },
+ "controle-va-au-bout": {
+  "id": "controle-va-au-bout",
+  "date": "2026-12-10",
+  "symptome": "En branchant la fiche de vision, l'import du module « regard » écrasait la variable « regard » (avis du monteur) dans controle.controler : le contrôle plantait à la fin pour toutes les vidéos (10/12, de 4 h 33 à 5 h 20 heure d'Ottawa) et la fiche de vision n'était pas écrite (nombres numpy refusés par JSON). Aucun test ne jouait le contrôle complet.",
+  "regle": "Tout ajout au contrôle est joué de bout en bout sur une vraie vidéo avant d'être poussé. Un contrôle qui plante ne laisse jamais partir une vidéo : elle reste à refaire.",
+  "garde": "test_controle_va_au_bout (contrôle complet + vision.json) + fabrique (contrôle impossible → pas « prête »)",
+  "etape": "controle",
+  "motif": "contrôle impossible",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

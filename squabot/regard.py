@@ -196,7 +196,7 @@ def regarder(v, mp4):
         incr = [str(v.get(k) or "") for k in ("titre", "accroche", "source", "credit")] + [str(p.get("texte") or "") for p in v.get("plans") or []]
         c = constats(f, v.get("script") or "", incr)
         f["constats"] = c
-        (Path(mp4).parent / "vision.json").write_text(json.dumps(f, ensure_ascii=False))
+        (Path(mp4).parent / "vision.json").write_text(json.dumps(f, ensure_ascii=False, default=float))   # nombres numpy
         return c
     except Exception as e:
         print("  yeux compilés impossibles :", str(e)[:120], flush=True); return []

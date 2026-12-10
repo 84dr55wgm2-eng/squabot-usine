@@ -12,6 +12,7 @@ H = 1920
 # centres possibles du sous-titre (px). Le milieu (jonction des clips) reste le choix par défaut du créateur (03/12).
 BANDES = {"milieu": 960, "bas": 1440, "haut": 560, "mi-bas": 1200, "mi-haut": 760}
 NET_SUR = 250     # 04/12 (Slingshot) : au-dessus, jamais flou (scène peu détaillée ≠ flou ; vrai flou ≈ 25-60)
+NET_NET = 75      # 10/12 : une image d'ouverture à 75 ou plus est nette à l'œil, même si la suite est bien plus détaillée
 DEMI = 95          # demi-hauteur occupée par 1-2 lignes de sous-titre (62 px + contour)
 _VISAGES = None
 _OCR = None
@@ -142,7 +143,10 @@ def ouverture_floue(net):
     debut = [x for x in net[:4] if x >= 0]
     # 05/12 : le seuil absolu (60) ne vaut que si le reste est nettement plus net ; une scène peu contrastée d'un bout à
     # l'autre (crue boueuse du 4x4 WTF : 32 contre 41) n'est pas un début flou.
-    flous = [x for x in debut if (x < 60 and x < 0.6 * ref) or (x < 0.4 * ref and x < NET_SUR)]
+    # 10/12 (1er motif de rejet, ×16 en 2 jours) : la comparaison au reste jetait des débuts NETS à l'œil (plongeur 128
+    # contre 332, pizza 121 contre 362, Mbappé 80 contre 232 : vus sur les planches) dès que la suite était très
+    # détaillée. Au-dessus de NET_NET dans l'absolu, un début n'est jamais flou.
+    flous = [x for x in debut if (x < 60 and x < 0.6 * ref) or (x < 0.4 * ref and x < NET_NET)]
     if ref > 0 and len(flous) >= 2:
         return f"début flou : netteté {min(flous):.0f} dans les 2 premières secondes contre {ref:.0f} pour le reste"
     return None

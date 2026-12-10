@@ -861,6 +861,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout",
 ]
 
 
@@ -3214,7 +3215,7 @@ def test_cadre_suit_le_sujet():
     quoi = " | ".join(x["quoi"] for x in c)
     assert "coupé par le bord" in quoi and "couvre le visage" in quoi and "saccadé" in quoi
     assert all(x["gravite"] == "conseil" and x.get("ou") and x.get("action") for x in c)
-    assert "regard.regarder(v, mp4)" in open("squabot/controle.py").read()
+    assert "_yeux.regarder(v, mp4)" in open("squabot/controle.py").read()
     assert "Textes lus" in R.resume(fiche)
 
 
@@ -3275,3 +3276,68 @@ def test_relais_dans_la_boucle(tmp_path, monkeypatch):
     assert 45 < P.minutes_avant(dans) < 55 and P.minutes_avant("n'importe quoi") > 1e8
     src = inspect.getsource(redacteur.ecrire); assert "passerelle.relais_actif() and passerelle.minutes_avant(creneau) > 100" in src
     assert "relais_actif(): return None" in inspect.getsource(P.script_direct)
+
+
+def test_debut_net_a_l_oeil():
+    """10/12 (1er motif de rejet, ×16 en 2 jours) : un début NET à l'œil n'est plus « flou » parce que la suite est plus
+    détaillée ; un vrai début mou est signalé (moyen) et évité à la fabrication, la vidéo n'est plus jetée pour ça."""
+    import os, subprocess, tempfile, inspect
+    from squabot import controle
+    from squabot.fabrique import ouverture_nette
+    for debut, reste in ((128, 332), (121, 362), (80, 232), (93, 298), (135, 830)):     # vus nets sur les planches
+        assert placement.ouverture_floue([debut] * 4 + [reste] * 10) is None, (debut, reste)
+    assert placement.ouverture_floue([19, 19, 20, 19] + [145] * 10)                     # vraie source molle : signalée
+    assert placement.ouverture_floue([60, 58, 61, 60] + [195] * 10)
+    src = inspect.getsource(controle.controler)
+    assert '{"gravite": MOYEN, "quoi": ouv' in src and '{"gravite": GRAVE, "quoi": ouv' not in src
+    with tempfile.TemporaryDirectory() as d:
+        # clip mou partout sauf de 6 à 9 s : l'ouverture va chercher la fenêtre vraiment nette, même si le début « passe »
+        # face à la médiane (molle) du clip
+        f = os.path.join(d, "mou.mp4")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=12",
+                        "-vf", "boxblur=enable='not(between(t,6,9))':luma_radius=20:luma_power=3", f], check=True)
+        t = ouverture_nette(f, 0.0, 2.0)
+        assert 5.9 <= t <= 7.1, t
+
+
+def test_noir_bref_et_liste_grave(tmp_path):
+    """10/12 : une image noire isolée (fondu d'une bande-annonce) ne jette plus la vidéo, un noir qui TIENT oui ; un
+    défaut « grave » vu par une IA ne jette que s'il est dans la liste grave du créateur (règle du 09/12)."""
+    import subprocess
+    from squabot import controle
+    def video(nom, a, b):
+        f = tmp_path / nom
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=25:duration=6",
+                        "-vf", f"drawbox=enable='between(t,{a},{b})':x=0:y=0:w=iw:h=ih:color=black:t=fill", str(f)], check=True)
+        return f
+    bref = [x for x in controle.images(video("bref.mp4", 2.4, 2.65), 6) if x.get("noir")]
+    assert bref and not any(x["noir_tenu"] for x in bref)
+    tenu = [x for x in controle.images(video("tenu.mp4", 2.0, 3.2), 6) if x.get("noir")]
+    assert tenu and all(x["noir_tenu"] for x in tenu)
+    fin = [x for x in controle.images(video("fin.mp4", 5.3, 6.0), 6) if x.get("noir")]      # noir en fin de vidéo : il tient
+    assert fin and fin[-1]["noir_tenu"]
+    for q in ("(IA) Passage noir sans image de 12 s à 16 s", "(IA) Nudité visible à 4 s", "(IA) Fait inventé : score faux",
+              "(IA) L'image ne montre jamais le chien annoncé", "(IA) Musique sous droits d'auteur", "(IA) Main déformée, doigts en trop",
+              "(IA) Écran bleu uni sans image ni vidéo à la 32e seconde"):       # Mbappé CBS : carton Paramount+, vu sur la planche
+        assert controle.grave_reel(q), q
+    for q in ("(IA) Le sous-titre 'LA SUITE' à 9 s est mal placé", "(IA) Les images passent brusquement d'un plan à l'autre",
+              "(IA) Une flèche rose pointe un peu trop haut", "(IA) Le texte du clip est coupé par le bord"):
+        assert not controle.grave_reel(q), q
+
+
+def test_controle_va_au_bout(tmp_path):
+    """10/12 (ma faute) : en branchant la fiche de vision, `from . import regard` écrasait la variable `regard` (avis du
+    monteur) dans controle.controler : le contrôle plantait à la fin, pour toutes les vidéos, et la fiche de vision
+    n'était pas écrite (nombres numpy). Le contrôle complet est joué de bout en bout sur une vraie petite vidéo."""
+    import subprocess, json
+    from squabot import controle
+    f = tmp_path / "video.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=25:duration=6",
+                    "-f", "lavfi", "-i", "sine=frequency=440:duration=6", "-shortest", str(f)], check=True)
+    c = controle.controler({"id": "essai", "compte": "story2fou", "titre": "Essai", "script": "Un essai.", "plans": []}, f, ia=False)
+    assert isinstance(c.get("problemes"), list) and "note" in c
+    assert (tmp_path / "vision.json").exists() and json.loads((tmp_path / "vision.json").read_text())
+    import inspect
+    from squabot import fabrique
+    src = inspect.getsource(fabrique)
+    assert "contrôle impossible (vidéo non vérifiée)" in src and "controle.controler(v, sortie, ia=False)" in src

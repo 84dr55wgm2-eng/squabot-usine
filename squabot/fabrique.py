@@ -687,7 +687,7 @@ def ouverture_nette(mp4, debut, duree, deja=()):
     (ou être nettes dans l'absolu) ; sinon on prend la fenêtre nette la plus proche du clip, hors passages déjà montrés."""
     try:
         import cv2
-        from .placement import nettete, NET_SUR
+        from .placement import nettete, NET_SUR, NET_NET
         cap = cv2.VideoCapture(mp4)
         fin = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / (cap.get(cv2.CAP_PROP_FPS) or 25)
         def n(t):
@@ -701,8 +701,23 @@ def ouverture_nette(mp4, debut, duree, deja=()):
         ref = vals[len(vals) // 2]
         net = lambda t: (prof.get(round(round(t / pas) * pas, 2)) or 0)
         bon = lambda t: all(net(t + u) >= 0.6 * ref or net(t + u) >= NET_SUR for u in (0, 0.5, 1.0, 1.5))
-        if bon(debut): return debut
+        # 10/12 : le contrôle compare l'ouverture au reste de la VIDÉO, pas du clip. Un clip mou partout (source basse
+        # définition, filé de caméra) passait ici puis était signalé. Critère absolu en plus : les 2 premières secondes
+        # doivent valoir au moins NET_NET ; sinon on prend la fenêtre libre la plus nette du clip, si elle l'est vraiment plus.
+        pire = lambda t: min(net(t + u) for u in (0, 0.5, 1.0, 1.5))
+        if bon(debut) and pire(debut) >= NET_NET: return debut
         libres = [t for t in prof if t + duree <= fin + 0.2 and not any(t < b and t + duree > a for a, b in deja)]
+        for t in sorted(libres, key=lambda t: abs(t - debut)):
+            if bon(t) and pire(t) >= NET_NET:
+                print(f"  ouverture floue évitée : {Path(mp4).name} part de {t:g} s au lieu de {debut:g} s", flush=True)
+                return t
+        if bon(debut):                                     # clip mou partout : sa fenêtre la plus nette, si le gain est réel
+            mieux = max(libres, key=pire, default=debut)
+            if pire(mieux) >= 1.5 * max(pire(debut), 1) and bon(mieux):
+                print(f"  ouverture la plus nette du clip : {Path(mp4).name} part de {mieux:g} s au lieu de {debut:g} s "
+                      f"(netteté {pire(mieux):.0f} contre {pire(debut):.0f})", flush=True)
+                return mieux
+            return debut
         for t in sorted(libres, key=lambda t: abs(t - debut)):
             if bon(t):
                 print(f"  ouverture floue évitée : {Path(mp4).name} part de {t:g} s au lieu de {debut:g} s", flush=True)
@@ -1340,6 +1355,17 @@ def fabriquer(dossier, planche_seule=False):
             v["alerte"] = "contrôle IA : " + " ; ".join(ia_graves)[:400]
     except Exception as e:
         print("  contrôle impossible :", str(e)[:200], flush=True)
+        # 10/12 (leçon controle-va-au-bout) : un contrôle qui plante ne laisse jamais partir une vidéo non vérifiée.
+        # Second essai sans IA (mesures seules) ; s'il plante aussi, la vidéo est refusée et le créneau réécrit.
+        try:
+            from . import controle
+            c = controle.controler(v, sortie, ia=False)
+            v["controle"] = c
+            print("Contrôle (mesures seules) :", controle.resume(c), flush=True)
+            graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave"]
+            if graves and not v.get("alerte"): v["alerte"] = "contrôle : " + " ; ".join(graves)
+        except Exception as e2:
+            if not v.get("alerte"): v["alerte"] = "contrôle impossible (vidéo non vérifiée) : " + str(e2)[:120]
     # 03/12 (créateur) : 1 vidéo par jour minimum. Une vidéo qui ne passe pas le contrôle n'attend personne : elle est
     # rejetée et le rédacteur réécrit tout de suite son créneau. Chaîne en validation manuelle : on la montre.
     # 06/12 : en validation auto, plus de « à vérifier » : tout refus est jeté (réécriture jusqu'à 8 refus par jour et par chaîne).
