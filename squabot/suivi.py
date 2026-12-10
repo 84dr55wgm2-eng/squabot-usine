@@ -154,6 +154,30 @@ def foyer(s):
     return xs, ("ballon" if n_ballon >= 0.25 * len(xs) else "groupe")
 
 
+def serrage(s, cible=0.24):
+    """Plan large de sport : de combien resserrer le cadre et à quelle hauteur le poser pour que les joueurs ne soient plus
+    minuscules au-dessus d'une pelouse vide (Mbappé–Arsenal du 10/12, planche regardée). → (zoom, centre vertical) ou (1.0, 0.5).
+    Le zoom amène la taille médiane des joueurs du groupe vers `cible` (part de la hauteur), plafonné selon la définition
+    de la source (un clip 720p agrandi ×1,6 devient flou) ; la hauteur est fixe sur tout le plan (pas de tangage)."""
+    if not s or not s.get("brut"): return 1.0, 0.5
+    hs, ys = [], []
+    for det in s["brut"]:
+        pers = [d for d in det if d[0] == "personne" and d[5] >= 0.25]
+        if not pers: continue
+        dens = [(sum(q[3] * q[4] for q in pers if abs(q[1] - d[1]) < 0.18), d) for d in pers]
+        m = max(dens, key=lambda z: z[0])[1]; proches = [q for q in pers if abs(q[1] - m[1]) < 0.18]
+        hs.append(sorted(q[4] for q in proches)[len(proches) // 2])
+        ys.append(sum(q[2] * q[3] * q[4] for q in proches) / max(1e-6, sum(q[3] * q[4] for q in proches)))
+    if len(hs) < 0.6 * len(s["brut"]): return 1.0, 0.5
+    h = sorted(hs)[len(hs) // 2]; y = sorted(ys)[len(ys) // 2]
+    plafond = 1.6 if s.get("hauteur", 0) >= 1000 else 1.35
+    z = round(max(1.0, min(plafond, cible / max(0.01, h))), 2)
+    if z < 1.08: return 1.0, 0.5
+    # les joueurs un peu au-dessus du milieu (les sous-titres sont au milieu ou en bas), sans sortir de l'image
+    cy = min(1 - 0.5 / z, max(0.5 / z, y + 0.06 / z))
+    return z, round(cy, 3)
+
+
 def trajectoire(s, piste=None, part_cadre=None, xs=None):
     """Centre horizontal du cadre vertical au fil du temps : [(t, x)] avec x en fraction de la largeur source.
     Le cadre ne bouge pas tant que le sujet reste dans son tiers central (pas de tremblement), se déplace à vitesse limitée
@@ -206,11 +230,13 @@ def axe(mp4, debut, duree):
         xs, genre = foyer(s)
         if xs is not None:                                             # plan large de sport : on suit l'action (ballon, groupe), pas une personne
             tr = trajectoire(s, xs=xs)
-            if tr: return expression(tr), {"classe": "action:" + genre, "presence": round(sum(1 for x in xs if x is not None) / len(xs), 2),
+            z, cy = serrage(s)
+            if tr: return expression(tr), {"zoom": z, "cy": cy, "classe": "action:" + genre, "presence": round(sum(1 for x in xs if x is not None) / len(xs), 2),
                                            "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3)}
         p = sujet(s); tr = trajectoire(s, p)
         if not tr: return None, {}
-        return expression(tr), {"classe": p["classe"], "presence": round(len(p["points"]) / max(1, len(s["instants"])), 2),
+        z, cy = serrage(s) if p["classe"] == "personne" else (1.0, 0.5)      # duel, joueur seul filmé de loin : même resserrage
+        return expression(tr), {"zoom": z, "cy": cy, "classe": p["classe"], "presence": round(len(p["points"]) / max(1, len(s["instants"])), 2),
                                 "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3)}
     except Exception as e:
         print(f"  suivi impossible ({str(e)[:80]}) : centre d'action habituel", flush=True); return None, {}

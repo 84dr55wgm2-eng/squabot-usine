@@ -623,6 +623,11 @@ def vertical(f, d, vis, duree):
             e, quoi = suivi.axe(str(f), debut, min(12.0, duree * max(1.0, vit) + 0.6))
             if e:
                 axe = e; print(f"    cadre qui suit : {quoi.get('classe')} (présent {quoi.get('presence', 0):.0%}, course {quoi.get('course', 0):.0%})", flush=True)
+                if quoi.get("zoom", 1) > 1 and not large:
+                    # 10/12 (Mbappé–Arsenal, planche regardée : joueurs minuscules au-dessus d'une pelouse vide) : en plan
+                    # large de sport, le cadre se resserre sur le groupe et se pose à sa hauteur
+                    z, cy = quoi["zoom"], quoi["cy"]
+                    print(f"    cadre resserré sur l'action : ×{z:g}, hauteur {cy:.0%}", flush=True)
         if cible is not None and z == 1:
             # 05/12 (créateur : « décaler la vidéo progressivement à l'endroit où est l'autre perso, même ratio ») : la caméra
             # GLISSE en 0,6 s du centre de l'action vers ce que la voix désigne (flèche), puis s'arrête dessus. Plein écran.

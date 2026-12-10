@@ -2151,5 +2151,16 @@
   "motif": "texte sur texte plan 3D",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "cadre-resserre-sur-l-action": {
+  "id": "cadre-resserre-sur-l-action",
+  "date": "2026-12-10",
+  "symptome": "Story2fou « Le doublé éclair de Mbappé à Londres » (sortie, planche regardée) : en plan large, les joueurs sont minuscules en haut d'une image aux trois quarts remplie de pelouse.",
+  "regle": "En plan large de sport, le cadre vertical se resserre sur le groupe de joueurs et se pose à sa hauteur ; zoom plafonné selon la définition du clip (×1,35 en 720p, ×1,6 au-delà).",
+  "garde": "suivi.serrage (zoom et hauteur) renvoyé par suivi.axe ; fabrique.vertical l'applique quand le cadre suit l'action.",
+  "etape": "montage",
+  "motif": "joueurs minuscules pelouse vide",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
