@@ -2206,5 +2206,16 @@
   "motif": "aucune IA distante ne voit",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "assembleur-de-perception": {
+  "id": "assembleur-de-perception",
+  "date": "2026-12-10",
+  "symptome": "Créateur : « chacun voit un bout, personne n'assemble ». But de Mbappé : l'IA raconte « le ballon secoue les filets » alors que la cage est vide à l'image, ne signale pas 3 s de pelouse vide, place l'action au centre partout.",
+  "regle": "Le récit d'une IA ne suffit jamais : les mesures du bot (plans, temps morts, position de l'action, ballon visible) lui sont données comme des faits, corrigent son découpage, et chaque moment fort est relu par deux IA de familles différentes ; ce qui ne se voit pas est écrit « ne se voit pas à l'image ».",
+  "garde": "perception.mesurer / corriger / verifier appelés par comprendre.clip (Gemini vidéo et relais) ; indices du public passés par x.regarder ; comprendre.resume affiche TEMPS MORT, CONTESTÉ, NE SE VOIT PAS ; test.",
+  "etape": "comprendre",
+  "motif": "ne se voit pas à l'image",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

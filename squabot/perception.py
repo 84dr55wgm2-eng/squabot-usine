@@ -1,0 +1,243 @@
+"""Assembleur de perception (10/12, créateur : « chacun voit un bout, personne n'assemble »).
+
+Avant, une IA regardait une planche de vignettes et RACONTAIT le clip : plausible, mais inventé par endroits (but de Mbappé :
+« le ballon secoue les filets » alors que la cage est vide à l'image, 3 s de pelouse vide non signalées). Ici, tous les
+outils du bot regardent le même clip et leurs réponses sont recoupées :
+  1. mesurer()   : sans IA, toutes les demi-secondes — personnes, ballon, taille du sujet, netteté, joueur au sol ;
+                   → plans, temps morts, où est l'action, où le ballon est visible. Ce sont des FAITS.
+  2. les faits sont donnés à l'IA qui découpe le clip (comprendre.py) : elle n'a plus le droit de les contredire.
+  3. corriger()  : la position de l'action et les temps morts du découpage viennent de la mesure, pas de l'IA.
+  4. verifier()  : chaque moment fort est relu par DEUX IA de familles différentes, question fermée sur 3 images du moment ;
+                   pas d'accord = le moment est rétrogradé et marqué « non vu ».
+  5. le gros œil sur carte graphique (calcul/modal_job.py, kaggle/oeil) relit le tout quand la carte est disponible.
+"""
+import base64, io, json, statistics
+from . import suivi
+
+PAS = 0.5
+MAX_INSTANTS = 240
+
+
+def _tuiles(h, l):
+    """Clip vertical ou très large : tuiles qui se recouvrent, pour que les petits joueurs d'un plan large restent détectables."""
+    if h >= 1.3 * l:
+        th = int(h * 0.42); return [(0, y, l, th) for y in (0, (h - th) // 2, h - th)]
+    if l >= 1.3 * h:
+        tl = int(l * 0.6); return [(0, 0, tl, h), (l - tl, 0, tl, h)]
+    return []
+
+
+def detecter_fin(im):
+    """Image entière + tuiles → [(classe, cx, cy, l, h, score)] en fractions de l'image, doublons retirés."""
+    H, L = im.shape[:2]
+    dets = list(suivi.detecter(im, 0.2))
+    for (x, y, l, h) in _tuiles(H, L):
+        for d in suivi.detecter(im[y:y + h, x:x + l], 0.25):
+            # une boîte collée au bord intérieur d'une tuile est un sujet coupé en deux : l'image entière s'en charge
+            if (x > 0 and d[0] < 0.02) or (x + l < L and d[2] > 0.98) or (y > 0 and d[1] < 0.02) or (y + h < H and d[3] > 0.98): continue
+            dets.append(((x + d[0] * l) / L, (y + d[1] * h) / H, (x + d[2] * l) / L, (y + d[3] * h) / H, d[4], d[5]))
+    garde = []
+    for d in sorted(dets, key=lambda z: -z[4]):
+        if all(d[5] != g[5] or suivi._iou(d, g) < 0.45 for g in garde): garde.append(d)
+    return [(suivi.CLASSES[d[5]], round((d[0] + d[2]) / 2, 3), round((d[1] + d[3]) / 2, 3), round(d[2] - d[0], 3), round(d[3] - d[1], 3),
+             round(d[4], 2)) for d in garde]
+
+
+def _foyer(pers, ballon):
+    """Où est l'action à cet instant : le ballon mène, sinon le groupe le plus dense, sinon le plus grand sujet."""
+    if not pers: return ballon[0] if ballon else None
+    dens = [(sum(q[3] * q[4] for q in pers if abs(q[1] - d[1]) < 0.18), d) for d in pers]
+    m = max(dens, key=lambda z: z[0])[1]; proches = [q for q in pers if abs(q[1] - m[1]) < 0.18]
+    g = sum(q[1] * q[3] * q[4] for q in proches) / max(1e-6, sum(q[3] * q[4] for q in proches))
+    return round(0.7 * ballon[0] + 0.3 * g, 3) if ballon else round(g, 3)
+
+
+def mesurer(mp4, coupes=None, pas=PAS):
+    """Tout ce que le bot mesure du clip sans IA. → dict (voir l'en-tête) ou {} si le clip ne s'ouvre pas."""
+    import cv2
+    cap = cv2.VideoCapture(str(mp4))
+    if not cap.isOpened() or suivi._session() is None: return {}
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30; duree = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / fps
+    if duree <= 0: return {}
+    pas = max(pas, duree / MAX_INSTANTS)
+    inst, t = [], 0.0
+    while t < duree:
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, im = cap.read()
+        if not ok: break
+        gris = cv2.cvtColor(cv2.resize(im, (320, int(320 * im.shape[0] / im.shape[1]))), cv2.COLOR_BGR2GRAY)
+        det = detecter_fin(im)
+        # sujets = personnes, animaux, véhicules (tout sauf le ballon) : un clip de chat ou de course a aussi ses temps morts
+        pers = [d for d in det if d[0] != "ballon" and d[5] >= 0.3]
+        ballons = [d for d in det if d[0] == "ballon" and d[3] < 0.1 and d[5] >= 0.2
+                   and any(abs(q[1] - d[1]) < 0.3 and abs(q[2] - d[2]) < 0.3 for q in pers)]
+        b = max(ballons, key=lambda d: d[5]) if ballons else None
+        ballon = (b[1], b[2]) if b else None
+        inst.append({"t": round(t, 2), "n": len(pers), "grand": round(max((q[4] for q in pers), default=0), 3),
+                     "x": _foyer(pers, ballon), "ballon": ballon,
+                     "centre": any(0.12 < q[1] < 0.88 for q in pers),
+                     # couché = bien plus large que haut, petit dans l'image, pas coupé par un bord (une webcam n'est pas un tacle)
+                     "sol": any(q[0] == "personne" and q[3] > 1.3 * q[4] and 0.02 < q[4] < 0.3 and q[2] + q[4] / 2 < 0.96
+                                and 0.03 < q[1] - q[3] / 2 and q[1] + q[3] / 2 < 0.97 for q in pers),
+                     "net": round(float(cv2.Laplacian(gris, cv2.CV_64F).var()), 1)})
+        t += pas
+    cap.release()
+    if not inst: return {}
+    med = statistics.median(i["net"] for i in inst) or 1
+    # un clip sans sujet détectable (plat cuisiné, jeu vidéo, paysage) n'a pas de « temps mort » mesurable de cette façon :
+    # on ne parle de vide que si un sujet est au centre de l'image au moins la moitié du temps
+    habite = sum(i["centre"] for i in inst) >= 0.5 * len(inst)
+    for i in inst:
+        i["flou"] = i["net"] < 0.4 * med
+        i["vide"] = habite and (i["n"] == 0 or not i["centre"] or (i["flou"] and i["n"] <= 1 and not i["ballon"]))
+
+    def suites(cle, mini):
+        out, a = [], None
+        for i in inst + [{"t": inst[-1]["t"] + pas, cle: False}]:
+            if i[cle] and a is None: a = i["t"]
+            elif not i[cle] and a is not None:
+                if i["t"] - a >= mini: out.append([round(a, 1), round(i["t"], 1)])
+                a = None
+        return out
+    for i in inst: i["a_ballon"] = bool(i["ballon"])
+    bornes = sorted({0.0} | {round(float(c), 2) for c in (coupes or []) if 0 < float(c) < duree}) + [round(duree, 2)]
+    plans = []
+    for de, a in zip(bornes, bornes[1:]):
+        lot = [i for i in inst if de <= i["t"] < a]
+        if not lot: continue
+        g = statistics.median(i["grand"] for i in lot); xs = [i["x"] for i in lot if i["x"] is not None]
+        plans.append({"de": de, "a": a, "cadre": "serre" if g >= 0.45 else "moyen" if g >= 0.2 else "large",
+                      "personnes": round(statistics.median(i["n"] for i in lot)), "x": round(statistics.median(xs), 2) if xs else None,
+                      "ballon_part": round(sum(i["a_ballon"] for i in lot) / len(lot), 2),
+                      "vide_part": round(sum(i["vide"] for i in lot) / len(lot), 2)})
+    for pl in plans:                     # « au sol » n'a de sens que sur un plan large ou moyen (terrain, rue), pas sur un gros plan ou une webcam
+        if pl["cadre"] == "serre":
+            for i in inst:
+                if pl["de"] <= i["t"] < pl["a"]: i["sol"] = False
+    fin = [i for i in inst if i["t"] >= duree - 2.0]
+    p = {"duree": round(duree, 1), "pas": round(pas, 2), "habite": habite, "instants": inst, "plans": plans,
+         "temps_morts": suites("vide", 1.0), "au_sol": [i["t"] for i in inst if i["sol"]],
+         "ballon": {"vu": suites("a_ballon", pas), "part": round(sum(i["a_ballon"] for i in inst) / len(inst), 2),
+                    "fin": any(i["a_ballon"] for i in fin)}}
+    p["faits"] = faits(p)
+    return p
+
+
+def faits(p):
+    """Les mesures en phrases minutées : ce que l'IA qui découpe n'a pas le droit de contredire."""
+    L = []
+    if not p.get("habite"): L.append("aucun sujet (personne, animal, véhicule) détecté de façon suivie : temps morts non mesurés sur ce clip")
+    for pl in p.get("plans", []):
+        if not p.get("habite"): break
+        s = f"{pl['de']:g}–{pl['a']:g} s : plan {pl['cadre']}, {pl['personnes']} sujet(s) à l'image"
+        if pl["x"] is not None: s += f", action vers x={pl['x']}"
+        L.append(s)
+    for de, a in p.get("temps_morts", []):
+        L.append(f"{de:g}–{a:g} s : TEMPS MORT mesuré (personne d'important à l'image ou image floue : mouvement de caméra) — à couper")
+    if p.get("au_sol"): L.append("personne au sol ou couchée à : " + ", ".join(f"{t:g} s" for t in p["au_sol"][:12]))
+    b = p.get("ballon") or {}
+    if b.get("vu"):
+        L.append("ballon détecté à : " + ", ".join(f"{de:g}–{a:g} s" for de, a in b["vu"][:12]))
+        if not b.get("fin"): L.append("ballon NON détecté dans les 2 dernières secondes : ne dis pas où il finit si tu ne le vois pas")
+    return L
+
+
+def corriger(c, p):
+    """La mesure passe avant l'IA : position de l'action, temps morts, ballon visible, joueur au sol, moment par moment."""
+    if not p or not isinstance(c, dict): return c
+    inst = p.get("instants") or []
+    for m in c.get("moments") or []:
+        try: de, a = float(m.get("de")), float(m.get("a"))
+        except (TypeError, ValueError): continue
+        lot = [i for i in inst if de - 0.01 <= i["t"] < max(a, de + p["pas"])]
+        if not lot: continue
+        xs = [i["x"] for i in lot if i["x"] is not None]
+        if xs: m["ou_x"] = round(statistics.median(xs), 2); m["ou_x_mesure"] = True
+        m["ballon_vu"] = round(sum(bool(i["ballon"]) for i in lot) / len(lot), 2)
+        if any(i["sol"] for i in lot): m["au_sol"] = True
+        if sum(i["vide"] for i in lot) / len(lot) >= 0.6:
+            m["temps_mort"] = True; m["importance"] = 1; m["ne_pas_couper"] = False; m["vo"] = False
+    if p.get("temps_morts"):
+        c["temps_morts"] = p["temps_morts"]
+        c.setdefault("pieges", [])
+        c["pieges"] += [f"{de:g}–{a:g} s : temps mort mesuré, rien à montrer — couper" for de, a in p["temps_morts"]]
+    c["mesures"] = {"faits": p.get("faits", []), "plans": p.get("plans", []), "ballon": p.get("ballon", {})}
+    return c
+
+
+def bande(mp4, de, a, hauteur=520):
+    """3 images du moment (début, milieu, fin), côte à côte, minutées → JPEG base64."""
+    import cv2
+    from PIL import Image, ImageDraw
+    cap = cv2.VideoCapture(str(mp4)); ims = []
+    for k in (0.12, 0.5, 0.88):
+        t = de + (a - de) * k
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
+        if not ok: continue
+        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)); im = im.resize((max(1, int(im.width * hauteur / im.height)), hauteur))
+        ImageDraw.Draw(im).text((8, 8), f"{t:.1f} s", fill=(255, 230, 0)); ims.append(im)
+    cap.release()
+    if not ims: return ""
+    P = Image.new("RGB", (sum(i.width for i in ims) + 8 * (len(ims) - 1), hauteur)); x = 0
+    for i in ims: P.paste(i, (x, 0)); x += i.width + 8
+    b = io.BytesIO(); P.save(b, "JPEG", quality=82)
+    return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+
+
+def _oeil(image, question, sans=None):
+    """Une IA distante qui voit répond en JSON. → (dict ou None, qui)."""
+    from .llm import demander, extraire_json
+    try:
+        rep, qui = demander([{"role": "user", "content": [{"type": "text", "text": question},
+                                                           {"type": "image_url", "image_url": {"url": image}}]}],
+                            json_attendu=True, vision=True, temperature=0.1, max_tokens=500, leger=True, sans=sans)
+        if qui.startswith("local"): return None, qui
+        d = extraire_json(rep)
+        return (d if isinstance(d, dict) and d.get("vu") else None), qui
+    except Exception as e:
+        print("  perception : œil indisponible", str(e)[:90], flush=True); return None, ""
+
+
+def verdict(r1, r2):
+    """Deux yeux → 'confirme' (deux oui), 'conteste' (un non), 'partiel', 'un_seul_oeil', ou 'inconnu' (personne n'a répondu)."""
+    v = [str(r.get("vu", "")).lower()[:3] for r in (r1, r2) if r]
+    if not v: return "inconnu"
+    if "non" in v: return "conteste"
+    if len(v) == 1: return "un_seul_oeil" if v[0] == "oui" else "partiel"
+    return "confirme" if v == ["oui", "oui"] else "partiel"
+
+
+def verifier(mp4, c, maxi=5):
+    """Les moments forts du découpage sont relus par deux IA de familles différentes, question fermée sur 3 images."""
+    from . import recette
+    forts = [m for m in (c.get("moments") or []) if isinstance(m, dict) and not m.get("temps_mort")
+             and (m.get("importance") or 0) >= 4 and m.get("quoi")]
+    forts = sorted(forts, key=lambda m: -(m.get("importance") or 0))[:maxi]
+    q0 = recette.texte("perception.QUESTION")
+    for m in forts:
+        try: img = bande(mp4, float(m["de"]), float(m["a"]))
+        except Exception: img = ""
+        if not img: continue
+        mesure = "ballon détecté par la mesure" if m.get("ballon_vu") else "ballon NON détecté par la mesure sur ce passage"
+        q = q0.format(quoi=str(m["quoi"])[:400], mesure=mesure)
+        r1, qui1 = _oeil(img, q)
+        r2, qui2 = _oeil(img, q, sans=[qui1.split("/")[0]]) if qui1 else (None, "")
+        v = verdict(r1, r2); m["verifie"] = v; m["yeux"] = [x for x in (qui1, qui2) if x]
+        pas_vu = next((str(r.get("pas_vu") or "") for r in (r1, r2) if r and str(r.get("pas_vu") or "").strip(" -.")), "")
+        vois = next((str(r.get("vois") or "") for r in (r1, r2) if r and r.get("vois")), "")
+        if v == "conteste":
+            m["quoi_ia"] = m["quoi"]; m["quoi"] = (vois or m["quoi"])[:300]
+            m["importance"] = min(int(m.get("importance") or 2), 2); m["ne_pas_couper"] = False
+        if v in ("conteste", "partiel") and pas_vu: m["non_vu"] = pas_vu[:200]
+        print(f"  perception : {m['de']}-{m['a']} s → {v} ({', '.join(m['yeux'])})", flush=True)
+    c["verification"] = {v: sum(1 for m in forts if m.get("verifie") == v) for v in ("confirme", "partiel", "conteste", "un_seul_oeil", "inconnu")}
+    return c
+
+
+def assembler(mp4, c, p):
+    """Découpage de l'IA + mesures + double vérification = ce que le bot a vraiment vu."""
+    if not isinstance(c, dict) or c.get("erreur"): return c
+    try: c = corriger(c, p)
+    except Exception as e: print("  perception : correction impossible", str(e)[:100], flush=True)
+    try: c = verifier(mp4, c)
+    except Exception as e: print("  perception : vérification impossible", str(e)[:100], flush=True)
+    return c
