@@ -34,7 +34,10 @@ def verifier(v):
         # 05/12 : « Plan 4 : type «  illustration » inconnu » (espace en trop venu du rédacteur) bloquait toute la
         # fabrication. Le type est nettoyé ; un plan avec des visuels ou une scène reste une illustration.
         t = str(p.get("type") or "").strip().lower()
-        if t not in TYPES_PLAN and (p.get("visuels") or p.get("scene")): t = "illustration"
+        # 10/12 : « Plan 4 : type « motion » inconnu » — le rédacteur écrit des plans motion design depuis le 09/12 et la
+        # fabrique s'arrêtait dessus (aucun plan motion n'est donc jamais sorti). Un plan qui porte « motion » est une
+        # illustration dont le visuel est la scène de motion design (voir visuels()).
+        if t not in TYPES_PLAN and (p.get("visuels") or p.get("scene") or isinstance(p.get("motion"), dict)): t = "illustration"
         if t: p["type"] = t
         if p.get("type") not in TYPES_PLAN:
             raise SystemExit(f"Plan {i + 1} : type « {p.get('type')} » inconnu.")

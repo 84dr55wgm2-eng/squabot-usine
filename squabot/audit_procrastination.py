@@ -17,7 +17,7 @@ def auditer(vids, ecrire=True):
     """→ {"effets_jamais_utilises": [...], "constats": [phrases]}"""
     from .atelier_effets import EFFETS, etat
     appris = sorted(p.stem for p in EFFETS.glob("*.json")) if EFFETS.exists() else []
-    utilises = {((p.get("motion") or {}).get("modele")) for v in vids for p in (v.get("plans") or []) if (p or {}).get("type") == "motion"}
+    utilises = {((p.get("motion") or {}).get("modele")) for v in vids for p in (v.get("plans") or []) if isinstance((p or {}).get("motion"), dict)}
     jamais = [n for n in appris if n not in utilises]
     _, e = etat()
     vus = set(e.get("gemini_vus", []))

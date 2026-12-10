@@ -2008,5 +2008,16 @@
   "motif": "contrôle impossible",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "plan-motion-fabricable": {
+  "id": "plan-motion-fabricable",
+  "date": "2026-12-10",
+  "symptome": "« Plan 4 : type « motion » inconnu » : la fabrique s'arrêtait sur tout script portant un plan motion design ; deux Frigo Drama perdues, aucun plan motion jamais sorti en production.",
+  "regle": "Tout type de plan que le rédacteur a le droit d'écrire doit être accepté par la fabrique ; un plan qui porte « motion » est une illustration dont le visuel est la scène de motion design.",
+  "garde": "fabrique.verifier ramène le type à « illustration » quand le plan porte « motion » ; les compteurs (rédacteur, audit) reconnaissent le plan à sa clé « motion ».",
+  "etape": "fabrication",
+  "motif": "type « motion » inconnu",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

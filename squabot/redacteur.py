@@ -432,7 +432,7 @@ def sans_motion(vids, n=8):
     """10/12 (créateur : « il n'en a jamais pensé ») : combien des n derniers scripts n'ont AUCUN plan motion ? Le bot se
     contrôle lui-même : un outil appris mais jamais utilisé est un défaut qu'il doit voir et corriger tout seul."""
     recents = sorted((v for v in vids if v.get("plans")), key=lambda v: str(v.get("date_prevue") or v.get("id") or ""))[-n:]
-    return len(recents), sum(1 for v in recents if not any((p or {}).get("type") == "motion" for p in v["plans"]))
+    return len(recents), sum(1 for v in recents if not any((p or {}).get("type") == "motion" or isinstance((p or {}).get("motion"), dict) for p in v["plans"]))
 
 
 def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerelle_dabord=True, essai_libre=False):
