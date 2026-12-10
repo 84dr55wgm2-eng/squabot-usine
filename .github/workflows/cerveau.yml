@@ -37,7 +37,7 @@ jobs:
         if: steps.jeton.outputs.ok == 'oui'
         with: {python-version: "3.13", cache: pip}
       - if: steps.jeton.outputs.ok == 'oui'
-        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt fastembed==0.9.1
+        run: bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg && pip install -q -r requirements.txt fastembed==0.9.1
       - uses: actions/cache@v4
         with: {path: ~/.cache/squabot/sensevoice, key: sensevoice-int8-20240717}
       - name: Modèle SenseVoice (rires, applaudissements, émotions)

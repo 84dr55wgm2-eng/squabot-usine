@@ -2096,5 +2096,16 @@
   "motif": "plan dessiné trop long",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "installation-qui-reessaie": {
+  "id": "installation-qui-reessaie",
+  "date": "2026-12-10",
+  "symptome": "Reprise d'une vidéo échouée : « E: Unable to locate package ffmpeg », le miroir Ubuntu n'a pas répondu au moment de l'installation.",
+  "regle": "Une panne passagère d'un service extérieur ne fait jamais échouer une fabrication : on réessaie avant d'abandonner.",
+  "garde": "outils/installer.sh (5 essais, liste rafraîchie) dans les ateliers de production.",
+  "etape": "fabrication",
+  "motif": "Unable to locate package",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

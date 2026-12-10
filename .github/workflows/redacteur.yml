@@ -46,7 +46,7 @@ jobs:
           path: donnees
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
-      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt
+      - run: bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg && pip install -q -r requirements.txt
       - name: Palmarès et leçons des chaînes (1 appel IA par chaîne et par jour)
         continue-on-error: true
         run: python -m squabot palmares
