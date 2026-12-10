@@ -57,6 +57,8 @@ def lancer():
             continue
         clips = r.en_rapport(sujet, arts, r.sans_compilation(r.clips_actu(sujet, arts, utilises)))     # le post du moment y est retrouvé par la veille
         if not clips: print("  aucun clip lisible du moment", flush=True); continue
+        peu = r.matiere_suffisante(theme, clips)
+        if peu: print(f"  matière insuffisante : {peu}", flush=True); continue
         creneau = (maintenant + dt.timedelta(minutes=50)).strftime("%Y-%m-%d %H:%M")
         v = r.ecrire(cid, compte, theme, "actu", {"sujet": sujet, "articles": arts, "clips": clips}, creneau, vids,
                      passerelle_dabord=False)       # express : pas le temps d'attendre le chat

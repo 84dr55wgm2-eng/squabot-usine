@@ -861,6 +861,19 @@ def _norm_slug(s):
     return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
 
 
+def matiere_suffisante(theme, clips, duree_mini=12.0):
+    """10/12 (relais : deux demandes Glitch2fou refusées — un seul clip de 21 s alors que la chaîne en exige deux, un mème
+    de 5 s impossible à tenir 25 s sans boucler) : le thème dit combien de clips différents il faut (`clips_mini`) et la
+    matière doit durer assez. → "" si elle suffit, sinon la raison (le rédacteur passe au sujet suivant sans rien demander)."""
+    n = int((theme or {}).get("clips_mini") or 1)
+    durees = [float(m.get("duree") or 0) for o in clips for m in (o.get("vu") or {}).get("medias", []) if m.get("type") == "video"]
+    duree = sum(durees)
+    if len(clips) < n: return f"{len(clips)} clip(s) en rapport, la chaîne en exige {n}"
+    if durees and all(durees) and duree < duree_mini:                      # une durée inconnue n'est pas une durée trop courte
+        return f"{duree:.0f} s d'images en tout, il en faut {duree_mini:.0f}"
+    return ""
+
+
 def mode_de(cid, theme):
     """`redaction:` du thème (clip, compil, actu) ; sinon : clips réels si le thème refuse l'IA, actu sinon."""
     return theme.get("redaction") or ("clip" if theme.get("images_ia") is False else "actu")
@@ -959,11 +972,15 @@ def rediger(jours=3, max_par_chaine=3):
                     cl = en_rapport(s, arts, sans_compilation(clips_actu(s, arts, utilises)))
                     # une actu se MONTRE : sans une seule image du sujet, on passe au sujet suivant
                     if not cl: print(f"  « {s[:60]} » : aucun clip en rapport, sujet suivant", flush=True); continue
+                    peu = matiere_suffisante(theme, cl)
+                    if peu: print(f"  « {s[:60]} » : {peu}, sujet suivant", flush=True); continue
                     matiere = {"sujet": s, "articles": arts, "clips": cl}
             elif mode == "compil" and len(clips) >= 2:
                 matiere = {"clips": [clips.pop(0) for _ in range(min(3, len(clips)))]}
             elif clips:
-                matiere = {"clips": [clips.pop(0)]}
+                while clips and matiere_suffisante(theme, clips[:1], 8.0):       # un extrait de quelques secondes ne tient pas une vidéo
+                    print("  clip trop court pour une vidéo :", clips.pop(0).get("url"), flush=True)
+                if clips: matiere = {"clips": [clips.pop(0)]}
             if not matiere: print("  plus de matière pour", cid, flush=True); e["fini"] = True; continue
             v = ecrire(cid, compte, theme, mode, matiere, creneau, vids)
             if not v: continue

@@ -2338,5 +2338,16 @@
   "motif": "eleve",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "matiere-suffisante-pour-la-chaine": {
+  "id": "matiere-suffisante-pour-la-chaine",
+  "date": "2026-12-10",
+  "symptome": "Deux demandes d'écriture Glitch2fou refusées par le relais : un seul clip de 21 s alors que la chaîne exige 2 à 3 clips différents par vidéo, puis un mème de 5 s impossible à tenir 25 s sans boucler. La demande partait quand même, le créneau restait vide et le refus coûtait un passage.",
+  "regle": "Avant toute demande d'écriture, la matière est comptée : le thème dit combien de clips différents il faut (clips_mini) et les images doivent durer assez (12 s pour une actu, 8 s pour un clip seul). Sinon le rédacteur passe au sujet ou au clip suivant sans rien demander.",
+  "garde": "redacteur.matiere_suffisante (boucle d'écriture, express) ; clips_mini dans la fiche du thème (jeux-video : 2).",
+  "etape": "script",
+  "motif": "matiere",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
