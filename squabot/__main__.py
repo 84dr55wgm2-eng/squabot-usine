@@ -256,6 +256,9 @@ def main(a):
         from . import yeux
         yeux.sonder(local="--sans-locale" not in a)
         print(yeux.bilan())
+    elif cmd == "vision-preuve":                    # 10/12 : preuve que l'appel RÉEL de vision obtient une réponse juste
+        from . import yeux
+        sys.exit(0 if yeux.preuve() else 1)
     elif cmd == "reference":                        # 10/12 : étudier une vidéo de référence sans Gemini (rythme + planches)
         from .reference import etudier
         etudier(a[1], int(a[2]) if len(a) > 2 else 150)

@@ -120,8 +120,7 @@ def fournisseurs(vision=False):
     if k and not vision:
         l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k,
                   choisir_modele("nvidia", "https://integrate.api.nvidia.com/v1/models", k, "meta/llama-3.3-70b-instruct")))
-    if k and vision:      # 08/12 : relais de vision quand Gemini est plein (modèle vision de NVIDIA, crédits gratuits)
-        l.append(("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", k, "meta/llama-3.2-90b-vision-instruct"))
+    # 10/12 : le modèle de vision NVIDIA écrit en dur a été retiré (HTTP 410) ; les yeux vérifiés par la sonde le remplacent.
     # 09/12 (créateur : « le maximum d'IA gratuites ») : SambaNova (gros modèles, très rapide, clé gratuite d'un an).
     # Cloudflare n'écrit plus (leçon quota-jour-memorise, gelée). Un modèle retiré (404) est mis au repos 24 h tout seul.
     k = _env("SAMBANOVA_API_KEY")
@@ -231,7 +230,7 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         _attendre(ident)
         accepte_image = vision and (nom, url, cle, modele) in voient
         corps = {"model": modele, "messages": messages if accepte_image else _sans_images(messages),
-                 "temperature": temperature, "max_tokens": max_tokens}
+                 "temperature": temperature, "max_tokens": max(max_tokens, 2000) if accepte_image else max_tokens}
         if json_attendu and nom in ("groq", "gemini", "geminipro", "openrouter", "ovh", "local"):
             corps["response_format"] = {"type": "json_object"}
         entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
@@ -245,7 +244,15 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
             if nom == "geminipro":
                 from . import budget
                 budget.noter(modele, d.get("usage"))
-            texte = (d.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+            msg = (d.get("choices") or [{}])[0].get("message") or {}
+            texte = msg.get("content") or ""
+            if isinstance(texte, list): texte = " ".join(str(x.get("text") or "") for x in texte if isinstance(x, dict))
+            if "<think>" in texte: texte = re.sub(r"<think>.*?</think>", "", texte, flags=re.S).strip()
+            if not texte.strip() and (accepte_image or json_attendu):
+                # 10/12 (créateur : « il est encore aveugle ») : en fabrication, TOUTES les IA de vision distantes rendaient
+                # « réponse vide » : ces modèles réfléchissent, et leur réponse arrive dans le champ de réflexion quand les
+                # jetons manquent. La sonde le lisait, pas l'appel réel → le bot retombait sur son petit œil local.
+                texte = str(msg.get("reasoning_content") or msg.get("reasoning") or "")
             if not texte.strip(): raise RuntimeError("réponse vide")
             if json_attendu:
                 try: extraire_json(texte)

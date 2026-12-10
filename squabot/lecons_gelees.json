@@ -2195,5 +2195,16 @@
   "motif": "même clip qui continue",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "oeil-distant-entendu": {
+  "id": "oeil-distant-entendu",
+  "date": "2026-12-10",
+  "symptome": "Créateur : « il est encore aveugle ». En fabrication, toutes les IA de vision distantes rendent « réponse vide » (journal du 10/12 : NVIDIA, OVH, Kilo) et le bot juge ses vidéos avec son petit œil local (gemma3:4b).",
+  "regle": "L'appel réel de vision lit aussi le champ de réflexion des modèles, leur donne assez de jetons, et l'œil distant vérifié décrit les plans avant l'œil local. Une preuve par l'appel réel tourne à chaque sonde.",
+  "garde": "llm.demander (reasoning_content, 2000 jetons en vision) ; vision.oeil_distant en premier ; yeux.preuve dans vision.yml ; test.",
+  "etape": "controle",
+  "motif": "aucune IA distante ne voit",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

@@ -31,6 +31,9 @@ jobs:
       - run: pip install -q pillow PyYAML numpy json-repair cryptography
       - name: Sonder les IA de vision
         run: python -m squabot vision-sonder ${{ inputs.locale == 'non' && '--sans-locale' || '' }}
+      - name: Preuve par l'appel réel (celui de la fabrication)
+        if: always()
+        run: python -m squabot vision-preuve
       - name: Enregistrer
         if: always()
         run: |

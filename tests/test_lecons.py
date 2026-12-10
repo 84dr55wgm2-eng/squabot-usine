@@ -861,7 +861,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
-    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu",
 ]
 
 
@@ -2591,7 +2591,8 @@ def test_relais_quand_gemini_est_plein():
     from squabot import comprendre, llm
     assert "relais(mp4, consigne)" in inspect.getsource(comprendre.clip)
     src = inspect.getsource(llm.fournisseurs)
-    assert "vision-instruct" in src and "vl-72b-instruct:free" in src
+    # 10/12 : le modèle NVIDIA écrit en dur a été retiré par NVIDIA (HTTP 410) ; le relais NVIDIA vient des yeux vérifiés
+    assert ("vision-instruct" in src or "verifies()" in src) and "vl-72b-instruct:free" in src
 
 
 def test_kaggle_file_api():
@@ -3633,3 +3634,30 @@ def test_meme_clip_continue_sans_transition():
     assert not F.clip_continu({"x": "u", "debut": 8.0, "rappel": True}, "u", 7.5, 11.0)   # rappel voulu
     src = inspect.getsource(F)
     assert 'w0["debut"] = suite; p["transition"] = "coupe"' in src
+
+
+def test_oeil_distant_entendu(monkeypatch):
+    """10/12 (créateur : « il est encore aveugle ») : en fabrication, toutes les IA de vision distantes rendaient « réponse
+    vide » (modèles qui réfléchissent : la réponse est dans le champ de réflexion) → le bot jugeait ses vidéos avec son
+    petit œil local. L'appel réel lit ce champ, donne assez de jetons, et l'œil distant décrit les plans en premier."""
+    import io, json, inspect
+    from squabot import llm, vision, yeux
+    src = inspect.getsource(llm.demander)
+    assert 'msg.get("reasoning_content") or msg.get("reasoning")' in src and "max(max_tokens, 2000) if accepte_image" in src
+    assert "llama-3.2-90b-vision-instruct" not in inspect.getsource(llm.fournisseurs)
+    class R(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    rep = {"choices": [{"message": {"content": "", "reasoning_content": "Un joueur en blanc frappe, le ballon entre dans le but."}}]}
+    monkeypatch.setattr(llm.urllib.request, "urlopen", lambda *a, **k: R(json.dumps(rep).encode()))
+    monkeypatch.setattr(llm, "fournisseurs", lambda vision=False: [("nvidia", "http://x", "k", "vl-test")])
+    monkeypatch.setattr(llm, "_attendre", lambda *a: None)
+    llm.CACHE.clear(); llm.PAUSE.clear(); llm.ECHECS.clear()
+    img = {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA"}}
+    t, qui = llm.demander([{"role": "user", "content": [{"type": "text", "text": "décris"}, img]}], vision=True, max_tokens=300)
+    assert "ballon" in t and qui == "nvidia/vl-test"
+    # l'œil distant passe avant le regard local pour décrire un plan
+    monkeypatch.setattr(vision, "oeil_distant", lambda image, q, jetons=400: "Un joueur frappe et marque.")
+    monkeypatch.setattr(vision, "decrire", lambda *a, **k: (_ for _ in ()).throw(AssertionError("œil local appelé")))
+    assert vision.decrire_bande("x.jpg") == "Un joueur frappe et marque."
+    assert "def preuve" in inspect.getsource(yeux) and "vision-preuve" in open(".github/workflows/vision.yml").read()

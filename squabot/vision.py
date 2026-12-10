@@ -72,12 +72,31 @@ def phrases_des_plans(v, duree):
 
 QUESTION_BANDE = ("Cette bande montre trois instants successifs du même plan vidéo, de gauche à droite (début, milieu, fin). "
                   "Décris en une ou deux phrases ce qui se passe : qui, quelle action, quel mouvement entre les trois images, quel lieu. "
+                  "Dis si l'action se termine dans le plan (le ballon entre, le geste aboutit) ou si elle est coupée avant la fin, "
+                  "et si le sujet principal sort du cadre ou est coupé par le bord. "
                   "Précise si c'est une vraie vidéo filmée, un jeu vidéo ou une animation. Ignore les sous-titres.")
 
 
+def oeil_distant(image, question, jetons=400):
+    """Une IA distante qui a réussi l'épreuve de vision (yeux.py) regarde l'image. → sa réponse, ou '' si aucune ne répond."""
+    import base64
+    try:
+        from .llm import demander
+        b = base64.b64encode(Path(image).read_bytes()).decode()
+        t, qui = demander([{"role": "user", "content": [{"type": "text", "text": question},
+                                                         {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b}}]}],
+                          vision=True, temperature=0.1, max_tokens=jetons, leger=True)
+        if qui.startswith("local"): return ""              # l'œil local a sa propre voie (decrire)
+        t = lisible(t)
+        return t if len(t) > 15 else ""
+    except Exception as e:
+        print("  vision : pas d'œil distant", str(e)[:80], flush=True); return ""
+
+
 def decrire_bande(image):
-    """Décrit une bande de trois instants (le mouvement du plan), avec le regard local."""
-    return decrire(image, QUESTION_BANDE)
+    """Décrit une bande de trois instants (le mouvement du plan). 10/12 (créateur : « je ne veux plus qu'il soit
+    aveugle ») : le meilleur œil d'abord (grande IA distante vérifiée), le petit regard local seulement en secours."""
+    return oeil_distant(image, QUESTION_BANDE) or decrire(image, QUESTION_BANDE)
 
 
 def second_avis(image):

@@ -267,3 +267,21 @@ def bilan():
     return (f"yeux du bot au {e.get('le') or 'jamais sondé'} : {len(e.get('ok', []))} IA distantes vérifiées "
             f"({', '.join(x['nom'] + '/' + x['modele'] for x in e.get('ok', [])[:6]) or 'aucune'}) ; "
             f"locale : {e.get('local', {}).get('modele') or 'aucune'}")
+
+
+def preuve():
+    """Passe 3 images de l'épreuve par le VRAI chemin de production (llm.demander, vision=True) et dit quelle IA a
+    répondu et si elle a vu juste. → vrai si au moins 2 réponses justes viennent d'une IA distante."""
+    from .llm import demander
+    bons = 0
+    for nom, jpeg, question, ok in epreuve()[:3]:
+        try:
+            t, qui = demander([{"role": "user", "content": [{"type": "text", "text": question}, {"type": "image_url", "image_url": {
+                "url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}]}], vision=True, temperature=0, max_tokens=300)
+            juste = ok(t); distant = not qui.startswith("local")
+            print(f"  preuve « {nom} » : {qui} → {'juste' if juste else 'faux'}{'' if distant else ' (œil local)'}", flush=True)
+            bons += juste and distant
+        except Exception as e:
+            print(f"  preuve « {nom} » : aucune IA n'a répondu ({str(e)[:100]})", flush=True)
+    print(f"  preuve : {bons}/3 réponses justes par une IA distante", flush=True)
+    return bons >= 2
