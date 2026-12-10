@@ -728,3 +728,34 @@ def fichiers(dest="depot_gemini"):
         nom = re.sub(r"[^\w.\-]", "_", f["name"])[:120]
         c = s.get(f"https://www.googleapis.com/drive/v3/files/{f['id']}", params={"alt": "media"}); c.raise_for_status()
         (out / nom).write_bytes(c.content); print("  fichier :", nom, len(c.content), "octets", f["modifiedTime"], flush=True)
+
+
+def diagnostic(s=None):
+    """10/12 (créateur : « la passerelle est pleine, rien n'est supprimé ») : état du Doc, en CHIFFRES seulement (le journal
+    des ateliers est public : jamais de contenu, jamais d'adresse e-mail)."""
+    s = s or _session()
+    r = s.get("https://www.googleapis.com/drive/v3/files", params={
+        "q": "name contains 'Passerelle' and trashed = false", "fields": "files(id,name,mimeType,modifiedTime,parents)",
+        "supportsAllDrives": "true", "includeItemsFromAllDrives": "true"})
+    r.raise_for_status()
+    for f in r.json().get("files", []):
+        print(f"  fichier « {f['name']} » {f['mimeType'].split('.')[-1]} modifié {f['modifiedTime'][:16]} dossiers {len(f.get('parents') or [])} id {f['id'][:6]}…", flush=True)
+    i = doc_id(s)
+    print("  Doc utilisé par le bot :", i[:6] + "…", flush=True)
+    paras = []
+    for b in s.get(f"https://docs.googleapis.com/v1/documents/{i}").json().get("body", {}).get("content", []):
+        if "paragraph" in b:
+            paras.append((b["startIndex"], b["endIndex"], "".join(e["textRun"]["content"] for e in b["paragraph"].get("elements", []) if "textRun" in e)))
+    tot = paras[-1][1] if paras else 0
+    k = next((n for n, p in enumerate(paras) if "FIN DES CONSIGNES" in p[2]), None)
+    print(f"  taille totale {tot} caractères, {len(paras)} paragraphes", flush=True)
+    print("  fin des consignes :", "absente" if k is None else f"au caractère {paras[k][1]} (paragraphe {k})", flush=True)
+    import collections, re
+    c = collections.Counter(re.match(r"\[[A-ZÉÈ-]+", t).group(0) for _, _, t in paras if re.match(r"\[[A-ZÉÈ-]+", t))
+    print("  blocs :", dict(c), flush=True)
+    dates = [m.group(1) for _, _, t in paras if (m := re.match(r"\[BOT (\d\d/\d\d \d\d:\d\d)", t))]
+    print("  messages [BOT] :", len(dates), "du", dates[0] if dates else "-", "au", dates[-1] if dates else "-", flush=True)
+    gros = sorted(((len(t), n) for n, (_, _, t) in enumerate(paras)), reverse=True)[:5]
+    print("  5 plus gros paragraphes (longueur, rang) :", gros, flush=True)
+    anc = [n for n, (_, _, t) in enumerate(paras) if re.search(r"\b0?5/12\b|5 décembre", t)]
+    print("  paragraphes mentionnant le 5 décembre :", len(anc), "dont dans les consignes :", len([n for n in anc if k is not None and n <= k]), flush=True)
