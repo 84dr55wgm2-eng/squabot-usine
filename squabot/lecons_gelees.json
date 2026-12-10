@@ -1854,5 +1854,16 @@
   "motif": "stock jamais utilisé|procrastine|effet jamais adopté",
   "depuis": "2026-12-10 05:00",
   "statut": "reglee"
+ },
+ "le-bot-n-est-jamais-aveugle": {
+  "id": "le-bot-n-est-jamais-aveugle",
+  "date": "2026-12-10",
+  "symptome": "en vision le bot n'essayait que 2 ou 3 modèles aux noms écrits en dur ; quota plein ou nom retiré et il devenait aveugle (1 198 effets refusés faute de juge) ; pire, une question sur une image partait alors vers une IA qui ne voit pas, images retirées, et sa réponse au hasard était prise pour un verdict (créateur : « qu'est-ce qui l'empêche de chercher des IA de vision gratuites ? »)",
+  "regle": "le bot sonde chaque jour les catalogues des IA gratuites dont il a la clé, fait passer une épreuve de 5 images aux modèles qui voient et garde ceux qui réussissent ; une question sur une image n'est jamais posée à une IA aveugle ; si aucune IA distante ne répond, il installe et allume un modèle de vision libre sur la machine de l'atelier, sans clé ni quota",
+  "garde": "vision.sonder/epreuve/verifies/morts/demarrer_locale + llm.fournisseurs(vision) + llm.messages_ont_image + atelier vision.yml + test_le_bot_n_est_jamais_aveugle",
+  "etape": "controle",
+  "motif": "juge indisponible|aucune IA de vision|aveugle",
+  "depuis": "2026-12-10 07:00",
+  "statut": "reglee"
  }
 }

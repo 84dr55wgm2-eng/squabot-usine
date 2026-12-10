@@ -1,0 +1,38 @@
+# 10/12 (créateur : « qu'il cherche lui-même des IA de vision gratuites, il se l'installe et il n'est plus aveugle ») :
+# chaque jour, le bot lit les catalogues des IA gratuites dont il a la clé, fait passer une épreuve de 5 images à
+# celles qui voient, essaie aussi des modèles locaux (Ollama, sans clé ni quota) et note ses yeux dans
+# data/analyse/vision_etat.json. Les journaux n'affichent que des noms de modèles et des notes.
+name: Yeux du bot (IA de vision)
+on:
+  schedule: [{cron: "43 3 * * *"}]
+  workflow_dispatch:
+    inputs:
+      locale: {description: "Essayer aussi les modèles locaux (oui/non)", required: false, default: "oui"}
+permissions: {contents: read, models: read}
+concurrency: {group: vision, cancel-in-progress: false}
+jobs:
+  sonder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SQUABOT_DONNEES: donnees
+      GITHUB_TOKEN: ${{ github.token }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q pillow PyYAML numpy json-repair cryptography
+      - name: Sonder les IA de vision
+        run: python -m squabot vision-sonder ${{ inputs.locale == 'non' && '--sans-locale' || '' }}
+      - name: Enregistrer
+        if: always()
+        run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/vision_etat.json && git commit -qm "Yeux du bot [skip ci]" && for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done || true

@@ -838,6 +838,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
 
 
 LECONS_MINIMUM = [
+    'le-bot-n-est-jamais-aveugle',
     'auto-audit-stock-sans-usage',
     'le-bot-voit-ce-qu-il-n-utilise-pas',
     'motion-dans-les-vraies-videos', 'publication-pas-pile-sur-l-heure',
@@ -3004,3 +3005,25 @@ def test_auto_audit_stock_sans_usage():
     import inspect
     assert "audit_procrastination" in inspect.getsource(__import__("squabot.redacteur", fromlist=["x"]).ecrire)
     assert hasattr(atelier_effets, "juge_mecanique") and hasattr(atelier_effets, "adopter_gemini") and hasattr(atelier_effets, "rejuger")
+
+
+def test_le_bot_n_est_jamais_aveugle(monkeypatch):
+    """10/12 (créateur : « il se l'installe et il n'est plus aveugle ») : le bot sonde lui-même ses IA de vision avec une
+    épreuve, les ajoute à la liste, retire les mortes, ne pose jamais une question d'image à une IA aveugle, et allume
+    un modèle local quand aucune IA distante ne répond."""
+    import inspect
+    from squabot import yeux as vision, llm
+    e = vision.epreuve()
+    assert [n for n, *_ in e] == ["lecture", "propre", "coupe", "superpose", "scene"]
+    bons = ["VERDICT 54", "PROPRE", "Coupé", "SUPERPOSE", "le cercle"]
+    assert all(ok(r) for (_, _, _, ok), r in zip(e, bons))
+    assert not any(ok(r) for (_, _, _, ok), r in zip(e, ["?", "COUPE", "PROPRE", "PROPRE", "le carré"]))
+    monkeypatch.setenv("GROQ_API_KEY", "x"); monkeypatch.setenv("NVIDIA_API_KEY", "y")
+    monkeypatch.setattr(vision, "charger", lambda: {"ok": [{"nom": "groq", "modele": "modele-qui-voit", "score": 5, "s": 2}],
+                                                    "ko": {"nvidia/meta/llama-3.2-90b-vision-instruct": "HTTP 404"}, "local": {}})
+    ids = [f"{a}/{d}" for a, _, _, d in llm.fournisseurs(vision=True)]
+    assert "groq/modele-qui-voit" in ids and "nvidia/meta/llama-3.2-90b-vision-instruct" not in ids
+    src = inspect.getsource(llm.demander)
+    assert "messages_ont_image" in src and "demarrer_locale" in src
+    assert llm.messages_ont_image([{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "x"}}]}])
+    assert "juge indisponible" in inspect.getsource(__import__("squabot.atelier_effets", fromlist=["x"]).juge)

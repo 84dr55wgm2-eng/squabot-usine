@@ -251,6 +251,13 @@ def main(a):
         from .atelier_effets import apprendre, inventer, adopter_gemini, rejuger
         print("gardés :", apprendre(int(a[1]) if len(a) > 1 else 3), "inventés :", inventer(int(a[2]) if len(a) > 2 else 2),
               "de Gemini :", adopter_gemini(), "revus :", rejuger())
+    elif cmd == "vision-sonder":                    # 10/12 : le bot cherche et vérifie ses IA de vision (distantes + locale)
+        from . import yeux
+        yeux.sonder(local="--sans-locale" not in a)
+        print(yeux.bilan())
+    elif cmd == "vision-bilan":
+        from . import yeux
+        print(yeux.bilan())
     elif cmd == "rediger":
         from .redacteur import rediger
         jours = int(a[a.index("--jours") + 1]) if "--jours" in a else 3

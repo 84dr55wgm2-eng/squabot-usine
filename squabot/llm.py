@@ -140,6 +140,21 @@ def fournisseurs(vision=False):
     if k:
         for m in ("gemini-4-carbon", "gemini-3.8-flash"):
             l.append(("geminipro", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", k, m))
+    if vision:
+        # 10/12 (créateur : « il se l'installe et il n'est plus aveugle ») : les yeux que le bot a trouvés et vérifiés
+        # lui-même (vision.sonder, épreuve de 5 images) passent juste après Gemini ; les modèles morts ou aveugles sont
+        # retirés ; en tout dernier, le modèle local de la machine (sans clé ni quota) s'il tourne.
+        from . import yeux as _v
+        try:
+            morts = _v.morts()
+            l = [f for f in l if f"{f[0]}/{f[3]}" not in morts]
+            vus = [f for f in _v.verifies() if f not in l]
+            i = next((n for n, f in enumerate(l) if f[0] not in ("tpu", "gemini")), len(l))
+            l[i:i] = vus
+            loc = _v.locale_si_prete()
+            if loc: l.append(loc)
+        except Exception as e:
+            print("  yeux du bot : état illisible :", str(e)[:80], flush=True)
     # 05/12 (leçon quota-jour-memorise) : Cloudflare n'écrit plus. Un texte de 3 500 mots-jetons sur llama-3.3-70b coûte
     # ~700 neurons, pris sur les 10 000 du jour réservés aux dessins ; les autres IA d'écriture suffisent.
     return l
@@ -182,8 +197,12 @@ def _pause_refus(ident, code, msg):
     return 600
 
 
+def messages_ont_image(messages):
+    return any(isinstance(m.get("content"), list) and any((b or {}).get("type") == "image_url" for b in m["content"]) for m in messages)
+
+
 def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False, forts_seulement=True, leger=False,
-             gros=False, seulement=None, sans=None):
+             gros=False, seulement=None, sans=None, _locale_essayee=False):
     """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué.
     leger=True : petite tâche (mots-clés, tri) → petits modèles d'abord, les gros restent libres pour l'écriture."""
     import hashlib
@@ -191,7 +210,12 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
                                         ensure_ascii=False).encode()).hexdigest()
     if cle_cache in CACHE: return CACHE[cle_cache]
     erreurs = []
-    liste = fournisseurs(vision=vision) + ([] if not vision else [f for f in fournisseurs(False) if f not in fournisseurs(True)])
+    voient = fournisseurs(vision=True) if vision else []
+    liste = (voient + [f for f in fournisseurs(False) if f not in voient]) if vision else fournisseurs(False)
+    if vision and messages_ont_image(messages):
+        # 10/12 : une question sur une IMAGE n'est jamais posée à une IA qui ne voit pas (elle répondrait au hasard).
+        # Si aucune IA distante ne répond, le bot allume ses yeux locaux (vision.demarrer_locale) et réessaie.
+        liste = voient
     if leger: liste.sort(key=lambda f: not f"{f[0]}/{f[3]}".startswith(LEGERS))
     # gros=True (05/12, drama : 4 essais sur 5 écrits par flash-lite, histoire incohérente) : les petits modèles en dernier
     if gros: liste.sort(key=lambda f: f"{f[0]}/{f[3]}".startswith(LEGERS))
@@ -199,22 +223,22 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         ident = f"{nom}/{modele}"
         if seulement and not ident.startswith(seulement): continue     # 09/12 : audit réservé à GitHub Models
         if sans and ident.startswith(tuple(sans)): continue            # 10/12 : clé Google réservée à Story2fou
-        if forts_seulement and not leger and not ident.startswith(FORTS): continue      # un texte médiocre vaut moins que pas de texte
+        if forts_seulement and not leger and not ident.startswith(FORTS) and not (vision and (nom, url, cle, modele) in voient): continue      # un texte médiocre vaut moins que pas de texte ; en vision, tout modèle vérifié compte
         if time.time() < PAUSE.get(ident, 0) or time.time() - ECHECS.get(ident, 0) < 600: continue
         if nom == "geminipro":                # 07/12 : plafonnée aux crédits mensuels de l'abonnement Google
             from . import budget
             if not budget.autorise(cle, vital=True): continue
         _attendre(ident)
-        accepte_image = vision and f"{nom}/{modele}" in {f"{a}/{d}" for a, _, _, d in fournisseurs(True)}
+        accepte_image = vision and (nom, url, cle, modele) in voient
         corps = {"model": modele, "messages": messages if accepte_image else _sans_images(messages),
                  "temperature": temperature, "max_tokens": max_tokens}
-        if json_attendu and nom in ("groq", "gemini", "geminipro", "openrouter", "ovh"):
+        if json_attendu and nom in ("groq", "gemini", "geminipro", "openrouter", "ovh", "local"):
             corps["response_format"] = {"type": "json_object"}
         entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
         if cle: entetes["Authorization"] = f"Bearer {cle}"
         req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST", headers=entetes)
         try:
-            with urllib.request.urlopen(req, timeout=180) as r:
+            with urllib.request.urlopen(req, timeout=900 if nom == "local" else 180) as r:
                 brut = r.read().decode("utf-8", "replace")
             try: d = json.loads(brut)
             except json.JSONDecodeError: raise RuntimeError(f"réponse illisible ({len(brut)} car.) : {brut[:200]!r}")
@@ -243,6 +267,14 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
             erreurs.append(f"{ident} : {str(e)[:200]}")
         ECHECS[ident] = time.time()
         print("  IA indisponible :", erreurs[-1], flush=True)
+    if vision and not _locale_essayee and messages_ont_image(messages):
+        from . import yeux as _v
+        loc = _v.demarrer_locale()
+        if loc:
+            os.environ["SQUABOT_VISION_LOCALE_PRETE"] = loc[3]
+            print(f"  aucune IA distante ne voit : yeux locaux allumés ({loc[3]})", flush=True)
+            return demander(messages, json_attendu, temperature, max_tokens, vision, forts_seulement, leger, gros, seulement=None,
+                            sans=sans, _locale_essayee=True)
     raise RuntimeError("aucune IA n'a répondu : " + " | ".join(erreurs)[:1500])
 
 
