@@ -225,6 +225,9 @@ def main(a):
         d = calcul.decider(sys.argv[4], sys.argv[5], None, *(sys.argv[6:8]))
         if d != "attendre": calcul.noter(sys.argv[3], d, sys.argv[4], sys.argv[5])
         print(d)
+    elif cmd == "eleve":                           # ce que le petit modèle maison a appris du gros œil (10/12)
+        from . import eleve
+        eleve.apprendre(); print(eleve.bilan())
     elif cmd == "bilan":                           # taux de rejet par chaîne et motifs (refonte 04/12)
         from .bilan import bilan
         print(bilan(int(sys.argv[2]) if len(sys.argv) > 2 else 3))

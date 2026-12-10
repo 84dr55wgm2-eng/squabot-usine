@@ -76,11 +76,15 @@ def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices="", pre
     # (méthode de claude-real-video : images serrées + transcription) envoyées aux autres IA de vision gratuites
     # 10/12 : avant les planches de vignettes, le gros œil sur carte graphique (Modal) regarde les images du clip lui-même
     from . import oeil_gpu
-    g = oeil_gpu.decouper(f, consigne, mes, contexte) if gros_oeil is not False else None
+    g = oeil_gpu.decouper(f, consigne, mes, contexte, cle=Path(mp4).stem) if gros_oeil is not False else None
     if g:
         g = perception.assembler(mp4, g, mes)
         if not g.get("erreur"): return g          # un découpage faux (minutage au-delà du clip) laisse la main au suivant
     if gros_oeil == "seul": return {"erreur": "gros œil indisponible"}
+    try:                                                      # sans carte : ce que l'élève a appris du gros œil sert de faits
+        from . import eleve
+        consigne += eleve.faits(mp4, mes)
+    except Exception as e: print("  élève : muet", str(e)[:100], flush=True)
     r = relais(mp4, consigne)
     if r and not r.get("erreur"): r = perception.assembler(mp4, r, mes)
     if r and not r.get("erreur"): return r

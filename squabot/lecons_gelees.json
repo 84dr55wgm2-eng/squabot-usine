@@ -2327,5 +2327,16 @@
   "motif": "découpage faux",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "eleve-apprend-du-gros-oeil": {
+  "id": "eleve-apprend-du-gros-oeil",
+  "date": "2026-12-10",
+  "symptome": "Le bot ne voit bien un clip que tant que la carte graphique louée (Modal) répond : rien n'était retenu de ce qu'elle lisait. Le jour où le crédit s'arrête, il redevient aussi aveugle qu'avant (créateur, 10/12 : « faut que le bot apprenne en continu pour un jour être capable de faire sans »).",
+  "regle": "Chaque passage lu par le gros œil devient un exemple (empreinte des images + réponses recoupées avec les mesures). Un petit modèle maison par question apprend dessus, sur processeur. Il est noté sur des clips entiers qu'il n'a jamais vus et ne répond que là où il est juste à 92 % ; comparé au maître à chaque nouveau clip, il se tait de lui-même s'il décroche. Sans carte, ses réponses servent de faits aux yeux gratuits.",
+  "garde": "squabot/eleve.py (retenir, apprendre, predire, faits, bilan) ; appelé par oeil_gpu.decouper (le maître enseigne) et par comprendre.clip (relais sans carte) ; commande « python -m squabot eleve » ; état dans data/analyse/eleve/etat.json.",
+  "etape": "vision",
+  "motif": "eleve",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

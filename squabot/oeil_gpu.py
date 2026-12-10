@@ -65,7 +65,7 @@ def regarder(mp4, consigne="", questions=(), delai=int(os.environ.get("SQUABOT_O
         shutil.rmtree(d, ignore_errors=True)
 
 
-def decouper(mp4, consigne, mes=None, contexte=""):
+def decouper(mp4, consigne, mes=None, contexte="", cle=None):
     """Découpage du clip en deux temps (10/12 : d'un seul bloc, le modèle 8B répète la même phrase en boucle) :
     1. le gros œil regarde chaque passage court délimité par les mesures et le décrit en deux phrases ;
     2. une IA d'écriture assemble ces descriptions, les faits mesurés et la consigne en un découpage complet.
@@ -90,6 +90,10 @@ def decouper(mp4, consigne, mes=None, contexte=""):
         fiches.append(fi)
     vus = [perception.ligne_passage(fi) for fi in perception.enchainer(fiches, mes)]
     if not vus: return None
+    try:                                                      # le maître enseigne : ces passages deviennent des exemples pour l'élève
+        from . import eleve
+        print("  élève :", eleve.retenir(mp4, fiches, mes, cle or Path(str(mp4)).stem), "exemple(s) retenus", flush=True)
+    except Exception as e: print("  élève : rien retenu", str(e)[:100], flush=True)
     try:
         rep, qui = demander([{"role": "user", "content": consigne + "\n\n" + recette.texte("perception.MONTAGE").format(passages="\n".join(vus))}],
                             json_attendu=True, temperature=0.2, max_tokens=8000)
