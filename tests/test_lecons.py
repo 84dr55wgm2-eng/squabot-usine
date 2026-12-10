@@ -4199,8 +4199,9 @@ def test_clip_dans_l_univers_de_la_chaine(tmp_path, monkeypatch):
         assert "Jeux cultes et tech" in t and "QUESTION" in t                      # la consigne privée est bien chargée
         return ('{"ok": false, "raison": "concert de rap"}' if "NINHO" in t else '{"ok": true, "raison": "robot"}'), "essai"
     monkeypatch.setattr(r, "demander", faux)
-    bons = r.dans_univers(clips, "glitch2fou", theme)
+    bons = r.dans_univers(clips, "glitch2fou", {**theme, "categories_x": ["streaming"]})
     assert [o["url"][-1] for o in bons] == ["2", "3"]                              # le hors sujet est écarté, l'ordre gardé
+    assert "ELLE ACCEPTE AUSSI" in posees[0] and "streamers" in posees[0]          # l'univers = le thème ET ses catégories acceptées
     assert json.loads((tmp_path / "1" / "univers_glitch2fou.json").read_text())["ok"] is False
     n = len(posees); r.dans_univers(clips, "glitch2fou", theme)
     assert len(posees) == n                                                        # une seule question par clip et par chaîne

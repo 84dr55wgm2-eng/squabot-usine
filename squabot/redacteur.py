@@ -292,7 +292,12 @@ def dans_l_univers(o, cid, theme):
         try: return json.loads(f.read_text())
         except Exception: pass
     try:
-        q = recette.texte("redacteur.UNIVERS").format(nom=theme.get("nom", cid), description=str(theme.get("description", ""))[:500],
+        # l'univers d'une chaîne = son thème ET les catégories de veille qu'elle accepte (Glitch2fou : jeux, tech, mais aussi
+        # les streamers — son carton du 10/12, « Speed se marie en Chine », ×141 la médiane, est un moment de streamer)
+        from .x import categories as _cats
+        c = _cats(); aussi = [c[k][:160] for k in (theme.get("categories_x") or []) if k in c]
+        description = str(theme.get("description", ""))[:500] + ("\nELLE ACCEPTE AUSSI : " + " ; ".join(aussi) if aussi else "")
+        q = recette.texte("redacteur.UNIVERS").format(nom=theme.get("nom", cid), description=description,
                                                     ton=" ".join(str(theme.get("ton", "")).split())[:400], clip=resume_clip(o)[:1800])
         rep, qui = demander([{"role": "user", "content": q}], json_attendu=True, temperature=0, max_tokens=200, forts_seulement=False)
         r = extraire_json(rep)
