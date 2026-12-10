@@ -503,6 +503,13 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         rg = regles()
         if rg: corps[0]["text"] += "\n\nRÈGLES DU CONSEILLER GEMINI (il a regardé nos vidéos) :\n" + "\n".join("- " + r for r in rg)
     except Exception as e: print("  règles Gemini :", e, flush=True)
+    if not os.environ.get("SQUABOT_VITRINE"):
+        # 10/12 (créateur : « pourquoi il ne fait pas de motion design ? ») : la consigne « au moins 4 plans motion » n'existait
+        # qu'en mode vitrine (jamais publié) : les 297 vidéos n'avaient aucun plan motion. Désormais dans les vraies vidéos.
+        corps[0]["text"] += ("\n\nMOTION DESIGN (obligatoire quand la matière s'y prête) : si le sujet contient un chiffre, un score, un "
+            "classement, une comparaison, un lieu ou une date, remplace un plan de remplissage par 1 ou 2 plans "
+            "{\"type\": \"motion\", \"a\": ..., \"motion\": {\"modele\": globe|barres|compteur|titre|versus ou un effet appris de la "
+            "liste, ...paramètres}}. Jamais sur le moment fort du clip, jamais plus de 2 par vidéo, durée 1,5 à 3 s.")
     if os.environ.get("SQUABOT_VITRINE"):     # 08/12 (créateur) : vidéo vitrine, jamais publiée — tout ce que le moteur sait faire
         corps[0]["text"] += ("\n\nMODE VITRINE (essai non publié) : vidéo d'environ 60 secondes, 22 à 30 plans, une coupe toutes "
             "les 1,5 à 2,5 s. Utilise AU MOINS une fois chaque outil du moteur : clips 𝕏 (plusieurs différents, jamais le même "

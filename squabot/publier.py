@@ -35,12 +35,19 @@ def _jeton(compte):
         return json.load(rep)["access_token"]
 
 
+def _decalage(v):
+    """10/12 (créateur : « qu'on sente un humain derrière ») : jamais pile sur une heure ronde, +3 à +19 min, stable par vidéo."""
+    import zlib
+    return datetime.timedelta(minutes=3 + zlib.crc32(str(v.get("id", "")).encode()) % 17)
+
+
 def envoyer_youtube(v, fichier, quand):
     """Envoi « resumable » de l'API YouTube Data v3. Renvoie l'identifiant de la vidéo."""
     jeton = _jeton(v["compte"])
     maintenant = datetime.datetime.now(PARIS)
     # Toujours « privée + passage en public programmé » : un envoi direct en public depuis un projet non audité
     # est verrouillé en privé par YouTube, une programmation passe (essai du 29/11/2026 : vidéo publique).
+    if quand and quand.minute % 5 == 0: quand = quand + _decalage(v)
     quand = max(quand or maintenant, maintenant + datetime.timedelta(minutes=12))
     statut = {"privacyStatus": "private", "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}

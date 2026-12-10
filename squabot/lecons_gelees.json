@@ -1810,5 +1810,27 @@
   "motif": "quota Google saturé|429 Gemini|clé payante plafonnée",
   "depuis": "2026-12-10 02:50",
   "statut": "reglee"
+ },
+ "motion-dans-les-vraies-videos": {
+  "id": "motion-dans-les-vraies-videos",
+  "date": "2026-12-10",
+  "symptome": "aucune des 297 vidéos n'avait de plan motion design : la consigne « au moins 4 plans motion » n'existait qu'en mode vitrine, jamais publié (créateur 10/12 : « pourquoi il ne fait pas de motion design ? »)",
+  "regle": "dans toute vraie vidéo dont la matière contient un chiffre, un score, un classement, une comparaison, un lieu ou une date, le rédacteur place 1 à 2 plans motion (jamais sur le moment fort, jamais plus de 2)",
+  "garde": "redacteur (consigne MOTION DESIGN hors mode vitrine) + test_motion_dans_les_vraies_videos",
+  "etape": "redaction",
+  "motif": "aucun plan motion|motion design absent|effets jamais utilisés",
+  "depuis": "2026-12-10 03:30",
+  "statut": "reglee"
+ },
+ "publication-pas-pile-sur-l-heure": {
+  "id": "publication-pas-pile-sur-l-heure",
+  "date": "2026-12-10",
+  "symptome": "toutes les vidéos partaient pile sur 08:00, 12:30, 17:00 : cadence de robot",
+  "regle": "une vidéo programmée sur une minute ronde part 3 à 19 minutes plus tard, décalage stable par vidéo (date_prevue inchangée pour le reste du système)",
+  "garde": "publier._decalage + test_publication_pas_pile_sur_l_heure",
+  "etape": "publication",
+  "motif": "cadence de robot|pile sur l'heure",
+  "depuis": "2026-12-10 03:30",
+  "statut": "reglee"
  }
 }
