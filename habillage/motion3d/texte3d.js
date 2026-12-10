@@ -18,7 +18,8 @@ const hb=lignes.length*interl*Math.min(1,7.0/lmax); const sous=panneau(7.2,0.9);
   const tx=String(P.sous_texte||""); if(tx){ajuste(g,tx,700,120,c.width*0.94); g.fillText(tx,c.width/2,c.height/2);} t.needsUpdate=true; }
 // formes abstraites de la même matière qui flottent au-dessus et en dessous : le cadre vertical n'est jamais vide
 const POS={x:[-2.9,2.7,0.4,-2.4,2.9,-0.3],y:[0.6,2.2,1.6,2.6,0.4,3.4],z:[-1,-2.5,0.5,-1.5,-0.5,-3]};
-const formes=(OBJ.length?[0,1,2,3,4,5].map(i=>objet(i,[2.3,1.7,1.9,1.6,2.1,1.5][i]))
+const SEUL=!DECOR;          // dans un décor, rien d'ajouté autour du texte : le lieu suffit, l'image reste lisible
+const formes=(!SEUL?[]:OBJ.length?[0,1,2,3,4,5].map(i=>objet(i,[2.3,1.7,1.9,1.6,2.1,1.5][i]))
   :[new THREE.TorusGeometry(0.62,0.24,32,64),new THREE.SphereGeometry(0.6,48,32),new THREE.CapsuleGeometry(0.34,0.8,16,32),new THREE.TorusKnotGeometry(0.45,0.16,128,24),new THREE.IcosahedronGeometry(0.62,0),new THREE.ConeGeometry(0.55,1.0,48)]
     .map((g2,i)=>new THREE.Mesh(g2,i%3===1?laque(new THREE.Color(ACC),{emissive:new THREE.Color(ACC),emissiveIntensity:0.2}):matiere(mat))))
   .map((m,i)=>{const haut=i%2===0; m.userData={x:POS.x[i],y:(haut?1:-1)*(hb/2+2.0+POS.y[i]),z:POS.z[i],i,plat:OBJ.length>0}; scene.add(m); return m;});

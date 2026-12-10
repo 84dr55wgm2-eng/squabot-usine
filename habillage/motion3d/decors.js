@@ -167,4 +167,9 @@ const DECORS={
  },
 };
 if(DECOR&&DECORS[DECOR]){ try{ await DECORS[DECOR](); }catch(e){ console.error("décor",e); }
+  // voile de profondeur : le décor reste un lieu, mais sombre et calme derrière le sujet (un seul point d'attention par image, comme les références)
+  const tv=dTex(256,256,c=>{const d=c.createRadialGradient(128,118,10,128,128,150);d.addColorStop(0,"rgba(0,0,0,0.62)");d.addColorStop(0.55,"rgba(0,0,0,0.5)");d.addColorStop(1,"rgba(0,0,0,0.3)");c.fillStyle=d;c.fillRect(0,0,256,256);});
+  const voile=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:tv,transparent:true,depthWrite:false,fog:false,toneMapped:false})); DEC.add(voile);
+  const suite=animeDecor, dv=new THREE.Vector3();
+  animeDecor=t=>{ if(suite) suite(t); cam.getWorldDirection(dv); voile.position.copy(cam.position).addScaledVector(dv,20.4); voile.quaternion.copy(cam.quaternion); voile.scale.set(30,44,1); };
   DEC.traverse(o=>o.layers.set(2)); fond.layers.set(2); cam.layers.enable(2); }
