@@ -1832,5 +1832,16 @@
   "motif": "cadence de robot|pile sur l'heure",
   "depuis": "2026-12-10 03:30",
   "statut": "reglee"
+ },
+ "le-bot-voit-ce-qu-il-n-utilise-pas": {
+  "id": "le-bot-voit-ce-qu-il-n-utilise-pas",
+  "date": "2026-12-10",
+  "symptome": "un outil appris (39 effets de motion design) n'a jamais été utilisé dans une vraie vidéo et personne ne l'a vu avant que le créateur le demande : le bot apprenait sans jamais mesurer s'il s'en servait",
+  "regle": "le rédacteur compte, parmi ses derniers scripts, ceux qui n'utilisent jamais un outil appris ; si c'est le cas pour tous, il renforce lui-même sa consigne et le dit dans son journal",
+  "garde": "redacteur.sans_motion + alerte dans la consigne + test_le_bot_voit_ce_qu_il_n_utilise_pas",
+  "etape": "redaction",
+  "motif": "outil jamais utilisé|motion absent|apprend sans s'en servir",
+  "depuis": "2026-12-10 03:50",
+  "statut": "reglee"
  }
 }

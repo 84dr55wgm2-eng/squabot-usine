@@ -838,6 +838,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
 
 
 LECONS_MINIMUM = [
+    'le-bot-voit-ce-qu-il-n-utilise-pas',
     'motion-dans-les-vraies-videos', 'publication-pas-pile-sur-l-heure',
     'cle-google-reservee-a-story2fou',
     'doc-jamais-plein',
@@ -2980,3 +2981,15 @@ def test_publication_pas_pile_sur_l_heure():
     a = publier._decalage({"id": "x-1"}); b = publier._decalage({"id": "x-1"})
     assert a == b and datetime.timedelta(minutes=3) <= a <= datetime.timedelta(minutes=19)
     assert len({publier._decalage({"id": f"v{i}"}) for i in range(40)}) > 5
+
+
+def test_le_bot_voit_ce_qu_il_n_utilise_pas():
+    """10/12 (créateur : « il n'en a jamais pensé ») : si aucun des derniers scripts n'a de plan motion, le rédacteur le
+    constate et renforce sa consigne tout seul."""
+    from squabot import redacteur
+    vids = [{"id": f"v{i}", "plans": [{"type": "clip"}]} for i in range(5)]
+    assert redacteur.sans_motion(vids) == (5, 5)
+    vids[4]["plans"].append({"type": "motion"})
+    assert redacteur.sans_motion(vids) == (5, 4)
+    import inspect
+    assert "aucun des" in inspect.getsource(redacteur.ecrire) and "consigne renforcée" in inspect.getsource(redacteur.ecrire)

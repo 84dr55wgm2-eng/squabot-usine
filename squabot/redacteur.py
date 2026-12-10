@@ -403,6 +403,13 @@ def contexte_du_jour():
     return f"Nous sommes le {dt.datetime.now(PARIS):%d/%m/%Y}.\n{txt}"
 
 
+def sans_motion(vids, n=8):
+    """10/12 (créateur : « il n'en a jamais pensé ») : combien des n derniers scripts n'ont AUCUN plan motion ? Le bot se
+    contrôle lui-même : un outil appris mais jamais utilisé est un défaut qu'il doit voir et corriger tout seul."""
+    recents = sorted((v for v in vids if v.get("plans")), key=lambda v: str(v.get("date_prevue") or v.get("id") or ""))[-n:]
+    return len(recents), sum(1 for v in recents if not any((p or {}).get("type") == "motion" for p in v["plans"]))
+
+
 def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerelle_dabord=True):
     if SYSTEME.startswith("[recette privée absente"):
         raise RuntimeError("consignes privées absentes : SQUABOT_DONNEES doit pointer vers le dépôt privé (recettes/)")
@@ -510,6 +517,11 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             "classement, une comparaison, un lieu ou une date, remplace un plan de remplissage par 1 ou 2 plans "
             "{\"type\": \"motion\", \"a\": ..., \"motion\": {\"modele\": globe|barres|compteur|titre|versus ou un effet appris de la "
             "liste, ...paramètres}}. Jamais sur le moment fort du clip, jamais plus de 2 par vidéo, durée 1,5 à 3 s.")
+        total, sans = sans_motion(vids)
+        if total >= 3 and sans == total:
+            corps[0]["text"] += (f"\nALERTE : aucun des {total} derniers scripts n'a de plan motion design. Dans CE script, place au moins "
+                                 "2 plans motion, avec un modèle de la liste ; c'est un défaut que le bot doit corriger lui-même.")
+            print(f"  motion : {sans}/{total} derniers scripts sans plan motion → consigne renforcée", flush=True)
     if os.environ.get("SQUABOT_VITRINE"):     # 08/12 (créateur) : vidéo vitrine, jamais publiée — tout ce que le moteur sait faire
         corps[0]["text"] += ("\n\nMODE VITRINE (essai non publié) : vidéo d'environ 60 secondes, 22 à 30 plans, une coupe toutes "
             "les 1,5 à 2,5 s. Utilise AU MOINS une fois chaque outil du moteur : clips 𝕏 (plusieurs différents, jamais le même "
