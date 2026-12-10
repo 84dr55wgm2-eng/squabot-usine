@@ -838,6 +838,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
 
 
 LECONS_MINIMUM = [
+    'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api']
 
 
@@ -2910,3 +2911,41 @@ def test_demandes_script_limitees_pour_gemini(tmp_path, monkeypatch):
     for i in range(5):
         passerelle.demander_script(f"c{i}", "t", "actu", {}, f"2026-12-1{i} 12:30", msgs)
     assert len(vu) == 3 and all(len(t) < 6400 for t in vu)
+
+
+def test_doc_jamais_plein(monkeypatch):
+    """10/12 (créateur : la passerelle faisait 467 554 caractères, Gemini en lit 24 000) : un message écrit est coupé à
+    7 000 caractères, et le nettoyage ramène les messages en attente sous ~16 000 (les plus anciens partent)."""
+    from squabot import passerelle
+    posts = []
+    class S:
+        def get(self, *a, **k):
+            class R:
+                def json(self): return {"body": {"content": [{"startIndex": 1, "endIndex": 5, "paragraph": {"elements": [{"textRun": {"content": "x\n"}}]}}]}}
+            return R()
+        def post(self, url, json):
+            posts.append(json)
+            class R:
+                def raise_for_status(self): pass
+            return R()
+    monkeypatch.setattr(passerelle, "doc_id", lambda s=None: "x")
+    passerelle.ecrire("y" * 30000, S())
+    assert len(posts[0]["requests"][0]["insertText"]["text"]) < 7300
+    import datetime
+    from zoneinfo import ZoneInfo
+    h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
+    textes = ["=== FIN DES CONSIGNES ===\n"]
+    for k in range(6): textes += [f"[BOT {h}] message {k}\n", "z" * 4000 + "\n"]
+    paras, n = [], 1
+    for t in textes:
+        paras.append({"startIndex": n, "endIndex": n + len(t), "paragraph": {"elements": [{"textRun": {"content": t}}]}}); n += len(t)
+    posts.clear()
+    class S2(S):
+        def get(self, *a, **k):
+            class R:
+                def json(self): return {"body": {"content": paras}}
+            return R()
+    passerelle.elaguer(S2())
+    plages = [r["deleteContentRange"]["range"] for r in posts[0]["requests"]]
+    reste = sum(p["endIndex"] - p["startIndex"] for p in paras[1:] if not any(r["startIndex"] <= p["startIndex"] < r["endIndex"] for r in plages))
+    assert reste <= 16100 and "message 5" in "".join(p["paragraph"]["elements"][0]["textRun"]["content"] for p in paras[1:] if not any(r["startIndex"] <= p["startIndex"] < r["endIndex"] for r in plages))

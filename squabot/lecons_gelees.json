@@ -1788,5 +1788,16 @@
   "motif": "prompt tronqué|demandes empilées|Gemini refuse le script",
   "depuis": "2026-12-10 02:00",
   "statut": "reglee"
+ },
+ "doc-jamais-plein": {
+  "id": "doc-jamais-plein",
+  "date": "2026-12-10",
+  "symptome": "le Doc Passerelle faisait 467 554 caractères (26 messages du bot jamais répondus, jusqu'à 18 000 car. chacun) ; Gemini n'en lit que 24 000 et son forfait partait en relectures inutiles",
+  "regle": "un message écrit par le bot est coupé à 7 000 caractères ; les messages en attente ne dépassent jamais 16 000 caractères au total (les plus anciens sont retirés) ; un gros travail sans réponse est périmé après 3 h, un autre après 12 h",
+  "garde": "passerelle.ecrire (coupe à 7 000) + passerelle.elaguer (plafond de taille, péremption) + test_doc_jamais_plein",
+  "etape": "redaction",
+  "motif": "passerelle pleine|Doc trop lourd|forfait Gemini épuisé|prompt tronqué",
+  "depuis": "2026-12-10 02:15",
+  "statut": "reglee"
  }
 }

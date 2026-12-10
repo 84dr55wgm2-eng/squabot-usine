@@ -59,6 +59,7 @@ def ecrire(texte, s=None):
     if texte.startswith("QUESTION") and deja_posee(texte):
         print("  question déjà posée (réponse en mémoire), pas renvoyée", flush=True); return
     s = s or _session(); i = doc_id(s)
+    if len(texte) > 7000: texte = texte[:7000] + "\n(coupé par le bot : 7 000 caractères au maximum par message)"
     fin = s.get(f"https://docs.googleapis.com/v1/documents/{i}").json()["body"]["content"][-1]["endIndex"] - 1
     h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
     r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": [
@@ -150,8 +151,15 @@ def elaguer(s=None):
         else:
             cour["f"] = f
             if t.startswith("[GEMINI"): cour["rep"] = True
-    for b in blocs:
-        if not b["rep"] and perime(b.get("t", "")): b["rep"] = True        # sans réponse depuis plus de 12 h : périmé
+    for b in blocs:        # sans réponse : périmé après 12 h, et après 3 h pour les gros travaux [GROS] (créneau dépassé)
+        if not b["rep"] and perime(b.get("t", ""), 3 if "[GROS]" in b.get("t", "") else 12): b["rep"] = True
+    # 10/12 (créateur : « la passerelle est pleine » : 467 554 car., Gemini n'en lit que 24 000) : le Doc ne dépasse
+    # jamais ~16 000 car. de messages en attente ; les plus anciens partent d'abord.
+    reste = [b for b in blocs if not b["rep"]]
+    taille = sum(b["f"] - b["d"] for b in reste)
+    for b in reste:
+        if taille <= 16000: break
+        b["rep"] = True; taille -= b["f"] - b["d"]
     a_retirer = [b for b in blocs if b["rep"]]
     if not a_retirer: return 0
     reqs = [{"deleteContentRange": {"range": {"startIndex": b["d"], "endIndex": b["f"]}}} for b in reversed(a_retirer)]
