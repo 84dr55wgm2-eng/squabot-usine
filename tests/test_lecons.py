@@ -3145,4 +3145,9 @@ def test_motion_en_volume():
     # la page se compose sans reste de gabarit, avec ou sans décor
     for m in ({"modele": "verre", "texte": "A"}, {"modele": "globe3d", "pays": "France"}):
         pg = M.page(m, 3, image=True)
-        assert "__" not in pg.replace("__m3d", "").replace("__hf", "").replace("__timelines", "").replace("__fond", ""), m
+        assert "__" not in pg.replace("__m3d", "").replace("__hf", "").replace("__timelines", "").replace("__fond", "").replace("__objets", ""), m
+    # 10/12 (créateur : « les anneaux et les cônes n'ont aucune identité ») : le décor porte des objets du sujet
+    import json as _j
+    idx = _j.loads((M.OBJETS / "index.json").read_text()); assert len(idx) >= 140 and "⚽" in idx and "🍔" in idx and "🎮" in idx
+    assert "OBJ.length?" in (M.GABARITS / "texte3d.js").read_text() and "function objet(" in (M.GABARITS / "page.html").read_text()
+    assert "coque" not in (M.GABARITS / "globe3d.js").read_text()          # plus de coque de verre : aucun reflet sur la zone de l'action

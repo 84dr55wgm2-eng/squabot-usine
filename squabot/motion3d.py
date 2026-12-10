@@ -11,7 +11,7 @@ aucune dépendance réseau au rendu.
     {"motion": {"modele": "liquide", "valeur": 87, "unite": "%", "texte": "de possession"}}
 
 Inspiré des blocs glass-hero et extruded-logo du catalogue HyperFrames (Apache-2.0), réécrits pour le vertical."""
-import json, shutil, subprocess
+import re, os, json, shutil, subprocess
 from pathlib import Path
 
 MODELES = ("verre", "score3d", "podium3d", "liquide", "texte3d", "anneau", "orbe", "carte3d", "pieces", "globe3d")
@@ -120,17 +120,59 @@ def _lignes(texte, maxi=11):
     if cur: lignes.append(cur)
     return "\n".join(lignes[:4])
 
+OBJETS = Path(__file__).resolve().parent.parent / "habillage" / "objets"
+SOURCE_OBJETS = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/"      # émojis 3D Fluent, licence MIT
+# mots du plan → objets en volume du même univers (le décor a l'identité du sujet, pas des cônes et des anneaux)
+MOTS_OBJETS = (
+    (r"but|match|ligue|foot|penalty|coup franc|gardien|stade|mercato|ballon d", "⚽🏆🥇🔥"), (r"basket|nba|dunk|panier", "🏀🏆🔥⭐"),
+    (r"tennis|roland|wimbledon", "🎾🏆⭐🔥"), (r"rugby|essai|xv de", "🏉🏆💪🔥"), (r"boxe|ufc|combat|ko\b|mma", "🥊💥🏆🔥"),
+    (r"course|sprint|record|chrono|marathon|f1|formule", "⏱🏁🥇⚡"), (r"médaille|olympi|podium|champion", "🥇🏆👑⭐"),
+    (r"euro|dollar|million|milliard|salaire|prix|argent|payé|coût|fortune", "💰💸🪙💎"), (r"jeu|gaming|console|manette|gta|fortnite|minecraft|stream", "🎮🕹👾⚡"),
+    (r"robot|\bia\b|intelligence artificielle|bug|glitch|code|hack|tech|appli|iphone", "🤖💻📱⚡"), (r"film|série|cinéma|netflix|acteur|trailer", "🎬🍿🎥⭐"),
+    (r"burger|pizza|frite|poulet|fromage|sauce|recette|manger|bouffe|restaurant|fast.?food|cuisine", "🍔🍟🍕🧀"), (r"sucre|gâteau|chocolat|dessert|glace|donut", "🍩🍫🍰🍦"),
+    (r"animal|chien|chat|lion|requin|serpent|éléphant|crocodile", "🦁🦈🐘🐍"), (r"police|voleur|braquage|prison|arrêté|enquête", "🚨🚓🔍🔒"),
+    (r"avion|vol\b|aéroport|pilote", "✈🌎☀⏰"), (r"voiture|accident|route|permis", "🚗🏁🚨⚡"), (r"espace|fusée|nasa|lune|planète", "🚀🌙⭐🌎"),
+    (r"peur|choc|fou|dingue|incroyable|personne ne|jamais vu|bizarre|étrange|mystère", "😱🤯👀❗"), (r"pourquoi|comment|question|vrai ou faux|secret", "❓🤔💡🔍"),
+)
+PAR_DEFAUT = "✨⭐🔥💥"
 
-def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False):
-    p = {k: v for k, v in m.items() if k != "modele"}
+
+def objets(m, sujet=""):
+    """Jusqu'à 4 fichiers d'objets en volume liés au plan : ceux du rédacteur (« objets »), sinon devinés par les mots, sinon rien de triste.
+    Téléchargés une fois (banque libre sur GitHub), gardés en cache ; sans réseau, le plan sort simplement sans objets."""
+    try: index = json.loads((OBJETS / "index.json").read_text())
+    except Exception: return []
+    choix = [c for c in str((m or {}).get("objets") or "") if c in index]
+    if not choix:
+        texte = " ".join(str(v) for k, v in (m or {}).items() if k != "modele" and isinstance(v, (str, int, float))).lower() + " " + str(sujet).lower()
+        for motif, em in MOTS_OBJETS:
+            if re.search(motif, texte): choix += [c for c in em if c in index and c not in choix]
+            if len(choix) >= 4: break
+    choix = (choix or [c for c in PAR_DEFAUT if c in index])[:4]
+    cache = Path(os.environ.get("SQUABOT_CACHE_OBJETS") or Path.home() / ".cache" / "squabot-objets"); cache.mkdir(parents=True, exist_ok=True)
+    out = []
+    for c in choix:
+        f = cache / (index[c].rsplit("/", 1)[-1])
+        if not f.exists() or f.stat().st_size < 2000:
+            from urllib.parse import quote
+            subprocess.run(["curl", "-s", "-L", "--max-time", "25", "-o", str(f), SOURCE_OBJETS + quote(index[c])], capture_output=True)
+        if f.exists() and f.stat().st_size >= 2000 and f.read_bytes()[:4] == b"\x89PNG": out.append(f)
+        else: f.unlink(missing_ok=True)
+    return out
+
+
+
+def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False, nobjets=0):
+    p = {k: v for k, v in m.items() if k not in ("modele", "objets")}
     if image: p["__fond"] = 1
+    if nobjets: p["__objets"] = nobjets
     if m["modele"] in ("verre", "texte3d"): p["texte"] = _lignes(str(p.get("texte") or ""), 8 if m["modele"] == "verre" else 7)
     libs = "".join(f'<script src="{l}"></script>' for l in LIBS.get(m["modele"], ()))
     return ((GABARITS / "page.html").read_text().replace("__LIBS__", libs).replace("__SCENE__", (GABARITS / f"{m['modele']}.js").read_text()).replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
             .replace("__ACCENT__", couleur).replace("__FOND__", fond).replace("__DUREE__", f"{float(duree):.2f}"))
 
 
-def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, controle=True):
+def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, controle=True, sujet=""):
     """Rend le plan 3D en mp4 vertical. → chemin, ou None (le plan retombe alors sur son clip)."""
     from .habillage_html import outil, ICI
     outils = outil()
@@ -153,7 +195,9 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
     shutil.copy(police, projet / "police.otf")
     avec = bool(image) and Path(str(image)).exists()                   # image du clip voisin : fond flouté, le plan 3D reste dans le décor de la vidéo
     if avec: subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(image), "-vf", "scale=540:-2", "-frames:v", "1", str(projet / "fond.jpg")]); avec = (projet / "fond.jpg").exists()
-    (projet / "index.html").write_text(page(m, duree, couleur, fond, avec))
+    objs = objets(m, sujet)                                            # ballon, trophée, burger, manette… : le décor parle du sujet
+    for i, f in enumerate(objs): shutil.copy(f, projet / f"obj{i}.png")
+    (projet / "index.html").write_text(page(m, duree, couleur, fond, avec, len(objs)))
     try:
         r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
                            capture_output=True, text=True, cwd=outils, timeout=900)

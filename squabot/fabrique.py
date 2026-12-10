@@ -877,7 +877,8 @@ def preparer_images(v, theme, dossier):
                                    # « couleur » n'existait dans aucun thème : tous les plans motion sortaient en jaune par défaut.
                                    couleur=style.get("couleur") or (style.get("couleurs") or {}).get("accent") or "#ffd60a",
                                    fond=(style.get("couleurs") or {}).get("fond") or "#0b1020",
-                                   image=next(reversed(list(fichiers.values())), None))       # le décor du plan 3D = le clip d'avant, flouté
+                                   image=next(reversed(list(fichiers.values())), None),        # le décor du plan 3D = le clip d'avant, flouté
+                                   sujet=f"{v.get('titre') or ''} {p.get('texte') or ''}")   # objets du décor = ceux du sujet
                 if mo:
                     import numpy as np
                     from . import motion3d                        # 10/12 : chaque scène en volume a sa signature sonore
