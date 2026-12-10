@@ -258,6 +258,9 @@ def main(a):
     elif cmd == "reference":                        # 10/12 : étudier une vidéo de référence sans Gemini (rythme + planches)
         from .reference import etudier
         etudier(a[1], int(a[2]) if len(a) > 2 else 150)
+    elif cmd == "reference-drive":                  # 10/12 : planches d'une vidéo déposée par le créateur dans le Drive
+        from .reference import depuis_drive
+        depuis_drive()
     elif cmd == "restauration-essai":               # 10/12 : comparer les chaînes de restauration sur de vrais clips
         from .restauration import essai
         essai(a[1:])
