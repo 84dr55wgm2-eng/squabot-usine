@@ -37,6 +37,12 @@ def plan_dessine(p):
     return isinstance(p.get("motion"), dict) or p.get("type") == "motion"
 
 
+def plan_chiffre(p):
+    """Plan dont l'information est portée par un carton posé sur l'image (compteur, fiche, score) : la voix donne un
+    chiffre ou un record, l'image montre le sujet et le carton le dit. Rien à « montrer » de plus."""
+    return p.get("type") in ("compteur", "fiche", "score")
+
+
 def lisible(desc):
     """La description rendue par un œil, nettoyée ; '' si ce n'est pas une description (réflexion brute du modèle :
     « <thought>* Task: … », « Lieu (Location):** … » — prise pour ce que l'image montrait, elle a fait jeter une vidéo)."""
@@ -51,7 +57,9 @@ def phrases_des_plans(v, duree):
     phr = [x.strip() for x in re.split(r"(?<=[.!?…])\s+|\n+", v.get("script") or "") if x.strip()]
     # 10/12 : un plan de motion design (titre, score en volume) n'a pas à « montrer » le geste dit par la voix ; le comparer
     # à la phrase donnait « la voix dit l'écrasage… mais l'image montre un fast-food » (le décor 3D) → vidéo jetée à tort.
-    dessines = {str(p.get("a") or "").strip()[:25] for p in v.get("plans") or [] if isinstance(p, dict) and plan_dessine(p)}
+    # 10/12 (Mbappé–Konsa, planche regardée) : « c'est son 78e but en C1 » sur les images du match avec le compteur
+    # « 78 BUTS » était signalé « l'image ne montre pas » → 3 fausses alertes graves. Un plan à carton chiffré n'est pas jugé.
+    dessines = {str(p.get("a") or "").strip()[:25] for p in v.get("plans") or [] if isinstance(p, dict) and (plan_dessine(p) or plan_chiffre(p))}
     out = []
     for i, x in enumerate(mt):
         t0, ancre = float(x[0]), str(x[2] or "")

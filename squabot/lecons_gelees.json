@@ -2173,5 +2173,16 @@
   "motif": "apparaissent à la",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "chiffre-dit-n-est-pas-une-action": {
+  "id": "chiffre-dit-n-est-pas-une-action",
+  "date": "2026-12-10",
+  "symptome": "Story2fou « Mbappé laisse Konsa au sol » jetée : la vision signale 3 plans graves où la voix donne un chiffre ou un record (78e but, 8 matchs de suite) sur les images du match avec le compteur à l'écran (planche regardée : fausses alertes).",
+  "regle": "Une phrase qui donne un chiffre, un record, un rappel ou un avis n'est pas une action à montrer : l'image du sujet suffit. Un plan à carton chiffré n'est pas comparé à la voix.",
+  "garde": "vision.plan_chiffre (compteur, fiche, score exclus de la comparaison) ; consigne du juge de vision complétée ; test.",
+  "etape": "controle",
+  "motif": "(vision, vu deux fois) la voix dit « C'est son",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }
