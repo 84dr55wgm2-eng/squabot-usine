@@ -77,10 +77,13 @@ def clip(mp4, paroles=None, contexte="", chaine="", coupes=None, indices="", pre
     # 10/12 : avant les planches de vignettes, le gros œil sur carte graphique (Modal) regarde les images du clip lui-même
     from . import oeil_gpu
     g = oeil_gpu.decouper(f, consigne, mes, contexte) if gros_oeil is not False else None
-    if g: return perception.assembler(mp4, g, mes)
+    if g:
+        g = perception.assembler(mp4, g, mes)
+        if not g.get("erreur"): return g          # un découpage faux (minutage au-delà du clip) laisse la main au suivant
     if gros_oeil == "seul": return {"erreur": "gros œil indisponible"}
     r = relais(mp4, consigne)
-    if r and not r.get("erreur"): return perception.assembler(mp4, r, mes)
+    if r and not r.get("erreur"): r = perception.assembler(mp4, r, mes)
+    if r and not r.get("erreur"): return r
     return {"erreur": err + (f" ; relais : {r.get('erreur')}" if r else "")}
 
 
@@ -125,10 +128,21 @@ def relais(mp4, consigne):
         return {"erreur": f"relais : {str(e)[:150]}"}
 
 
-def resume(c, n_max=40):
+def minutage_faux(c, duree):
+    """Le découpage enregistré dépasse-t-il la durée du clip ? (stock : découpages faits avant le garde-fou du 10/12)"""
+    try:
+        fins = [float(m.get("a") or m.get("de") or 0) for m in (c or {}).get("moments") or [] if isinstance(m, dict)]
+        return bool(fins) and float(duree or 0) > 0 and max(fins) > float(duree) * 1.15 + 1
+    except (TypeError, ValueError):
+        return False
+
+
+def resume(c, n_max=40, duree=None):
     """Texte donné au rédacteur : la compréhension complète, l'ordre à raconter, chaque moment minuté."""
-    if not c or c.get("erreur"): return ""
-    L = ["CE QUE SQUABOT A COMPRIS DU CLIP (Gemini l'a regardé en entier avec le son) — écris DESSUS, dans cet ordre :",
+    if not c or c.get("erreur") or minutage_faux(c, duree): return ""
+    L = [("CE QUE SQUABOT A COMPRIS DU CLIP (Gemini l'a regardé en entier avec le son) — écris DESSUS, dans cet ordre :"
+          if str(c.get("modele", "")).startswith("gemini") else
+          "CE QUE SQUABOT A COMPRIS DU CLIP (lu sur des images minutées, sans le mouvement : vérifie chaque seconde sur la planche) — écris DESSUS, dans cet ordre :"),
          f"Compréhension : {c.get('comprehension', '')}"]
     if c.get("jeu_ou_univers"): L.append(f"Univers : {c['jeu_ou_univers']}")
     for p in c.get("personnages") or []:

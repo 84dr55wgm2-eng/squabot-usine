@@ -2316,5 +2316,16 @@
   "motif": "images floues",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "decoupage-dans-la-duree-du-clip": {
+  "id": "decoupage-dans-la-duree-du-clip",
+  "date": "2026-12-10",
+  "symptome": "Clip de biryani de 166 s : le découpage donné au rédacteur allait de 0 à 589 s, par tranches égales de 34,6 s (une IA de secours comptait les vignettes, pas les secondes), et s'arrêtait au tiers de la recette. Il était présenté comme « regardé en entier avec le son par Gemini ».",
+  "regle": "Un découpage dont les moments dépassent la durée du clip est faux : il est refusé à l'enregistrement (l'œil suivant prend la main), ignoré dans le stock, et le clip est regardé à nouveau. Le rédacteur sait quel œil a regardé : seul Gemini « regarde avec le son » ; les autres lisent des images minutées.",
+  "garde": "perception.minutage_faux / assembler ; comprendre.minutage_faux / resume(duree) ; redacteur._compris ; test_decoupage_dans_la_duree_du_clip.",
+  "etape": "ecriture",
+  "motif": "découpage faux",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

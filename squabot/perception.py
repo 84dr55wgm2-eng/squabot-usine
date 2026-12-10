@@ -408,9 +408,29 @@ def verifier(mp4, c, maxi=5):
     return c
 
 
+def minutage_faux(mp4, c):
+    """10/12 (biryani de 166 s : une IA de secours avait découpé le clip de 0 à 589 s, par tranches égales de 34,6 s — elle
+    comptait les vignettes, pas les secondes — et le rédacteur recevait ce découpage comme « vu en entier avec le son »).
+    Un découpage dont les moments dépassent la durée du clip est faux : on le dit, on ne le garde pas. → raison ou None."""
+    try:
+        import cv2
+        cap = cv2.VideoCapture(str(mp4))
+        duree = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / (cap.get(cv2.CAP_PROP_FPS) or 25); cap.release()
+        fins = [float(m.get("a") or m.get("de") or 0) for m in c.get("moments") or [] if isinstance(m, dict)]
+    except Exception:
+        return None
+    if duree <= 0 or not fins: return None
+    if max(fins) > duree * 1.15 + 1: return f"découpage jusqu'à {max(fins):g} s pour un clip de {duree:.0f} s"
+    return None
+
+
 def assembler(mp4, c, p):
     """Découpage de l'IA + mesures + double vérification = ce que le bot a vraiment vu."""
     if not isinstance(c, dict) or c.get("erreur"): return c
+    faux = minutage_faux(mp4, c)
+    if faux:
+        print(f"  perception : {faux} ({c.get('modele', '?')}) : découpage refusé", flush=True)
+        return {"erreur": f"minutage faux : {faux}", "modele": c.get("modele")}
     try: c = corriger(c, p)
     except Exception as e: print("  perception : correction impossible", str(e)[:100], flush=True)
     try: c = verifier(mp4, c)

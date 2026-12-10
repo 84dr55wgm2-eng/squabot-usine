@@ -113,7 +113,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     refaits = 0
     for o in out[:6]:
         if refaits >= 3: break
-        if any(m.get("type") == "video" and "comprendre" not in m for m in o["vu"].get("medias", [])):
+        if any(m.get("type") == "video" and not _compris(m) for m in o["vu"].get("medias", [])):
             refaits += 1
             try: o["vu"] = _regarder(o["url"])
             except Exception as e: print("  regard complet impossible :", o["url"][:80], str(e)[:80], flush=True)
@@ -138,7 +138,7 @@ def resume_clip(o, n=1):
         if pa: lignes.append("Paroles : " + " ".join(pa)[:900])
         if m.get("comprendre"):
             from .comprendre import resume
-            r = resume(m["comprendre"])
+            r = resume(m["comprendre"], duree=m.get("duree"))
             if r: lignes.append(r)
         mo = (m.get("interet") or {}).get("moments") or []
         if mo: lignes.append("MEILLEURS PASSAGES (note d'intérêt par seconde : son, action, mots forts"
@@ -150,6 +150,12 @@ def resume_clip(o, n=1):
 
 
 GROS_OEIL_PAR_SCRIPT = 2          # clips relus par le gros œil pour un script d'actu (≈ 6 min de carte chacun)
+
+
+def _compris(m):
+    """Le clip a-t-il un découpage utilisable ? (absent, ou minuté au-delà de la durée du clip = à regarder à nouveau)"""
+    from .comprendre import minutage_faux
+    return "comprendre" in m and not minutage_faux(m.get("comprendre"), m.get("duree"))
 
 
 def clips_actu(sujet, arts, utilises, n=5, quand=None):
@@ -215,7 +221,7 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
         vu, d = _vu(p["url"])
         vieux = vu and not any(t.get("pos") for m in vu.get("medias", []) for t in m.get("textes_ecran") or [])
         # 08/12 (leçon raconte-donc-montre) : clip regardé avant que Gemini le comprenne en entier → on le regarde à nouveau
-        vieux = vieux or (vu and any(m.get("type") == "video" and "comprendre" not in m for m in vu.get("medias", [])))
+        vieux = vieux or (vu and any(m.get("type") == "video" and not _compris(m) for m in vu.get("medias", [])))
         if vu is None or vieux:              # regardé avant la lecture de la position du score : on regarde à nouveau
             try: vu = x.regarder(p["url"], gros_oeil=False); d = _vu(p["url"])[1]
             except Exception as e: print("  clip illisible :", p["url"], str(e)[:100], flush=True); continue
