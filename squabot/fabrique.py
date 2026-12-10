@@ -1044,7 +1044,10 @@ def preparer_images(v, theme, dossier):
                 if p["_debut"] < 0.1 and k == 0: vis = {**vis, "_ouverture": True}   # leçon ouverture-nette
                 # 10/12 (Ronaldo) : un passage choisi seconde par seconde sur le découpage (« passages_exacts ») n'est pas recalé
                 # sur les coups : le recalage (11 → 14,4 s) avait mangé les images des plans suivants.
-                exact = v.get("passages_exacts") and isinstance(vis.get("debut"), (int, float))
+                # (le relais et la tournée écrivent en regardant la planche du clip, seconde par seconde : leurs secondes sont
+                # gardées telles quelles, ni « action audible » ni « montrer ce qui est dit » — leçon recalage-respecte-le-recit)
+                exact = (v.get("passages_exacts") or str(v.get("redige_par") or "").startswith("claude")) and isinstance(vis.get("debut"), (int, float))
+                if exact: vis = {**vis, "cale": True}
                 if n_clips == 1 and not exact and not vis.get("rappel") and (ACTION.search(str(p.get("texte", ""))) or ACTION.search(_phrase(v, p))):
                     vis = {**vis, "_action": True}        # leçon action-audible : le passage est calé sur les coups qu'on entend
                 if n_clips == 1 and p.get("_arret_t") is not None:

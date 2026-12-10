@@ -186,7 +186,8 @@ def main(a):
         if a[1] == "veille": passerelle.veille()
         if a[1] == "fichiers": passerelle.fichiers()
         if a[1] == "diagnostic": passerelle.diagnostic()
-        elif a[1] not in ("tour", "veille", "fichiers", "diagnostic"): print(passerelle.lire())
+        if a[1] == "purger": print("boîte du relais :", passerelle.purger_boite(), "fichier(s) retiré(s)")
+        elif a[1] not in ("tour", "veille", "fichiers", "diagnostic", "purger"): print(passerelle.lire())
     elif cmd == "express":                          # 08/12 : moment fort sur 𝕏 → vidéo publiée en moins de 2 h
         from .express import lancer
         lancer()

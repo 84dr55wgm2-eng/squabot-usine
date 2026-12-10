@@ -861,7 +861,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
-    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons",
 ]
 
 
@@ -3554,7 +3554,7 @@ def test_passages_choisis_respectes():
     assert passerelle.recouvrements(v) == []
     assert 'v["passages_exacts"] = True' in open("squabot/passerelle.py", encoding="utf-8").read()
     src = open("squabot/fabrique.py", encoding="utf-8").read()
-    assert 'exact = v.get("passages_exacts")' in src and "n_clips == 1 and not exact and not vis.get(\"rappel\")" in src
+    assert 'exact = (v.get("passages_exacts") or' in src and "n_clips == 1 and not exact and not vis.get(\"rappel\")" in src
 
 
 def test_sous_titre_hors_plan_3d():
@@ -3892,6 +3892,7 @@ def test_recalage_respecte_le_recit(tmp_path, monkeypatch):
     src = _src("fabrique")
     assert 'bornes=vis.get("_bornes")' in src and "ordre_du_recit(v[\"_plans\"])" in src and "RECALES.append" in src
     assert 'if vis.get("_action") and not rappel and not cale:' in src and "caler_les_plans(v)" in src
+    assert 'str(v.get("redige_par") or "").startswith("claude")' in src and 'if exact: vis = {**vis, "cale": True}' in src
     # correction précise sans rejet : le plan signalé par la vision ET déplacé par le moteur reprend la seconde du rédacteur
     v = {"script": "Il dort. Un passant approche. Le chien relève la tête et le fixe. Puis il se lève.",
          "plans": [{"a": "Il dort", "visuels": [{"x": X, "debut": 2.5}]}, {"a": "Un passant", "visuels": [{"x": X, "debut": 8.0}]},
@@ -3916,3 +3917,43 @@ def test_recalage_respecte_le_recit(tmp_path, monkeypatch):
     non5 = lambda t: {"plans": [{"n": n, "montre": "non"} for n in (1, 2, 3, 4, 5)]}
     pb = vision.regarder(dict(vv), mp4b, decrire_f=lambda f: "une voiture de course", juger=non5)
     assert len(pb) == 5 and all(p["gravite"] == "grave" for p in pb)
+
+
+def test_boite_du_relais_sans_doublons(tmp_path, monkeypatch):
+    """10/12 (relais) : 30 demandes dans la boîte pour une douzaine de créneaux (la même demande redéposée à chaque passage,
+    des créneaux passés ou déjà pourvus) ; le tri « plus de 24 h » lisait la date du fichier, qui est celle du clone : rien
+    n'était jamais retiré, et le relais (8 demandes par passage) écrivait des scripts pour rien."""
+    import datetime, json
+    from zoneinfo import ZoneInfo
+    from squabot import config, passerelle as P
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    monkeypatch.setattr(P, "_pousser_boite", lambda d: False)
+    b, a = P.BOITE(), P.ATTENTE(); b.mkdir(parents=True); a.mkdir(parents=True)
+    paris = datetime.datetime.now(ZoneInfo("Europe/Paris"))
+    demain, hier = (paris + datetime.timedelta(days=1)).strftime("%Y-%m-%d"), (paris - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+    ott = datetime.datetime.now(ZoneInfo("America/Toronto"))
+    t = lambda h: (ott - datetime.timedelta(hours=h)).strftime("%m%d-%H%M%S")
+    def demande(rid, h=1, attente=True, clip=True):
+        (b / f"{t(h)}-{rid}.md").write_text("x")
+        if attente: (a / f"{rid}.json").write_text("{}")
+        if clip: (b / f"{rid}-clip1.jpg").write_bytes(b"x")
+    demande(f"wtfclub-{demain}-1730", 5); demande(f"wtfclub-{demain}-1730", 3); demande(f"wtfclub-{demain}-1730", 1)   # 3 fois la même
+    demande(f"story2fou-{hier}-1000")                         # créneau passé
+    demande(f"glitch2fou-{demain}-1500")                      # créneau pourvu par une vidéo prête
+    demande(f"frigodrama-{demain}-0700", attente=False)       # plus demandée (répondue ou abandonnée)
+    demande(f"frigodrama-{demain}-1230")                      # à garder
+    (b / f"{t(2)}-bot-curiosite-du-jour.md").write_text("x")  # autre message récent : gardé
+    (b / f"{t(30)}-bot-vieille-question.md").write_text("x")  # autre message de plus de 24 h : retiré
+    vids = [{"compte": "glitch2fou", "date_prevue": f"{demain} 15:00", "statut": "prete"},
+            {"compte": "frigodrama", "date_prevue": f"{demain} 12:30", "statut": "rejete"}]
+    n = P.purger_boite(vids)
+    reste = sorted(f.name[12:] if f.suffix == ".md" else f.name for f in b.iterdir())
+    assert reste == ["bot-curiosite-du-jour.md", f"frigodrama-{demain}-1230-clip1.jpg", f"frigodrama-{demain}-1230.md",
+                     f"wtfclub-{demain}-1730-clip1.jpg", f"wtfclub-{demain}-1730.md"], reste
+    assert len(list(b.glob(f"*-wtfclub-{demain}-1730.md"))) == 1 and list(b.glob(f"{t(1)[:9]}*-wtfclub-*"))     # la plus récente
+    assert sorted(f.name for f in a.iterdir()) == [f"frigodrama-{demain}-1230.json", f"wtfclub-{demain}-1730.json"] and n >= 9
+    # une nouvelle demande du même identifiant remplace l'ancienne
+    monkeypatch.setattr(P, "purger_boite", lambda vids=None: 0)
+    P.en_boite(f"SCRIPT À ÉCRIRE id=wtfclub-{demain}-1730\nsujet")
+    assert len(list(b.glob(f"*-wtfclub-{demain}-1730.md"))) == 1
+    assert "purger_boite()" in _src("passerelle") and '"purger"' in _src("__main__")

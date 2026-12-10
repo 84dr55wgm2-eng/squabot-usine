@@ -2261,5 +2261,16 @@
   "motif": "la voix dit",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "boite-du-relais-sans-doublons": {
+  "id": "boite-du-relais-sans-doublons",
+  "date": "2026-12-10",
+  "symptome": "Boîte du relais : 30 demandes d'écriture pour une douzaine de créneaux. La même demande était redéposée à chaque passage, des créneaux passés ou déjà pourvus restaient, et le tri « plus de 24 h » lisait la date du fichier (celle du clone) : rien n'était jamais retiré. Le relais, qui lit 8 demandes par passage, écrivait des scripts pour rien.",
+  "regle": "Une seule demande par identifiant (la plus récente). Une demande de script n'est gardée que si son créneau n'est ni passé ni pourvu et qu'elle est toujours en attente ; un autre message est gardé 24 h d'après l'heure de son nom ; une planche sans demande est retirée.",
+  "garde": "passerelle.purger_boite (appelée par en_boite, commande « passerelle purger ») ; test_boite_du_relais_sans_doublons.",
+  "etape": "ecriture",
+  "motif": "boîte du relais",
+  "depuis": "2026-12-10",
+  "statut": "reglee"
  }
 }

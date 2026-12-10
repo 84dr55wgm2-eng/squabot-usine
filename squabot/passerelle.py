@@ -100,12 +100,70 @@ def _pousser_boite(d):
     return False
 
 
+ID_DEMANDE = re.compile(r"^\d{4}-\d{6}-(.+)$")                      # « 1210-143000-<id> » : horodatage (Ottawa) puis l'identifiant
+CRENEAU_ID = re.compile(r"^([a-z0-9]+)-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})$")
+
+
+def _age_h(nom, maintenant=None):
+    """Âge en heures d'un fichier de la boîte d'après l'horodatage de son NOM (après un clone, toutes les dates de fichier
+    sont celles du clone : le tri « plus de 24 h » sur la date du fichier ne retirait jamais rien)."""
+    try:
+        maintenant = maintenant or datetime.datetime.now(ZoneInfo("America/Toronto"))
+        t = datetime.datetime.strptime(f"{maintenant.year}{nom[:11]}", "%Y%m%d-%H%M%S").replace(tzinfo=ZoneInfo("America/Toronto"))
+        if t > maintenant + datetime.timedelta(days=1): t = t.replace(year=t.year - 1)
+        return (maintenant - t).total_seconds() / 3600
+    except Exception: return 0.0
+
+
+def purger_boite(vids=None):
+    """10/12 (relais : 30 demandes dans la boîte pour une douzaine de créneaux, dont des créneaux passés ou déjà pourvus ; le
+    relais lit 8 demandes par passage et perdait son temps sur des doublons). Ne restent que les demandes utiles : la plus
+    récente par identifiant ; un script dont le créneau n'est pas passé, pas pourvu, et toujours demandé ; un autre message
+    de moins de 24 h ; les planches des demandes gardées. Les demandes en attente d'un créneau passé sont retirées aussi.
+    → nombre de fichiers retirés."""
+    d, n = BOITE(), 0
+    if not d.exists(): return 0
+    att = ATTENTE()
+    def pourvu(cid, creneau):
+        nonlocal vids
+        if vids is None:
+            from . import redacteur
+            vids = redacteur.videos()
+        return any(w.get("compte") == cid and str(w.get("date_prevue", ""))[:16] == creneau
+                   and w.get("statut") not in ("rejete", "perimee", "essai") for w in vids)
+    for f in (att.glob("*.json") if att.exists() else []):                 # demande en attente d'un créneau passé ou déjà pourvu
+        c = CRENEAU_ID.match(f.stem)
+        if not c: continue
+        creneau = f"{c.group(2)} {c.group(3)}:{c.group(4)}"
+        if minutes_avant(creneau) < 0 or pourvu(c.group(1), creneau): f.unlink(); n += 1
+    par = {}
+    for f in sorted(d.glob("*.md")):
+        m = ID_DEMANDE.match(f.stem)
+        par.setdefault(m.group(1) if m else f.stem, []).append(f)
+    gardes = set()
+    for rid, l in par.items():
+        for f in l[:-1]: f.unlink(); n += 1                                # doublons : seule la plus récente compte
+        f, c = l[-1], CRENEAU_ID.match(rid)
+        if c:
+            creneau = f"{c.group(2)} {c.group(3)}:{c.group(4)}"
+            perime = minutes_avant(creneau) < 0 or not (att / f"{rid}.json").exists() or pourvu(c.group(1), creneau)
+        else: perime = _age_h(f.name) > 24
+        if perime: f.unlink(); n += 1
+        else: gardes.add(rid)
+    for j in d.glob("*.jpg"):                                              # planche d'une demande qui n'existe plus
+        if re.sub(r"-clip\d+$", "", j.stem) not in gardes: j.unlink(); n += 1
+    return n
+
+
 def en_boite(texte, complet=None):
     """Range le message entier dans la boîte du relais. → nom du fichier. Jamais bloquant."""
     try:
         d = BOITE(); d.mkdir(parents=True, exist_ok=True)
-        for vieux in list(d.glob("*.md")) + list(d.glob("*.jpg")):     # une demande restée 24 h sans réponse n'a plus d'intérêt
-            if datetime.datetime.now().timestamp() - vieux.stat().st_mtime > 86400: vieux.unlink()
+        m0 = re.search(r"id=([\w.-]+)", texte)
+        if m0:                                                             # la nouvelle demande remplace l'ancienne du même identifiant
+            for vieux in d.glob(f"*-{m0.group(1)}.md"): vieux.unlink()
+        try: purger_boite()
+        except Exception as e: print("  boîte du relais : purge impossible,", str(e)[:80], flush=True)
         h = datetime.datetime.now(ZoneInfo("America/Toronto"))
         m = re.search(r"id=([\w.-]+)", texte)
         nom = h.strftime("%m%d-%H%M%S-") + (m.group(1) if m else re.sub(r"[^a-z0-9]+", "-", texte[:30].lower()).strip("-")) + ".md"
