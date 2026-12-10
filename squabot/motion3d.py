@@ -84,7 +84,7 @@ SONS = {"verre": ((0.0, "whoosh-slow-soft", 0.4), (0.25, "foley-glass-slide", 0.
 
 
 # 10/12 (essai Yamal : sous-titres posés sur le texte du plan 3D) : hauteur libre de chaque modèle, mesurée sur ses images
-Y_SOUS = {"verre": 1640, "score3d": 1500, "podium3d": 1560, "liquide": 260, "texte3d": 1500, "anneau": 1460,
+Y_SOUS = {"verre": 1640, "score3d": 1500, "podium3d": 1560, "liquide": 260, "texte3d": 1500, "anneau": 360,
           "orbe": 1540, "carte3d": 1540, "pieces": 660, "globe3d": 370}
 
 
