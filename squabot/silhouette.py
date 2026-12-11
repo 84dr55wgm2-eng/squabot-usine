@@ -162,7 +162,7 @@ class Suiveur:
         return m if (m & self.m).sum() / max(1, (m | self.m).sum()) >= ACCORD else None
 
 
-def lisser(m, rayon=7):
+def lisser(m, rayon=3):
     """Contour propre : les dents de scie et les petits creux (entre deux pattes, sous un museau) sont comblés, la forme reste."""
     import numpy as np, cv2
     m8 = m.astype(np.uint8) * 255
@@ -189,7 +189,7 @@ def eclairer(image, m, couleur=(255, 255, 255), force=1.0):
     large = cv2.dilate(m8, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * MARGE + 1, 2 * MARGE + 1)))
     dehors = cv2.distanceTransform(255 - large, cv2.DIST_L2, 5)[..., None]          # pixels jusqu'au bord de la forme élargie
     dedans_d = cv2.distanceTransform(large, cv2.DIST_L2, 5)[..., None]
-    dedans = np.clip(dedans_d / 4.0, 0, 1)                                           # 1 dans la forme, bord adouci sur 4 px
+    dedans = cv2.GaussianBlur(m8, (0, 0), 2.5).astype(np.float32)[..., None] / 255    # le VRAI sujet seul reste clair : la marge baisse comme le fond
     lueur = np.where(dehors > 0, np.exp(-dehors / 12.0), 0).astype(np.float32)       # s'éteint en ~35 px, pareil partout
     trait = np.clip(1 - np.abs(dehors - dedans_d + TRAIT / 2) / (TRAIT / 2 + 1), 0, 1).astype(np.float32)     # ligne de TRAIT px
     x = image[b:d, a:c_].astype(np.float32)
