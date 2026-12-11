@@ -5961,3 +5961,17 @@ def test_monid_jamais_payant(tmp_path, monkeypatch):
     assert monid.appeler("run", {"provider": "apify", "endpoint": "/youtube/transcript", "input": {}}, env) == (0, "accès payant : refusé")
     assert partis == ["/free/web/search", "/promo/v1/image"]
     assert not monid._prix_nul({"price": {"type": "TIERED", "amount": {"value": 0}, "tiers": [{}]}})
+
+
+def test_oreille_regroupe_les_sons():
+    """11/12 : l'oreille (CED-tiny) complète SenseVoice (sifflet, choc, cri, foule). Elle regroupe les notes en
+    événements horodatés et ne donne au rédacteur que les réactions, jamais la parole ni la musique de fond."""
+    from squabot import oreille
+    inst = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 6.0]
+    ev = oreille.evenements(inst, {"sifflet": [0, 0.6, 0.7, 0, 0, 0, 0.5], "parole": [0.9] * 7, "rire": [0.1] * 7})
+    sif = [e for e in ev if e["quoi"] == "sifflet"]
+    assert len(sif) == 2 and sif[0]["de"] <= 0.5 and sif[0]["a"] >= 1.0 and sif[0]["force"] == 0.7
+    assert not [e for e in ev if e["quoi"] == "rire"]
+    p = oreille.phrase(ev)
+    assert "sifflet" in p and "parole" not in p
+    assert oreille.ecouter("/nulle/part.mp4") == []        # jamais d'exception : le reste de la fabrique continue

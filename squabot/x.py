@@ -647,7 +647,10 @@ def regarder(url, gros_oeil=None):
     # 08/12 (créateur : « le bot est aveugle ») : Gemini regarde la 1re vidéo EN ENTIER avec le son → découpage minuté
     vid = [m for m in vu["medias"] if m.get("type") == "video"]
     if vid and video_1:
-        from . import comprendre
+        from . import comprendre, oreille
+        # 11/12 : l'oreille note les réactions (sifflet, choc, cri, foule) à la seconde ; seuils pas encore calibrés →
+        # on enregistre pour mesurer, le rédacteur ne les reçoit pas encore
+        vid[0]["oreille"] = oreille.ecouter(video_1)
         # 10/12 : les réponses du public sont des indices (« passe de Valverde », « pied gauche »), jamais des faits
         vid[0]["comprendre"] = comprendre.clip(video_1, vid[0].get("paroles"), (vu.get("post") or {}).get("texte", ""), THEME_COURANT[0],
                                                coupes=vid[0].get("coupes"), indices=_indices(vu), preuve=d / "mesures_1.jpg",
