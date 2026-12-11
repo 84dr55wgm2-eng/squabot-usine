@@ -144,6 +144,10 @@ def controler(v, autres=()):
         return next((i for i in range(len(mots_s)) if c and mots_s[i:i + len(c)] == c), None)
     reperes = [(_pos(p.get("a")), i, p) for i, p in enumerate(plans)]
     reperes = [r for r in reperes if r[0] is not None]
+    # 11/12 (Blanc/Nasri jetée au recontrôle pour « ~1 s » d'écart ESTIMÉ, alors que la vidéo finie était bonne) : cette
+    # règle prévoit, avant fabrication, si le clip suffira. Une fois la vidéo fabriquée, c'est l'image réelle qui juge
+    # (image figée, écran noir) : l'estimation ne jette plus une vidéo déjà faite.
+    if v.get("video_url"): reperes = []
     for k, (pos, i, p) in enumerate(reperes):
         fin_mots = reperes[k + 1][0] if k + 1 < len(reperes) else len(mots_s)
         besoin_p = max(0, fin_mots - pos) / MOTS_SECONDE + float(p.get("pause") or 0)

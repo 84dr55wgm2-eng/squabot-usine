@@ -2761,5 +2761,15 @@
   "motif": "logo flouté|flou sur un objet",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "estimation-ne-jette-pas-une-video-faite": {
+  "id": "estimation-ne-jette-pas-une-video-faite",
+  "symptome": "11/12 : « Laurent Blanc chambre Nasri » (LE BALLON) fabriquée, notée 8,5 par le monteur, puis jetée au recontrôle d'avant publication pour « le clip s'arrête à 45 s mais la phrase va jusqu'à ~46 s ». Planche regardée en entier : la fin n'est pas figée, la vidéo était bonne.",
+  "regle": "La règle « assez de clip pour la phrase » est une estimation d'avant fabrication (2,6 mots par seconde). Une vidéo déjà fabriquée est jugée sur son image réelle (image figée, écran noir), jamais rejetée sur cette estimation.",
+  "garde": "qualite.controler (règle ignorée quand la vidéo a un fichier)",
+  "etape": "controle",
+  "motif": "le clip s'arrête à",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
