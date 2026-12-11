@@ -2,7 +2,7 @@ name: Banc d'essai
 on:
   workflow_dispatch:
     inputs:
-      extraits: {description: "nom=lien@début en secondes (espace entre chaque)", required: true}
+      extraits: {description: "nom=lien@début en secondes (espace entre chaque) ; ou --tri genre=lien … (large, sombre, partie)", required: true}
 permissions: {contents: read}
 jobs:
   banc:
@@ -30,4 +30,4 @@ jobs:
           ls banc/*.mp4 >/dev/null 2>&1 || { echo "aucun extrait"; exit 1; }
           gh release view banc -R 84dr55wgm2-eng/squabot >/dev/null 2>&1 \
             || gh release create banc -R 84dr55wgm2-eng/squabot --title "Banc d'essai" --notes "Extraits fixes pour comparer les outils" --prerelease
-          gh release upload banc banc/*.mp4 banc/banc.json -R 84dr55wgm2-eng/squabot --clobber
+          gh release upload banc banc/*.mp4 banc/*.json -R 84dr55wgm2-eng/squabot --clobber
