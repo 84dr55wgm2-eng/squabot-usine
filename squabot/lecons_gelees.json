@@ -2851,5 +2851,15 @@
   "motif": "refus perdu",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "zoom-du-realisateur-suit-le-sujet": {
+  "id": "zoom-du-realisateur-suit-le-sujet",
+  "symptome": "Ronaldo v4, planche regardée : sur le plan du joueur qui s'excuse, le cadre était posé sur le score incrusté et un panneau, le joueur coupé au bord. Un zoom ajouté par le réalisateur déclenchait « viser le score » et coupait le suivi du sujet.",
+  "regle": "Un zoom demandé par le réalisateur veut dire plus serré sur le sujet : le cadre continue de suivre le sujet, et le zoom est réduit (jusqu'à aucun) tant que le sujet ne tient pas entier dans le cadre.",
+  "garde": "fabrique.zoom_qui_tient + suivi gardé quand zoom_par = realisateur",
+  "etape": "fabrication",
+  "motif": "sujet coupé par le bord",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

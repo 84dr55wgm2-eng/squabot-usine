@@ -274,6 +274,13 @@ def choisir_photo(vis, cache, deja, n=4):
         return cands[0][1], cands[0][0]
 
 
+def zoom_qui_tient(z, part, etendue):
+    """Le plus grand zoom ≤ z qui garde le sujet entier : `part` = largeur du cadre vertical dans la source (fraction),
+    `etendue` = (gauche, droite) de ce qu'on suit. Sujet déjà plus large que le cadre, ou rien de vu → pas de zoom."""
+    if not etendue: return 1.0
+    return round(min(float(z), max(1.0, float(part) / (etendue[1] - etendue[0] + 0.04))), 2)
+
+
 def centre_score(vis):
     """Zoom demandé sans cadrage : on vise le score incrusté lu par l'OCR (le plus proche du passage montré)."""
     tid = vis["x"].rstrip("/").split("/")[-1].split("?")[0]
@@ -368,7 +375,9 @@ def preparer_clip(vis, cache, duree):
     if not medias: print(f"  rien à télécharger sur {vis['x']}", flush=True); return None
     f = medias[min(len(medias), int(vis.get("media", 1))) - 1]
     if f.suffix.lower() != ".mp4": return {"photo": str(f)}
-    if (vis.get("zoom") or 1) > 1 and not isinstance(vis.get("centre"), list):
+    # 11/12 (Ronaldo v4, planche regardée : le joueur qui s'excuse coupé au bord, le cadre posé sur le score et un panneau) :
+    # un zoom « du réalisateur » veut dire « plus serré sur le sujet », pas « vise le score » → le cadre suit le sujet
+    if (vis.get("zoom") or 1) > 1 and not isinstance(vis.get("centre"), list) and vis.get("zoom_par") != "realisateur":
         vis = {**vis, "centre": centre_score(vis)}
     try:                                  # textes lus à l'écran par la veille 𝕏 (repérer les sous-titres anglais)
         vu = config.RACINE / "data" / "x" / "vus" / vis["x"].rstrip("/").split("/")[-1].split("?")[0] / "vu.json"
@@ -753,7 +762,8 @@ def vertical(f, d, vis, duree):
         b = bords_noirs(str(f), debut, duree)
         axe = ax
         cible = vis.get("cible_x")
-        if cible is None and z == 1 and not isinstance(vis.get("centre"), list) and os.environ.get("SQUABOT_SUIVI") != "0":
+        serre = vis.get("zoom_par") == "realisateur"
+        if cible is None and (z == 1 or serre) and not isinstance(vis.get("centre"), list) and os.environ.get("SQUABOT_SUIVI") != "0":
             # 10/12 (leçon cadre-suit-le-sujet) : le cadre vertical SUIT ce qu'on regarde au lieu de rester sur un centre fixe.
             # Personne, animal, véhicule : la piste la plus importante. Match en plan large : le ballon, sinon le groupe de joueurs.
             # Zone morte + vitesse limitée + lissage : la caméra ne tremble pas. Rien de net à suivre → centre du mouvement, comme avant.
@@ -761,7 +771,11 @@ def vertical(f, d, vis, duree):
             e, quoi = suivi.axe(str(f), debut, min(12.0, duree * max(1.0, vit) + 0.6))
             if e:
                 axe = e; print(f"    cadre qui suit : {quoi.get('classe')} (présent {quoi.get('presence', 0):.0%}, course {quoi.get('course', 0):.0%}, dans le cadre {quoi.get('tenue', 0):.0%})", flush=True)
-                if quoi.get("zoom", 1) > 1 and not large:
+                if serre and z > 1:
+                    z = zoom_qui_tient(z, quoi.get("part", 1.0), suivi.etendue(str(f), debut, min(8.0, duree * max(1.0, vit) + 0.5)))
+                    cy = quoi.get("cy", cy)
+                    print(f"    zoom du réalisateur gardé à ×{z:g} (le sujet reste entier dans le cadre)", flush=True)
+                if quoi.get("zoom", 1) > z and not large:
                     # 10/12 (Mbappé–Arsenal, planche regardée : joueurs minuscules au-dessus d'une pelouse vide) : en plan
                     # large de sport, le cadre se resserre sur le groupe et se pose à sa hauteur
                     z, cy = quoi["zoom"], quoi["cy"]
