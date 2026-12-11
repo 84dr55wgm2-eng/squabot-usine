@@ -5885,3 +5885,19 @@ def test_meme_image_vue_avant_fabrication(tmp_path, monkeypatch):
     assert V.a_l_ecriture({"plans": [{"visuels": [{"x": "https://x.com/a/status/999", "debut": 1.0}]}] * 8}) == []   # clip jamais regardé : pas de reproche
     for f, motif in (("redacteur.py", "variete_image.a_l_ecriture(v)"), ("passerelle.py", "variete_image.a_l_ecriture(v)")):
         assert motif in (Path(__file__).parent.parent / "squabot" / f).read_text(), f
+
+
+def test_monid_reste_gratuit(tmp_path, monkeypatch):
+    """11/12 (créateur : « ils proposent bien plus encore », gratuit jusqu'à 200 appels/jour) : le bot s'arrête avant la
+    limite gratuite, ne part jamais sans clé, et n'imprime que la forme des réponses (journal public)."""
+    from squabot import monid, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    monkeypatch.delenv("MONID_API_KEY", raising=False)
+    assert monid.appeler("run", {}) == (0, "pas de clé")
+    vus = []
+    env = lambda a, c: (vus.append(a), (200, {"ok": True}))[1]
+    for _ in range(monid.PAR_HEURE): assert monid.appeler("run", {}, env)[0] == 200
+    assert monid.appeler("run", {}, env) == (0, "limite gratuite atteinte") and len(vus) == monid.PAR_HEURE
+    assert monid.PAR_JOUR < 200 and monid.PAR_HEURE < 50
+    f = monid.forme({"data": [{"texte": "secret", "n": 3}], "id": "abc"})
+    assert "secret" not in str(f) and "abc" not in str(f) and f["data"][0] == {"texte": "str", "n": "int"}

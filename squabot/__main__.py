@@ -269,6 +269,9 @@ def main(a):
     elif cmd == "plume":                            # 11/12 : étudier la plume des créateurs nommés par chaque chaîne
         from .plume import passage
         passage((a[1] if len(a) > 1 and a[1] != "tous" else None), int(a[2]) if len(a) > 2 else 2)   # « plume tous 6 » : rattrapage
+    elif cmd == "monid-essai":                      # 11/12 : premier contact avec Monid (lectures publiques gratuites)
+        from .monid import essai
+        essai()
     elif cmd == "reference-drive":                  # 10/12 : planches d'une vidéo déposée par le créateur dans le Drive
         from .reference import depuis_drive
         depuis_drive()
