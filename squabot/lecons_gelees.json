@@ -2911,5 +2911,25 @@
   "motif": "refus du conseiller",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "declaration-expliquee-au-novice": {
+  "id": "declaration-expliquee-au-novice",
+  "symptome": "Short « Henry sur Mbappé » : cinq phrases allusives (plateau CBS, « ce qu'il encaisse ») que seul un initié comprend ; le même moment expliqué pas à pas par un autre créateur fait 60 000 vues.",
+  "regle": "Une déclaration ou une polémique se raconte pour celui qui ne suit pas : enjeu, contexte (qui, où, après quoi), ce qui est dit mot pour mot puis redit simplement, pourquoi ça fait du bruit, question. Chaque nom propre est expliqué en quelques mots. 40 à 55 secondes.",
+  "garde": "recettes/redacteur.REGLES_ACTU (POUR CELUI QUI NE SUIT PAS)",
+  "etape": "ecriture",
+  "motif": "script allusif",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "oeil-local-reponse-courte": {
+  "id": "oeil-local-reponse-courte",
+  "symptome": "L'œil local mettait 20 à 30 s par image (176 s la première) pour situer un sujet.",
+  "regle": "Mesurer avant d'accepter une lenteur : l'œil lit l'image en 2 s et écrit à 5 mots par seconde. Image réduite à 448 px, réponse limitée aux seuls cadres : 2 à 10 s, mêmes cadres.",
+  "garde": "vision._petite + vision.localiser_tous (réponse courte)",
+  "etape": "fabrication",
+  "motif": "œil local lent",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

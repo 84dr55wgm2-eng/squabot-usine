@@ -759,7 +759,7 @@ def etendue(mp4, debut, duree, n=8, seuil=0.3):
 
 
 OBJETS_DECOR = {"bus", "camion", "écran", "ordinateur", "téléphone"}     # ce qui est rarement le sujet d'un plan
-DESIGNES = [0]                  # nombre de plans cadrés par l'œil local dans cette fabrication (il est lent : ~30 s par image)
+DESIGNES = [0]                  # nombre de plans cadrés par l'œil local dans cette fabrication (2 à 10 s par image depuis le 11/12)
 DESIGNES_MAX = 4
 
 

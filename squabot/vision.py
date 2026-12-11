@@ -222,6 +222,18 @@ def localiser(image, cible):
     return lire_cadre(rep)
 
 
+def _petite(image, cote=448):
+    """Copie de l'image ramenée à `cote` px de grand côté (l'œil local n'a pas besoin de plus pour situer un sujet)."""
+    from PIL import Image
+    try:
+        im = Image.open(image)
+        if max(im.size) <= cote: return image
+        k = cote / max(im.size); f = Path(tempfile.gettempdir()) / f"oeil_{os.getpid()}_{Path(str(image)).stem}.jpg"
+        im.convert("RGB").resize((round(im.width * k), round(im.height * k)), Image.LANCZOS).save(f, quality=92)
+        return f
+    except Exception: return image
+
+
 def lire_cadres(rep):
     """Tous les cadres « [x1, y1, x2, y2] » (millièmes) d'une réponse → [(x, y, l, h)] en fractions, sans les cadres absurdes."""
     out = []
@@ -237,11 +249,14 @@ def localiser_tous(image, cible):
     local situe TOUT ce qui correspond à `cible` (« the penguins », « thick slices of meat ») → [(x, y, l, h)], vide si
     rien (vérifié : il ne trouve pas de raton sur une image de pingouins)."""
     m, p = _charger()
-    q = (f"Locate every instance of: {cible}. Answer only JSON: "
-         '[{"bbox_2d": [x1, y1, x2, y2], "label": "..."}]')
-    msgs = [{"role": "user", "content": [{"type": "image", "image": str(image)}, {"type": "text", "text": q}]}]
+    # 11/12 (créateur : « 20 à 30 s par image, c'est abusé ») : mesuré, l'œil LIT l'image en 2 s et ÉCRIT à 5 mots/s ; le
+    # temps partait dans sa réponse (JSON + étiquettes, 83 jetons) et dans l'image pleine taille (176 s la première).
+    # Image réduite à 448 px et réponse réduite aux seuls cadres (41 jetons) : 10 s, mêmes cadres.
+    q = (f"Locate every instance of: {cible}. Answer only the boxes, nothing else, like: "
+         "[x1, y1, x2, y2]; [x1, y1, x2, y2]")
+    msgs = [{"role": "user", "content": [{"type": "image", "image": str(_petite(image))}, {"type": "text", "text": q}]}]
     x = p.apply_chat_template(msgs, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt")
-    o = m.generate(**x, max_new_tokens=220, do_sample=False)
+    o = m.generate(**x, max_new_tokens=110, do_sample=False)
     return lire_cadres(p.batch_decode(o[:, x["input_ids"].shape[1]:], skip_special_tokens=True)[0])
 
 
