@@ -2841,5 +2841,15 @@
   "motif": "miniature floue",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "refus-du-relais-garde-en-memoire": {
+  "id": "refus-du-relais-garde-en-memoire",
+  "symptome": "Le rédacteur redemandait un script sur un clip déjà refusé le matin (le rat frappé du pied, la pizza de 15,8 s) : la mémoire des refus était bien écrite par la récolte, mais l'atelier ne l'enregistrait pas dans le dépôt, elle était perdue à chaque passage.",
+  "regle": "Tout fichier de mémoire écrit par un atelier figure dans sa liste d'enregistrement : la mémoire des refus (matiere_refusee.json) est enregistrée par la passerelle et par le rédacteur.",
+  "garde": "passerelle.yml et redacteur.yml ajoutent data/analyse/matiere_refusee.json",
+  "etape": "ecriture",
+  "motif": "refus perdu",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
