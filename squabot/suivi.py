@@ -215,42 +215,163 @@ def ballons(im, det):
     return [d for d in det if d[5] != kb] + gardes, sum(1 for d in gardes if d in fins)
 
 
-def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5):
+DENSE, SURCOUT = 15, 1.6        # jusqu'à 15 images analysées par seconde là où ça bouge ; au plus 60 % d'images en plus
+
+
+def survol(mp4, debut=0.0, duree=None):
+    """Mouvement mesuré sur TOUTES les images du passage, sans IA : {"ips", "t": [instants], "d": [différence avec
+    l'image d'avant, 0-1]}. Une image 96×54 en gris suffit ; 8 s de vidéo se survolent en moins d'une seconde."""
+    import numpy as np
+    cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{debut:g}"] + (["-t", f"{duree:g}"] if duree else []) + \
+          ["-i", str(mp4), "-vf", "scale=96:54,format=gray", "-f", "rawvideo", "-"]
+    try: r = subprocess.run(cmd, capture_output=True, timeout=120)
+    except (subprocess.TimeoutExpired, OSError): return {}
+    n = len(r.stdout) // (96 * 54)
+    if n < 4: return {}
+    im = np.frombuffer(r.stdout[:n * 96 * 54], np.uint8).reshape(n, 54, 96).astype(np.int16)
+    d = np.abs(im[1:] - im[:-1]).mean(axis=(1, 2)) / 255
+    ips = _ips(mp4) or 30.0
+    return {"ips": ips, "t": [round((i + 1) / ips, 4) for i in range(n - 1)], "d": [round(float(v), 5) for v in d]}
+
+
+def _ips(mp4):
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate",
+                            "-of", "csv=p=0", str(mp4)], capture_output=True, text=True, timeout=30)
+        a, _, b = r.stdout.strip().partition("/"); return float(a) / float(b or 1)
+    except (ValueError, ZeroDivisionError, OSError, subprocess.TimeoutExpired): return None
+
+
+SAUT = 0.06                     # le sujet a bougé de plus de 6 % de la largeur entre deux regards : on regarde entre les deux
+
+
+def _regarder(cap, debut, t):
+    """Une image du passage → (détections, ballons relus par tuiles, visages) ou None si l'image manque."""
+    import cv2
+    cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000); ok, im = cap.read()
+    if not ok: return None
+    det, k = ballons(im, sans_tribunes(im, detecter(im, 0.12)))       # ballon trop petit pour l'image réduite : relu par tuiles
+    return det, k, (visages(im) if any(d[5] == 0 and d[3] - d[1] >= GROS_PLAN for d in det) else [])
+
+
+def _dedans(a, b):
+    """Part de la boîte a qui se trouve à l'intérieur de la boîte b."""
+    l = min(a[2], b[2]) - max(a[0], b[0]); h = min(a[3], b[3]) - max(a[1], b[1])
+    return max(0.0, l) * max(0.0, h) / max(1e-6, (a[2] - a[0]) * (a[3] - a[1]))
+
+
+def _prolonger(p, d, t):
+    p["boite"] = d[:4]; p["vu"] = t
+    p["points"].append((round(t, 3), round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)))
+
+
+def _associer(vus):
+    """[(t, détections)] triés par t → pistes. Une piste survit à 0,6 s d'absence (sujet caché, flou de bougé)."""
+    pistes, actives, suivant = [], [], 0
+    for t, det in vus:
+        fortes = [d for d in det if d[4] >= 0.35]; faibles = [d for d in det if d[4] < 0.35]
+        libres = list(actives)
+        prises = []                                                     # boîtes déjà données à une piste sur cette image
+        for lot, mini in ((fortes, 0.25), (faibles, 0.4)):              # d'abord les détections sûres, puis les faibles pour les pistes restées seules
+            # le meilleur recouvrement d'abord, toutes paires confondues : quand un sujet est vu deux fois sur la même image
+            # (corps entier + moitié basse), c'est la boîte la plus fidèle qui garde la piste, pas la première de la liste
+            paires = sorted(((_iou(p["boite"], d), k, n) for k, d in enumerate(lot) for n, p in enumerate(libres)
+                             if p["classe"] == d[5]), reverse=True)
+            fait_d, fait_p = set(), set()
+            for v, k, n in paires:
+                if v <= mini: break
+                if k in fait_d or n in fait_p: continue
+                fait_d.add(k); fait_p.add(n); _prolonger(libres[n], lot[k], t); prises.append(lot[k])
+            libres = [p for n, p in enumerate(libres) if n not in fait_p]
+            restes = [d for k, d in enumerate(lot) if k not in fait_d]
+            for d in restes:
+                # second critère : la boîte a changé de forme d'un coup (deux corps collés, flou) mais le centre est resté
+                # tout près et la taille est voisine → même sujet. Sans lui, une piste jumelle naissait et s'entrelaçait.
+                best, bd = None, 1.0
+                for p in libres:
+                    if p["classe"] != d[5] or t - p["vu"] > 0.35: continue
+                    b = p["boite"]; l = min(b[2] - b[0], d[2] - d[0]); h = min(b[3] - b[1], d[3] - d[1])
+                    r = ((d[2] - d[0]) * (d[3] - d[1])) / max(1e-6, (b[2] - b[0]) * (b[3] - b[1]))
+                    dx = abs((b[0] + b[2]) - (d[0] + d[2])) / 2; dy = abs((b[1] + b[3]) - (d[1] + d[3])) / 2
+                    if dx < 0.5 * l and dy < 0.5 * h and 0.5 <= r <= 2.0 and dx / max(1e-6, l) < bd: best, bd = p, dx / max(1e-6, l)
+                if best is not None: libres.remove(best); _prolonger(best, d, t); prises.append(d)
+                elif lot is fortes and not any(q[5] == d[5] and _dedans(d, q) > 0.6 for q in prises):
+                    # une nouvelle piste ne naît que d'une détection sûre, et jamais d'un morceau d'un sujet déjà suivi
+                    p = {"id": suivant, "classe": d[5], "boite": d[:4], "vu": t, "points": []}
+                    _prolonger(p, d, t); suivant += 1; actives.append(p); pistes.append(p)
+        actives = [p for p in actives if t - p["vu"] <= 0.6]
+    return _recoller([{"id": p["id"], "classe": CLASSES[p["classe"]], "points": p["points"]} for p in pistes if len(p["points"]) >= 2])
+
+
+def _recoller(pistes, attente=0.8, loin=0.12, relais=0.15):
+    """Une piste coupée (deux joueurs qui se croisent, flou) puis reprise par une piste NEUVE du même genre, tout près, de
+    taille voisine : c'est le même sujet, on recolle (y compris quand la neuve naît 0,15 s avant la fin de l'ancienne : relais). La plus proche d'abord ; une piste
+    ne sert qu'une fois. Sans cela, regarder plus souvent multipliait les morceaux (banc du 11/12, duel de foot)."""
+    pistes = sorted(pistes, key=lambda p: p["points"][0][0]); pris = set()
+    for a in pistes:
+        while True:
+            der = a["points"][-1]; best, bd = None, loin
+            for b in pistes:
+                if b is a or id(b) in pris or b["classe"] != a["classe"]: continue
+                deb = b["points"][0]; dt = deb[0] - der[0]
+                if not -relais <= dt <= attente or len(b["points"]) < 2: continue
+                # passage de relais : b naît pendant le dernier souffle de a (même sujet vu deux fois sur une image floue)
+                avant = [q for q in a["points"] if q[0] < deb[0]]
+                if not avant: continue
+                fin = avant[-1]
+                d = max(abs(deb[1] - fin[1]), abs(deb[2] - fin[2])); r = (deb[3] * deb[4]) / max(1e-6, fin[3] * fin[4])
+                if d < bd and 0.5 <= r <= 2.0: best, bd = b, d
+            if best is None: break
+            t0 = best["points"][0][0]
+            a["points"] = [q for q in a["points"] if q[0] < t0] + best["points"]; pris.add(id(best))
+    return [p for p in pistes if id(p) not in pris]
+
+
+def trous(pistes, vus_t, saut=SAUT, ecart_mini=1 / DENSE):
+    """Instants à regarder EN PLUS : le milieu de chaque intervalle où une piste importante saute de plus de `saut`
+    (en fraction de l'image), tant que les deux regards sont espacés de plus de 1/15 s. Les plus grands sauts d'abord."""
+    deja, out = set(round(t, 3) for t in vus_t), []
+    for p in pistes:
+        pts = p["points"]
+        if len(pts) < 3 or max(q[3] * q[4] for q in pts) < 0.004: continue        # piste trop courte ou sujet minuscule
+        for a, b in zip(pts, pts[1:]):
+            d = max(abs(b[1] - a[1]), abs(b[2] - a[2]))
+            if d > saut and b[0] - a[0] > ecart_mini * 1.5:
+                m = round((a[0] + b[0]) / 2, 3)
+                if m not in deja: out.append((d, m)); deja.add(m)
+    return [m for _, m in sorted(out, reverse=True)]
+
+
+def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5, adaptatif=True):
     """Suit les objets du passage. → {"pistes": [{"id", "classe", "points": [(t, cx, cy, l, h, score)]}], "largeur", "hauteur", "instants"}.
-    t est compté depuis `debut`. Une piste survit à 0,6 s d'absence (sujet caché, flou de bougé)."""
-    import numpy as np, cv2
+    t est compté depuis `debut`. Une piste survit à 0,6 s d'absence (sujet caché, flou de bougé).
+    11/12 (créateur : « 8 à 17 % des images pour cadrer, c'est pas suffisant ») : après la grille de base, le bot regarde
+    ENTRE deux regards chaque fois qu'un sujet a fait un grand saut (deux tours au plus, 60 % d'images en plus au maximum) :
+    un passage calme ne coûte rien de plus, un geste rapide est suivi jusqu'à 15 images par seconde."""
+    import cv2
     cap = cv2.VideoCapture(str(mp4))
     if not cap.isOpened() or _session() is None: return None
     L, H = int(cap.get(3)), int(cap.get(4))
-    pistes, actives, suivant, instants, brut, faces = [], [], 0, [], [], []; n_fins = 0
-    n = max(2, int(duree * par_seconde))
-    for i in range(n):
-        t = i / par_seconde
-        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000); ok, im = cap.read()
-        if not ok: break
-        instants.append(t)
-        det, k = ballons(im, sans_tribunes(im, detecter(im, 0.12))); n_fins += k       # ballon trop petit pour l'image réduite : relu par tuiles
-        faces.append(visages(im) if any(d[5] == 0 and d[3] - d[1] >= GROS_PLAN for d in det) else [])
-        brut.append([(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)) for d in det]); fortes = [d for d in det if d[4] >= 0.35]; faibles = [d for d in det if d[4] < 0.35]
-        libres = list(actives)
-        for lot, mini in ((fortes, 0.25), (faibles, 0.4)):              # d'abord les détections sûres, puis les faibles pour les pistes restées seules
-            for d in lot:
-                best, bi = None, mini
-                for p in libres:
-                    if p["classe"] != d[5]: continue
-                    v = _iou(p["boite"], d)
-                    if v > bi: best, bi = p, v
-                if best is not None:
-                    libres.remove(best); best["boite"] = d[:4]; best["vu"] = t
-                    best["points"].append((round(t, 2), round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)))
-                elif lot is fortes:                                    # une nouvelle piste ne naît que d'une détection sûre
-                    p = {"id": suivant, "classe": d[5], "boite": d[:4], "vu": t,
-                         "points": [(round(t, 2), round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2))]}
-                    suivant += 1; actives.append(p); pistes.append(p)
-        actives = [p for p in actives if t - p["vu"] <= 0.6]
+    vus = {}
+    for t in [i / par_seconde for i in range(max(2, int(duree * par_seconde)))]:
+        r = _regarder(cap, debut, t)
+        if r is None: break
+        vus[round(t, 3)] = r
+    budget = int(len(vus) * (SURCOUT - 1)) if adaptatif else 0
+    for _ in range(2):
+        if budget <= 0 or not vus: break
+        plus = trous(_associer(sorted((t, r[0]) for t, r in vus.items())), vus)[:budget]
+        if not plus: break
+        for t in plus:
+            r = _regarder(cap, debut, t)
+            if r is not None: vus[t] = r; budget -= 1
     cap.release()
-    return {"pistes": [{"id": p["id"], "classe": CLASSES[p["classe"]], "points": p["points"]} for p in pistes if len(p["points"]) >= 2],
-            "largeur": L, "hauteur": H, "instants": instants, "brut": brut, "ballons_fins": n_fins, "visages": faces}
+    instants = sorted(vus)
+    brut = [[(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2))
+             for d in vus[t][0]] for t in instants]
+    return {"pistes": _associer([(t, vus[t][0]) for t in instants]), "largeur": L, "hauteur": H, "instants": instants, "brut": brut,
+            "ballons_fins": sum(vus[t][1] for t in instants), "visages": [vus[t][2] for t in instants],
+            "regards_en_plus": len(instants) - max(2, int(duree * par_seconde)) if adaptatif else 0}
 
 
 def sujet(s):

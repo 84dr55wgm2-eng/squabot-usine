@@ -2611,5 +2611,15 @@
   "motif": "atelier",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "suivi-dense-sans-jumelle": {
+  "id": "suivi-dense-sans-jumelle",
+  "symptome": "Le bot ne regardait que 8 à 17 % des images pour cadrer (5 par seconde). En regardant plus souvent là où le sujet bouge, la piste du joueur se coupait en deux : même joueur détecté deux fois sur une image floue (corps entier + moitié basse), piste jumelle, cadrage qui perdait le sujet la moitié du temps (banc du 11/12, duel de foot).",
+  "regle": "Regarder plus d'images là où le sujet saute, jamais partout. Un sujet = une piste. Un morceau d'un sujet déjà suivi ne crée pas de piste, une boîte qui change de forme reste la même piste si le centre n'a pas bougé, et une piste relayée par une neuve au même endroit est recollée. Tout changement du suivi se mesure sur le banc, en grille fixe contre dense.",
+  "garde": "suivi.suivre (regards en plus entre deux sauts, budget +60 %), suivi._associer (meilleur recouvrement d'abord, second critère centre + taille, pas de naissance dans une boîte déjà prise), suivi._recoller (relais de 0,15 s).",
+  "etape": "montage",
+  "motif": "banc",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
