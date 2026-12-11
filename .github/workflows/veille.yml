@@ -42,6 +42,7 @@ jobs:
           pip install PyYAML==6.0.3 yt-dlp==2026.10.26
       - run: python -m squabot tendances || echo "tendances indisponibles"
       - run: python -m squabot veille
+      - run: python -m squabot calendrier || echo "calendrier indisponible"
       - name: Enregistrer dans les données privées
         run: |
           cd donnees

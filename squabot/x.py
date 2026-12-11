@@ -343,6 +343,17 @@ def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 20))):     # 
     conf = _conf()
     etat, etat_f = comptes_suivis(conf)
     a_lire = a_relire(etat, par_passage)
+    # 11/12 (calendrier des matchs) : pendant un match suivi, les comptes réservés aux chaînes « calendrier » (ceux qui
+    # postent les clips du match) sont lus d'abord, même s'ils ont été lus il y a une heure. Le NOMBRE de lectures par
+    # passage ne change pas : on ménage le compte, on choisit mieux.
+    try:
+        from . import calendrier
+        if calendrier.en_cours():
+            chaines = {cid for cid, c in config.comptes().items() if c.get("calendrier") and c.get("actif", True)}
+            devant = [ps for ps, e in etat.items() if e.get("chaine") in chaines][:max(1, par_passage // 2)]
+            a_lire = (devant + [ps for ps in a_lire if ps not in devant])[:par_passage]
+            print(f"  match suivi en cours : {len(devant)} compte(s) de foot lus d'abord", flush=True)
+    except Exception as e: print("  calendrier illisible :", str(e)[:80], flush=True)
     lus = {}
     for ps in a_lire:
         try:

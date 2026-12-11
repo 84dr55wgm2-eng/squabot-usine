@@ -315,6 +315,10 @@ def main(a):
     elif cmd == "veille":
         from .veille import tout_veiller
         tout_veiller()
+    elif cmd == "calendrier":                    # 11/12 : calendrier des matchs (rafraîchi 2 fois par jour au plus)
+        from . import calendrier
+        calendrier.rafraichir_si_vieux()
+        for l in calendrier.programme(): print("  à suivre :", l, flush=True)
     elif cmd == "x":
         from . import x
         if a[1:2] == ["telecharger"]: print("\n".join(x.telecharger(a[2], a[3])))

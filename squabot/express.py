@@ -44,6 +44,17 @@ def lancer():
         for d in passerelle.idees(compte.get("nom", cid), FENETRE_H):
             u = (d.get("liens") or [""])[-1] or d["ligne"][:80]
             if r._cle(u) not in utilises: posts.insert(0, {"url": u, "texte": d["moment"], "buzz": SEUIL, "gemini": True})
+        # 11/12 (créateur : « on connaît les horaires des matchs ») : pendant et juste après un match suivi, les posts qui
+        # citent une des deux équipes passent d'abord ; pendant le match seule une action énorme part, après la fin le
+        # meilleur moment suffit (seuil bas) ; un match = une vidéo.
+        du_match = {}
+        if compte.get("calendrier"):
+            from . import calendrier
+            for p, m in calendrier.moments([p for p in choix.get(cid, []) if r._cle(p["url"]) not in utilises], vids, maintenant):
+                if p["url"] not in du_match: du_match[p["url"]] = m
+            if du_match:
+                posts = [p for p in choix.get(cid, []) if p["url"] in du_match] + [p for p in posts if p["url"] not in du_match]
+                print(f"{cid} : {len(du_match)} moment(s) de match suivi ({', '.join(sorted({m['id'] for m in du_match.values()}))})", flush=True)
         print(f"{cid} : {len(posts)} moment(s) fort(s) des {FENETRE_H} dernières heures", flush=True)
         theme = config.themes().get(compte.get("theme"), {})
         for p in posts[:2]:
@@ -64,6 +75,7 @@ def lancer():
                      passerelle_dabord=False)       # express : pas le temps d'attendre le chat
         if not v: continue
         v["express"] = True; v["ecrite_le"] = maintenant.isoformat(); v["moment"] = p["url"]
+        if p["url"] in du_match: v["match"] = du_match[p["url"]]["id"]
         d = config.RACINE / "data" / "videos" / v["id"]
         if d.exists(): v["id"] += "-express"; d = config.RACINE / "data" / "videos" / v["id"]
         d.mkdir(parents=True, exist_ok=True)

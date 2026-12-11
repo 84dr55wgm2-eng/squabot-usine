@@ -2791,5 +2791,15 @@
   "motif": "miniature datée|police datée|contour noir",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "calendrier-des-matchs": {
+  "id": "calendrier-des-matchs",
+  "symptome": "Le bot attendait qu'un moment de match explose par hasard dans la veille générale, et pouvait écrire plusieurs vidéos sur le même match ou rater la fin d'une grosse affiche.",
+  "regle": "Les horaires des matchs sont connus : le bot note les affiches, suit les 3 meilleures du jour, lit d'abord les comptes de foot pendant le match (sans lire plus), ne sort une vidéo pendant le match que pour une action énorme (buzz ≥ 1500), juge le match dans les 2 h après la fin (buzz ≥ 500), et fait une seule vidéo par match sauf moment hors norme.",
+  "garde": "calendrier.moments dans express.lancer (chaînes « calendrier ») ; calendrier.en_cours dans x.suivre ; python -m squabot calendrier dans la veille.",
+  "etape": "ecriture",
+  "motif": "match déjà traité|deux vidéos du même match",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
