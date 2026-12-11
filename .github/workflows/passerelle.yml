@@ -8,7 +8,9 @@ on:
       rapport: {description: "« oui » = renvoyer maintenant le rapport STATS + MONTAGE (vidéos déposées dans le Drive)", default: ""}
   schedule: [{cron: "*/5 * * * *"}]   # 08/12 : 12 tâches Gemini (~toutes les 5 min)
 permissions: {contents: read, actions: write}
-concurrency: {group: passerelle, cancel-in-progress: false}
+# 11/12 : un renvoi de rapport lancé à la main attendait derrière la boucle et se faisait annuler par le passage suivant
+# (GitHub ne garde qu'un lancement en attente par groupe) : il a sa propre file, sans veille ni relance.
+concurrency: {group: "passerelle${{ inputs.rapport == 'oui' && '-rapport' || '' }}", cancel-in-progress: false}
 jobs:
   pont:
     runs-on: ubuntu-latest
@@ -32,6 +34,7 @@ jobs:
       - run: pip install -q google-auth requests PyYAML json-repair==0.64.10 cryptography==50.0.1 numpy soundfile
       - run: if [ -n "$MSG" ]; then python -m squabot passerelle ecrire "$MSG"; fi; python -m squabot passerelle tour
       - name: "Veille : relire le Doc chaque minute jusqu'au prochain lancement"
+        if: inputs.rapport != 'oui'
         run: python -m squabot passerelle veille
       - name: Rapport quotidien au conseiller (vers 16 h Ottawa)
         env: {RAPPORT: "${{ inputs.rapport }}"}
@@ -47,6 +50,6 @@ jobs:
       # 09/12 : les horaires « schedule » de GitHub ne partent pas sur ce dépôt (leçon horaires-github) : la passerelle se
       # relance elle-même à la fin de chaque tour (boucle continue) ; le cœur la relance aussi toutes les 30 min en secours.
       - name: Se relancer
-        if: always()
+        if: always() && inputs.rapport != 'oui'
         env: {GH_TOKEN: "${{ github.token }}"}
         run: bash outils/relancer.sh passerelle.yml --repo "${{ github.repository }}" || true
