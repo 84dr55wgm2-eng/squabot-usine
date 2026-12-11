@@ -39,7 +39,8 @@ jobs:
           path: |
             ~/.cache/squabot
             ~/.cache/huggingface
-          key: modeles-v3
+            ~/.cache/squabot-modeles
+          key: modeles-v4-${{ hashFiles('squabot/modeles.py', 'squabot/silhouette.py', 'squabot/suivi.py', 'squabot/vision.py') }}
           restore-keys: modeles-
       - name: Refabrication
         env:

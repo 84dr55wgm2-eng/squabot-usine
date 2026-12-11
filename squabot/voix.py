@@ -91,6 +91,7 @@ def invite(consigne, texte, modele):
     return f"{consigne} :\n\n{texte}"
 
 
+_SERVI, _PASSES = set(), set()     # (clé, modèle) qui ont déjà donné une voix / passés sans attendre
 _RYTHME = {"dernier": 0.0, "ecart": 0.0}   # 05/12 : 211 refus « par minute » en un jour → on s'espace après le 1er
 
 
@@ -103,8 +104,12 @@ def _gemini_audio(corps, consigne=None, texte=None):
     if not paires: raise RuntimeError("GEMINI_API_KEY absente")
     err = []
     gabarit = corps
-    for cle, modele in paires:
+    # 11/12 (mesuré : 4 min d'une fabrication de 16 min à attendre 35 s, sept fois, un modèle qui refusait dès le premier
+    # appel) : un modèle qui refuse d'entrée sans avoir jamais servi est passé SANS attendre ; on ne revient l'attendre
+    # (patient) que si aucun autre n'a donné la voix.
+    for cle, modele, patient in [(c, m, False) for c, m in paires] + [(c, m, True) for c, m in paires]:
         if (cle, modele) in GEMINI_PLEINS or modele in GEMINI_PLEINS: err.append(f"{modele}: limite du jour"); continue
+        if patient and (cle, modele) not in _PASSES: continue
         corps = copy.deepcopy(gabarit)
         if texte is not None: corps["contents"] = [{"parts": [{"text": invite(consigne, texte, modele)}]}]
         sc = (corps.get("generationConfig") or {}).get("speechConfig") or {}
@@ -123,7 +128,7 @@ def _gemini_audio(corps, consigne=None, texte=None):
                 c = (d.get("candidates") or [{}])[0]
                 parts = (c.get("content") or {}).get("parts") or []
                 audio = next((p["inlineData"]["data"] for p in parts if p.get("inlineData")), None)
-                if audio: return base64.b64decode(audio)
+                if audio: _SERVI.add((cle, modele)); return base64.b64decode(audio)
                 err.append(f"{modele}: pas d'audio ({c.get('finishReason')})")
                 if essai >= 1: break
             except urllib.error.HTTPError as e:
@@ -134,6 +139,8 @@ def _gemini_audio(corps, consigne=None, texte=None):
                     if "PerDay" in corps_err: GEMINI_PLEINS.add((cle, modele))
                 if e.code in (402, 403) and "billing" in corps_err.lower(): GEMINI_PLEINS.add((cle, modele))   # crédits épuisés
                 if e.code == 429 and "PerDay" not in corps_err: _RYTHME["ecart"] = min(40.0, max(21.0, _RYTHME["ecart"] * 1.5))
+                if e.code == 429 and "PerDay" not in corps_err and essai == 0 and not patient and (cle, modele) not in _SERVI:
+                    _PASSES.add((cle, modele)); print(f"  Gemini {modele} : refuse d'entrée, modèle suivant sans attendre", flush=True); break
                 if e.code == 429 and "PerDay" not in corps_err and essai < 3:
                     print(f"  Gemini {modele} : limite par minute, attente 35 s", flush=True); time.sleep(35); continue
                 break

@@ -3001,5 +3001,15 @@
   "motif": "passage trop long",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "fabrication-sans-attente-inutile": {
+  "id": "fabrication-sans-attente-inutile",
+  "symptome": "Une fabrication de 16 minutes pour un Short de 20 secondes : 4 minutes à attendre sept fois 35 s un modèle de voix qui refusait dès le premier appel, et des modèles (profondeur, détection) retéléchargés à chaque vidéo parce que le cache gardait une clé fixe.",
+  "regle": "Un modèle de voix qui refuse d'entrée sans avoir jamais servi est passé sans attendre ; on ne revient l'attendre que si aucun autre n'a donné la voix. Le cache des modèles de la fabrique suit la liste des modèles et couvre tous leurs dossiers.",
+  "garde": "voix._gemini_audio (_SERVI, _PASSES) ; clé « modeles-v4-hashFiles(…) » de fabriquer.yml, vitrine.yml, essai-refab.yml",
+  "etape": "fabrication",
+  "motif": "fabrication trop longue",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
