@@ -2631,5 +2631,15 @@
   "motif": "plan",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "nudite-second-avis": {
+  "id": "nudite-second-avis",
+  "symptome": "Vidéo « un ballon devient un bol en chocolat » jetée pour « nudité possible à 7 s » : le filtre prenait le dôme d'un ballon bleu pour un sein, de façon stable (0,74 à 0,80 pendant 2 s). Planche entière regardée : aucune peau dénudée. Et le repêchage automatique ne relisait pas l'alerte de nudité.",
+  "regle": "Un seul détecteur ne suffit pas pour jeter. Sous 0,92, une alerte de nudité n'est gardée que si la zone peut être de la peau et qu'il y a un corps autour (autre partie du corps, ou une personne qui contient la zone). Une vidéo jetée pour nudité n'est repêchée que si le filtre, rejoué sur son fichier, ne voit plus rien. Dans le doute, elle reste jetée.",
+  "garde": "surete.plausible + surete.couleur_de_peau dans surete.nudite ; publier.sans_nudite dans publier.repecher.",
+  "etape": "controle",
+  "motif": "fausse-alerte",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

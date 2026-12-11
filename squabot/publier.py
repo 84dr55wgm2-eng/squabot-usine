@@ -516,6 +516,22 @@ def refaire_audites():
 REPECHE_JOURS = 3
 
 
+def sans_nudite(v):
+    """Rejoue le filtre de nudité d'aujourd'hui sur le fichier de la vidéo. Vrai seulement s'il ne voit plus rien ;
+    fichier introuvable ou outil absent → Faux (dans le doute, la vidéo reste jetée)."""
+    import tempfile
+    from pathlib import Path
+    from . import surete
+    try: import nudenet  # noqa: F401
+    except ImportError: return False
+    d = tempfile.mkdtemp()
+    depot = os.environ.get("SQUABOT_DEPOT_DONNEES", "84dr55wgm2-eng/squabot")
+    os.system(f"gh release download {v['id']} --repo {depot} --pattern video.mp4 --dir {d} --clobber >/dev/null 2>&1")
+    mp4 = Path(d) / "video.mp4"
+    if not mp4.exists() or mp4.stat().st_size < 100000: return False
+    return not surete.nudite(mp4)
+
+
 def repecher(maintenant):
     """10/12 (créateur : « on gaspille plus qu'on produit ») : une règle du contrôle corrigée vaut aussi pour ce qu'elle avait
     jeté à tort. Une vidéo jetée par le contrôle automatique revient « prête » si, avec la règle d'aujourd'hui, AUCUN de ses
@@ -535,7 +551,8 @@ def repecher(maintenant):
         if v.get("statut") != "rejete" or v.get("repechee") or v.get("youtube_id") or not v.get("video_url"): continue
         if not str(v.get("rejet", "")).startswith("contrôle auto") or _longue(v) or v.get("compte") in chaines: continue
         pbs = (v.get("controle") or {}).get("problemes") or []
-        if not pbs or any(controle.encore_grave(p) for p in pbs): continue
+        nudite = "nudit" in str(v.get("rejet", "")).lower() or "nudit" in str(v.get("alerte", "")).lower()
+        if any(controle.encore_grave(p) for p in pbs) or (not pbs and not nudite): continue
         try:
             quand = datetime.datetime.strptime(str(v.get("rejet_auto")), "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
             prevue = datetime.datetime.strptime(str(v.get("date_prevue")), "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
@@ -544,6 +561,7 @@ def repecher(maintenant):
         c = config.compte(v.get("compte")) or {}
         if c.get("actif") is False or str(c.get("validation", "auto")).startswith("manuel"): continue
         if couvert(v.get("compte"), str(v["date_prevue"])[:10]): continue
+        if nudite and not sans_nudite(v): continue      # 11/12 : l'alerte de nudité n'est levée que par le filtre rejoué sur le fichier
         for p in pbs:                            # le contrôle gardé dit la gravité d'aujourd'hui
             if p.get("gravite") == "grave": p["gravite"] = "moyen"; p["declasse"] = True
         v.update(statut="prete", repechee=maintenant.strftime("%Y-%m-%d %H:%M"), rejet_ancien=v.pop("rejet", ""))

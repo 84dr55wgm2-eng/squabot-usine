@@ -18,13 +18,51 @@ def nudite(mp4, pas=1.0, seuil=0.75):
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(mp4), "-vf", f"fps={1 / pas},scale=640:-2",
                         f"{tmp}/i_%04d.jpg"], check=False)
-        trouve = []
+        trouve, ecartes = [], 0
         for f in sorted(Path(tmp).glob("i_*.jpg")):
             t = (int(f.stem[2:]) - 1) * pas
-            for r in d.detect(str(f)):
+            vus = d.detect(str(f))
+            for r in vus:
                 if r.get("class") in EXPOSE and r.get("score", 0) >= seuil:
+                    if r["score"] < SUR and not plausible(str(f), r, vus):
+                        ecartes += 1; continue
                     trouve.append((round(t, 1), r["class"], round(r["score"], 2)))
+    if ecartes: print(f"  contrôle nudité : {ecartes} détection(s) écartée(s) (objet rond ou coloré, aucun corps autour)", flush=True)
     return trouve
+
+
+SUR = 0.92        # au-dessus, l'alerte reste toujours
+
+
+def couleur_de_peau(bgr):
+    """La zone peut-elle être de la peau ? Faux si elle est surtout d'une couleur vive qu'aucune peau n'a (bleu, vert,
+    violet, jaune citron). Toutes les carnations restent possibles : on n'écarte que l'impossible."""
+    import cv2, numpy as np
+    if bgr is None or bgr.size == 0: return True
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV); h, sat, val = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    vif = (sat > 110) & (val > 60) & (h > 24) & (h < 165)          # du jaune-vert au violet, bien saturé
+    return float(vif.mean()) < 0.45
+
+
+def plausible(image, r, vus):
+    """11/12 (bol en chocolat : le dôme d'un ballon bleu pris pour un sein, 0,74 à 0,80 pendant 2 s — monter le seuil ne
+    suffisait pas). Une détection sous 0,92 n'est gardée que si la zone a une couleur de peau possible ET qu'il y a un corps
+    autour : une autre partie du corps vue par NudeNet, ou une personne (détecteur du suivi) qui contient la zone."""
+    import cv2
+    im = cv2.imread(image)
+    if im is None: return True
+    H, W = im.shape[:2]; x, y, l, h = [int(v) for v in r["box"]]
+    coeur = im[max(0, y + h // 4):y + 3 * h // 4, max(0, x + l // 4):x + 3 * l // 4]
+    if not couleur_de_peau(coeur): return False
+    if any(o is not r and o.get("score", 0) >= 0.4 for o in vus): return True       # visage, ventre, aisselle, autre partie…
+    try:
+        from . import suivi
+        cx, cy = (x + l / 2) / W, (y + h / 2) / H
+        for q in suivi.detecter(im, 0.25):
+            if suivi.CLASSES.get(q[5]) == "personne" and q[0] <= cx <= q[2] and q[1] <= cy <= q[3] and (q[3] - q[1]) * H >= 1.3 * h:
+                return True
+    except Exception: return True                   # pas de second avis possible : on garde l'alerte
+    return False
 
 
 def voix_seules(src, debut, duree, dossier):
