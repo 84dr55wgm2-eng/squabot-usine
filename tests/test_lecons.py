@@ -4840,12 +4840,21 @@ def test_silhouette_suivie(monkeypatch):
     vus = []
     def faux(image, boite):                                    # le sujet avance de 30 px à chaque détourage
         k = len(vus); vus.append(boite); r = np.zeros((400, 300), bool); r[150:250, 20 + 30 * k:120 + 30 * k] = True; return r
-    monkeypatch.setattr(si, "masque", faux)
+    monkeypatch.setattr(si, "masque", faux); monkeypatch.setattr(si, "_detection", lambda image, boite: None)
     sv = si.Suiveur((.23, .5, .33, .25)); ms = [sv.suivant(im) for _ in range(si.PAS * 2 + 1)]
     assert len(vus) == 3 and vus[2][0] > vus[1][0] and ms[-1][200, 100]               # la boîte de recherche suit le sujet
+    assert si.PAS == 1                                          # créateur : « c'est une vidéo » : chaque image est détourée
     monkeypatch.setattr(si, "masque", lambda image, boite: np.ones((400, 300), bool))     # masque qui explose : pas le sujet
     for _ in range(si.PAS): dernier = sv.suivant(im)
     assert sv.perdu == 1 and not dernier[0, 0]                                       # on garde le dernier bon masque
+    # 11/12 (essai ratons : la lueur a glissé sur le mur pendant un mouvement de caméra) : le détecteur dit QUI on suit
+    def mur(image, boite):                                      # le détoureur propose le mur, au-dessus du sujet
+        r = np.zeros((400, 300), bool); r[0:60, 0:300] = True; return r
+    monkeypatch.setattr(si, "masque", mur); monkeypatch.setattr(si, "_detection", lambda image, boite: (.3, .4, .7, .65))
+    sv = si.Suiveur((.5, .5, .4, .25)); sv.m = m.copy()
+    assert sv.suivant(im)[200, 150] and not sv.suivant(im)[10, 10]                   # mur refusé, sujet gardé
+    monkeypatch.setattr(si, "_detection", lambda image, boite: None)
+    assert sv.suivant(im) is not None and sv.suivant(im) is None                     # hors de vue 2 images : lueur éteinte
     src = inspect.getsource(rendu)
     assert "fr = self.silhouette(fr, p, t)" in src and 'fl["_silhouette"] = True' in src
     html, js = h.fleche_html(1, {"x": .3, "y": .4, "_cadre": (.3, .4, .2, .2), "_silhouette": True}, 1.0, 5.0)
