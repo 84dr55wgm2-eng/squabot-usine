@@ -54,7 +54,7 @@ def lecons_etudes(n=12):
             + "\n- ".join(regles)) if regles else ""
 
 
-def regarder(yid):
+def regarder(yid, compte=None):
     """Relevé de montage d'un Short YouTube (Gemini lit la vidéo directement depuis YouTube). Mis en cache."""
     f = config.RACINE / "data" / "analyse" / "montage_viral" / f"{yid}.json"
     ancien = json.loads(f.read_text()) if f.exists() else None
@@ -69,6 +69,7 @@ def regarder(yid):
                 from . import budget           # 07/12 : clé payante comptée et plafonnée aux crédits de l'abonnement
                 t = "".join(p.get("text", "") for p in budget.gemini(cle, m, corps, 300)["candidates"][0]["content"]["parts"])
                 d = json.loads(t[t.find("{"): t.rfind("}") + 1]); d["modele"] = m
+                if compte: d["compte"] = compte          # 11/12 : chaque relevé sait pour quelle chaîne il a été fait (cumul)
                 f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d, ensure_ascii=False, indent=1))
                 return d
             except Exception as e:
@@ -134,6 +135,28 @@ def synthese(releves):
 NICHES_EN_PLUS = {"frigodrama": ["street food", "nourriture insolite", "recette ratée", "fast food incroyable"]}
 
 
+def anciens(compte):
+    """Tous les relevés déjà en mémoire pour cette chaîne."""
+    out = []
+    for f in sorted((config.RACINE / "data" / "analyse" / "montage_viral").glob("*.json")):
+        try: d = json.loads(f.read_text())
+        except ValueError: continue
+        if d.get("compte") == compte: out.append(d)
+    return out
+
+
+def rythme_viral():
+    """{chaîne: {"n", "coupes_min", "premiere_coupe_s", "duree"}} : le rythme médian des Shorts viraux étudiés, par chaîne."""
+    par = {}
+    for f in (config.RACINE / "data" / "analyse" / "montage_viral").glob("*.json"):
+        try: d = json.loads(f.read_text())
+        except ValueError: continue
+        c, du = d.get("coupes") or [], _num(d.get("duree"))
+        if d.get("compte") and c and du: par.setdefault(d["compte"], []).append((60 * len(c) / du, _num(c[0]) or 0, du))
+    med = lambda l, k: round(statistics.median(x[k] for x in l), 1)
+    return {c: {"n": len(l), "coupes_min": med(l, 0), "premiere_coupe_s": med(l, 1), "duree": med(l, 2)} for c, l in par.items()}
+
+
 def bible(par_chaine=10):
     try: etudier()
     except Exception as e: print("études :", e, flush=True)
@@ -145,7 +168,10 @@ def bible(par_chaine=10):
     out, md = {}, ["# Bible de montage des Shorts viraux", "",
                    "_Gemini a regardé et écouté les Shorts hors norme de chaque niche ; on copie la technique, jamais le contenu._", ""]
     for compte, liste in trouves.items():
-        rel = [regarder(s["id"]) for s in liste[:par_chaine]]
+        rel = [regarder(s["id"], compte) for s in liste[:par_chaine]]
+        # 11/12 (créateur : « on est novices, il y a de meilleurs exemples ») : la bible se refaisait à chaque passage avec
+        # les seuls Shorts du jour (3 à 6 par chaîne) ; elle cumule maintenant TOUS les relevés déjà faits pour la chaîne.
+        rel = [r for r in rel if r] + [r for r in anciens(compte) if r not in rel]
         s = synthese(rel)
         if not s: continue
         out[compte] = s

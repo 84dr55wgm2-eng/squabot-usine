@@ -98,7 +98,7 @@ def apprendre(vids=None, suivi=None):
     return etalon
 
 
-def constats(r, compte=None, etalon=None):
+def constats(r, compte=None, etalon=None, viraux=None):
     """Ce qui mérite une action, avec la seconde exacte. Toujours « conseil » : une mesure de rythme ne jette jamais une vidéo."""
     if not r: return []
     if etalon is None:
@@ -118,6 +118,16 @@ def constats(r, compte=None, etalon=None):
         pb.append({"gravite": "conseil", "ou": f"{r['plan_max_a']:.1f} s",
                    "quoi": f"plan de {r['plan_max_s']:.1f} s sans coupe (nos vidéos les plus regardées : {cible:.1f} s au plus long)",
                    "action": f"recouper vers {r['plan_max_a'] + cible:.1f} s"})
+    if viraux is None:
+        try:
+            from . import montage_viral
+            viraux = montage_viral.rythme_viral()
+        except Exception: viraux = {}
+    vi = viraux.get(compte) or {}
+    if vi.get("n", 0) >= 8 and r["duree"] >= 8 and r["coupes_min"] < 0.6 * vi["coupes_min"]:
+        pb.append({"gravite": "conseil", "ou": "toute la vidéo",
+                   "quoi": f"{r['coupes_min']:.0f} coupes par minute ; les {vi['n']} Shorts viraux étudiés pour cette chaîne en font {vi['coupes_min']:.0f}",
+                   "action": f"un plan toutes les {60 / vi['coupes_min']:.1f} s en moyenne : recouper les plans de plus de {2 * 60 / vi['coupes_min']:.1f} s"})
     if r["premier_changement_s"] > 1.2:
         pb.append({"gravite": "conseil", "ou": "0 s", "quoi": f"l'image ne bouge pas avant {r['premier_changement_s']:.1f} s",
                    "action": "ouvrir sur un mouvement dès la première demi-seconde"})

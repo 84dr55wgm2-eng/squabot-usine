@@ -2462,7 +2462,7 @@ def test_bible_jamais_videe(tmp_path, monkeypatch):
     a = tmp_path / "data" / "analyse"; a.mkdir(parents=True)
     (a / "viraux.json").write_text('{"wtfclub": [{"id": "x"}]}'); (a / "montage_viral.yaml").write_text("wtfclub: {videos: 3}\n")
     monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
-    monkeypatch.setattr(montage_viral, "regarder", lambda yid: None)
+    monkeypatch.setattr(montage_viral, "regarder", lambda yid, compte=None: None)
     montage_viral.bible(1)
     assert "videos: 3" in (a / "montage_viral.yaml").read_text()
 
@@ -4593,11 +4593,22 @@ def test_rythme_mesure(tmp_path):
     r = rythme.mesurer(mp4)
     assert r and len(r["calmes"]) == 1 and 2.5 <= r["calmes"][0][0] <= 3.6 and 6.4 <= r["calmes"][0][1] <= 7.5
     assert any(2.7 <= c <= 3.3 for c in r["coupes"]) and r["premier_changement_s"] < 1
-    pb = rythme.constats(r, "x", {})
+    pb = rythme.constats(r, "x", {}, {})
     assert pb and all(p["gravite"] == "conseil" and p["action"] for p in pb)
     courbe = [[i / 10, 1 - 0.02 * i - (0.2 if i > 4 else 0), 1] for i in range(11)]
     p = rythme.pertes(courbe, 10); assert max(p, key=p.get) == 4
     vids = [{"compte": "x", "youtube_id": f"y{k}", "controle": {"mesures": {"rythme": r}}} for k in range(8)]
     e = rythme.apprendre(vids, {f"y{k}": {"courbe": courbe, "pourcentage_regarde": 50 + k} for k in range(8)})["x"]
     assert e["n"] == 8 and e["perte_calme"] > e["perte_vive"]
-    assert "fois plus de monde" in rythme.constats(r, "x", {"x": e})[0]["quoi"]
+    assert "fois plus de monde" in rythme.constats(r, "x", {"x": e}, {})[0]["quoi"]
+    lent = dict(r, coupes_min=6.0)
+    v = rythme.constats(lent, "x", {}, {"x": {"n": 10, "coupes_min": 24.0}})
+    assert any("Shorts viraux" in p["quoi"] and "2.5 s" in p["action"] for p in v)
+    assert not any("Shorts viraux" in p["quoi"] for p in rythme.constats(lent, "x", {}, {"x": {"n": 3, "coupes_min": 24.0}}))
+    from squabot import montage_viral, config
+    d = tmp_path / "data" / "analyse" / "montage_viral"; d.mkdir(parents=True)
+    for k in range(3): (d / f"a{k}.json").write_text('{"compte": "x", "duree": 30, "coupes": [1.5, 4, 6, 9, 12, 15, 18, 21, 24, 27]}')
+    import pytest
+    mp = pytest.MonkeyPatch(); mp.setattr(config, "RACINE", tmp_path)
+    try: assert montage_viral.rythme_viral() == {"x": {"n": 3, "coupes_min": 20.0, "premiere_coupe_s": 1.5, "duree": 30}} and len(montage_viral.anciens("x")) == 3
+    finally: mp.undo()
