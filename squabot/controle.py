@@ -235,6 +235,11 @@ def controler(v, mp4, ia=False):
         from . import regard as _yeux           # jamais « regard » : ce nom porte déjà l'avis du monteur dans cette fonction
         pb += _yeux.regarder(v, mp4)
     except Exception as e: print("  yeux compilés ignorés :", str(e)[:80], flush=True)
+    ryt = None
+    try:                                           # 11/12 : rythme seconde par seconde, comparé au décrochage réel de la chaîne
+        from . import rythme as _ry
+        ryt = _ry.mesurer(mp4); pb += _ry.constats(ryt, v.get("compte"))
+    except Exception as e: print("  rythme ignoré :", str(e)[:80], flush=True)
     mvt = mouvement_local(mp4)
     if v.get("theme") == "drama-objets" and v.get("video_h3_url") and mvt is not None and mvt < SEUIL_MOUVEMENT:
         pb.append({"gravite": GRAVE, "quoi": f"personnages quasi immobiles (mouvement {mvt:g} < {SEUIL_MOUVEMENT:g}) : un diaporama, "
@@ -248,7 +253,7 @@ def controler(v, mp4, ia=False):
     return {"note": round(note, 1), "problemes": pb, "le": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
             **({"monteur": {k: regard[k] for k in ("note_spectateur", "accroche", "decroche_a", "montage", "modele")}} if regard else {}),
             **({"vision": v["vision"]} if v.get("vision") else {}),          # ce que le bot a vu, plan par plan
-            "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip,
+            "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip, **({"rythme": ryt} if ryt else {}),
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
 
 
@@ -463,6 +468,10 @@ def publiees(ia=False):
         v["controle"] = c; f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
         lignes.append(f"- **{v.get('compte')}** · {v.get('titre')} : {resume(c)}")
         print(v["id"], resume(c), flush=True)
+    try:                                           # 11/12 : rythme mesuré × décrochage réel → étalon par chaîne
+        from . import rythme as _ry
+        for cid, e in _ry.apprendre().items(): print(f"  rythme {cid} : {e}", flush=True)
+    except Exception as e: print("  étalon de rythme ignoré :", str(e)[:120], flush=True)
     sortie = config.RACINE / "data" / "controles" / f"{datetime.date.today()}.md"
     sortie.parent.mkdir(parents=True, exist_ok=True); sortie.write_text("\n".join(lignes) + "\n")
     return sortie

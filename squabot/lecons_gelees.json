@@ -2481,5 +2481,15 @@
   "motif": "script",
   "depuis": "2026-12-10",
   "statut": "reglee"
+ },
+ "rythme-mesure": {
+  "id": "rythme-mesure",
+  "symptome": "Le contrôle jugeait des images fixes : une vidéo molle (fiche presque immobile pendant 4 s, plan de 12 s sans coupe) passait sans remarque, et personne ne savait quel rythme garde vraiment le public de chaque chaîne.",
+  "regle": "Chaque vidéo est mesurée seconde par seconde (coupes, énergie du mouvement, plages où rien ne change) et ces mesures sont croisées avec la courbe de décrochage YouTube de nos vidéos. Une plage morte ou un plan trop long donne une correction avec la seconde exacte ; ce n'est jamais un motif de rejet.",
+  "garde": "rythme.mesurer / rythme.constats appelés par controle.controler ; rythme.apprendre (étalon par chaîne dans data/analyse/rythme.json) rejoué à chaque contrôle des vidéos publiées.",
+  "etape": "controle",
+  "motif": "montage",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

@@ -26,7 +26,7 @@ jobs:
         run: |
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add -A data/controles data/videos && git diff --cached --quiet && exit 0
+          git add -A data/controles data/videos data/analyse/rythme.json 2>/dev/null || git add -A data/controles data/videos; git diff --cached --quiet && exit 0
           git commit -m "Contrôle des vidéos publiées [skip ci]"
           for i in 1 2 3 4; do git pull --rebase --autostash -X theirs origin main && git push && exit 0; sleep $((i * 5)); done
           exit 1
