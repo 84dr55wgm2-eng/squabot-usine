@@ -187,7 +187,8 @@ def _resultats(x, out):
         lien = next((x[k] for k in ("url", "link", "href") if isinstance(x.get(k), str) and x[k].startswith("http")), None)
         titre = next((x[k] for k in ("title", "name", "headline") if isinstance(x.get(k), str) and x[k].strip()), None)
         if lien and titre:
-            texte = next((x[k] for k in ("snippet", "description", "content", "text", "summary", "markdown") if isinstance(x.get(k), str)), "")
+            texte = max((x[k] for k in ("snippet", "description", "content", "text", "summary", "markdown") if isinstance(x.get(k), str)),
+                        key=len, default="")                       # le plus long : le texte de la page, pas son résumé
             out.append({"titre": " ".join(titre.split())[:200], "lien": lien, "texte": " ".join(texte.split())[:3000]})
         else:
             for v in x.values(): _resultats(v, out)

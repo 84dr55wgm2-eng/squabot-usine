@@ -60,6 +60,15 @@ def preparer(matiere, demander=None, chercher=None):
         deja = {a.get("lien") for a in arts}
         avant = [a for a in chercher(sujet + " contexte polémique avant", 2) if a.get("lien") not in deja]
     except Exception as e: print("  dossier, recherche du contexte :", str(e)[:80], flush=True); avant = []
+    if not avant:                           # 11/12 : rien dans les flux d'articles → recherche web gratuite (Monid), 2 pages lues
+        try:
+            from . import monid
+            deja = {a.get("lien") for a in arts}
+            r = [x for x in monid.recherche(sujet.split(" : ")[0] + " contexte", 4) if x["lien"] not in deja]
+            pages = monid.lire([x["lien"] for x in r[:2]]) if r else {}
+            avant = [{"titre": x["titre"], "lien": x["lien"], "texte": pages.get(x["lien"]) or x["texte"]} for x in r[:3]]
+            if avant: print(f"  dossier : {len(avant)} page(s) de contexte par la recherche web", flush=True)
+        except Exception as e: print("  dossier, recherche web :", str(e)[:80], flush=True)
     corps = (f"SUJET : {sujet}\n\nPAROLES DU CLIP : {_paroles(matiere.get('clips')) or 'aucune'}\n\nRÉACTIONS DU PUBLIC : "
              + (" | ".join(_reactions(matiere.get("clips"))) or "aucune")
              + "\n\nARTICLES :\n" + "\n\n".join(f"{a.get('titre')}\n{str(a.get('texte'))[:1400]}" for a in arts[:3])

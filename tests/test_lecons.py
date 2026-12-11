@@ -6019,3 +6019,20 @@ def test_ia_hors_service_pas_appelees(monkeypatch):
     assert "groq" in noms and not noms & set(llm.HORS_SERVICE)
     monkeypatch.setenv("SQUABOT_SONDE", "1")
     assert "mistral" in {f[0] for f in llm.fournisseurs()}
+
+
+def test_dossier_cherche_sur_le_web(monkeypatch):
+    """11/12 : quand les flux d'articles ne disent rien de ce qu'il y avait AVANT, le dossier de contexte interroge la
+    recherche web gratuite et lit les deux premières pages ; le texte lu (pas le résumé) part dans la fiche."""
+    from squabot import dossier, monid
+    monkeypatch.setattr(monid, "recherche", lambda q, n=5, envoyer=None: [{"titre": "Avant", "lien": "https://a.fr", "texte": "résumé"}])
+    monkeypatch.setattr(monid, "lire", lambda liens, envoyer=None: {"https://a.fr": "le texte complet de la page"})
+    vus = []
+    def demander(messages, **k):
+        vus.append(messages[1]["content"]); return '{"fait": "f", "question": "q", "contexte": "c", "enjeu": "e"}', "x"
+    dossier.preparer({"sujet": "Rothen : bannissement", "articles": [{"titre": "T", "lien": "l", "texte": "t"}]},
+                     demander=demander, chercher=lambda q, n: [])
+    assert "le texte complet de la page" in vus[0] and "résumé" not in vus[0]
+    assert max(["a", "abcd"], key=len) == "abcd"
+    out = []; monid._resultats({"title": "T", "url": "https://x.fr", "description": "court", "text": "bien plus long"}, out)
+    assert out[0]["texte"] == "bien plus long"
