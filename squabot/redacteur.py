@@ -172,6 +172,33 @@ def _compris(m):
     return "comprendre" in m and not minutage_faux(m.get("comprendre"), m.get("duree"))
 
 
+VIDES_SUJET = {"rugby", "match", "franc", "footb", "foot", "video", "dans", "avec", "pour", "apres", "selon", "cette", "their",
+               "with", "from", "avait", "avoir", "etait", "etre", "fait", "faire", "lors", "geste", "ligue", "highl", "resum",
+               "goal", "buts", "minut", "joueu", "equip", "victo", "defai", "contr", "face", "coup", "plus", "tout", "tous",
+               "sans", "mais", "comme", "entre", "avant", "quand", "alors", "encor", "premi", "derni", "grand", "nouve", "saiso",
+               "champ", "coupe", "final", "journ", "soir", "aujou", "celeb", "react", "momen", "actio", "score", "carto", "rouge",
+               "jaune", "penal", "arbit", "entra", "coach", "stade", "publi", "suppo", "that", "this", "what", "when", "have"}
+PAS_UN_NOM = {"ligue", "coupe", "champ", "franc", "match", "video", "resum", "highl", "apres", "avant", "pourq", "comme", "quand",
+              "voici", "regar", "europ", "mondi", "offic", "direc"}
+
+
+def mots_du_sujet(requetes, sujet, titres):
+    """11/12 (vidéo d'essai regardée en grand : le récit parlait de Monaco-Lyon, les images montraient un match
+    d'Al-Nassr) : un clip de la veille était pris « du sujet » dès qu'il partageait 2 mots avec lui, y compris des mots
+    de tous les jours (« avait », « geste », « ligue », « highlights »). → (mots qui comptent, NOMS du sujet) en
+    préfixes de 5 lettres : les mots de tous les jours ne comptent plus, et un clip doit citer au moins un nom du sujet
+    (joueur, club, personne : mot à majuscule du titre ou des articles)."""
+    textes = list(requetes) + [sujet] + list(titres)
+    mots = {m[:5] for q in textes for m in re.findall(r"\w{4,}", _norm_slug(q))} - VIDES_SUJET
+    noms = set()
+    for q in [sujet] + list(titres):
+        for i, m in enumerate(re.findall(r"[^\W\d_][\w'’]{3,}", str(q))):
+            n = _norm_slug(m)[:5]
+            if m[0].isupper() and (i > 0 or n in {x[:5] for r in requetes for x in re.findall(r"\w{4,}", _norm_slug(r))}) \
+                    and n not in VIDES_SUJET and n not in PAS_UN_NOM: noms.add(n)
+    return mots, noms & mots
+
+
 def clips_actu(sujet, arts, utilises, n=5, quand=None):
     """Actu : les vraies images de l'événement (action du match, but, score, réaction) cherchées sur 𝕏, regardées
     (planche + paroles) pour que le texte colle aux images. Créateur, 02/12 : « je veux voir le match, le score, des
@@ -200,8 +227,7 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
     trouves = {}
     # 1) la veille 𝕏 du bot (médias suivis : RMC, L'Équipe, beIN, Cerfia…) : les meilleurs clips y sont déjà
     _norm = _norm_slug
-    vides = {"rugby", "match", "franc", "footb", "foot", "video", "dans", "avec", "pour", "apres", "selon", "cette", "their", "with", "from"}
-    mots = {m[:5] for q in requetes + [sujet] + [a["titre"] for a in arts[:3]] for m in re.findall(r"\w{4,}", _norm(q))} - vides
+    mots, noms = mots_du_sujet(requetes, sujet, [a["titre"] for a in arts[:3]])
     for fx in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-8:]:
         for p in json.loads(fx.read_text()):
             if not any(m["type"] == "video" for m in p.get("medias", [])) or _cle(p["url"]) in utilises: continue
@@ -209,6 +235,7 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
                 if not (limite <= dt.datetime.fromisoformat(str(p["date"])[:19]) <= quand + dt.timedelta(days=1)): continue
             except ValueError: continue
             communs = mots & {m[:5] for m in re.findall(r"\w{4,}", _norm(p.get("texte") or ""))}
+            if noms and not communs & noms: continue          # aucun NOM du sujet dans le post : un autre événement
             if len(communs) >= 2 and (p.get("likes") or 0) >= 20:
                 tele = 3 if re.search(r"r[ée]sum[ée]|highlights|temps forts|extended|the try|l'essai|le but|goal", p.get("texte") or "", re.I) else 1
                 trouves[p["id"]] = {**p, "likes": (p.get("likes") or 0) * len(communs) * tele}

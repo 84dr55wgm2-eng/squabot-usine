@@ -2771,5 +2771,15 @@
   "motif": "le clip s'arrête à",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "clip-cite-un-nom-du-sujet": {
+  "id": "clip-cite-un-nom-du-sujet",
+  "symptome": "11/12, vidéo d'essai regardée en grand : le récit parlait de Monaco-Lyon (Coulibaly, Tagliafico), les images montraient un match d'Al-Nassr avec Ronaldo. La veille prenait un clip « du sujet » dès 2 mots communs, y compris « avait », « geste », « ligue », « highlights ».",
+  "regle": "Un clip de la veille n'est retenu pour un sujet que si son texte cite au moins un NOM du sujet (joueur, club, personne) et partage 2 mots qui comptent ; les mots de tous les jours ne comptent pas.",
+  "garde": "redacteur.mots_du_sujet, appelé par redacteur.clips_actu",
+  "etape": "ecriture",
+  "motif": "ne montre jamais le vrai|au lieu de montrer|hors sujet",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
