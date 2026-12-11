@@ -2881,5 +2881,15 @@
   "motif": "la voix dit … mais l'image montre",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "sujet-inconnu-designe-par-l-oeil": {
+  "id": "sujet-inconnu-designe-par-l-oeil",
+  "symptome": "Banc du 11/12 : sur des pingouins ou des ratons, le détecteur (80 objets connus) ne voyait qu'un passant ou une cabane prise pour un bus ; le cadre vertical suivait la cabane ou ne suivait rien.",
+  "regle": "Quand le détecteur ne trouve aucun sujet, ou seulement un objet du décor, l'œil local situe ce que le plan doit montrer (texte « montre » du rédacteur) sur trois instants et le cadre le suit. Au plus 4 plans par vidéo (l'œil est lent), jamais sur une source déjà verticale.",
+  "garde": "suivi.designe + vision.localiser_tous, appelés par suivi.axe(cible=…)",
+  "etape": "fabrication",
+  "motif": "sujet coupé par le bord",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

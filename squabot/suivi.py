@@ -758,11 +758,46 @@ def etendue(mp4, debut, duree, n=8, seuil=0.3):
     return max(0.0, g - 0.05), min(1.0, d + 0.05)
 
 
-def axe(mp4, debut, duree):
+OBJETS_DECOR = {"bus", "camion", "écran", "ordinateur", "téléphone"}     # ce qui est rarement le sujet d'un plan
+DESIGNES = [0]                  # nombre de plans cadrés par l'œil local dans cette fabrication (il est lent : ~30 s par image)
+DESIGNES_MAX = 4
+
+
+def designe(mp4, debut, duree, cible, localiser=None):
+    """Le sujet que le détecteur ne connaît pas (pingouin, raton, plat…) situé par l'œil local sur trois instants du passage.
+    → ([(t, x)], ce qui est suivi) ou (None, {}) : source verticale, rien de vu sur au moins deux instants, ou budget épuisé."""
+    import cv2, tempfile, os
+    if not cible or DESIGNES[0] >= int(os.environ.get("SQUABOT_DESIGNES", DESIGNES_MAX)): return None, {}
+    cap = cv2.VideoCapture(str(mp4)); w, h = cap.get(3) or 0, cap.get(4) or 0
+    if not w or not h or w / h < 0.75: return None, {}                 # déjà vertical : pas de cadre à choisir
+    if localiser is None:
+        from .vision import localiser_tous as localiser
+    DESIGNES[0] += 1; tr = []
+    with tempfile.TemporaryDirectory() as d:
+        for k in (0.15, 0.5, 0.85):
+            cap.set(cv2.CAP_PROP_POS_MSEC, (debut + duree * k) * 1000); ok, im = cap.read()
+            if not ok: continue
+            f = os.path.join(d, "i.jpg"); cv2.imwrite(f, im)
+            try: bs = localiser(f, cible)
+            except Exception as e: print(f"    œil local indisponible ({str(e)[:60]})", flush=True); return None, {}
+            if bs: tr.append((round(duree * k, 2), round((min(b[0] - b[2] / 2 for b in bs) + max(b[0] + b[2] / 2 for b in bs)) / 2, 3)))
+    if len(tr) < 2: return None, {}
+    tr = [(0.0, tr[0][1])] + tr + [(round(duree, 2), tr[-1][1])]
+    SAUTS[0] = set()
+    return tr, {"zoom": 1.0, "cy": 0.5, "classe": "désigné : " + str(cible)[:40], "presence": round((len(tr) - 2) / 3, 2),
+                "course": round(max(x for _, x in tr) - min(x for _, x in tr), 3), "tenue": 1.0, "part": round(min(1.0, h * 9 / 16 / w), 3)}
+
+
+def axe(mp4, debut, duree, cible=None):
     """Pour la fabrique : l'expression du centre du cadre vertical qui suit le sujet, et ce qui a été suivi.
-    → (expression, {"classe", "presence", "course"}) ou (None, {}) : la fabrique garde alors son centre d'action habituel."""
+    → (expression, {"classe", "presence", "course"}) ou (None, {}) : la fabrique garde alors son centre d'action habituel.
+    `cible` : ce que le plan doit montrer (texte du rédacteur) ; sert seulement si le détecteur ne trouve aucun sujet."""
     try:
         tr, quoi = cadre(suivre(mp4, debut, duree))
+        # rien de suivi, ou seulement un objet du décor (un « bus » qui est une cabane, une chaise) : on demande à l'œil local
+        if cible and (not tr or str(quoi.get("classe", "")) in OBJETS_DECOR):
+            tr2, quoi2 = designe(mp4, debut, duree, cible)
+            if tr2: tr, quoi = tr2, quoi2
         return (expression(tr), quoi) if tr else (None, {})
     except Exception as e:
         print(f"  suivi impossible ({str(e)[:80]}) : centre d'action habituel", flush=True); return None, {}

@@ -222,6 +222,29 @@ def localiser(image, cible):
     return lire_cadre(rep)
 
 
+def lire_cadres(rep):
+    """Tous les cadres « [x1, y1, x2, y2] » (millièmes) d'une réponse → [(x, y, l, h)] en fractions, sans les cadres absurdes."""
+    out = []
+    for n in re.finditer(r"\[\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\]", rep or ""):
+        x1, y1, x2, y2 = (float(v) / 1000 for v in n.groups())
+        if 0 <= x1 < x2 <= 1.001 and 0 <= y1 < y2 <= 1.001 and (x2 - x1) * (y2 - y1) <= 0.6:
+            out.append((round((x1 + x2) / 2, 3), round((y1 + y2) / 2, 3), round(x2 - x1, 3), round(y2 - y1, 3)))
+    return out
+
+
+def localiser_tous(image, cible):
+    """11/12 (banc : pingouins, ratons — le détecteur ne connaît que 80 choses, le bot ne suivait alors personne) : l'œil
+    local situe TOUT ce qui correspond à `cible` (« the penguins », « thick slices of meat ») → [(x, y, l, h)], vide si
+    rien (vérifié : il ne trouve pas de raton sur une image de pingouins)."""
+    m, p = _charger()
+    q = (f"Locate every instance of: {cible}. Answer only JSON: "
+         '[{"bbox_2d": [x1, y1, x2, y2], "label": "..."}]')
+    msgs = [{"role": "user", "content": [{"type": "image", "image": str(image)}, {"type": "text", "text": q}]}]
+    x = p.apply_chat_template(msgs, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt")
+    o = m.generate(**x, max_new_tokens=220, do_sample=False)
+    return lire_cadres(p.batch_decode(o[:, x["input_ids"].shape[1]:], skip_special_tokens=True)[0])
+
+
 def lire_cadre(rep):
     n = re.search(r"\[\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\]", rep or "")
     if not n: return None

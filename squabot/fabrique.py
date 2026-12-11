@@ -768,7 +768,7 @@ def vertical(f, d, vis, duree):
             # Personne, animal, véhicule : la piste la plus importante. Match en plan large : le ballon, sinon le groupe de joueurs.
             # Zone morte + vitesse limitée + lissage : la caméra ne tremble pas. Rien de net à suivre → centre du mouvement, comme avant.
             from . import suivi
-            e, quoi = suivi.axe(str(f), debut, min(12.0, duree * max(1.0, vit) + 0.6))
+            e, quoi = suivi.axe(str(f), debut, min(12.0, duree * max(1.0, vit) + 0.6), cible=vis.get("montre"))
             if e:
                 axe = e; print(f"    cadre qui suit : {quoi.get('classe')} (présent {quoi.get('presence', 0):.0%}, course {quoi.get('course', 0):.0%}, dans le cadre {quoi.get('tenue', 0):.0%})", flush=True)
                 if serre and z > 1:
