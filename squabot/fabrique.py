@@ -1,4 +1,5 @@
 """Fabrication d'une vidéo à partir de son fichier video.json : voix, calage, images, rendu, son, miniature."""
+import math
 import tempfile
 import os
 import hashlib, json, re, subprocess, time
@@ -1245,7 +1246,25 @@ def a_du_son(mp4):
     return bool(r.stdout.strip())
 
 
-def son_des_clips(plans, clips, mix, ratio=4, voix_seule=None):
+def niveau_db(src, deb=None, duree=None):
+    """Niveau moyen d'un son en dB (ffmpeg volumedetect) ; None s'il est illisible ou muet."""
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner"] + (["-ss", f"{deb:.2f}"] if deb is not None else []) + (["-t", f"{duree:.2f}"] if duree else []) + \
+          ["-i", str(src), "-vn", "-af", "volumedetect", "-f", "null", "-"]
+    m = re.search(r"mean_volume:\s*(-?[\d.]+) dB", subprocess.run(cmd, capture_output=True, text=True).stderr or "")
+    return float(m.group(1)) if m and float(m.group(1)) > -80 else None
+
+
+def gain_clip(voix_db, clip_db, vol):
+    """11/12 (créateur, ratons laveurs : « la bande son est au même niveau que la voix, on entend mal ») : le son d'un clip
+    était posé à un volume fixe (×0,3), quel que soit son niveau d'origine — un clip déjà fort, avec sa propre musique,
+    couvrait la voix. Il est maintenant calé SUR la voix : 14 dB dessous (10 dB si le plan demande un son fort, ≥ 0,6),
+    avant même la compression pendant que la voix parle. Jamais amplifié de plus de 6 dB. → gain en dB."""
+    if voix_db is None or clip_db is None: return round(20 * math.log10(max(0.02, min(float(vol), 1.0) * 0.5)), 1)   # sans mesure : prudent
+    ecart = 10 if float(vol) >= 0.6 else 14
+    return round(min(6.0, (voix_db - ecart) - clip_db), 1)
+
+
+def son_des_clips(plans, clips, mix, ratio=8, voix_seule=None):
     """Le son d'origine d'un clip (une chanson, un cri, une réplique) joué sous la voix pendant son passage,
     quand le plan le demande (`"son": true` ou un volume 0-1). Sinon les clips restent muets sous la voix."""
     pistes = []
@@ -1265,12 +1284,15 @@ def son_des_clips(plans, clips, mix, ratio=4, voix_seule=None):
     if voix_seule and Path(str(voix_seule)).exists(): pistes_cle = ["-i", str(voix_seule)]
     else: pistes_cle, cle_voix = [], 0
     from .surete import voix_seules
+    voix_db = niveau_db(voix_seule if cle_voix else mix)
     for k, (src, deb, t0, d, vol, seules) in enumerate(pistes, 1):
         # son d'origine entier (bruitages, moteur, cris : c'est ce qui rend le clip vivant) ; Demucs seulement si demandé
         propre = voix_seules(src, deb, d, Path(str(mix)).parent / "cache" / "sons") if seules else None
         if propre: entrees += ["-t", f"{d:.2f}", "-i", str(propre)]
         else: entrees += ["-ss", f"{deb:.2f}", "-t", f"{d:.2f}", "-i", src]
-        filtres.append(f"[{k}:a]volume={vol},afade=t=in:d=0.3,afade=t=out:st={max(0, d - 0.4):.2f}:d=0.4,"
+        g = gain_clip(voix_db, niveau_db(propre or src, None if propre else deb, d), vol)
+        print(f"  son du clip {k} : {g:+.1f} dB (calé sous la voix)", flush=True)
+        filtres.append(f"[{k}:a]volume={g}dB,afade=t=in:d=0.3,afade=t=out:st={max(0, d - 0.4):.2f}:d=0.4,"
                        f"adelay={int(t0 * 1000)}|{int(t0 * 1000)}[s{k}]")
     # le son des clips passe SOUS la voix : compressé dès que la voix parle (sidechain), puis mêlé au mix
     filtres.append("".join(f"[s{k}]" for k in range(1, len(pistes) + 1)) +

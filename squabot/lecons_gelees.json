@@ -2491,5 +2491,25 @@
   "motif": "montage",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "son-du-clip-sous-la-voix": {
+  "id": "son-du-clip-sous-la-voix",
+  "symptome": "Vidéo des ratons laveurs (WTF Club, 11/12, créateur) : « la bande son est au même niveau que la voix, on entend mal ». Le son d'origine du clip était posé à un volume fixe (×0,3), quel que soit son niveau : un clip déjà fort, avec sa propre musique, couvrait la voix.",
+  "regle": "Le son d'un clip est calé sur la voix, jamais posé à un volume fixe. 14 dB sous la voix (10 dB si le plan demande un son fort), compression plus forte pendant que la voix parle, jamais amplifié de plus de 6 dB.",
+  "garde": "fabrique.gain_clip + fabrique.niveau_db (mesure réelle du clip et de la voix) dans fabrique.son_des_clips, compression passée de 4 à 8.",
+  "etape": "fabrication",
+  "motif": "son",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "pas-de-transition-dans-un-meme-clip": {
+  "id": "pas-de-transition-dans-un-meme-clip",
+  "symptome": "Vidéo des ratons laveurs (11/12, créateur) : « des coupes horizontales qui ne servent à rien, ça dessert le clip ». Le même clip continu était découpé en 8 plans, avec un glissé ou un zoom entre chacun, comme si l'image changeait.",
+  "regle": "Une transition (glissé, zoom, flash, filé) ne se pose que lorsque le média change. Entre deux plans tirés du même clip, c'est une coupe franche.",
+  "garde": "rendu.meme_source appelé à la préparation du rendu : la transition devient « coupe » quand deux plans voisins montrent le même média (sauf transition demandée à la main).",
+  "etape": "fabrication",
+  "motif": "montage",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

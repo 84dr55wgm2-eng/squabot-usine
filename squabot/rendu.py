@@ -33,6 +33,23 @@ def ajuste(s, nom, taille, largeur=940):
     return police(nom, taille)
 
 
+def _sources(p):
+    """Les médias que montre un plan (liens des clips ou des images), pour savoir si deux plans se suivent dans le même clip."""
+    return {str(v.get("x") or v.get("url") or v.get("image") or "") for v in (p.get("visuels") or []) if isinstance(v, dict)} - {""}
+
+
+def meme_source(plans):
+    """11/12 (créateur, ratons laveurs : « des coupes horizontales qui ne servent à rien, ça dessert le clip ») : entre deux
+    plans tirés du MÊME clip, on glissait ou on zoomait comme si l'image changeait — un effet sur rien. Une transition ne
+    se pose plus que lorsque le média change vraiment ; dans un même clip, c'est une coupe franche. → nombre retiré."""
+    n = 0
+    for a, b in zip(plans, plans[1:]):
+        if b.get("transition"): continue                    # demandée à la main : on la garde
+        sa, sb = _sources(a), _sources(b)
+        if sa and sa == sb and b.get("_transition") != "coupe": b["_transition"] = "coupe"; n += 1
+    return n
+
+
 class Rendu:
     def __init__(self, video, mots, assets, theme, duree, clips=None, nu=False):
         self.clips, self.lecteurs = clips or {}, {}
@@ -51,6 +68,7 @@ class Rendu:
         self.habillage = self._habillage(video)
         tr = self.habillage["transitions"]       # 07/12 : la sorte de chaque passage est connue du mixage (bruitage assorti)
         for i, q in enumerate(self.plans[1:], 1): q["_transition"] = q.get("transition", tr[i % len(tr)])
+        meme_source(self.plans)
         g = [Image.fromarray(self.rng.normal(128, 18, (H // 2, W // 2)).clip(0, 255).astype("uint8")).resize((W, H)) for _ in range(6)]
         self.grain = [Image.merge("RGB", (x, x, x)) for x in g]
         yy, xx = np.mgrid[0:H, 0:W]
