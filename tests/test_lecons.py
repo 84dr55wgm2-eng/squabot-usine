@@ -5737,6 +5737,7 @@ def test_outils_reunis_au_tableau():
     t = S.tableau(clips)
     assert S.a_l_image("Kylian Mbappé", t)[0] is True and S.a_l_image("Thierry Henry", t)[0] is False
     assert S.a_l_image("Thierry Henry", S.tableau([{"vu": {"medias": [{}]}}]))[0] is None            # clip pas compris : on ne tranche pas
+    assert S.a_l_image("Vinicius Junior", {"vu": "karim benzema vinicius jr ", "compris": True})[0] is True
     fiche = {"personnes": [{"nom": "Kylian Mbappé", "role": "attaquant du Real", "visible": False},
                            {"nom": "Thierry Henry", "role": "légende des Bleus", "visible": None},
                            {"nom": "Micah Richards", "role": "", "visible": None}]}

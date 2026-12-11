@@ -31,13 +31,13 @@ def tableau(clips):
 def a_l_image(nom, t):
     """(True|False|None, preuve) : la personne est-elle à l'image ? True si l'œil l'a nommée ou si son nom est écrit à
     l'écran ; False si le clip a été compris et qu'elle n'y figure pas ; None si le bot n'a pas regardé le clip."""
-    cles = [x for x in _n(nom).split() if len(x) >= 3]
+    cles = [x for x in _n(nom).split() if len(x) >= 4 and x not in ("junior", "senior", "saint")] or [x for x in _n(nom).split() if len(x) >= 3]
     if not cles: return None, "nom vide"
-    nomf = cles[-1]
+    motif = r"\b(?:" + "|".join(map(re.escape, cles)) + ")"        # « Vinicius Junior » = « Vinicius Jr. » : un mot du nom suffit
     for ou, lib in (("vu", "vue par l'œil"), ("ecran", "nom écrit à l'écran")):
-        if re.search(rf"\b{re.escape(nomf)}", t.get(ou) or ""): return True, lib
+        if re.search(motif, t.get(ou) or ""): return True, lib
     if t.get("compris"):
-        return False, "citée par la voix du clip, absente des images" if re.search(rf"\b{re.escape(nomf)}", t.get("dit") or "") else "absente des images comprises"
+        return False, "citée par la voix du clip, absente des images" if re.search(motif, t.get("dit") or "") else "absente des images comprises"
     return None, "clip pas encore compris"
 
 
