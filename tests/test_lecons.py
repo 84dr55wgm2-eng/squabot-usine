@@ -4511,3 +4511,16 @@ def test_familles_de_sujets(tmp_path, monkeypatch):
     assert apres[0]["url"] == 3 and len(apres) == 3                                                  # après la gagnante : la moins essayée
     assert familles.alterner("c", {}, [], clips) == clips                                            # thème sans familles : rien ne bouge
     assert (tmp_path / "data" / "analyse" / "familles.json").exists()
+
+
+def test_carte_identite_par_chaine():
+    """11/12 (créateur : « chacun son truc à lui », « le même curseur blanc à chaque fois ») : la carte d'appel prend
+    le style, le pointeur et l'animation de la chaîne ; sans identité, elle reste la carte neutre."""
+    from squabot import appel
+    neutre = appel.carte_html("abonne", "Test", None, 3, False)
+    assert "#cc0000" in neutre and "border-radius:50%;background:rgba(255,255,255,.55)" in neutre
+    h = appel.carte_html("abonne", "Test", None, 3, False, ident={"pointeur": "ballon", "effet": "filet", "accent": "#FFE500",
+                                                                 "fait": "#FFE500", "texte_fait": "#0d0d16", "lignes": {"abonne": "Ma ligne"}})
+    assert "<svg" in h.split('id="doigt"')[1][:80] and "rotation:540" in h and "Ma ligne" in h and '"#FFE500"' in h
+    ids = [appel.identite(c) for c in ("frigodrama", "story2fou", "wtfclub", "glitch2fou")]
+    assert len({i["pointeur"] for i in ids}) == 4 and len({i["effet"] for i in ids}) == 4 and all(i["pointeur"] in appel.POINTEURS for i in ids)

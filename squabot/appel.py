@@ -240,7 +240,7 @@ def ajouter(mp4, v=None, mots=None):
         compte = (v or {}).get("compte") or ""
         nom = (config.comptes().get(compte) or {}).get("nom") or compte
         avatar = config.RACINE / "data" / "avatars" / f"{compte}.jpg"
-        carte = calque_carte(t["action"], nom, avatar, b - a, fin, tmp) if nom else None
+        carte = calque_carte(t["action"], nom, avatar, b - a, fin, tmp, ident=identite(compte)) if nom else None
         mov = carte or Path(tmp) / "appel.mov"
         cw, ch = (1080, CARTE_H) if carte else (CW, CH)
         if not carte:                            # secours : l'ancien bouton dessiné
@@ -292,43 +292,95 @@ SVG = {
 }
 
 
-def carte_html(action, nom, avatar, duree, fin, police_rel="Mont.ttf"):
+# 11/12 (créateur : « chacun son truc à lui ») : la carte prend l'identité de la chaîne (`style_visuel.carte` du thème).
+FORMES = {   # forme : (rayon carte, rayon bouton, rayon avatar, inclinaison en degrés, ombre)
+    "pilule": (110, 55, "50%", 0, "0 10px 40px rgba(0,0,0,.35)"),
+    "score": (10, 8, "10px", 0, "0 10px 40px rgba(0,0,0,.45)"),
+    "pixel": (0, 0, "0", 0, "14px 14px 0 {accent}"),
+    "ticket": (38, 26, "30px", 0, "0 12px 0 rgba(0,0,0,.28)"),
+    "autocollant": (44, 40, "50%", -2.5, "0 14px 34px rgba(0,0,0,.4)"),
+}
+POINTEURS = {   # 11/12 (créateur : « le même curseur blanc à chaque fois ») : un pointeur par chaîne
+    "ballon": '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.4" fill="#fff" stroke="#111" stroke-width="1.3"/><path d="M12 7.2l4.3 3.1-1.6 5h-5.4l-1.6-5z" fill="#111"/><path d="M12 7.2V2.6M16.3 10.3l4.6-1.5M14.7 15.3l2.9 4M9.3 15.3l-2.9 4M7.7 10.3L3.1 8.8" stroke="#111" stroke-width="1.3" fill="none"/></svg>',
+    "curseur": '<svg viewBox="0 0 24 24"><path d="M5 2v17.5l4.6-4.4 3.3 7.3 3.2-1.5-3.3-7.2h6.6z" fill="#fff" stroke="#0a0614" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    "fourchette": '<svg viewBox="0 0 24 24"><g transform="rotate(-35 12 12)"><path d="M7.5 1.5v6.8a3.2 3.2 0 0 0 2.6 3.1V22.5h3.8V11.4a3.2 3.2 0 0 0 2.6-3.1V1.5h-1.7v6h-1.3v-6h-1.7v6h-1.3v-6z" fill="#fff" stroke="#2a1405" stroke-width="1.2" stroke-linejoin="round"/></g></svg>',
+    "main": '<svg viewBox="0 0 24 24"><path d="M9 11.5V4.3a1.6 1.6 0 0 1 3.2 0v5.5l5.3 1.2a2.6 2.6 0 0 1 2 3l-.9 5a3.2 3.2 0 0 1-3.1 2.6h-4.300a3.200 3.200 0 0 1-2.600-1.300L4.800 15.200l.9-.9a1.700 1.700 0 0 1 2.400 0l.9.9z" fill="#fff" stroke="#1a0b26" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+}
+IDENT = {"fait": "#3f3f3f", "texte_fait": "#ffffff", "pointeur": "", "effet": "", "lueur": "", "anneau": "", "penche": 0, "italique": False, "forme": "pilule", "fond": "#ffffff", "encre": "#0f0f0f", "sous": "#606060", "bouton": "#0f0f0f", "texte_bouton": "#ffffff",
+         "accent": "#cc0000", "bord": "", "police": "Montserrat-ExtraBold.ttf"}
+
+
+def identite(compte):
+    """Identité de la carte pour une chaîne : valeurs du thème par-dessus le style neutre."""
+    try:
+        from . import config
+        th = config.themes().get((config.comptes().get(compte) or {}).get("theme")) or {}
+        c = (th.get("style_visuel") or {}).get("carte") or {}
+    except Exception: c = {}
+    i = {**IDENT, **{k: v for k, v in c.items() if v}}
+    if i["forme"] not in FORMES: i["forme"] = "pilule"
+    return i
+
+
+def carte_html(action, nom, avatar, duree, fin, police_rel="Mont.ttf", ident=None):
     b, fait, ligne, ic = TEXTES.get(action, TEXTES["abonne"])
+    I = {**IDENT, **(ident or {})}
+    ligne = (I.get("lignes") or {}).get(action) or ligne
+    rc, rb, ra, angle, ombre = FORMES.get(I["forme"], FORMES["pilule"])
+    ombre = ombre.format(accent=I["accent"])
+    bord = f"border:{I['bord']};" if I.get("bord") else ""
+    if I.get("lueur"): ombre = I["lueur"]
+    anneau = f"border:{I['anneau']};" if I.get("anneau") else ""
+    penche = float(I.get("penche") or 0)
+    ital = "font-style:italic;transform:skewX(-8deg);" if I.get("italique") else ""
+    ptr = POINTEURS.get(I.get("pointeur") or "")
+    css_ptr = ("width:118px;height:118px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));" if ptr
+               else "width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.55);border:5px solid rgba(255,255,255,.9);")
+    ef = I.get("effet") or ""
+    effet = {
+        "filet": f'tl.to("#doigt",{{rotation:540,duration:.4,ease:"power3.out"}},.5);tl.to("#carte",{{x:"+=12",duration:.045,yoyo:true,repeat:7,ease:"sine.inOut"}},{T_APPUI:.2f});'
+                 f'tl.to("#doigt",{{left:"118%",top:"-90%",rotation:900,duration:.5,ease:"power2.out"}},{T_APPUI + .1:.2f});',
+        "glitch": f'tl.to("#carte",{{skewX:9,x:"+=16",duration:.04,yoyo:true,repeat:5}},{T_APPUI:.2f});'
+                  f'tl.fromTo("#carte",{{filter:"drop-shadow(10px 0 0 #39f5ff) drop-shadow(-10px 0 0 #ff2e88)"}},{{filter:"drop-shadow(0px 0 0 #39f5ff) drop-shadow(0px 0 0 #ff2e88)",duration:.4}},{T_APPUI:.2f});',
+        "rebond": f'tl.to("#carte",{{rotation:{angle} + 4,duration:.09,yoyo:true,repeat:3,ease:"sine.inOut"}},{T_APPUI:.2f});',
+        "croque": f'tl.to("#doigt",{{rotation:-18,duration:.1,yoyo:true,repeat:1}},{T_APPUI:.2f});tl.to("#btn",{{scaleY:.8,duration:.08,yoyo:true,repeat:1}},{T_APPUI + .1:.2f});',
+    }.get(ef, "")
     av = (f'<img class="av" src="{avatar}">' if avatar else f'<div class="av ini">{(nom or "?")[:1]}</div>')
     sortie = f'tl.to("#carte",{{y:{CARTE_H},opacity:0,duration:.25,ease:"power3.in"}},{duree - .3:.2f});' if not fin else ""
     return f"""<!doctype html><html><head><meta charset="UTF-8"><script src="gsap.min.js"></script><style>
 @font-face{{font-family:T;src:url({police_rel})}}
 *{{margin:0;padding:0;box-sizing:border-box}} html,body{{background:transparent;overflow:hidden;width:1080px;height:{CARTE_H}px;font-family:T,sans-serif}}
-#carte{{position:absolute;left:50%;top:120px;transform:translateX(-50%);display:flex;align-items:center;gap:34px;background:#fff;
- border-radius:110px;padding:28px 34px 28px 28px;box-shadow:0 10px 40px rgba(0,0,0,.35);white-space:nowrap;opacity:0}}
-.av{{width:150px;height:150px;border-radius:50%;object-fit:cover;flex-shrink:0}} .ini{{background:#ff2e4d;color:#fff;font-size:80px;display:flex;align-items:center;justify-content:center}}
-.nom{{font-size:54px;color:#0f0f0f;line-height:1.15;letter-spacing:-.01em}} .ligne{{font-size:35px;color:#606060;line-height:1.2}}
-#btn{{position:relative;height:110px;min-width:330px;padding:0 40px;border-radius:55px;background:#0f0f0f;display:flex;align-items:center;justify-content:center;margin-left:12px}}
-.t{{position:absolute;display:flex;align-items:center;gap:14px;font-size:42px;color:#fff}} .t svg{{width:46px;height:46px;fill:#fff}}
-#t2{{opacity:0}} #doigt{{position:absolute;width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.55);border:5px solid rgba(255,255,255,.9);opacity:0}}
+#carte{{position:absolute;left:50%;top:120px;display:flex;align-items:center;gap:34px;background:{I["fond"]};{bord}
+ border-radius:{rc}px;padding:28px 34px 28px 28px;box-shadow:{ombre};white-space:nowrap;opacity:0}}
+.av{{width:150px;height:150px;border-radius:{ra};object-fit:cover;flex-shrink:0;{anneau}}} .ini{{background:{I["accent"]};color:#fff;font-size:80px;display:flex;align-items:center;justify-content:center}}
+.nom{{font-size:54px;color:{I["encre"]};line-height:1.15;letter-spacing:-.01em;{ital}transform-origin:left}} .ligne{{font-size:35px;color:{I["sous"]};line-height:1.2}}
+#btn{{position:relative;height:110px;min-width:330px;padding:0 40px;border-radius:{rb}px;background:{I["bouton"]};display:flex;align-items:center;justify-content:center;margin-left:12px}}
+.t{{position:absolute;transform:skewX({-penche}deg);display:flex;align-items:center;gap:14px;font-size:42px;color:{I["texte_bouton"]}}} .t svg{{width:46px;height:46px;fill:{I["texte_bouton"]}}}
+#t2{{opacity:0;color:{I["texte_fait"]}}} #t2 svg path{{stroke:{I["texte_fait"]}}} #doigt{{position:absolute;{css_ptr}opacity:0}} #doigt svg{{width:100%;height:100%}}
 #onde{{position:absolute;width:96px;height:96px;border-radius:50%;border:6px solid #fff;opacity:0}}
 </style></head><body><div id="root" data-composition-id="appel" data-width="1080" data-height="{CARTE_H}" data-start="0" data-duration="{duree:.2f}">
 <div id="carte" class="clip" data-start="0" data-duration="{duree:.2f}" data-track-index="0">{av}<div><div class="nom">{nom}</div><div class="ligne">{ligne}</div></div>
 <div id="btn"><span class="t" id="t1"><svg viewBox="0 0 24 24">{SVG[ic]}</svg>{b}</span><span class="t" id="t2"><svg viewBox="0 0 24 24">{SVG["coche"]}</svg>{fait}</span>
-<div id="doigt"></div><div id="onde"></div></div></div></div>
+<div id="doigt">{ptr or ""}</div><div id="onde"></div></div></div></div>
 <script>
 window.__timelines=window.__timelines||{{}};var tl=gsap.timeline({{paused:true}});
-gsap.set("#carte",{{y:{CARTE_H},opacity:0}});gsap.set("#doigt",{{xPercent:-50,yPercent:-50,left:"70%",top:"170%",scale:1.2}});
-gsap.set("#onde",{{xPercent:-50,yPercent:-50,left:"60%",top:"50%"}});
+function kc_(){{return Math.min(1,980/document.getElementById("carte").offsetWidth)}}var kc=kc_();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){{gsap.set("#carte",{{scale:kc_()}})}});gsap.set("#carte",{{xPercent:-50,rotation:{angle},scale:kc,y:{CARTE_H},opacity:0}});gsap.set("#doigt",{{xPercent:-50,yPercent:-50,left:"70%",top:"170%",scale:1.2}});
+gsap.set("#btn",{{skewX:{penche}}});gsap.set("#onde",{{xPercent:-50,yPercent:-50,left:"60%",top:"50%"}});
 tl.to("#carte",{{y:0,opacity:1,duration:.45,ease:"back.out(1.5)"}},.05);
 tl.to("#doigt",{{opacity:1,left:"60%",top:"50%",scale:1,duration:.4,ease:"power3.out"}},.5);
-tl.to("#btn",{{scale:.9,duration:.12,ease:"power2.out"}},{T_APPUI:.2f});
+tl.to("#btn",{{scale:.9,duration:.12,ease:"power2.out"}},{T_APPUI:.2f});tl.set("#btn",{{backgroundImage:"none"}},{T_APPUI + .1:.2f});
 tl.to("#doigt",{{scale:.8,duration:.12}},{T_APPUI:.2f});
 tl.fromTo("#onde",{{opacity:.9,scale:.6}},{{opacity:0,scale:3.2,duration:.55,ease:"power2.out"}},{T_APPUI + .05:.2f});
-tl.to("#btn",{{scale:1,backgroundColor:"#{'cc0000' if action == 'abonne' else '065fd4'}",duration:.45,ease:"elastic.out(1,.45)"}},{T_APPUI + .12:.2f});
-tl.to("#btn",{{backgroundColor:"#3f3f3f",duration:.3}},{T_APPUI + .5:.2f});
+tl.to("#btn",{{scale:1,backgroundColor:"{I["accent"] if ident else ('#cc0000' if action == 'abonne' else '#065fd4')}",duration:.45,ease:"elastic.out(1,.45)"}},{T_APPUI + .12:.2f});
+tl.to("#btn",{{backgroundColor:"{I["fait"]}",duration:.3}},{T_APPUI + .5:.2f});
 tl.to("#t1",{{opacity:0,duration:.08}},{T_APPUI + .12:.2f});tl.to("#t2",{{opacity:1,duration:.08}},{T_APPUI + .15:.2f});
 tl.to("#doigt",{{opacity:0,top:"160%",duration:.35,ease:"power2.in"}},{T_APPUI + .2:.2f});
+{effet}
 {sortie}
 window.__timelines["appel"]=tl;</script></body></html>"""
 
 
-def calque_carte(action, nom, avatar, duree, fin, tmp):
+def calque_carte(action, nom, avatar, duree, fin, tmp, ident=None):
     """Rend la carte en calque transparent (.mov ProRes 4444) avec HyperFrames. None si l'outil manque."""
     import shutil
     from .habillage_html import outil, ICI
@@ -336,10 +388,12 @@ def calque_carte(action, nom, avatar, duree, fin, tmp):
     if outils is None or not (outils / "node_modules/.bin/hyperframes").exists(): return None
     projet = Path(tmp).resolve() / "carte"; projet.mkdir(parents=True, exist_ok=True)
     shutil.copy(outils / "node_modules/gsap/dist/gsap.min.js", projet / "gsap.min.js")
-    shutil.copy(ICI / "polices/Montserrat-ExtraBold.ttf", projet / "Mont.ttf")
+    pol = ICI / "polices" / ((ident or {}).get("police") or "Montserrat-ExtraBold.ttf")
+    if not pol.exists(): pol = ICI / "polices/Montserrat-ExtraBold.ttf"
+    shutil.copy(pol, projet / "Mont.ttf")
     av = None
     if avatar and Path(avatar).exists(): shutil.copy(avatar, projet / "avatar.jpg"); av = "avatar.jpg"
-    (projet / "index.html").write_text(carte_html(action, nom, av, duree, fin))
+    (projet / "index.html").write_text(carte_html(action, nom, av, duree, fin, ident=ident))
     sortie = Path(tmp).resolve() / "carte.mov"
     r = subprocess.run([str(outils / "node_modules/.bin/hyperframes"), "render", str(projet), "-o", str(sortie), "--format", "mov",
                         "-f", "30", "--quiet"], capture_output=True, text=True, cwd=outils)
