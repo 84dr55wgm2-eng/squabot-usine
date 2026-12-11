@@ -337,6 +337,30 @@ def carte_html(action, nom, avatar, duree, fin, police_rel="Mont.ttf", ident=Non
     css_ptr = ("width:118px;height:118px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));" if ptr
                else "width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.55);border:5px solid rgba(255,255,255,.9);")
     ef = I.get("effet") or ""
+    # 11/12 (créateur : « un peu transparent, plus de 3D, plus de modernité ») : carte en verre (fond translucide, reflet,
+    # liseré clair), bouton en relief qui s'enfonce, entrée en bascule 3D, texte qui se retourne, reflet qui balaie.
+    relief = I.get("relief") or "rgba(0,0,0,.38)"
+    if ident:
+        verre_css = (f'#carte::before{{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;'
+                     f'background:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.08) 42%,rgba(255,255,255,0) 60%);'
+                     f'box-shadow:inset 0 0 0 2px rgba(255,255,255,.38)}}'
+                     f'#masque{{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}}'
+                     f'#reflet{{position:absolute;top:-30%;left:-40%;width:26%;height:160%;transform:skewX(-22deg);opacity:0;'
+                     f'background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.75),rgba(255,255,255,0))}}'
+                     f'#btn{{box-shadow:0 12px 0 {relief},0 18px 26px rgba(0,0,0,.3)}} .nom,.ligne{{text-shadow:0 2px 8px {I.get("ombre_texte") or "rgba(0,0,0,.35)"}}}')
+        verre_html = '<div id="masque"><div id="reflet"></div></div>'
+        verre_js = (f'gsap.set("#carte",{{transformPerspective:900,rotationX:-75,transformOrigin:"50% 100%"}});'
+                    f'tl.to("#carte",{{rotationX:0,duration:.55,ease:"back.out(1.7)"}},.05);'
+                    f'tl.to("#carte",{{rotationY:5,duration:.45,ease:"sine.inOut"}},.5);tl.to("#carte",{{rotationY:-4,duration:.5,ease:"sine.inOut"}},{T_APPUI + .1:.2f});'
+                    f'tl.to("#carte",{{rotationY:0,duration:.5,ease:"sine.out"}},{T_APPUI + .6:.2f});'
+                    f'tl.to("#btn",{{y:10,boxShadow:"0 2px 0 {relief},0 4px 8px rgba(0,0,0,.3)",duration:.1,ease:"power2.out"}},{T_APPUI:.2f});'
+                    f'tl.to("#btn",{{y:0,boxShadow:"0 12px 0 {relief},0 18px 26px rgba(0,0,0,.3)",duration:.4,ease:"elastic.out(1,.5)"}},{T_APPUI + .14:.2f});'
+                    f'gsap.set("#t2",{{rotationX:-90,transformPerspective:400}});'
+                    f'tl.to("#t1",{{rotationX:90,transformPerspective:400,duration:.14,ease:"power2.in"}},{T_APPUI + .04:.2f});'
+                    f'tl.to("#t2",{{rotationX:0,duration:.3,ease:"back.out(2)"}},{T_APPUI + .16:.2f});'
+                    f'tl.fromTo("#reflet",{{left:"-40%",opacity:1}},{{left:"120%",opacity:1,duration:.6,ease:"power2.inOut"}},{T_APPUI + .25:.2f});'
+                    f'tl.set("#reflet",{{opacity:0}},{T_APPUI + .86:.2f});')
+    else: verre_css = verre_html = verre_js = ""
     effet = {
         "filet": f'tl.to("#doigt",{{rotation:540,duration:.4,ease:"power3.out"}},.5);tl.to("#carte",{{x:"+=12",duration:.045,yoyo:true,repeat:7,ease:"sine.inOut"}},{T_APPUI:.2f});'
                  f'tl.to("#doigt",{{left:"118%",top:"-90%",rotation:900,duration:.5,ease:"power2.out"}},{T_APPUI + .1:.2f});',
@@ -358,8 +382,9 @@ def carte_html(action, nom, avatar, duree, fin, police_rel="Mont.ttf", ident=Non
 .t{{position:absolute;transform:skewX({-penche}deg);display:flex;align-items:center;gap:14px;font-size:42px;color:{I["texte_bouton"]}}} .t svg{{width:46px;height:46px;fill:{I["texte_bouton"]}}}
 #t2{{opacity:0;color:{I["texte_fait"]}}} #t2 svg path{{stroke:{I["texte_fait"]}}} #doigt{{position:absolute;{css_ptr}opacity:0}} #doigt svg{{width:100%;height:100%}}
 #onde{{position:absolute;width:96px;height:96px;border-radius:50%;border:6px solid #fff;opacity:0}}
+{verre_css}
 </style></head><body><div id="root" data-composition-id="appel" data-width="1080" data-height="{CARTE_H}" data-start="0" data-duration="{duree:.2f}">
-<div id="carte" class="clip" data-start="0" data-duration="{duree:.2f}" data-track-index="0">{av}<div><div class="nom">{nom}</div><div class="ligne">{ligne}</div></div>
+<div id="carte" class="clip" data-start="0" data-duration="{duree:.2f}" data-track-index="0">{verre_html}{av}<div><div class="nom">{nom}</div><div class="ligne">{ligne}</div></div>
 <div id="btn"><span class="t" id="t1"><svg viewBox="0 0 24 24">{SVG[ic]}</svg>{b}</span><span class="t" id="t2"><svg viewBox="0 0 24 24">{SVG["coche"]}</svg>{fait}</span>
 <div id="doigt">{ptr or ""}</div><div id="onde"></div></div></div></div>
 <script>
@@ -368,13 +393,14 @@ function kc_(){{return Math.min(1,980/document.getElementById("carte").offsetWid
 gsap.set("#btn",{{skewX:{penche}}});gsap.set("#onde",{{xPercent:-50,yPercent:-50,left:"60%",top:"50%"}});
 tl.to("#carte",{{y:0,opacity:1,duration:.45,ease:"back.out(1.5)"}},.05);
 tl.to("#doigt",{{opacity:1,left:"60%",top:"50%",scale:1,duration:.4,ease:"power3.out"}},.5);
-tl.to("#btn",{{scale:.9,duration:.12,ease:"power2.out"}},{T_APPUI:.2f});tl.set("#btn",{{backgroundImage:"none"}},{T_APPUI + .1:.2f});
+tl.to("#btn",{{scale:.9,duration:.12,ease:"power2.out"}},{T_APPUI:.2f});tl.set("#btn",{{backgroundImage:"none",backgroundColor:"{I["accent"] if ident else "#0f0f0f"}"}},{T_APPUI + .1:.2f});
 tl.to("#doigt",{{scale:.8,duration:.12}},{T_APPUI:.2f});
 tl.fromTo("#onde",{{opacity:.9,scale:.6}},{{opacity:0,scale:3.2,duration:.55,ease:"power2.out"}},{T_APPUI + .05:.2f});
 tl.to("#btn",{{scale:1,backgroundColor:"{I["accent"] if ident else ('#cc0000' if action == 'abonne' else '#065fd4')}",duration:.45,ease:"elastic.out(1,.45)"}},{T_APPUI + .12:.2f});
 tl.to("#btn",{{backgroundColor:"{I["fait"]}",duration:.3}},{T_APPUI + .5:.2f});
 tl.to("#t1",{{opacity:0,duration:.08}},{T_APPUI + .12:.2f});tl.to("#t2",{{opacity:1,duration:.08}},{T_APPUI + .15:.2f});
 tl.to("#doigt",{{opacity:0,top:"160%",duration:.35,ease:"power2.in"}},{T_APPUI + .2:.2f});
+{verre_js}
 {effet}
 {sortie}
 window.__timelines["appel"]=tl;</script></body></html>"""
