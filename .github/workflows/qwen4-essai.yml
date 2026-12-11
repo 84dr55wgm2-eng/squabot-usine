@@ -7,6 +7,7 @@ on:
       variante: {description: "Précision des poids (dossier du dépôt unsloth)", default: "UD-Q3_K_XL"}
       modele: {description: "Œil à essayer : qwen4, qwen3vl8 (l'œil en service) ou minicpm", default: "qwen4"}
       clips: {description: "Extraits du banc, séparés par des espaces", default: "foot animal"}
+      mode: {description: "essai = banc de description ; oeil = le gros œil en service (questions par passage, 1er extrait)", default: "essai"}
 permissions: {contents: read}
 jobs:
   essai:
@@ -19,6 +20,7 @@ jobs:
       SQUABOT_QWEN4_VAR: ${{ inputs.variante }}
       SQUABOT_DUEL: ${{ inputs.modele }}
       CLIPS: ${{ inputs.clips }}
+      MODE: ${{ inputs.mode }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -40,7 +42,20 @@ jobs:
       - name: Qwen4 sur Modal
         run: |
           debut=$(date +%s)
-          python -m modal run calcul/modal_qwen4.py --entrees /tmp/e --sortie /tmp/s
+          if [ "$MODE" = "oeil" ]; then
+            mkdir -p /tmp/o && cp "/tmp/e/$(echo $CLIPS | cut -d' ' -f1).mp4" /tmp/o/clip.mp4
+            python - <<'PY'
+          import json
+          t = "Passage de {de} à {a} s. En deux phrases, en français : que se passe-t-il exactement, et où est l'action dans l'image ?"
+          json.dump({"questions": [{"id": 0, "de": 0, "a": 3, "texte": t.format(de=0, a=3)},
+                                   {"id": 1, "de": 3, "a": 6, "zone": [0.2, 0.2, 0.8, 0.8], "texte": t.format(de=3, a=6)},
+                                   {"id": 2, "de": 6, "a": 8, "texte": t.format(de=6, a=8)}]}, open("/tmp/o/demande.json", "w"), ensure_ascii=False)
+          PY
+            python -m modal run calcul/modal_qwen4.py --entrees /tmp/o --sortie /tmp/s --mode oeil
+            [ -f /tmp/s/oeil.json ] && mv /tmp/s/oeil.json /tmp/s/qwen4.json
+          else
+            python -m modal run calcul/modal_qwen4.py --entrees /tmp/e --sortie /tmp/s
+          fi
           echo "DUREE=$(( $(date +%s) - debut ))" >> $GITHUB_ENV
       - name: Ranger le résultat
         if: always()

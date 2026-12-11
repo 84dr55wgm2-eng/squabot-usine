@@ -6087,3 +6087,26 @@ def test_zai_seulement_le_modele_gratuit(monkeypatch):
     monkeypatch.setattr(yeux.urllib.request, "urlopen", lambda *a, **k: R(js.dumps({"data": [
         {"id": "glm-4.6v"}, {"id": "glm-5.4"}, {"id": "glm-4.6v-flash"}, {"id": "glm-4.7-flash"}]}).encode()))
     assert yeux.catalogue("zai") == ["glm-4.6v-flash"]
+
+
+def test_gros_oeil_qwen4_puis_repli(tmp_path, monkeypatch):
+    """11/12 (duel sur 8 clips : Qwen4 plus juste que l'œil 8B) : le gros œil appelle Qwen4 d'abord ; s'il ne rend rien,
+    l'œil 8B répond à sa place, et les deux passages sont comptés dans les secondes de carte."""
+    import json as js, types
+    from squabot import oeil_gpu, config
+    monkeypatch.setattr(config, "RACINE", tmp_path); (tmp_path / "data" / "analyse").mkdir(parents=True)
+    monkeypatch.setattr(oeil_gpu, "disponible", lambda: True); monkeypatch.setattr(oeil_gpu, "GROS", "qwen4")
+    clip = tmp_path / "c.mp4"; clip.write_bytes(b"x"); vus = []
+    def faux(cmd, **k):
+        vus.append("qwen4" if "calcul/modal_qwen4.py" in cmd else "qwen3")
+        if vus[-1] == "qwen3":
+            s = cmd[cmd.index("--sortie") + 1]
+            open(s + "/oeil.json", "w").write(js.dumps({"modele": "8B", "carte": "L4", "secondes": 9, "reponses": [{"id": 0, "texte": "vu"}]}))
+        return types.SimpleNamespace(stdout="", stderr="panne")
+    monkeypatch.setattr(oeil_gpu.subprocess, "run", faux)
+    r = oeil_gpu.regarder(clip, questions=[{"id": 0, "de": 0, "a": 2, "texte": "?"}])
+    assert vus == ["qwen4", "qwen3"] and r["reponses"][0]["texte"] == "vu"
+    h = js.loads((tmp_path / "data" / "analyse" / "gpu.json").read_text())
+    assert [x["ok"] for x in h] == [False, True] and h[0]["modele"].startswith("Qwen4")
+    src = open(oeil_gpu.MOTEUR / "calcul" / "modal_qwen4.py").read()
+    assert "Ne nomme JAMAIS une personne" in src and "GARDE_NOM" in src.split("def demander(ims")[1][:900]
