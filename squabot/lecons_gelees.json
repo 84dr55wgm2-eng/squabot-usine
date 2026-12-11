@@ -2891,5 +2891,15 @@
   "motif": "sujet coupé par le bord",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "ecriture-du-decor-pas-une-legende": {
+  "id": "ecriture-du-decor-pas-une-legende",
+  "symptome": "Viande à la bière notée 0/10 : vingt constats « texte du clip coupé par le bord » qui étaient la petite notice imprimée sur la plaque de cuisson, lue différemment à chaque seconde.",
+  "regle": "Un texte du clip plus petit que 2,5 % de la hauteur est une écriture du décor, pas une légende coupée ; et un même bord d'un même plan ne donne qu'un seul constat.",
+  "garde": "regard.constats (PETIT_TEXTE, un constat par plan et par bord)",
+  "etape": "controle",
+  "motif": "texte du clip coupé par le bord",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

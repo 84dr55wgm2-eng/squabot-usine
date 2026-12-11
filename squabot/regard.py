@@ -107,6 +107,9 @@ def fiche(mp4, plans=None, pas=1.0):
     return {"duree": round(duree, 2), "mouvement": suivi.mouvement(mp4), "secondes": secondes, "plans": out_plans, "capteurs": capteurs}
 
 
+PETIT_TEXTE = 0.025          # hauteur (fraction de l'image) sous laquelle un texte du clip est une écriture du décor
+
+
 def _norm(t): return re.sub(r"[^a-z0-9àâäçéèêëîïôöùûüÿœ]+", " ", str(t).lower()).strip()
 
 
@@ -124,7 +127,10 @@ def constats(f, script="", incrustes=()):
             mots = [m for m in _norm(x["texte"]).split() if len(m) >= 3]
             a_nous = bool(mots) and sum(1 for m in mots if m in notre) / len(mots) >= 0.6
             # un texte du clip tranché par le bord gauche ou droit (filigrane coupé, légende étrangère qui dépasse)
-            if (x["x1"] <= 0.004 or x["x2"] >= 0.996) and not a_nous and len(x["texte"]) >= 4:
+            # 11/12 (viande à la bière notée 0/10 : vingt « textes coupés » qui étaient la petite notice imprimée sur la plaque
+            # de cuisson, lue de travers à chaque seconde) : une écriture du décor (moins de 2,5 % de la hauteur) n'est pas
+            # une légende ; et un même bord d'un même plan ne compte qu'une fois
+            if (x["x1"] <= 0.004 or x["x2"] >= 0.996) and not a_nous and len(x["texte"]) >= 4 and x["y2"] - x["y1"] >= PETIT_TEXTE:
                 coupes.setdefault(x["texte"][:40], []).append((t, x))
             if not a_nous and mots: etrangers.setdefault(" ".join(mots)[:40], []).append((t, x))
             # notre texte dans la zone des boutons de YouTube Shorts
@@ -142,8 +148,12 @@ def constats(f, script="", incrustes=()):
                                 "action": f"déplacer le texte sous y = {p['y1'] + 0.3 * (p['y2'] - p['y1']):.0%}"})
         im = s["image"]
         if im["bouche"] > 0.92: out.append({"gravite": "conseil", "quoi": "image presque entièrement noire", "ou": f"plan {plan_de(t)}, {t:g} s", "action": "remplacer le passage"})
+    deja = set()
     for txt, vus in coupes.items():
         t, x = vus[0]
+        cle = (plan_de(t), x["x1"] <= 0.004)
+        if cle in deja: continue
+        deja.add(cle)
         out.append({"gravite": "conseil", "quoi": f"texte du clip coupé par le bord : « {txt} » ({len(vus)} s à l'écran)",
                     "ou": f"plan {plan_de(t)}, dès {t:g} s, bord {'gauche' if x['x1'] <= 0.004 else 'droit'}, y {x['y1']:.0%}-{x['y2']:.0%}",
                     "action": "recadrer pour l'exclure ou le montrer en entier (cadre large)"})
