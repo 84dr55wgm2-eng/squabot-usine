@@ -565,7 +565,17 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
     except Exception as e: print("  études :", str(e)[:80], flush=True)
     if mode == "actu":
         schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
-        corps = [{"type": "text", "text": f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(
+        if "dossier" not in matiere:           # 11/12 : le contexte d'abord (dossier.py), une seule fois par sujet
+            try:
+                from . import dossier
+                matiere["dossier"] = dossier.preparer(matiere)
+                print("  dossier de contexte :", "prêt" if matiere["dossier"] else "vide (écriture sur la matière brute)", flush=True)
+            except Exception as e: matiere["dossier"] = {}; print("  dossier de contexte :", str(e)[:80], flush=True)
+        try:
+            from . import dossier as _d
+            tete = _d.texte(matiere.get("dossier") or {})
+        except Exception: tete = ""
+        corps = [{"type": "text", "text": (tete + "\n\n" if tete else "") + f"Sujet du moment : {matiere['sujet']}\n\nARTICLES LUS :\n" + "\n\n".join(
             f"[{i + 1}] {a['titre']} ({a['lien']})\n{a['texte']}" for i, a in enumerate(matiere["articles"]))}]
         if matiere.get("clips"):
             corps[0]["text"] += "\n\nCLIPS DE L'ÉVÉNEMENT (à montrer ; planches jointes dans cet ordre) :\n\n" + "\n\n".join(

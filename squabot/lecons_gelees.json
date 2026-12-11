@@ -2951,5 +2951,15 @@
   "motif": "sujet coupé par le bord",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "dossier-de-contexte-avant-d-ecrire": {
+  "id": "dossier-de-contexte-avant-d-ecrire",
+  "symptome": "Le bot a de quoi écouter, lire et chercher, mais écrivait directement sur la matière brute : script « Henry sur Mbappé » passé à côté du vrai sujet, sans antécédents ni enjeu.",
+  "regle": "Avant d'écrire une actu, le bot réunit paroles du clip, articles, réactions et une recherche sur ce qu'il y avait avant, et en tire une fiche (le fait, la question, le contexte, les antécédents, l'enjeu, le verdict, les personnes à présenter). Le script suit la fiche. Rien d'inventé : ce que les sources ne disent pas reste vide.",
+  "garde": "dossier.preparer + dossier.texte, appelés par redacteur.ecrire (mode actu)",
+  "etape": "ecriture",
+  "motif": "script allusif",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
