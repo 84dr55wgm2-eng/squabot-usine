@@ -2711,5 +2711,15 @@
   "motif": "retour-createur",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "figurant-pas-sujet": {
+  "id": "figurant-pas-sujet",
+  "symptome": "11/12, banc - sur un clip de pingouins (et un de ratons laveurs), le détecteur ne connaît pas ces animaux. La seule chose qu'il voyait était un passant au fond, et le cadre comme le détourage suivaient le passant.",
+  "regle": "Une personne petite dont les pieds restent dans la moitié haute de l'image est un figurant d'arrière-plan, jamais le sujet. Quand il ne reste qu'elle, le bot ne suit personne et le cadre revient au centre du mouvement.",
+  "garde": "suivi.figurant, appelé par suivi.sujet.",
+  "etape": "montage",
+  "motif": "banc",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

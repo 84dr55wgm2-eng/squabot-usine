@@ -427,7 +427,22 @@ def sujet(s):
         return (surf ** 0.5) * pres * (0.5 + 0.5 * centre) * (1 + 2 * bouge) * POIDS.get(p["classe"], 0.8)
     candidats = [p for p in s["pistes"] if not decor(p)] or s["pistes"]
     p = max(candidats, key=note)
-    return p if len(p["points"]) / n >= 0.3 else None
+    if len(p["points"]) / n < 0.3: return None
+    # 11/12 (banc, pingouins et ratons : le détecteur ne connaît pas ces animaux, il ne voyait qu'un passant au fond et
+    # le bot suivait le passant) : une personne petite dont les pieds restent dans la moitié haute de l'image est un
+    # figurant d'arrière-plan, pas le sujet. Mieux vaut ne suivre personne (le cadre revient au centre du mouvement).
+    return None if figurant(p) else p
+
+
+FIGURANT = (0.15, 0.6)      # surface maximale, hauteur maximale du bas de la boîte
+
+
+def figurant(p):
+    """Une personne d'arrière-plan : petite, et dont le bas de la boîte ne descend jamais dans la partie basse de l'image."""
+    if p["classe"] != "personne": return False
+    pts = p["points"]
+    surf = sum(x[3] * x[4] for x in pts) / len(pts); bas = sum(x[2] + x[4] / 2 for x in pts) / len(pts)
+    return surf < FIGURANT[0] and bas < FIGURANT[1]
 
 
 ANIMES = {"personne", "oiseau", "chat", "chien", "cheval", "mouton", "vache", "éléphant", "ours", "zèbre", "girafe"}
