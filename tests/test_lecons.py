@@ -6036,3 +6036,25 @@ def test_dossier_cherche_sur_le_web(monkeypatch):
     assert max(["a", "abcd"], key=len) == "abcd"
     out = []; monid._resultats({"title": "T", "url": "https://x.fr", "description": "court", "text": "bien plus long"}, out)
     assert out[0]["texte"] == "bien plus long"
+
+
+def test_gemini_regarde_un_fichier_pas_un_lien(tmp_path, monkeypatch):
+    """11/12 : Gemini a répondu « non ouverte » à douze Shorts donnés en lien YouTube. Le rapport quotidien dépose une
+    copie allégée de chaque vidéo dans le Drive et donne CE lien ; une vidéo sans fichier n'est pas envoyée ; la voix est
+    jugée aussi (ligne [GEMINI-VOIX])."""
+    import json
+    from squabot import passerelle, config
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setenv("SQUABOT_RAPPORT_FORCE", "1")
+    (tmp_path / "data" / "analyse").mkdir(parents=True)
+    (tmp_path / "data" / "analyse" / "palmares.json").write_text(json.dumps({"wtfclub": [
+        {"id": "a", "titre": "Avec fichier", "youtube_id": "AAA", "age_h": 5, "vues": 10, "verdict": "ok", "indice": 1},
+        {"id": "b", "titre": "Sans fichier", "youtube_id": "BBB", "age_h": 6, "vues": 10, "verdict": "ok", "indice": 1}]}))
+    for i in "ab":
+        (tmp_path / "data" / "videos" / i).mkdir(parents=True)
+        (tmp_path / "data" / "videos" / i / "video.json").write_text(json.dumps({"id": i, "video_url": "https://github.com/x/y/releases/z"}))
+    monkeypatch.setattr(passerelle, "_etat", lambda: {}); monkeypatch.setattr(passerelle, "ETAT", lambda: tmp_path / "etat.json")
+    monkeypatch.setattr(passerelle, "copie_legere", lambda v, e: ("https://drive/f", "https://drive/p") if v["id"] == "a" else None)
+    envois = []; monkeypatch.setattr(passerelle, "ecrire", lambda t, *a, **k: envois.append(t))
+    passerelle.rapport()
+    assert len(envois) == 1 and "https://drive/f" in envois[0] and "Sans fichier" not in envois[0]
+    assert "FICHIER DRIVE" in envois[0] and "[GEMINI-VOIX]" in envois[0]

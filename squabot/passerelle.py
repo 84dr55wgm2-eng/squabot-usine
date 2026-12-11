@@ -411,7 +411,7 @@ def rapport():
     """Message quotidien au conseiller Gemini : nos vidéos des dernières 36 h (lien YouTube à regarder, vues, rétention)."""
     from . import config
     e = _etat(); jour = datetime.date.today().isoformat()
-    if e.get("rapport_le") == jour: return                       # 09/12 : boucle continue → une seule fois par jour
+    if e.get("rapport_le") == jour and not os.environ.get("SQUABOT_RAPPORT_FORCE"): return   # une seule fois par jour
     e["rapport_le"] = jour; ETAT().parent.mkdir(parents=True, exist_ok=True); ETAT().write_text(json.dumps(e, ensure_ascii=False))
     try: par = json.loads((config.RACINE / "data" / "analyse" / "palmares.json").read_text())
     except Exception: return
@@ -419,13 +419,23 @@ def rapport():
     for cid, l in par.items():
         for x in sorted(l, key=lambda x: x.get("age_h") or 999):
             if (x.get("age_h") or 999) > 36 or not x.get("youtube_id"): continue
-            lignes.append(f"- {cid} | « {x.get('titre')} » | https://youtube.com/shorts/{x['youtube_id']} | {x.get('vues')} vues en "
+            if len(lignes) >= 6: continue                         # 6 vidéos par jour : chacune est regardée en entier
+            lien = ""
+            try:
+                v = json.loads((config.RACINE / "data" / "videos" / str(x.get("id")) / "video.json").read_text())
+                l2 = copie_legere(v, e)
+                if l2: lien = f" | À REGARDER ICI (fichier Drive, image + son) : {l2[0]} | planche : {l2[1]}"
+            except Exception as ex: print("  rapport, copie Drive :", str(ex)[:100], flush=True)
+            if not lien: continue                                 # sans fichier à ouvrir, Gemini répond « non ouverte » : inutile
+            lignes.append(f"- {cid} | « {x.get('titre')} »{lien} | YouTube : https://youtube.com/shorts/{x['youtube_id']} | {x.get('vues')} vues en "
                           f"{x.get('age_h')} h ({x.get('verdict')}, ×{x.get('indice')} la médiane de la chaîne)"
                           + (f" | regardée à {round(x['regarde_pct'])} %" if x.get("regarde_pct") else ""))
     if not lignes: return
-    ecrire("STATS + MONTAGE : regarde chacune de ces vidéos (lien), puis réponds selon les consignes [BOT] STATS et "
-           "[BOT] MONTAGE (critique seconde par seconde, effets précis, 2 règles par vidéo, lignes [GEMINI-RÈGLE] pour "
-           "ce qui vaut pour toujours).\n" + "\n".join(lignes))
+    ecrire("STATS + MONTAGE : ouvre le FICHIER DRIVE de chacune de ces vidéos (pas le lien YouTube), regarde-la en entier avec le son, "
+           "puis réponds selon les consignes [BOT] STATS et [BOT] MONTAGE (critique seconde par seconde, effets précis, 2 règles "
+           "par vidéo, lignes [GEMINI-RÈGLE] pour ce qui vaut pour toujours). Ajoute pour chacune une ligne [GEMINI-VOIX] : "
+           "note de naturel sur 10, la seconde et le mot où la voix sonne robot, et comment la phrase aurait dû être dite.\n"
+           + "\n".join(lignes))
     print(f"rapport envoyé : {len(lignes)} vidéo(s)", flush=True)
 
 
@@ -836,6 +846,38 @@ def deposer(mp4, nom, e, mime="video/mp4"):
     r2.raise_for_status(); return r2.json().get("webViewLink") or f"https://drive.google.com/file/d/{r2.json()['id']}/view"
 
 
+def copie_legere(v, e):
+    """Copie allégée (540×960, < 9 Mo : limite de lecture de Gemini dans Drive) + planche d'une vidéo fabriquée, déposées
+    dans le dossier Drive du bot. → (lien vidéo, lien planche) ou None. Gemini n'ouvre PAS les liens YouTube (11/12 : douze
+    Shorts « non ouverte ») : tout ce qu'il doit regarder passe par ici."""
+    import subprocess, tempfile
+    from pathlib import Path
+    if not v.get("video_url"): return None
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            depot = v["video_url"].split("github.com/")[-1].split("/releases")[0]
+            r = subprocess.run(["gh", "release", "download", v["id"], "-R", depot, "-p", "video.mp4", "-D", tmp],
+                               capture_output=True, text=True, env={**os.environ, "GH_TOKEN": os.environ.get("SQUABOT_TOKEN", "")})
+            mp4 = Path(tmp) / "video.mp4"
+            if r.returncode != 0 or not mp4.exists(): print("  vidéo introuvable :", v["id"], r.stderr[-120:], flush=True); return None
+            # 09/12 (Gemini : « limite de 10 Mo par fichier Drive ») : copie allégée 540×960 24 i/s sous 9 Mo + planche
+            dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
+                                       capture_output=True, text=True).stdout.strip() or 30)
+            kbps = max(300, int(9 * 8192 / dur) - 80)
+            leger = Path(tmp) / "leger.mp4"; planche = Path(tmp) / "planche.jpg"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp4), "-vf", "scale=540:-2,fps=24", "-c:v", "libx264",
+                            "-b:v", f"{kbps}k", "-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k", "-c:a", "aac", "-b:a", "64k",
+                            str(leger)], check=True)
+            lignes_p = max(1, int(dur + 5) // 6)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp4), "-vf",
+                            f"fps=1,scale=180:-1,tile=6x{lignes_p}", "-frames:v", "1", "-q:v", "4", str(planche)], check=True)
+            lien = deposer(leger, f"{v['id']}.mp4", e)
+            lien_p = deposer(planche, f"{v['id']}-planche.jpg", e, "image/jpeg")
+        return lien, lien_p
+    except Exception as x:
+        print("  copie allégée :", v.get("id"), str(x)[:150], flush=True); return None
+
+
 def nettoyer_drive(e, heures=36):
     """09/12 (créateur : « mettre à jour le cloud où il y a les vidéos pour ménager le stockage ») : les copies allégées
     et planches déposées pour Gemini sont supprimées 36 h après dépôt (le verdict est rendu en quelques minutes).
@@ -864,25 +906,9 @@ def avant_publication(e, n=2):
         except Exception: continue
         if v["id"] in vues or not v.get("video_url") or str(v.get("date_prevue", "")) < maintenant: continue
         if v.get("statut") not in ("prete", "envoyee"): continue
-        with tempfile.TemporaryDirectory() as tmp:
-            depot = v["video_url"].split("github.com/")[-1].split("/releases")[0]
-            r = subprocess.run(["gh", "release", "download", v["id"], "-R", depot, "-p", "video.mp4", "-D", tmp],
-                               capture_output=True, text=True, env={**os.environ, "GH_TOKEN": os.environ.get("SQUABOT_TOKEN", "")})
-            mp4 = Path(tmp) / "video.mp4"
-            if r.returncode != 0 or not mp4.exists(): print("  vidéo introuvable :", v["id"], r.stderr[-120:], flush=True); continue
-            # 09/12 (Gemini : « limite de 10 Mo par fichier Drive ») : copie allégée 540×960 24 i/s sous 9 Mo + planche
-            dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
-                                       capture_output=True, text=True).stdout.strip() or 30)
-            kbps = max(300, int(9 * 8192 / dur) - 80)
-            leger = Path(tmp) / "leger.mp4"; planche = Path(tmp) / "planche.jpg"
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp4), "-vf", "scale=540:-2,fps=24", "-c:v", "libx264",
-                            "-b:v", f"{kbps}k", "-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k", "-c:a", "aac", "-b:a", "64k",
-                            str(leger)], check=True)
-            lignes_p = max(1, int(dur + 5) // 6)
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp4), "-vf",
-                            f"fps=1,scale=180:-1,tile=6x{lignes_p}", "-frames:v", "1", "-q:v", "4", str(planche)], check=True)
-            lien = deposer(leger, f"{v['id']}.mp4", e)
-            lien_p = deposer(planche, f"{v['id']}-planche.jpg", e, "image/jpeg")
+        liens = copie_legere(v, e)
+        if not liens: continue
+        lien, lien_p = liens
         if not autorise(e, "avant_publication", 4): break          # 4 vidéos par jour envoyées à Gemini (l'audit GitHub fait le reste)
         vues.add(v["id"]); faites += 1
         ecrire(f"MONTAGE AVANT PUBLICATION id={v['id']} — chaîne {v.get('compte')}, prévue {v.get('date_prevue')} (heure de Paris). "
