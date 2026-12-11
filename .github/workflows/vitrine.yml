@@ -23,6 +23,8 @@ jobs:
         run: |
           bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg espeak-ng
           pip install -q -r requirements.txt
+          pip install -q playwright==1.65.3      # 11/12 : miniature composée par un navigateur (Chrome de la machine)
+          echo "SQUABOT_CHROMIUM=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
           pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install -q "transformers>=4.57" accelerate
       - uses: actions/setup-node@v4
         with: {node-version: "22", cache: npm, cache-dependency-path: habillage/package-lock.json}
