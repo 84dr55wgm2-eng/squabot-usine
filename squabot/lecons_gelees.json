@@ -3071,5 +3071,15 @@
   "motif": "accès payant",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "foot-en-toutes-lettres": {
+  "id": "foot-en-toutes-lettres",
+  "symptome": "Deux sujets sans aucun rapport avec le foot proposés à LE BALLON le 11/12 : « Greatest Sports Moments » avec une interview de plateau, et la fermeture d'une piscine à Toulon avec des stands de nourriture.",
+  "regle": "Une chaîne limitée à un sport ne prend un sujet que s'il nomme ce sport dans son titre ou ses articles, et ne garde que les clips qui en parlent. Écarter les autres sports ne suffit pas.",
+  "garde": "redacteur.parle_de_foot : appliqué au sujet puis à chaque clip quand le compte porte sport_seul: foot.",
+  "etape": "ecriture",
+  "motif": "hors sujet|pas du foot",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

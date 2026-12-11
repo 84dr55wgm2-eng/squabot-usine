@@ -483,6 +483,24 @@ AUTRE_SPORT = re.compile(r"\b(NBA|basket|Wembanyama|UFC|MMA|boxe|Gane|F1|Formule
                          r"triathlon|haltérophilie|lutte|karaté|taekwondo|kick-?boxing|Wimbledon|US Open|Masters|ATP|WTA)\b", re.I)
 
 
+# 11/12 (relais : « Greatest Sports Moments » livré avec une interview de Charlie Sheen, « fermeture d'une piscine à Toulon »
+# avec des stands de nourriture, tous deux pour LE BALLON) : refuser les AUTRES sports ne suffit pas ; une chaîne
+# `sport_seul: foot` ne prend un sujet que s'il parle de foot, en toutes lettres, dans son titre ou ses articles.
+FOOT = re.compile(r"\b(foot|football\w*|footballeu\w+|Ligue [12]|Ligue des champions|Champions League|Ligue Europa|Coupe de France|"
+                  r"Coupe du monde|Mondial|Premier League|Liga|Serie A|Bundesliga|Paris Saint-Germain|Olympique de Marseille|"
+                  r"Olympique Lyonnais|Real Madrid|Barça|FC Barcelone|Atl[ée]tico|Manchester (?:City|United)|Liverpool|Arsenal|Chelsea|"
+                  r"Tottenham|Bayern|Dortmund|Juventus|Inter Milan|AC Milan|Napoli|Al-Nassr|Al-Hilal|Inter Miami|Mbappé|Ronaldo|Messi|"
+                  r"Yamal|Haaland|Dembélé|Griezmann|Neymar|Benzema|Vinicius|Bellingham|Deschamps|Zidane|Guardiola|Luis Enrique|"
+                  r"Ballon d['’]Or|mercato|penalt\w+|coup franc|hat-trick|triplé|buteur|Clas+ico|sélectionneur)\b", re.I)
+FOOT_SIGLES = re.compile(r"\b(PSG|OM|OL|LOSC|CAN|FIFA|UEFA|RC Lens|AS Monaco|FC Nantes|Stade Rennais|OGC Nice|Bleus)\b")
+
+
+def parle_de_foot(sujet, arts=()):
+    """Le sujet, ou le titre et le début de ses articles, nomme-t-il le foot ?"""
+    t = " ".join([str(sujet)] + [str(a.get("titre", "")) + " " + str(a.get("texte", ""))[:600] for a in list(arts or ())[:4]])
+    return bool(FOOT.search(t) or FOOT_SIGLES.search(t))
+
+
 def sujets_chauds_x(cid, theme, utilises, deja=(), heures=48, mini=3000, n=6, maintenant=None):
     """11/12 (créateur : « les recherches 𝕏 à 0, c'est quoi le problème ? ») : le rédacteur partait d'articles obscurs
     (« challenge sport durable ») pour lesquels 𝕏 n'a aucune vidéo, alors que la veille du bot tenait déjà les clips les
@@ -1146,7 +1164,14 @@ def rediger(jours=3, max_par_chaine=3):
                     if d: print(f"  « {s[:60]} » écarté : démenti par les fact-checkeurs — {d}", flush=True); continue
                     arts = articles(s)
                     if len(arts) < 2: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True); continue
+                    if compte.get("sport_seul") == "foot" and not parle_de_foot(s, arts):
+                        print(f"  « {s[:60]} » écarté : ne parle pas de foot, pas pour cette chaîne", flush=True); continue
                     cl = en_rapport(s, arts, sans_compilation(clips_actu(s, arts, utilises)))
+                    if compte.get("sport_seul") == "foot":            # et chaque clip gardé montre du foot, pas un plateau télé
+                        avant = len(cl)
+                        cl = [o for o in cl if parle_de_foot(" ".join([str(o.get("texte") or ""), str(o.get("auteur") or ""),
+                                                                    json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]]))]
+                        if len(cl) < avant: print(f"  {avant - len(cl)} clip(s) écarté(s) : rien du foot dedans", flush=True)
                     # une actu se MONTRE : sans une seule image du sujet, on passe au sujet suivant
                     if not cl: print(f"  « {s[:60]} » : aucun clip en rapport, sujet suivant", flush=True); continue
                     peu = matiere_suffisante(theme, cl)
