@@ -3031,5 +3031,45 @@
   "motif": "même image revue",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "plume-ne-s-acharne-pas": {
+  "id": "plume-ne-s-acharne-pas",
+  "symptome": "Étude d'écriture : 540 appels envoyés à une IA gratuite déjà saturée pour la journée, zéro étude produite",
+  "regle": "Quand l'IA gratuite refuse trois fois de suite pour quota, l'étude attend une fois, réessaie, puis s'arrête jusqu'au lendemain. Elle n'utilise jamais la clé payante.",
+  "garde": "plume.par_gemini (PAUSE, REPRISE, ETAT sature) et plume.passage ; test_plume_ne_s_acharne_pas",
+  "etape": "apprentissage",
+  "motif": "quota du jour épuisé",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "cle-payante-au-repos": {
+  "id": "cle-payante-au-repos",
+  "symptome": "La clé Gemini payante a dépassé le rythme du mois ; le créateur l'a mise au repos jusqu'au 07/01/2027",
+  "regle": "Jusqu'à la date de repos, aucun atelier n'utilise la clé payante : elle est retirée de l'environnement dès le chargement de la configuration.",
+  "garde": "config.CLE_PRO_REPOS et config.cle_pro_au_repos ; test_cle_payante_au_repos",
+  "etape": "calcul",
+  "motif": "clé payante",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "plume-par-transcription-gratuite": {
+  "id": "plume-par-transcription-gratuite",
+  "symptome": "YouTube refuse le téléchargement et les sous-titres depuis les ateliers : l'étude d'écriture ne lisait rien",
+  "regle": "Les paroles d'une vidéo étudiée viennent d'abord de la transcription gratuite (Monid) ; on ne contourne jamais le blocage de YouTube (ni cookies, ni jetons).",
+  "garde": "plume.paroles → monid.transcription ; test_plume_par_transcription_gratuite",
+  "etape": "apprentissage",
+  "motif": "Sign in to confirm",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "monid-jamais-payant": {
+  "id": "monid-jamais-payant",
+  "symptome": "Monid mélange accès gratuits et accès payants à l'appel ; le créateur veut tout le gratuit, sans sortir la carte",
+  "regle": "Un appel Monid ne part que si l'accès est sous /free/ ou si sa notice affiche un prix nul au moment de l'appel ; au-delà de la limite gratuite du jour, on s'arrête.",
+  "garde": "monid.est_gratuit, monid.appeler, monid.reste ; test_monid_jamais_payant, test_monid_reste_gratuit",
+  "etape": "sources",
+  "motif": "accès payant",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
