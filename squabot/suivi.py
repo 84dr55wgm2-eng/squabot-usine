@@ -458,6 +458,30 @@ def cadre(s):
                 "tenue": tenue([x for _, x in tr], cibles(s, p), pc), "part": round(pc, 3)}
 
 
+VIVANTS = set(range(0, 9)) | set(range(14, 24))      # personnes, véhicules, animaux (numéros COCO)
+
+
+def etendue(mp4, debut, duree, n=8, seuil=0.3):
+    """Ce que les sujets vus (personnes, animaux, véhicules) occupent en largeur sur le passage : (gauche, droite) en
+    fractions de l'image, marge comprise, ou None si rien de net n'est vu sur au moins la moitié des images regardées.
+    Lit le détecteur directement : un raton pris pour un ours ou un mouton reste « un animal à garder dans le cadre »."""
+    import cv2
+    cap = cv2.VideoCapture(str(mp4)); gs, ds, lues = [], [], 0
+    for k in range(n):
+        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + duree * (k + .5) / n) * 1000); ok, im = cap.read()
+        if not ok: continue
+        lues += 1
+        try: det = [b for b in detecter(im, seuil) if int(b[5]) in VIVANTS and (b[2] - b[0]) * (b[3] - b[1]) < 0.6]
+        except Exception: det = []
+        if det: gs.append(min(b[0] for b in det)); ds.append(max(b[2] for b in det))
+    cap.release()
+    if not lues or len(gs) * 2 < lues: return None
+    # une fausse détection isolée (un pot, un reflet) ne doit pas élargir le cadre : on écarte l'image la plus extrême de chaque côté
+    gs.sort(); ds.sort(); g, d = gs[1 if len(gs) >= 5 else 0], ds[-2 if len(ds) >= 5 else -1]
+    if d <= g: return None
+    return max(0.0, g - 0.05), min(1.0, d + 0.05)
+
+
 def axe(mp4, debut, duree):
     """Pour la fabrique : l'expression du centre du cadre vertical qui suit le sujet, et ce qui a été suivi.
     → (expression, {"classe", "presence", "course"}) ou (None, {}) : la fabrique garde alors son centre d'action habituel."""

@@ -4709,12 +4709,25 @@ def test_releve_douteux_hors_mesures(tmp_path, monkeypatch):
     assert "data/analyse/montage_viral" in atelier
 
 
-def test_cadre_large_pas_minuscule():
-    """11/12 (créateur, ratons face au chat) : en cadre large, un clip horizontal ne tient plus sur un tiers de l'écran ;
-    un zoom plancher lui donne au moins ~40 % de la hauteur."""
-    from squabot import fabrique as F
-    W, H = 1080, 1920
-    plancher = min(F.LARGE_ZOOM_MIN, F.LARGE_HAUTEUR_MIN * H * 1280 / (W * 720))
-    assert plancher >= 1.25 and W * plancher * 720 / 1280 / H >= 0.40
+def test_cadre_large_pas_minuscule(tmp_path, monkeypatch):
+    """11/12 (créateur, ratons face au chat) : en cadre large, quand le bot voit les sujets et qu'ils tiennent dans un
+    cadre plus serré, il zoome sur eux ; sinon l'image reste entière (la personne désignée n'est jamais coupée)."""
+    import subprocess
+    from squabot import suivi
+    f = tmp_path / "c.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:d=2:r=10",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(f)], check=True)
+    monkeypatch.setattr(suivi, "detecter", lambda im, seuil=0.3: [(0.4, 0.3, 0.6, 0.6, 0.9, 15), (0.2, 0.3, 0.4, 0.6, 0.9, 21),
+                                                                   (0.0, 0.0, 1.0, 1.0, 0.9, 0), (0.8, 0.1, 0.9, 0.2, 0.9, 62)])
+    g, d = suivi.etendue(f, 0, 2)
+    assert 0.14 < g < 0.16 and 0.64 < d < 0.66            # le chat et le « ours », pas l'écran ni la boîte géante
+    monkeypatch.setattr(suivi, "detecter", lambda im, seuil=0.3: [])
+    assert suivi.etendue(f, 0, 2) is None                 # rien de vu : image entière
     src = (ICI / "squabot" / "fabrique.py").read_text()
-    assert "if zl < plancher" in src
+    assert "suivi.etendue(" in src and "LARGE_ZOOM_MAX" in src
+    # 8 plans du même clip tous en « large » : un plan d'ensemble sur trois reste, les autres repassent plein écran
+    from squabot import fabrique
+    plans = [{"visuels": [{"x": "https://x.com/a/status/1", "cadre": "large"}]} for _ in range(8)]
+    plans.append({"fleche": {"x": .5}, "visuels": [{"x": "https://x.com/a/status/1", "cadre": "large"}]})   # flèche : intouché
+    assert fabrique.ensemble_puis_serre(plans) == 5
+    assert [p["visuels"][0].get("cadre") for p in plans] == ["large", None, None, "large", None, None, "large", None, "large"]

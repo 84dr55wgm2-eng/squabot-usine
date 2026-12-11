@@ -324,7 +324,7 @@ def sur_les_coups(mp4, debut, duree, deja=(), marge=4.0, pas=0.1):
     return debut
 
 
-LARGE_ZOOM_MIN, LARGE_HAUTEUR_MIN = 1.3, 0.42      # cadre large : zoom plancher, part de hauteur visée
+LARGE_ZOOM_MAX = 1.7      # cadre large resserré sur les sujets vus : zoom maximal
 
 
 def sujet_large(f, debut, duree, n=5):
@@ -699,15 +699,17 @@ def vertical(f, d, vis, duree):
         # cadre large automatique : on zoome jusqu'à la largeur de l'objet (marge comprise), pas de l'image entière
         zl = min(1.6, max(1.0, 1 / (mesure.get("etendue", 1) + 0.1))) if mesure else 1.0
         cxl = mesure.get("centre", .5) if mesure else .5
-        # 11/12 (créateur, ratons face au chat : le clip tenait sur un tiers de l'écran entre deux bandes floues, sujet
-        # minuscule) : le cadre large n'est jamais l'image entière d'une source horizontale ; elle occupe au moins
-        # ~40 % de la hauteur (zoom plancher), centrée sur l'action quand rien d'autre ne dit où regarder.
-        plancher = min(LARGE_ZOOM_MIN, LARGE_HAUTEUR_MIN * H * lw / (W * lh))
-        if zl < plancher:
-            zl = plancher
-            if not mesure:
-                try: cxl = min(.85, max(.15, float(centre_action(str(f), debut, duree))))
-                except Exception: cxl = .5
+        # 11/12 (créateur, ratons face au chat : le clip tenait sur un tiers de l'écran entre deux bandes floues, sujets
+        # minuscules) : quand le bot VOIT les sujets et qu'ils tiennent tous dans un cadre plus serré, il zoome sur eux
+        # (au plus LARGE_ZOOM_MAX). Rien de vu, ou des sujets d'un bord à l'autre : image entière, comme avant (leçon
+        # designe-visible : la personne désignée par la voix n'est jamais coupée).
+        if not mesure and os.environ.get("SQUABOT_SUIVI") != "0":
+            from . import suivi
+            e = suivi.etendue(str(f), debut, min(8.0, duree * max(1.0, vit) + 0.5))
+            if e and e[1] - e[0] < 0.92:
+                zl = min(LARGE_ZOOM_MAX, max(1.0, 1 / (e[1] - e[0])))
+                cxl = (e[0] + e[1]) / 2
+                print(f"    cadre large resserré sur les sujets : ×{zl:.2f} (ils occupent {e[1] - e[0]:.0%} de la largeur)", flush=True)
         LARGE[str(sortie)] = min(1.0, W * zl * lh / lw / H)
     if not sortie.exists() and large:
         filtre = ((f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}") +
@@ -1020,6 +1022,23 @@ def nette(fichier, mini=560):
         return False
 
 
+def ensemble_puis_serre(plans):
+    """11/12 (créateur, ratons face au chat : 8 plans du même clip, TOUS en image entière sur un tiers de l'écran) :
+    l'image entière est un plan d'ENSEMBLE, pas une façon de monter. Par clip, on garde au plus un plan large sur trois
+    (le premier, puis un rappel), sauf quand une flèche ou une cible dit qu'il faut voir toute l'image ; les autres
+    reviennent au plein écran qui suit le sujet. → nombre de plans rendus au plein écran."""
+    vus, n = {}, 0
+    for p in plans:
+        for vis in visuels(p):
+            src = vis.get("x") or vis.get("clip") or vis.get("url")
+            if not src or vis.get("cadre") != "large": continue
+            if isinstance(p.get("fleche"), dict) or vis.get("cible") or vis.get("cible_x") is not None or vis.get("cadre_voulu"):
+                continue
+            k = vus.get(src, 0); vus[src] = k + 1
+            if k % 3: vis.pop("cadre"); vis["_ensemble_retire"] = True; n += 1
+    return n
+
+
 def preparer_images(v, theme, dossier):
     """Photos tout de suite ; illustrations demandées en arrière-plan (1 toutes les 45 s, limite gratuite),
     et traitées (netteté, profondeur) au fil de leur arrivée : l'attente sert à travailler sur le reste."""
@@ -1036,6 +1055,8 @@ def preparer_images(v, theme, dossier):
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
     prets, attente = {}, {}                  # (plan, k) -> (fichier, générée, crédit) ; futur -> (plan, k, vis)
     file = ThreadPoolExecutor(max_workers=1)
+    serres = ensemble_puis_serre(v["_plans"])
+    if serres: print(f"  plan d'ensemble puis plans serrés : {serres} plan(s) large(s) rendus au plein écran", flush=True)
     for p in v["_plans"]:
         for k, vis in enumerate(visuels(p)):
             fichier, credit = None, None; AUTRES.clear()
