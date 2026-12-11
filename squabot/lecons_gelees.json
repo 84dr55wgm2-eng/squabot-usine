@@ -2651,5 +2651,15 @@
   "motif": "banc",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "inspecteur-de-detourage": {
+  "id": "inspecteur-de-detourage",
+  "symptome": "Captures du créateur (11/12) : la lueur suivait un buisson, laissait des déchets près de la tête, des contours entraient en conflit. Le détoureur se jugeait lui-même, donc il montrait ses propres erreurs. Sur le banc, il notait aussi « troué » un éléphant à cause de l'espace réel sous sa trompe.",
+  "regle": "Un contrôleur indépendant du détoureur relit chaque masque (trous, morceaux détachés, saut de surface, masque qui ne suit plus le mouvement, contour décollé des vrais bords). Un masque en défaut n'est jamais montré, le contour s'éteint en douceur et ne se rallume qu'une fois redevenu sain. Une ouverture réelle du sujet n'est pas un trou.",
+  "garde": "inspecteur.inspecter / verdict / plages pour le banc ; inspecteur.Veilleur appelé dans rendu.silhouette à chaque image.",
+  "etape": "montage",
+  "motif": "banc",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
