@@ -145,7 +145,7 @@ def jetees():
     for f in VIDEOS.glob("*/video.json"):
         try: v = json.loads(f.read_text())
         except Exception: continue
-        if v.get("statut") == "rejete" and v.get("youtube_id") and not v.get("supprimee_youtube"):
+        if v.get("statut") == "rejete" and v.get("youtube_id") and not v.get("supprimee_youtube") and v.get("retiree_par") != "createur":
             par_compte.setdefault(v["compte"], []).append((f, v))
     for cid, l in par_compte.items():
         try: env = {i: (vues, priv) for i, _t, vues, priv, _q in envois_recents(cid)}

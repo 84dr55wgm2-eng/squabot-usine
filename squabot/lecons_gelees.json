@@ -2671,5 +2671,25 @@
   "motif": "banc",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "flou-efface-et-fondu": {
+  "id": "flou-efface-et-fondu",
+  "symptome": "Créateur, 11/12 - « on remarque tellement qu'il y a quelque chose de flouté ». Le flou des sous-titres de la source était un rectangle net, de force fixe, et laissait un halo gris à la place d'un texte blanc sur une scène sombre.",
+  "regle": "Un sous-titre de la source est d'abord effacé (médiane plus large que le trait des lettres), puis fondu dans l'image par un masque en dégradé qui déborde du texte. La force suit la hauteur réelle du texte. Jamais de rectangle à bords nets. Vérifier sur une image regardée en grand que le texte n'est plus lisible.",
+  "garde": "passages.flou_bande (médiane + flou léger + alphamerge avec masque fondu, EFFACE, FONDU).",
+  "etape": "montage",
+  "motif": "retour-createur",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "chaine-foot-reste-foot": {
+  "id": "chaine-foot-reste-foot",
+  "symptome": "Créateur, 11/12 - une vidéo de badminton (« Lanier sauve 4 volants de match ») est sortie sur Story2fou. « Elle n'a rien à voir avec le foot, c'est pas l'audience, c'est pas la chaîne. » Le créneau « autre sport » du 09/12 et une liste de sports trop courte l'ont laissée passer.",
+  "regle": "Story2fou ne traite aucun autre sport que le foot, à aucun créneau. Un sujet qui n'est pas dans l'univers de la chaîne n'est jamais écrit ni publié. Une vidéo que le créateur a retirée lui-même n'est jamais supprimée de YouTube par le bot.",
+  "garde": "comptes/story2fou.yaml sport_seul ; redacteur (AUTRE_SPORT élargi, sujet écarté) ; publier.jetees (retiree_par).",
+  "etape": "script",
+  "motif": "retour-createur",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

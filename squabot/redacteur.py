@@ -450,7 +450,10 @@ def dementi(sujet):
 
 AUTRE_SPORT = re.compile(r"\b(NBA|basket|Wembanyama|UFC|MMA|boxe|Gane|F1|Formule 1|Grand Prix|Verstappen|Hamilton|Leclerc|"
                          r"rugby|Top 14|XV de France|Dupont|tennis|Djokovic|Alcaraz|Sinner|Roland|handball|cyclisme|Tour de France|"
-                         r"Pogačar|Pogacar|ski|biathlon|athlétisme|natation|Marchand|NFL|Super Bowl|NHL|hockey|JO|olympique)\b", re.I)
+                         r"Pogačar|Pogacar|ski|biathlon|athlétisme|natation|Marchand|NFL|Super Bowl|NHL|hockey|JO|olympique|"
+                         r"badminton|volants?|volley|golf|judo|escrime|padel|ping-pong|tennis de table|baseball|MLB|cricket|catch|WWE|"
+                         r"MotoGP|rallye|surf|escalade|gymnastique|patinage|équitation|voile|aviron|snooker|fléchettes|marathon|sprint|"
+                         r"triathlon|haltérophilie|lutte|karaté|taekwondo|kick-?boxing|Wimbledon|US Open|Masters|ATP|WTA)\b", re.I)
 
 
 def sujets_actu(cid, theme, utilises, vids):
@@ -1028,6 +1031,10 @@ def rediger(jours=3, max_par_chaine=3):
                         sujets.insert(0, sujets.pop(i)); print(f"  créneau autre sport : « {sujets[0][:60]} »", flush=True)
                 while sujets and not matiere:
                     s = sujets.pop(0)
+                    # 11/12 (créateur, badminton sorti sur Story2fou : « c'est pas l'audience, c'est pas la chaîne ») :
+                    # une chaîne `sport_seul` ne traite aucun autre sport, à aucun créneau.
+                    if compte.get("sport_seul") and AUTRE_SPORT.search(s):
+                        print(f"  « {s[:60]} » écarté : autre sport que le {compte['sport_seul']}, pas pour cette chaîne", flush=True); continue
                     d = dementi(s)
                     if d: print(f"  « {s[:60]} » écarté : démenti par les fact-checkeurs — {d}", flush=True); continue
                     arts = articles(s)

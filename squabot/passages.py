@@ -64,6 +64,16 @@ BANDES = {}     # clip → (haut, bas) en fraction de hauteur : bande des sous-t
 
 
 MAX_FLOUS = 12
+EFFACE = 0.3    # rayon de la médiane qui efface le texte, en part de la hauteur de la ligne
+FONDU = 0.45    # débord du flou autour du texte, en part de sa hauteur : c'est là que le flou s'efface
+
+
+def _hauteur(mp4):
+    try:
+        cap = cv2.VideoCapture(str(mp4)); h = cap.get(cv2.CAP_PROP_FRAME_HEIGHT); cap.release()
+        return float(h) or 720.0
+    except Exception:
+        return 720.0
 
 
 def regrouper_flous(morceaux, maxi=MAX_FLOUS):
@@ -109,12 +119,24 @@ def flou_bande(mp4, debut=0.0, marge=0.008, fenetre=120.0, maxi=MAX_FLOUS):
         morceaux.append((max(0.0, a), b, x0, y0, w, h)); n += 1
     if not morceaux: return ""
     morceaux = regrouper_flous(morceaux, maxi)
-    ch, cur = "", "fsin"
-    ch = "null[fsin];"
+    # 11/12 (créateur : « on remarque tellement qu'il y a quelque chose de flouté ») : verre dépoli. Le flou déborde
+    # du texte et s'efface en dégradé (plus de rectangle net), et sa force suit la hauteur réelle du texte.
+    hs = _hauteur(mp4)
+    ch, cur = "null[fsin];", "fsin"
     for i, (a, b, x0, y0, w, h) in enumerate(morceaux):
-        ch += (f"[{cur}]split[fa{i}][fb{i}];[fb{i}]crop=iw*{w:.3f}:ih*{h:.3f}:iw*{x0:.3f}:ih*{y0:.3f},"
-               f"gblur=sigma=16:steps=3[fc{i}];"
-               f"[fa{i}][fc{i}]overlay=main_w*{x0:.3f}:main_h*{y0:.3f}:enable='between(t,{a:.2f},{b:.2f})'[fo{i}];")
+        fy = min(FONDU * h, 0.03); fx = fy * 0.6
+        X0, Y0 = max(0.0, x0 - fx), max(0.0, y0 - fy)
+        W, H = min(1.0, x0 + w + fx) - X0, min(1.0, y0 + h + fy) - Y0
+        # d'abord EFFACER le texte (médiane plus large que le trait : la lettre disparaît, le décor reste), puis un
+        # flou léger : plus de halo gris à la place d'un texte blanc sur une scène sombre
+        med = int(max(4, min(24, EFFACE * h * hs)))
+        sig = max(3.0, min(14.0, 0.18 * h * hs)); bord = max(2.0, fy * hs * 0.55)
+        ch += (f"[{cur}]split[fa{i}][fb{i}];[fb{i}]crop=iw*{W:.4f}:ih*{H:.4f}:iw*{X0:.4f}:ih*{Y0:.4f},split[fc{i}][fm{i}];"
+               f"[fc{i}]median=radius={med}:radiusV={med},gblur=sigma={sig:.1f}:steps=2[fg{i}];"
+               f"[fm{i}]drawbox=c=black:t=fill,drawbox=x=iw*{(x0 - X0) / W:.3f}:y=ih*{(y0 - Y0) / H:.3f}:"
+               f"w=iw*{w / W:.3f}:h=ih*{h / H:.3f}:c=white:t=fill,gblur=sigma={bord:.1f}:steps=2,format=gray,lut=y='clip((val-16)*1.45,0,255)'[fn{i}];"
+               f"[fg{i}][fn{i}]alphamerge[fd{i}];"
+               f"[fa{i}][fd{i}]overlay=main_w*{X0:.4f}:main_h*{Y0:.4f}:enable='between(t,{a:.2f},{b:.2f})'[fo{i}];")
         cur = f"fo{i}"
     return ch + f"[{cur}]"
 
