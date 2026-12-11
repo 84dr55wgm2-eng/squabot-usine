@@ -524,8 +524,8 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
     tirage = ap.tirer()                      # 04/12 (créateur) : UNE action au hasard, milieu ou fin, dite ou seulement affichée
     sysmsg = SYSTEME.format(appel=ap.consigne(tirage), nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
                             regles=" ; ".join(r if isinstance(r, str) else " : ".join(f"{k} {w}" for k, w in r.items()) for r in theme.get("regles") or []),
-                            mots_min=(theme.get("mots") or [None])[0] or (45 if court else 65 if mode == "actu" else 45),
-                            mots_max=(theme.get("mots") or [None, None])[1] or (60 if court else 100 if mode == "actu" else 90))
+                            mots_min=(compte.get("mots") or theme.get("mots") or [None])[0] or (45 if court else 65 if mode == "actu" else 45),
+                            mots_max=(compte.get("mots") or theme.get("mots") or [None, None])[1] or (60 if court else 100 if mode == "actu" else 90))
     try:                                   # 07/12 (leçon entraineur-directives) : ce que l'entraîneur a tiré des vidéos de la chaîne
         from . import entraineur
         dr = entraineur.pour(cid, "ecriture")
