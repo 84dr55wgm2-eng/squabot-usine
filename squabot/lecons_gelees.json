@@ -2861,5 +2861,15 @@
   "motif": "sujet coupé par le bord",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "miniature-visage-d-abord": {
+  "id": "miniature-visage-d-abord",
+  "symptome": "Ronaldo v5, miniature regardée en grand : un joueur de dos, flou, coupé par le bord gauche, et de la pelouse, alors que la vidéo contient Ronaldo en gros plan.",
+  "regle": "Dès qu'une image candidate montre un vrai visage, les images sans visage passent derrière ; sans visage, un sujet principal coupé par un bord de côté n'est pas une miniature.",
+  "garde": "miniature.classer (visage d'abord) + miniature.sujet_en_grand (sujet coupé par le bord ×0,4)",
+  "etape": "fabrication",
+  "motif": "miniature sans sujet",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

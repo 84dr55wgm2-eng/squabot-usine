@@ -41,6 +41,7 @@ def note_image(chemin):
     return float(min(lap, 2500) ** 0.5 * (1 + couleur / 40) * sombre)
 
 
+VISAGE = {}             # image → plus grande surface de visage vue (fraction de l'image)
 PETIT_SUJET = 0.28      # part de la hauteur sous laquelle un être vivant est « vu de loin »
 
 
@@ -78,7 +79,13 @@ def sujet_en_grand(chemin):
         # tous PETITS (aucun ne fait 28 % de la hauteur) et aucun vrai visage = un plan large, jamais une miniature
         grand = max((d[3] - d[1] for d in ds), default=0.0)
         g = max((v[2] * v[3] for v in vs), default=0.0)
+        VISAGE[str(chemin)] = g
         if ds and grand < PETIT_SUJET and g < 0.004: return k * 0.3
+        # 11/12 (Ronaldo v5, miniature regardée en grand : un joueur de dos, flou, coupé par le bord gauche, de la pelouse) :
+        # sans visage, un sujet principal coupé par un bord de côté n'est pas un gros plan, c'est un bout de quelqu'un
+        if ds and g < 0.004:
+            d = max(ds, key=lambda d: (d[2] - d[0]) * (d[3] - d[1]))
+            if d[0] < 0.02 or d[2] > 0.98: return k * 0.4
         if vs:
             # la plus grande surface de visage (fraction de l'image) : 3 % de l'image = déjà un gros plan sur un Short
             return k * (1.2 + min(1.0, g / 0.03))
@@ -127,7 +134,11 @@ def meilleure_image(images):
 def classer(images):
     """Les images candidates, de la meilleure à la moins bonne (même note que `meilleure_image`)."""
     n = len(images)
-    return sorted(images, reverse=True, key=lambda f: note_image(f) * STABLE.get(str(f), 1.0) ** 2 * sujet_en_grand(f) * min(1.3, max(0.3, detail_fin(f)))
+    grand = {str(f): sujet_en_grand(f) for f in images}
+    # dès qu'une image candidate montre un vrai visage, celles qui n'en montrent pas passent derrière (×0,4)
+    avec = any(VISAGE.get(str(f), 0) >= 0.004 for f in images)
+    return sorted(images, reverse=True, key=lambda f: note_image(f) * STABLE.get(str(f), 1.0) ** 2 * grand[str(f)] * min(1.3, max(0.3, detail_fin(f)))
+                  * (0.4 if avec and VISAGE.get(str(f), 0) < 0.004 else 1.0)
                   * (1.3 if images.index(f) < max(1, n * 0.4) else 1.0))
 
 
