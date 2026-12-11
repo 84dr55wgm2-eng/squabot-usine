@@ -2701,5 +2701,15 @@
   "motif": "creneau-vide",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "sous-titre-a-la-place-de-l-ancien": {
+  "id": "sous-titre-a-la-place-de-l-ancien",
+  "symptome": "Créateur, 11/12 - le sous-titre de la source était caché d'un côté et le nôtre posé ailleurs, sans lien entre les deux. Il veut que « le sous-titre prenne la même place et la même taille que la bande ».",
+  "regle": "Quand la source porte un sous-titre, il est effacé et notre sous-titre se pose au même endroit, à sa taille. Hors de la zone sûre (titre en haut, boutons de YouTube en bas) on garde nos bandes habituelles.",
+  "garde": "passages.bande_active / bande_en_sortie ; fabrique.EFFACE ; placement.mesurer (_y_efface).",
+  "etape": "montage",
+  "motif": "retour-createur",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

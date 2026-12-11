@@ -101,6 +101,34 @@ def regrouper_flous(morceaux, maxi=MAX_FLOUS):
     return [tuple(m) for m in g]
 
 
+def bande_active(mp4, debut, duree):
+    """(haut, bas) en fraction de la hauteur de la SOURCE : la ligne de sous-titre de la source effacée pendant cet
+    extrait (la plus fréquente), ou None. Sert à poser NOTRE sous-titre au même endroit (créateur, 11/12)."""
+    bt = BANDES.get(str(mp4))
+    if not bt: return None
+    l = [(y0, y1) for t, (x0, y0, x1, y1) in bt if debut - 0.6 <= t <= debut + duree + 0.6 and x1 - x0 > 0.2]
+    if not l: return None
+    l.sort(key=lambda b: (b[0] + b[1]) / 2); y0, y1 = l[len(l) // 2]
+    return float(y0), float(y1)
+
+
+def bande_en_sortie(mp4, debut, duree, haut_sortie, zoom=1.0, cy=0.5, bords=None, large=None):
+    """Où tombe cette ligne effacée dans l'image finale : (centre en px, hauteur en px), ou None si elle sort du cadre.
+    `bords` = (x, y, l, h) du recadrage des bandes noires ; `large` = part de la hauteur occupée par l'image en cadre
+    large (image entière au centre) ; sinon recadrage plein écran de zoom `zoom` centré en hauteur sur `cy`."""
+    b = bande_active(mp4, debut, duree)
+    if not b: return None
+    hs = _hauteur(mp4); y0, y1 = b
+    if bords: y0, y1 = (y0 * hs - bords[1]) / bords[3], (y1 * hs - bords[1]) / bords[3]
+    if large is not None:
+        haut = (1 - large) / 2; y0, y1 = haut + y0 * large, haut + y1 * large
+    else:
+        z = max(1.0, float(zoom)); dec = min(max(0.0, cy - 0.5 / z), 1 - 1 / z)
+        y0, y1 = (y0 - dec) * z, (y1 - dec) * z
+    if y0 < 0.02 or y1 > 0.98: return None
+    return round((y0 + y1) / 2 * haut_sortie), round((y1 - y0) * haut_sortie)
+
+
 def flou_bande(mp4, debut=0.0, marge=0.008, fenetre=120.0, maxi=MAX_FLOUS):
     """Début de chaîne ffmpeg qui floute UNIQUEMENT le cadre de chaque sous-titre de la source, pendant qu'il est à
     l'écran (OCR chaque seconde : ±0,6 s autour de la lecture). Vide s'il n'y en a pas. `debut` = seconde de source où

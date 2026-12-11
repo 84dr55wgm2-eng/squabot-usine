@@ -100,6 +100,10 @@ def place_du_titre(boites_par_image, hauteur, largeur):
     return int(haut) if haut <= TITRE_MAX else None
 
 
+Y_EFFACE = (300, 1600)     # hors de cette zone (titre en haut, boutons de YouTube en bas) on garde nos bandes
+LIGNE = 84                 # hauteur en px d'une ligne de notre sous-titre à l'échelle 1
+
+
 def cout_bandes(fr, avec_texte=True, boites=None):
     """Coût de chaque bande pour le texte : saillance moyenne + forte pénalité si un visage ou un texte déjà incrusté
     (04/12, créateur : « l'IA doit savoir positionner le texte selon ce qui est affiché ») est dessous.
@@ -149,6 +153,11 @@ def mesurer(fond, plans, duree):
         meilleur = min(cout, key=cout.get)
         if meilleur != "milieu" and cout["milieu"] < cout[meilleur] * 1.35 + 0.04: meilleur = "milieu"
         p["_y"] = ys[i] = BANDES[meilleur]
+        if p.get("_y_efface") and Y_EFFACE[0] <= p["_y_efface"] <= Y_EFFACE[1]:
+            # 11/12 (créateur : « que le sous-titre prenne la même place et la même taille que la bande ») : la source
+            # avait un sous-titre ici, on l'a effacé : le nôtre le remplace au même endroit, à sa taille
+            p["_y"] = ys[i] = int(p["_y_efface"])
+            p["_echelle"] = round(min(1.1, max(0.7, p.get("_h_efface", LIGNE) / LIGNE)), 2)
         fr = _image(cap, a + 0.5 * (b - a))          # 04/12 : couleur du fond derrière le texte (le mot fort ne s'y confond pas)
         if fr is not None:
             yy = int(BANDES[meilleur] * fr.shape[0] / 1920); hh = max(1, int(110 * fr.shape[0] / 1920))

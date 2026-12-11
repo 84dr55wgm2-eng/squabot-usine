@@ -414,6 +414,7 @@ RECALES = []      # (post 𝕏, début écrit par le rédacteur, début monté) 
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
 SUIVI = {}        # clip vertical qui glisse vers la cible de la flèche → abscisse (0-1) de la cible dans le cadre final
 LARGE = {}        # clip vertical en cadre large → part de la hauteur 9:16 occupée par l'image entière (pour placer la flèche)
+EFFACE = {}     # extrait vertical → (centre px, hauteur px) de la ligne de sous-titre de la source effacée
 Y3D = {}          # clé de visuel → hauteur libre des sous-titres pendant un plan 3D
 SONS = {}         # clé de visuel → volume du son d'origine à garder sous la voix
 VOIX_SEULES = set()   # clés dont on ne garde que les voix (Demucs), quand le clip porte une musique protégée
@@ -722,6 +723,8 @@ def vertical(f, d, vis, duree):
                 cxl = (e[0] + e[1]) / 2
                 print(f"    cadre large resserré sur les sujets : ×{zl:.2f} (ils occupent {e[1] - e[0]:.0%} de la largeur)", flush=True)
         LARGE[str(sortie)] = min(1.0, W * zl * lh / lw / H)
+        _e = passages.bande_en_sortie(str(f), debut, duree * vit, H, bords=b, large=LARGE[str(sortie)])
+        if _e: EFFACE[str(sortie)] = _e
     if not sortie.exists() and large:
         filtre = ((f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}") +
                   f"split[fa][fb];[fa]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=28[fond];" +
@@ -779,6 +782,8 @@ def vertical(f, d, vis, duree):
         # 10/12 (leçon nettoyer-avant-d-agrandir, créateur : « clips rugueux, remplis de grain ») : on retire les blocs de
         # compression et le grain À LA TAILLE D'ORIGINE, puis on agrandit, puis une netteté douce. Avant : on agrandissait
         # d'abord (×2,7 pour un clip 720p) et on renforçait la netteté → le grain était agrandi ET accentué.
+        _e = passages.bande_en_sortie(str(f), debut, duree * vit, H, zoom=z, cy=cy, bords=b)
+        if _e: EFFACE[str(sortie)] = _e
         from . import restauration
         propre, net = restauration.pour_clip(str(f), z)
         filtre = ((f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}") +
@@ -1125,6 +1130,9 @@ def preparer_images(v, theme, dossier):
                     fl = p["fleche"]; d_arret = 1.0 if fl.get("arret") is True else min(1.1, max(0.6, float(fl["arret"])))
                     vis = {**vis, "arret": [round(max(0.0, p["_arret_t"] - p["_debut"]), 2), round(d_arret, 2)]}
                 r = preparer_clip(vis, cache, (p["_fin"] - p["_debut"]) / n_clips)
+                if r and r.get("clip") in EFFACE and "_y_efface" not in p:
+                    # 11/12 (créateur) : notre sous-titre se pose là où celui de la source a été effacé, à sa taille
+                    p["_y_efface"], p["_h_efface"] = EFFACE[r["clip"]]
                 if r and isinstance(p.get("fleche"), dict) and "_fleche_large" not in p:
                     fl = p["fleche"]
                     if r.get("clip") in LARGE:       # cadre large (deux choses éloignées à montrer ensemble) : image entière
