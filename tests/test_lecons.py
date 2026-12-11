@@ -4870,6 +4870,11 @@ def test_silhouette_suivie(monkeypatch):
     o = si.eclairer(clair, pattes, (122, 43, 214), 1.0).astype(int)
     assert o[200, 150].max() <= 255 and abs(o[200, 150].mean() - o[200, 30].mean()) < 60          # creux ≈ extérieur, pas saturé
     assert np.abs(o[200, 48] - np.array([235, 235, 235]) * 0.55).sum() > 60                        # le trait se détache du fond clair
+    # sujet dans l'ombre (créateur : « le bot va le perdre ») : la copie d'ANALYSE est éclaircie, seulement si la zone est sombre
+    rng = np.random.default_rng(0); nuit = rng.integers(5, 30, (400, 300, 3)).astype(np.uint8)
+    assert si.pour_analyse(im, (.2, .2, .8, .8)) is im                                          # image normale : intacte
+    assert si.pour_analyse(nuit, (.2, .2, .8, .8)).mean() > 3 * nuit.mean()                     # ombre dense : éclaircie
+    assert "image = pour_analyse(image, self.boite)" in inspect.getsource(si.Suiveur)
     pic = np.zeros((400, 300), bool); pic[150:250, 100:200] = True; pic[199:201, 200:216] = True
     lisse = si.lisser(pic); assert not lisse[200, 212] and lisse[200, 150]                      # un pic fin est retiré, la forme reste
     src = inspect.getsource(rendu)
