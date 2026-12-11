@@ -17,7 +17,9 @@ MODELES = (   # (dossier, adresse, tailles minimales) : le plus rapide d'abord
       "prompt_encoder_mask_decoder.onnx": 150_000, "prompt_encoder_mask_decoder.onnx_data": 15_000_000}))
 PAS = 1                       # chaque image est détourée : jamais de masque glissé
 PART_MIN, PART_MAX = 0.003, 0.6        # un masque plus petit ou plus grand que ça n'est pas un sujet
-MARGE = 14                    # pixels : la lueur dépasse un peu la forme
+MARGE = 10                    # pixels : le trait passe un peu à l'extérieur de la forme
+TRAIT = 5                     # pixels : épaisseur du trait
+BAISSE = 0.45                 # part de lumière retirée au reste de l'image
 _S = [None]
 _E = [None]           # dernière image analysée (l'analyse coûte 0,3 s, le contour 0,04 s)
 ACCORD = 0.35         # à 30 images/s, le nouveau masque recouvre au moins 35 % du précédent, sinon ce n'est plus le sujet
@@ -70,6 +72,7 @@ def masque(image, boite):
     m = cv2.resize(r[1][0, 0, int(np.argmax(r[0][0, 0]))], (l, h)) > 0
     n, etiq, stats, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8))        # le plus gros morceau : pas de miettes
     if n > 2: m = etiq == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    if m.any(): m = lisser(m)
     return m if PART_MIN <= float(m.mean()) <= PART_MAX else None
 
 
@@ -87,17 +90,32 @@ def _gonfle(b, k):
     return (max(0, b[0] - dx), max(0, b[1] - dy), min(1, b[2] + dx), min(1, b[3] + dy))
 
 
-def _detection(image, boite, seuil=0.3):
-    """La boîte (fractions) que le détecteur d'objets (YOLOX, suivi.py) voit le mieux superposée à `boite`, ou None."""
+def _iou(a, b):
+    i = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    return i / max(1e-6, (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i)
+
+
+def _detections(image, seuil=0.3):
+    """[(x1, y1, x2, y2, score, sorte)] vus par le détecteur d'objets du bot (YOLOX, suivi.py), en fractions."""
     try:
         from . import suivi
-        dets = suivi.detecter(image[:, :, ::-1], seuil)
-    except Exception: return None
-    def iou(a, b):
-        i = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
-        return i / max(1e-6, (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i)
-    meilleur = max(((iou(d[:4], boite), d[:4]) for d in dets), default=(0, None))
-    return tuple(float(v) for v in meilleur[1]) if meilleur[0] >= 0.25 else None
+        return [tuple(float(v) for v in d[:5]) + (int(d[5]),) for d in suivi.detecter(image[:, :, ::-1], seuil)]
+    except Exception: return []
+
+
+def _detection(image, boite, sorte=None, perdu=0):
+    """Variante maison du suivi du foot (créateur, 11/12) : la détection qui est NOTRE sujet. D'abord celle qui recouvre
+    l'endroit attendu (`boite`, déjà avancée de sa vitesse) ; si le sujet a été perdu (mouvement de caméra), celle de la même
+    sorte et de taille proche, où qu'elle soit. → (boîte, sorte) ou None."""
+    dets = _detections(image)
+    if not dets: return None
+    r, d = max(((_iou(d[:4], boite), d) for d in dets), key=lambda z: z[0])
+    if r >= 0.25: return d[:4], d[5]
+    if perdu >= 1 and sorte is not None:
+        aire = (boite[2] - boite[0]) * (boite[3] - boite[1])
+        memes = [d for d in dets if d[5] == sorte and 0.33 <= (d[2] - d[0]) * (d[3] - d[1]) / max(1e-6, aire) <= 3]
+        if len(memes) == 1: return memes[0][:4], sorte               # un seul candidat : c'est lui ; plusieurs : on ne devine pas
+    return None
 
 
 class Suiveur:
@@ -105,12 +123,20 @@ class Suiveur:
     def __init__(self, depart):
         cx, cy, l, h = depart
         self.boite = (cx - l * .6, cy - h * .6, cx + l * .6, cy + h * .6); self.m = None; self.n = 0; self.perdu = 0; self.det = None; self.vu_det = False; self.sans_det = 0
+        self.sorte = None; self.vitesse = (0.0,) * 4; self.dernier = None
 
     def suivant(self, image):
         """Masque du sujet sur cette image (le dernier bon si le sujet échappe un instant), ou None."""
         if self.n % PAS == 0 and self.perdu < 6:
-            self.det = _detection(image, self.boite)          # QUI on suit : le détecteur d'objets, image par image
-            if self.det: self.boite = _gonfle(self.det, 0.04); self.vu_det, self.sans_det = True, 0
+            attendu = tuple(v + dv for v, dv in zip(self.boite, self.vitesse))          # où il devrait être : place + vitesse
+            r = _detection(image, attendu, self.sorte, self.sans_det)     # QUI on suit : le détecteur, image par image
+            self.det = r[0] if r else None
+            if r:
+                if self.vu_det and self.sans_det == 0:
+                    self.vitesse = tuple(0.5 * dv + 0.5 * (n - o) for dv, n, o in zip(self.vitesse, r[0], self.dernier))
+                else: self.vitesse = (0.0,) * 4
+                self.dernier, self.sorte = r[0], r[1]
+                self.boite = _gonfle(r[0], 0.04); self.vu_det, self.sans_det = True, 0
             else: self.sans_det += 1
             m = self._verifie(masque(image, self.boite))
             if m is None and self.m is not None and not self.det:      # 2e chance sur la même analyse : boîte serrée
@@ -136,27 +162,42 @@ class Suiveur:
         return m if (m & self.m).sum() / max(1, (m | self.m).sum()) >= ACCORD else None
 
 
+def lisser(m, rayon=7):
+    """Contour propre : les dents de scie et les petits creux (entre deux pattes, sous un museau) sont comblés, la forme reste."""
+    import numpy as np, cv2
+    m8 = m.astype(np.uint8) * 255
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * rayon + 1, 2 * rayon + 1))
+    m8 = cv2.morphologyEx(m8, cv2.MORPH_CLOSE, k)
+    return cv2.GaussianBlur(m8, (0, 0), rayon * 0.7) > 127
+
+
 def eclairer(image, m, couleur=(255, 255, 255), force=1.0):
-    """Le sujet s'illumine : le reste de l'image baisse, sa forme prend une lueur colorée qui dépasse un peu, liseré clair.
-    Le calcul fin ne se fait qu'autour du sujet (ailleurs, l'image baisse simplement) : 5 fois moins de calcul, même rendu."""
+    """Le sujet s'illumine : le reste de l'image baisse, un trait net suit sa forme avec une petite marge, une lueur colorée
+    s'en échappe. 11/12 (créateur, ratons : « déchets à la tête, contours en conflit, détourage peu visible ») : la lueur se
+    calcule sur la DISTANCE au contour (régulière partout, jamais de paquet clair dans un creux) et le trait est POSÉ sur
+    l'image, pas ajouté : il se voit aussi sur un fond clair. Calcul limité à la zone du sujet."""
     import numpy as np, cv2
     f = float(max(0.0, min(1.0, force)))
     if m is None or f <= 0: return image
     m8 = m.astype(np.uint8) * 255
     x0, y0, lw, lh = cv2.boundingRect(m8)
     if lw == 0 or lh == 0: return image
-    h, l = m8.shape; pad = MARGE + 45                       # la lueur s'éteint bien avant (flou de 11 px × 3)
+    h, l = m8.shape; pad = MARGE + 60
     a, b, c_, d = max(0, x0 - pad), max(0, y0 - pad), min(l, x0 + lw + pad), min(h, y0 + lh + pad)
-    out = cv2.convertScaleAbs(image, alpha=1 - 0.45 * f)
+    out = cv2.convertScaleAbs(image, alpha=1 - BAISSE * f)
     m8 = m8[b:d, a:c_]
     large = cv2.dilate(m8, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * MARGE + 1, 2 * MARGE + 1)))
-    dedans = cv2.GaussianBlur(large, (0, 0), 6).astype(np.float32)[..., None] / 255            # le sujet et sa marge, bord doux
-    lueur = cv2.GaussianBlur(cv2.subtract(large, m8), (0, 0), 11).astype(np.float32)[..., None] / 255
-    trait = cv2.GaussianBlur(cv2.subtract(large, cv2.erode(large, np.ones((5, 5), np.uint8))), (0, 0), 1.4).astype(np.float32)[..., None] / 255
+    dehors = cv2.distanceTransform(255 - large, cv2.DIST_L2, 5)[..., None]          # pixels jusqu'au bord de la forme élargie
+    dedans_d = cv2.distanceTransform(large, cv2.DIST_L2, 5)[..., None]
+    dedans = np.clip(dedans_d / 4.0, 0, 1)                                           # 1 dans la forme, bord adouci sur 4 px
+    lueur = np.where(dehors > 0, np.exp(-dehors / 12.0), 0).astype(np.float32)       # s'éteint en ~35 px, pareil partout
+    trait = np.clip(1 - np.abs(dehors - dedans_d + TRAIT / 2) / (TRAIT / 2 + 1), 0, 1).astype(np.float32)     # ligne de TRAIT px
     x = image[b:d, a:c_].astype(np.float32)
-    x = x * (1 - 0.45 * f * (1 - dedans)) * (1 + 0.08 * f * dedans)
+    x = x * (1 - BAISSE * f * (1 - dedans)) * (1 + 0.06 * f * dedans)
     c = np.array(couleur, np.float32)
-    x = x + f * (lueur * 1.5 * c + trait * 0.85 * (0.6 * c + 0.4 * 255))
+    x = x + f * lueur * 0.85 * c
+    ligne = 0.45 * c + 0.55 * 255
+    x = x * (1 - f * trait) + ligne * (f * trait)
     out[b:d, a:c_] = np.clip(x, 0, 255).astype(np.uint8)
     return out
 

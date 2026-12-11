@@ -4835,12 +4835,12 @@ def test_silhouette_suivie(monkeypatch):
     im = np.full((400, 300, 3), 120, np.uint8); m = np.zeros((400, 300), bool); m[150:250, 100:200] = True
     out = si.eclairer(im, m, (122, 43, 214), 1.0)
     assert out[20, 20].mean() < 80 and out[200, 150].mean() >= 120                  # le reste baisse, le sujet reste clair
-    assert out[140, 150, 2] > out[140, 150, 1] + 60                                  # lueur à la couleur de la chaîne, juste hors de la forme
+    assert out[140, 150, 2] > out[140, 150, 1] + 30                                  # trait teinté à la couleur de la chaîne, juste hors de la forme
     assert (si.eclairer(im, m, force=0) == im).all() and si.eclairer(im, None) is im
     vus = []
     def faux(image, boite):                                    # le sujet avance de 30 px à chaque détourage
         k = len(vus); vus.append(boite); r = np.zeros((400, 300), bool); r[150:250, 20 + 30 * k:120 + 30 * k] = True; return r
-    monkeypatch.setattr(si, "masque", faux); monkeypatch.setattr(si, "_detection", lambda image, boite: None)
+    monkeypatch.setattr(si, "masque", faux); monkeypatch.setattr(si, "_detection", lambda *a: None)
     sv = si.Suiveur((.23, .5, .33, .25)); ms = [sv.suivant(im) for _ in range(si.PAS * 2 + 1)]
     assert len(vus) == 3 and vus[2][0] > vus[1][0] and ms[-1][200, 100]               # la boîte de recherche suit le sujet
     assert si.PAS == 1                                          # créateur : « c'est une vidéo » : chaque image est détourée
@@ -4850,11 +4850,28 @@ def test_silhouette_suivie(monkeypatch):
     # 11/12 (essai ratons : la lueur a glissé sur le mur pendant un mouvement de caméra) : le détecteur dit QUI on suit
     def mur(image, boite):                                      # le détoureur propose le mur, au-dessus du sujet
         r = np.zeros((400, 300), bool); r[0:60, 0:300] = True; return r
-    monkeypatch.setattr(si, "masque", mur); monkeypatch.setattr(si, "_detection", lambda image, boite: (.3, .4, .7, .65))
+    monkeypatch.setattr(si, "masque", mur); monkeypatch.setattr(si, "_detection", lambda *a: ((.3, .4, .7, .65), 15))
     sv = si.Suiveur((.5, .5, .4, .25)); sv.m = m.copy()
     assert sv.suivant(im)[200, 150] and not sv.suivant(im)[10, 10]                   # mur refusé, sujet gardé
-    monkeypatch.setattr(si, "_detection", lambda image, boite: None)
+    monkeypatch.setattr(si, "_detection", lambda *a: None)
     assert sv.suivant(im) is not None and sv.suivant(im) is None                     # hors de vue 2 images : lueur éteinte
+    # variante maison du suivi du foot : après un mouvement de caméra, le sujet est repris par sa SORTE, s'il est le seul
+    monkeypatch.undo()
+    loin = [(.6, .5, .9, .8, .9, 15)]
+    monkeypatch.setattr(si, "_detections", lambda image, seuil=0.3: loin)
+    assert si._detection(im, (.0, .1, .3, .4), 15, 0) is None                        # pas perdu : on ne saute pas ailleurs
+    assert si._detection(im, (.0, .1, .3, .4), 15, 1) == ((.6, .5, .9, .8), 15)      # perdu : même sorte, seul candidat
+    assert si._detection(im, (.0, .1, .3, .4), 16, 1) is None                        # autre sorte : ce n'est pas lui
+    loin.append((.1, .5, .4, .8, .8, 15))
+    assert si._detection(im, (.0, .1, .3, .4), 15, 1) is None                        # deux candidats : on ne devine pas
+    assert si._detection(im, (.1, .5, .4, .8), 15, 0)[0] == (.1, .5, .4, .8)         # celui qui recouvre l'endroit attendu
+    # lueur régulière : pas de paquet clair dans un creux (deux pattes), trait visible sur fond CLAIR
+    clair = np.full((400, 300, 3), 235, np.uint8); pattes = np.zeros((400, 300), bool); pattes[100:300, 60:120] = True; pattes[100:300, 180:240] = True
+    o = si.eclairer(clair, pattes, (122, 43, 214), 1.0).astype(int)
+    assert o[200, 150].max() <= 255 and abs(o[200, 150].mean() - o[200, 30].mean()) < 60          # creux ≈ extérieur, pas saturé
+    assert np.abs(o[200, 48] - np.array([235, 235, 235]) * 0.55).sum() > 60                        # le trait se détache du fond clair
+    pic = np.zeros((400, 300), bool); pic[150:250, 100:200] = True; pic[199:201, 200:216] = True
+    lisse = si.lisser(pic); assert not lisse[200, 212] and lisse[200, 150]                      # un pic fin est retiré, la forme reste
     src = inspect.getsource(rendu)
     assert "fr = self.silhouette(fr, p, t)" in src and 'fl["_silhouette"] = True' in src
     html, js = h.fleche_html(1, {"x": .3, "y": .4, "_cadre": (.3, .4, .2, .2), "_silhouette": True}, 1.0, 5.0)
