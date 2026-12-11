@@ -2531,5 +2531,15 @@
   "motif": "montage",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "geste-dans-le-plan": {
+  "id": "geste-dans-le-plan",
+  "symptome": "Créateur (11/12) : « le montage est nul, on est bloqué en 2016 ». Les clips étaient posés immobiles et seuls les passages entre plans étaient animés, alors que 71 Shorts viraux relevés font l'inverse : coupes sèches et environ 4 gestes de caméra par minute dans le plan (zoom coup de poing, zoom lent, dézoom, secousse).",
+  "regle": "Chaque clip vit de l'intérieur. Secousse sur un impact, dézoom après une question, zoom coup de poing sur un mot fort, zoom lent sur un long plan immobile, au rythme mesuré sur les Shorts viraux de la chaîne. Le zoom vise le milieu des sujets vus et ne coupe jamais l'un d'eux. Jamais de geste sur du motion design.",
+  "garde": "squabot/gestes.py (decider, etat, foyer, appliquer), appelé par rendu.Rendu à la préparation et à chaque image de clip.",
+  "etape": "fabrication",
+  "motif": "montage",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

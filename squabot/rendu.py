@@ -1,4 +1,5 @@
 """Rendu image par image d'une vidéo décrite par ses plans. Chaque image ne dépend que de t."""
+import os
 import math
 from pathlib import Path
 import numpy as np
@@ -92,6 +93,17 @@ class Rendu:
         v = 1 - 0.55 * (((xx - W / 2) / (W * 0.75)) ** 2 + ((yy - H / 2) / (H * 0.7)) ** 2)
         self.vignette = Image.fromarray((v.clip(0.25, 1) * 255).astype("uint8"))
         self._sous_titres()
+        # 11/12 (créateur : « montage bloqué en 2016 ») : la vie vient de l'intérieur du plan (leçon geste-dans-le-plan)
+        self.gestes, self.foyers = [], {}
+        if video.get("gestes", True) is not False and os.environ.get("SQUABOT_GESTES") != "0":
+            try:
+                from . import gestes
+                self.gestes = gestes.decider(self.plans, self.mots, self.cles, duree, self.clips,
+                                             gestes.par_minute(video.get("compte")))
+                if self.gestes:
+                    from collections import Counter
+                    print("  gestes dans le plan :", dict(Counter(x["type"] for x in self.gestes)), flush=True)
+            except Exception as e: print("  gestes :", str(e)[:120], flush=True)
 
     # ---------- habillage propre à chaque vidéo (évite l'effet « même moule ») ----------
     def _habillage(self, v):
@@ -158,7 +170,15 @@ class Rendu:
         sp = self.sous_plan(p, t)
         if sp is not None and sp["cle"] in self.clips:      # vraie vidéo : lue telle quelle, source affichée
             # chaque clip démarre à son propre passage choisi : temps compté depuis le début du SOUS-plan
-            im.paste(Image.fromarray(self.image_clip(sp["cle"], t - sp["debut"] + sp.get("decalage", 0))))
+            fr = self.image_clip(sp["cle"], t - sp["debut"] + sp.get("decalage", 0))
+            if self.gestes:
+                from . import gestes
+                e, dx, dy = gestes.etat(self.gestes, t)
+                if e != 1.0 or dx or dy:
+                    ge = next(x for x in self.gestes if x["t"] <= t < x["fin"])
+                    if ge["t"] not in self.foyers: self.foyers[ge["t"]] = gestes.foyer(fr)     # le sujet, vu une fois au début du geste
+                    fr = gestes.appliquer(fr, e, dx, dy, self.foyers[ge["t"]])
+            im.paste(Image.fromarray(fr))
             self.clip_vu = True       # vraie vidéo : ni vignette ni grain par-dessus
             return True     # 01/12 : plus de badge « @compte sur X » à l'image (la source est dans la description)
             d = ImageDraw.Draw(im); f = police("noir", 40); s = self.clips[sp["cle"]][1]; s += " sur X" if s.startswith("@") else ""
