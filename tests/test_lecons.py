@@ -5093,6 +5093,11 @@ def test_inspecteur_de_detourage():
         voisin[:] = False; voisin[10:90, 10:80] = True
         assert Si.exclure(None, forme, nous, [(0.5, 0.5, 0.95, 0.95, 0.8, 20)], hier[::-1])[1] == 0  # on ne retire jamais plus de la moitié
     finally: Si._propositions = monkey
+    # rattrapage après une perte : un candidat qui ne touche pas la place d'avant est un autre sujet, on ne saute pas dessus
+    vus = [(0.1, 0.6, 0.5, 0.95, 0.9, 20)]
+    assert Si._detection(None, (0.5, 0.0, 1.0, 0.5), 20, 2, vus) is not None
+    assert Si._detection(None, (0.5, 0.0, 1.0, 0.5), 20, 2, vus, (0.55, 0.0, 1.0, 0.45)) is None
+    assert Si._detection(None, (0.5, 0.0, 1.0, 0.5), 20, 2, vus, (0.1, 0.5, 0.6, 0.9)) is not None
     # la forme qui gonfle lentement sur le décor (ou qui change de sujet pendant une extinction) est vue aussi
     enfle = list(ms[:6]) + [cv2.dilate(ms[6].astype(np.uint8), np.ones((15 + 8 * k, 15 + 8 * k), np.uint8)) > 0 for k in range(6)]
     ims12 = list(ims[:6]) + [ims[6]] * 6

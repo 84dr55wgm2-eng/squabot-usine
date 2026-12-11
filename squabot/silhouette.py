@@ -117,7 +117,7 @@ def _detections(image, seuil=0.3):
     except Exception: return []
 
 
-def _detection(image, boite, sorte=None, perdu=0, dets=None):
+def _detection(image, boite, sorte=None, perdu=0, dets=None, place=None):
     """Variante maison du suivi du foot (créateur, 11/12) : la détection qui est NOTRE sujet. D'abord celle qui recouvre
     l'endroit attendu (`boite`, déjà avancée de sa vitesse) ; si le sujet a été perdu (mouvement de caméra), celle de la même
     sorte et de taille proche, où qu'elle soit. → (boîte, sorte) ou None."""
@@ -128,6 +128,9 @@ def _detection(image, boite, sorte=None, perdu=0, dets=None):
     if perdu >= 1 and sorte is not None:
         aire = (boite[2] - boite[0]) * (boite[3] - boite[1])
         memes = [d for d in dets if d[5] == sorte and 0.33 <= (d[2] - d[0]) * (d[3] - d[1]) / max(1e-6, aire) <= 3]
+        # `place` : où était notre sujet il y a un instant. Un candidat qui n'y touche pas est un AUTRE (banc : la lueur sautait
+        # du gros éléphant sorti du champ à l'éléphanteau). Mieux vaut une lueur éteinte qu'une lueur sur le mauvais sujet.
+        if place is not None: memes = [d for d in memes if _iou(d[:4], place) >= 0.2]
         if len(memes) == 1: return memes[0][:4], sorte               # un seul candidat : c'est lui ; plusieurs : on ne devine pas
     return None
 
@@ -135,6 +138,7 @@ def _detection(image, boite, sorte=None, perdu=0, dets=None):
 VOISIN_MIN = 0.25             # un voisin plus petit que le quart du sujet (ballon, sac) n'est pas un autre sujet
 VOISIN_TOUCHE = 0.15          # part de la boîte du voisin recouverte par notre forme à partir de laquelle on vérifie
 TENUE_EXCLUSION = 0.85        # à chaque image sans le voisin, son retrait garde 85 % de sa force (il tient ~4 images)
+MEMOIRE = 12                  # images pendant lesquelles la dernière forme acceptée dit encore ce qui est à nous (après une extinction)
 DEJA_NOUS = 0.3               # un voisin dont plus de 30 % était déjà dans notre forme n'est pas retiré
 RESTE_MIN = 0.5               # après retrait du voisin, il doit rester au moins la moitié de la forme : sinon on ne retire rien
 
@@ -156,11 +160,12 @@ def exclure(image, m, nous, dets, acquis=None):
     import numpy as np
     if m is None or nous is None or not dets or acquis is None: return m, 0
     h, l = m.shape; aire = (nous[0][2] - nous[0][0]) * (nous[0][3] - nous[0][1]); total = float(m.sum()); voisins = []
+    avant = boite_de(acquis, 0.0) if acquis.any() else nous[0]      # NOTRE place d'avant (la boîte du jour peut déjà englober le voisin)
     for d in dets:
         b = d[:4]
         if _iou(b, nous[0]) >= 0.5: continue                                        # c'est nous
         if (b[2] - b[0]) * (b[3] - b[1]) < VOISIN_MIN * aire: continue
-        if d[5] == nous[1] and _dans(b, nous[0]) >= 0.7: continue                    # un morceau de nous vu deux fois
+        if d[5] == nous[1] and _dans(b, avant) >= 0.7: continue                      # un morceau de nous vu deux fois
         x1, y1, x2, y2 = int(b[0] * l), int(b[1] * h), max(int(b[0] * l) + 1, int(b[2] * l)), max(int(b[1] * h) + 1, int(b[3] * h))
         if float(m[y1:y2, x1:x2].sum()) < VOISIN_TOUCHE * (y2 - y1) * (x2 - x1): continue
         voisins.append(b)
@@ -304,7 +309,7 @@ class Suiveur:
         cx, cy, l, h = depart
         self.boite = (cx - l * .6, cy - h * .6, cx + l * .6, cy + h * .6); self.m = None; self.n = 0; self.perdu = 0; self.det = None; self.vu_det = False; self.sans_det = 0
         self.sorte = None; self.vitesse = (0.0,) * 4; self.dernier = None
-        self.gris = None; self.aspect = Aspect(); self.suite = 0; self.tenu = 0; self.doux = None; self.journal = []; self.exclus = 0; self.excl = None; self.gris_ok = False
+        self.gris = None; self.aspect = Aspect(); self.suite = 0; self.tenu = 0; self.doux = None; self.journal = []; self.exclus = 0; self.excl = None; self.gris_ok = False; self.memoire = None
 
     def suivant(self, image):
         """Masque du sujet sur cette image, ou None (pas encore sûr, sujet sorti, détourage refusé trop longtemps)."""
@@ -325,7 +330,8 @@ class Suiveur:
         if coupe: self.m, self.doux, self.suite, self.tenu = None, None, 0, 0          # nouveau plan : on repart de zéro
         attendu = boite_de(prevision, 0.0) if prevision is not None else tuple(v + dv for v, dv in zip(self.boite, self.vitesse))
         dets = _detections(image)
-        r = _detection(image, attendu, self.sorte, self.sans_det, dets)     # QUI on suit : le détecteur, image par image
+        place = boite_de(self.memoire[0], 0.0) if self.memoire and not coupe and self.n - self.memoire[1] <= MEMOIRE else None
+        r = _detection(image, attendu, self.sorte, self.sans_det, dets, place)     # QUI on suit : le détecteur, image par image
         self.det = r[0] if r else None
         if r:
             if self.vu_det and self.sans_det == 0:
@@ -348,7 +354,8 @@ class Suiveur:
         if choix is not None:
             m = choix[1]; self.tenu = 0; self.suite += 1
             if r:
-                brut = m; m, k = exclure(image, m, r, dets, prevision); self.exclus += k        # les voisins ne font pas partie du sujet
+                acquis = prevision if prevision is not None else (self.memoire[0] if self.memoire and self.n - self.memoire[1] <= MEMOIRE else None)
+                brut = m; m, k = exclure(image, m, r, dets, acquis); self.exclus += k        # les voisins ne font pas partie du sujet
                 # le retrait TIENT quelques images (transporté par le mouvement) : un voisin que le détecteur rate une image
                 # sur deux ne fait pas clignoter la forme (vu sur le banc, groupe de personnes sous la neige)
                 vieux = _deplace(self.excl, recul) * TENUE_EXCLUSION if self.excl is not None and self.gris_ok else None
@@ -369,6 +376,7 @@ class Suiveur:
         if not sortie.any():
             self.m, self.doux, self.suite = None, None, 0; return None
         self.m, self.boite, self.perdu = sortie, boite_de(sortie), 0
+        self.memoire = (sortie, self.n)              # la dernière forme acceptée : ce qui est « déjà à nous », même après une extinction
         if choix is not None:
             self.aspect.apprend(image, sortie); self.aspect.retient(self.aspect.carte(image), sortie)
         self.journal.append((self.n, "jury" if choix else "prévision", calme, coupe, choix and {k: round(v, 2) for k, v in choix[2].items()}, sorted(set(refus))))
