@@ -3091,5 +3091,25 @@
   "motif": "non ouverte|Impossible d'ouvrir les liens",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "gros-oeil-qwen4-puis-repli": {
+  "id": "gros-oeil-qwen4-puis-repli",
+  "symptome": "Le 11/12, sur 8 clips jugés image par image, l'œil 8B en service s'est trompé sur 5 (ballon donné au mauvais joueur, accolade prise pour une lutte, texte inventé). Qwen4 a vu juste sur les 8 mais avance parfois un nom sans preuve.",
+  "regle": "Le gros œil appelle Qwen4 d'abord ; s'il ne rend rien, l'œil 8B répond à sa place. L'œil ne nomme jamais une personne qu'il croit reconnaître : un nom n'est permis que s'il est écrit à l'image.",
+  "garde": "oeil_gpu.regarder (GROS = qwen4, repli qwen3, secondes de carte comptées pour les deux) ; calcul/modal_qwen4.py fonction oeil, GARDE_NOM ajouté à chaque question.",
+  "etape": "controle",
+  "motif": "gros œil : .* n'a pas répondu",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "zai-seulement-le-modele-gratuit": {
+  "id": "zai-seulement-le-modele-gratuit",
+  "symptome": "Le 11/12, Z.ai est ajouté comme œil et comme juge. Un seul de ses modèles qui voient est gratuit ; les autres sont payants.",
+  "regle": "Chez Z.ai, le bot n'appelle que le modèle gratuit « V-Flash ». Aucun autre modèle de ce fournisseur, même si leur catalogue les propose.",
+  "garde": "yeux.catalogue filtre « v-flash » pour zai ; yeux.SECOURS ne contient que glm-4.6v-flash ; « surchargé » (429) est retenté deux fois.",
+  "etape": "controle",
+  "motif": "zai/",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
