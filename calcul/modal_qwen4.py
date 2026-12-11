@@ -14,8 +14,15 @@ import modal
 
 app = modal.App("squabot-qwen4")
 vol = modal.Volume.from_name("squabot-modeles", create_if_missing=True)
-DEPOT = "unsloth/Qwen4-35B-A3B-GGUF"
 VAR = os.environ.get("SQUABOT_QWEN4_VAR") or "UD-Q3_K_XL"
+# 11/12 : le même banc sert au duel — même moteur, mêmes images, même question pour chaque œil (tous Apache 2.0).
+MODELES = {
+    "qwen4": {"depot": "unsloth/Qwen4-35B-A3B-GGUF", "poids": "{var}/*.gguf", "mmproj": "mmproj-F16.gguf"},
+    "qwen3vl8": {"depot": "Qwen/Qwen3-VL-8B-Instruct-GGUF", "poids": "Qwen3VL-8B-Instruct-Q8_0.gguf",
+                 "mmproj": "mmproj-Qwen3VL-8B-Instruct-F16.gguf"},          # l'œil en service, en précision haute
+    "minicpm": {"depot": "openbmb/MiniCPM-o-2_6-gguf", "poids": "Model-7.6B-Q8_0.gguf", "mmproj": "mmproj-model-f16.gguf"},
+}
+QUI = os.environ.get("SQUABOT_DUEL") or "qwen4"
 CARTE = os.environ.get("SQUABOT_GPU") or "L4"
 img_dl = modal.Image.debian_slim(python_version="3.12").pip_install("huggingface_hub")
 img = (modal.Image.from_registry("ghcr.io/ggml-org/llama.cpp:server-cuda", add_python="3.12").entrypoint([])
@@ -23,24 +30,26 @@ img = (modal.Image.from_registry("ghcr.io/ggml-org/llama.cpp:server-cuda", add_p
 
 
 @app.function(image=img_dl, volumes={"/modeles": vol}, timeout=3600)
-def telecharger(var: str) -> dict:
+def telecharger(var: str, qui: str = "qwen4") -> dict:
     import glob, time
     from huggingface_hub import snapshot_download
-    t0 = time.time(); d = "/modeles/qwen4"
-    if not glob.glob(f"{d}/{var}/*.gguf") or not os.path.exists(f"{d}/mmproj-F16.gguf"):
-        snapshot_download(DEPOT, allow_patterns=[f"{var}/*.gguf", "mmproj-F16.gguf"], local_dir=d)
+    m = MODELES[qui]; motif = m["poids"].format(var=var)
+    t0 = time.time(); d = f"/modeles/{qui}"
+    if not glob.glob(f"{d}/{motif}") or not os.path.exists(f"{d}/{m['mmproj']}"):
+        snapshot_download(m["depot"], allow_patterns=[motif, m["mmproj"]], local_dir=d)
         vol.commit()
-    f = sorted(glob.glob(f"{d}/{var}/*.gguf"))
+    f = sorted(glob.glob(f"{d}/{motif}"))
     return {"fichiers": [os.path.basename(x) for x in f], "go": round(sum(os.path.getsize(x) for x in f) / 1e9, 1),
             "secondes": round(time.time() - t0)}
 
 
 @app.function(image=img, gpu=CARTE, volumes={"/modeles": vol}, memory=20480, timeout=2400)
-def essai(var: str, entrees: bytes, demande: dict) -> dict:
+def essai(var: str, entrees: bytes, demande: dict, qui: str = "qwen4") -> dict:
     import base64, glob, shutil, subprocess, time, urllib.request
-    out = {"variante": var, "carte": CARTE, "essais": []}
+    m = MODELES[qui]
+    out = {"modele": qui, "variante": var if qui == "qwen4" else m["poids"], "carte": CARTE, "essais": []}
     os.makedirs("/tmp/e", exist_ok=True); tarfile.open(fileobj=io.BytesIO(entrees)).extractall("/tmp/e")
-    f = sorted(glob.glob(f"/modeles/qwen4/{var}/*.gguf"))
+    f = sorted(glob.glob(f"/modeles/{qui}/" + m["poids"].format(var=var)))
     if not f: return {**out, "erreur": "poids absents du volume"}
     serveur = shutil.which("llama-server") or "/app/llama-server"
 
@@ -51,7 +60,7 @@ def essai(var: str, entrees: bytes, demande: dict) -> dict:
 
     def lancer(ngl):
         log = open("/tmp/serveur.log", "w")
-        p = subprocess.Popen([serveur, "-m", f[0], "--mmproj", "/modeles/qwen4/mmproj-F16.gguf", "-ngl", str(ngl), "-c", "8192",
+        p = subprocess.Popen([serveur, "-m", f[0], "--mmproj", f"/modeles/{qui}/{m['mmproj']}", "-ngl", str(ngl), "-c", "8192",
                               "--host", "127.0.0.1", "--port", "8080", "--jinja"], stdout=log, stderr=subprocess.STDOUT)
         t0 = time.time()
         while time.time() - t0 < 900:
@@ -103,9 +112,9 @@ def main(entrees: str, sortie: str):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as t: t.add(entrees, arcname=".")
     demande = json.load(open(os.path.join(entrees, "demande.json")))
-    tele = telecharger.remote(VAR)
+    tele = telecharger.remote(VAR, QUI)
     print("poids :", tele["go"], "Go en", tele["secondes"], "s", flush=True)
-    res = essai.remote(VAR, buf.getvalue(), demande)
+    res = essai.remote(VAR, buf.getvalue(), demande, QUI)
     os.makedirs(sortie, exist_ok=True)
     json.dump({"telechargement": tele, **res}, open(os.path.join(sortie, "qwen4.json"), "w"), ensure_ascii=False, indent=1)
     for e in res.get("essais", []): print("démarrage :", {k: e[k] for k in ("couches_sur_carte", "demarre", "secondes", "carte")}, flush=True)

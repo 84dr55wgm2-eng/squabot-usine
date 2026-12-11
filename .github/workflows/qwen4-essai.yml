@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       variante: {description: "Précision des poids (dossier du dépôt unsloth)", default: "UD-Q3_K_XL"}
+      modele: {description: "Œil à essayer : qwen4, qwen3vl8 (l'œil en service) ou minicpm", default: "qwen4"}
       clips: {description: "Extraits du banc, séparés par des espaces", default: "foot animal"}
 permissions: {contents: read}
 jobs:
@@ -16,6 +17,7 @@ jobs:
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
       SQUABOT_QWEN4_VAR: ${{ inputs.variante }}
+      SQUABOT_DUEL: ${{ inputs.modele }}
       CLIPS: ${{ inputs.clips }}
     steps:
       - uses: actions/checkout@v4
@@ -44,14 +46,14 @@ jobs:
         if: always()
         run: |
           cd donnees && mkdir -p data/analyse/qwen4
-          [ -f /tmp/s/qwen4.json ] && cp /tmp/s/qwen4.json "data/analyse/qwen4/$(date -u +%m%d-%H%M)-${SQUABOT_QWEN4_VAR}.json"
+          [ -f /tmp/s/qwen4.json ] && cp /tmp/s/qwen4.json "data/analyse/qwen4/$(date -u +%m%d-%H%M)-${SQUABOT_DUEL}-${SQUABOT_QWEN4_VAR}.json"
           python - <<'PY'
           import json, os, datetime as dt
           f = "data/analyse/gpu.json"
           try: h = json.load(open(f))
           except Exception: h = []
           h.append({"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": int(os.environ.get("DUREE") or 0), "carte": "L4",
-                    "modele": "essai Qwen4 " + os.environ.get("SQUABOT_QWEN4_VAR", ""), "ok": os.path.exists("/tmp/s/qwen4.json")})
+                    "modele": "essai " + os.environ.get("SQUABOT_DUEL", "") + " " + os.environ.get("SQUABOT_QWEN4_VAR", ""), "ok": os.path.exists("/tmp/s/qwen4.json")})
           json.dump(h[-500:], open(f, "w"), ensure_ascii=False, indent=0)
           PY
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
