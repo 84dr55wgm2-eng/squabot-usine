@@ -806,6 +806,8 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         if exp: v["experience"] = exp
         if cons_v: v["consigne_version"] = cons_v
         bloq, cons = qualite.controler(v, autres)
+        from . import variete_image                  # 11/12 : même plateau d'un bout à l'autre → réécrit avant de fabriquer
+        bloq = list(bloq) + variete_image.a_l_ecriture(v)
         print(f"  {qui} : « {v.get('titre')} » {len(v['script'].split())} mots, {len(v['plans'])} plans"
               + (f" — à corriger : {bloq}" if bloq else " — OK"), flush=True)
         if not bloq:

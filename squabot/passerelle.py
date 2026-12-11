@@ -684,6 +684,8 @@ def _ranger(v, a, vids, du_relais, r, config, qualite):
         v.pop("id", None)
         v = r.completer(v, a["cid"], theme, a["mode"], a["matiere"], a["creneau"])
         bloq, _ = qualite.controler(v, vids)
+        from . import variete_image
+        bloq = list(bloq) + variete_image.a_l_ecriture(v)
         if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); return None
         v["redige_par"] = "claude (relais)" if du_relais else "gemini-chat (passerelle)"
         v["passages_exacts"] = True       # 10/12 : écrit seconde par seconde sur le découpage : le monteur ne déplace pas ces passages
@@ -1064,7 +1066,8 @@ def verifier_relais(rid, fichier):
     v = r.completer(v, a["cid"], config.themes().get(a["theme"], {}), a["mode"], a["matiere"], a["creneau"])
     bloq, cons = qualite.controler(v, r.videos())
     print(f"« {v.get('titre')} » {len(str(v.get('script', '')).split())} mots, {len(v.get('plans') or [])} plans")
-    bloq = list(bloq) + recouvrements(v)
+    from . import variete_image
+    bloq = list(bloq) + recouvrements(v) + variete_image.a_l_ecriture(v)
     for b in bloq: print("  BLOQUANT :", b)
     for c in cons[:8]: print("  conseil :", c)
     if not bloq: print("  OK : prêt à envoyer")

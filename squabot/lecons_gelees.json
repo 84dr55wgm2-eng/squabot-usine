@@ -3021,5 +3021,15 @@
   "motif": "personne citée jamais présentée",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "meme-image-vue-avant-fabrication": {
+  "id": "meme-image-vue-avant-fabrication",
+  "symptome": "Vidéo « Rothen » (LE BALLON) : neuf plans pris sur le même plateau radio ; « même image revue 15 fois » n'a été vu qu'après quinze minutes de fabrication",
+  "regle": "Un script dont plus de 4 passages montrent la même image du clip (plateau, interview) est réécrit AVANT fabrication : 3 passages de cette image au plus, le reste illustré (citation à l'écran, fiche, photo des personnes citées, autre clip). Une vidéo déjà fabriquée n'est pas jetée pour ça : défaut non grave, corrigé une fois.",
+  "garde": "variete_image.a_l_ecriture dans redacteur.ecrire, passerelle (script reçu) et passerelle verifier ; test_meme_image_vue_avant_fabrication",
+  "etape": "ecriture",
+  "motif": "même image revue",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
