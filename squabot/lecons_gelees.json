@@ -2551,5 +2551,15 @@
   "motif": "image",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "signature-image-par-chaine": {
+  "id": "signature-image-par-chaine",
+  "symptome": "Créateur (11/12) : « le bot prend les clips et les remet, c'est tout ; il faut sublimer l'image, une palette par chaîne, comme une signature ». Les teintes par chaîne existaient mais étaient trop timides pour se voir.",
+  "regle": "Chaque chaîne a sa signature d'image, visible et différente des autres. Quatre couches, teinte des ombres et des lumières, contraste et saturation, relief, halo doux. Les blancs sont toujours protégés et le halo se calcule en vraies couleurs. Toute nouvelle signature est vérifiée sur une image réelle, y compris une scène déjà claire.",
+  "garde": "fabrique.ETALONNAGES (cine, neon, naturel, gourmand) posé après la correction de lumière dans fabrique.vertical.",
+  "etape": "fabrication",
+  "motif": "image",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

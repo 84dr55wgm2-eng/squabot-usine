@@ -438,12 +438,21 @@ class PassageInvalide(Exception):
 # débruitage léger (pâtés de compression des clips 𝕏), netteté intelligente CAS (sans halos), couleurs ternes ravivées
 # (vibrance : épargne les peaux), contraste en S doux (noirs profonds, blancs propres) — puis le look de la chaîne.
 BASE_IMAGE = "hqdn3d=1.2:1.2:2.5:2.5,cas=0.5,vibrance=intensity=0.14,curves=all='0/0 0.25/0.225 0.75/0.79 1/1'"
+# 11/12 (créateur : « sublimer l'image, une palette par chaîne, comme une signature ») : avant, ces teintes étaient si
+# timides (contraste x1,06, balance ±0,03) qu'on ne les voyait pas. Chaque signature a maintenant quatre couches : teinte
+# des ombres et des hautes lumières (courbes par couleur), contraste et saturation, relief (netteté large), halo doux sur
+# les blancs. Le halo se calcule en vraies couleurs (gbrp), sinon l'image vire au rose (essai du 11/12).
+_HALO = "format=gbrp,split[sq1][sq2];[sq2]curves=all='0/0 0.68/0 1/1',gblur=sigma=20[sq3];[sq1][sq3]blend=all_mode=screen:all_opacity={h},curves=all='0/0 0.72/0.715 1/0.95',format=yuv420p"
 ETALONNAGES = {
     "punch": "eq=contrast=1.06:saturation=1.16,colorbalance=rm=.025:bm=-.02",                  # vif, chaud
-    "cine": "eq=contrast=1.08:saturation=1.07,colorbalance=rs=-.03:bs=.035:rh=.04:bh=-.035",   # Story2fou : ciné orange/bleu
-    "neon": "eq=contrast=1.05:saturation=1.22,colorbalance=bs=.04:bm=.02:bh=.025",             # Glitch2fou : froid, saturé
-    "naturel": "eq=brightness=.02:saturation=1.08,colorbalance=rm=.01:gm=.015",                 # WTF Club animaux : lumineux, vert naturel
-    "gourmand": "eq=contrast=1.05:saturation=1.2,colorbalance=rm=.035:gm=.01:bm=-.03",          # Frigo Drama : chaud, appétissant
+    # Story2fou : cinéma, ombres bleutées et lumières chaudes
+    "cine": "format=gbrp,curves=r='0/0 0.25/0.215 0.75/0.795 1/1':b='0/0.035 0.25/0.265 0.75/0.725 1/0.95',eq=contrast=1.05:saturation=1.10,unsharp=13:13:0.45:13:13:0," + _HALO.format(h=0.16),
+    # Glitch2fou : froid, net, très saturé
+    "neon": "format=gbrp,curves=r='0/0.015 0.3/0.28 1/0.985':b='0/0.05 0.3/0.345 0.75/0.79 1/1',eq=contrast=1.05:saturation=1.28,unsharp=11:11:0.55:11:11:0," + _HALO.format(h=0.20),
+    # WTF Club : lumineux, soleil, verts vivants
+    "naturel": "format=gbrp,curves=all='0/0.02 0.5/0.5 1/1':g='0/0 0.5/0.52 1/1':b='0/0 0.5/0.505 1/1',vibrance=intensity=0.45:gbal=1.3,eq=contrast=1.03,unsharp=13:13:0.4:13:13:0," + _HALO.format(h=0.16),
+    # Frigo Drama : chaud, riche, appétissant
+    "gourmand": "format=gbrp,curves=r='0/0 0.4/0.45 1/1':g='0/0 0.5/0.495 1/0.99':b='0/0 0.5/0.42 1/0.90',eq=contrast=1.09:saturation=1.22,unsharp=13:13:0.5:13:13:0," + _HALO.format(h=0.20),
 }
 ETALONNAGE = [None]          # réglé par preparer_images selon le thème de la vidéo
 CADRE_AUTO = [False]         # 07/12 : cadre large automatique (sujet long qui déborde) — thèmes de clips insolites seulement
@@ -686,7 +695,7 @@ def vertical(f, d, vis, duree):
         # couché (arme, voiture, planche…) dans une source horizontale déborde du cadre 9:16 → image entière (cadre large)
         large, mesure = sujet_large(str(f), float(debut), duree)
         if large: print(f"  cadre large : sujet plus large que le cadre ({mesure})", flush=True)
-    sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large2' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
+    sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large2' if large else ''}_s3{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
