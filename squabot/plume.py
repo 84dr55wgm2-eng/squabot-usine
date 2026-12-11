@@ -7,7 +7,7 @@ leurs phrases — puis une FICHE que le rédacteur lit à chaque script. Leurs t
     python -m squabot plume [compte]
 
 Les consignes vivent dans les recettes privées (plume.RELEVE, plume.GARDE). Relevés : data/analyse/plume/<compte>/."""
-import json, os, re, subprocess, tempfile, urllib.request
+import json, os, re, subprocess, tempfile, time, urllib.request
 from collections import Counter
 from pathlib import Path
 from . import config, recette
@@ -56,6 +56,11 @@ def _json(texte):
     return r if isinstance(r, dict) else {}
 
 
+PAUSE, REPRISE = 40, 75          # secondes entre deux vidéos regardées ; attente après un refus « trop de demandes »
+ETAT = {"sature": False}
+attendre = time.sleep
+
+
 def par_gemini(url, consigne, secondes=SECONDES):
     """Gemini écoute lui-même le début de la vidéo (clé GRATUITE seulement : jamais la clé payante pour une étude)."""
     cle = (os.environ.get("GEMINI_API_KEY") or "").strip()
@@ -63,15 +68,24 @@ def par_gemini(url, consigne, secondes=SECONDES):
     corps = {"contents": [{"parts": [{"file_data": {"file_uri": url, "mime_type": "video/*"}, "video_metadata": {"end_offset": f"{secondes}s"}},
                                      {"text": consigne}]}],
              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}}
-    for modele in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"):
+    if ETAT["sature"]: return {}
+    for essai in (1, 2):
+      refus = 0
+      for modele in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"):
         req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent?key={cle}",
                                      data=json.dumps(corps).encode(), headers={"Content-Type": "application/json"}, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=600) as r: rep = json.load(r)
             t = "".join(p.get("text", "") for p in rep["candidates"][0]["content"]["parts"])
-            if t.strip(): return _json(t)
+            if t.strip():
+                attendre(PAUSE); return _json(t)          # une vidéo pèse lourd : on reste sous la limite par minute
         except Exception as e:
+            refus += "429" in str(e)
             print(f"  plume, {modele} :", re.sub(r"key=[\w-]+", "key=…", str(e))[:80], flush=True)
+      if refus < 3: return {}
+      if essai == 1: attendre(REPRISE)                    # limite par minute : on laisse passer la minute, une seule fois
+    ETAT["sature"] = True                                  # limite du jour : on arrête d'insister jusqu'au prochain passage
+    print("  plume : Gemini gratuit saturé, étude reprise au prochain passage", flush=True)
     return {}
 
 
@@ -148,7 +162,7 @@ def passage(seul=None, combien=PAR_PASSAGE):
         for pl in plumes:
             faits = 0
             for vid, titre in (recentes(pl["youtube"], max(6, combien + 4)) if pl.get("youtube") else []):
-                if faits >= combien: break
+                if faits >= combien or ETAT["sature"]: break
                 if (racine(cid) / f"{vid}.json").exists(): continue
                 faits += 1 if etudier(cid, pl.get("nom") or pl["youtube"], f"https://www.youtube.com/watch?v={vid}", titre) else 0
         t = fiche(cid)

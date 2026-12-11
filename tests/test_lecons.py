@@ -5901,3 +5901,20 @@ def test_monid_reste_gratuit(tmp_path, monkeypatch):
     assert monid.PAR_JOUR < 200 and monid.PAR_HEURE < 50
     f = monid.forme({"data": [{"texte": "secret", "n": 3}], "id": "abc"})
     assert "secret" not in str(f) and "abc" not in str(f) and f["data"][0] == {"texte": "str", "n": "int"}
+
+
+def test_plume_ne_s_acharne_pas(monkeypatch):
+    """11/12 : l'étude de 14 créateurs a tapé 540 fois dans un Gemini gratuit saturé (6 vidéos étudiées sur 56).
+    Un refus « trop de demandes » : on attend une fois, on réessaie, puis on s'arrête jusqu'au prochain passage."""
+    import urllib.error
+    from squabot import plume
+    appels, pauses = [], []
+    def refuse(req, timeout=0):
+        appels.append(1); raise urllib.error.HTTPError("u", 429, "Too Many Requests", {}, None)
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setattr(plume.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(plume, "attendre", pauses.append)
+    monkeypatch.setitem(plume.ETAT, "sature", False)
+    assert plume.par_gemini("https://www.youtube.com/watch?v=a", "c") == {}
+    assert len(appels) == 6 and pauses == [plume.REPRISE] and plume.ETAT["sature"]
+    assert plume.par_gemini("https://www.youtube.com/watch?v=b", "c") == {} and len(appels) == 6

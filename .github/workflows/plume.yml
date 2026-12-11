@@ -1,9 +1,9 @@
 name: Étudier la plume des créateurs
 # 11/12 (créateur) : le bot étudie l'écriture des créateurs nommés par chaque chaîne (plumes: dans la fiche du compte)
-# et en tire une fiche de mécaniques que le rédacteur adapte. Deux fois par semaine, ou à la demande.
+# et en tire une fiche de mécaniques que le rédacteur adapte. Chaque jour après la remise à zéro de Gemini gratuit (rattrapage), ou à la demande.
 on:
   schedule:
-    - cron: "23 4 * * 2,6"
+    - cron: "23 9 * * *"
   workflow_dispatch:
     inputs:
       compte: {description: "Chaîne (vide = toutes)", required: false, default: ""}
@@ -13,7 +13,7 @@ concurrency: {group: plume, cancel-in-progress: false}
 jobs:
   plume:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     env:
       SQUABOT_DONNEES: donnees
       GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
