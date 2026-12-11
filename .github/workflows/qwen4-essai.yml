@@ -1,0 +1,61 @@
+# Essai de Qwen4-35B-A3B sur la carte Modal actuelle (11/12) : démarre-t-il, à quelle vitesse, que comprend-il d'un clip ?
+# Banc séparé : ne touche pas au gros œil en service. Résultat rangé dans le dépôt privé (data/analyse/qwen4).
+name: Qwen4 (essai Modal)
+on:
+  workflow_dispatch:
+    inputs:
+      variante: {description: "Précision des poids (dossier du dépôt unsloth)", default: "UD-Q3_K_XL"}
+      clips: {description: "Extraits du banc, séparés par des espaces", default: "foot animal"}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+      SQUABOT_QWEN4_VAR: ${{ inputs.variante }}
+      CLIPS: ${{ inputs.clips }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q modal==1.6.4
+      - name: Extraits du banc
+        run: |
+          mkdir -p /tmp/e /tmp/s
+          for c in $CLIPS; do gh release download banc -R 84dr55wgm2-eng/squabot -p "$c.mp4" -D /tmp/e; done
+          python - <<'PY'
+          import json
+          json.dump({"texte": "Réponds en français, en 5 lignes. Un Short de foot montre un joueur qui s'excuse auprès d'un adversaire blessé après un tacle. Propose l'accroche des 3 premières secondes, l'ordre des plans et la chute.",
+                     "clip": "Voici {n} images d'un même clip, une par seconde, dans l'ordre. En français : 1) décris ce qui se passe, seconde par seconde ; 2) dis quel est le moment le plus fort et pourquoi ; 3) dis ce qu'on ne peut PAS savoir à partir de ces images."},
+                    open("/tmp/e/demande.json", "w"), ensure_ascii=False)
+          PY
+          ls -la /tmp/e
+      - name: Qwen4 sur Modal
+        run: |
+          debut=$(date +%s)
+          python -m modal run calcul/modal_qwen4.py --entrees /tmp/e --sortie /tmp/s
+          echo "DUREE=$(( $(date +%s) - debut ))" >> $GITHUB_ENV
+      - name: Ranger le résultat
+        if: always()
+        run: |
+          cd donnees && mkdir -p data/analyse/qwen4
+          [ -f /tmp/s/qwen4.json ] && cp /tmp/s/qwen4.json "data/analyse/qwen4/$(date -u +%m%d-%H%M)-${SQUABOT_QWEN4_VAR}.json"
+          python - <<'PY'
+          import json, os, datetime as dt
+          f = "data/analyse/gpu.json"
+          try: h = json.load(open(f))
+          except Exception: h = []
+          h.append({"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": int(os.environ.get("DUREE") or 0), "carte": "L4",
+                    "modele": "essai Qwen4 " + os.environ.get("SQUABOT_QWEN4_VAR", ""), "ok": os.path.exists("/tmp/s/qwen4.json")})
+          json.dump(h[-500:], open(f, "w"), ensure_ascii=False, indent=0)
+          PY
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/qwen4 data/analyse/gpu.json; git diff --cached --quiet && exit 0
+          git commit -qm "Essai Qwen4 [skip ci]"
+          for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q && exit 0; sleep $((i * 5)); done
+          exit 1
