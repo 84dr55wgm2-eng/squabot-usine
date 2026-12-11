@@ -336,4 +336,22 @@ def sonde():
         except urllib.error.HTTPError as e: code, brut = e.code, e.read().decode("utf-8", "replace")
         except Exception as e: code, brut = -1, type(e).__name__
         print(f"  {nom}/{modele} : {code}, {len(brut)} car., {' '.join(brut.split())[:110]!r}", flush=True)
+    essais = []
+    k = _env("MISTRAL_API_KEY")
+    for m in ("mistral-medium-latest", "mistral-small-latest", "open-mistral-nemo", "magistral-medium-latest") if k else ():
+        essais.append(("mistral", "https://api.mistral.ai/v1/chat/completions", k, m, {}))
+    k = _env("GITHUB_TOKEN")
+    if k:
+        dep = os.environ.get("GITHUB_REPOSITORY_OWNER", "")
+        essais.append(("github-azure", "https://models.inference.ai.azure.com/chat/completions", k, "gpt-4.1", {}))
+        essais.append(("github-org", f"https://models.github.ai/orgs/{dep}/inference/chat/completions", k, "openai/gpt-4.1", {}))
+        essais.append(("github-sans-ua", "https://models.github.ai/inference/chat/completions", k, "openai/gpt-4.1", {"User-Agent": "curl/8.5.0", "Accept": "application/json"}))
+    for nom, url, cle, modele, plus in essais:
+        entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot", "Authorization": f"Bearer {cle}", **plus}
+        try:
+            req = urllib.request.Request(url, data=json.dumps({**corps0, "model": modele}).encode(), method="POST", headers=entetes)
+            with urllib.request.urlopen(req, timeout=60) as r: code, brut = r.status, r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e: code, brut = e.code, e.read().decode("utf-8", "replace")
+        except Exception as e: code, brut = -1, type(e).__name__
+        print(f"  essai {nom}/{modele} : {code}, {len(brut)} car., {' '.join(brut.split())[:110]!r}", flush=True)
     for nom in ("groq",): print(f"  catalogue {nom} :", ", ".join(_CATALOGUES.get(nom, [])[:40]), flush=True)
