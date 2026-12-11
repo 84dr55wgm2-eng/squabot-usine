@@ -3,7 +3,8 @@
 EdgeTAM (Meta, licence Apache 2.0, ONNX public, 40 Mo) détoure ce qu'on lui montre par une boîte : 0,31 s par image sans carte
 graphique, 4,4 fois plus vite que SAM 2.1 « tiny » (Apache aussi, gardé en secours) pour le même contour à 95 %. On détoure
 CHAQUE image (créateur, 11/12 : « c'est une vidéo, pas des images » ; mesuré : un masque glissé entre deux détourages perd le
-sujet). Le suivi est le nôtre : la boîte de l'image suivante est celle du masque précédent, élargie.
+sujet). Le suivi est le nôtre : un JURY (12/12) note les propositions du détoureur — recouvrement avec le masque précédent
+déplacé du mouvement mesuré, taille, boîte du détecteur, couleurs du sujet — et chaque juge a un droit de veto.
 Tout est facultatif : modèle absent ou masque douteux → None, et l'habillage garde son halo simple."""
 import os, subprocess
 from pathlib import Path
@@ -20,7 +21,7 @@ PART_MIN, PART_MAX = 0.003, 0.6        # un masque plus petit ou plus grand que 
 MARGE = 10                    # pixels : le trait passe un peu à l'extérieur de la forme
 TRAIT = 5                     # pixels : épaisseur du trait
 BAISSE = 0.45                 # part de lumière retirée au reste de l'image
-_S = [None]
+_S = [None]              # [détoureur, flot optique]
 _E = [None]           # dernière image analysée (l'analyse coûte 0,3 s, le contour 0,04 s)
 ACCORD = 0.35         # à 30 images/s, le nouveau masque recouvre au moins 35 % du précédent, sinon ce n'est plus le sujet
 
@@ -54,11 +55,11 @@ def _sessions():
     return _S[0] or None
 
 
-def masque(image, boite):
-    """Image (h, l, 3) RVB + boîte (x1, y1, x2, y2) en fractions → masque booléen du sujet, ou None."""
+def _propositions(image, boite):
+    """Les formes que le détoureur propose pour cette boîte : [(masque, note du modèle)], nettoyées, ou []."""
     import numpy as np, cv2
     s = _sessions()
-    if s is None: return None
+    if s is None: return []
     h, l = image.shape[:2]
     cle = (image.shape, image[::61, ::61].tobytes())                 # même image redemandée : on réutilise son analyse
     if _E[0] and _E[0][0] == cle: e = _E[0][1]
@@ -69,11 +70,24 @@ def masque(image, boite):
     b = np.array([[[max(0, min(1, v)) * 1024 for v in boite]]], np.float32)
     r = s[1].run(None, {"input_points": np.zeros((1, 1, 0, 2), np.float32), "input_labels": np.zeros((1, 1, 0), np.int64),
                         "input_boxes": b, "image_embeddings.0": e[0], "image_embeddings.1": e[1], "image_embeddings.2": e[2]})
-    m = cv2.resize(r[1][0, 0, int(np.argmax(r[0][0, 0]))], (l, h)) > 0
-    n, etiq, stats, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8))        # le plus gros morceau : pas de miettes
-    if n > 2: m = etiq == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-    if m.any(): m = lisser(m)
-    return m if PART_MIN <= float(m.mean()) <= PART_MAX else None
+    out = []
+    for k in np.argsort(-r[0][0, 0]):
+        m = cv2.resize(r[1][0, 0, int(k)], (l, h)) > 0
+        n, etiq, stats, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8))        # le plus gros morceau : pas de miettes
+        if n > 2: m = etiq == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+        if m.any(): m = lisser(m)
+        if PART_MIN <= float(m.mean()) <= PART_MAX: out.append((m, float(r[0][0, 0, int(k)])))
+    return out
+
+
+def masque(image, boite):
+    """Image (h, l, 3) RVB + boîte (x1, y1, x2, y2) en fractions → masque booléen du sujet (la proposition préférée du
+    détoureur), ou None."""
+    import numpy as np
+    s = _sessions()
+    if s is None: return None
+    r = _propositions(image, boite)
+    return r[0][0] if r else None
 
 
 def boite_de(m, marge=0.05):
@@ -138,49 +152,170 @@ def pour_analyse(image, boite):
     return cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
 
 
+# --- Le jury (12/12, créateur : « la forme change alors que rien ne bouge ; il faut PLUSIEURS règles qui décident ensemble,
+# pas une seule prioritaire ») : chaque proposition du détoureur est notée par des juges indépendants, et CHACUN a un droit
+# de veto. Le masque de l'image précédente, déplacé du mouvement mesuré entre les deux images, sert de prévision.
+CALME = 0.5            # pixels (image d'analyse de 270 de large) : en dessous, le sujet n'a pas bougé entre deux images
+COUPE = 6.0            # au-dessus, sur toute l'image : changement de plan ou coup de caméra, la prévision ne vaut plus rien
+VETO = {"temps": (0.80, 0.62), "taille": (0.85, 0.7), "cadre": (0.8, 0.8), "aspect": (0.8, 0.8)}    # seuils (calme, en mouvement)
+POIDS = {"temps": 3.0, "taille": 1.0, "cadre": 1.5, "aspect": 2.0, "modele": 1.0}
+TENUE = 8              # images pendant lesquelles la prévision remplace un détourage refusé, avant d'éteindre
+CONFIRME = 2           # la lueur ne s'allume qu'après ce nombre d'images d'accord entre elles
+
+
+def _gris(image):
+    import cv2
+    return cv2.cvtColor(cv2.resize(image, (270, 480)), cv2.COLOR_RGB2GRAY)
+
+
+def _recul(g_prec, g):
+    """Pour chaque point de l'image actuelle, d'où il vient dans la précédente (flot optique DIS d'OpenCV, 5 ms)."""
+    import cv2
+    if not _S or len(_S) < 2: _S.append(cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST))
+    return _S[1].calc(g, g_prec, None)
+
+
+def _deplace(m, recul):
+    """Le masque précédent amené sur l'image actuelle : la prévision."""
+    import numpy as np, cv2
+    h, l = m.shape; hf, lf = recul.shape[:2]
+    f = cv2.resize(recul, (l, h))
+    gx, gy = np.meshgrid(np.arange(l, dtype=np.float32), np.arange(h, dtype=np.float32))
+    return cv2.remap(m.astype(np.float32), gx + f[..., 0] * (l / lf), gy + f[..., 1] * (h / hf), cv2.INTER_LINEAR)
+
+
+def _accord(a, b):
+    return float((a & b).sum()) / max(1.0, float((a | b).sum()))
+
+
+class Aspect:
+    """Les couleurs du sujet et celles de son entourage, apprises au fil des images : un buisson vert avalé par le masque
+    d'un raton gris fait chuter la note."""
+    def __init__(self): self.s = None; self.f = None; self.ref = None        # ref : note habituelle du sujet lui-même
+
+    @staticmethod
+    def _cases(image):
+        import cv2
+        p = cv2.cvtColor(cv2.resize(image, (270, 480), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2LAB)
+        return (p[..., 0] >> 5).astype("int32") * 256 + (p[..., 1] >> 4).astype("int32") * 16 + (p[..., 2] >> 4)
+
+    @staticmethod
+    def _petit(m):
+        import cv2
+        return cv2.resize(m.astype("uint8"), (270, 480), interpolation=cv2.INTER_NEAREST) > 0
+
+    def apprend(self, image, m):
+        import numpy as np, cv2
+        c, pm = self._cases(image), self._petit(m)
+        tour = cv2.dilate(pm.astype(np.uint8), np.ones((41, 41), np.uint8)) > 0
+        hs = np.bincount(c[pm], minlength=2048).astype(np.float32); hf = np.bincount(c[tour & ~pm], minlength=2048).astype(np.float32)
+        hs /= max(1.0, hs.sum()); hf /= max(1.0, hf.sum())
+        self.s = hs if self.s is None else 0.9 * self.s + 0.1 * hs
+        self.f = hf if self.f is None else 0.7 * self.f + 0.3 * hf           # l'entourage change vite (le sujet avance)
+
+    def carte(self, image):
+        """Par point de l'image d'analyse : 1 = couleur du sujet, 0 = couleur de l'entourage. None tant qu'on n'a rien appris."""
+        if self.s is None: return None
+        c = self._cases(image)
+        return (self.s / (self.s + self.f + 1e-6))[c]
+
+    def note(self, carte, m):
+        """1 = aussi « couleur du sujet » que d'habitude ; plus bas = le masque a avalé autre chose. La note est RELATIVE à
+        celle du sujet lui-même : un chat gris sur du béton gris ne se fait pas refuser pour autant."""
+        pm = self._petit(m)
+        if carte is None or not pm.any() or not self.ref: return None
+        return min(1.0, float(carte[pm].mean()) / self.ref)
+
+    def retient(self, carte, m):
+        pm = self._petit(m)
+        if carte is None or not pm.any(): return
+        v = float(carte[pm].mean()); self.ref = v if not self.ref else 0.8 * self.ref + 0.2 * v
+
+
+def juger(m, modele, prevision=None, cadre=None, aspect=None, calme=False):
+    """Les notes d'une proposition (0 à 1 chacune) et le nom du premier juge qui la refuse (None si tous l'acceptent).
+    temps : recouvre la prévision ; taille : même surface que la prévision ; cadre : reste dans la boîte du détecteur ;
+    aspect : a les couleurs du sujet ; modele : confiance du détoureur (jamais de veto : il se trompe en étant sûr de lui)."""
+    notes = {"modele": max(0.0, min(1.0, modele))}
+    if prevision is not None and prevision.any():
+        notes["temps"] = _accord(m, prevision)
+        r = float(m.sum()) / max(1.0, float(prevision.sum())); notes["taille"] = min(r, 1 / r) if r > 0 else 0.0
+    if cadre is not None:
+        h, l = m.shape; x1, y1, x2, y2 = _gonfle(cadre, 0.08)
+        notes["cadre"] = float(m[int(y1 * h):int(y2 * h) + 1, int(x1 * l):int(x2 * l) + 1].sum()) / max(1.0, float(m.sum()))
+    if aspect is not None: notes["aspect"] = aspect
+    veto = next((k for k in ("cadre", "temps", "taille", "aspect") if k in notes and notes[k] < VETO[k][0 if calme else 1]), None)
+    return notes, veto
+
+
+def note_globale(notes):
+    return sum(POIDS[k] * v for k, v in notes.items()) / sum(POIDS[k] for k in notes)
+
+
 class Suiveur:
     """Suit UN sujet d'image en image à partir de sa boîte de départ (cx, cy, largeur, hauteur en fractions)."""
     def __init__(self, depart):
         cx, cy, l, h = depart
         self.boite = (cx - l * .6, cy - h * .6, cx + l * .6, cy + h * .6); self.m = None; self.n = 0; self.perdu = 0; self.det = None; self.vu_det = False; self.sans_det = 0
         self.sorte = None; self.vitesse = (0.0,) * 4; self.dernier = None
+        self.gris = None; self.aspect = Aspect(); self.suite = 0; self.tenu = 0; self.doux = None; self.journal = []
 
     def suivant(self, image):
-        """Masque du sujet sur cette image (le dernier bon si le sujet échappe un instant), ou None."""
-        if self.n % PAS == 0 and self.perdu < 6:
-            vue = image; image = pour_analyse(image, self.boite)      # copie éclaircie si le sujet est dans l'ombre
-            attendu = tuple(v + dv for v, dv in zip(self.boite, self.vitesse))          # où il devrait être : place + vitesse
-            r = _detection(image, attendu, self.sorte, self.sans_det)     # QUI on suit : le détecteur, image par image
-            self.det = r[0] if r else None
-            if r:
-                if self.vu_det and self.sans_det == 0:
-                    self.vitesse = tuple(0.5 * dv + 0.5 * (n - o) for dv, n, o in zip(self.vitesse, r[0], self.dernier))
-                else: self.vitesse = (0.0,) * 4
-                self.dernier, self.sorte = r[0], r[1]
-                self.boite = _gonfle(r[0], 0.04); self.vu_det, self.sans_det = True, 0
-            else: self.sans_det += 1
-            m = self._verifie(masque(image, self.boite))
-            if m is None and self.m is not None and not self.det:      # 2e chance sur la même analyse : boîte serrée
-                m = self._verifie(masque(image, boite_de(self.m, 0.02)))
-            if m is None: self.perdu += 1
-            else: self.m, self.boite, self.perdu = m, boite_de(m), 0
+        """Masque du sujet sur cette image, ou None (pas encore sûr, sujet sorti, détourage refusé trop longtemps)."""
+        import numpy as np
+        vue = image; image = pour_analyse(image, self.boite)          # copie éclaircie si le sujet est dans l'ombre
+        g = _gris(vue); prevision, calme, coupe = None, False, False
+        if self.gris is not None:
+            recul = _recul(self.gris, g); pas = np.hypot(recul[..., 0], recul[..., 1])
+            coupe = float(np.median(pas)) > COUPE
+            if self.m is not None and not coupe:
+                zone = Aspect._petit(self.m)
+                calme = float(np.median(pas[zone])) < CALME if zone.any() else False
+                prevision = _deplace(self.m, recul) > 0.5
+                if not prevision.any(): prevision = None
+        self.gris = g
+        if coupe: self.m, self.doux, self.suite, self.tenu = None, None, 0, 0          # nouveau plan : on repart de zéro
+        attendu = boite_de(prevision, 0.0) if prevision is not None else tuple(v + dv for v, dv in zip(self.boite, self.vitesse))
+        r = _detection(image, attendu, self.sorte, self.sans_det)     # QUI on suit : le détecteur, image par image
+        self.det = r[0] if r else None
+        if r:
+            if self.vu_det and self.sans_det == 0:
+                self.vitesse = tuple(0.5 * dv + 0.5 * (n - o) for dv, n, o in zip(self.vitesse, r[0], self.dernier))
+            else: self.vitesse = (0.0,) * 4
+            self.dernier, self.sorte = r[0], r[1]; self.vu_det, self.sans_det = True, 0
+        else: self.sans_det += 1
+        boites = []
+        if self.det: boites.append(_gonfle(self.det, 0.04))
+        if prevision is not None: boites.append(boite_de(prevision, 0.04))
+        if not boites and not self.vu_det: boites.append(self.boite)        # tout premier essai : la boîte de départ
+        carte = self.aspect.carte(image); choix = None; refus = []
+        for b in boites:
+            for m, modele in _propositions(image, b):
+                notes, veto = juger(m, modele, prevision, self.det, self.aspect.note(carte, m), calme)
+                if veto: refus.append(veto); continue
+                n = note_globale(notes)
+                if choix is None or n > choix[0]: choix = (n, m, notes)
         self.n += 1
-        if self.vu_det and self.sans_det >= 2: return None     # sujet hors de vue (mouvement de caméra, sortie) : la lueur s'éteint
-        return self.m
-
-    def _verifie(self, m):
-        """11/12 (essai ratons : la lueur a glissé du raton au mur pendant un mouvement de caméra) : un masque qui déborde de la
-        boîte du détecteur, change brutalement de taille ou ne recouvre plus le précédent n'est pas le sujet."""
-        if m is None: return None
-        if self.det:
-            h, l = m.shape; x1, y1, x2, y2 = _gonfle(self.det, 0.08)
-            dedans = m[int(y1 * h):int(y2 * h) + 1, int(x1 * l):int(x2 * l) + 1].sum()
-            if dedans < 0.85 * m.sum(): return None
-            return m                                            # le détecteur fait foi : il suit le sujet même si la caméra bouge
-        if self.m is None: return m
-        r = float(m.mean()) / max(1e-6, float(self.m.mean()))
-        if not 0.5 <= r <= 2.0: return None
-        return m if (m & self.m).sum() / max(1, (m | self.m).sum()) >= ACCORD else None
+        if choix is not None:
+            m = choix[1]; self.tenu = 0; self.suite += 1
+        elif prevision is not None and self.tenu < TENUE and (self.det or not self.vu_det or self.sans_det < 2):
+            m = prevision; self.tenu += 1                              # détourage refusé : la prévision tient la forme un instant
+        else:
+            self.m, self.doux, self.suite = None, None, 0; self.perdu += 1
+            self.journal.append((self.n, "éteint", calme, coupe, sorted(set(refus)))); return None
+        if self.doux is not None and prevision is not None:            # la forme ne tremble pas : moyenne avec la prévision
+            k = 0.5 if calme else 0.25
+            self.doux = k * _deplace(self.doux, recul) + (1 - k) * m.astype(np.float32)
+        else: self.doux = m.astype(np.float32)
+        sortie = lisser(self.doux > 0.5)
+        if not sortie.any():
+            self.m, self.doux, self.suite = None, None, 0; return None
+        self.m, self.boite, self.perdu = sortie, boite_de(sortie), 0
+        if choix is not None:
+            self.aspect.apprend(image, sortie); self.aspect.retient(self.aspect.carte(image), sortie)
+        self.journal.append((self.n, "jury" if choix else "prévision", calme, coupe, choix and {k: round(v, 2) for k, v in choix[2].items()}, sorted(set(refus))))
+        if self.vu_det and self.sans_det >= 2: return None             # sujet hors de vue du détecteur : la lueur s'éteint
+        return sortie if self.suite >= CONFIRME else None
 
 
 def lisser(m, rayon=3):

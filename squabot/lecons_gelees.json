@@ -2581,5 +2581,15 @@
   "motif": "fleche",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "jury-de-detourage": {
+  "id": "jury-de-detourage",
+  "symptome": "Créateur (12/12, captures de la vidéo d'essai) : « la forme change bêtement alors qu'il n'y a pas de mouvement entre deux images, elle avale le buisson ; tu mets une seule règle en priorité, il faut plusieurs règles prioritaires qui créent le détourage ensemble ».",
+  "regle": "Une décision d'image ne repose jamais sur une seule règle. Plusieurs juges indépendants notent chaque proposition et chacun a un droit de veto. Si l'image n'a pas bougé, la forme n'a pas le droit de changer. On raisonne en vidéo (mouvement mesuré entre deux images), pas en images isolées. La même méthode vaut pour le cadrage et les autres choix du montage.",
+  "garde": "silhouette.py : les 3 propositions du détoureur passent devant le jury (juger) : temps (recouvre le masque précédent déplacé du mouvement mesuré), taille, cadre du détecteur, couleurs du sujet apprises ; le détoureur seul ne décide pas. Refus = la prévision tient 8 images puis la lueur s'éteint ; la lueur attend 2 images d'accord ; forme moyennée.",
+  "etape": "montage",
+  "motif": "fleche",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

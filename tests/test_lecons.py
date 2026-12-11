@@ -861,7 +861,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
-    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage",
 ]
 
 
@@ -4837,24 +4837,39 @@ def test_silhouette_suivie(monkeypatch):
     assert out[20, 20].mean() < 80 and out[200, 150].mean() >= 120                  # le reste baisse, le sujet reste clair
     assert out[140, 150, 2] > out[140, 150, 1] + 30                                  # trait teinté à la couleur de la chaîne, juste hors de la forme
     assert (si.eclairer(im, m, force=0) == im).all() and si.eclairer(im, None) is im
-    vus = []
-    def faux(image, boite):                                    # le sujet avance de 30 px à chaque détourage
-        k = len(vus); vus.append(boite); r = np.zeros((400, 300), bool); r[150:250, 20 + 30 * k:120 + 30 * k] = True; return r
-    monkeypatch.setattr(si, "masque", faux); monkeypatch.setattr(si, "_detection", lambda *a: None)
-    sv = si.Suiveur((.23, .5, .33, .25)); ms = [sv.suivant(im) for _ in range(si.PAS * 2 + 1)]
-    assert len(vus) == 3 and vus[2][0] > vus[1][0] and ms[-1][200, 100]               # la boîte de recherche suit le sujet
     assert si.PAS == 1                                          # créateur : « c'est une vidéo » : chaque image est détourée
-    monkeypatch.setattr(si, "masque", lambda image, boite: np.ones((400, 300), bool))     # masque qui explose : pas le sujet
-    for _ in range(si.PAS): dernier = sv.suivant(im)
-    assert sv.perdu == 1 and not dernier[0, 0]                                       # on garde le dernier bon masque
+    # 12/12 (créateur : « la forme change alors que rien ne bouge ; plusieurs règles doivent décider ensemble ») : le jury
+    def carre(x, l=100):
+        r = np.zeros((400, 300), bool); r[150:250, x:x + l] = True; return r
+    notes, veto = si.juger(carre(100), .9, carre(100), None, None, True)
+    assert veto is None and notes["temps"] == 1 and notes["taille"] == 1
+    assert si.juger(carre(120), .9, carre(100), None, None, True)[1] == "temps"       # image calme : la forme ne saute pas
+    assert si.juger(carre(120), .9, carre(100), None, None, False)[1] is None         # le sujet bouge : le même écart passe
+    assert si.juger(carre(90, 150), .99, carre(100), None, None, False)[1] in ("temps", "taille")      # buisson avalé : refusé
+    assert si.juger(carre(100), .9, None, (.6, .6, .9, .9), None)[1] == "cadre"       # hors de la boîte du détecteur
+    assert si.juger(carre(100), .9, None, None, 0.5)[1] == "aspect"                   # pas les couleurs du sujet
+    assert si.juger(carre(100), 0.0, carre(100), None, None, True)[1] is None         # le détoureur seul ne refuse ni n'impose rien
+    tout = np.ones((400, 300), bool); tout[0, 0] = False
+    props = [[(m, .9)]]
+    monkeypatch.setattr(si, "_propositions", lambda image, boite: props[0]); monkeypatch.setattr(si, "_detection", lambda *a: None)
+    sv = si.Suiveur((.5, .5, .4, .25))
+    assert sv.suivant(im) is None and sv.suivant(im)[200, 150]                        # la lueur attend 2 images d'accord
+    props[0] = [(carre(90, 150), .99), (m, .5)]
+    r = sv.suivant(im); assert r[200, 150] and not r[200, 230]                        # le jury préfère la forme stable à la plus « sûre »
+    props[0] = [(tout, .99)]
+    tenus = [sv.suivant(im) for _ in range(si.TENUE + 1)]
+    assert all(x is not None and x[200, 150] and not x[10, 10] for x in tenus[:si.TENUE]) and tenus[-1] is None   # la prévision tient, puis on éteint
     # 11/12 (essai ratons : la lueur a glissé sur le mur pendant un mouvement de caméra) : le détecteur dit QUI on suit
-    def mur(image, boite):                                      # le détoureur propose le mur, au-dessus du sujet
-        r = np.zeros((400, 300), bool); r[0:60, 0:300] = True; return r
-    monkeypatch.setattr(si, "masque", mur); monkeypatch.setattr(si, "_detection", lambda *a: ((.3, .4, .7, .65), 15))
-    sv = si.Suiveur((.5, .5, .4, .25)); sv.m = m.copy()
-    assert sv.suivant(im)[200, 150] and not sv.suivant(im)[10, 10]                   # mur refusé, sujet gardé
+    mur = np.zeros((400, 300), bool); mur[0:60, 0:300] = True
+    props[0] = [(mur, .99), (m, .6)]; monkeypatch.setattr(si, "_detection", lambda *a: ((.3, .4, .7, .65), 15))
+    sv = si.Suiveur((.5, .5, .4, .25)); sv.suivant(im); r = sv.suivant(im)
+    assert r[200, 150] and not r[10, 10]                                              # mur refusé (veto du cadre), sujet gardé
     monkeypatch.setattr(si, "_detection", lambda *a: None)
-    assert sv.suivant(im) is not None and sv.suivant(im) is None                     # hors de vue 2 images : lueur éteinte
+    assert sv.suivant(im) is not None and sv.suivant(im) is None                      # hors de vue 2 images : lueur éteinte
+    # les couleurs : un masque qui avale le décor voisin est moins « couleur du sujet » que le sujet seul
+    duo = np.zeros((400, 300, 3), np.uint8); duo[:] = (40, 160, 40); duo[150:250, 100:200] = (150, 150, 150)
+    asp = si.Aspect(); asp.apprend(duo, m); asp.retient(asp.carte(duo), m)
+    assert asp.note(asp.carte(duo), m) > 0.95 and asp.note(asp.carte(duo), carre(90, 180)) < 0.8
     # variante maison du suivi du foot : après un mouvement de caméra, le sujet est repris par sa SORTE, s'il est le seul
     monkeypatch.undo()
     loin = [(.6, .5, .9, .8, .9, 15)]
@@ -4882,3 +4897,21 @@ def test_silhouette_suivie(monkeypatch):
     html, js = h.fleche_html(1, {"x": .3, "y": .4, "_cadre": (.3, .4, .2, .2), "_silhouette": True}, 1.0, 5.0)
     assert html.count("display:none;") == 2 and any("2.10" in l and "#f1" in l for l in js)      # plus d'ellipse ; flèche 1 s
     assert "apache" in (inspect.getdoc(si) or "").lower()                             # modèle libre, licence notée
+
+
+def test_jury_de_detourage():
+    """12/12 (créateur : « la forme change alors que rien ne bouge ; plusieurs règles prioritaires doivent décider ensemble ») :
+    plusieurs juges, chacun avec un veto ; le détoureur seul ne décide pas ; image calme = forme stable."""
+    import inspect, numpy as np
+    from squabot import silhouette as si
+    def carre(x, l=100):
+        r = np.zeros((400, 300), bool); r[150:250, x:x + l] = True; return r
+    assert set(si.VETO) == {"temps", "taille", "cadre", "aspect"} and "modele" not in si.VETO      # 4 juges à veto
+    assert all(si.VETO[k][0] >= si.VETO[k][1] for k in si.VETO)                                   # plus strict quand rien ne bouge
+    assert si.juger(carre(120), .99, carre(100), None, None, True)[1] == "temps"
+    assert si.juger(carre(100), .1, carre(100), (.3, .3, .7, .7), 1.0, True)[1] is None
+    bon, _ = si.juger(carre(100), .5, carre(100)); moins, _ = si.juger(carre(110), .99, carre(100))
+    assert si.note_globale(bon) > si.note_globale(moins)                  # la stabilité pèse plus que l'assurance du modèle
+    src = inspect.getsource(si.Suiveur)
+    assert "_propositions(image, b)" in src and "_deplace(self.m, recul)" in src and "CONFIRME" in src and "TENUE" in src
+    assert si._deplace(carre(100), np.zeros((480, 270, 2), np.float32))[200, 150] == 1            # sans mouvement, la prévision = le masque
