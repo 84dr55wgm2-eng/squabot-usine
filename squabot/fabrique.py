@@ -1611,6 +1611,13 @@ def fabriquer(dossier, planche_seule=False):
     if any(isinstance(p.get("badge"), dict) and p["badge"].get("emoji") for p in v.get("plans") or []):
         v["credits_images"].append("Émojis : Twemoji (CC-BY 4.0)")       # licence des graphismes : crédit obligatoire
     v["credit_musique"] = credit_musique
+    try:                                         # 11/12 : toutes les décisions sur une seule ligne de temps, relue par un jury
+        from . import feuille
+        fe = feuille.depuis_plans(v, duree, None if anime else getattr(r, "gestes", None), credit_musique)
+        fe.ecrire(dossier); v["feuille"] = fe.resume()
+        print("Feuille de décisions :", v["feuille"], flush=True)
+        for c in fe.conflits()[:10]: print(f"  {c['t']:.1f} s  {c['regle']} : {c['detail']}", flush=True)
+    except Exception as e: print("  feuille de décisions :", str(e)[:160], flush=True)
     # minutage des plans : sert à relier la courbe de décrochage YouTube au plan qu'on voyait (palmares.py)
     v["minutage"] = [[round(p.get("_debut", 0), 2), p.get("type"), (p.get("a") or "")[:40],
                       "clip" if any(w.get("x") for w in (p.get("visuels") or [])) else

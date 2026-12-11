@@ -2621,5 +2621,15 @@
   "motif": "banc",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "feuille-de-decisions": {
+  "id": "feuille-de-decisions",
+  "symptome": "Chaque module décidait dans son coin (caméra, bruitages, titres, flèches) sans voir les autres : cinq nouveautés dans la même seconde puis six secondes sans rien, des bruitages qui ne correspondaient à rien à l'image, et aucune trace de la raison d'un effet (créateur, 11/12 : « le bot n'est pas conscient de pourquoi il utilise cet effet »).",
+  "regle": "Toute décision de montage est notée sur une seule ligne de temps (image, caméra, son, texte, effet) avec qui l'a prise et pourquoi. Un effet sans raison n'a pas sa place. Un jury relit l'ensemble avant la sortie. Tant qu'il n'est pas étalonné sur de vraies vidéos, il signale et ne rejette rien.",
+  "garde": "feuille.depuis_plans + Feuille.conflits (surcharge, effet-sans-raison, plan-fige, bruit-sans-image, repetition, texte-sur-texte), écrite dans feuille.json et résumée dans la fiche par fabrique.fabriquer.",
+  "etape": "montage",
+  "motif": "plan",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
