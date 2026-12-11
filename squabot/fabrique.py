@@ -324,6 +324,9 @@ def sur_les_coups(mp4, debut, duree, deja=(), marge=4.0, pas=0.1):
     return debut
 
 
+LARGE_ZOOM_MIN, LARGE_HAUTEUR_MIN = 1.3, 0.42      # cadre large : zoom plancher, part de hauteur visée
+
+
 def sujet_large(f, debut, duree, n=5):
     """(oui/non, mesures) : le sujet est une bande horizontale (≥ 55 % des contours dans 35 % de la hauteur) dont près
     de la moitié (≥ 45 %) tombe hors du cadre 9:16 central. Faux pour une source verticale, un terrain, un jeu."""
@@ -683,7 +686,7 @@ def vertical(f, d, vis, duree):
         # couché (arme, voiture, planche…) dans une source horizontale déborde du cadre 9:16 → image entière (cadre large)
         large, mesure = sujet_large(str(f), float(debut), duree)
         if large: print(f"  cadre large : sujet plus large que le cadre ({mesure})", flush=True)
-    sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
+    sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large2' if large else ''}{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
@@ -696,6 +699,15 @@ def vertical(f, d, vis, duree):
         # cadre large automatique : on zoome jusqu'à la largeur de l'objet (marge comprise), pas de l'image entière
         zl = min(1.6, max(1.0, 1 / (mesure.get("etendue", 1) + 0.1))) if mesure else 1.0
         cxl = mesure.get("centre", .5) if mesure else .5
+        # 11/12 (créateur, ratons face au chat : le clip tenait sur un tiers de l'écran entre deux bandes floues, sujet
+        # minuscule) : le cadre large n'est jamais l'image entière d'une source horizontale ; elle occupe au moins
+        # ~40 % de la hauteur (zoom plancher), centrée sur l'action quand rien d'autre ne dit où regarder.
+        plancher = min(LARGE_ZOOM_MIN, LARGE_HAUTEUR_MIN * H * lw / (W * lh))
+        if zl < plancher:
+            zl = plancher
+            if not mesure:
+                try: cxl = min(.85, max(.15, float(centre_action(str(f), debut, duree))))
+                except Exception: cxl = .5
         LARGE[str(sortie)] = min(1.0, W * zl * lh / lw / H)
     if not sortie.exists() and large:
         filtre = ((f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}") +

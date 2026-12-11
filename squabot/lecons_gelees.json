@@ -2511,5 +2511,15 @@
   "motif": "montage",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "cadre-large-pas-minuscule": {
+  "id": "cadre-large-pas-minuscule",
+  "symptome": "Vidéo des ratons laveurs (11/12) : le clip horizontal tenait sur un tiers de l'écran, entre deux bandes floues ; le chat et les ratons étaient minuscules sur un téléphone.",
+  "regle": "En cadre large, un clip horizontal n'est jamais montré en entier ; il est zoomé jusqu'à occuper au moins ~40 % de la hauteur, centré sur l'action.",
+  "garde": "fabrique.vertical : zoom plancher (LARGE_ZOOM_MIN, LARGE_HAUTEUR_MIN) appliqué au cadre large, centre pris sur le mouvement quand le sujet n'est pas mesuré.",
+  "etape": "fabrication",
+  "motif": "cadrage",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
