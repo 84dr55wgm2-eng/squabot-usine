@@ -244,10 +244,64 @@ def lire_cadres(rep):
     return out
 
 
-def localiser_tous(image, cible):
+_P = {}
+PETITS = {"sur": "IDEA-Research/grounding-dino-tiny", "vif": "florence-community/Florence-2-base"}
+
+
+def _petit(nom):
+    if nom not in _P:
+        import torch
+        from transformers import AutoProcessor
+        torch.set_num_threads(os.cpu_count() or 4)
+        if nom == "sur": from transformers import GroundingDinoForObjectDetection as C
+        else: from transformers import Florence2ForConditionalGeneration as C
+        _P[nom] = (C.from_pretrained(PETITS[nom], dtype=torch.float32).eval(), AutoProcessor.from_pretrained(PETITS[nom]))
+    return _P[nom]
+
+
+def _cadres_px(boites, w, h):
+    out = []
+    for x1, y1, x2, y2 in boites:
+        x1, y1, x2, y2 = max(0.0, x1 / w), max(0.0, y1 / h), min(1.0, x2 / w), min(1.0, y2 / h)
+        if x1 < x2 and y1 < y2 and (x2 - x1) * (y2 - y1) <= 0.6:
+            out.append((round((x1 + x2) / 2, 3), round((y1 + y2) / 2, 3), round(x2 - x1, 3), round(y2 - y1, 3)))
+    return out
+
+
+def nom_court(cible):
+    """« the penguins on the snow » → « penguins » : les petits yeux veulent le nom du sujet, pas une phrase (mesuré :
+    avec « the raccoon », l'article suffisait au sûr pour désigner des pingouins)."""
+    t = re.sub(r"^(the|a|an|some|two|three|all)\s+", "", str(cible).strip().lower())
+    t = re.split(r"\s+(?:on|in|at|with|near|behind|under|over|from|who|that|which|next)\s+", t)[0]
+    return t.strip(" .") or str(cible)
+
+
+def petit_oeil(image, cible, sur=False):
+    """11/12 (créateur : « 2 à 10 s par image, c'est encore trop lent ») : deux petits yeux spécialisés dans « où est X »,
+    mesurés sur les mêmes images que l'œil local. Le VIF (Florence-2, 0,2 milliard de paramètres) répond en 1,8 s mais
+    désigne toujours quelque chose, même un raton absent ; le SÛR (Grounding DINO) met 5,5 s et ne rend rien quand le
+    sujet n'est pas là. Le sûr confirme une fois par plan, le vif situe les autres instants."""
+    import torch
+    from PIL import Image
+    im = Image.open(image).convert("RGB"); m, p = _petit("sur" if sur else "vif"); cible = nom_court(cible)
+    if sur:
+        x = p(images=im, text=str(cible).lower().rstrip(". ") + ".", return_tensors="pt")
+        with torch.no_grad(): o = m(**x)
+        r = p.post_process_grounded_object_detection(o, x.input_ids, threshold=0.35, text_threshold=0.25, target_sizes=[im.size[::-1]])[0]
+        return _cadres_px([[float(v) for v in b] for b in r["boxes"]], *im.size)
+    tache = "<OPEN_VOCABULARY_DETECTION>"; x = p(text=tache + str(cible), images=im, return_tensors="pt")
+    with torch.no_grad(): o = m.generate(**x, max_new_tokens=120, num_beams=1, do_sample=False)
+    r = p.post_process_generation(p.batch_decode(o, skip_special_tokens=False)[0], task=tache, image_size=im.size)
+    return _cadres_px((r.get(tache) or {}).get("bboxes") or [], *im.size)
+
+
+def localiser_tous(image, cible, sur=False):
     """11/12 (banc : pingouins, ratons — le détecteur ne connaît que 80 choses, le bot ne suivait alors personne) : l'œil
     local situe TOUT ce qui correspond à `cible` (« the penguins », « thick slices of meat ») → [(x, y, l, h)], vide si
     rien (vérifié : il ne trouve pas de raton sur une image de pingouins)."""
+    if os.environ.get("SQUABOT_PETIT_OEIL", "1") != "0":
+        try: return petit_oeil(image, cible, sur=sur)
+        except Exception as e: print(f"    petit œil indisponible ({str(e)[:70]}) : œil local", flush=True)
     m, p = _charger()
     # 11/12 (créateur : « 20 à 30 s par image, c'est abusé ») : mesuré, l'œil LIT l'image en 2 s et ÉCRIT à 5 mots/s ; le
     # temps partait dans sa réponse (JSON + étiquettes, 83 jetons) et dans l'image pleine taille (176 s la première).

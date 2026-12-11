@@ -43,6 +43,12 @@ def etudier(url, secondes=150, pas=0.5):
             "coupes": coupes, "coupes_par_minute": round(len(coupes) / max(duree, 1) * 60, 1),
             "plan_moyen_s": round(duree / (len(coupes) + 1), 2), "pas_planche_s": pas,
             "planches": sorted(f.name for f in d.glob("planche_*.jpg"))}
+    # 11/12 (créateur : « c'est le récit qui compte, pas l'image ») : ce qui est DIT, minuté, pour comparer une écriture.
+    try:
+        from faster_whisper import WhisperModel
+        segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(str(mp4), vad_filter=True)
+        meta["paroles"] = [{"de": round(x.start, 1), "a": round(x.end, 1), "texte": x.text.strip()} for x in segs]
+    except Exception as e: meta["paroles_erreur"] = str(e)[:120]
     (d / "etude.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
     mp4.unlink()                                        # on ne garde jamais la vidéo d'un autre créateur, seulement l'étude
     print(f"  référence {identifiant(url)} : {meta['coupes_par_minute']} coupes/min, plan moyen {meta['plan_moyen_s']} s, "

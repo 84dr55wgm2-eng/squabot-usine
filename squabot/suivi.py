@@ -774,14 +774,18 @@ def designe(mp4, debut, duree, cible, localiser=None):
         from .vision import localiser_tous as localiser
     DESIGNES[0] += 1; tr = []
     with tempfile.TemporaryDirectory() as d:
-        for k in (0.15, 0.5, 0.85):
+        for k in (0.5, 0.15, 0.85):                # 11/12 : le milieu d'abord, par l'œil SÛR — sujet absent, on s'arrête là
             cap.set(cv2.CAP_PROP_POS_MSEC, (debut + duree * k) * 1000); ok, im = cap.read()
             if not ok: continue
             f = os.path.join(d, "i.jpg"); cv2.imwrite(f, im)
-            try: bs = localiser(f, cible)
+            try:
+                try: bs = localiser(f, cible, sur=k == 0.5)
+                except TypeError: bs = localiser(f, cible)
             except Exception as e: print(f"    œil local indisponible ({str(e)[:60]})", flush=True); return None, {}
+            if k == 0.5 and not bs: return None, {}
             if bs: tr.append((round(duree * k, 2), round((min(b[0] - b[2] / 2 for b in bs) + max(b[0] + b[2] / 2 for b in bs)) / 2, 3)))
     if len(tr) < 2: return None, {}
+    tr.sort()
     tr = [(0.0, tr[0][1])] + tr + [(round(duree, 2), tr[-1][1])]
     SAUTS[0] = set()
     return tr, {"zoom": 1.0, "cy": 0.5, "classe": "désigné : " + str(cible)[:40], "presence": round((len(tr) - 2) / 3, 2),

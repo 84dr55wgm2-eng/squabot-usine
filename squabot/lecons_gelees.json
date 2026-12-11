@@ -2931,5 +2931,15 @@
   "motif": "œil local lent",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "petits-yeux-sur-et-vif": {
+  "id": "petits-yeux-sur-et-vif",
+  "symptome": "Même raccourci, l'œil local mettait encore 2 à 10 s par image (20 s sur une image chargée) pour dire où est un sujet.",
+  "regle": "Situer un sujet est le travail de petits yeux spécialisés, pas d'un modèle qui rédige : Grounding DINO (sûr, 5,5 s, ne rend rien si le sujet est absent) confirme le milieu du plan, Florence-2 (vif, 1,8 s) situe les autres instants, avec le nom court du sujet. Un plan : 12 s au lieu de 30 à 60.",
+  "garde": "vision.petit_oeil + vision.nom_court + suivi.designe (milieu d'abord, œil sûr)",
+  "etape": "fabrication",
+  "motif": "œil local lent",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

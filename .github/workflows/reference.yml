@@ -17,7 +17,7 @@ jobs:
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp json-repair cryptography
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp json-repair cryptography faster-whisper==1.2.1
       - env: {URL: "${{ inputs.url }}", SECONDES: "${{ inputs.secondes }}"}
         run: python -m squabot reference "$URL" "$SECONDES"
       - run: |
