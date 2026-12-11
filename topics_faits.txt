@@ -29,6 +29,7 @@ claude-plugin
 claude-skill
 claude-skills
 clip
+clip-finder
 codex-cli
 codex-skill
 codex-skills
@@ -81,12 +82,14 @@ siglip
 skills
 soccer-analytics
 social-media
+social-media-scraper
 sound-event-detection
 speech
 speech-recognition
 speech-synthesis
 speech-to-text
 sports-analytics
+sports-highlights
 stable-diffusion
 storyboard
 streaming-video
@@ -101,6 +104,7 @@ tiktok
 transcribe
 transcript
 transcription
+trending-videos
 tts
 twitter
 video
@@ -112,6 +116,7 @@ video-editing
 video-editor
 video-generation
 video-grounding
+video-highlights
 video-llm
 video-moment-retrieval
 video-player
@@ -127,6 +132,7 @@ video-summarization
 video-transcription
 video-understanding
 videos
+viral-clips
 voice
 voice-ai
 voice-assistant
