@@ -1130,10 +1130,14 @@ def refaire(vid, suffixe="v2"):
         for src_v in (prec, src):
             try: w = json.loads(src_v.read_text())
             except Exception: continue
+            if any(q.get("gravite") == "grave" for q in (w.get("controle") or {}).get("problemes") or []):
+                # 11/12 (essai Coulibaly, planche regardée : tout l'essai sur les images d'un AUTRE match) : un script déjà
+                # jugé gravement fautif (hors sujet, mauvais match) n'est jamais repris tel quel
+                print(f"  vidéo d'essai : script de {src_v.parent.name} écarté (défaut grave au contrôle)", flush=True); continue
             if w.get("script") and w.get("plans"):
                 v = {k: w[k] for k in w if k not in ("statut", "controle", "youtube", "publiee_le", "fabriquee_le", "correction", "note")}
                 print(f"  vidéo d'essai : aucune IA n'a écrit, script repris de {src_v.parent.name}", flush=True); break
-    if not v: raise SystemExit("réécriture impossible")
+    if not v: raise SystemExit("réécriture impossible" + ("" if matiere["clips"] else " : aucun clip du sujet trouvé, on ne fabrique pas un essai sur les images d'un autre événement"))
     v["id"] = f"{vid}-{suffixe}"
     v["alerte"] = "ESSAI : version refaite (clips du match, score), ne pas publier sans accord du créateur"
     if suffixe.startswith("vitrine"): v["statut_force"] = "essai"; v["statut"] = "a_fabriquer"

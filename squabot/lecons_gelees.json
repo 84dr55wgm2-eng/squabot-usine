@@ -2821,5 +2821,15 @@
   "motif": "cadre sur pelouse vide",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "essai-jamais-sur-un-autre-evenement": {
+  "id": "essai-jamais-sur-un-autre-evenement",
+  "symptome": "Vidéo d'essai Coulibaly (Monaco–OL) fabriquée deux fois sur les images d'un autre événement (conférence de presse du PSG, puis match d'Al Nassr).",
+  "regle": "Sans clip du sujet, un essai ne reprend jamais un ancien script que le contrôle a jugé gravement fautif ; s'il ne reste rien, il s'arrête en disant pourquoi.",
+  "garde": "redacteur.refaire : script avec défaut grave écarté, arrêt « aucun clip du sujet trouvé »",
+  "etape": "ecriture",
+  "motif": "essai sur un autre match",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
