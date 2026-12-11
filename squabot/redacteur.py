@@ -483,13 +483,65 @@ AUTRE_SPORT = re.compile(r"\b(NBA|basket|Wembanyama|UFC|MMA|boxe|Gane|F1|Formule
                          r"triathlon|haltérophilie|lutte|karaté|taekwondo|kick-?boxing|Wimbledon|US Open|Masters|ATP|WTA)\b", re.I)
 
 
+def sujets_chauds_x(cid, theme, utilises, deja=(), heures=48, mini=3000, n=6, maintenant=None):
+    """11/12 (créateur : « les recherches 𝕏 à 0, c'est quoi le problème ? ») : le rédacteur partait d'articles obscurs
+    (« challenge sport durable ») pour lesquels 𝕏 n'a aucune vidéo, alors que la veille du bot tenait déjà les clips les
+    plus regardés du moment (Mbappé contre Arsenal, 4 millions de vues). Le sujet part désormais de là où sont les
+    images : les posts vidéo les plus aimés de la veille pour cette chaîne, regroupés par noms propres."""
+    cats = set(theme.get("categories_x") or []); maintenant = maintenant or dt.datetime.utcnow()
+    exclus = theme.get("exclure") or []
+    rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I) if exclus else None
+    retenus = {}
+    for fx in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-3:]:
+        try: posts = json.loads(fx.read_text())
+        except Exception: continue
+        for p in posts:
+            if not (p.get("chaine") == cid or p.get("theme") in cats or p.get("theme_compte") in cats): continue
+            if (p.get("likes") or 0) < mini or not any(m.get("type") == "video" for m in p.get("medias", [])): continue
+            if _cle(p.get("url", "")) in utilises: continue
+            try:
+                if not (maintenant - dt.timedelta(hours=heures) <= dt.datetime.fromisoformat(str(p["date"])[:19]) <= maintenant + dt.timedelta(hours=2)): continue
+            except (ValueError, KeyError): continue
+            t = re.sub(r"https?://\S+|[#@]\w+", " ", p.get("texte") or "")
+            t = re.sub(r"[^\w\s'’!?.,:%-]", " ", t); t = re.sub(r"\s+", " ", t).strip()
+            if (rx and rx.search(t)) or (theme.get("sujet_interdit") and re.search(theme["sujet_interdit"], t)): continue
+            # noms propres : majuscule au milieu d'une phrase, ou mot tout en capitales (un début de phrase n'en est pas un)
+            noms = {m for m in re.findall(r"(?<=[a-zé,] )[A-ZÉ][\wé'’-]{3,}", t)} | {m.capitalize() for m in re.findall(r"\b[A-ZÉ]{4,}\b", t)}
+            noms = {re.sub(r"['’]s$", "", m) for m in noms}
+            noms = {m for m in noms if _norm_slug(m)[:6] not in VIDES_SUJET and m.lower() not in ("that", "this", "what", "when", "rude", "pure", "your")}
+            if noms: retenus[p["id"]] = (p.get("likes") or 0, t[:140], {_norm_slug(m)[:6]: m for m in noms})
+    groupes = []                                    # du plus aimé au moins aimé : un post rejoint le sujet dont il partage un nom
+    for likes, t, noms in sorted(retenus.values(), key=lambda x: -x[0]):
+        lies = [g for g in groupes if set(noms) & set(g["noms"])]
+        g = lies[0] if lies else {"likes": 0, "posts": 0, "noms": {}, "poids": {}, "textes": []}
+        if not lies: groupes.append(g)
+        for autre in lies[1:]:                       # ce post relie deux sujets (« Mbappe » et « Arsenal ») : c'est le même
+            g["likes"] += autre["likes"]; g["posts"] += autre["posts"]; g["textes"] += autre["textes"]
+            for k, m in autre["noms"].items(): g["noms"].setdefault(k, m); g["poids"][k] = g["poids"].get(k, 0) + autre["poids"][k]
+            groupes.remove(autre)
+        g["likes"] += likes; g["posts"] += 1; g["textes"].append((likes, t, set(noms)))
+        for k, m in noms.items(): g["noms"].setdefault(k, m); g["poids"][k] = g["poids"].get(k, 0) + likes
+    out = []
+    for g in sorted(groupes, key=lambda g: -g["likes"]):
+        if g["posts"] < 2 and g["likes"] < 20000: continue            # un seul post moyen : pas encore un sujet
+        tete = [g["noms"][k] for k in sorted(g["poids"], key=lambda k: -g["poids"][k])[:3]]
+        if len({k for k in g["noms"]} & set(deja)) >= 2: continue      # déjà traité par la chaîne
+        forts = set(sorted(g["poids"], key=lambda k: -g["poids"][k])[:3])
+        texte = max(g["textes"], key=lambda x: (len(x[2] & forts), x[0]))[1]     # le post qui nomme le mieux le sujet
+        out.append(" ".join(tete) + " : " + texte)
+        if len(out) >= n: break
+    return out
+
+
 def sujets_actu(cid, theme, utilises, vids):
     """Sujets chauds de la veille du thème (Reddit, Google Actus, tendances), sans politique, pas déjà traités."""
     deja = set(re.findall(r"\w{4,}", _norm_slug(" ".join(v.get("titre") or "" for v in vids if v.get("compte") == cid))))
     deja -= {"plus", "dans", "avec", "pour", "sans", "apres", "avant", "comme", "tout", "cette", "their", "with", "from", "that", "this"}
     exclus = theme.get("exclure") or []
     rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I) if exclus else None
-    out = []
+    try: out = sujets_chauds_x(cid, theme, utilises, {m[:6] for m in deja})    # d'abord là où sont les images
+    except Exception as e: out = []; print("  sujets chauds 𝕏 :", str(e)[:100], flush=True)
+    if out: print(f"  sujets chauds de la veille 𝕏 : {len(out)} (ex. « {out[0][:70]} »)", flush=True)
     veille = sorted((config.RACINE / "data" / "veille").glob(f"*/{cid}.json"))
     if veille:
         for c in sorted(json.loads(veille[-1].read_text()).get("candidats", []), key=lambda c: -(c.get("score") or 0)):
@@ -889,6 +941,8 @@ def completer(v, cid, theme, mode, matiere, creneau):
     v.update({"compte": cid, "date_prevue": creneau, "statut": "a_fabriquer", "format": "short",
               "niveau": theme.get("niveau", "tout-public"),
               "verite": theme.get("verite", "virale-non-verifiee") if mode == "actu" else "virale-non-verifiee"})
+    _pers = (matiere.get("dossier") or {}).get("personnes")      # 11/12 : les personnes du dossier → portraits à l'écran (portraits.py)
+    if _pers and not v.get("personnes"): v["personnes"] = _pers
     if mode == "actu": v["sources"] = [a["lien"] for a in matiere["articles"]] + [o["url"] for o in matiere.get("clips", [])]
     else:
         v["sources"] = [o["url"] for o in matiere["clips"]]

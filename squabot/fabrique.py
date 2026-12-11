@@ -1601,6 +1601,14 @@ def fabriquer(dossier, planche_seule=False):
     for f in ordre:
         fichier_musique, credit_musique = f()
         if fichier_musique: break
+    if html and v.get("personnes"):       # 11/12 : la personne citée surgit en portrait détouré quand son nom est dit
+        try:
+            from . import portraits, silhouette as _sil
+            poses = portraits.preparer(v, mots, v["_plans"], dossier / "cache", _sil.couleur_chaine(v["compte"]))
+            for c in v.pop("_credits_portraits", []):
+                if c not in (v.get("credits_images") or []): v.setdefault("credits_images", []).append(c)
+            v["portraits"] = [{"nom": n, "t": t, "sorte": s_} for n, t, s_ in poses]
+        except Exception as e: print("  portraits :", str(e)[:120], flush=True)
     son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
               coupes=[(p["_debut"], p.get("_transition")) for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])],
               gain_musique=float((v.get("mix") or {}).get("musique", 1.0)) * float(th.get("musique_gain", 1.0)))

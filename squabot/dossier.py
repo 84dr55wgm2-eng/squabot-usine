@@ -49,7 +49,8 @@ def preparer(matiere, demander=None, chercher=None):
     except Exception as e: print("  dossier de contexte indisponible :", str(e)[:100], flush=True); return {}
     if not isinstance(f, dict): return {}
     fiche = {k: str(f.get(k) or "").strip()[:400] for k in CHAMPS}
-    fiche["personnes"] = [{"nom": str(p.get("nom"))[:60], "role": str(p.get("role") or "")[:90]}
+    fiche["personnes"] = [{"nom": str(p.get("nom"))[:60], "role": str(p.get("role") or "")[:90],
+                           "visible": p.get("visible") if isinstance(p.get("visible"), bool) else None}
                           for p in (f.get("personnes") or []) if isinstance(p, dict) and p.get("nom")][:5]
     return fiche if suffisant(fiche) else {}
 
@@ -69,6 +70,6 @@ def texte(f):
          "dossier, dans cet ordre, et n'invente rien au-delà) :"]
     l += [f"- {noms[k]} : {f[k]}" for k in CHAMPS if f.get(k)]
     if f.get("personnes"):
-        l.append("- Personnes à présenter en quelques mots la première fois, avec leur photo à l'écran au moment où leur nom est dit : "
+        l.append("- Personnes à présenter en quelques mots la première fois (celles qu'on ne voit pas dans le clip auront leur photo à l'écran quand leur nom est dit) : "
                  + " ; ".join(f"{p['nom']} ({p['role']})" if p.get("role") else p["nom"] for p in f["personnes"]))
     return "\n".join(l)

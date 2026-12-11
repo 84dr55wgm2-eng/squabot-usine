@@ -270,6 +270,11 @@ def _base(v):
     return int(hashlib.md5(str(v.get("id", "")).encode()).hexdigest(), 16) % len(PALETTE)
 
 
+def _css_portraits():
+    from . import portraits
+    return portraits.CSS
+
+
 def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS X · LIVE", sources=None):
     """Le HTML de l'habillage. sources : [(début, fin, « @compte »)] pour les badges de source."""
     st = STYLES[style]
@@ -351,6 +356,9 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             js += [f'tl.fromTo("#s{i}",{{opacity:0,y:-260,scale:.85}},{{opacity:1,y:0,scale:1,duration:.4,ease:"back.out(1.8)"}},{t + .05:.2f});',
                    f'tl.fromTo("#s{i} .gagne b",{{scale:1.6}},{{scale:1,duration:.45,ease:"elastic.out(1,.5)"}},{t + .4:.2f});',
                    f'tl.to("#s{i}",{{opacity:0,y:-60,duration:.25}},{max(t + .8, fin - .25):.2f});']
+        for kp, pt in enumerate(p.get("_portraits") or []):      # personne citée : portrait détouré au mot (portraits.py)
+            from . import portraits
+            h_, j_ = portraits.html(i, kp, pt, _e); corps.append(h_); js += j_
         f = p.get("fleche")
         if isinstance(f, dict):              # flèche fine à côté du sujet, qui s'illumine (leçon fleche-a-cote-sujet-eclaire)
             h_, j_ = fleche_html(i, f, t, fin, PALETTE[_base(v)]); corps.append(h_); js += j_
@@ -437,7 +445,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             "@font-face{font-family:Anton;src:url(Anton.woff2)}@font-face{font-family:Mont;src:url(Mont.ttf)}@font-face{font-family:Abril;src:url(Abril.ttf)}"
             "html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}"
             "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}"
-            ".petit{font:34px Mono,monospace;color:#39f5ff;letter-spacing:.2em;margin-bottom:14px}" + OUTILS_CSS + st["css"] + "</style></head><body>"
+            ".petit{font:34px Mono,monospace;color:#39f5ff;letter-spacing:.2em;margin-bottom:14px}" + OUTILS_CSS + _css_portraits() + st["css"] + "</style></head><body>"
             '<div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="30">'
             f'<video id="fond" class="clip" src="fond.mp4" data-start="0" data-duration="{duree:.2f}" data-has-audio="true"></video>'
             + st["fixe"].format(marque=_e(marque.upper()), etiquette=_e(etiquette)) + "".join(corps)

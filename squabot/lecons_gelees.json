@@ -2961,5 +2961,25 @@
   "motif": "script allusif",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "portrait-de-la-personne-citee-absente": {
+  "id": "portrait-de-la-personne-citee-absente",
+  "symptome": "La voix cite des personnes (« Henry », « Richards ») qu'on ne voit jamais dans le clip : le spectateur qui ne suit pas ne sait pas de qui on parle. Premier essai en buste détouré : bords sales, le créateur préfère la photo entière.",
+  "regle": "Une personne citée qu'on ne voit PAS dans le clip (dossier de contexte : visible = false) surgit en pastille carrée en relief, à la couleur de la chaîne, au mot où son nom est dit, avec un son. Photo au nom vérifié, un seul visage, décor gardé, jamais de détourage. Rien de sûr : pas de portrait. Jamais pour une personne déjà à l'image.",
+  "garde": "portraits.preparer / portraits.pastille / portraits.html, appelés par fabrique.fabriquer et habillage_html.composition",
+  "etape": "montage",
+  "motif": "personne citée sans visage",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "sujet-la-ou-sont-les-images": {
+  "id": "sujet-la-ou-sont-les-images",
+  "symptome": "LE BALLON sans vidéo : le rédacteur partait d'articles obscurs (« challenge sport durable », « droits TV ») pour lesquels 𝕏 rendait 0 vidéo, alors que la veille tenait les clips du moment (Mbappé contre Arsenal, 4 millions de vues).",
+  "regle": "Le sujet d'actu part d'abord des posts vidéo les plus aimés de la veille 𝕏 de la chaîne (48 h), regroupés par noms propres ; les articles viennent ensuite expliquer le sujet. Un sujet sans image n'est pas un sujet de Short.",
+  "garde": "redacteur.sujets_chauds_x, appelé en tête de redacteur.sujets_actu",
+  "etape": "ecriture",
+  "motif": "aucun clip en rapport",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
