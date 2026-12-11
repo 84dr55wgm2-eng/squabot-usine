@@ -125,6 +125,81 @@ def transcription(url, sorte="youtube", envoyer=None):
     return texte
 
 
+def _champs(schema):
+    """Les champs d'entrée d'un accès (nom → type), lus dans sa notice."""
+    out = {}
+    def voir(x):
+        if isinstance(x, dict):
+            pr = x.get("properties")
+            if isinstance(pr, dict):
+                for k, v in pr.items(): out.setdefault(k, (v or {}).get("type") if isinstance(v, dict) else None)
+            for v in x.values(): voir(v)
+        elif isinstance(x, list):
+            for v in x: voir(v)
+    voir(schema)
+    return out
+
+
+def _notice(nom, acces, envoyer=None):
+    """La notice d'un accès, lue une fois par passage et rangée dans le dépôt privé."""
+    if nom not in CHAMP:
+        code, notice = appeler("inspect", acces, envoyer)
+        if code != 200: return None
+        CHAMP[nom] = _champs(notice)
+        d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
+        try: (d / f"notice_{nom}.json").write_text(json.dumps(notice, ensure_ascii=False, indent=1))
+        except Exception: pass
+    return CHAMP[nom]
+
+
+def _resultats(x, out):
+    if isinstance(x, dict):
+        lien = next((x[k] for k in ("url", "link", "href") if isinstance(x.get(k), str) and x[k].startswith("http")), None)
+        titre = next((x[k] for k in ("title", "name", "headline") if isinstance(x.get(k), str) and x[k].strip()), None)
+        if lien and titre:
+            texte = next((x[k] for k in ("snippet", "description", "content", "text", "summary", "markdown") if isinstance(x.get(k), str)), "")
+            out.append({"titre": " ".join(titre.split())[:200], "lien": lien, "texte": " ".join(texte.split())[:3000]})
+        else:
+            for v in x.values(): _resultats(v, out)
+    elif isinstance(x, list):
+        for v in x: _resultats(v, out)
+
+
+def recherche(q, n=5, envoyer=None):
+    """Recherche web gratuite (TinyFish) → [{titre, lien, texte}] ; [] si rien. Sert au dossier de contexte."""
+    acces = {"provider": "tinyfish", "endpoint": "/free/search"}
+    ch = _notice("recherche", acces, envoyer)
+    if ch is None: return []
+    cle = next((k for k in ch if k.lower() in ("query", "q", "search", "keyword", "keywords")), None) \
+        or next((k for k in ch if "quer" in k.lower()), "query")
+    code, rep = appeler("run", {**acces, "input": {cle: str(q)[:300]}}, envoyer)
+    out = []; _resultats(rep, out)
+    if not out:
+        print(f"  monid recherche : code {code}, forme {json.dumps(forme(rep), ensure_ascii=False)[:300]}", flush=True)
+    vus, uniques = set(), []
+    for r in out:
+        if r["lien"] not in vus: vus.add(r["lien"]); uniques.append(r)
+    return uniques[:n]
+
+
+def lire(liens, envoyer=None):
+    """Le texte propre de pages publiques (TinyFish, 10 adresses au plus) → {lien: texte}."""
+    liens = [l for l in liens if isinstance(l, str) and l.startswith("http")][:10]
+    if not liens: return {}
+    acces = {"provider": "tinyfish", "endpoint": "/free/fetch"}
+    ch = _notice("lire", acces, envoyer)
+    if ch is None: return {}
+    cle = next((k for k in ch if "url" in k.lower()), "urls")
+    code, rep = appeler("run", {**acces, "input": {cle: liens if ch.get(cle) == "array" or cle.endswith("s") else liens[0]}}, envoyer)
+    out = []; _resultats(rep, out)
+    pages = {r["lien"]: r["texte"] for r in out if len(r["texte"]) > 200}
+    if not pages:
+        seuls = []; _textes(rep, seuls)
+        if seuls and len(liens) == 1: pages = {liens[0]: " ".join(" ".join(t.split()) for t in seuls)[:3000]}
+        else: print(f"  monid lire : code {code}, forme {json.dumps(forme(rep), ensure_ascii=False)[:300]}", flush=True)
+    return pages
+
+
 def forme(x, prof=0):
     """La FORME d'une réponse (clés et types, aucune valeur) : seule chose qu'on imprime, le journal est public."""
     if isinstance(x, dict): return {k: forme(v, prof + 1) for k, v in list(x.items())[:25]} if prof < 4 else "{…}"
@@ -165,4 +240,8 @@ def inventaire():
     except Exception: avant = {}
     avant.update(vus); f.write_text(json.dumps(avant, ensure_ascii=False, indent=1))
     print(f"  monid : {len(vus)} accès gratuits vus à ce passage, {len(avant)} connus ; reste (jour, heure) {reste()}", flush=True)
+    r = recherche("Kylian Mbappé Real Madrid dernier match", 4)                # essai réel, sujet public
+    p = lire([x["lien"] for x in r[:2]])
+    (d / "essai_recherche.json").write_text(json.dumps({"resultats": r, "pages": {k: v[:600] for k, v in p.items()}}, ensure_ascii=False, indent=1))
+    print(f"  monid recherche : {len(r)} résultats, {len(p)} pages lues", flush=True)
     return avant

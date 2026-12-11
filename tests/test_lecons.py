@@ -5975,3 +5975,27 @@ def test_oreille_regroupe_les_sons():
     p = oreille.phrase(ev)
     assert "sifflet" in p and "parole" not in p
     assert oreille.ecouter("/nulle/part.mp4") == []        # jamais d'exception : le reste de la fabrique continue
+
+
+def test_monid_recherche_et_lecture(tmp_path, monkeypatch):
+    """11/12 : la recherche web et la lecture de pages gratuites (Monid/TinyFish) rendent des articles {titre, lien, texte}
+    au dossier de contexte ; le nom du champ est lu dans la notice, jamais deviné ; rien de trouvé = liste vide."""
+    from squabot import monid, config
+    monkeypatch.setattr(config, "RACINE", tmp_path); monid.GRATUIT.clear(); monid.CHAMP.clear()
+    envois = []
+    def env(action, corps):
+        if action == "inspect":
+            nom = "query" if corps["endpoint"].endswith("search") else "urls"
+            return 200, {"input": {"body": {"properties": {nom: {"type": "array" if nom == "urls" else "string"}}}}}
+        envois.append(corps["input"])
+        if corps["endpoint"].endswith("search"):
+            return 200, {"output": {"results": [{"title": "Titre A", "url": "https://a.fr/1", "snippet": "résumé"},
+                                                {"title": "Titre A", "url": "https://a.fr/1", "snippet": "résumé"},
+                                                {"title": "Titre B", "url": "https://b.fr/2", "snippet": "autre"}]}}
+        return 200, {"output": [{"title": "Titre A", "url": "https://a.fr/1", "markdown": "x" * 400}]}
+    r = monid.recherche("sujet", 5, env)
+    assert [x["lien"] for x in r] == ["https://a.fr/1", "https://b.fr/2"] and envois[0] == {"query": "sujet"}
+    p = monid.lire([x["lien"] for x in r], env)
+    assert envois[1] == {"urls": ["https://a.fr/1", "https://b.fr/2"]} and len(p["https://a.fr/1"]) == 400
+    assert monid.recherche("rien", 5, lambda a, c: (500, {})) == []
+    assert monid.lire([], env) == {}
