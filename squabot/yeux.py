@@ -177,6 +177,9 @@ def sonder(local=True):
         for i in candidats:
             if complets >= PAR_FOURNISSEUR or refus >= 14 or bons >= 2: break       # 2 bons yeux par fournisseur suffisent
             r = passer(SOURCES[nom][1], _cle(nom), i)
+            for attente in ((40, 90) if nom == "zai" else ()):           # 11/12 : le modèle gratuit de Z.ai répond souvent « surchargé » (429)
+                if not (r["erreur"] and PASSAGER.search(r["erreur"])): break
+                time.sleep(attente); r = passer(SOURCES[nom][1], _cle(nom), i)
             print(f"    {nom}/{i} : {r['score']}/5 en {r['s']} s/image {('— ' + r['erreur']) if r['erreur'] else ''} {('raté : ' + ', '.join(r['rate'])) if r['rate'] else ''}", flush=True)
             if r["score"] >= SEUIL and not r["erreur"]:
                 etat["ok"].append({"nom": nom, "modele": i, "score": r["score"], "s": r["s"]}); bons += 1; complets += 1
