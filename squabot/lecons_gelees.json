@@ -2521,5 +2521,15 @@
   "motif": "cadrage",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "coupe-seche-par-defaut": {
+  "id": "coupe-seche-par-defaut",
+  "symptome": "Créateur (11/12) : « des coupes horizontales partout, ça dessert l'image, on est en 2016 ». Sur 78 vidéos, les 582 passages entre plans étaient tous tirés au sort (glissé, zoom, flash…), alors que 71 Shorts viraux relevés n'utilisent presque que la coupe sèche.",
+  "regle": "La coupe sèche est la règle. Un effet de passage est une exception (au plus un sur quatre, jamais dans un même clip). La vie du montage vient de l'intérieur du plan (zoom, secousse, bruitage), pas du passage entre deux plans.",
+  "garde": "rendu.coupes_seches appelé à la préparation du rendu, après meme_source.",
+  "etape": "fabrication",
+  "motif": "montage",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

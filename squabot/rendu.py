@@ -38,6 +38,22 @@ def _sources(p):
     return {str(v.get("x") or v.get("url") or v.get("image") or "") for v in (p.get("visuels") or []) if isinstance(v, dict)} - {""}
 
 
+TRANSITION_TOUS_LES = 4      # 71 Shorts viraux mesurés (11/12) : la coupe sèche est la règle, l'effet de passage l'exception
+
+
+def coupes_seches(plans, pas=TRANSITION_TOUS_LES):
+    """11/12 (créateur : « des glissés partout, on est en 2016 ») : sur 71 Shorts viraux relevés, presque toutes les
+    coupes sont SÈCHES ; la vie vient de ce qui se passe DANS le plan (zoom, secousse, bruitage). Un effet de passage
+    tiré au sort ne reste donc qu'une fois sur `pas` ; une transition demandée à la main est toujours gardée.
+    → nombre de transitions remplacées par une coupe franche."""
+    n, k = 0, 0
+    for q in plans[1:]:
+        if q.get("transition") or q.get("_transition") in (None, "coupe"): continue
+        k += 1
+        if k % pas: q["_transition"] = "coupe"; n += 1
+    return n
+
+
 def meme_source(plans):
     """11/12 (créateur, ratons laveurs : « des coupes horizontales qui ne servent à rien, ça dessert le clip ») : entre deux
     plans tirés du MÊME clip, on glissait ou on zoomait comme si l'image changeait — un effet sur rien. Une transition ne
@@ -69,6 +85,7 @@ class Rendu:
         tr = self.habillage["transitions"]       # 07/12 : la sorte de chaque passage est connue du mixage (bruitage assorti)
         for i, q in enumerate(self.plans[1:], 1): q["_transition"] = q.get("transition", tr[i % len(tr)])
         meme_source(self.plans)
+        coupes_seches(self.plans)
         g = [Image.fromarray(self.rng.normal(128, 18, (H // 2, W // 2)).clip(0, 255).astype("uint8")).resize((W, H)) for _ in range(6)]
         self.grain = [Image.merge("RGB", (x, x, x)) for x in g]
         yy, xx = np.mgrid[0:H, 0:W]
