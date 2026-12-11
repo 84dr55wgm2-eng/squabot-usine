@@ -990,6 +990,10 @@ def rediger(jours=3, max_par_chaine=3):
             except Exception as e: print("  palmarès :", e, flush=True)
         clips = sans_compilation(clips_disponibles(cid, theme, utilises)) if mode != "actu" else []
         sujets, clips = trier_avant_ecriture(cid, theme, vids, sujets, clips)
+        try:                                  # 11/12 : une vidéo sur deux explore une autre famille de sujets
+            from .familles import alterner
+            clips = alterner(cid, theme, vids, clips)
+        except Exception as e: print("  familles :", e, flush=True)
         print(f"  mode {mode} : {len(clips)} clip(s), {len(sujets)} sujet(s) d'actu", flush=True)
         etat[cid] = dict(compte=compte, theme=theme, libres=list(libres), mode=mode, sujets=sujets, clips=clips, n=0)
     # 10/12 (WTF Club sans vidéo : dernière de la liste, jamais atteinte avant la limite de temps) : une vidéo par chaîne

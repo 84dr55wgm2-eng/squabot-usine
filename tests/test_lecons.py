@@ -4497,3 +4497,17 @@ def test_mot_qui_n_existe_pas():
          "script": "Et vous, vousisseriez-vous encore le Français après un tel récital ?", "plans": []}
     bloq, _ = qualite.controler(v)
     assert any(b.startswith("mot qui n'existe pas : « vousisseriez »") for b in bloq), bloq
+
+
+def test_familles_de_sujets(tmp_path, monkeypatch):
+    """11/12 (créateur) : une vidéo sur deux sur la piste gagnante, l'autre explore la famille la moins essayée."""
+    from squabot import familles, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    th = {"famille_gagnante": "oeufs", "familles": {"oeufs": r"\b(œufs?|eggs?)\b", "viande": r"\b(steak|beef)\b", "sucre": r"\b(cake)\b"}}
+    clips = [{"texte": "giant steak", "url": 1}, {"texte": "crazy eggs", "url": 2}, {"texte": "huge cake", "url": 3}]
+    v = lambda t, d: {"compte": "c", "titre": t, "statut": "envoyee", "date_prevue": d}
+    assert familles.alterner("c", th, [v("un steak", "2026-12-10")], clips)[0]["url"] == 2          # après autre chose : la gagnante
+    apres = familles.alterner("c", th, [v("un steak", "2026-12-09"), v("des œufs", "2026-12-10")], clips)
+    assert apres[0]["url"] == 3 and len(apres) == 3                                                  # après la gagnante : la moins essayée
+    assert familles.alterner("c", {}, [], clips) == clips                                            # thème sans familles : rien ne bouge
+    assert (tmp_path / "data" / "analyse" / "familles.json").exists()
