@@ -2601,5 +2601,15 @@
   "motif": "atelier",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "post-sans-compteur": {
+  "id": "post-sans-compteur",
+  "symptome": "La veille 𝕏 s'arrêtait sur KeyError reposts : un post lu n'avait pas tous ses compteurs (premier passage du nouveau compte, 11/12).",
+  "regle": "Une donnée lue sur un réseau peut manquer. Un compteur absent vaut 0, jamais une erreur qui arrête la veille.",
+  "garde": "x.noter lit chaque champ avec une valeur par défaut (likes, reposts, réponses, vues, médias, date).",
+  "etape": "veille",
+  "motif": "atelier",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

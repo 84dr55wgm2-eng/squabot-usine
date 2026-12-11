@@ -291,9 +291,11 @@ def chercher(requete, n=40, conf=None, depuis=None):
 def noter(p):
     """Buzz : interactions rapportées à l'âge du post (les vidéos comptent double pour nos montages)."""
     try: age = max(1, (datetime.datetime.utcnow() - datetime.datetime.fromisoformat(p["date"][:19])).total_seconds() / 3600)
-    except ValueError: age = 24
-    inter = p["likes"] + 3 * p["reposts"] + 2 * p["reponses"] + (p["vues"] or 0) / 100
-    bonus = 2 if any(m["type"] == "video" for m in p["medias"]) else 1.3 if p["medias"] else 1
+    except (ValueError, KeyError, TypeError): age = 24
+    n = lambda k: p.get(k) or 0            # 11/12 : un post sans compteur (clé absente ou vide) ne fait plus tomber la veille
+    inter = n("likes") + 3 * n("reposts") + 2 * n("reponses") + n("vues") / 100
+    medias = p.get("medias") or []
+    bonus = 2 if any(m.get("type") == "video" for m in medias) else 1.3 if medias else 1
     return round(inter / age ** 0.8 * bonus, 1)
 
 
