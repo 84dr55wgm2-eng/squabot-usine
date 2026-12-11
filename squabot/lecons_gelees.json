@@ -2661,5 +2661,15 @@
   "motif": "banc",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "memoire-d-objet": {
+  "id": "memoire-d-objet",
+  "symptome": "Créateur (11/12) : « le suivi n'est pas assez intelligent pour comprendre que le ballon est derrière le joueur ». Un sujet que le détecteur ne voyait plus était simplement « perdu », sans raison, et une piste coupée plus de 0,8 s renaissait sous un autre numéro.",
+  "regle": "Un objet qu'on ne voit plus garde un état (caché derrière qui, sorti du cadre, incertain, perdu). La mémoire ne traverse jamais un changement de plan. On ne recolle une piste que si ses couleurs la distinguent des autres sujets du même genre, ou si elle est seule de son genre. Mesuré sur le banc (696 absences) - prévoir la position par la vitesse ne bat pas la dernière place connue, donc la caméra n'utilise pas la prévision. Toute idée de suivi se mesure sur le banc avant d'être branchée.",
+  "garde": "memoire.lire / coupes / recoller / resume, appelés par suivi.suivre ; signature de couleur suivi.allure.",
+  "etape": "montage",
+  "motif": "banc",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

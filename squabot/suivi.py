@@ -245,13 +245,36 @@ def _ips(mp4):
 SAUT = 0.06                     # le sujet a bougé de plus de 6 % de la largeur entre deux regards : on regarde entre les deux
 
 
+def allure(im, d):
+    """Signature de couleur d'un sujet (11 nombres, somme 1) : 8 teintes pour ses pixels colorés, 3 gris (sombre, moyen,
+    clair) pour les autres, prises au cœur de sa boîte (le maillot, le pelage — pas le fond autour). C'est l'« apparence »
+    des suiveurs BoT-SORT, refaite sans réseau : elle dit si la piste qui renaît est le même joueur ou son voisin."""
+    import cv2, numpy as np
+    h, l = im.shape[:2]; lx, ly = d[2] - d[0], d[3] - d[1]
+    x1, x2 = int((d[0] + 0.2 * lx) * l), int((d[2] - 0.2 * lx) * l); y1, y2 = int((d[1] + 0.15 * ly) * h), int((d[1] + 0.7 * ly) * h)
+    zone = im[max(0, y1):max(y1 + 1, y2), max(0, x1):max(x1 + 1, x2)]
+    if zone.size == 0: return None
+    hsv = cv2.cvtColor(cv2.resize(zone, (16, 24), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV).reshape(-1, 3).astype(np.int32)
+    vif = (hsv[:, 1] > 70) & (hsv[:, 2] > 50); v = np.zeros(11, np.float32)
+    np.add.at(v, (hsv[vif, 0] * 8 // 180).clip(0, 7), 1.0)
+    np.add.at(v, 8 + (hsv[~vif, 2] > 85).astype(int) + (hsv[~vif, 2] > 170).astype(int), 1.0)
+    return tuple(round(float(x), 3) for x in v / max(1.0, float(v.sum())))
+
+
+def ressemble(a, b):
+    """0-1 : part commune de deux signatures (1 = mêmes couleurs). None si l'une manque."""
+    if not a or not b: return None
+    return round(sum(min(x, y) for x, y in zip(a, b)), 3)
+
+
 def _regarder(cap, debut, t):
     """Une image du passage → (détections, ballons relus par tuiles, visages) ou None si l'image manque."""
     import cv2
     cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000); ok, im = cap.read()
     if not ok: return None
     det, k = ballons(im, sans_tribunes(im, detecter(im, 0.12)))       # ballon trop petit pour l'image réduite : relu par tuiles
-    return det, k, (visages(im) if any(d[5] == 0 and d[3] - d[1] >= GROS_PLAN for d in det) else [])
+    vis = visages(im) if any(d[5] == 0 and d[3] - d[1] >= GROS_PLAN for d in det) else []
+    return [tuple(d[:6]) + (allure(im, d),) for d in det], k, vis          # 7e valeur : la signature de couleur du sujet
 
 
 def _dedans(a, b):
@@ -262,7 +285,17 @@ def _dedans(a, b):
 
 def _prolonger(p, d, t):
     p["boite"] = d[:4]; p["vu"] = t
+    if len(d) > 6 and d[6]: p.setdefault("allures", []).append(d[6])
     p["points"].append((round(t, 3), round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2)))
+
+
+def _moyenne(sigs):
+    return tuple(round(sum(x) / len(sigs), 3) for x in zip(*sigs)) if sigs else None
+
+
+def _allures(sigs):
+    """(signature du début, signature de la fin) d'une piste : moyennes de ses 3 premières et 3 dernières observations."""
+    return (_moyenne(sigs[:3]), _moyenne(sigs[-3:])) if sigs else (None, None)
 
 
 def _associer(vus):
@@ -300,7 +333,8 @@ def _associer(vus):
                     p = {"id": suivant, "classe": d[5], "boite": d[:4], "vu": t, "points": []}
                     _prolonger(p, d, t); suivant += 1; actives.append(p); pistes.append(p)
         actives = [p for p in actives if t - p["vu"] <= 0.6]
-    return _recoller([{"id": p["id"], "classe": CLASSES[p["classe"]], "points": p["points"]} for p in pistes if len(p["points"]) >= 2])
+    return _recoller([{"id": p["id"], "classe": CLASSES[p["classe"]], "points": p["points"], "allure": _allures(p.get("allures"))}
+                      for p in pistes if len(p["points"]) >= 2])
 
 
 def _recoller(pistes, attente=0.8, loin=0.12, relais=0.15):
@@ -320,10 +354,13 @@ def _recoller(pistes, attente=0.8, loin=0.12, relais=0.15):
                 if not avant: continue
                 fin = avant[-1]
                 d = max(abs(deb[1] - fin[1]), abs(deb[2] - fin[2])); r = (deb[3] * deb[4]) / max(1e-6, fin[3] * fin[4])
+                sim = ressemble((a.get("allure") or (None, None))[1], (b.get("allure") or (None, None))[0])
+                if sim is not None and sim < 0.4: continue                   # couleurs franchement différentes : un autre sujet
                 if d < bd and 0.5 <= r <= 2.0: best, bd = b, d
             if best is None: break
             t0 = best["points"][0][0]
             a["points"] = [q for q in a["points"] if q[0] < t0] + best["points"]; pris.add(id(best))
+            if a.get("allure") and best.get("allure"): a["allure"] = (a["allure"][0], best["allure"][1])
     return [p for p in pistes if id(p) not in pris]
 
 
@@ -369,9 +406,14 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5, adaptatif=True):
     instants = sorted(vus)
     brut = [[(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2))
              for d in vus[t][0]] for t in instants]
-    return {"pistes": _associer([(t, vus[t][0]) for t in instants]), "largeur": L, "hauteur": H, "instants": instants, "brut": brut,
-            "ballons_fins": sum(vus[t][1] for t in instants), "visages": [vus[t][2] for t in instants],
-            "regards_en_plus": len(instants) - max(2, int(duree * par_seconde)) if adaptatif else 0}
+    s = {"pistes": _associer([(t, vus[t][0]) for t in instants]), "largeur": L, "hauteur": H, "instants": instants, "brut": brut,
+         "ballons_fins": sum(vus[t][1] for t in instants), "visages": [vus[t][2] for t in instants],
+         "regards_en_plus": len(instants) - max(2, int(duree * par_seconde)) if adaptatif else 0}
+    # mémoire d'objet (memoire.py) : un sujet caché puis revu est le même sujet quand ses couleurs le confirment, et chaque
+    # absence a une explication (caché derrière qui, sorti du cadre, incertain, perdu)
+    from . import memoire
+    s["recolles_memoire"] = memoire.recoller(s); s["memoire"] = memoire.resume(s)
+    return s
 
 
 def sujet(s):
