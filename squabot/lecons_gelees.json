@@ -2731,5 +2731,25 @@
   "motif": "trou dans la silhouette|contour en escalier",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "carte-jamais-sur-le-sous-titre": {
+  "id": "carte-jamais-sur-le-sous-titre",
+  "symptome": "11/12, image regardée en grand (vidéo « Il marque… et s'excuse auprès de Ronaldo ») : la carte « J'aime » était posée sur le sous-titre « NEUF CENT », illisible.",
+  "regle": "La carte d'action prend la première hauteur dont la partie visible reste à plus de 75 px de tout sous-titre affiché pendant qu'elle est à l'écran.",
+  "garde": "appel.hauteur_carte, appelé par appel.ajouter",
+  "etape": "montage",
+  "motif": "carte sur le sous-titre|texte sur texte",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "premiere-image-qui-accroche": {
+  "id": "premiere-image-qui-accroche",
+  "symptome": "11/12 (créateur : « rendre la première seconde plus attrayante… quelque chose qui donne envie de cliquer ») : la toute première image d'un Short n'avait pas de titre (il arrivait 8 images plus tard) ; les miniatures choisissaient un plateau télé entre deux bandes floues ou un terrain vide vu de loin.",
+  "regle": "Le titre d'accroche est à l'écran, entier, dès la première image. La miniature préfère un visage (jusqu'à 2,2 fois la note) ou un sujet en gros plan, et pénalise de moitié une image en bandes floues.",
+  "garde": "habillage_html (titre du premier plan posé à t=0) + miniature.sujet_en_grand, appelé par miniature.verticale",
+  "etape": "montage",
+  "motif": "retour-createur",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

@@ -41,6 +41,33 @@ def note_image(chemin):
     return float(min(lap, 2500) ** 0.5 * (1 + couleur / 40) * sombre)
 
 
+def sujet_en_grand(chemin):
+    """11/12 (miniatures regardées en grand : un plateau télé entre deux bandes floues, un terrain vide vu de loin) :
+    ce qui fait cliquer est un VISAGE ou un sujet en gros plan, plein cadre. → multiplicateur de la note :
+    visage (jusqu'à ×2,2), sinon personne ou animal en grand (jusqu'à ×1,5) ; image en bandes floues (clip horizontal
+    posé au milieu) ×0,5. Sans détecteur : 1."""
+    import numpy as np
+    k = 1.0
+    try:
+        a = np.asarray(Image.open(chemin).convert("L").resize((270, 480)), dtype=np.float32)
+        def net(z): return float((-4 * z[1:-1, 1:-1] + z[:-2, 1:-1] + z[2:, 1:-1] + z[1:-1, :-2] + z[1:-1, 2:]).var())
+        haut, milieu, bas = net(a[:130]), net(a[170:310]), net(a[350:])
+        if milieu > 60 and haut < 0.12 * milieu and bas < 0.12 * milieu: k *= 0.5
+    except Exception: pass
+    try:
+        import cv2
+        from . import suivi
+        im = cv2.imread(str(chemin))
+        vs = suivi.visages(im) or []
+        if vs:
+            # la plus grande surface de visage (fraction de l'image) : 3 % de l'image = déjà un gros plan sur un Short
+            g = max(v[2] * v[3] for v in vs); return k * (1.2 + min(1.0, g / 0.03))
+        ds = [d for d in suivi.detecter(im, 0.35) if int(d[5]) in suivi.VIVANTS]
+        if ds: k *= 1 + min(0.5, max((d[2] - d[0]) * (d[3] - d[1]) for d in ds) / 0.5)
+    except Exception: pass
+    return k
+
+
 def images_cles(mp4, plans, dossier, n=10):
     """Une image au milieu de chaque plan (hors fin d'appel à l'action), extraite d'une vidéo SANS textes."""
     import subprocess
@@ -78,7 +105,7 @@ def verticale(sortie, images, titre, couleurs):
     Choix de l'image : netteté × couleurs (note_image). Renvoie le chemin de l'image choisie."""
     W, H = 1080, 1920
     n = len(images)                                           # les images du début (l'accroche) sont favorisées
-    meilleure = max(images, key=lambda f: note_image(f) * STABLE.get(str(f), 1.0) ** 2
+    meilleure = max(images, key=lambda f: note_image(f) * STABLE.get(str(f), 1.0) ** 2 * sujet_en_grand(f)
                     * (1.3 if images.index(f) < max(1, n * 0.4) else 1.0))
     im = ImageOps.fit(Image.open(meilleure).convert("RGB"), (W, H), centering=(0.5, 0.45))
     d = ImageDraw.Draw(im)

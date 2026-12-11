@@ -303,7 +303,12 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             yt = p.get("_y_titre")               # 10/12 : un texte du clip occupe le haut → notre titre est posé dessous
             corps.append(f'<div class="titre" id="t{i}"' + (f' style="top:{int(yt)}px"' if yt else "") + '>' + (f'<div class="petit">{_e(petit)}</div>' if petit else "")
                          + f'<span class="b">{_e(txt)}</span></div>')
-            if st.get("split"):              # lettres qui basculent en 3D une par une (SplitText, gratuit depuis 2025)
+            if t < 0.1:
+                # 11/12 (créateur : « rendre la première seconde plus attrayante, avec du texte ») : la toute première
+                # image d'un Short est celle que le fil YouTube montre avant le son. Le titre d'accroche y est DÉJÀ,
+                # entier ; il ne fait que se poser (léger recul), au lieu d'arriver après 8 images sur une image nue.
+                js.append(f'tl.set("#t{i}",{{opacity:1}},0);tl.fromTo("#t{i}",{{scale:1.14}},{{scale:1,duration:.35,ease:"power3.out"}},0);')
+            elif st.get("split"):            # lettres qui basculent en 3D une par une (SplitText, gratuit depuis 2025)
                 js += [f'tl.set("#t{i}",{{opacity:1}},{t:.2f});',
                        f'(function(){{const c=SplitText.create("#t{i} .b",{{type:"words,chars",charsClass:"ch"}}).chars;'
                        f'tl.fromTo(c,{{opacity:0,rotationX:-100,y:60,z:-200}},{{opacity:1,rotationX:0,y:0,z:0,duration:.45,'

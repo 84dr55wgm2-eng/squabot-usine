@@ -222,6 +222,20 @@ def _couleur_eclat(mp4, t):
         return (255, 229, 0)
 
 
+CARTE_VUE = (97, 289)                    # ce que la carte occupe vraiment dans son calque de 400 px (mesuré sur l'image)
+CARTE_Y = (1152, 1010, 1300, 860, 620)   # hauteurs possibles du calque, de la préférée (sous l'action) à la dernière
+
+
+def hauteur_carte(plans, a, b, marge=75):
+    """11/12 (image regardée en grand : la carte « J'aime » posée SUR le sous-titre « NEUF CENT ») : la carte prend la
+    première hauteur dont la partie visible reste à plus de `marge` px du centre de tout sous-titre affiché pendant
+    qu'elle est là (hauteur du plan : `_y`, 960 par défaut). → y du calque."""
+    ys = [q.get("_y") or 960 for q in plans or [] if q.get("_debut") is not None and q.get("_fin") is not None
+          and q["_debut"] < b and q["_fin"] > a and q.get("type") not in ("titre", "fiche")]
+    def libre(y): return all(c < y + CARTE_VUE[0] - marge or c > y + CARTE_VUE[1] + marge for c in ys)
+    return next((y for y in CARTE_Y if libre(y)), CARTE_Y[0])
+
+
 def ajouter(mp4, v=None, mots=None):
     """Pose le bouton tiré pour la vidéo (v["appel"]), ANIMÉ (arrivée, doigt, écrasement, éclat, changement d'état)
     avec un « clic », sinon un tirage sans voix, figé par l'identifiant."""
@@ -252,7 +266,7 @@ def ajouter(mp4, v=None, mots=None):
         clic = Path(__file__).resolve().parent.parent / "sons" / "sfx" / "click.mp3"
         ms = int((a + T_APPUI) * 1000)
         # la carte se pose SOUS l'action, au-dessus des sous-titres (avant : en plein milieu de l'image, sur l'action)
-        y = int(H * 0.60) if carte else int(H * 0.66) - CH // 2
+        y = hauteur_carte((v or {}).get("_plans"), a, b) if carte else int(H * 0.66) - CH // 2
         filtre = (f"[1:v]setpts=PTS+{a:.3f}/TB[b];[0:v][b]overlay=x=({W}-{cw})/2:y={y}:eof_action=pass:"
                   f"enable='between(t,{a:.3f},{b:.3f})'[v]")
         entrees = ["-i", str(mp4), "-i", str(mov)]
