@@ -934,6 +934,10 @@ def sans_compilation(clips):
         if d > DUREE_MAX_CLIP: print(f"  clip écarté : vidéo de {d / 60:.0f} min (compilation) — {o.get('url', '')}", flush=True)
         elif st: print(f"  clip écarté : sous-titres incrustés ({st} lus, ex. chinois) — {o.get('url', '')}", flush=True)
         else: garde.append(o)
+    try:                                     # 11/12 : le même extrait reposté sous un autre lien n'est pas un nouveau clip
+        from . import reprise
+        garde = reprise.sans_reprise(garde, deja_utilises(videos()))
+    except Exception as e: print("  reprise : contrôle impossible", str(e)[:100], flush=True)
     return sans_politique(garde)
 
 

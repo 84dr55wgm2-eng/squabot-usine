@@ -3111,5 +3111,15 @@
   "motif": "zai/",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "meme-extrait-autre-lien": {
+  "id": "meme-extrait-autre-lien",
+  "symptome": "Le 11/12, sur 86 clips regardés, 5 étaient la même vidéo repostée par un autre compte (bande-annonce 007 quatre fois, résumé du PSG deux fois). Le bot ne comparait que les liens : il pouvait remonter un extrait déjà sorti ou le mettre deux fois dans une vidéo.",
+  "regle": "Un extrait déjà monté ne revient jamais sous un autre lien, et une vidéo ne contient jamais deux fois le même extrait. Deux clips sont le même quand la plupart des images du plus court se retrouvent dans l'autre.",
+  "garde": "reprise.sans_reprise appelé par redacteur.sans_compilation ; empreintes gardées dans data/analyse/empreintes_clips.json même quand la planche est effacée.",
+  "etape": "ecriture",
+  "motif": "même extrait que",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
