@@ -5918,3 +5918,28 @@ def test_plume_ne_s_acharne_pas(monkeypatch):
     assert plume.par_gemini("https://www.youtube.com/watch?v=a", "c") == {}
     assert len(appels) == 6 and pauses == [plume.REPRISE] and plume.ETAT["sature"]
     assert plume.par_gemini("https://www.youtube.com/watch?v=b", "c") == {} and len(appels) == 6
+
+
+def test_cle_payante_au_repos():
+    """11/12 (créateur) : la clé Gemini payante, au plafond, n'est plus essayée jusqu'au 07/01/2027 ; elle revient seule après."""
+    from squabot import config
+    assert config.cle_pro_au_repos("2026-12-11") and config.cle_pro_au_repos("2027-01-06")
+    assert not config.cle_pro_au_repos("2027-01-07")
+    assert "os.environ.pop(\"GEMINI_CLE_PRO\"" in open(config.__file__).read()
+
+
+def test_plume_par_transcription_gratuite(tmp_path, monkeypatch):
+    """11/12 : YouTube refuse nos téléchargements et Gemini gratuit sature (6 vidéos étudiées sur 56). L'étude lit d'abord
+    la transcription gratuite de Monid, dont le champ d'entrée est lu dans la notice de l'accès."""
+    from squabot import monid, plume, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    monid.CHAMP.clear(); vus = []
+    def env(action, corps):
+        vus.append((action, corps))
+        if action == "inspect": return 200, {"inputSchema": {"properties": {"videoUrl": {"type": "string"}}}}
+        return 200, {"data": {"segments": [{"text": "bonjour à tous " * 20}, {"text": "on y va " * 30}]}}
+    t = monid.transcription("https://www.youtube.com/watch?v=abc", "youtube", env)
+    assert len(t) > 400 and vus[1][1]["input"] == {"videoUrl": "https://www.youtube.com/watch?v=abc"}
+    assert vus[1][1]["endpoint"] == "/free/youtube/transcript" and vus[1][1]["provider"] == "sft"
+    monkeypatch.setattr(monid, "transcription", lambda url, sorte="youtube", envoyer=None: "mot " * 300)
+    assert len(plume.paroles("https://www.youtube.com/watch?v=abc")) > 400

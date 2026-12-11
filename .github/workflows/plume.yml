@@ -21,6 +21,7 @@ jobs:
       MISTRAL_API_KEY: "${{ secrets.MISTRAL_API_KEY }}"
       NVIDIA_API_KEY: "${{ secrets.NVIDIA_API_KEY }}"
       GITHUB_TOKEN: "${{ github.token }}"
+      MONID_API_KEY: "${{ secrets.MONID_API_KEY }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -32,7 +33,7 @@ jobs:
         run: python -m squabot plume "${COMPTE:-tous}" "${COMBIEN:-2}"
       - run: |
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add data/analyse/plume 2>/dev/null; git diff --cached --quiet && exit 0
+          git add data/analyse/plume data/analyse/monid 2>/dev/null; git diff --cached --quiet && exit 0
           git commit -qm "Plume étudiée [skip ci]"
           for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q && exit 0; sleep $((i * 5)); done
           exit 1

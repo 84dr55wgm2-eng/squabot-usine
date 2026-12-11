@@ -49,6 +49,56 @@ def appeler(action, corps, envoyer=None):
         return -1, {"erreur": type(e).__name__}
 
 
+def _champ_url(schema):
+    """Le nom du champ qui reçoit l'adresse, lu dans la notice de l'accès (inspect) ; "url" par défaut."""
+    trouves = []
+    def voir(x):
+        if isinstance(x, dict):
+            pr = x.get("properties")
+            if isinstance(pr, dict): trouves.extend(pr.keys())
+            for v in x.values(): voir(v)
+        elif isinstance(x, list):
+            for v in x: voir(v)
+    voir(schema)
+    for k in trouves:
+        if "url" in k.lower(): return k
+    for k in trouves:
+        if "video" in k.lower() or k.lower() in ("id", "link"): return k
+    return "url"
+
+
+def _textes(x, out):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if isinstance(v, str) and k.lower() in ("text", "transcript", "content", "caption", "captions") and len(v) > 1: out.append(v)
+            else: _textes(v, out)
+    elif isinstance(x, list):
+        for v in x: _textes(v, out)
+
+
+CHAMP = {}
+
+
+def transcription(url, sorte="youtube", envoyer=None):
+    """Ce qui est dit dans une vidéo publique (YouTube ou TikTok), en texte, par l'accès gratuit ; "" si rien."""
+    acces = {"provider": "sft", "endpoint": f"/free/{sorte}/transcript"}
+    d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
+    if sorte not in CHAMP:
+        code, notice = appeler("inspect", acces, envoyer)
+        if code == 0: return ""
+        CHAMP[sorte] = _champ_url(notice) if code == 200 else "url"
+        try: (d / f"notice_{sorte}.json").write_text(json.dumps(notice, ensure_ascii=False, indent=1))
+        except Exception: pass
+    code, rep = appeler("run", {**acces, "input": {CHAMP[sorte]: url}}, envoyer)
+    out = []; _textes(rep, out)
+    texte = " ".join(" ".join(t.split()) for t in out)
+    if len(texte) < 200:
+        try: (d / f"dernier_refus_{sorte}.json").write_text(json.dumps({"code": code, "rep": rep}, ensure_ascii=False, indent=1)[:6000])
+        except Exception: pass
+        print(f"  monid {sorte} : code {code}, {len(texte)} caractères", flush=True)
+    return texte
+
+
 def forme(x, prof=0):
     """La FORME d'une réponse (clés et types, aucune valeur) : seule chose qu'on imprime, le journal est public."""
     if isinstance(x, dict): return {k: forme(v, prof + 1) for k, v in list(x.items())[:25]} if prof < 4 else "{…}"

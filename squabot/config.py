@@ -88,3 +88,18 @@ def problemes():
 def peut_publier(compte_id, reseau, niveau):
     c = compte(compte_id)
     return niveau_ok(niveau, niveau_max_compte(c)) and niveau in plateformes()[reseau]["niveaux"]
+
+
+# 11/12 (créateur : « la clé API est saturée ce mois, qu'il passe seulement par la passerelle jusqu'à 1 mois après
+# l'ajout de la clé ») : la clé Gemini payante (ajoutée le 07/12, plafond atteint) reste au repos jusqu'au 07/01/2027.
+# D'ici là le bot ne l'essaie même plus : passerelle d'abord, puis les IA gratuites.
+CLE_PRO_REPOS = "2027-01-07"
+
+
+def cle_pro_au_repos(jour=None):
+    import datetime as _dt
+    return (jour or _dt.date.today().isoformat()) < CLE_PRO_REPOS
+
+
+if cle_pro_au_repos():
+    os.environ.pop("GEMINI_CLE_PRO", None)

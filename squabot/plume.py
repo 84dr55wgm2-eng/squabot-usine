@@ -34,6 +34,11 @@ def recentes(youtube, n=6):
 
 def paroles(url, secondes=SECONDES):
     """Ce qui est dit dans le début de la vidéo (son téléchargé puis transcrit ici), ou "" si YouTube refuse."""
+    try:                                             # 11/12 : la transcription gratuite de Monid d'abord (YouTube refuse nos téléchargements)
+        from . import monid
+        dit = monid.transcription(url, "tiktok" if "tiktok.com" in url else "youtube")
+        if len(dit) > 400: return dit[:secondes * 22]
+    except Exception as e: print("  plume, monid :", type(e).__name__, flush=True)
     with tempfile.TemporaryDirectory() as t:
         son = Path(t) / "son.m4a"
         subprocess.run(["yt-dlp", "-q", "--no-warnings", "-f", "ba[ext=m4a]/ba/b", "--download-sections", f"*0-{secondes}", "-o", str(son), url],
