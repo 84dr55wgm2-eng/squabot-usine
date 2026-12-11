@@ -83,7 +83,7 @@ def propre(r, auteur, url, titre=""):
         v = r.get(k)
         if isinstance(v, list):
             out[k] = [({"nom": court(x.get("nom"))[:40], "comment": court(x.get("comment"))} if isinstance(x, dict) else court(x)) for x in v[:6] if x]
-        elif v: out[k] = court(v)
+        elif v: out[k] = " ".join(str(v).split())[:260]
     return out if out.get("procedes") or out.get("accroches") else {}
 
 
