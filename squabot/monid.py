@@ -146,10 +146,26 @@ def _notice(nom, acces, envoyer=None):
         code, notice = appeler("inspect", acces, envoyer)
         if code != 200: return None
         CHAMP[nom] = _champs(notice)
+        entree = notice.get("input") if isinstance(notice, dict) else None      # « body », « queryParams »… : où vont les champs
+        CHAMP[nom + "/section"] = next((k for k, v in (entree or {}).items() if isinstance(v, dict) and "properties" in v), None)
         d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
         try: (d / f"notice_{nom}.json").write_text(json.dumps(notice, ensure_ascii=False, indent=1))
         except Exception: pass
     return CHAMP[nom]
+
+
+def _lancer(nom, acces, champs, envoyer=None):
+    """Lance un accès. Si l'envoi à plat est refusé (400), réessaie une fois rangé sous la section de la notice
+    (« queryParams » pour un accès en lecture). Le refus est gardé dans le dépôt privé, pas dans le journal public."""
+    code, rep = appeler("run", {**acces, "input": champs}, envoyer)
+    sec = CHAMP.get(nom + "/section")
+    if code == 400 and sec and sec != "body":
+        code, rep = appeler("run", {**acces, "input": {sec: champs}}, envoyer)
+    if code != 200:
+        d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
+        try: (d / f"dernier_refus_{nom}.json").write_text(json.dumps({"code": code, "rep": rep}, ensure_ascii=False, indent=1)[:6000])
+        except Exception: pass
+    return code, rep
 
 
 def _resultats(x, out):
@@ -172,7 +188,7 @@ def recherche(q, n=5, envoyer=None):
     if ch is None: return []
     cle = next((k for k in ch if k.lower() in ("query", "q", "search", "keyword", "keywords")), None) \
         or next((k for k in ch if "quer" in k.lower()), "query")
-    code, rep = appeler("run", {**acces, "input": {cle: str(q)[:300]}}, envoyer)
+    code, rep = _lancer("recherche", acces, {cle: str(q)[:300]}, envoyer)
     out = []; _resultats(rep, out)
     if not out:
         print(f"  monid recherche : code {code}, forme {json.dumps(forme(rep), ensure_ascii=False)[:300]}", flush=True)
@@ -190,7 +206,7 @@ def lire(liens, envoyer=None):
     ch = _notice("lire", acces, envoyer)
     if ch is None: return {}
     cle = next((k for k in ch if "url" in k.lower()), "urls")
-    code, rep = appeler("run", {**acces, "input": {cle: liens if ch.get(cle) == "array" or cle.endswith("s") else liens[0]}}, envoyer)
+    code, rep = _lancer("lire", acces, {cle: liens if ch.get(cle) == "array" or cle.endswith("s") else liens[0]}, envoyer)
     out = []; _resultats(rep, out)
     pages = {r["lien"]: r["texte"] for r in out if len(r["texte"]) > 200}
     if not pages:

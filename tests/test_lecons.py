@@ -5999,3 +5999,10 @@ def test_monid_recherche_et_lecture(tmp_path, monkeypatch):
     assert envois[1] == {"urls": ["https://a.fr/1", "https://b.fr/2"]} and len(p["https://a.fr/1"]) == 400
     assert monid.recherche("rien", 5, lambda a, c: (500, {})) == []
     assert monid.lire([], env) == {}
+    # accès en lecture (GET) : l'envoi à plat est refusé, le bot réessaie rangé sous « queryParams »
+    monid.CHAMP.clear(); vus = []
+    def env2(action, corps):
+        if action == "inspect": return 200, {"input": {"queryParams": {"properties": {"query": {"type": "string"}}}}}
+        vus.append(corps["input"])
+        return (200, {"output": {"results": [{"title": "T", "url": "https://c.fr", "snippet": "s"}]}}) if "queryParams" in corps["input"] else (400, {"message": "x"})
+    assert monid.recherche("sujet", 3, env2)[0]["lien"] == "https://c.fr" and vus == [{"query": "sujet"}, {"queryParams": {"query": "sujet"}}]
