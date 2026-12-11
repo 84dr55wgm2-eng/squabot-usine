@@ -390,11 +390,16 @@ def idees(nom_chaine, heures=2):
     from . import config
     f = config.RACINE / "data" / "analyse" / "gemini_idees.jsonl"
     if not f.exists(): return []
+    # 11/12 (Story2fou devient Le Onze) : une chaîne renommée garde les idées écrites sous son ancien nom
+    noms = {_norm(nom_chaine)}
+    for c in config.comptes().values():
+        if _norm(c.get("nom", "")) == _norm(nom_chaine): noms |= {_norm(x) for x in c.get("anciens_noms") or []}
+    noms.discard("")
     lim = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=heures); r = []
     for l in f.read_text().splitlines():
         try: d = json.loads(l)
         except Exception: continue
-        if dt.datetime.fromisoformat(d["le"]) >= lim and _norm(nom_chaine) in _norm(d["chaine"]): r.append(d)
+        if dt.datetime.fromisoformat(d["le"]) >= lim and any(n in _norm(d["chaine"]) for n in noms): r.append(d)
     return r[::-1]
 
 
