@@ -69,7 +69,7 @@ def essai(var: str, entrees: bytes, demande: dict) -> dict:
         if p: break
     if not p: return {**out, "erreur": "le serveur ne démarre pas"}
 
-    def demander(contenu, maxi=500):
+    def demander(contenu, maxi=1500):
         corps = {"messages": [{"role": "user", "content": contenu}], "max_tokens": maxi, "temperature": 0.2}
         r = urllib.request.Request("http://127.0.0.1:8080/v1/chat/completions", data=json.dumps(corps).encode(),
                                    headers={"Content-Type": "application/json"})
@@ -79,7 +79,7 @@ def essai(var: str, entrees: bytes, demande: dict) -> dict:
         except Exception as e:
             return {"erreur": f"{type(e).__name__} {str(e)[:200]}", "secondes": round(time.time() - t0, 1)}
         m = d["choices"][0]["message"]; tm = d.get("timings") or {}
-        return {"texte": m.get("content") or "", "reflexion": (m.get("reasoning_content") or "")[:600], "secondes": round(time.time() - t0, 1),
+        return {"texte": m.get("content") or "", "reflexion_car": len(m.get("reasoning_content") or ""), "secondes": round(time.time() - t0, 1),
                 "mots_par_s": round(tm.get("predicted_per_second") or 0, 1), "lecture_par_s": round(tm.get("prompt_per_second") or 0, 1),
                 "jetons": (d.get("usage") or {})}
 
@@ -92,7 +92,7 @@ def essai(var: str, entrees: bytes, demande: dict) -> dict:
         contenu = [{"type": "text", "text": demande["clip"].format(n=len(ims))}]
         for i in ims:
             contenu.append({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(open(i, "rb").read()).decode()}})
-        out["clips"][nom] = {"images": len(ims), **demander(contenu, 700)}
+        out["clips"][nom] = {"images": len(ims), **demander(contenu, 3500)}
     out["carte_apres"] = smi()
     p.kill()
     return out
