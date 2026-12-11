@@ -79,6 +79,8 @@ def resoudre_plans(v, mots, duree):
             except ValueError: j = idx
             q["_arret_t"] = mots[j]["s"]
             q.setdefault("_bruits", []).append((mots[j]["s"], "notification-attention-clear", 0.55))
+        elif isinstance(fl, dict):       # 11/12 : le sujet s'illumine avec un bruitage doux, même sans arrêt sur image
+            q.setdefault("_bruits", []).append((q["_debut"] + 0.1, "shimmer-short-soft", 0.4))
         # 05/12 (créateur, modèle G6HDa6MDVDA : « un bruitage à chaque action ») : {"bruit": {"son": "money-bag-jingle", "a": "paie"}}
         for br in ([p["bruit"]] if isinstance(p.get("bruit"), dict) else p.get("bruit") or []):
             try: j = voix.trouver(mots, br.get("a") or p["a"], idx)

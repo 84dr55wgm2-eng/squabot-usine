@@ -2561,5 +2561,15 @@
   "motif": "image",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "fleche-a-cote-sujet-eclaire": {
+  "id": "fleche-a-cote-sujet-eclaire",
+  "symptome": "Créateur (11/12, vidéo des ratons) : « j'aime pas les flèches du bot, c'est vieux, gras, mal placé : là elle est sur la tête du chat ». La pointe de la flèche se posait au centre du sujet et le cachait ; trait rouge épais de 2016.",
+  "regle": "Une flèche ne touche jamais ce qu'elle montre. Elle s'arrête au bord du sujet et arrive du côté libre (dans l'image, hors titre, hors sous-titres, hors des autres sujets). Trait fin et courbe qui se dessine. Le sujet s'illumine pendant que le reste de l'image baisse un peu, avec un bruitage doux. On juge une flèche comme un spectateur, pas seulement sa présence.",
+  "garde": "habillage_html.placer_fleche (8 côtés essayés) et fleche_html ; bruitage shimmer-short-soft dans fabrique.",
+  "etape": "montage",
+  "motif": "fleche",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

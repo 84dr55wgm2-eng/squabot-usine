@@ -203,6 +203,65 @@ def couleur_mot(fond_rgb, base=0):
     return max(ordre, key=lambda c: _ecart(_rgb(c), fond_rgb))
 
 
+ZONE_FLECHE = (70, 340, 1010, 1380)      # où une flèche peut vivre : sous le titre, au-dessus des sous-titres
+ANGLES_FLECHE = (-135, -45, 180, 0, -90, 135, 45, 90)      # d'où elle arrive, par ordre de préférence (0 = de la droite)
+
+
+def placer_fleche(x, y, l=None, h=None, interdits=()):
+    """11/12 (créateur, ratons : « la flèche est sur la tête du chat ») : la flèche ne touche JAMAIS le sujet. Elle s'arrête
+    au bord de l'ovale qui l'entoure et arrive du côté libre (8 côtés essayés : dans l'image, hors titre, hors sous-titres,
+    hors des autres sujets `interdits` = [(x1, y1, x2, y2)] en pixels). → {"pointe", "queue", "rx", "ry", "angle"} (pixels)."""
+    import math
+    cx, cy = float(x) * 1080, float(y) * 1920
+    rx = min(420, max(90, (float(l) if l else 0.17) * 1080 / 2 + 34))
+    ry = min(420, max(90, (float(h) if h else 0.095) * 1920 / 2 + 34))
+    x1, y1, x2, y2 = ZONE_FLECHE
+    hors = lambda px, py: max(0, x1 - px, px - x2) + max(0, y1 - py, py - y2)
+    dans = lambda px, py: any(a <= px <= c and b <= py <= d for a, b, c, d in interdits)
+    mieux = None
+    for rang, ang in enumerate(ANGLES_FLECHE):
+        c, si = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        k = min(rx / max(1e-6, abs(c)), ry / max(1e-6, abs(si)))        # bord du RECTANGLE du sujet : jamais dans un coin
+        pointe = (cx + k * c, cy + k * si); queue = (pointe[0] + 210 * c, pointe[1] + 210 * si)
+        cout = rang + 3 * hors(*pointe) + hors(*queue) + 1000 * (dans(*pointe) + dans(*queue))
+        if mieux is None or cout < mieux[0]: mieux = (cout, pointe, queue, ang)
+    return {"pointe": mieux[1], "queue": mieux[2], "rx": rx, "ry": ry, "angle": mieux[3]}
+
+
+def fleche_html(i, f, t, fin, accent="#fff"):
+    """Flèche fine qui se dessine + sujet qui s'illumine (le reste de l'image baisse un peu) : (html, [lignes gsap])."""
+    import math
+    x, y = float(f.get("x", .5)), float(f.get("y", .45))
+    cadre = f.get("_cadre") or ()
+    pl = placer_fleche(x, y, *(cadre[2:4] if len(cadre) >= 4 else ()))
+    (px, py), (qx, qy), rx, ry = pl["pointe"], pl["queue"], pl["rx"], pl["ry"]
+    cx, cy = x * 1080, y * 1920
+    nx, ny = -(py - qy) / 210, (px - qx) / 210                       # la courbe : un trait de main, pas une règle
+    kx, ky = (px + qx) / 2 + nx * 46, (py + qy) / 2 + ny * 46
+    d = math.atan2(py - ky, px - kx)
+    tete = "".join(f"M{px:.0f} {py:.0f} L{px - 36 * math.cos(d + s):.0f} {py - 36 * math.sin(d + s):.0f} " for s in (.5, -.5))
+    trait = 'fill="none" stroke-linecap="round" stroke-linejoin="round"'
+    html = (f'<div id="l{i}" style="position:absolute;left:0;top:0;width:1080px;height:1920px;opacity:0;background:radial-gradient('
+            f'ellipse {rx * 2.3:.0f}px {ry * 2.3:.0f}px at {cx:.0f}px {cy:.0f}px,rgba(0,0,0,0) 0,rgba(0,0,0,0) 52%,rgba(0,0,0,.46) 100%)"></div>'
+            f'<div id="h{i}" style="position:absolute;left:{cx - rx:.0f}px;top:{cy - ry:.0f}px;width:{2 * rx:.0f}px;height:{2 * ry:.0f}px;'
+            'border-radius:50%;opacity:0;mix-blend-mode:screen;background:radial-gradient(ellipse at center,rgba(255,255,255,.26),'
+            f'rgba(255,255,255,.08) 60%,rgba(255,255,255,0) 74%);box-shadow:0 0 0 2px rgba(255,255,255,.32),0 0 64px 12px {accent}"></div>'
+            f'<svg class="fleche" id="f{i}" viewBox="0 0 1080 1920" style="left:0;top:0;width:1080px;height:1920px;'
+            'filter:drop-shadow(0 3px 8px rgba(0,0,0,.6))">'
+            f'<path class="tr" pathLength="1" d="M{qx:.0f} {qy:.0f} Q{kx:.0f} {ky:.0f} {px:.0f} {py:.0f}" stroke="#fff" stroke-width="7" '
+            f'stroke-dasharray="1" stroke-dashoffset="1" {trait}/>'
+            f'<path class="te" d="{tete}" stroke="#fff" stroke-width="7" opacity="0" {trait}/></svg>')
+    t0 = t + .1 + float(f.get("retard", 0)); f1 = max(t0 + .5, fin - .2)
+    js = [f'tl.fromTo("#l{i}",{{opacity:0}},{{opacity:1,duration:.3,ease:"power2.out"}},{t0:.2f});',
+          f'tl.fromTo("#h{i}",{{opacity:0,scale:1.3}},{{opacity:1,scale:1,duration:.32,ease:"back.out(1.6)"}},{t0:.2f});',
+          f'tl.to("#h{i}",{{scale:1.05,duration:.5,repeat:3,yoyo:true,ease:"sine.inOut"}},{t0 + .32:.2f});',
+          f'tl.set("#f{i}",{{opacity:1}},{t0 + .08:.2f});',
+          f'tl.to("#f{i} .tr",{{attr:{{"stroke-dashoffset":0}},duration:.26,ease:"power2.out"}},{t0 + .08:.2f});',
+          f'tl.to("#f{i} .te",{{attr:{{opacity:1}},duration:.08}},{t0 + .3:.2f});',
+          f'tl.to("#f{i},#h{i},#l{i}",{{opacity:0,duration:.2}},{f1:.2f});']
+    return html, js
+
+
 def _base(v):
     import hashlib
     return int(hashlib.md5(str(v.get("id", "")).encode()).hexdigest(), 16) % len(PALETTE)
@@ -285,15 +344,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
                    f'tl.fromTo("#s{i} .gagne b",{{scale:1.6}},{{scale:1,duration:.45,ease:"elastic.out(1,.5)"}},{t + .4:.2f});',
                    f'tl.to("#s{i}",{{opacity:0,y:-60,duration:.25}},{max(t + .8, fin - .25):.2f});']
         f = p.get("fleche")
-        if isinstance(f, dict):              # flèche rouge qui guide le regard vers LE détail (x, y : 0-1 de l'image)
-            x, y = float(f.get("x", .5)) * 1080, float(f.get("y", .45)) * 1920
-            corps.append(f'<svg class="fleche" id="f{i}" viewBox="0 0 100 100" style="left:{x - 190:.0f}px;top:{y - 190:.0f}px">'
-                         '<path d="M8 8 L70 70 M70 70 L70 34 M70 70 L34 70" stroke="#ff2e4d" stroke-width="13" stroke-linecap="round" '
-                         'stroke-linejoin="round" fill="none"/></svg>')
-            r = float(f.get("retard", 0))      # 05/12 : caméra qui glisse vers la cible → la flèche arrive après
-            js += [f'tl.fromTo("#f{i}",{{opacity:0,x:-60,y:-60}},{{opacity:1,x:0,y:0,duration:.25,ease:"back.out(2)"}},{t + .1 + r:.2f});',
-                   f'tl.to("#f{i}",{{x:12,y:12,duration:.3,repeat:3,yoyo:true,ease:"sine.inOut"}},{t + .4 + r:.2f});',
-                   f'tl.to("#f{i}",{{opacity:0,duration:.2}},{max(t + .6, fin - .2):.2f});']
+        if isinstance(f, dict):              # flèche fine à côté du sujet, qui s'illumine (leçon fleche-a-cote-sujet-eclaire)
+            h_, j_ = fleche_html(i, f, t, fin, PALETTE[_base(v)]); corps.append(h_); js += j_
         b = outils.badge(p.get("badge"))       # logo de marque, drapeau ou émoji (boîte à outils, règle 8)
         if b:
             svg = re.sub(r"<title>.*?</title>", "", Path(b["svg"]).read_text())
