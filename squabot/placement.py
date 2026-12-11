@@ -85,12 +85,15 @@ TITRE_HAUT = 200        # hauteur occupée par le titre une fois déplacé
 TITRE_MAX = 640         # plus bas, il gênerait les sous-titres du milieu : on le laisse à sa place
 
 
-def place_du_titre(boites_par_image, hauteur, largeur):
+def place_du_titre(boites_par_image, hauteur, largeur, visages_par_image=()):
     """10/12 (Frigo Drama, seau KFC, planche regardée : notre titre « EAU BOUILLANTE ? » posé SUR l'étiquette « agua
     hirviendo » du clip) : si un texte déjà incrusté dans le clip occupe la bande du titre, le titre descend juste dessous
     (et encore dessous si la place est prise). → haut du titre en px (sur 1920), ou None s'il peut rester à sa place."""
     k = hauteur / H
     gros = [(y / k, (y + h) / k) for boites in boites_par_image for (x, y, w, h) in boites if h > 12 * k and w > 0.12 * largeur]
+    # 11/12 (constat revenu sur chaque vidéo : « notre texte couvre le visage de la personne ») : un visage assez grand
+    # (≥ 5 % de la hauteur) dans la bande du titre est un obstacle comme un texte du clip : le titre passe sous le menton
+    gros += [(y / k, (y + h * 1.15) / k) for vis in visages_par_image for (x, y, w, h) in vis if h > 0.05 * hauteur]
     if not any(a < TITRE[1] and b > TITRE[0] for a, b in gros): return None
     haut = TITRE[0]
     for _ in range(4):
@@ -137,14 +140,15 @@ def mesurer(fond, plans, duree):
     for i, p in enumerate(plans):
         a, b = p.get("_debut", 0), p.get("_fin", 0)
         if b - a < 0.3: continue
-        cout = {n: 0.0 for n in BANDES}; lus, taille = [], None
+        cout = {n: 0.0 for n in BANDES}; lus, taille, tetes = [], None, []
         for u in (0.2, 0.5, 0.8):
             fr = _image(cap, a + u * (b - a))
             if fr is None: continue
             bo = textes(fr) if _OCR is not False else []; lus.append(bo); taille = fr.shape[:2]
+            if p.get("texte") and _VISAGES is not False: tetes.append(visages(fr))
             for n, c in cout_bandes(fr, boites=bo).items(): cout[n] += c / 3
         if p.get("texte") and taille and not p.get("_y3d"):      # notre titre ne se pose jamais sur un texte du clip
-            yt = place_du_titre(lus, *taille)
+            yt = place_du_titre(lus, *taille, visages_par_image=tetes)
             if yt:
                 p["_y_titre"] = yt
                 if yt + TITRE_HAUT > BANDES["haut"] - DEMI: cout["haut"] += 2.0      # … ni notre sous-titre sur notre titre

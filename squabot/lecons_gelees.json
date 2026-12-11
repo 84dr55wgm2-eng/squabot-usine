@@ -2801,5 +2801,15 @@
   "motif": "match déjà traité|deux vidéos du même match",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "titre-jamais-sur-un-visage": {
+  "id": "titre-jamais-sur-un-visage",
+  "symptome": "Le contrôle notait sur chaque vidéo « notre texte couvre le visage de la personne » (titre posé en haut, sur le front du joueur), sans que rien ne change.",
+  "regle": "Un visage assez grand (≥ 5 % de la hauteur) dans la bande du titre est un obstacle comme un texte du clip : le titre descend sous le menton ; s'il n'y a pas la place (très gros plan), il reste.",
+  "garde": "placement.place_du_titre(visages_par_image=…), appelé par placement.mesurer.",
+  "etape": "fabrication",
+  "motif": "couvre le visage",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
