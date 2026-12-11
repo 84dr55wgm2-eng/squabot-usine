@@ -282,9 +282,17 @@ def combler(pretes, maintenant, jours=2):
     rien qui sort ce jour-là, sa prochaine vidéo prête (plus tard) est avancée à ce jour : au créneau s'il n'est pas passé,
     sinon dans 40 min."""
     comptes = config.comptes()
+    # 11/12 (leçon avance-sans-video-prete) : une chaîne dont tout le stock est DÉJÀ ENVOYÉ (programmé sur YouTube)
+    # n'avait aucune vidéo « prête » et n'était donc jamais regardée ici : son jour vide restait vide.
+    cids = {v["compte"] for _, v in pretes}
+    for f in VIDEOS.glob("*/video.json"):
+        try: e = json.loads(f.read_text())
+        except Exception: continue
+        if e.get("statut") == "envoyee" and e.get("youtube_id") and str(e.get("date_prevue", "")) > maintenant.strftime("%Y-%m-%d %H:%M"):
+            cids.add(e.get("compte"))
     for k in range(jours):
         jour = (maintenant + datetime.timedelta(days=k)).strftime("%Y-%m-%d")
-        for cid in {v["compte"] for _, v in pretes}:
+        for cid in sorted(c for c in cids if c):
             if _jour_couvert(cid, jour, pretes) or not jour_de_publication(comptes.get(cid), jour): continue
             creneaux = ((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or ["19:00"]
             quand = next((f"{jour} {h}" for h in sorted(creneaux)

@@ -2691,5 +2691,15 @@
   "motif": "retour-createur",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "avance-sans-video-prete": {
+  "id": "avance-sans-video-prete",
+  "symptome": "11/12 - sur Story2fou la vidéo du jour a été retirée, mais la suivante (déjà programmée sur YouTube pour le lendemain) n'a pas été avancée. La chaîne n'avait aucune vidéo « prête », donc le comblement ne la regardait pas.",
+  "regle": "Le comblement d'un jour vide regarde toutes les chaînes qui ont du stock, y compris quand tout ce stock est déjà programmé sur YouTube. La prochaine sortie est avancée au créneau du jour, jamais la nuit.",
+  "garde": "publier.combler (chaînes avec une vidéo envoyée à venir).",
+  "etape": "publication",
+  "motif": "creneau-vide",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
