@@ -117,11 +117,11 @@ def _detections(image, seuil=0.3):
     except Exception: return []
 
 
-def _detection(image, boite, sorte=None, perdu=0):
+def _detection(image, boite, sorte=None, perdu=0, dets=None):
     """Variante maison du suivi du foot (créateur, 11/12) : la détection qui est NOTRE sujet. D'abord celle qui recouvre
     l'endroit attendu (`boite`, déjà avancée de sa vitesse) ; si le sujet a été perdu (mouvement de caméra), celle de la même
     sorte et de taille proche, où qu'elle soit. → (boîte, sorte) ou None."""
-    dets = _detections(image)
+    dets = _detections(image) if dets is None else dets
     if not dets: return None
     r, d = max(((_iou(d[:4], boite), d) for d in dets), key=lambda z: z[0])
     if r >= 0.25: return d[:4], d[5]
@@ -130,6 +130,52 @@ def _detection(image, boite, sorte=None, perdu=0):
         memes = [d for d in dets if d[5] == sorte and 0.33 <= (d[2] - d[0]) * (d[3] - d[1]) / max(1e-6, aire) <= 3]
         if len(memes) == 1: return memes[0][:4], sorte               # un seul candidat : c'est lui ; plusieurs : on ne devine pas
     return None
+
+
+VOISIN_MIN = 0.25             # un voisin plus petit que le quart du sujet (ballon, sac) n'est pas un autre sujet
+VOISIN_TOUCHE = 0.15          # part de la boîte du voisin recouverte par notre forme à partir de laquelle on vérifie
+TENUE_EXCLUSION = 0.85        # à chaque image sans le voisin, son retrait garde 85 % de sa force (il tient ~4 images)
+DEJA_NOUS = 0.3               # un voisin dont plus de 30 % était déjà dans notre forme n'est pas retiré
+RESTE_MIN = 0.5               # après retrait du voisin, il doit rester au moins la moitié de la forme : sinon on ne retire rien
+
+
+def _dans(a, b):
+    """Part de la boîte a qui est dans la boîte b."""
+    i = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    return i / max(1e-6, (a[2] - a[0]) * (a[3] - a[1]))
+
+
+def exclure(image, m, nous, dets, acquis=None):
+    """Masque d'exclusion (11/12, banc : la forme de l'éléphant avalait l'éléphanteau, celle d'un joueur avalait son voisin).
+    Chaque AUTRE sujet vu par le détecteur, assez gros et touché par notre forme, est détouré à son tour (l'analyse de l'image
+    est déjà faite, il ne reste que le contour : 0,04 s) et retiré de notre forme. Garde-fous : un voisin presque entièrement
+    dans notre boîte et de même sorte est un morceau de nous (double détection) ; on ne retire jamais plus de la moitié.
+    Et surtout : l'exclusion empêche d'ANNEXER un voisin, elle ne retire jamais ce qui était déjà dans la forme à l'image
+    précédente (`acquis`) — vu sur le banc : sans cette règle, la tête du sujet était retirée au profit d'un passant.
+    → (masque, nombre de voisins retirés)."""
+    import numpy as np
+    if m is None or nous is None or not dets or acquis is None: return m, 0
+    h, l = m.shape; aire = (nous[0][2] - nous[0][0]) * (nous[0][3] - nous[0][1]); total = float(m.sum()); voisins = []
+    for d in dets:
+        b = d[:4]
+        if _iou(b, nous[0]) >= 0.5: continue                                        # c'est nous
+        if (b[2] - b[0]) * (b[3] - b[1]) < VOISIN_MIN * aire: continue
+        if d[5] == nous[1] and _dans(b, nous[0]) >= 0.7: continue                    # un morceau de nous vu deux fois
+        x1, y1, x2, y2 = int(b[0] * l), int(b[1] * h), max(int(b[0] * l) + 1, int(b[2] * l)), max(int(b[1] * h) + 1, int(b[3] * h))
+        if float(m[y1:y2, x1:x2].sum()) < VOISIN_TOUCHE * (y2 - y1) * (x2 - x1): continue
+        voisins.append(b)
+    if len(voisins) != 1: return m, 0            # mêlée (plusieurs voisins qui se chevauchent) : leurs formes ne sont pas fiables,
+    retires = 0                                  # mesuré sur le banc (foot, groupe) — on ne retire que le voisin unique
+    for b in voisins:
+        props = _propositions(image, _gonfle(b, 0.04))
+        if not props: continue
+        v = props[0][0]; reste = m & ~v
+        if float((v & acquis).sum()) > DEJA_NOUS * float(v.sum()): continue          # ce terrain était déjà à nous : on n'y touche pas
+        if float(reste.sum()) < RESTE_MIN * total: continue
+        n, etiq, stats, _ = __import__("cv2").connectedComponentsWithStats(reste.astype(np.uint8))
+        if n > 2: reste = etiq == 1 + int(np.argmax(stats[1:, 4]))                  # le retrait ne laisse pas de miettes
+        m = reste; retires += 1
+    return m, retires
 
 
 SOMBRE_ANALYSE = 55           # luminance médiane (0-255) de la zone du sujet sous laquelle on éclaircit la copie d'analyse
@@ -258,7 +304,7 @@ class Suiveur:
         cx, cy, l, h = depart
         self.boite = (cx - l * .6, cy - h * .6, cx + l * .6, cy + h * .6); self.m = None; self.n = 0; self.perdu = 0; self.det = None; self.vu_det = False; self.sans_det = 0
         self.sorte = None; self.vitesse = (0.0,) * 4; self.dernier = None
-        self.gris = None; self.aspect = Aspect(); self.suite = 0; self.tenu = 0; self.doux = None; self.journal = []
+        self.gris = None; self.aspect = Aspect(); self.suite = 0; self.tenu = 0; self.doux = None; self.journal = []; self.exclus = 0; self.excl = None; self.gris_ok = False
 
     def suivant(self, image):
         """Masque du sujet sur cette image, ou None (pas encore sûr, sujet sorti, détourage refusé trop longtemps)."""
@@ -273,10 +319,13 @@ class Suiveur:
                 calme = float(np.median(pas[zone])) < CALME if zone.any() else False
                 prevision = _deplace(self.m, recul) > 0.5
                 if not prevision.any(): prevision = None
+        self.gris_ok = self.gris is not None and not coupe
         self.gris = g
+        if coupe: self.excl = None
         if coupe: self.m, self.doux, self.suite, self.tenu = None, None, 0, 0          # nouveau plan : on repart de zéro
         attendu = boite_de(prevision, 0.0) if prevision is not None else tuple(v + dv for v, dv in zip(self.boite, self.vitesse))
-        r = _detection(image, attendu, self.sorte, self.sans_det)     # QUI on suit : le détecteur, image par image
+        dets = _detections(image)
+        r = _detection(image, attendu, self.sorte, self.sans_det, dets)     # QUI on suit : le détecteur, image par image
         self.det = r[0] if r else None
         if r:
             if self.vu_det and self.sans_det == 0:
@@ -298,6 +347,15 @@ class Suiveur:
         self.n += 1
         if choix is not None:
             m = choix[1]; self.tenu = 0; self.suite += 1
+            if r:
+                brut = m; m, k = exclure(image, m, r, dets, prevision); self.exclus += k        # les voisins ne font pas partie du sujet
+                # le retrait TIENT quelques images (transporté par le mouvement) : un voisin que le détecteur rate une image
+                # sur deux ne fait pas clignoter la forme (vu sur le banc, groupe de personnes sous la neige)
+                vieux = _deplace(self.excl, recul) * TENUE_EXCLUSION if self.excl is not None and self.gris_ok else None
+                neuf = (brut & ~m).astype(np.float32)
+                self.excl = neuf if vieux is None else np.maximum(neuf, vieux)
+                garde = m & ~(self.excl > 0.5)
+                if float(garde.sum()) >= RESTE_MIN * float(brut.sum()): m = garde
         elif prevision is not None and self.tenu < TENUE and (self.det or not self.vu_det or self.sans_det < 2):
             m = prevision; self.tenu += 1                              # détourage refusé : la prévision tient la forme un instant
         else:

@@ -5076,7 +5076,26 @@ def test_inspecteur_de_detourage():
     assert forces[0] < 1 and forces[-1] <= 0.01 and v.eteintes >= 1 and sum(v.journal.values()) >= 3
     v.prec = None; assert v.juger(ms[7], rgb[7])[0] > 0
     assert "Veilleur" in (ICI / "squabot/rendu.py").read_text()
+    # masque d'exclusion : un voisin vu par le détecteur est retiré de la forme, un morceau de nous ne l'est pas
+    from squabot import silhouette as Si
+    forme = np.zeros((100, 100), bool); forme[10:90, 10:90] = True; voisin = np.zeros((100, 100), bool); voisin[50:90, 50:90] = True
+    monkey = Si._propositions; Si._propositions = lambda image, b: [(voisin, 0.9)]
+    try:
+        nous = ((0.1, 0.1, 0.9, 0.9), 0)
+        hier = np.zeros((100, 100), bool); hier[10:90, 10:48] = True                              # la forme d'avant : sans le voisin
+        m2, k = Si.exclure(None, forme, nous, [(0.1, 0.1, 0.9, 0.9, 0.9, 0), (0.5, 0.5, 0.95, 0.95, 0.8, 20)], hier)
+        assert k == 1 and not m2[60, 60] and m2[20, 20]
+        assert Si.exclure(None, forme, nous, [(0.5, 0.5, 0.95, 0.95, 0.8, 20)], forme)[1] == 0     # ce terrain était déjà à nous : on le garde
+        assert Si.exclure(None, forme, nous, [(0.5, 0.5, 0.95, 0.95, 0.8, 20), (0.45, 0.5, 0.95, 0.9, 0.8, 21)], hier)[1] == 0   # mêlée : on ne touche à rien
+        assert Si.exclure(None, forme, nous, [(0.5, 0.5, 0.95, 0.95, 0.8, 20)])[1] == 0            # pas d'image précédente : on ne retire rien
+        assert Si.exclure(None, forme, nous, [(0.5, 0.5, 0.88, 0.88, 0.8, 0)], hier)[1] == 0       # même sorte, dans notre boîte : c'est nous
+        assert Si.exclure(None, forme, nous, [(0.5, 0.5, 0.6, 0.6, 0.8, 32)], hier)[1] == 0         # un ballon : trop petit pour être un voisin
+        voisin[:] = False; voisin[10:90, 10:80] = True
+        assert Si.exclure(None, forme, nous, [(0.5, 0.5, 0.95, 0.95, 0.8, 20)], hier[::-1])[1] == 0  # on ne retire jamais plus de la moitié
+    finally: Si._propositions = monkey
     # la forme qui gonfle lentement sur le décor (ou qui change de sujet pendant une extinction) est vue aussi
-    enfle = list(ms[:6]) + [cv2.dilate(ms[6].astype(np.uint8), np.ones((9 + 6 * k, 9 + 6 * k), np.uint8)) > 0 for k in range(6)]
+    enfle = list(ms[:6]) + [cv2.dilate(ms[6].astype(np.uint8), np.ones((15 + 8 * k, 15 + 8 * k), np.uint8)) > 0 for k in range(6)]
     ims12 = list(ims[:6]) + [ims[6]] * 6
-    assert I.inspecter(enfle, ims12)["defauts"]["taille"] >= 2 and I.hors_taille(0.02, [0.05] * 6) and not I.hors_taille(0.06, [0.05] * 6)
+    assert I.inspecter(enfle, ims12)["defauts"]["taille"] >= 2
+    assert I.hors_taille(0.02, [0.05] * 12) and not I.hors_taille(0.06, [0.05] * 12)
+    assert not I.hors_taille(0.02, [0.05] * 12 + [0.02] * 30)          # la référence glisse : la nouvelle taille devient la norme

@@ -11,8 +11,8 @@ Six défauts, chacun mesuré :
   saut      — la surface change d'un coup alors que rien ne bouge autant ;
   derive    — le masque ne suit plus le mouvement réel de l'image (il glisse sur le décor : le « buisson ») ;
   decolle   — le contour ne passe plus sur un vrai bord de l'image (il coupe dans le sujet ou déborde sur le fond) ;
-  taille    — la forme a gonflé ou fondu de près de moitié par rapport à ses premières images (elle s'étale lentement sur le
-              décor, ou elle a changé de sujet pendant que le contour était éteint : vu sur le banc, pingouins et éléphants).
+  taille    — la forme a gonflé ou fondu de près de moitié par rapport à ce qu'elle était juste avant (elle a changé de
+              sujet pendant que le contour était éteint, ou elle a avalé un voisin : vu sur le banc, éléphants).
 `inspecter` note une suite de masques ; `verdict` dit si le contour peut être montré, et sinon pourquoi."""
 
 SEUILS = {"trous": 0.04, "debris": 0.05, "saut": 0.25, "derive": 0.55, "decolle": 1.15, "taille": 1.8}
@@ -86,11 +86,17 @@ def colle(m, gris):
     return round(float(fort[trait > 0].mean()) / max(1e-6, float(fort[bande].mean())), 3)
 
 
-def hors_taille(part, reference):
-    """La surface s'est-elle écartée de sa référence (médiane des premières images montrées) de plus de ×1,8 ou ÷1,8 ?"""
-    if not reference or len(reference) < 5: return False
-    ref = sorted(reference)[len(reference) // 2]
-    return ref > 0 and not (1 / SEUILS["taille"] <= part / ref <= SEUILS["taille"])
+RECUL, FENETRE = 5, 20     # la taille se compare à la médiane des 20 images montrées avant les 5 dernières
+
+
+def hors_taille(part, passe):
+    """La surface s'est-elle écartée de plus de ×1,8 ou ÷1,8 de ce qu'elle était juste avant (médiane des 20 images montrées
+    qui précèdent les 5 dernières) ? La référence glisse : une forme qui se corrige (le voisin retiré) redevient la norme,
+    alors qu'un changement de sujet ou un gonflement brusque est vu. Le gonflement lent, lui, est vu par « decolle »."""
+    ref = passe[-(RECUL + FENETRE):-RECUL] if len(passe) > RECUL else []
+    if len(ref) < 5: return False
+    r = sorted(ref)[len(ref) // 2]
+    return r > 0 and not (1 / SEUILS["taille"] <= part / r <= SEUILS["taille"])
 
 
 def inspecter(masques, images, largeur=384):
@@ -108,12 +114,12 @@ def inspecter(masques, images, largeur=384):
             d["suit"], pas = suit(prec[0], p, prec[1], g)
             r = float(p.sum()) / max(1.0, float(prec[0].sum())); d["saut"] = round(abs(r - 1), 3)
             d["pas"] = round(pas, 2)
-        if len(ref) < 8: ref.append(d["part"])
         d["defauts"] = [k for k, ok in (("trous", d["trous"] <= SEUILS["trous"]), ("debris", d["debris"] <= SEUILS["debris"]),
                                          ("saut", d.get("saut", 0) <= SEUILS["saut"] + 0.02 * d.get("pas", 0)),
                                          ("derive", d.get("suit", 1) >= SEUILS["derive"]),
                                          ("decolle", d["colle"] >= SEUILS["decolle"]),
                                          ("taille", not hors_taille(d["part"], ref))) if not ok]
+        ref.append(d["part"])
         par.append(d); prec = (p, g)
     vus = [d for d in par if d]
     compte = {k: sum(1 for d in vus if k in d["defauts"]) for k in SEUILS}
@@ -171,8 +177,8 @@ class Veilleur:
             if rec < SEUILS["derive"]: d.append("derive")
             if abs(float(p.sum()) / max(1.0, float(self.prec[0].sum())) - 1) > SEUILS["saut"] + 0.02 * pas: d.append("saut")
         part = float(p.mean())
-        if len(self.ref) < 8: self.ref.append(part)
         if hors_taille(part, self.ref): d.append("taille")
+        self.ref = (self.ref + [part])[-(RECUL + FENETRE):]
         self.prec = (p, g)
         for k in d: self.journal[k] += 1
         self.force = max(0.0, self.force - 0.34) if d else min(1.0, self.force + 0.2)
