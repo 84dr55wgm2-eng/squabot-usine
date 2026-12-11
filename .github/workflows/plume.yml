@@ -1,0 +1,37 @@
+name: Étudier la plume des créateurs
+# 11/12 (créateur) : le bot étudie l'écriture des créateurs nommés par chaque chaîne (plumes: dans la fiche du compte)
+# et en tire une fiche de mécaniques que le rédacteur adapte. Deux fois par semaine, ou à la demande.
+on:
+  schedule:
+    - cron: "23 4 * * 2,6"
+  workflow_dispatch:
+    inputs:
+      compte: {description: "Chaîne (vide = toutes)", required: false, default: ""}
+permissions: {contents: read, models: read}
+concurrency: {group: plume, cancel-in-progress: false}
+jobs:
+  plume:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SQUABOT_DONNEES: donnees
+      GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+      GROQ_API_KEY: "${{ secrets.GROQ_API_KEY }}"
+      MISTRAL_API_KEY: "${{ secrets.MISTRAL_API_KEY }}"
+      NVIDIA_API_KEY: "${{ secrets.NVIDIA_API_KEY }}"
+      GITHUB_TOKEN: "${{ github.token }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp json-repair cryptography faster-whisper==1.2.1
+      - env: {COMPTE: "${{ inputs.compte }}"}
+        run: python -m squabot plume $COMPTE
+      - run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/plume 2>/dev/null; git diff --cached --quiet && exit 0
+          git commit -qm "Plume étudiée [skip ci]"
+          for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q && exit 0; sleep $((i * 5)); done
+          exit 1

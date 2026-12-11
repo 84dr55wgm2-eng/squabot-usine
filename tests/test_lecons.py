@@ -5826,3 +5826,35 @@ def test_chrono_de_fabrication():
     assert chrono.bilan(mini=0.01)[0][0] == "essai_chrono.lent" and chrono.bilan(mini=3) == []
     src = (Path(__file__).parent.parent / "squabot" / "fabrique.py").read_text()
     assert "_chrono.installer()" in src and 'v["chrono"]' in src
+
+
+def test_plume_etudiee_puis_adaptee(tmp_path, monkeypatch):
+    """11/12 (créateur : « le bot peut analyser son écriture et l'adapter, pas un copier-coller ») : le relevé ne garde
+    que des mécaniques courtes, la fiche ne retient que ce qui revient, les tics de l'auteur sont listés pour être
+    évités, et le rédacteur lit la fiche avec ses garde-fous."""
+    from squabot import plume, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    vu = []
+    def demander(messages, **k):
+        vu.append(messages[1]["content"])
+        return json.dumps({"accroches": ["part de la réaction avant le fait"], "procedes": [{"nom": "Exagération assumée", "comment": "grossit un détail " + "x" * 400},
+                           {"nom": "aveu de mauvaise foi", "comment": "reconnaît qu'il est de parti pris"}], "registre": "oral, tutoiement",
+                           "humour": "sur les choix du coach", "chute": "une phrase sèche", "signatures": ["son cri d'ouverture"]}), "essai"
+    for i in range(3):
+        r = plume.etudier("essai", "Créateur X", f"https://www.youtube.com/watch?v=vid{i}", "titre", demander=demander, ecouter=lambda u: "bla " * 200)
+        assert r and len(r["procedes"][0]["comment"]) <= 160
+    assert plume.etudier("essai", "Créateur X", "https://www.youtube.com/watch?v=vid0", demander=None, ecouter=None)["auteur"] == "Créateur X"   # déjà étudiée : aucun appel
+    assert plume.etudier("essai", "Y", "https://www.youtube.com/watch?v=muet", ecouter=lambda u: "", regarder=lambda u, c: {}) == {}
+    f = plume.fiche("essai")
+    assert "exagération assumée" in f and "à NE JAMAIS reprendre : son cri d'ouverture" in f and "3 vidéo(s)" in f
+    assert f.rstrip().endswith(recette_texte("plume.GARDE").rstrip()) and "ne vise jamais" in f
+    assert plume.pour("essai") == "" and plume.fiche("vide") == ""
+    src = (Path(__file__).parent.parent / "squabot" / "redacteur.py").read_text()
+    assert "plume.pour(cid)" in src
+    releve = recette_texte("plume.RELEVE")
+    assert "jamais ses" in releve and "ÉVITÉS" in releve
+
+
+def recette_texte(nom):
+    from squabot import recette
+    return recette.texte(nom)

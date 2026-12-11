@@ -266,6 +266,9 @@ def main(a):
     elif cmd == "reference":                        # 10/12 : étudier une vidéo de référence sans Gemini (rythme + planches)
         from .reference import etudier
         etudier(a[1], int(a[2]) if len(a) > 2 else 150)
+    elif cmd == "plume":                            # 11/12 : étudier la plume des créateurs nommés par chaque chaîne
+        from .plume import passage
+        passage(a[1] if len(a) > 1 else None)
     elif cmd == "reference-drive":                  # 10/12 : planches d'une vidéo déposée par le créateur dans le Drive
         from .reference import depuis_drive
         depuis_drive()

@@ -610,6 +610,11 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         dr = entraineur.pour(cid, "ecriture")
         if dr: sysmsg += "\n\n" + dr
     except Exception as e: print("  directives :", str(e)[:80], flush=True)
+    try:                                   # 11/12 : la plume des créateurs étudiés pour cette chaîne (plume.py), adaptée, jamais copiée
+        from . import plume
+        pl = plume.pour(cid)
+        if pl: sysmsg += "\n\n" + pl
+    except Exception as e: print("  plume :", str(e)[:80], flush=True)
     try:                                   # 07/12 : recettes des Shorts que le créateur a fait étudier par Gemini
         from . import montage_viral
         et = montage_viral.lecons_etudes()
