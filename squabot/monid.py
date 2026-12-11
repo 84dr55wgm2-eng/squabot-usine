@@ -13,19 +13,31 @@ def _compteur():
     return config.RACINE / "data" / "analyse" / "monid" / "compteur.json"
 
 
-def reste():
-    """(appels restants aujourd'hui, appels restants cette heure), en UTC : le gratuit se remet à zéro à 00:00 UTC."""
-    n = dt.datetime.now(dt.timezone.utc); j, h = n.strftime("%Y-%m-%d"), n.strftime("%Y-%m-%dT%H")
-    try: c = json.loads(_compteur().read_text())
-    except Exception: c = {}
-    return PAR_JOUR - (c.get(j) or 0), PAR_HEURE - (c.get(h) or 0)
+AUTRES_JOUR, AUTRES_HEURE = 400, 100   # TinyFish et les autres annoncent bien plus (500/heure) : marge large
 
 
-def _noter():
-    n = dt.datetime.now(dt.timezone.utc); j, h = n.strftime("%Y-%m-%d"), n.strftime("%Y-%m-%dT%H")
+def _cles(groupe):
+    n = dt.datetime.now(dt.timezone.utc); p = "" if groupe == "sft" else groupe + ":"
+    return p + n.strftime("%Y-%m-%d"), p + n.strftime("%Y-%m-%dT%H")
+
+
+def reste(groupe="sft"):
+    """(lancements restants aujourd'hui, cette heure) pour un fournisseur, en UTC. La limite gratuite la plus basse est
+    celle des outils « sft » (réseaux sociaux) ; chaque autre fournisseur a la sienne. Seuls les lancements comptent :
+    chercher un accès ou lire sa notice ne consomme rien."""
+    j, h = _cles(groupe)
     try: c = json.loads(_compteur().read_text())
     except Exception: c = {}
-    c = {k: v for k, v in c.items() if k in (j, h)}
+    pj, ph = (PAR_JOUR, PAR_HEURE) if groupe == "sft" else (AUTRES_JOUR, AUTRES_HEURE)
+    return pj - (c.get(j) or 0), ph - (c.get(h) or 0)
+
+
+def _noter(groupe="sft"):
+    n = dt.datetime.now(dt.timezone.utc); jour, heure = n.strftime("%Y-%m-%d"), n.strftime("%Y-%m-%dT%H")
+    j, h = _cles(groupe)
+    try: c = json.loads(_compteur().read_text())
+    except Exception: c = {}
+    c = {k: v for k, v in c.items() if k.split(":")[-1] in (jour, heure)}
     c[j] = (c.get(j) or 0) + 1; c[h] = (c.get(h) or 0) + 1
     _compteur().parent.mkdir(parents=True, exist_ok=True); _compteur().write_text(json.dumps(c))
 
@@ -60,9 +72,11 @@ def appeler(action, corps, envoyer=None):
         return 0, "accès payant : refusé"                 # jamais un centime : seuls les accès à 0 $ partent
     cle = os.environ.get("MONID_API_KEY", "")
     if not cle and not envoyer: return 0, "pas de clé"
-    j, h = reste()
-    if j <= 0 or h <= 0: return 0, "limite gratuite atteinte"
-    _noter()
+    if action == "run":
+        g = str(corps.get("provider") or "sft")
+        j, h = reste(g)
+        if j <= 0 or h <= 0: return 0, "limite gratuite atteinte"
+        _noter(g)
     if envoyer: return envoyer(action, corps)
     r = urllib.request.Request(f"{BASE}/{action}", data=json.dumps(corps).encode(), method="POST",
                                headers={"Authorization": f"Bearer {cle}", "Content-Type": "application/json", "User-Agent": "squabot"})
