@@ -2641,5 +2641,15 @@
   "motif": "fausse-alerte",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "cadre-tient-en-hauteur": {
+  "id": "cadre-tient-en-hauteur",
+  "symptome": "Banc du 11/12, vrai plan large de foot : le cadre resserré (zoom 1,3) rognait le but et le gardien en haut et montrait de la pelouse vide en bas ; sur les pingouins, la façade d'un bâtiment (prise pour un bus) devenait le sujet, et le bot resserrait de 1,5 sur un pingouin vu moins de la moitié du temps.",
+  "regle": "Un cadre resserré doit tenir l'action en largeur ET en hauteur, sinon on élargit. Un décor immobile qui remplit l'image n'est jamais le sujet. On ne resserre pas sur un sujet vu moins de 60 % du temps. Chaque règle de cadrage se vérifie sur les images du banc, en grand.",
+  "garde": "suivi.hauteurs + suivi.tenue_v dans suivi.cadre_qui_tient ; suivi.decor dans suivi.sujet ; seuil de présence dans suivi.cadre.",
+  "etape": "montage",
+  "motif": "banc",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

@@ -383,8 +383,22 @@ def sujet(s):
         centre = 1 - min(1.0, abs(sum(x[1] for x in pts) / len(pts) - 0.5) * 1.6)
         bouge = min(0.3, max(x[1] for x in pts) - min(x[1] for x in pts))
         return (surf ** 0.5) * pres * (0.5 + 0.5 * centre) * (1 + 2 * bouge) * POIDS.get(p["classe"], 0.8)
-    p = max(s["pistes"], key=note)
+    candidats = [p for p in s["pistes"] if not decor(p)] or s["pistes"]
+    p = max(candidats, key=note)
     return p if len(p["points"]) / n >= 0.3 else None
+
+
+ANIMES = {"personne", "oiseau", "chat", "chien", "cheval", "mouton", "vache", "éléphant", "ours", "zèbre", "girafe"}
+
+
+def decor(p):
+    """Une piste qui n'est pas un sujet mais le décor : un « véhicule » ou un objet qui remplit plus de 30 % de l'image et
+    touche au moins deux bords (11/12, banc : la façade d'un bâtiment prise pour un bus devenait le sujet des pingouins)."""
+    if p["classe"] in ANIMES: return False
+    pts = p["points"]; surf = sum(x[3] * x[4] for x in pts) / len(pts)
+    if surf < 0.3: return False
+    m = pts[len(pts) // 2]; g, d, h, b = m[1] - m[3] / 2, m[1] + m[3] / 2, m[2] - m[4] / 2, m[2] + m[4] / 2
+    return sum((g < 0.03, d > 0.97, h < 0.03, b > 0.97)) >= 2
 
 
 def foyer(s):
@@ -522,6 +536,43 @@ def expression(traj, maxi=10):
 TENUE_VOULUE = 0.9     # part du temps où l'action doit rester dans le cadre
 
 
+def hauteurs(s):
+    """Ce que l'action occupe en HAUTEUR à chaque instant : (haut, bas) en fractions de l'image — le groupe de joueurs le plus
+    dense, de la tête aux pieds, et le ballon quand il est vu près d'eux. None si personne n'est vu à cet instant."""
+    out = []
+    for det in (s or {}).get("brut") or []:
+        pers = [d for d in det if d[0] == "personne" and d[5] >= 0.25]
+        if not pers: out.append(None); continue
+        dens = [(sum(q[3] * q[4] for q in pers if abs(q[1] - d[1]) < 0.18), d) for d in pers]
+        m = max(dens, key=lambda z: z[0])[1]; proches = [q for q in pers if abs(q[1] - m[1]) < 0.18]
+        haut, bas = min(q[2] - q[4] / 2 for q in proches), max(q[2] + q[4] / 2 for q in proches)
+        for b in (d for d in det if d[0] == "ballon" and d[5] >= 0.15 and d[3] < 0.08 and any(abs(q[1] - d[1]) < 0.22 for q in pers)):
+            haut, bas = min(haut, b[2] - 0.02), max(bas, b[2] + 0.02)
+        out.append((max(0.0, haut), min(1.0, bas)))
+    return out
+
+
+def tenue_v(ys, cy, z, marge=0.02):
+    """Part des instants où l'action tient en hauteur dans le cadre resserré (centre cy, zoom z). Quand l'action est plus
+    haute que le cadre, il suffit que son milieu y soit."""
+    vus = [y for y in ys if y]
+    if not vus: return 1.0
+    haut, bas = cy - 0.5 / z, cy + 0.5 / z; ok = 0
+    for a, b in vus:
+        if b - a > 1 / z: ok += haut <= (a + b) / 2 <= bas
+        else: ok += a >= haut - marge and b <= bas + marge
+    return round(ok / len(vus), 3)
+
+
+def hauteurs_possibles(ys, z, cy0):
+    """Hauteurs de cadre à essayer : celle du resserrage habituel, le milieu médian de l'action, et entre les deux."""
+    vus = sorted((a + b) / 2 for a, b in (y for y in ys if y))
+    borne = lambda k: round(min(1 - 0.5 / z, max(0.5 / z, k)), 3)
+    if not vus: return [borne(cy0)]
+    med = vus[len(vus) // 2]
+    return sorted({borne(cy0), borne(med), borne((cy0 + med) / 2), borne(vus[len(vus) // 4]), borne(vus[3 * len(vus) // 4])})
+
+
 def cadre_qui_tient(s, xs):
     """Le cadre le plus serré qui garde l'action à l'image. Essai du 10/12 sur un vrai contre (1920×1080, longue passe) :
     resserré ×1,6, le cadre vertical ne couvre plus que 20 % de la largeur et le ballon en sort (tenue 77 %). Quand le jeu
@@ -529,12 +580,18 @@ def cadre_qui_tient(s, xs):
     → (zoom, hauteur, trajectoire, part du cadre, tenue)."""
     z0, cy0 = serrage(s); base = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"])); c = cibles(s, xs=xs)
     essais, mieux = [z0] + [z for z in (round((z0 + 1) / 2, 2), 1.0) if z < z0 - 0.05], None
+    ys = hauteurs(s)
     for z in essais:
         pc = base / z                                                  # cadre resserré = cadre plus étroit dans la source
         tr = trajectoire(s, xs=xs, part_cadre=pc)
         if not tr: continue
         tn = tenue([x for _, x in tr], c, pc)
         cy = 0.5 if z < 1.08 else min(1 - 0.5 / z, max(0.5 / z, cy0))
+        if z >= 1.08:
+            # 11/12 (banc, plan large : resserré ×1,3, le but et le gardien étaient rognés en haut au-dessus d'une pelouse vide)
+            # un cadre resserré doit tenir l'action AUSSI en hauteur : on prend la meilleure hauteur, et la tenue est la pire des deux
+            cy, tv = max(((k, tenue_v(ys, k, z)) for k in hauteurs_possibles(ys, z, cy)), key=lambda a: (a[1], -abs(a[0] - cy)))
+            tn = min(tn, tv)
         r = (1.0 if z < 1.08 else z, round(cy, 3), tr, pc, tn)
         if tn >= TENUE_VOULUE: return r
         if mieux is None or tn > mieux[4] + 0.02: mieux = r
@@ -565,6 +622,7 @@ def cadre(s):
     p = sujet(s)
     if p is None: return None, {}
     z, cy = serrage(s) if p["classe"] == "personne" else (1.0, 0.5)    # duel, joueur seul filmé de loin : même resserrage
+    if len(p["points"]) / max(1, len(s["instants"])) < 0.6: z, cy = 1.0, 0.5      # 11/12 : on ne resserre pas sur un sujet vu moins de 60 % du temps
     pc = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"])) / z
     xt = tete(s, p)                                                    # gros plan : on cadre le visage, pas le milieu du buste
     if xt is not None:
