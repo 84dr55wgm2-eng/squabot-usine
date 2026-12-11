@@ -5435,6 +5435,15 @@ def test_ballon_ne_saute_pas():
     assert suivi.tenue([x for _, x in tr], cible, 0.316) == 1.0
     e = suivi.expression(tr)
     assert f"if(lt(t,{ts[6]:.2f}),{tr[5][1]:.4f}," in e, e
+    # dans un plan CONTINU (aucune coupe lue sur l'image), la cible qui saute ne fait jamais sauter le cadre
+    tr2 = suivi.trajectoire({**s, "coupes": []}, xs=cible, part_cadre=0.316)
+    assert not suivi.SAUTS[0] and max(abs(b[1] - a[1]) for a, b in zip(tr2, tr2[1:])) < 0.2, tr2
+    # un regard isolé ailleurs (autre visage, faux ballon) ne fait pas sursauter la caméra, même à une coupe déclarée
+    blip = [0.4] * 5 + [0.85] + [0.4] * 6
+    tr3 = suivi.trajectoire({**s, "coupes": [ts[5], ts[6]]}, xs=blip, part_cadre=0.316)
+    assert max(x for _, x in tr3) - min(x for _, x in tr3) < 0.05, tr3
+    src = Path(suivi.__file__).read_text()
+    assert 's["coupes"]' in src and "ECART_COUPE" in src and "PLAN_MINI" in src
 
 
 def test_essai_jamais_sur_un_autre_evenement():

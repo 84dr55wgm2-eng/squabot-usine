@@ -274,7 +274,9 @@ def _regarder(cap, debut, t):
     if not ok: return None
     det, k = ballons(im, sans_tribunes(im, detecter(im, 0.12)))       # ballon trop petit pour l'image réduite : relu par tuiles
     vis = visages(im) if any(d[5] == 0 and d[3] - d[1] >= GROS_PLAN for d in det) else []
-    return [tuple(d[:6]) + (allure(im, d),) for d in det], k, vis          # 7e valeur : la signature de couleur du sujet
+    mini = cv2.calcHist([cv2.resize(im, (64, 36))], [0, 1, 2], None, [4, 4, 4], [0, 256] * 3).flatten()     # les couleurs de l'image entière :
+    mini = mini / max(1.0, float(mini.sum()))                                                             # servent à voir un changement de plan
+    return [tuple(d[:6]) + (allure(im, d),) for d in det], k, vis, mini    # 7e valeur des détections : la signature de couleur du sujet
 
 
 def _dedans(a, b):
@@ -409,6 +411,10 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5, adaptatif=True):
     s = {"pistes": _associer([(t, vus[t][0]) for t in instants]), "largeur": L, "hauteur": H, "instants": instants, "brut": brut,
          "ballons_fins": sum(vus[t][1] for t in instants), "visages": [vus[t][2] for t in instants],
          "regards_en_plus": len(instants) - max(2, int(duree * par_seconde)) if adaptatif else 0}
+    # 11/12 : les vrais changements de plan, lus sur l'image elle-même (l'image entière change d'un regard à l'autre) : la
+    # caméra virtuelle ne saute qu'à ces instants-là, jamais au milieu d'un plan continu
+    s["coupes"] = [t for a, t in zip(instants, instants[1:]) if len(vus[t]) > 3 and len(vus[a]) > 3 and t - a <= 0.45
+                   and float(abs(vus[t][3] - vus[a][3]).sum()) / 2 >= ECART_COUPE]
     # mémoire d'objet (memoire.py) : un sujet caché puis revu est le même sujet quand ses couleurs le confirment, et chaque
     # absence a une explication (caché derrière qui, sorti du cadre, incertain, perdu)
     from . import memoire
@@ -459,6 +465,8 @@ def decor(p):
 
 
 SAUT_BALLON, TIRE_GROUPE = 0.22, 0.05      # déplacement plausible du ballon entre deux regards ; décalage maxi dû aux joueurs
+ECART_COUPE = 0.18                        # part des couleurs de l'image qui change d'un regard à l'autre à un changement de plan (mesuré : coupes 0,20-0,29, panoramiques ≤ 0,12)
+PLAN_MINI = 0.5                           # un plan dure au moins une demi-seconde : en dessous, c'est une erreur de regard
 SAUT_PLAN = 0.30                          # la cible saute de plus d'un tiers de l'image d'un regard à l'autre : changement de plan
 
 
@@ -581,12 +589,19 @@ def trajectoire(s, piste=None, part_cadre=None, xs=None):
     ts = s["instants"]
     # 11/12 : un changement de plan au milieu du passage (plan large → ralenti serré) : la caméra ne glisse pas d'un plan à
     # l'autre, elle se pose d'un coup sur le nouveau. Chaque plan a sa propre course de caméra.
-    bornes = [0] + [i for i in range(1, len(brut)) if abs(brut[i] - brut[i - 1]) >= SAUT_PLAN and ts[i] - ts[i - 1] <= 0.45] + [len(brut)]
+    vise = list(brut)
+    coupes = {round(t, 3) for t in s["coupes"]} if isinstance(s.get("coupes"), list) else None      # None : images non lues (essais, anciens suivis)
+    for _ in range(3):                      # un aller-retour éclair (un regard ou deux sur un autre visage, un faux ballon) n'est pas
+        bornes = [0] + [i for i in range(1, len(vise)) if abs(vise[i] - vise[i - 1]) >= SAUT_PLAN and ts[i] - ts[i - 1] <= 0.45
+                        and (coupes is None or round(ts[i], 3) in coupes)] + [len(vise)]
+        courts = [(d, f) for d, f in zip(bornes, bornes[1:]) if d > 0 and ts[min(f, len(ts) - 1)] - ts[d] < PLAN_MINI]
+        if not courts: break                # un plan : la caméra reste où elle était (banc du 11/12 : cadre qui sursautait 0,2 s)
+        d, f = courts[0]; vise[d:f] = [vise[d - 1]] * (f - d)
     meilleur = None
     for v in VITESSES:
         cam = []
         for d, f in zip(bornes, bornes[1:]):
-            tb, bb = ts[d:f], brut[d:f]
+            tb, bb = ts[d:f], vise[d:f]
             lisse = [sum(bb[max(0, i - 2):i + 3]) / len(bb[max(0, i - 2):i + 3]) for i in range(len(bb))]
             aller, retour = _camera(tb, lisse, part_cadre, v), _camera(tb, lisse, part_cadre, v, -1)
             c = [min(1 - part_cadre / 2, max(part_cadre / 2, (a + b) / 2)) for a, b in zip(aller, retour)]
