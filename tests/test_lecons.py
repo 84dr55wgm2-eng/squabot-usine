@@ -4524,6 +4524,10 @@ def test_carte_identite_par_chaine():
     assert "<svg" in h.split('id="doigt"')[1][:80] and "rotation:540" in h and "Ma ligne" in h and '"#FFE500"' in h
     ids = [appel.identite(c) for c in ("frigodrama", "story2fou", "wtfclub", "glitch2fou")]
     assert len({i["pointeur"] for i in ids}) == 4 and len({i["effet"] for i in ids}) == 4 and all(i["pointeur"] in appel.POINTEURS for i in ids)
+    for act in ("abonne", "like", "commente", "partage"):          # « je veux rien de commun » : texte, icône et ligne par chaîne
+        assert len({tuple(i["boutons"][act]) for i in ids}) == 4 and len({i["icones"][act] for i in ids}) == 4 and len({i["lignes"][act] for i in ids}) == 4
+        assert all(i["icones"][act] in appel.SVG for i in ids)
+    assert "min-width:501px" in appel.carte_html("partage", "T", None, 3, False, ident={"boutons": {"partage": ["Passe", "Passe réussie"]}})
 
 
 def test_x_menage(tmp_path, monkeypatch):

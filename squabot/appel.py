@@ -288,6 +288,22 @@ SVG = {
     "pouce": '<path d="M7 21H4V10h3zm2 0h8.5a2 2 0 0 0 2-1.6l1.3-6.4A2 2 0 0 0 18.8 10H14l1-4.5A1.8 1.8 0 0 0 11.8 4L9 10z" />',
     "bulle": '<path d="M4 5h16v11H9l-5 4z" />',
     "partage": '<path d="M14 5l7 7-7 7v-4c-6 0-9 2-11 6 1-7 4-11 11-12z" />',
+    "toque": '<path d="M7 18h10v3H7z M6 16v-3.500A4 4 0 0 1 7.500 5a4.500 4.500 0 0 1 9 0A4 4 0 0 1 18 12.500V16z" />',
+    "coeur": '<path d="M12 21s-7.500-4.600-9.300-9.200C1.400 8.300 3.300 5 6.600 5c2 0 3.400 1 5.400 3 2-2 3.400-3 5.400-3 3.300 0 5.200 3.300 3.900 6.800C19.500 16.400 12 21 12 21z" />',
+    "couverts": '<path d="M6 2v7a2 2 0 0 0 1.500 1.900V22h2V10.900A2 2 0 0 0 11 9V2H9.800v5.500H9V2H8v5.500h-.8V2z M15 2c2.200 1 3.500 3.500 3.500 7v4H17v9h-2z" />',
+    "part": '<path d="M3 6.500c6-3 12-3 18 0L12 22z" />',
+    "stylo": '<path d="M4 19l1-4L16.500 3.500l3 3L8 18z M3 22h18v-1.800H3z" />',
+    "flamme": '<path d="M12 2c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.500 1 2.300 2 2.500C10.500 8 11 5 12 2z" />',
+    "megaphone": '<path d="M3 10v4h3l6 4V6L6 10z M15 8.500a4 4 0 0 1 0 7z M17.500 5.500a8 8 0 0 1 0 13l-1-1.200a6.400 6.400 0 0 0 0-10.600z" />',
+    "passe": '<path d="M4 5l8 7-8 7z M12 5l8 7-8 7z" />',
+    "etoile": '<path d="M12 2l2.900 6.300 6.900.8-5.100 4.700 1.400 6.800L12 17.200l-6.100 3.400 1.400-6.800L2.200 9.100l6.900-.8z" />',
+    "eclair": '<path d="M13 2L4 14h6l-1 8 9-12h-6z" />',
+    "bulle_ronde": '<path d="M12 3c5 0 9 3.400 9 7.500S17 18 12 18c-1 0-2-.1-2.900-.4L4 21l1.300-4.600C3.900 15 3 13.300 3 10.500 3 6.400 7 3 12 3z" />',
+    "fusee": '<path d="M12 2c3 2 5 6 5 10l2 3v3h-4l-1 2h-4l-1-2H5v-3l2-3c0-4 2-8 5-10z" />',
+    "manette": '<path d="M6 8h12a4 4 0 0 1 4 4v3a3 3 0 0 1-5.500 1.700L15.500 15h-7l-1 1.700A3 3 0 0 1 2 15v-3a4 4 0 0 1 4-4z" />',
+    "coupe": '<path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.5A5 5 0 0 1 13 14.900V18h3v3H8v-3h3v-3.100A5 5 0 0 1 8.500 12H8a4 4 0 0 1-4-4V5h3z" />',
+    "tchat": '<path d="M3 4h18v12h-8v4H9v-4H3z" />',
+    "plus": '<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" />',
     "coche": '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
 }
 
@@ -326,6 +342,10 @@ def carte_html(action, nom, avatar, duree, fin, police_rel="Mont.ttf", ident=Non
     b, fait, ligne, ic = TEXTES.get(action, TEXTES["abonne"])
     I = {**IDENT, **(ident or {})}
     ligne = (I.get("lignes") or {}).get(action) or ligne
+    bf = (I.get("boutons") or {}).get(action)      # 11/12 (créateur : « je veux rien de commun ») : texte et icône du bouton par chaîne
+    if isinstance(bf, (list, tuple)) and len(bf) == 2: b, fait = bf
+    ic = (I.get("icones") or {}).get(action) if (I.get("icones") or {}).get(action) in SVG else ic
+    larg = max(330, 150 + 27 * max(len(b), len(fait)))      # le bouton s'élargit pour le texte le plus long des deux états
     rc, rb, ra, angle, ombre = FORMES.get(I["forme"], FORMES["pilule"])
     ombre = ombre.format(accent=I["accent"])
     bord = f"border:{I['bord']};" if I.get("bord") else ""
@@ -378,7 +398,7 @@ def carte_html(action, nom, avatar, duree, fin, police_rel="Mont.ttf", ident=Non
  border-radius:{rc}px;padding:28px 34px 28px 28px;box-shadow:{ombre};white-space:nowrap;opacity:0}}
 .av{{width:150px;height:150px;border-radius:{ra};object-fit:cover;flex-shrink:0;{anneau}}} .ini{{background:{I["accent"]};color:#fff;font-size:80px;display:flex;align-items:center;justify-content:center}}
 .nom{{font-size:54px;color:{I["encre"]};line-height:1.15;letter-spacing:-.01em;{ital}transform-origin:left}} .ligne{{font-size:35px;color:{I["sous"]};line-height:1.2}}
-#btn{{position:relative;height:110px;min-width:330px;padding:0 40px;border-radius:{rb}px;background:{I["bouton"]};display:flex;align-items:center;justify-content:center;margin-left:12px}}
+#btn{{position:relative;height:110px;min-width:{larg}px;padding:0 40px;border-radius:{rb}px;background:{I["bouton"]};display:flex;align-items:center;justify-content:center;margin-left:12px}}
 .t{{position:absolute;transform:skewX({-penche}deg);display:flex;align-items:center;gap:14px;font-size:42px;color:{I["texte_bouton"]}}} .t svg{{width:46px;height:46px;fill:{I["texte_bouton"]}}}
 #t2{{opacity:0;color:{I["texte_fait"]}}} #t2 svg path{{stroke:{I["texte_fait"]}}} #doigt{{position:absolute;{css_ptr}opacity:0}} #doigt svg{{width:100%;height:100%}}
 #onde{{position:absolute;width:96px;height:96px;border-radius:50%;border:6px solid #fff;opacity:0}}
