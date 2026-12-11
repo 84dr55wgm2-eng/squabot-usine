@@ -5893,11 +5893,11 @@ def test_monid_reste_gratuit(tmp_path, monkeypatch):
     from squabot import monid, config
     monkeypatch.setattr(config, "RACINE", tmp_path)
     monkeypatch.delenv("MONID_API_KEY", raising=False)
-    assert monid.appeler("run", {}) == (0, "pas de clé")
+    assert monid.appeler("run", {"endpoint": "/free/x"}) == (0, "pas de clé")
     vus = []
     env = lambda a, c: (vus.append(a), (200, {"ok": True}))[1]
-    for _ in range(monid.PAR_HEURE): assert monid.appeler("run", {}, env)[0] == 200
-    assert monid.appeler("run", {}, env) == (0, "limite gratuite atteinte") and len(vus) == monid.PAR_HEURE
+    for _ in range(monid.PAR_HEURE): assert monid.appeler("run", {"endpoint": "/free/x"}, env)[0] == 200
+    assert monid.appeler("run", {"endpoint": "/free/x"}, env) == (0, "limite gratuite atteinte") and len(vus) == monid.PAR_HEURE
     assert monid.PAR_JOUR < 200 and monid.PAR_HEURE < 50
     f = monid.forme({"data": [{"texte": "secret", "n": 3}], "id": "abc"})
     assert "secret" not in str(f) and "abc" not in str(f) and f["data"][0] == {"texte": "str", "n": "int"}
