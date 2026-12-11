@@ -2811,5 +2811,15 @@
   "motif": "couvre le visage",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "ballon-ne-saute-pas": {
+  "id": "ballon-ne-saute-pas",
+  "symptome": "Vidéo Ronaldo du 12/12 : pendant le but de Rakan, le cadre vertical montrait une pelouse vide, ballon hors image.",
+  "regle": "Le ballon est suivi en largeur ET en hauteur : un ballon apparu loin du vrai (filet, panneau) est un faux. Les joueurs autour décalent le cadre de 5 % au plus. À un changement de plan, le cadre se pose d'un coup au lieu de glisser.",
+  "garde": "suivi.foyer (SAUT_BALLON, TIRE_GROUPE), suivi.trajectoire (SAUT_PLAN, un trajet de caméra par plan), suivi.expression (saut sans glissement)",
+  "etape": "fabrication",
+  "motif": "cadre sur pelouse vide",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

@@ -458,6 +458,10 @@ def decor(p):
     return sum((g < 0.03, d > 0.97, h < 0.03, b > 0.97)) >= 2
 
 
+SAUT_BALLON, TIRE_GROUPE = 0.22, 0.05      # déplacement plausible du ballon entre deux regards ; décalage maxi dû aux joueurs
+SAUT_PLAN = 0.30                          # la cible saute de plus d'un tiers de l'image d'un regard à l'autre : changement de plan
+
+
 def foyer(s):
     """Où regarder à chaque instant quand il n'y a pas UN sujet mais une ACTION (match, course, foule). → ([x ou None], genre) ou (None, "").
     Plan large de sport = au moins 4 personnes petites à l'image la moitié du temps. Le foyer est alors :
@@ -479,11 +483,19 @@ def foyer(s):
             m = max(dens, key=lambda z: z[0])[1]; proches = [q for q in pers if abs(q[1] - m[1]) < 0.18]
             groupe = sum(q[1] * q[3] * q[4] for q in proches) / max(1e-6, sum(q[3] * q[4] for q in proches))
         ballons = [d for d in det if d[0] == "ballon" and d[5] >= 0.15 and d[3] < 0.08 and any(abs(q[1] - d[1]) < 0.22 for q in pers)]
+        if ballons and vu_ballon is not None and t - vu_ballon[0] <= 0.45:
+            # 11/12 (but de Rakan, planche regardée : cadre sur une pelouse vide, ballon hors image) : un ballon ne saute pas
+            # d'un bout à l'autre de l'image en un instant. On le suit en x ET en y ; un « ballon » apparu loin du vrai
+            # (filet, panneau, tête) est un faux, sauf s'il est seul et très net (changement de plan).
+            pres = [d for d in ballons if abs(d[1] - vu_ballon[1]) <= SAUT_BALLON and abs(d[2] - vu_ballon[2]) <= SAUT_BALLON]
+            ballons = pres or [d for d in ballons if d[5] >= 0.45 and len(ballons) == 1]
         if ballons:
-            b = max(ballons, key=lambda d: d[5]) if vu_ballon is None else min(ballons, key=lambda d: abs(d[1] - vu_ballon[1]))
-            vu_ballon = (t, b[1]); n_ballon += 1
-            xs.append(b[1] if groupe is None else 0.7 * b[1] + 0.3 * groupe)            # le ballon mène, les joueurs autour restent dans le cadre
-        elif vu_ballon and t - vu_ballon[0] <= 0.8: xs.append(vu_ballon[1] if groupe is None else 0.5 * vu_ballon[1] + 0.5 * groupe)
+            b = max(ballons, key=lambda d: d[5]) if vu_ballon is None else min(ballons, key=lambda d: abs(d[1] - vu_ballon[1]) + abs(d[2] - vu_ballon[2]))
+            vu_ballon = (t, b[1], b[2]); n_ballon += 1
+            # le ballon mène : les joueurs autour décalent le cadre d'au plus TIRE_GROUPE, jamais assez pour sortir le ballon
+            xs.append(b[1] if groupe is None else b[1] + max(-TIRE_GROUPE, min(TIRE_GROUPE, 0.3 * (groupe - b[1]))))
+        elif vu_ballon and t - vu_ballon[0] <= 0.8:
+            xs.append(vu_ballon[1] if groupe is None else vu_ballon[1] + max(-2 * TIRE_GROUPE, min(2 * TIRE_GROUPE, 0.5 * (groupe - vu_ballon[1]))))
         else: xs.append(groupe)
     if all(x is None for x in xs): return None, ""
     return xs, ("ballon" if n_ballon >= 0.25 * len(xs) else "groupe")
@@ -550,6 +562,7 @@ def tenue(centres, cible, part_cadre, marge=0.08):
     return round(sum(1 for c, x in zip(centres, cible) if abs(x - c) <= demi + 1e-9) / max(1, len(cible)), 3)
 
 
+SAUTS = [set()]                    # instants (du dernier passage calculé) où le cadre saute : changement de plan
 VITESSES = (0.28, 0.42, 0.6)       # part de la largeur par seconde : la plus douce qui garde l'action dans le cadre
 
 
@@ -566,15 +579,22 @@ def trajectoire(s, piste=None, part_cadre=None, xs=None):
     if part_cadre is None: part_cadre = min(1.0, s["hauteur"] * 9 / 16 / max(1, s["largeur"]))      # largeur du cadre 9:16 dans la source
     if part_cadre >= 0.98: return None                                 # source déjà verticale : rien à suivre
     ts = s["instants"]
-    lisse = [sum(brut[max(0, i - 2):i + 3]) / len(brut[max(0, i - 2):i + 3]) for i in range(len(brut))]
+    # 11/12 : un changement de plan au milieu du passage (plan large → ralenti serré) : la caméra ne glisse pas d'un plan à
+    # l'autre, elle se pose d'un coup sur le nouveau. Chaque plan a sa propre course de caméra.
+    bornes = [0] + [i for i in range(1, len(brut)) if abs(brut[i] - brut[i - 1]) >= SAUT_PLAN and ts[i] - ts[i - 1] <= 0.45] + [len(brut)]
     meilleur = None
     for v in VITESSES:
-        aller, retour = _camera(ts, lisse, part_cadre, v), _camera(ts, lisse, part_cadre, v, -1)
-        cam = [min(1 - part_cadre / 2, max(part_cadre / 2, (a + b) / 2)) for a, b in zip(aller, retour)]
-        cam = [sum(cam[max(0, i - 1):i + 2]) / len(cam[max(0, i - 1):i + 2]) for i in range(len(cam))]
+        cam = []
+        for d, f in zip(bornes, bornes[1:]):
+            tb, bb = ts[d:f], brut[d:f]
+            lisse = [sum(bb[max(0, i - 2):i + 3]) / len(bb[max(0, i - 2):i + 3]) for i in range(len(bb))]
+            aller, retour = _camera(tb, lisse, part_cadre, v), _camera(tb, lisse, part_cadre, v, -1)
+            c = [min(1 - part_cadre / 2, max(part_cadre / 2, (a + b) / 2)) for a, b in zip(aller, retour)]
+            cam += [sum(c[max(0, i - 1):i + 2]) / len(c[max(0, i - 1):i + 2]) for i in range(len(c))]
         t = tenue(cam, brut, part_cadre)
         if meilleur is None or t > meilleur[0] + 0.02: meilleur = (t, cam)
         if t >= 0.92: break
+    SAUTS[0] = {round(ts[i], 2) for i in bornes[1:-1]}
     return [(round(t, 2), round(x, 4)) for t, x in zip(ts, meilleur[1])]
 
 
@@ -582,10 +602,15 @@ def expression(traj, maxi=10):
     """La trajectoire en expression ffmpeg de `t` (interpolation entre au plus `maxi` points). Constante → simple nombre."""
     if not traj: return None
     if max(x for _, x in traj) - min(x for _, x in traj) < 0.012: return f"{sum(x for _, x in traj) / len(traj):.4f}"
+    sauts = {t for t, _ in traj} & set(SAUTS[0])
     pas = max(1, (len(traj) - 1) // (maxi - 1)); cles = traj[::pas]
     if cles[-1] != traj[-1]: cles.append(traj[-1])
+    for i, (t, x) in enumerate(traj):               # un saut de plan garde ses deux bords : l'instant d'avant et celui d'après
+        if t in sauts: cles += [traj[i - 1], traj[i]]
+    cles = sorted(set(cles))
     e = f"{cles[-1][1]:.4f}"
     for (t0, x0), (t1, x1) in reversed(list(zip(cles, cles[1:]))):
+        if t1 in sauts: e = f"if(lt(t,{t1:.2f}),{x0:.4f},{e})"; continue       # pas de glissement à travers la coupe
         e = f"if(lt(t,{t1:.2f}),{x0:.4f}+({x1 - x0:.4f})*(t-{t0:.2f})/{max(0.01, t1 - t0):.2f},{e})"
     return f"({e})"
 
