@@ -41,6 +41,17 @@ def note_image(chemin):
     return float(min(lap, 2500) ** 0.5 * (1 + couleur / 40) * sombre)
 
 
+def detail_fin(image):
+    """11/12 (miniature Ronaldo regardée en grand : joueurs filmés de loin, agrandis jusqu'à la bouillie). La netteté RÉELLE
+    d'une image déjà agrandie : ce qu'elle perd quand on la réduit de moitié puis qu'on la ré-agrandit. Une image tirée d'un
+    petit clip ne perd presque rien (≈ 0,5), un vrai gros plan net perd beaucoup (≥ 2). → nombre, 1 = moyen."""
+    import numpy as np
+    im = (image if hasattr(image, "convert") else Image.open(image)).convert("L").resize((1080, 1920), Image.BOX)
+    g = np.asarray(im, dtype=np.float32)
+    p = np.asarray(im.resize((540, 960), Image.BOX).resize((1080, 1920), Image.BILINEAR), dtype=np.float32)
+    return float(np.abs(g - p).mean())
+
+
 def sujet_en_grand(chemin):
     """11/12 (miniatures regardées en grand : un plateau télé entre deux bandes floues, un terrain vide vu de loin) :
     ce qui fait cliquer est un VISAGE ou un sujet en gros plan, plein cadre. → multiplicateur de la note :
@@ -102,9 +113,14 @@ def _stabilite(a, b):
 
 def meilleure_image(images):
     """L'image qui fera la miniature : nette, colorée, stable, sujet en grand ; celles du début (l'accroche) favorisées."""
+    return classer(images)[0]
+
+
+def classer(images):
+    """Les images candidates, de la meilleure à la moins bonne (même note que `meilleure_image`)."""
     n = len(images)
-    return max(images, key=lambda f: note_image(f) * STABLE.get(str(f), 1.0) ** 2 * sujet_en_grand(f)
-               * (1.3 if images.index(f) < max(1, n * 0.4) else 1.0))
+    return sorted(images, reverse=True, key=lambda f: note_image(f) * STABLE.get(str(f), 1.0) ** 2 * sujet_en_grand(f) * min(1.3, max(0.3, detail_fin(f)))
+                  * (1.3 if images.index(f) < max(1, n * 0.4) else 1.0))
 
 
 def verticale(sortie, images, titre, couleurs):

@@ -78,7 +78,7 @@ def cadre_sujet(image, zoom_max=1.7):
     L, Ht = image.size
     cible = W / H
     l0 = min(L, int(Ht * cible)); h0 = int(l0 / cible)
-    boite, haut = None, 0.0
+    boite, haut, visage = None, 0.0, False
     try:
         import cv2, numpy as np
         from . import suivi
@@ -87,6 +87,7 @@ def cadre_sujet(image, zoom_max=1.7):
         if vs:
             cx, cy, l, h = max(vs, key=lambda v: v[2] * v[3])[:4]
             boite, haut = (cx - l * 1.6, cy - h * 1.3, cx + l * 1.6, cy + h * 2.6), h * 3.9
+            visage = True
         else:
             ds = [d for d in suivi.detecter(im, 0.35) if int(d[5]) in suivi.VIVANTS]
             if ds:
@@ -94,11 +95,25 @@ def cadre_sujet(image, zoom_max=1.7):
     except Exception: pass
     if not boite: return ((L - l0) // 2, (Ht - h0) // 2, (L - l0) // 2 + l0, (Ht - h0) // 2 + h0), None
     # le sujet doit occuper ~55 % de la hauteur du cadre
+    # 11/12 : on n'agrandit que ce qui a du détail à montrer (image molle → pas de zoom, image très nette → zoom entier)
+    try:
+        from . import miniature as _m
+        zoom_max = min(zoom_max, max(1.0, 0.6 + 0.6 * _m.detail_fin(image)))
+    except Exception: pass
     z = min(zoom_max, max(1.0, 0.55 / max(0.05, haut * Ht / h0)))
     l, h = l0 / z, h0 / z
     cx, cy = (boite[0] + boite[2]) / 2 * L, (boite[1] + boite[3]) / 2 * Ht
     x = min(max(0, cx - l / 2), L - l); y = min(max(0, cy - h * 0.56), Ht - h)
+    # la bande de la TÊTE dans le cadre (0 = tout en haut) : le visage lui-même, sinon le tiers haut du sujet
+    hb = boite[3] - boite[1]
+    y0, y1 = (boite[1] + hb / 3.9 * 0.8, boite[1] + hb / 3.9 * 1.8) if visage else (boite[1], boite[1] + hb * 0.3)
+    t0, t1 = (y0 * Ht - y) / h, (y1 * Ht - y) / h
+    SOMMET[0] = (float(t0), float(t1))
     return (int(x), int(y), int(x + l), int(y + h)), float((cy - y) / h)
+
+
+SOMMET = [None]
+ZONE_HAUT, ZONE_BAS = (0.08, 0.52), (0.40, 0.86)      # où se pose le bloc de texte (parts de la hauteur), mesuré sur les rendus
 
 
 def _b64(chemin, mime):
@@ -153,10 +168,17 @@ def composer(sortie, image, titre, theme, reglages=None):
     from playwright.sync_api import sync_playwright
     sortie = Path(sortie); s = style_de(theme, reglages)
     im = Image.open(image).convert("RGB")
+    SOMMET[0] = None
     boite, cy = cadre_sujet(im)
     im = im.crop(boite).resize((W, H), Image.LANCZOS)
     fond = sortie.with_name(sortie.stem + "_fond.jpg"); im.save(fond, quality=93)
-    en_bas = cy is not None and cy < 0.42                    # sujet en haut du cadre : le texte descend
+    # 11/12 (miniatures regardées : « DE » posé sur la tête du joueur, puis le bloc du bas posé sur les joueurs) : le texte va
+    # du côté où il couvre le MOINS la tête. Bloc du haut ≈ 8-52 % de la hauteur, bloc du bas ≈ 40-86 %.
+    couvert, en_bas = 0.0, cy is not None and cy < 0.42
+    if SOMMET[0]:
+        t0, t1 = SOMMET[0]; part = lambda a, b: max(0.0, min(t1, b) - max(t0, a)) / max(0.01, t1 - t0)
+        en_bas = part(*ZONE_BAS) < part(*ZONE_HAUT) - 0.05
+        couvert = part(*(ZONE_BAS if en_bas else ZONE_HAUT))
     mesure = {}
     with sync_playwright() as pw:
         b = pw.chromium.launch(**({"executable_path": os.environ["SQUABOT_CHROMIUM"]} if os.environ.get("SQUABOT_CHROMIUM") else {}))
@@ -169,5 +191,5 @@ def composer(sortie, image, titre, theme, reglages=None):
             echelle *= min(1.5, LISIBLE / max(1.0, petit))      # le mot fort illisible en petit : on grossit
         pg.screenshot(path=str(sortie), type="jpeg", quality=93); b.close()
     fond.unlink(missing_ok=True)
-    return {"fort_petit": round(mesure.get("fort", 0) * PETIT / W, 1), "texte": "bas" if en_bas else "haut",
+    return {"fort_petit": round(mesure.get("fort", 0) * PETIT / W, 1), "texte": "bas" if en_bas else "haut", "tete_couverte": round(couvert, 2),
             "recadre": list(boite), "style": PAR_THEME.get(str(theme), "wtf")}

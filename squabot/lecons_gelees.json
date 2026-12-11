@@ -2831,5 +2831,15 @@
   "motif": "essai sur un autre match",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "miniature-nette-et-tete-libre": {
+  "id": "miniature-nette-et-tete-libre",
+  "symptome": "Miniature de la vidéo Ronaldo : joueurs filmés de loin agrandis jusqu'à la bouillie, texte posé sur les joueurs.",
+  "regle": "La miniature prend une image qui a du détail réel, n'agrandit que ce qui est net, et pose le texte du côté qui couvre le moins la tête ; la fabrique essaie les trois meilleures images.",
+  "garde": "miniature.detail_fin, miniature.classer, miniature_html.cadre_sujet (zoom plafonné par la netteté), miniature_html.composer (tete_couverte), fabrique.faire_miniature",
+  "etape": "fabrication",
+  "motif": "miniature floue",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

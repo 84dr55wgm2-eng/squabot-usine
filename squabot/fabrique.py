@@ -1387,9 +1387,15 @@ def faire_miniature(v, dossier, fichiers, th, candidats=()):
     if candidats:
         try:                                         # 11/12 : composée comme une affiche (polices modernes, sujet en gros plan)
             from . import miniature_html
-            choisie = miniature.meilleure_image(list(candidats))
-            mes = miniature_html.composer(dossier / "miniature.jpg", choisie, m.get("titre") or v["titre"], config.compte(v["compte"]).get("theme"),
-                                          (th.get("style_visuel") or {}).get("miniature"))
+            # 11/12 : on essaie les trois meilleures images et on garde la première où le texte ne couvre pas la tête
+            mes, choisie = None, None
+            for cand in miniature.classer(list(candidats))[:3]:
+                m2 = miniature_html.composer(dossier / "miniature_essai.jpg", cand, m.get("titre") or v["titre"], config.compte(v["compte"]).get("theme"),
+                                             (th.get("style_visuel") or {}).get("miniature"))
+                if mes is None or m2.get("tete_couverte", 0) < mes.get("tete_couverte", 0) - 0.1:
+                    mes, choisie = m2, cand; (dossier / "miniature_essai.jpg").replace(dossier / "miniature.jpg")
+                if mes.get("tete_couverte", 0) <= 0.25: break
+            (dossier / "miniature_essai.jpg").unlink(missing_ok=True)
             v["miniature_mesures"] = mes
             print(f"  miniature affiche : {Path(choisie).name} {mes}", flush=True); return
         except Exception as e:
