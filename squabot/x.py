@@ -140,6 +140,7 @@ def comptes_suivis(conf=None):
     moi = c.pop("compte_bot", None)
     if moi:
         for a in abonnements(moi, conf):
+            if a["pseudo"] not in etat: etat[a["pseudo"]] = {"depuis": datetime.date.today().isoformat()}      # nouveau : à l'essai
             e = etat.setdefault(a["pseudo"], {}); e.update(nom=a["nom"], bio=a["bio"])
             if a.get("abonnes") is not None: e["abonnes"] = a["abonnes"]
     chaines = config.comptes()
@@ -306,10 +307,18 @@ def rendement():
     return n
 
 
-def delai_compte(clips):
-    """Heures entre deux lectures d'un compte : 3 h s'il nous a déjà donné 8 clips ou plus, 6 h s'il en a donné au moins
-    un, 24 h sinon (11/12, créateur : « un clip posté le matin vu le soir, c'est trop tard »)."""
-    return 3 if clips >= 8 else 6 if clips >= 1 else 24
+ESSAI_JOURS = 5      # 11/12 : mesuré sur nos 145 comptes — dans les catégories utiles, 9 comptes sur 10 ne restent jamais plus de 5 jours sans poster
+
+
+def delai_compte(clips, age_jours=99, theme=None):
+    """Heures entre deux lectures d'un compte (11/12, créateur : « 14 jours c'est trop long, on utilise les quotas ailleurs »).
+    3 h s'il nous a donné 8 clips ou plus, 6 h s'il en a donné au moins un ; un compte nouveau est à l'essai 5 jours
+    (6 h) ; passé ce délai sans un seul clip retenu, il est mis en veille : relu une fois par semaine, pour revenir s'il
+    change. La veille d'outils reste à une fois par jour (elle ne sert pas aux clips)."""
+    if theme == "veille_outils": return 24
+    if clips >= 8: return 3
+    if clips >= 1 or age_jours < ESSAI_JOURS: return 6
+    return 168
 
 
 def a_relire(etat, par_passage, maintenant=None, rend=None):
@@ -320,7 +329,9 @@ def a_relire(etat, par_passage, maintenant=None, rend=None):
     for ps, e in etat.items():
         try: age = (maintenant - datetime.datetime.fromisoformat(e.get("lu_le") or "2000-01-01")).total_seconds() / 3600
         except ValueError: age = 1e6
-        r = age / delai_compte(rend.get(ps.lower(), 0))
+        try: connu = (maintenant - datetime.datetime.fromisoformat(e["depuis"])).total_seconds() / 86400 if e.get("depuis") else 99
+        except ValueError: connu = 99
+        r = age / delai_compte(rend.get(ps.lower(), 0), connu, e.get("theme"))
         if r >= 1: retard[ps] = r
     return sorted(retard, key=lambda p: -retard[p])[:par_passage]
 

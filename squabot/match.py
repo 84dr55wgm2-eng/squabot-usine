@@ -76,3 +76,15 @@ def faits(texte, **k):
     for l in out:
         if l not in vus: vus.add(l); net.append(l.strip())
     return net[:24]
+
+
+def recents(jours=2, ligues=LIGUES, quand=None):
+    """Les matchs des derniers jours → ["Équipe A - Équipe B (ligue, date)"] (pour vérifier la source)."""
+    quand = quand or datetime.datetime.utcnow(); out = []
+    for j in range(jours + 1):
+        d = (quand - datetime.timedelta(days=j)).strftime("%Y%m%d")
+        for lg in ligues:
+            try: ev = _get(f"{BASE}/{lg}/scoreboard?dates={d}").get("events") or []
+            except Exception as e: out.append(f"{lg} {d} : illisible ({str(e)[:60]})"); continue
+            out += [f"{e.get('name')} ({lg}, {d})" for e in ev]
+    return out

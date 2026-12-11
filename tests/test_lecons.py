@@ -4554,7 +4554,8 @@ def test_x_menage(tmp_path, monkeypatch):
 
 def test_x_cadence_et_reserve(tmp_path, monkeypatch):
     """11/12 (créateur : « toutes les 12 h c'est trop tard », « un clip téléchargé, il peut pas le mémoriser ? ») : les
-    comptes qui nous donnent des clips sont relus toutes les 3 h, les autres toutes les 6 h ou 24 h, 20 au plus par
+    comptes qui nous donnent des clips sont relus toutes les 3 h ou 6 h, un nouveau est à l'essai 5 jours, un compte
+    sans aucun clip retenu passe en veille (1 fois par semaine), 20 au plus par
     passage ; le fichier d'un clip rangé en réserve est repris sans rien demander à 𝕏."""
     import datetime, subprocess
     from squabot import x, reserve
@@ -4563,9 +4564,12 @@ def test_x_cadence_et_reserve(tmp_path, monkeypatch):
     etat = {"Bon": {"lu_le": il_y_a(4)}, "Moyen": {"lu_le": il_y_a(4)}, "Moyen2": {"lu_le": il_y_a(7)},
             "Rien": {"lu_le": il_y_a(20)}, "Rien2": {"lu_le": il_y_a(30)}, "Neuf": {}}
     rend = {"bon": 12, "moyen": 2, "moyen2": 1}
-    assert x.a_relire(etat, 20, t, rend) == ["Neuf", "Bon", "Rien2", "Moyen2"]
+    etat["Essai"] = {"lu_le": il_y_a(7), "depuis": (t - datetime.timedelta(days=2)).date().isoformat()}
+    etat["Outil"] = {"lu_le": il_y_a(30), "theme": "veille_outils"}
+    lus = x.a_relire(etat, 20, t, rend)
+    assert lus[0] == "Neuf" and set(lus) == {"Neuf", "Bon", "Moyen2", "Essai", "Outil"}      # Rien, Rien2 : en veille (1 fois par semaine)
     assert len(x.a_relire(etat, 2, t, rend)) == 2
-    assert (x.delai_compte(8), x.delai_compte(1), x.delai_compte(0)) == (3, 6, 24)
+    assert (x.delai_compte(8), x.delai_compte(1), x.delai_compte(0), x.delai_compte(0, 2), x.delai_compte(0, 9, "veille_outils")) == (3, 6, 168, 6, 24)
     # réserve : sans jeton elle est ignorée ; avec, le clip est repris et gallery-dl n'est pas appelé
     assert reserve.reprendre("https://x.com/a/status/1", tmp_path / "r") == []
     appels = []

@@ -15,4 +15,12 @@ jobs:
         with: {python-version: "3.13"}
       - run: pip install -q PyYAML==6.0.3
       - env: {TEXTE: "${{ inputs.texte }}"}
-        run: python -c "import os; from squabot import match; f = match.faits(os.environ['TEXTE'], jours=4); print(len(f), 'fait(s)'); print('\n'.join(f))"
+        run: |
+          python - <<'PY'
+          import os
+          from squabot import match
+          r = match.recents(3); print(len(r), "match(s) récents"); print("\n".join(r[:40]))
+          textes = [os.environ["TEXTE"]] + [x.split(" (")[0].replace(" at ", " contre ").replace(" v ", " contre ") for x in r if "illisible" not in x][:2]
+          for t in textes:
+              f = match.faits(t, jours=4); print("\n==", t, "→", len(f), "fait(s)"); print("\n".join(f))
+          PY
