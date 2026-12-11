@@ -1137,7 +1137,8 @@ def refaire(vid, suffixe="v2"):
             if w.get("script") and w.get("plans"):
                 v = {k: w[k] for k in w if k not in ("statut", "controle", "youtube", "publiee_le", "fabriquee_le", "correction", "note")}
                 print(f"  vidéo d'essai : aucune IA n'a écrit, script repris de {src_v.parent.name}", flush=True); break
-    if not v: raise SystemExit("réécriture impossible" + ("" if matiere["clips"] else " : aucun clip du sujet trouvé, on ne fabrique pas un essai sur les images d'un autre événement"))
+    if not v and not matiere["clips"]: raise SystemExit("réécriture impossible : aucun clip du sujet trouvé, on ne fabrique pas un essai sur les images d'un autre événement")
+    if not v: raise SystemExit("réécriture impossible")
     v["id"] = f"{vid}-{suffixe}"
     v["alerte"] = "ESSAI : version refaite (clips du match, score), ne pas publier sans accord du créateur"
     if suffixe.startswith("vitrine"): v["statut_force"] = "essai"; v["statut"] = "a_fabriquer"
