@@ -363,6 +363,22 @@ def sujet_large(f, debut, duree, n=5):
                                                    "etendue": round(ext, 2), "centre": round(cx, 2)}
 
 
+def plusieurs_au_premier_plan(f, debut, duree):
+    """11/12 (créateur, Speed et son guide : « c'est trop zoomé, le sujet est coupé ») : cadrage ADAPTATIF. Deux personnes
+    ou plus au premier plan, dont l'ensemble est plus large que la fenêtre 9:16 d'une source horizontale → on garde
+    l'image entière (cadre large) plutôt que d'en couper une. Une seule personne, une foule lointaine ou une source
+    verticale : le suivi s'en charge. → (oui/non, mesures)."""
+    import cv2
+    from . import suivi
+    cap = cv2.VideoCapture(str(f)); w, h = cap.get(3) or 0, cap.get(4) or 0; cap.release()
+    if not w or not h or w / h < 1.2: return False, {}
+    try: pp = suivi.premier_plan(f, debut, duree)
+    except Exception: pp = None
+    if not pp: return False, {}
+    part = h * 9 / 16 / w
+    return bool(pp[2] >= 2 and pp[1] - pp[0] > part + 0.05), {"gauche": pp[0], "droite": pp[1], "combien": pp[2], "fenetre": round(part, 3)}
+
+
 def preparer_clip(vis, cache, duree):
     """Vidéo (ou photo) d'un post 𝕏 : téléchargée, puis mise au format vertical 1080x1920 (image entière et nette,
     bandes noires, ou plein cadre avec « remplir »). Renvoie {"clip": mp4} ou {"photo": image}."""
@@ -707,6 +723,9 @@ def vertical(f, d, vis, duree):
         # couché (arme, voiture, planche…) dans une source horizontale déborde du cadre 9:16 → image entière (cadre large)
         large, mesure = sujet_large(str(f), float(debut), duree)
         if large: print(f"  cadre large : sujet plus large que le cadre ({mesure})", flush=True)
+        if not large:
+            large, m2 = plusieurs_au_premier_plan(str(f), float(debut), duree)
+            if large: mesure = m2; print(f"  cadre large : {m2['combien']} personnes de premier plan ne tiennent pas dans le vertical ({m2})", flush=True)
     sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large2' if large else ''}_s3{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix

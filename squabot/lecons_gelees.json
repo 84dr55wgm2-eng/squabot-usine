@@ -2941,5 +2941,15 @@
   "motif": "œil local lent",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "cadre-adapte-au-nombre-de-personnes": {
+  "id": "cadre-adapte-au-nombre-de-personnes",
+  "symptome": "Short « Speed devine son âge en chinois » : deux personnes au premier plan, le recadrage vertical en coupait une pendant tout le plan.",
+  "regle": "Le cadrage s'adapte à ce qu'il y a à l'écran : deux personnes ou plus de premier plan qui ne tiennent pas ensemble dans la fenêtre 9:16 → image entière (cadre large). Une seule personne, une foule lointaine : le suivi cadre.",
+  "garde": "fabrique.plusieurs_au_premier_plan + suivi.premier_plan",
+  "etape": "fabrication",
+  "motif": "sujet coupé par le bord",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

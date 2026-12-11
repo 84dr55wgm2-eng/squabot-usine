@@ -737,6 +737,25 @@ def cadre(s):
 VIVANTS = set(range(0, 9)) | set(range(14, 24))      # personnes, véhicules, animaux (numéros COCO)
 
 
+def premier_plan(mp4, debut, duree, n=6, seuil=0.35, haut=0.4):
+    """11/12 (créateur, Speed et son guide coupés par le bord : « une personne, deux, trois… on cadre comment ? ») : les
+    êtres vivants de PREMIER PLAN (au moins `haut` de la hauteur de l'image) sur le passage → (gauche, droite, combien),
+    médianes sur les images où il y en a ; None s'il n'y en a pas sur la moitié des images. Une foule ou des joueurs vus
+    de loin ne comptent pas : eux, c'est le suivi qui choisit."""
+    import cv2, statistics
+    cap = cv2.VideoCapture(str(mp4)); gs, ds, ns, lues = [], [], [], 0
+    for k in range(n):
+        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + duree * (k + .5) / n) * 1000); ok, im = cap.read()
+        if not ok: continue
+        lues += 1
+        try: det = [b for b in detecter(im, seuil) if int(b[5]) in VIVANTS and (b[3] - b[1]) >= haut and (b[2] - b[0]) * (b[3] - b[1]) < 0.6]
+        except Exception: det = []
+        if det: gs.append(min(b[0] for b in det)); ds.append(max(b[2] for b in det)); ns.append(len(det))
+    cap.release()
+    if not lues or len(gs) * 2 < lues: return None
+    return round(statistics.median(gs), 3), round(statistics.median(ds), 3), int(statistics.median(ns))
+
+
 def etendue(mp4, debut, duree, n=8, seuil=0.3):
     """Ce que les sujets vus (personnes, animaux, véhicules) occupent en largeur sur le passage : (gauche, droite) en
     fractions de l'image, marge comprise, ou None si rien de net n'est vu sur au moins la moitié des images regardées.
