@@ -621,9 +621,13 @@ def refus(lignes=None):
     clos = []
     try: m = json.loads(REFUSEE().read_text())
     except Exception: m = {}
+    # 11/12 : les identifiants de créneau resservent ; un refus déjà rangé (donc ancien) fermait une demande NEUVE du même
+    # créneau sans qu'elle soit lue, et sa matière était écartée 7 jours avec un motif qui n'était pas le sien.
+    try: anciens = set(x.strip() for x in (REFUSEE().parent / "gemini_passerelle.md").read_text().splitlines())
+    except Exception: anciens = set()
     for l in lignes:
         r = LIGNE_REFUS.match(l.strip())
-        if not r: continue
+        if not r or l.strip() in anciens: continue
         rid, raison = r.group(1), r.group(2).strip()[:200]
         f = ATTENTE() / f"{rid}.json"
         if not f.exists(): continue

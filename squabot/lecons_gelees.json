@@ -2901,5 +2901,15 @@
   "motif": "texte du clip coupé par le bord",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "ancien-refus-ne-ferme-pas-une-demande-neuve": {
+  "id": "ancien-refus-ne-ferme-pas-une-demande-neuve",
+  "symptome": "LE BALLON sans vidéo pour samedi : la nouvelle demande d'écriture du créneau était fermée sans être lue par un refus de la veille portant le même identifiant, et sa matière écartée 7 jours avec un motif qui n'était pas le sien.",
+  "regle": "Un refus déjà rangé dans les réponses récoltées est ancien : il ne ferme jamais une demande en attente. Seul un refus nouveau ferme la demande et écarte sa matière.",
+  "garde": "passerelle.refus (lignes déjà rangées ignorées)",
+  "etape": "relais",
+  "motif": "refus du conseiller",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
