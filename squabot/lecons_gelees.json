@@ -2591,5 +2591,15 @@
   "motif": "fleche",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "attente-n-est-pas-echec": {
+  "id": "attente-n-est-pas-echec",
+  "symptome": "Relais du 11/12 : l'atelier « Fabriquer » échouait en rouge toutes les 7 minutes, 10 machines à chaque fois, parce que les vidéos attendaient leurs clips (source 𝕏 en panne) et que l'étape cherchait quand même un fichier vidéo.",
+  "regle": "Une fabrication remise à plus tard n'est pas un échec et ne se relance pas en boucle. Tant que la source est en panne, les vidéos qui attendent leurs clips ne sont pas remises dans la liste ; elles repartent dès que la source revient.",
+  "garde": "fabriquer.yml : la liste écarte les vidéos marquées « attend » tant que x.compte_ko() ; l'étape Fabrication sort proprement quand la vidéo est remise à plus tard (pas de vidéo, statut à fabriquer, attente notée).",
+  "etape": "fabrication",
+  "motif": "atelier",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

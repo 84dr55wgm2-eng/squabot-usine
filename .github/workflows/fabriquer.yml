@@ -54,8 +54,11 @@ jobs:
               t = oral.a_dire(v.get('script', ''), c.get('langue', 'fr'), c.get('registre', 'jeune'), c.get('accent'))
               if (c.get('voix') or {}).get('modele') == 'gemini': return True     # Gemini : rapide, pas besoin de Kaggle
               return voix.voix_pretes(t, c.get('voix') or {}).exists()
+          # 12/12 : source 𝕏 en panne → les vidéos qui attendent leurs clips ne relancent pas 10 machines toutes les 7 min
+          from squabot import x as _x
+          panne = bool(_x.compte_ko())
           l = [v['id'] for v in l if v.get('statut') == 'a_fabriquer' and (not s or v['id'] == s)
-               and (s or presse(v) or voix_prete(v))]
+               and (s or presse(v) or voix_prete(v)) and (s or not (panne and v.get('attend')))]
           print(json.dumps(l[:10]))")
           echo "ids=$ids" >> $GITHUB_OUTPUT; echo "À fabriquer : $ids"
   fabriquer:
@@ -163,6 +166,8 @@ jobs:
           python -c "import json,hashlib;v=json.load(open('$dossier/video.json'));print(hashlib.sha1(json.dumps([v.get('script'),v.get('plans')],ensure_ascii=False).encode()).hexdigest())" > "$RUNNER_TEMP/empreinte_$ID"
           python -m squabot fabriquer "$dossier"
           python -c "from squabot import reserve; print('réserve : fichiers retirés =', reserve.menage())" || true
+          # 12/12 : fabrication remise à plus tard (clips à télécharger, source en panne) : ce n'est pas un échec
+          if [ ! -f "$dossier/video.mp4" ] && python -c "import json,sys;v=json.load(open('$dossier/video.json'));sys.exit(0 if v.get('statut')=='a_fabriquer' and v.get('attend') else 1)"; then echo "Remise à plus tard : en attente de ses clips"; exit 0; fi
           gh release create "$ID" --title "$ID" --notes "Vidéo fabriquée par squabot" --prerelease \
             "$dossier/video.mp4" "$dossier/miniature.jpg" 2>/dev/null \
             || gh release upload "$ID" "$dossier/video.mp4" "$dossier/miniature.jpg" --clobber
