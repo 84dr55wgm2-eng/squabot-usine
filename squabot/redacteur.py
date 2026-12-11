@@ -137,6 +137,11 @@ def resume_clip(o, n=1):
             fm = match.faits((post.get("texte") or o.get("texte") or "") + " " + " ".join(rep[:3]))
             if fm: lignes.append("FAITS DU MATCH (données officielles du match, à préférer aux réponses) : " + " | ".join(fm))
         except Exception as e: print("  faits de match :", str(e)[:80], flush=True)
+    try:                                              # 11/12 : le ton du public vient aussi de YouTube, pas seulement de 𝕏
+        from . import reactions
+        ry = reactions.youtube((post.get("texte") or o.get("texte") or "")[:90]) if n == 1 else []
+        if ry: lignes.append("Réactions du public sur YouTube (pour le TON, jamais des faits) : " + " | ".join(x["texte"][:120] for x in ry[:6]))
+    except Exception as e: print("  réactions :", str(e)[:80], flush=True)
     for m in vu.get("medias", []):
         if m.get("type") != "video": continue
         lignes.append(f"Vidéo : {m.get('duree')} s ; coupes (changements de plan) aux secondes : {m.get('coupes') or 'aucune'}")

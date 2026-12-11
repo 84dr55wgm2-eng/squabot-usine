@@ -4649,3 +4649,20 @@ def test_releves_du_chat_gemini(tmp_path, monkeypatch):
                                    "[GEMINI-RELEVÉ] cassé", "[GEMINI-IDÉE] autre chose"])
     assert n == 1 and montage_viral.anciens("story2fou")[0]["coupes"] == [1.5, 4, 7]
     assert montage_viral.rythme_viral()["story2fou"]["n"] == 1
+
+
+def test_reactions_hors_x(tmp_path, monkeypatch):
+    """11/12 (créateur : « pour les réponses du public il n'existe pas que X ») : le ton du public vient aussi des
+    commentaires YouTube les plus aimés (accès officiel), plafonné par jour ; sans clé, rien et aucune erreur."""
+    from squabot import reactions, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False); assert reactions.youtube("Mbappé Arsenal") == []
+    monkeypatch.setenv("YOUTUBE_API_KEY", "k")
+    com = lambda t, l: {"snippet": {"topLevelComment": {"snippet": {"textDisplay": t, "likeCount": l}}}}
+    def faux(chemin, **q):
+        if chemin == "search": return {"items": [{"id": {"videoId": "v1"}}]}
+        return {"items": [com("Mbappé il est injouable ce soir", 900), com("ok", 5000), com("regarde https://x.y", 800), com("Arsenal a pris l'eau en défense", 300)]}
+    monkeypatch.setattr(reactions, "_get", faux)
+    r = reactions.youtube("Mbappé Arsenal")
+    assert [x["likes"] for x in r] == [900, 300]
+    monkeypatch.setattr(reactions, "PAR_JOUR", 1); assert reactions.youtube("autre sujet") == []
