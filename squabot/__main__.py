@@ -269,6 +269,9 @@ def main(a):
     elif cmd == "plume":                            # 11/12 : étudier la plume des créateurs nommés par chaque chaîne
         from .plume import passage
         passage((a[1] if len(a) > 1 and a[1] != "tous" else None), int(a[2]) if len(a) > 2 else 2)   # « plume tous 6 » : rattrapage
+    elif cmd == "ia-sonde":                         # 11/12 : qui répond vraiment parmi les IA de texte
+        from .llm import sonde
+        sonde()
     elif cmd == "monid-essai":                      # 11/12 : premier contact avec Monid (lectures publiques gratuites)
         from .monid import inventaire
         inventaire()

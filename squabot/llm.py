@@ -55,6 +55,7 @@ _CATALOGUES = {}
 PREFERES = {
     "nvidia": ("deepseek-ai/deepseek-v3", "qwen/qwen3", "moonshotai/kimi-k2", "mistralai/mistral-large",
                "meta/llama-4-maverick", "nvidia/llama-3.3-nemotron-super", "meta/llama-3.3-70b-instruct"),
+    "groq": ("openai/gpt-oss-120b", "moonshotai/kimi-k2", "meta-llama/llama-4", "llama-4", "qwen/qwen3", "deepseek", "llama-3.3-70b", "llama-3.1"),
     "openrouter": ("deepseek/deepseek-chat", "deepseek/deepseek-v3", "qwen/qwen3", "moonshotai/kimi-k2",
                    "meta-llama/llama-4-maverick", "meta-llama/llama-3.3-70b-instruct"),
 }
@@ -108,7 +109,9 @@ def fournisseurs(vision=False):
     l.append(("ovh", ovh, "", "Qwen3.6-27B"))
     k = _env("GROQ_API_KEY")
     if k and not vision:
-        l.append(("groq", "https://api.groq.com/openai/v1/chat/completions", k, "llama-3.3-70b-versatile"))
+        # 11/12 : le modèle en dur n'existait plus (HTTP 404 à chaque appel, Groq n'avait jamais répondu) : lu au catalogue
+        l.append(("groq", "https://api.groq.com/openai/v1/chat/completions", k,
+                  choisir_modele("groq", "https://api.groq.com/openai/v1/models", k, "llama-3.3-70b-versatile")))
     k = _env("CEREBRAS_API_KEY")          # 03/12 : très rapide, gros quota quotidien gratuit (inactif sans clé)
     if k and not vision:
         l.append(("cerebras", "https://api.cerebras.ai/v1/chat/completions", k, "gpt-oss-120b"))
@@ -247,6 +250,8 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
             corps["response_format"] = {"type": "json_object"}
         entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
         if cle: entetes["Authorization"] = f"Bearer {cle}"
+        if nom == "github":                               # 11/12 : sans ces en-têtes, GitHub Models répondait « OK » et rien d'autre
+            entetes.update({"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
         req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST", headers=entetes)
         t0 = time.time()
         try:
@@ -314,3 +319,21 @@ def extraire_json(texte):
         r = repair_json(t, return_objects=True)
         if isinstance(r, dict) and r: return r
         raise
+
+
+def sonde():
+    """Chaque IA de texte reçoit la même petite demande : on voit qui répond vraiment (code, taille, début de réponse).
+    11/12 : Groq et GitHub Models, annoncés en renfort, n'avaient jamais répondu une seule fois."""
+    corps0 = {"messages": [{"role": "user", "content": 'Réponds uniquement par ce JSON : {"ok": true}'}], "temperature": 0, "max_tokens": 60}
+    for nom, url, cle, modele in fournisseurs():
+        if nom in ("tpu", "local", "geminipro"): continue
+        entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
+        if cle: entetes["Authorization"] = f"Bearer {cle}"
+        if nom == "github": entetes.update({"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+        try:
+            req = urllib.request.Request(url, data=json.dumps({**corps0, "model": modele}).encode(), method="POST", headers=entetes)
+            with urllib.request.urlopen(req, timeout=60) as r: code, brut = r.status, r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e: code, brut = e.code, e.read().decode("utf-8", "replace")
+        except Exception as e: code, brut = -1, type(e).__name__
+        print(f"  {nom}/{modele} : {code}, {len(brut)} car., {' '.join(brut.split())[:110]!r}", flush=True)
+    for nom in ("groq",): print(f"  catalogue {nom} :", ", ".join(_CATALOGUES.get(nom, [])[:40]), flush=True)

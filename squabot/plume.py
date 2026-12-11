@@ -118,7 +118,7 @@ def etudier(compte, auteur, url, titre="", demander=None, ecouter=None, regarder
             from .llm import demander
         try:
             rep, _ = demander([{"role": "system", "content": consigne}, {"role": "user", "content": f"CRÉATEUR : {auteur}\nTITRE : {titre}\n\nCE QU'IL DIT :\n{dit[:7000]}"}],
-                              json_attendu=True, temperature=0.2, max_tokens=1100)
+                              json_attendu=True, temperature=0.2, max_tokens=2600)   # 1 100 coupait le JSON en route
             r = _json(rep) if isinstance(rep, str) else rep
         except Exception as e: print("  plume, relevé :", str(e)[:100], flush=True); r = {}
     else:

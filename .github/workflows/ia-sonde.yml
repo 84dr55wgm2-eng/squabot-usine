@@ -1,0 +1,21 @@
+name: Sonde des IA de texte
+# 11/12 : vérifie quelles IA gratuites répondent vraiment (Groq et GitHub Models n'avaient jamais répondu). À la demande.
+on:
+  workflow_dispatch:
+permissions: {contents: read, models: read}
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+      GROQ_API_KEY: "${{ secrets.GROQ_API_KEY }}"
+      MISTRAL_API_KEY: "${{ secrets.MISTRAL_API_KEY }}"
+      NVIDIA_API_KEY: "${{ secrets.NVIDIA_API_KEY }}"
+      SAMBANOVA_API_KEY: "${{ secrets.SAMBANOVA_API_KEY }}"
+      GITHUB_TOKEN: "${{ github.token }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q PyYAML==6.0.3 json-repair && python -m squabot ia-sonde
