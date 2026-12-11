@@ -46,7 +46,11 @@ def etudier(url, secondes=150, pas=0.5):
     # 11/12 (créateur : « c'est le récit qui compte, pas l'image ») : ce qui est DIT, minuté, pour comparer une écriture.
     try:
         from faster_whisper import WhisperModel
-        segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(str(mp4), vad_filter=True)
+        import numpy as np
+        brut = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(mp4), "-ar", "16000", "-ac", "1", "-f", "s16le", "-"],
+                              capture_output=True, timeout=600).stdout
+        son = np.frombuffer(brut, np.int16).astype(np.float32) / 32768
+        segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(son, vad_filter=True)
         meta["paroles"] = [{"de": round(x.start, 1), "a": round(x.end, 1), "texte": x.text.strip()} for x in segs]
     except Exception as e: meta["paroles_erreur"] = str(e)[:120]
     (d / "etude.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
