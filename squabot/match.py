@@ -56,6 +56,8 @@ def faits(texte, **k):
     nom = {str((x.get("team") or {}).get("id")): (x.get("team") or {}).get("displayName") for x in eq}
     dom = next((x for x in eq if x.get("homeAway") == "home"), eq[0]); ext = next((x for x in eq if x is not dom), eq[-1])
     etat = ((e.get("status") or {}).get("type") or {})
+    if etat.get("state") == "pre":                 # pas encore joué : jamais de « 0 - 0 » pris pour un score
+        return [f"{nom.get(str(dom['team']['id']))} - {nom.get(str(ext['team']['id']))} : match pas encore joué ({(e.get('date') or '')[:10]})"]
     out = [f"{nom.get(str(dom['team']['id']))} {dom.get('score')} - {ext.get('score')} {nom.get(str(ext['team']['id']))} "
            f"({etat.get('description') or '?'}, {(e.get('date') or '')[:10]})"]
     for d in c.get("details") or []:

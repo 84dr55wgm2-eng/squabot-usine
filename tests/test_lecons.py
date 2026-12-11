@@ -4635,3 +4635,17 @@ def test_faits_de_match(monkeypatch):
     f = match.faits("Le but de Mbappé avec le Real Madrid contre Barcelona 🔥", quand=t)
     assert f[0].startswith("Real Madrid 2 - 1 Barcelona") and any("Mbappé" in x and "67" in x for x in f) and any("Valverde" in x for x in f)
     assert match.faits("Un chat qui fait du skate", quand=t) == []
+    ev["status"]["type"]["state"] = "pre"
+    f = match.faits("Real Madrid contre Barcelona ce soir", quand=t)
+    assert len(f) == 1 and "pas encore joué" in f[0] and "2 - 1" not in f[0]
+
+
+def test_releves_du_chat_gemini(tmp_path, monkeypatch):
+    """11/12 (créateur : « j'envoie les liens à Gemini et je colle les réponses ») : un relevé de montage écrit par le chat
+    Gemini dans la passerelle rejoint la bible virale de sa chaîne ; une ligne abîmée est ignorée sans rien casser."""
+    from squabot import passerelle, montage_viral, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    n = passerelle.ranger_releves(['[GEMINI-RELEVÉ] https://youtube.com/shorts/abc123 | Story2fou | {"duree": 30, "coupes": [1.5, 4, 7], "zooms": []}',
+                                   "[GEMINI-RELEVÉ] cassé", "[GEMINI-IDÉE] autre chose"])
+    assert n == 1 and montage_viral.anciens("story2fou")[0]["coupes"] == [1.5, 4, 7]
+    assert montage_viral.rythme_viral()["story2fou"]["n"] == 1

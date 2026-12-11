@@ -330,9 +330,30 @@ def recolter():
     print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
     try: verdicts(nouv)
     except Exception as e: print("  verdicts :", str(e)[:200], flush=True)
+    try: print(f"  {ranger_releves(nouv)} relevé(s) de montage rangé(s)", flush=True)
+    except Exception as e: print("  relevés :", str(e)[:200], flush=True)
     try: ranger_idees(nouv)
     except Exception as e: print("  idées :", str(e)[:200], flush=True)
     return nouv
+
+
+def ranger_releves(nouv):
+    """11/12 (créateur : « on prend de l'avance, j'envoie les liens à Gemini et je colle les réponses ») : le chat Gemini
+    regarde un Short viral et écrit « [GEMINI-RELEVÉ] identifiant | chaîne | {relevé de montage en JSON sur une ligne} ».
+    Chaque relevé rejoint ceux de la bible de montage (data/analyse/montage_viral/<id>.json) → nombre rangé."""
+    from . import config
+    d = config.RACINE / "data" / "analyse" / "montage_viral"; n = 0
+    for l in nouv:
+        if not l.startswith("[GEMINI-RELEV"): continue
+        try:
+            yid, compte, brut = [x.strip() for x in l.split("]", 1)[1].split("|", 2)]
+            yid = re.sub(r"[^A-Za-z0-9_-]", "", yid.split("/")[-1].split("?")[0])[:20]
+            r = json.loads(brut[brut.find("{"): brut.rfind("}") + 1])
+            if not yid or not isinstance(r.get("coupes"), list): continue
+            r.update(compte=compte.lower(), modele="chat-gemini"); r.setdefault("transitions", [])
+            d.mkdir(parents=True, exist_ok=True); (d / f"{yid}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1)); n += 1
+        except Exception as e: print("  relevé illisible :", str(e)[:100], flush=True)
+    return n
 
 
 def ranger_idees(nouv):
