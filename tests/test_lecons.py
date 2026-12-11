@@ -6006,3 +6006,16 @@ def test_monid_recherche_et_lecture(tmp_path, monkeypatch):
         vus.append(corps["input"])
         return (200, {"output": {"results": [{"title": "T", "url": "https://c.fr", "snippet": "s"}]}}) if "queryParams" in corps["input"] else (400, {"message": "x"})
     assert monid.recherche("sujet", 3, env2)[0]["lien"] == "https://c.fr" and vus == [{"query": "sujet"}, {"queryParams": {"query": "sujet"}}]
+
+
+def test_ia_hors_service_pas_appelees(monkeypatch):
+    """11/12 : Mistral (API payante), SambaNova (402) et GitHub Models (réponse vide) faisaient perdre du temps à chaque
+    script. Elles sortent de la liste ; seule la sonde les réessaie."""
+    from squabot import llm
+    for k in ("MISTRAL_API_KEY", "SAMBANOVA_API_KEY", "GITHUB_TOKEN", "GROQ_API_KEY"): monkeypatch.setenv(k, "x")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true"); monkeypatch.delenv("SQUABOT_SONDE", raising=False)
+    monkeypatch.setattr(llm, "choisir_modele", lambda *a, **k: "m")
+    noms = {f[0] for f in llm.fournisseurs()}
+    assert "groq" in noms and not noms & set(llm.HORS_SERVICE)
+    monkeypatch.setenv("SQUABOT_SONDE", "1")
+    assert "mistral" in {f[0] for f in llm.fournisseurs()}

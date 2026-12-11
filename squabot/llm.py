@@ -79,6 +79,12 @@ def choisir_modele(nom, url_modeles, cle, defaut, gratuit=False):
     return defaut
 
 
+# 11/12, mesuré par la sonde et confirmé par le créateur : ces IA ne répondent pas sans payer (ou répondent vide). On ne perd
+# plus de temps à les appeler ; la sonde (`ia-sonde.yml`) continue de les essayer pour voir si ça change.
+HORS_SERVICE = {"mistral": "API réservée au paiement à l'usage depuis 12/2026", "sambanova": "paiement requis (402)",
+                "github": "répond « OK » sans contenu, cause non trouvée"}
+
+
 def fournisseurs(vision=False):
     """Liste (nom, url, clé, modèle) dans l'ordre d'essai. Les modèles « vision » acceptent une image."""
     l = []
@@ -159,6 +165,7 @@ def fournisseurs(vision=False):
             print("  yeux du bot : état illisible :", str(e)[:80], flush=True)
     # 05/12 (leçon quota-jour-memorise) : Cloudflare n'écrit plus. Un texte de 3 500 mots-jetons sur llama-3.3-70b coûte
     # ~700 neurons, pris sur les 10 000 du jour réservés aux dessins ; les autres IA d'écriture suffisent.
+    l = [f for f in l if f[0] not in HORS_SERVICE or os.environ.get("SQUABOT_SONDE")]
     return l
 
 
@@ -325,6 +332,7 @@ def sonde():
     """Chaque IA de texte reçoit la même petite demande : on voit qui répond vraiment (code, taille, début de réponse).
     11/12 : Groq et GitHub Models, annoncés en renfort, n'avaient jamais répondu une seule fois."""
     corps0 = {"messages": [{"role": "user", "content": 'Réponds uniquement par ce JSON : {"ok": true}'}], "temperature": 0, "max_tokens": 60}
+    os.environ["SQUABOT_SONDE"] = "1"
     for nom, url, cle, modele in fournisseurs():
         if nom in ("tpu", "local", "geminipro"): continue
         entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
