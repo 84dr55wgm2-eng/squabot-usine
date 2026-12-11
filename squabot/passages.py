@@ -26,6 +26,25 @@ def sous_titre(x):
     return bool(pos and (len(mots) >= 2 or cjk >= 3) and 0.25 <= pos[0] <= 0.75 and 0.4 <= pos[1] <= 0.96)
 
 
+FIXE = (4, 5.0)     # vu au moins 4 fois, sur au moins 5 secondes : un texte qui ne change pas n'est pas un dialogue
+
+
+def textes_fixes(textes):
+    """11/12 (vidéo « Henry sur Mbappé » regardée en grand : le logo « CBS SPORTS » du micro flouté comme un sous-titre) :
+    un sous-titre de dialogue CHANGE toutes les 1 à 3 secondes. Le même texte relu à l'identique au moins 4 fois sur au
+    moins 5 secondes est écrit sur un objet ou un décor (logo de micro, panneau, maillot, tableau de score) : on ne le
+    floute pas et il ne fait pas jeter le passage. → ensemble des textes fixes (normalisés)."""
+    vus = {}
+    for x in textes or ():
+        k = re.sub(r"[^a-z0-9\u00c0-\uffff]", "", str(x.get("texte", "")).lower())
+        if len(k) >= 2: vus.setdefault(k, []).append(float(x.get("t", 0)))
+    return {k for k, ts in vus.items() if len(set(ts)) >= FIXE[0] and max(ts) - min(ts) >= FIXE[1]}
+
+
+def _fixe(x, fixes):
+    return re.sub(r"[^a-z0-9\u00c0-\uffff]", "", str(x.get("texte", "")).lower()) in fixes
+
+
 CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
 
 
@@ -206,6 +225,7 @@ def profil(mp4, textes=()):
     textes = list(textes or ()) + textes_bas(mp4, total)
     ang = [x["t"] for x in textes or () if len(str(x.get("texte", "")).split()) >= 4
            and len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2]
+    fixes = textes_fixes(textes); textes = [x for x in textes or () if not _fixe(x, fixes)]
     sous = [x["t"] for x in textes or () if sous_titre(x)]
     # 07/12 (créateur : « un flou par-dessus les sous-titres, et nos sous-titres par-dessus ») : les sous-titres de la
     # source ne font plus jeter le passage ; la fabrique floute leur bande (leçon flou-sous-titres-source).

@@ -2751,5 +2751,15 @@
   "motif": "retour-createur",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "logo-fixe-pas-floute": {
+  "id": "logo-fixe-pas-floute",
+  "symptome": "11/12, vidéo « Henry sur Mbappé » regardée en grand : le logo « CBS SPORTS » du micro était flouté comme si c'était un sous-titre de la source (une tache floue sur le micro).",
+  "regle": "Un texte relu à l'identique au moins 4 fois sur au moins 5 secondes est écrit sur un objet ou un décor (logo, panneau, maillot, score) : il n'est ni flouté ni compté comme sous-titre. Seul un texte qui change est un sous-titre.",
+  "garde": "passages.textes_fixes, appelé par passages.profil",
+  "etape": "montage",
+  "motif": "logo flouté|flou sur un objet",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
