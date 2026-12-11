@@ -1,6 +1,8 @@
-name: Essai Monid
+name: Inventaire Monid
 # 11/12 (créateur) : premier contact avec Monid (TikTok et YouTube en lecture gratuite). À la demande seulement.
 on:
+  schedule:
+    - cron: "37 5 * * 1"
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -20,6 +22,6 @@ jobs:
       - run: |
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git add data/analyse/monid 2>/dev/null; git diff --cached --quiet && exit 0
-          git commit -qm "Essai Monid [skip ci]"
+          git commit -qm "Inventaire Monid [skip ci]"
           for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q && exit 0; sleep $((i * 5)); done
           exit 1

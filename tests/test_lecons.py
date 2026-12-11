@@ -5943,3 +5943,21 @@ def test_plume_par_transcription_gratuite(tmp_path, monkeypatch):
     assert vus[1][1]["endpoint"] == "/free/youtube/transcript" and vus[1][1]["provider"] == "sft"
     monkeypatch.setattr(monid, "transcription", lambda url, sorte="youtube", envoyer=None: "mot " * 300)
     assert len(plume.paroles("https://www.youtube.com/watch?v=abc")) > 400
+
+
+def test_monid_jamais_payant(tmp_path, monkeypatch):
+    """11/12 (créateur : « tout ce qui est utile chez Monid, sans qu'on sorte la carte ») : un accès « /free/ » part, une
+    promotion ne part que si sa notice dit 0 $ au moment de l'appel, tout le reste est refusé avant d'être envoyé."""
+    from squabot import monid, config
+    monkeypatch.setattr(config, "RACINE", tmp_path); monid.GRATUIT.clear()
+    partis = []
+    def env(action, corps):
+        if action == "inspect":
+            prix = 0 if "promo" in corps["endpoint"] else 0.002
+            return 200, {"price": {"type": "PER_CALL", "amount": {"value": prix, "currency": "USD"}}}
+        partis.append(corps["endpoint"]); return 200, {}
+    assert monid.appeler("run", {"provider": "sft", "endpoint": "/free/web/search", "input": {}}, env)[0] == 200
+    assert monid.appeler("run", {"provider": "kling", "endpoint": "/promo/v1/image", "input": {}}, env)[0] == 200
+    assert monid.appeler("run", {"provider": "apify", "endpoint": "/youtube/transcript", "input": {}}, env) == (0, "accès payant : refusé")
+    assert partis == ["/free/web/search", "/promo/v1/image"]
+    assert not monid._prix_nul({"price": {"type": "TIERED", "amount": {"value": 0}, "tiers": [{}]}})

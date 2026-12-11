@@ -30,8 +30,34 @@ def _noter():
     _compteur().parent.mkdir(parents=True, exist_ok=True); _compteur().write_text(json.dumps(c))
 
 
+GRATUIT = {}
+
+
+def _prix_nul(x):
+    """Vrai si la notice annonce un prix PAR APPEL de 0 (un prix par paliers ou absent n'est pas « gratuit »)."""
+    if isinstance(x, dict):
+        p = x.get("price")
+        if isinstance(p, dict):
+            return p.get("type") in ("PER_CALL", "PER_RESULT") and (p.get("amount") or {}).get("value") == 0 and not p.get("tiers")
+        return any(_prix_nul(v) for v in x.values() if isinstance(v, (dict, list)))
+    if isinstance(x, list): return any(_prix_nul(v) for v in x[:3])
+    return False
+
+
+def est_gratuit(provider, endpoint, envoyer=None):
+    """« /free/… » est gratuit pour de bon ; une promotion n'est gratuite que si sa notice dit 0 $ AU MOMENT de l'appel."""
+    if str(endpoint or "").startswith("/free/"): return True
+    cle = f"{provider}{endpoint}"
+    if cle not in GRATUIT:
+        code, notice = appeler("inspect", {"provider": provider, "endpoint": endpoint}, envoyer)
+        GRATUIT[cle] = code == 200 and _prix_nul(notice)
+    return GRATUIT[cle]
+
+
 def appeler(action, corps, envoyer=None):
     """Un appel (discover, inspect ou run). Rend (code, réponse) ; (0, raison) sans clé ou limite du jour atteinte."""
+    if action == "run" and not est_gratuit(corps.get("provider"), corps.get("endpoint"), envoyer):
+        return 0, "accès payant : refusé"                 # jamais un centime : seuls les accès à 0 $ partent
     cle = os.environ.get("MONID_API_KEY", "")
     if not cle and not envoyer: return 0, "pas de clé"
     j, h = reste()
@@ -116,3 +142,27 @@ def essai():
         (d / f"{nom}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1) if not isinstance(rep, str) else json.dumps({"raison": rep}))
         print(f"  monid {nom} : code {code}, forme {json.dumps(forme(rep), ensure_ascii=False)[:400]}", flush=True)
     print("  monid, reste (jour, heure) :", reste(), flush=True)
+
+
+RECHERCHES = ("free web search", "free fetch web page content", "free youtube search", "free youtube channel videos",
+              "free youtube comments", "free tiktok search", "free tiktok comments", "free instagram reels",
+              "free image generation promo", "free video editing promo", "free file storage", "free text to speech voices",
+              "free news search", "free sports scores", "free google trends")
+
+
+def inventaire():
+    """Le bot fait lui-même la liste de ce qui est à 0 $ chez Monid (créateur, 11/12 : « tout ce qu'ils ont de gratuit,
+    on va utiliser »), rangée dans le dépôt privé. Le catalogue bouge : la liste est refaite chaque semaine."""
+    vus = {}
+    for q in RECHERCHES:
+        code, rep = appeler("discover", {"query": q})
+        for r in (rep.get("results") or []) if isinstance(rep, dict) else []:
+            if _prix_nul(r):
+                vus[f"{r.get('provider')}{r.get('endpoint')}"] = {k: r.get(k) for k in ("provider", "providerName", "endpoint", "description", "label", "limits")}
+    d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
+    f = d / "gratuits.json"
+    try: avant = json.loads(f.read_text())
+    except Exception: avant = {}
+    avant.update(vus); f.write_text(json.dumps(avant, ensure_ascii=False, indent=1))
+    print(f"  monid : {len(vus)} accès gratuits vus à ce passage, {len(avant)} connus ; reste (jour, heure) {reste()}", flush=True)
+    return avant
