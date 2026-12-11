@@ -3081,5 +3081,15 @@
   "motif": "hors sujet|pas du foot",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "gemini-regarde-un-fichier-pas-un-lien": {
+  "id": "gemini-regarde-un-fichier-pas-un-lien",
+  "symptome": "Le 11/12, Gemini a répondu « non ouverte » pour les 12 Shorts du rapport : il ne peut pas lire un lien YouTube depuis ses tâches. Aucune analyse de montage ni de voix n'est revenue.",
+  "regle": "Une vidéo que Gemini doit regarder lui est donnée comme fichier déposé dans le Drive partagé (copie légère + planche), jamais comme lien YouTube. Une vidéo sans fichier n'est pas envoyée.",
+  "garde": "passerelle.rapport dépose la copie avec passerelle.copie_legere ; le renvoi manuel a sa propre file dans passerelle.yml (il était annulé par la boucle).",
+  "etape": "controle",
+  "motif": "non ouverte|Impossible d'ouvrir les liens",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }
