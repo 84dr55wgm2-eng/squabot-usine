@@ -4524,3 +4524,25 @@ def test_carte_identite_par_chaine():
     assert "<svg" in h.split('id="doigt"')[1][:80] and "rotation:540" in h and "Ma ligne" in h and '"#FFE500"' in h
     ids = [appel.identite(c) for c in ("frigodrama", "story2fou", "wtfclub", "glitch2fou")]
     assert len({i["pointeur"] for i in ids}) == 4 and len({i["effet"] for i in ids}) == 4 and all(i["pointeur"] in appel.POINTEURS for i in ids)
+
+
+def test_x_menage(tmp_path, monkeypatch):
+    """11/12 (créateur : « ménager l'utilisation de 𝕏 sans perdre de temps ») : une vidéo 𝕏 déjà en 720p n'est pas
+    redemandée par yt-dlp, les réponses lues passent de 60 à 25, les tendances 𝕏 ne sont lues que toutes les 6 h."""
+    import subprocess
+    from pathlib import Path
+    from squabot import x
+    appels = []
+    def faux(cmd, **k):
+        appels.append(cmd[0])
+        if cmd[0] == "gallery-dl": (Path(cmd[cmd.index("-D") + 1]) / "1_1.mp4").write_bytes(b"0")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(x.subprocess, "run", faux); monkeypatch.setattr(x, "_conf", lambda: "conf")
+    monkeypatch.setattr(x, "_dimensions", lambda f: (720, 1280)); monkeypatch.setattr(x, "normaliser", lambda f: None)
+    monkeypatch.setattr(x, "_qualite", lambda f: (1280, 1)); monkeypatch.setattr(x, "trop_faible", lambda f: False)
+    assert x.telecharger("https://x.com/a/status/1", tmp_path / "a") and "yt-dlp" not in appels
+    monkeypatch.setattr(x, "_dimensions", lambda f: (480, 852)); monkeypatch.setattr(x, "_cookies_netscape", lambda: "c")
+    x.telecharger("https://x.com/a/status/2", tmp_path / "b"); assert "yt-dlp" in appels
+    src = Path(x.__file__).read_text()
+    assert '"--range", "1-25", url' in src
+    assert "% 6" in (Path(x.__file__).parents[1] / ".github/workflows/x.yml").read_text()

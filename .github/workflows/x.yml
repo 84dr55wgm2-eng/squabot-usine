@@ -31,7 +31,7 @@ jobs:
         with: {python-version: "3.13", cache: pip}
       - run: pip install -q PyYAML cryptography==50.0.1 gallery-dl==1.32.21 fastembed==0.9.1 Scweet==5.8.3
       - name: Lire les comptes
-        run: python -m squabot x suivre && (python -m squabot x tendances || true) && python -m squabot etat
+        run: python -m squabot x suivre && ( { [ $(( 10#$(date -u +%H) % 6 )) -eq 0 ] && python -m squabot x tendances; } || true ) && python -m squabot etat   # 11/12 : tendances 𝕏 toutes les 6 h (Google et YouTube couvrent le reste)
       - name: Enregistrer dans les données privées
         run: |
           cd donnees

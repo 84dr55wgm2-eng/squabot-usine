@@ -348,6 +348,14 @@ def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 12))):     # 
     return tout
 
 
+def _dimensions(mp4):
+    """(largeur, hauteur) d'une vidéo ; (0, 0) si illisible."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0",
+                        str(mp4)], capture_output=True, text=True)
+    try: l, h = (int(v) for v in r.stdout.strip().split(",")[:2]); return l, h
+    except ValueError: return 0, 0
+
+
 def _qualite(mp4):
     """(hauteur, débit vidéo) d'un fichier : pour garder la meilleure version d'une vidéo."""
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height,bit_rate:format=bit_rate",
@@ -422,6 +430,14 @@ def telecharger(url, dossier):
     """Médias d'un post dans <dossier> (vidéos mp4 et photos), vidéos dans la MEILLEURE qualité disponible :
     gallery-dl, puis yt-dlp (« bv*+ba/b », la variante au plus fort débit) ; on garde la meilleure des deux."""
     dossier = Path(dossier); dossier.mkdir(parents=True, exist_ok=True)
+    # 11/12 (créateur : « ménager son utilisation sans perdre de temps ») : un même clip n'est demandé à 𝕏 qu'une fois par
+    # passage (la fabrique, la restauration et le paysage le redemandaient chacun) ; la copie locale sert aux suivants.
+    import hashlib
+    cache = Path(tempfile.gettempdir()) / f"squabot-x-{os.getpid()}" / hashlib.sha1(url.encode()).hexdigest()[:16]
+    if est_x(url) and "PYTEST_CURRENT_TEST" not in os.environ and cache.is_dir() and any(cache.iterdir()):
+        for f in cache.iterdir(): shutil.copy(f, dossier / f.name)
+        print(f"  clip déjà téléchargé pendant ce passage : {len(list(cache.iterdir()))} fichier(s) repris", flush=True)
+        return sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
     conf = _conf()
     bloque = False
     try:    # 05/12 : un gallery-dl bloqué (TimeoutExpired) faisait planter toute la fabrication ; yt-dlp prend le relais
@@ -435,7 +451,10 @@ def telecharger(url, dossier):
     # 07/12 (leçon reddit-yt-dlp) : r/StupidFood donnait « 0 média regardé » — gallery-dl ne sort pas les vidéos Reddit
     # (v.redd.it, image et son séparés) ; yt-dlp les assemble.
     reddit = "reddit.com" in url or "redd.it" in url
-    if videos or "/video/" in url or "tiktok.com" in url or bloque or (reddit and not any(dossier.iterdir())):
+    # 11/12 : sur 𝕏, une vidéo déjà en 720p ou plus n'est pas redemandée une deuxième fois par yt-dlp (deux appels par clip)
+    assez = est_x(url) and videos and not bloque and all(min(_dimensions(f)) >= 720 for f in videos)
+    if assez: print("  gallery-dl a déjà la bonne qualité : pas de deuxième téléchargement", flush=True)
+    if not assez and (videos or "/video/" in url or "tiktok.com" in url or bloque or (reddit and not any(dossier.iterdir()))):
         tmp = Path(tempfile.mkdtemp())
         try:
             r = subprocess.run(["yt-dlp", "--cookies", _cookies_netscape(), "-f", "bv*+ba/b", "--merge-output-format", "mp4",
@@ -455,7 +474,13 @@ def telecharger(url, dossier):
         h, b = _qualite(f); print(f"  vidéo {f.name} : {h}p, {b // 1000} kb/s", flush=True)
         if trop_faible(f):                   # 04/12 (créateur) : basse qualité refusée partout, on ne la montre jamais
             print(f"  vidéo {f.name} refusée : moins de {MIN_COTE} px de côté", flush=True); f.unlink()
-    return sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
+    sortie = sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
+    if est_x(url) and sortie and "PYTEST_CURRENT_TEST" not in os.environ:
+        try:
+            cache.mkdir(parents=True, exist_ok=True)
+            for f in sortie: shutil.copy(f, cache / Path(f).name)
+        except OSError: pass
+    return sortie
 
 
 THEME_COURANT = [""]      # chaîne pour qui on regarde (posé par le rédacteur), donné à Gemini
@@ -683,7 +708,7 @@ def contexte(url):
     base = json.loads(Path(_conf()).read_text())
     base["extractor"]["twitter"].update({"conversations": True, "replies": True, "videos": False})
     f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); json.dump(base, f); f.close()
-    r = subprocess.run(["gallery-dl", "--config", f.name, "-j", "--range", "1-60", url], capture_output=True, text=True, timeout=300)
+    r = subprocess.run(["gallery-dl", "--config", f.name, "-j", "--range", "1-25", url], capture_output=True, text=True, timeout=300)   # 11/12 : 25 au lieu de 60 (on garde 15 réponses)
     tid = url.rstrip("/").split("/")[-1].split("?")[0]
     vus, post, reponses = set(), {}, []
     for e in json.loads(r.stdout or "[]"):
