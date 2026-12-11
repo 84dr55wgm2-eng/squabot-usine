@@ -60,7 +60,7 @@ jobs:
         # L'écriture a son propre délai ; coupée ou non, la suite enregistre ce qui est déjà écrit.
         timeout-minutes: 80
         continue-on-error: true
-        env: {REFAIRE: "${{ inputs.refaire }}"}
+        env: {REFAIRE: "${{ inputs.refaire }}", SQUABOT_JETON_RESERVE: "${{ secrets.SQUABOT_TOKEN }}"}
         run: |
           if [ -n "$REFAIRE" ]; then python -m squabot refaire "$REFAIRE"; else python -m squabot rediger --max "${{ inputs.max || '3' }}"; fi
       - name: État pour les applis

@@ -4548,5 +4548,34 @@ def test_x_menage(tmp_path, monkeypatch):
     monkeypatch.setattr(x, "_dimensions", lambda f: (480, 852)); monkeypatch.setattr(x, "_cookies_netscape", lambda: "c")
     x.telecharger("https://x.com/a/status/2", tmp_path / "b"); assert "yt-dlp" in appels
     src = Path(x.__file__).read_text()
-    assert '"--range", "1-25", url' in src
+    assert '"--range", "1-12", url' in src
     assert "% 6" in (Path(x.__file__).parents[1] / ".github/workflows/x.yml").read_text()
+
+
+def test_x_cadence_et_reserve(tmp_path, monkeypatch):
+    """11/12 (créateur : « toutes les 12 h c'est trop tard », « un clip téléchargé, il peut pas le mémoriser ? ») : les
+    comptes qui nous donnent des clips sont relus toutes les 3 h, les autres toutes les 6 h ou 24 h, 20 au plus par
+    passage ; le fichier d'un clip rangé en réserve est repris sans rien demander à 𝕏."""
+    import datetime, subprocess
+    from squabot import x, reserve
+    t = datetime.datetime(2026, 12, 11, 12, 0)
+    il_y_a = lambda h: (t - datetime.timedelta(hours=h)).isoformat(timespec="minutes")
+    etat = {"Bon": {"lu_le": il_y_a(4)}, "Moyen": {"lu_le": il_y_a(4)}, "Moyen2": {"lu_le": il_y_a(7)},
+            "Rien": {"lu_le": il_y_a(20)}, "Rien2": {"lu_le": il_y_a(30)}, "Neuf": {}}
+    rend = {"bon": 12, "moyen": 2, "moyen2": 1}
+    assert x.a_relire(etat, 20, t, rend) == ["Neuf", "Bon", "Rien2", "Moyen2"]
+    assert len(x.a_relire(etat, 2, t, rend)) == 2
+    assert (x.delai_compte(8), x.delai_compte(1), x.delai_compte(0)) == (3, 6, 24)
+    # réserve : sans jeton elle est ignorée ; avec, le clip est repris et gallery-dl n'est pas appelé
+    assert reserve.reprendre("https://x.com/a/status/1", tmp_path / "r") == []
+    appels = []
+    def faux_gh(*a, **k):
+        appels.append(a[:2])
+        if a[:2] == ("release", "download"):
+            (tmp_path / "c" / f"{reserve.cle('https://x.com/a/status/9')}__9_1.mp4").write_bytes(b"0")
+            return subprocess.CompletedProcess(a, 0, "", "")
+        return subprocess.CompletedProcess(a, 0, "{}", "")
+    monkeypatch.setattr(reserve, "_gh", faux_gh)
+    monkeypatch.setattr(x.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("𝕏 redemandé")))
+    sortie = x.telecharger("https://x.com/a/status/9", tmp_path / "c")
+    assert [f.split("/")[-1] for f in sortie] == ["9_1.mp4"] and ("release", "download") in appels

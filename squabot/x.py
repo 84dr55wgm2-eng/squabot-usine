@@ -296,11 +296,40 @@ def noter(p):
     return round(inter / age ** 0.8 * bonus, 1)
 
 
-def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 12))):     # 11/12 : 60 comptes par passage ont coûté le compte (suspendu le 10/12)
+def rendement():
+    """{pseudo en minuscules: nombre de vidéos faites avec un clip de ce compte} (lu dans les fiches des vidéos)."""
+    n = {}
+    for f in (config.RACINE / "data" / "videos").glob("*/video.json"):
+        try: t = f.read_text()
+        except OSError: continue
+        for ps in set(re.findall(r"x\.com/([A-Za-z0-9_]+)/status", t)): n[ps.lower()] = n.get(ps.lower(), 0) + 1
+    return n
+
+
+def delai_compte(clips):
+    """Heures entre deux lectures d'un compte : 3 h s'il nous a déjà donné 8 clips ou plus, 6 h s'il en a donné au moins
+    un, 24 h sinon (11/12, créateur : « un clip posté le matin vu le soir, c'est trop tard »)."""
+    return 3 if clips >= 8 else 6 if clips >= 1 else 24
+
+
+def a_relire(etat, par_passage, maintenant=None, rend=None):
+    """Comptes à relire à ce passage : ceux dont le délai est dépassé, les plus en retard d'abord, par_passage au plus."""
+    maintenant = maintenant or datetime.datetime.utcnow()
+    rend = rendement() if rend is None else rend
+    retard = {}
+    for ps, e in etat.items():
+        try: age = (maintenant - datetime.datetime.fromisoformat(e.get("lu_le") or "2000-01-01")).total_seconds() / 3600
+        except ValueError: age = 1e6
+        r = age / delai_compte(rend.get(ps.lower(), 0))
+        if r >= 1: retard[ps] = r
+    return sorted(retard, key=lambda p: -retard[p])[:par_passage]
+
+
+def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 20))):     # 11/12 : 60 comptes par passage ont coûté le compte ; 20 au plus, selon le rendement
     """Lit les comptes les moins récemment lus (par_passage à chaque fois : prudence avec 𝕏), les classe, note les posts."""
     conf = _conf()
     etat, etat_f = comptes_suivis(conf)
-    a_lire = sorted(etat, key=lambda p: etat[p].get("lu_le", ""))[:par_passage]
+    a_lire = a_relire(etat, par_passage)
     lus = {}
     for ps in a_lire:
         try:
@@ -438,6 +467,12 @@ def telecharger(url, dossier):
         for f in cache.iterdir(): shutil.copy(f, dossier / f.name)
         print(f"  clip déjà téléchargé pendant ce passage : {len(list(cache.iterdir()))} fichier(s) repris", flush=True)
         return sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
+    if est_x(url):                                   # 11/12 : le fichier rangé au premier visionnage sert à la fabrique
+        from . import reserve
+        repris = reserve.reprendre(url, dossier)
+        if any(f.endswith(".mp4") for f in repris):
+            print(f"  clip repris de la réserve : {len(repris)} fichier(s), rien demandé à 𝕏", flush=True)
+            return sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
     conf = _conf()
     bloque = False
     try:    # 05/12 : un gallery-dl bloqué (TimeoutExpired) faisait planter toute la fabrication ; yt-dlp prend le relais
@@ -480,6 +515,8 @@ def telecharger(url, dossier):
             cache.mkdir(parents=True, exist_ok=True)
             for f in sortie: shutil.copy(f, cache / Path(f).name)
         except OSError: pass
+        from . import reserve
+        if reserve.ranger(url, sortie): print("  clip rangé dans la réserve", flush=True)
     return sortie
 
 
@@ -708,7 +745,7 @@ def contexte(url):
     base = json.loads(Path(_conf()).read_text())
     base["extractor"]["twitter"].update({"conversations": True, "replies": True, "videos": False})
     f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); json.dump(base, f); f.close()
-    r = subprocess.run(["gallery-dl", "--config", f.name, "-j", "--range", "1-25", url], capture_output=True, text=True, timeout=300)   # 11/12 : 25 au lieu de 60 (on garde 15 réponses)
+    r = subprocess.run(["gallery-dl", "--config", f.name, "-j", "--range", "1-12", url], capture_output=True, text=True, timeout=300)   # 11/12 : 25 au lieu de 60 (on garde 15 réponses)
     tid = url.rstrip("/").split("/")[-1].split("?")[0]
     vus, post, reponses = set(), {}, []
     for e in json.loads(r.stdout or "[]"):
