@@ -41,6 +41,9 @@ def note_image(chemin):
     return float(min(lap, 2500) ** 0.5 * (1 + couleur / 40) * sombre)
 
 
+PETIT_SUJET = 0.28      # part de la hauteur sous laquelle un être vivant est « vu de loin »
+
+
 def detail_fin(image):
     """11/12 (miniature Ronaldo regardée en grand : joueurs filmés de loin, agrandis jusqu'à la bouillie). La netteté RÉELLE
     d'une image déjà agrandie : ce qu'elle perd quand on la réduit de moitié puis qu'on la ré-agrandit. Une image tirée d'un
@@ -70,10 +73,15 @@ def sujet_en_grand(chemin):
         from . import suivi
         im = cv2.imread(str(chemin))
         vs = suivi.visages(im) or []
+        ds = [d for d in suivi.detecter(im, 0.35) if int(d[5]) in suivi.VIVANTS]
+        # 11/12 (miniature Ronaldo v4 regardée en grand : encore un plan de loin, joueurs minuscules) : des êtres vivants
+        # tous PETITS (aucun ne fait 28 % de la hauteur) et aucun vrai visage = un plan large, jamais une miniature
+        grand = max((d[3] - d[1] for d in ds), default=0.0)
+        g = max((v[2] * v[3] for v in vs), default=0.0)
+        if ds and grand < PETIT_SUJET and g < 0.004: return k * 0.3
         if vs:
             # la plus grande surface de visage (fraction de l'image) : 3 % de l'image = déjà un gros plan sur un Short
-            g = max(v[2] * v[3] for v in vs); return k * (1.2 + min(1.0, g / 0.03))
-        ds = [d for d in suivi.detecter(im, 0.35) if int(d[5]) in suivi.VIVANTS]
+            return k * (1.2 + min(1.0, g / 0.03))
         if ds: k *= 1 + min(0.5, max((d[2] - d[0]) * (d[3] - d[1]) for d in ds) / 0.5)
     except Exception: pass
     return k
