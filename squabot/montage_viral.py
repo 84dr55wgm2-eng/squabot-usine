@@ -141,7 +141,7 @@ def anciens(compte):
     for f in sorted((config.RACINE / "data" / "analyse" / "montage_viral").glob("*.json")):
         try: d = json.loads(f.read_text())
         except ValueError: continue
-        if d.get("compte") == compte: out.append(d)
+        if d.get("compte") == compte and not d.get("douteux"): out.append(d)
     return out
 
 
@@ -152,7 +152,7 @@ def rythme_viral():
         try: d = json.loads(f.read_text())
         except ValueError: continue
         c, du = d.get("coupes") or [], _num(d.get("duree"))
-        if d.get("compte") and c and du: par.setdefault(d["compte"], []).append((60 * len(c) / du, _num(c[0]) or 0, du))
+        if d.get("compte") and c and du and not d.get("douteux"): par.setdefault(d["compte"], []).append((60 * len(c) / du, _num(c[0]) or 0, du))
     med = lambda l, k: round(statistics.median(x[k] for x in l), 1)
     return {c: {"n": len(l), "coupes_min": med(l, 0), "premiere_coupe_s": med(l, 1), "duree": med(l, 2)} for c, l in par.items()}
 

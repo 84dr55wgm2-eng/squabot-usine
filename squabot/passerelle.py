@@ -351,6 +351,8 @@ def ranger_releves(nouv):
             r = json.loads(brut[brut.find("{"): brut.rfind("}") + 1])
             if not yid or not isinstance(r.get("coupes"), list): continue
             r.update(compte=compte.lower(), modele="chat-gemini"); r.setdefault("transitions", [])
+            # un relevé presque sans coupe sur une longue vidéo n'a pas été vraiment regardé : gardé, mais hors mesures
+            if (r.get("duree") or 0) >= 30 and len(r["coupes"]) * 60 / r["duree"] < 2: r["douteux"] = True
             d.mkdir(parents=True, exist_ok=True); (d / f"{yid}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1)); n += 1
         except Exception as e: print("  relevé illisible :", str(e)[:100], flush=True)
     return n

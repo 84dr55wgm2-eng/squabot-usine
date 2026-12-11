@@ -4694,3 +4694,16 @@ def test_pas_de_transition_dans_un_meme_clip():
              {"visuels": B, "_transition": "zoomin", "transition": "zoomin"}, {"visuels": [], "_transition": "flash"}]
     assert rendu.meme_source(plans) == 1
     assert [p.get("_transition") for p in plans[1:]] == ["coupe", "whip", "zoomin", "flash"]
+
+
+def test_releve_douteux_hors_mesures(tmp_path, monkeypatch):
+    """11/12 : un relevé du chat Gemini avec 1 coupe en 57 s n'a pas été regardé pour de vrai ; il ne fausse pas le rythme.
+    Et l'atelier Passerelle enregistre bien le dossier des relevés (les 8 premiers étaient restés sur la machine)."""
+    from squabot import passerelle, montage_viral, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    n = passerelle.ranger_releves(['[GEMINI-RELEVÉ] aaa | Story2fou | {"duree": 57, "coupes": [52]}',
+                                   '[GEMINI-RELEVÉ] bbb | Story2fou | {"duree": 40, "coupes": [2, 5, 9, 14, 20, 26, 31]}'])
+    assert n == 2
+    assert [d["duree"] for d in montage_viral.anciens("story2fou")] == [40]
+    atelier = (Path(__file__).parent.parent / ".github/workflows/passerelle.yml").read_text()
+    assert "data/analyse/montage_viral" in atelier
