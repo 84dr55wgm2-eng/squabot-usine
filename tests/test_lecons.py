@@ -5813,3 +5813,16 @@ def test_dossier_de_contexte_toutes_chaines():
     assert f and f["personnes"][0]["nom"] == "Uncle Gus" and vus and vus[0] == "iShowSpeed, Uncle Gus", (f, vus)
     src = (Path(__file__).parent.parent / "squabot" / "redacteur.py").read_text()
     assert "sujet_des_clips(matiere[\"clips\"])" in src, "le rédacteur ne prépare plus le dossier des clips viraux"
+
+
+def test_chrono_de_fabrication():
+    """11/12 : la fabrication dit où le temps est parti (chrono.py) ; on ne rend rapide que ce qu'on a mesuré."""
+    import types, time as _t
+    from squabot import chrono
+    m = types.ModuleType("squabot.essai_chrono"); m.lent = lambda: _t.sleep(0.02) or 7
+    assert chrono.suivre(m, "lent") and not chrono.suivre(m, "lent") and not chrono.suivre(m, "absent")
+    chrono.TEMPS.clear(); assert m.lent() == 7 and m.lent() == 7
+    assert chrono.TEMPS["essai_chrono.lent"][0] == 2 and chrono.bilan(5, mini=0.01)[0] == ["total", 1, 5]
+    assert chrono.bilan(mini=0.01)[0][0] == "essai_chrono.lent" and chrono.bilan(mini=3) == []
+    src = (Path(__file__).parent.parent / "squabot" / "fabrique.py").read_text()
+    assert "_chrono.installer()" in src and 'v["chrono"]' in src

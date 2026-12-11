@@ -1462,6 +1462,9 @@ def clips_x_absents(dossier, v):
 
 def fabriquer(dossier, planche_seule=False):
     dossier = Path(dossier); v = lire(dossier)
+    try:                                         # 11/12 : chrono des étapes lourdes (chrono.py)
+        from . import chrono as _chrono; _chrono.installer()
+    except Exception: _chrono = None
     from . import qualite                     # 04/12 : un brouillon cassé est jeté et réécrit, jamais une panne en boucle
     casse = [b for b in qualite.controler(v)[0] if b.startswith(("aucun plan", "script coupé"))]
     if casse:
@@ -1763,5 +1766,9 @@ def fabriquer(dossier, planche_seule=False):
         from .notif import envoyer
         envoyer(f"À vérifier : {v.get('titre', v['id'])}", v["alerte"], 4, "warning")
     v["fabriquee_le"] = time.strftime("%Y-%m-%d %H:%M")
+    try:
+        v["chrono"] = _chrono.bilan(time.time() - t0)
+        print("Chrono (s, les étapes se recouvrent) :", " ; ".join(f"{k} {t:g}" + (f" ×{n}" if n > 1 else "") for k, n, t in v["chrono"]), flush=True)
+    except Exception as e: print("  chrono :", str(e)[:80], flush=True)
     ecrire(dossier, v)
     print(f"Terminé en {time.time() - t0:.0f} s : {sortie}", flush=True)
