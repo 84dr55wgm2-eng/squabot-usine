@@ -140,15 +140,15 @@ def pour(compte):
     return f.read_text() if f.exists() else ""
 
 
-def passage(seul=None):
+def passage(seul=None, combien=PAR_PASSAGE):
     """Pour chaque chaîne qui nomme des plumes : étudie jusqu'à PAR_PASSAGE vidéos nouvelles par créateur, puis refait la fiche."""
     for cid in ([seul] if seul else config.comptes()):
         c = config.compte(cid); plumes = c.get("plumes") or []
         if not plumes: continue
         for pl in plumes:
             faits = 0
-            for vid, titre in (recentes(pl["youtube"]) if pl.get("youtube") else []):
-                if faits >= PAR_PASSAGE: break
+            for vid, titre in (recentes(pl["youtube"], max(6, combien + 4)) if pl.get("youtube") else []):
+                if faits >= combien: break
                 if (racine(cid) / f"{vid}.json").exists(): continue
                 faits += 1 if etudier(cid, pl.get("nom") or pl["youtube"], f"https://www.youtube.com/watch?v={vid}", titre) else 0
         t = fiche(cid)
