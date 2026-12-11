@@ -25,6 +25,29 @@ def _reactions(clips, n=8):
     return out[:n]
 
 
+ROLES = {"journaliste", "traducteur", "staff", "animateur", "animatrice", "arbitre", "intervieweur", "cameraman", "caméraman", "commentateur",
+         "survivants", "supporter", "supporters", "joueur", "joueurs", "public", "narrateur", "présentateur", "presentateur", "homme", "femme"}
+GENERIQUE = ("le ", "la ", "l'", "l’", "les ", "un ", "une ", "des ", "the ", "a ", "an ")
+
+
+def sujet_des_clips(clips):
+    """11/12 (créateur : « on connaît Speed, mais Uncle Gus ? » ; « le bot applique ce qu'il apprend à TOUTES les chaînes ») :
+    un clip viral où l'œil a reconnu des personnes NOMMÉES a droit au même dossier qu'une actu. → sujet à chercher,
+    ou "" quand personne n'est nommé (animaux, cuisine, anonymes : rien à présenter, aucun appel dépensé)."""
+    noms, posts = [], []
+    for o in clips or []:
+        v = o.get("vu") or {}
+        t = str((v.get("post") or {}).get("texte") or o.get("texte") or "").strip()
+        if t: posts.append(" ".join(t.split())[:160])
+        for m in v.get("medias") or []:
+            c = m.get("comprendre") or {}
+            for p in (c.get("personnages") or []) if isinstance(c, dict) else []:
+                n = str(p.get("nom") or "").split("(")[0].strip() if isinstance(p, dict) else ""
+                if len(n) >= 3 and n[0].isalpha() and "/" not in n and n.lower().split()[0] not in ROLES and not n.lower().startswith(GENERIQUE) and (n[0].isupper() or any(ch.isupper() for ch in n[1:])) and n not in noms:
+                    noms.append(n)
+    return (", ".join(noms[:3]) + " : " + " / ".join(posts[:2])).strip(" :/") if noms else ""
+
+
 def preparer(matiere, demander=None, chercher=None):
     """→ fiche {fait, question, contexte, antecedents, enjeu, verdict, personnes: [{nom, role}]} ou {} si rien d'exploitable."""
     sujet = str(matiere.get("sujet") or "")
@@ -33,6 +56,7 @@ def preparer(matiere, demander=None, chercher=None):
     try:                                    # ce qu'il y avait AVANT : une recherche de plus, que le rédacteur ne faisait pas
         if chercher is None:
             from .redacteur import articles as chercher
+        if not arts: arts = list(chercher(sujet.split(" : ")[0], 2) or [])      # clip viral : aucun article lu d'avance
         deja = {a.get("lien") for a in arts}
         avant = [a for a in chercher(sujet + " contexte polémique avant", 2) if a.get("lien") not in deja]
     except Exception as e: print("  dossier, recherche du contexte :", str(e)[:80], flush=True); avant = []

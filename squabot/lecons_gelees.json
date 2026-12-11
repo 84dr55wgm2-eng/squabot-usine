@@ -3011,5 +3011,15 @@
   "motif": "fabrication trop longue",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "dossier-de-contexte-toutes-chaines": {
+  "id": "dossier-de-contexte-toutes-chaines",
+  "symptome": "Sur Glitch2fou, une vidéo montre Speed avec « Uncle Gus » sans jamais dire qui c'est : le dossier de contexte ne servait qu'aux actus de foot",
+  "regle": "Un clip viral où l'œil a reconnu des personnes nommées reçoit le même dossier de contexte qu'une actu (qui, où, pourquoi ça compte, personnes à présenter), sur toutes les chaînes. Sans personne nommée, aucun appel n'est dépensé.",
+  "garde": "dossier.sujet_des_clips + redacteur.ecrire (mode clip) ; test_dossier_de_contexte_toutes_chaines",
+  "etape": "ecriture",
+  "motif": "personne citée jamais présentée",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

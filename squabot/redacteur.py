@@ -643,7 +643,16 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
                   "une pause sur le résultat (on le voit et l'entend en entier), une réaction courte ou une vanne légère. "
                   "Garde les clips dans l'ordre donné.") if mode == "compil" else ""
         schema = SCHEMA.format(plan_exemple=PLAN_CLIP, regles_plans=REGLES_CLIP.format(pas=pas, compil=compil), source_desc="")
-        corps = [{"type": "text", "text": "\n\n".join(resume_clip(o, i + 1) for i, o in enumerate(matiere["clips"]))}]
+        tete = ""
+        try:                                   # 11/12 : le dossier de contexte sert aussi aux clips viraux où des personnes sont nommées
+            from . import dossier as _d
+            if "dossier" not in matiere:
+                sj = _d.sujet_des_clips(matiere["clips"])
+                matiere["dossier"] = _d.preparer({"sujet": sj, "articles": [], "clips": matiere["clips"]}) if sj else {}
+                if sj: print("  dossier de contexte (clip viral) :", "prêt" if matiere["dossier"] else "vide", "—", sj[:70], flush=True)
+            tete = _d.texte(matiere.get("dossier") or {})
+        except Exception as e: matiere.setdefault("dossier", {}); print("  dossier de contexte :", str(e)[:80], flush=True)
+        corps = [{"type": "text", "text": (tete + "\n\n" if tete else "") + "\n\n".join(resume_clip(o, i + 1) for i, o in enumerate(matiere["clips"]))}]
         for o in matiere["clips"][:3]:
             b = planche_b64(o)
             if b: corps.append({"type": "image_url", "image_url": {"url": b, "detail": "high"}})
