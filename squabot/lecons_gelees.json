@@ -2871,5 +2871,15 @@
   "motif": "miniature sans sujet",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "vision-verifie-avant-de-confirmer": {
+  "id": "vision-verifie-avant-de-confirmer",
+  "symptome": "Ronaldo v5 notée 3/10 : trois alertes « vision, vu deux fois » dont un vrai match décrit comme un jeu vidéo et des mains jointes décrites « il applaudit ». Le second avis décrivait à l'aveugle une seule image fixe, puis un juge de texte comparait.",
+  "regle": "Avant de confirmer qu'un plan ne montre pas ce que dit la voix, un œil distant regarde les trois instants du plan AVEC la phrase et dit si c'est compatible ; compatible = alerte levée. Sans œil distant, on garde l'ancien second avis.",
+  "garde": "vision.verifier (recette vision.VERIF) appelé dans vision.regarder",
+  "etape": "controle",
+  "motif": "la voix dit … mais l'image montre",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

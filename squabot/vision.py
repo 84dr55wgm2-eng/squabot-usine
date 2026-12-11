@@ -114,6 +114,25 @@ def second_avis(image):
     return decrire(image)
 
 
+def verifier(bande, phrase):
+    """11/12 (Ronaldo v5 : trois alertes « vu deux fois » dont un vrai match pris pour un jeu vidéo et des mains jointes
+    décrites « il applaudit ») : le second avis ne décrit plus à l'aveugle une image seule, un œil distant regarde les TROIS
+    instants du plan avec la phrase et dit si c'est compatible. → True (compatible : alerte levée), False (confirmé),
+    None (pas d'œil distant ou réponse illisible : on retombe sur l'ancien second avis)."""
+    import base64
+    try:
+        from . import recette
+        from .llm import demander, extraire_json
+        b = base64.b64encode(Path(bande).read_bytes()).decode()
+        t, _ = demander([{"role": "user", "content": [{"type": "text", "text": recette.texte("vision.VERIF").format(phrase=phrase[:200])},
+                                                       {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b}}]}],
+                        vision=True, json_attendu=True, temperature=0.1, max_tokens=200, leger=True)
+        r = str((extraire_json(t) or {}).get("compatible", "")).strip().lower()
+        return True if r == "oui" else False if r == "non" else None
+    except Exception as e:
+        print("  vision : vérification directe indisponible", str(e)[:80], flush=True); return None
+
+
 def _juger(v, vus, juger=None):
     """Le juge compare phrase et description. → (réponse, [plans jugés « non »])"""
     from . import recette
@@ -129,7 +148,7 @@ def _juger(v, vus, juger=None):
     return rep, [par[r["n"]] for r in rep.get("plans") or [] if r.get("montre") == "non" and r.get("n") in par]
 
 
-def regarder(v, mp4, juger=None, decrire_f=None):
+def regarder(v, mp4, juger=None, decrire_f=None, verifier_f=None):
     """→ liste de défauts (format du contrôle). Rien si le modèle ou le juge manquent (le contrôle continue sans)."""
     import cv2
     cap = cv2.VideoCapture(str(mp4)); fps = cap.get(5) or 30; duree = (cap.get(7) or 0) / fps
@@ -157,6 +176,13 @@ def regarder(v, mp4, juger=None, decrire_f=None):
             # deuxième avis avant de signaler (une petite IA se trompe une fois sur cinq → fausses alertes, vidéos jetées
             # pour rien) : un AUTRE œil regarde les plans douteux ; le défaut ne reste que s'il est vu deux fois.
             if non:
+                confirmes = []
+                if not essai or verifier_f is not None:
+                    avis = {x["n"]: (verifier_f or verifier)(Path(d) / f"{x['n']}.jpg", x["phrase"]) for x in non}
+                    leves = [x for x in non if avis[x["n"]] is True]
+                    if leves: print(f"  vision : {len(leves)} alerte(s) levée(s) par la vérification directe", flush=True)
+                    non = [x for x in non if avis[x["n"]] is not True]
+                    confirmes, non = [x for x in non if avis[x["n"]] is False], [x for x in non if avis[x["n"]] is None]
                 for x in non:
                     x["image_1"] = x["image"]; f2 = Path(d) / f"{x['n']}_seule.jpg"
                     try: x["image"] = lisible(decrire_f(f2) if essai else second_avis(f2))
@@ -164,6 +190,7 @@ def regarder(v, mp4, juger=None, decrire_f=None):
                 avant = len(non); non = [x for x in non if x["image"]]          # second avis illisible : pas « vu deux fois »
                 if non: _, non = _juger(v, non, juger)
                 if avant != len(non): print(f"  vision : {avant - len(non)} alerte(s) levée(s) par le second avis", flush=True)
+                non = confirmes + non
     if not vus: return []
     v["vision"] = vus                                        # gardé dans le contrôle : ce que le bot a VU, plan par plan
     par = {r.get("n"): r for r in rep.get("plans") or []}
