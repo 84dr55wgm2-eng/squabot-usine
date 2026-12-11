@@ -6072,3 +6072,18 @@ def test_foot_en_toutes_lettres():
     assert r.parle_de_foot("Le doublé éclair de Mbappé à Londres")
     src = open(r.__file__).read()
     assert src.count("parle_de_foot(") >= 3 and 'compte.get("sport_seul") == "foot"' in src
+
+
+def test_zai_seulement_le_modele_gratuit(monkeypatch):
+    """11/12 (créateur : « on va aussi ajouter Z ») : chez Z.ai un seul modèle qui voit est gratuit. Même si leur catalogue
+    répond un jour avec des modèles payants, la sonde n'essaie que le « V-Flash »."""
+    import io, json as js
+    from squabot import yeux
+    assert "zai" in yeux.SOURCES and yeux.SECOURS["zai"] == ("glm-4.6v-flash",)
+    monkeypatch.setenv("ZAI_API_KEY", "x")
+    class R(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(yeux.urllib.request, "urlopen", lambda *a, **k: R(js.dumps({"data": [
+        {"id": "glm-4.6v"}, {"id": "glm-5.4"}, {"id": "glm-4.6v-flash"}, {"id": "glm-4.7-flash"}]}).encode()))
+    assert yeux.catalogue("zai") == ["glm-4.6v-flash"]

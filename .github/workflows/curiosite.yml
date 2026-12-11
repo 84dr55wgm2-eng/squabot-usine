@@ -16,6 +16,7 @@ jobs:
       GROQ_API_KEY: "${{ secrets.GROQ_API_KEY }}"
       MISTRAL_API_KEY: "${{ secrets.MISTRAL_API_KEY }}"
       SAMBANOVA_API_KEY: "${{ secrets.SAMBANOVA_API_KEY }}"
+      ZAI_API_KEY: "${{ secrets.ZAI_API_KEY }}"
       NVIDIA_API_KEY: "${{ secrets.NVIDIA_API_KEY }}"
     steps:
       - uses: actions/checkout@v4

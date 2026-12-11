@@ -28,6 +28,9 @@ SOURCES = {
     "mistral": ("https://api.mistral.ai/v1/models", "https://api.mistral.ai/v1/chat/completions", ("MISTRAL_API_KEY",)),
     "nvidia": ("https://integrate.api.nvidia.com/v1/models", "https://integrate.api.nvidia.com/v1/chat/completions", ("NVIDIA_API_KEY",)),
     "sambanova": ("https://api.sambanova.ai/v1/models", "https://api.sambanova.ai/v1/chat/completions", ("SAMBANOVA_API_KEY",)),
+    # 11/12 (créateur : « on va aussi ajouter Z ») : Z.ai, UN SEUL modèle gratuit qui voit (GLM-4.6V-Flash). Aucun catalogue
+    # documenté : candidat connu essayé, et jamais un modèle payant (filtre « v-flash » dans catalogue()).
+    "zai": ("https://api.z.ai/api/paas/v4/models", "https://api.z.ai/api/paas/v4/chat/completions", ("ZAI_API_KEY",)),
     "openrouter": ("https://openrouter.ai/api/v1/models", "https://openrouter.ai/api/v1/chat/completions", ("OPENROUTER_API_KEY",)),
 }
 VOIT = re.compile(r"(vision|[-_/.:]vl\b|vl[-_]|pixtral|llava|scout|maverick|gemma-[34]|gemma[34]|gemini|gpt-4|gpt-5|multimodal|"
@@ -74,6 +77,7 @@ def epreuve():
 SECOURS = {"github": ("openai/gpt-4.1", "openai/gpt-4.1-mini", "openai/gpt-4o", "openai/gpt-4o-mini", "openai/gpt-5-mini",
                       "meta/llama-4-maverick-17b-128e-instruct-fp8", "microsoft/phi-4-multimodal-instruct",
                       "mistral-ai/mistral-small-2503", "mistral-ai/mistral-medium-2505"),
+           "zai": ("glm-4.6v-flash",),
            "mistral": ("pixtral-12b-latest", "pixtral-large-latest", "mistral-small-latest")}
 PASSAGER = re.compile(r"HTTP (408|409|425|429|5\d\d)|timed out|timeout|temporar|Connection|reset", re.I)   # à retenter demain
 SANS_ISSUE = re.compile(r"HTTP (400|401|402|403|404|410|422)")                                              # payant, retiré, interdit
@@ -139,6 +143,7 @@ def catalogue(nom):
         entrees = [str(x).lower() for x in (m.get("supported_input_modalities") or (m.get("architecture") or {}).get("input_modalities") or [])]
         declare = "image" in entrees or bool((m.get("capabilities") or {}).get("vision")) if isinstance(m.get("capabilities"), dict) else "image" in entrees
         if nom == "openrouter" and not i.endswith(":free"): continue          # jamais un modèle payant
+        if nom == "zai" and not re.search(r"v-flash$", i, re.I): continue     # jamais un modèle payant : seul le « V-Flash » est gratuit
         if declare or VOIT.search(i): ids.append((not declare, i))
         elif nom in ("groq", "sambanova") and re.search(r"(llama|qwen|gemma|mistral|gpt|kimi)", i, re.I): ids.append((True, i))   # à l'essai éclair
     def rang(x):          # déclaré « voit » d'abord, puis les familles récentes et grandes
