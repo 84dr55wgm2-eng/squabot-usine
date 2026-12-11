@@ -6,6 +6,7 @@ propre et qu'au plus 10 % de ses images sont mauvaises. Sinon on prend la fenêt
 """
 import re
 import cv2, numpy as np
+from pathlib import Path
 
 # sous-titre anglais incrusté (lu par l'OCR de la veille 𝕏) : au moins 4 mots dont 2 mots-outils anglais
 ANGLAIS = re.compile(r"\b(the|you|and|to|is|it|that|what|this|of|my|your|are|was|i'm|don't|unless|just|we|he|she)\b", re.I)
@@ -48,19 +49,44 @@ def _fixe(x, fixes):
 CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
 
 
+def images_aux_instants(mp4, instants):
+    """11/12 (vitesse) : lit le clip D'UNE TRAITE et rend l'image de chaque instant demandé. Avant, chaque image
+    coûtait un saut dans le fichier (~0,1 s) : 210 sauts pour un clip de 70 s, soit ~27 s perdues par clip."""
+    cap = cv2.VideoCapture(str(mp4)); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    voulus, i, n = sorted(float(t) for t in instants), 0, 0
+    try:
+        while i < len(voulus) and cap.grab():
+            if n / fps + 1e-6 >= voulus[i]:
+                ok, fr = cap.retrieve()
+                if not ok: break
+                while i < len(voulus) and n / fps + 1e-6 >= voulus[i]:
+                    yield voulus[i], fr; i += 1
+            n += 1
+    finally:
+        cap.release()
+
+
 def textes_bas(mp4, total):
     """07/12 (leçon sous-titres-cjk) : la fabrique relit elle-même la bande où vont les sous-titres, chaque seconde.
     L'OCR de la veille ne passait que toutes les 2 s et ratait les sous-titres courts. → [{"t", "texte", "pos"}]"""
     if total > 150: return []
+    # 11/12 (vitesse) : la lecture d'un clip (≈ 1 s par seconde de clip) est gardée à côté de lui : une vidéo remontée
+    # ou corrigée ne la refait pas
+    import json
+    garde = Path(str(mp4) + ".textes_bas.json")
+    try:
+        g = json.loads(garde.read_text())
+        if g.get("taille") == Path(mp4).stat().st_size and g.get("total") == round(total, 1): return g["textes"]
+    except Exception:
+        pass
     try:
         from rapidocr import RapidOCR
         ocr = RapidOCR()
     except Exception:
         return []
-    out, cap, t = [], cv2.VideoCapture(mp4), 0.5
-    while t < total:
-        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
-        if not ok: break
+    out, instants, t = [], [], 0.5
+    while t < total: instants.append(t); t += 1.0
+    for t, fr in images_aux_instants(mp4, instants):
         hh, ww = fr.shape[:2]; y0 = int(hh * 0.55)
         try: res = ocr(fr[y0:int(hh * 0.98)])
         except Exception: res = None
@@ -72,8 +98,8 @@ def textes_bas(mp4, total):
                             # 07/12 (créateur : « le flou couvre juste les pixels du sous-titre, pas plus, pas moins ») : cadre exact
                             "boite": [round(min(p[0] for p in b) / ww, 3), round((y0 + min(p[1] for p in b)) / hh, 3),
                                       round(max(p[0] for p in b) / ww, 3), round((y0 + max(p[1] for p in b)) / hh, 3)]})
-        t += 1.0
-    cap.release()
+    try: garde.write_text(json.dumps({"taille": Path(mp4).stat().st_size, "total": round(total, 1), "textes": out}, ensure_ascii=False, default=float))
+    except Exception: pass
     return out
 
 
@@ -195,18 +221,16 @@ def profil(mp4, textes=()):
     cap = cv2.VideoCapture(mp4)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
     total = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / fps
-    brut, t = [], 0.0
-    while t < total:
-        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, fr = cap.read()
-        if not ok: break
+    cap.release()
+    brut, instants, t = [], [], 0.0
+    while t < total: instants.append(t); t += PAS
+    for t, fr in images_aux_instants(mp4, instants):
         g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
         h, w = g.shape
         c = g[int(h * .1):int(h * .9), int(w * .1):int(w * .9)]          # hors bords (bandes, logos)
         petit = cv2.resize(c, (240, int(240 * c.shape[0] / max(1, c.shape[1]))))
         brut.append((round(t, 2), float(c.mean()), float(c.std()), nettete(c),
                      float(cv2.Canny(cv2.GaussianBlur(petit, (5, 5), 0), 60, 150).mean())))
-        t += PAS
-    cap.release()
     nets = sorted(x[3] for x in brut if 25 <= x[1] <= 230 and x[2] >= 14)
     ref = nets[len(nets) // 2] if nets else 0
     # 07/12 (silencieux : 4 s de mur vide en fin de vidéo, l'arme sortie du champ) : une image presque sans contours
