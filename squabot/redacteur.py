@@ -131,6 +131,12 @@ def resume_clip(o, n=1):
     rep = [r["texte"] for r in (post.get("reponses") or [])[:6] if len(r.get("texte", "")) > 12]
     if rep: lignes.append("Réponses les plus aimées : " + " | ".join(x[:120] for x in rep))
     if post.get("note_communaute"): lignes.append(f"Note de la communauté : {str(post['note_communaute'])[:300]}")
+    if (o.get("theme") or o.get("theme_compte")) in ("actu-mainstream", "sport", "foot") or o.get("chaine") == "story2fou":
+        try:                                          # 11/12 : les FAITS du match viennent des données du match, pas des réponses
+            from . import match
+            fm = match.faits((post.get("texte") or o.get("texte") or "") + " " + " ".join(rep[:3]))
+            if fm: lignes.append("FAITS DU MATCH (données officielles du match, à préférer aux réponses) : " + " | ".join(fm))
+        except Exception as e: print("  faits de match :", str(e)[:80], flush=True)
     for m in vu.get("medias", []):
         if m.get("type") != "video": continue
         lignes.append(f"Vidéo : {m.get('duree')} s ; coupes (changements de plan) aux secondes : {m.get('coupes') or 'aucune'}")

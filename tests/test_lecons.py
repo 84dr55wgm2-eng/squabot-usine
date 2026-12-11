@@ -4612,3 +4612,22 @@ def test_rythme_mesure(tmp_path):
     mp = pytest.MonkeyPatch(); mp.setattr(config, "RACINE", tmp_path)
     try: assert montage_viral.rythme_viral() == {"x": {"n": 3, "coupes_min": 20.0, "premiere_coupe_s": 1.5, "duree": 30}} and len(montage_viral.anciens("x")) == 3
     finally: mp.undo()
+
+
+def test_faits_de_match(monkeypatch):
+    """11/12 (créateur : « ces commentaires, le bot peut les chercher sur des sites de sport ») : pour un clip de foot, les
+    faits (score, buteur, minute) viennent des données du match ; un texte qui ne nomme aucune équipe ne donne rien."""
+    import datetime
+    from squabot import match
+    ev = {"id": "7", "date": "2026-12-10T20:00Z", "status": {"type": {"description": "Full Time"}}, "competitions": [{
+        "competitors": [{"homeAway": "home", "score": "2", "team": {"id": "86", "displayName": "Real Madrid", "shortDisplayName": "Real Madrid", "location": "Real Madrid"}},
+                        {"homeAway": "away", "score": "1", "team": {"id": "83", "displayName": "Barcelona", "shortDisplayName": "Barcelona", "location": "Barcelona"}}],
+        "details": [{"clock": {"displayValue": "67'"}, "type": {"text": "Goal"}, "team": {"id": "86"}, "athletesInvolved": [{"displayName": "Kylian Mbappé"}]}]}]}
+    def faux(url):
+        if "scoreboard" in url: return {"events": [ev] if "esp.1" in url and "20261210" in url else []}
+        return {"keyEvents": [{"clock": {"displayValue": "67'"}, "text": "Goal! Real Madrid 2, Barcelona 1. Kylian Mbappé left footed shot. Assisted by Federico Valverde."}]}
+    monkeypatch.setattr(match, "_get", faux)
+    t = datetime.datetime(2026, 12, 11, 3, 0)
+    f = match.faits("Le but de Mbappé avec le Real Madrid contre Barcelona 🔥", quand=t)
+    assert f[0].startswith("Real Madrid 2 - 1 Barcelona") and any("Mbappé" in x and "67" in x for x in f) and any("Valverde" in x for x in f)
+    assert match.faits("Un chat qui fait du skate", quand=t) == []

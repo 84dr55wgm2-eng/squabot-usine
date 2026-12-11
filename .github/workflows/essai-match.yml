@@ -1,0 +1,18 @@
+# Essai : le bot retrouve un match dans les données publiques et en sort les faits (score, buteurs, minutes).
+name: Essai faits de match
+on:
+  workflow_dispatch:
+    inputs:
+      texte: {description: "Texte d'un post de foot (deux équipes nommées)", required: true}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q PyYAML==6.0.3
+      - env: {TEXTE: "${{ inputs.texte }}"}
+        run: python -c "import os; from squabot import match; f = match.faits(os.environ['TEXTE'], jours=4); print(len(f), 'fait(s)'); print('\n'.join(f))"
