@@ -2571,5 +2571,15 @@
   "motif": "fleche",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "silhouette-suivie": {
+  "id": "silhouette-suivie",
+  "symptome": "Créateur (11/12) : « plutôt qu'une ellipse violette sur le raton, le contour lumineux doit être la forme du raton, avec une petite marge ; et pourquoi le halo ne suit pas le sujet ? Ne me parle pas de limites, trouve la solution ».",
+  "regle": "Ce qu'on désigne est détouré selon sa vraie forme, pas entouré d'une ellipse. La lueur dépasse un peu la forme, prend la couleur de la chaîne et suit le sujet d'image en image. La flèche fixe ne reste qu'une seconde quand le sujet bouge. Devant une limite, on cherche d'abord l'outil libre qui la lève avant d'en parler au créateur.",
+  "garde": "silhouette.py (SAM 2.1 tiny, Apache 2.0, sans carte graphique) : Suiveur + eclairer, appelés par rendu.silhouette.",
+  "etape": "montage",
+  "motif": "fleche",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

@@ -241,9 +241,10 @@ def fleche_html(i, f, t, fin, accent="#fff"):
     d = math.atan2(py - ky, px - kx)
     tete = "".join(f"M{px:.0f} {py:.0f} L{px - 36 * math.cos(d + s):.0f} {py - 36 * math.sin(d + s):.0f} " for s in (.5, -.5))
     trait = 'fill="none" stroke-linecap="round" stroke-linejoin="round"'
-    html = (f'<div id="l{i}" style="position:absolute;left:0;top:0;width:1080px;height:1920px;opacity:0;background:radial-gradient('
+    sil = 'display:none;' if f.get("_silhouette") else ''      # la forme du sujet est déjà éclairée dans l'image (silhouette.py)
+    html = (f'<div id="l{i}" style="{sil}position:absolute;left:0;top:0;width:1080px;height:1920px;opacity:0;background:radial-gradient('
             f'ellipse {rx * 2.3:.0f}px {ry * 2.3:.0f}px at {cx:.0f}px {cy:.0f}px,rgba(0,0,0,0) 0,rgba(0,0,0,0) 52%,rgba(0,0,0,.46) 100%)"></div>'
-            f'<div id="h{i}" style="position:absolute;left:{cx - rx:.0f}px;top:{cy - ry:.0f}px;width:{2 * rx:.0f}px;height:{2 * ry:.0f}px;'
+            f'<div id="h{i}" style="{sil}position:absolute;left:{cx - rx:.0f}px;top:{cy - ry:.0f}px;width:{2 * rx:.0f}px;height:{2 * ry:.0f}px;'
             'border-radius:50%;opacity:0;mix-blend-mode:screen;background:radial-gradient(ellipse at center,rgba(255,255,255,.26),'
             f'rgba(255,255,255,.08) 60%,rgba(255,255,255,0) 74%);box-shadow:0 0 0 2px rgba(255,255,255,.32),0 0 64px 12px {accent}"></div>'
             f'<svg class="fleche" id="f{i}" viewBox="0 0 1080 1920" style="left:0;top:0;width:1080px;height:1920px;'
@@ -258,7 +259,9 @@ def fleche_html(i, f, t, fin, accent="#fff"):
           f'tl.set("#f{i}",{{opacity:1}},{t0 + .08:.2f});',
           f'tl.to("#f{i} .tr",{{attr:{{"stroke-dashoffset":0}},duration:.26,ease:"power2.out"}},{t0 + .08:.2f});',
           f'tl.to("#f{i} .te",{{attr:{{opacity:1}},duration:.08}},{t0 + .3:.2f});',
-          f'tl.to("#f{i},#h{i},#l{i}",{{opacity:0,duration:.2}},{f1:.2f});']
+          f'tl.to("#h{i},#l{i}",{{opacity:0,duration:.2}},{f1:.2f});',
+          # sujet suivi par sa silhouette : la flèche le désigne 1 s puis s'efface (il bouge, elle non) ; la lueur, elle, le suit
+          f'tl.to("#f{i}",{{opacity:0,duration:.2}},{min(f1, t0 + 1.0) if f.get("_silhouette") else f1:.2f});']
     return html, js
 
 

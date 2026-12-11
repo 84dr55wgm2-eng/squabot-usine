@@ -95,6 +95,7 @@ class Rendu:
         self._sous_titres()
         # 11/12 (créateur : « montage bloqué en 2016 ») : la vie vient de l'intérieur du plan (leçon geste-dans-le-plan)
         self.gestes, self.foyers = [], {}
+        self.suiveurs, self.compte = {}, video.get("compte")
         if video.get("gestes", True) is not False and os.environ.get("SQUABOT_GESTES") != "0":
             try:
                 from . import gestes
@@ -178,6 +179,7 @@ class Rendu:
                     ge = next(x for x in self.gestes if x["t"] <= t < x["fin"])
                     if ge["t"] not in self.foyers: self.foyers[ge["t"]] = gestes.foyer(fr)     # le sujet, vu une fois au début du geste
                     fr = gestes.appliquer(fr, e, dx, dy, self.foyers[ge["t"]])
+            fr = self.silhouette(fr, p, t)
             im.paste(Image.fromarray(fr))
             self.clip_vu = True       # vraie vidéo : ni vignette ni grain par-dessus
             return True     # 01/12 : plus de badge « @compte sur X » à l'image (la source est dans la description)
@@ -194,6 +196,26 @@ class Rendu:
         else: fr = images.camera(img, dep, prog, sp["camera"], sp["focus"])
         im.paste(Image.fromarray(images.ambiance(fr, t, poussiere=p.get("poussiere", 1.0))))
         return True
+
+    def silhouette(self, fr, p, t):
+        """11/12 : pendant la flèche, le sujet désigné s'illumine selon SA forme et la lueur le suit (silhouette.py)."""
+        fl = p.get("fleche")
+        if not isinstance(fl, dict) or os.environ.get("SQUABOT_SILHOUETTE", "1") == "0": return fr
+        t0 = p["_debut"] + 0.1 + float(fl.get("retard", 0)); t1 = max(t0 + 0.5, p["_fin"] - 0.2)
+        if not t0 <= t <= t1: return fr
+        from . import silhouette
+        cle = p.get("_id", id(p))
+        if cle not in self.suiveurs:
+            c = fl.get("_cadre") or (float(fl.get("x", .5)), float(fl.get("y", .45)), 0.3, 0.22)
+            self.suiveurs[cle] = silhouette.Suiveur(c[:4])
+        m = self.suiveurs[cle].suivant(fr)
+        if m is None: return fr
+        if not fl.get("_silhouette"):            # l'habillage le sait : plus d'ellipse, et la flèche se pose au bord de la forme
+            x1, y1, x2, y2 = silhouette.boite_de(m, 0)
+            fl["_silhouette"] = True; fl["x"], fl["y"] = (x1 + x2) / 2, (y1 + y2) / 2
+            fl["_cadre"] = (fl["x"], fl["y"], x2 - x1, y2 - y1)
+        force = min(1.0, (t - t0) / 0.3, (t1 - t) / 0.2 + 0.05)
+        return silhouette.eclairer(fr, m, silhouette.couleur_chaine(self.compte), force)
 
     def fond_flou(self, im, p, t, sombre=150):
         """Fond des plans de texte : un visuel de l'histoire, flou, assombri, qui dérive lentement. Jamais un aplat."""
