@@ -52,7 +52,13 @@ def preparer(matiere, demander=None, chercher=None):
     fiche["personnes"] = [{"nom": str(p.get("nom"))[:60], "role": str(p.get("role") or "")[:90],
                            "visible": p.get("visible") if isinstance(p.get("visible"), bool) else None}
                           for p in (f.get("personnes") or []) if isinstance(p, dict) and p.get("nom")][:5]
-    return fiche if suffisant(fiche) else {}
+    if not suffisant(fiche): return {}
+    try:                                    # le tableau de situation : qui est vraiment à l'image, rôles manquants
+        from . import situation
+        fiche, journal = situation.completer(matiere, fiche, chercher=chercher, demander=demander)
+        if journal: fiche["journal"] = journal[:8]
+    except Exception as e: print("  situation :", str(e)[:100], flush=True)
+    return fiche
 
 
 def suffisant(f):

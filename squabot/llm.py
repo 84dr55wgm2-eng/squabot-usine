@@ -176,6 +176,7 @@ FORTS = ("tpu", "gemini", "geminipro", "github", "sambanova", "groq", "openroute
 ECART = {"tpu": 0, "gemini/gemini-4-hydrogen": 7, "gemini/gemini-3.8-flash": 7, "gemini/gemini-3.7-flash": 7, "gemini/gemini-3.6-flash": 7, "gemini/gemini-3.5-flash": 7, "gemini": 3, "ovh": 31, "groq": 2, "kilo": 4}
 DERNIER = {}         # modèle → heure du dernier appel
 PAUSE = {}           # modèle → heure jusqu'à laquelle on ne l'appelle plus
+REFUS_SUITE = {}     # modèle → nombre de refus d'affilée (la pause s'allonge à chaque fois)
 CACHE = {}           # empreinte de la demande → (texte, modèle)
 LEGERS = ("gemini/gemini-3.5-flash-lite", "gemini/gemini-3.1-flash-lite", "gemini/gemma-4-31b-it", "gemini/gemma-4-26b-a4b-it", "groq", "ovh/gpt-oss-120b", "kilo/nvidia/nemotron-3-ultra")
 
@@ -185,6 +186,17 @@ def _attendre(ident):
     reste = DERNIER.get(ident, 0) + ecart - time.time()
     if 0 < reste <= 40: time.sleep(reste)
     DERNIER[ident] = time.time()
+
+
+def pause_qui_s_allonge(ident, base, attente=0.0):
+    """11/12 (mesuré sur un passage du rédacteur de 82 min : 20 min perdues à attendre des « 503 » de la même IA, qui
+    mettait jusqu'à 3 min à refuser et qu'on rappelait 2 min plus tard). Une IA qui refuse plusieurs fois d'affilée est
+    laissée de plus en plus longtemps (×2 à chaque refus, 1 h au plus) ; si elle a mis plus de 30 s à refuser, au moins
+    15 min dès la première fois. Un succès remet le compteur à zéro."""
+    n = REFUS_SUITE[ident] = REFUS_SUITE.get(ident, 0) + 1
+    p = base * 2 ** (n - 1)
+    if attente > 30: p = max(p, 900 * n)
+    return min(p, 3600) if base < 3600 else base
 
 
 def _pause_refus(ident, code, msg):
@@ -236,8 +248,9 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
         if cle: entetes["Authorization"] = f"Bearer {cle}"
         req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST", headers=entetes)
+        t0 = time.time()
         try:
-            with urllib.request.urlopen(req, timeout=900 if nom == "local" else 180) as r:
+            with urllib.request.urlopen(req, timeout=900 if nom == "local" else 90 if leger else 180) as r:
                 brut = r.read().decode("utf-8", "replace")
             try: d = json.loads(brut)
             except json.JSONDecodeError: raise RuntimeError(f"réponse illisible ({len(brut)} car.) : {brut[:200]!r}")
@@ -257,7 +270,7 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
             if json_attendu:
                 try: extraire_json(texte)
                 except ValueError: raise RuntimeError(f"JSON illisible ({len(texte)} car.)")
-            CACHE[cle_cache] = (texte, ident)
+            CACHE[cle_cache] = (texte, ident); REFUS_SUITE.pop(ident, None)
             from .conso import noter; noter("ia:" + ident)
             return texte, ident
         except urllib.error.HTTPError as e:
@@ -267,7 +280,7 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
                 PAUSE[ident] = time.time() + 86400; _CATALOGUES.pop(nom, None)
             if e.code in (429, 503):
                 from .conso import noter; noter("ia:" + ident, refus=True, jour=_pause_refus(ident, e.code, msg) >= 3600)
-                PAUSE[ident] = time.time() + _pause_refus(ident, e.code, msg)
+                PAUSE[ident] = time.time() + pause_qui_s_allonge(ident, _pause_refus(ident, e.code, msg), time.time() - t0)
                 print(f"  {ident} saturé (HTTP {e.code}) : laissé au repos {PAUSE[ident] - time.time():.0f} s", flush=True)
                 continue
         except Exception as e:

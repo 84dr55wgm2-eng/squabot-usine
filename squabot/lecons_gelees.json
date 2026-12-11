@@ -2981,5 +2981,25 @@
   "motif": "aucun clip en rapport",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "outils-reunis-au-tableau": {
+  "id": "outils-reunis-au-tableau",
+  "symptome": "Le bot a un œil, un lecteur de texte à l'écran, une transcription, une recherche d'articles, mais chacun travaillait seul : le dossier de contexte supposait qui est à l'image sans regarder ce que l'œil avait vu.",
+  "regle": "Un tableau de situation par sujet réunit ce que chaque outil sait du clip (personnages vus, textes à l'écran, paroles, post). Des règles « ce qui manque → quel outil » le complètent avec un budget, et les images priment sur la supposition d'une IA de texte. Chaque décision est notée au journal de la fiche.",
+  "garde": "situation.tableau / situation.a_l_image / situation.completer, appelés par dossier.preparer",
+  "etape": "ecriture",
+  "motif": "outils non coordonnés",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
+ },
+ "ia-saturee-pause-qui-s-allonge": {
+  "id": "ia-saturee-pause-qui-s-allonge",
+  "symptome": "Un passage du rédacteur durait 82 minutes ; 20 de ces minutes servaient à attendre des refus « 503 » de la même IA de vision, qui mettait jusqu'à 3 minutes à refuser et qu'on rappelait 2 minutes plus tard.",
+  "regle": "Une IA qui refuse plusieurs fois d'affilée est laissée de plus en plus longtemps (pause doublée à chaque refus, 1 h au plus) ; si elle a mis plus de 30 s à refuser, 15 min dès la première fois. Un succès remet le compteur à zéro. Une lenteur se mesure dans le journal avant d'être acceptée.",
+  "garde": "llm.pause_qui_s_allonge, appelé par llm.demander à chaque 429/503",
+  "etape": "ecriture",
+  "motif": "passage trop long",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

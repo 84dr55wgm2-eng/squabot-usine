@@ -386,14 +386,22 @@ def verifier(mp4, c, maxi=5):
              and (m.get("importance") or 0) >= 4 and m.get("quoi")]
     forts = sorted(forts, key=lambda m: -(m.get("importance") or 0))[:maxi]
     q0 = recette.texte("perception.QUESTION")
-    for m in forts:
+    def _relire(m):
         try: img = bande(mp4, float(m["de"]), float(m["a"]))
         except Exception: img = ""
-        if not img: continue
+        if not img: return None
         mesure = "ballon détecté par la mesure" if m.get("ballon_vu") else "ballon NON détecté par la mesure sur ce passage"
         q = q0.format(quoi=str(m["quoi"])[:400], mesure=mesure)
         r1, qui1 = _oeil(img, q)
         r2, qui2 = _oeil(img, q, sans=[qui1.split("/")[0]]) if qui1 else (None, "")
+        return r1, qui1, r2, qui2
+    # 11/12 (mesuré : 17 min d'un passage de 82 min à relire les moments un par un) : les moments sont relus en même
+    # temps (3 à la fois, ce sont des appels réseau) ; les résultats sont appliqués dans l'ordre, comme avant.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=3) as ex: relus = list(ex.map(_relire, forts))
+    for m, rel in zip(forts, relus):
+        if rel is None: continue
+        r1, qui1, r2, qui2 = rel
         v = verdict(r1, r2); m["verifie"] = v; m["yeux"] = [x for x in (qui1, qui2) if x]
         pas_vu = next((str(r.get("pas_vu") or "") for r in (r1, r2) if r and str(r.get("pas_vu") or "").strip(" -.")), "")
         vois = next((str(r.get("vois") or "") for r in (r1, r2) if r and r.get("vois")), "")
