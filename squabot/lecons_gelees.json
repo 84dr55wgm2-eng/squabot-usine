@@ -2781,5 +2781,15 @@
   "motif": "ne montre jamais le vrai|au lieu de montrer|hors sujet",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "miniature-affiche-moderne": {
+  "id": "miniature-affiche-moderne",
+  "symptome": "Miniature datée : trois mots jaunes à gros contour noir posés sur une image prise au milieu d'un plan (pelouse vide), même police pour toutes les chaînes.",
+  "regle": "La miniature est une affiche : image resserrée sur le sujet, une police moderne par chaîne, une amorce puis un mot fort sur une plaque, ombre portée sans contour, texte du côté où le sujet n'est pas, mot fort lisible réduit à 168 px.",
+  "garde": "miniature_html.composer (rendu par navigateur) appelé par fabrique.faire_miniature ; miniature.images_cles prend trois instants par plan ; ancienne miniature en secours.",
+  "etape": "fabrication",
+  "motif": "miniature datée|police datée|contour noir",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

@@ -95,6 +95,9 @@ jobs:
         run: |
           bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg espeak-ng
           pip install -r requirements.txt
+          # 11/12 : la miniature est composée par un navigateur (polices modernes) ; on se sert du Chrome de la machine
+          pip install -q playwright==1.65.3
+          echo "SQUABOT_CHROMIUM=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
           # 07/12 : le bot REGARDE ses plans (vision.py, Qwen3-VL-2B sur processeur)
           pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install -q "transformers>=4.57" accelerate
       - uses: actions/setup-node@v4

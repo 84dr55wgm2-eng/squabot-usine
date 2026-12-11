@@ -11,3 +11,7 @@ Licences libres (SIL Open Font License 1.1 ou Apache 2.0) (usage commercial auto
   `LuckiestGuy` (Apache 2.0), `BagelFatOne`, `Bungee`, `ProtestStrike`, `LilitaOne`, `Sigmar`, `DynaPuff` (OFL 1.1),
   woff2 latin (accents français compris). Choisies par thème dans `style_visuel.polices` (texte / titre).
 - MontserratBlack.woff2 — Montserrat (Julieta Ulanovsky), SIL OFL 1.1, via @fontsource/montserrat (latin-900). Choisie le 04/12 d'après 21 Shorts viraux (1-20 M vues) : sans-serif lourde et sobre.
+- 11/12 (miniatures composées comme des affiches, une police par chaîne, toutes SIL OFL 1.1, source : dépôt google/fonts) :
+  `BarlowCondensed-BlackItalic.ttf` (Barlow Condensed, Jeremy Tribby) pour le foot ; `Unbounded.ttf` (Unbounded, NaN) pour
+  le jeu et la tech ; `BricolageGrotesque.ttf` (Bricolage Grotesque, Mathieu Triay) pour l'insolite ;
+  `Fraunces-Italic.ttf` (Fraunces, Undercase Type) pour la cuisine. Polices variables (graisse, largeur, douceur).

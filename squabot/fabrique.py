@@ -1385,6 +1385,15 @@ def faire_miniature(v, dossier, fichiers, th, candidats=()):
     Sans images candidates : l'ancienne miniature 16:9 (plans choisis dans « miniature.plans »)."""
     m = v.get("miniature", {})
     if candidats:
+        try:                                         # 11/12 : composée comme une affiche (polices modernes, sujet en gros plan)
+            from . import miniature_html
+            choisie = miniature.meilleure_image(list(candidats))
+            mes = miniature_html.composer(dossier / "miniature.jpg", choisie, m.get("titre") or v["titre"], config.compte(v["compte"]).get("theme"),
+                                          (th.get("style_visuel") or {}).get("miniature"))
+            v["miniature_mesures"] = mes
+            print(f"  miniature affiche : {Path(choisie).name} {mes}", flush=True); return
+        except Exception as e:
+            print("  miniature affiche impossible :", str(e)[:160], flush=True)
         try:
             choisie = miniature.verticale(dossier / "miniature.jpg", candidats, m.get("titre") or v["titre"],
                                           th["style_visuel"]["couleurs"])

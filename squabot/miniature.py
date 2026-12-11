@@ -76,8 +76,8 @@ def images_cles(mp4, plans, dossier, n=10):
     d.mkdir(parents=True, exist_ok=True)
     ps = [p for p in plans if p.get("_fin") and p.get("_debut") is not None][:-1] or plans
     pas = max(1, len(ps) // n)
-    for k, p in enumerate(ps[::pas][:n]):
-        t = (p["_debut"] + p["_fin"]) / 2
+    instants = [(p["_debut"] + (p["_fin"] - p["_debut"]) * q) for p in ps[::pas][:n] for q in (0.25, 0.5, 0.75)]
+    for k, t in enumerate(instants):
         f = d / f"c{k:02d}.jpg"
         r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{t:.2f}", "-i", str(mp4),
                             "-frames:v", "1", "-q:v", "2", str(f)])
@@ -98,6 +98,13 @@ def _stabilite(a, b):
     x = np.asarray(Image.open(a).convert("L").resize((90, 160)), dtype=np.float32)
     y = np.asarray(Image.open(b).convert("L").resize((90, 160)), dtype=np.float32)
     return float(max(0.0, 1 - np.abs(x - y).mean() / 40))
+
+
+def meilleure_image(images):
+    """L'image qui fera la miniature : nette, colorée, stable, sujet en grand ; celles du début (l'accroche) favorisées."""
+    n = len(images)
+    return max(images, key=lambda f: note_image(f) * STABLE.get(str(f), 1.0) ** 2 * sujet_en_grand(f)
+               * (1.3 if images.index(f) < max(1, n * 0.4) else 1.0))
 
 
 def verticale(sortie, images, titre, couleurs):
