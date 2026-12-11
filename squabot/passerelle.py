@@ -353,6 +353,10 @@ def ranger_releves(nouv):
             r.update(compte=compte.lower(), modele="chat-gemini"); r.setdefault("transitions", [])
             # un relevé presque sans coupe sur une longue vidéo n'a pas été vraiment regardé : gardé, mais hors mesures
             if (r.get("duree") or 0) >= 30 and len(r["coupes"]) * 60 / r["duree"] < 2: r["douteux"] = True
+            # 11/12 : le chat Gemini a écrit 39 relevés puis reconnu n'avoir pu OUVRIR aucun Short. Sans preuve de visionnage
+            # (3 textes ou paroles exacts, minutés), un relevé du chat est gardé mais ne compte dans aucune mesure.
+            pr = r.get("preuve")
+            if not (isinstance(pr, list) and len([x for x in pr if isinstance(x, dict) and str(x.get("texte") or "").strip()]) >= 3): r["douteux"] = True
             d.mkdir(parents=True, exist_ok=True); (d / f"{yid}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1)); n += 1
         except Exception as e: print("  relevé illisible :", str(e)[:100], flush=True)
     return n

@@ -2541,5 +2541,15 @@
   "motif": "montage",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "lumiere-corrigee": {
+  "id": "lumiere-corrigee",
+  "symptome": "Créateur (11/12) : « le bot ne sait pas à quel moment un clip a besoin d'éclairage ». Tous les clips recevaient la même finition, qu'ils soient sombres, délavés ou corrects.",
+  "regle": "Avant de monter un passage, le bot mesure sa lumière (5e centile, médiane, 95e centile). Sombre → tons moyens remontés (au plus x1,6). Délavé → niveaux retendus aux trois quarts. Brûlé → redescendu. Une seule correction fixe par passage, jamais image par image.",
+  "garde": "restauration.mesure_lumiere et restauration.lumiere, posés dans fabrique.vertical avant la finition.",
+  "etape": "fabrication",
+  "motif": "image",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

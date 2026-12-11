@@ -726,7 +726,8 @@ def vertical(f, d, vis, duree):
             t0, d0 = vis["arret"]
             filtre += (f",loop=loop={int(d0 * FPS)}:size=1:start={int(t0 * FPS)},setpts=N/{FPS}/TB"
                        f",eq=saturation=0.55:brightness=-0.04:enable='between(t,{t0:.2f},{t0 + d0:.2f})'")
-        filtre += "," + BASE_IMAGE + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
+        from . import restauration as _r
+        filtre += "," + _r.lumiere(str(f), debut, duree) + BASE_IMAGE + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
                         "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
@@ -795,7 +796,7 @@ def vertical(f, d, vis, duree):
             t0, d0 = vis["arret"]
             filtre += (f",loop=loop={int(d0 * FPS)}:size=1:start={int(t0 * FPS)},setpts=N/{FPS}/TB"
                        f",eq=saturation=0.55:brightness=-0.04:enable='between(t,{t0:.2f},{t0 + d0:.2f})'")
-        filtre += "," + restauration.finition(net) + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
+        filtre += "," + restauration.lumiere(str(f), debut, duree) + restauration.finition(net) + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
         if vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"

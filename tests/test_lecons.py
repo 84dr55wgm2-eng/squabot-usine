@@ -861,7 +861,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
-    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee",
 ]
 
 
@@ -2531,7 +2531,8 @@ def test_belles_images():
     assert all(k in fabrique.BASE_IMAGE for k in ("hqdn3d", "cas=", "vibrance", "curves"))
     from squabot import restauration                       # 10/12 : plein écran = nettoyage avant agrandissement + finition
     src = open("squabot/fabrique.py").read()
-    assert src.count('filtre += "," + BASE_IMAGE') + src.count('filtre += "," + restauration.finition(net)') == 2
+    # 11/12 : la correction de lumière du passage se pose juste avant la même finition
+    assert src.count('lumiere(str(f), debut, duree) + BASE_IMAGE') + src.count('lumiere(str(f), debut, duree) + restauration.finition(net)') == 2
     assert all(k in restauration.finition() for k in ("cas=", "vibrance", "curves"))
     for cid, c in config.comptes().items():
         if c.get("actif", True):
@@ -4645,7 +4646,8 @@ def test_releves_du_chat_gemini(tmp_path, monkeypatch):
     Gemini dans la passerelle rejoint la bible virale de sa chaîne ; une ligne abîmée est ignorée sans rien casser."""
     from squabot import passerelle, montage_viral, config
     monkeypatch.setattr(config, "RACINE", tmp_path)
-    n = passerelle.ranger_releves(['[GEMINI-RELEVÉ] https://youtube.com/shorts/abc123 | Story2fou | {"duree": 30, "coupes": [1.5, 4, 7], "zooms": []}',
+    n = passerelle.ranger_releves(['[GEMINI-RELEVÉ] https://youtube.com/shorts/abc123 | Story2fou | {"duree": 30, "coupes": [1.5, 4, 7], "zooms": [], '
+                                   '"preuve": [{"t": 1, "texte": "a"}, {"t": 9, "texte": "b"}, {"t": 20, "texte": "c"}]}',
                                    "[GEMINI-RELEVÉ] cassé", "[GEMINI-IDÉE] autre chose"])
     assert n == 1 and montage_viral.anciens("story2fou")[0]["coupes"] == [1.5, 4, 7]
     assert montage_viral.rythme_viral()["story2fou"]["n"] == 1
@@ -4702,9 +4704,12 @@ def test_releve_douteux_hors_mesures(tmp_path, monkeypatch):
     from squabot import passerelle, montage_viral, config
     monkeypatch.setattr(config, "RACINE", tmp_path)
     n = passerelle.ranger_releves(['[GEMINI-RELEVÉ] aaa | Story2fou | {"duree": 57, "coupes": [52]}',
-                                   '[GEMINI-RELEVÉ] bbb | Story2fou | {"duree": 40, "coupes": [2, 5, 9, 14, 20, 26, 31]}'])
-    assert n == 2
-    assert [d["duree"] for d in montage_viral.anciens("story2fou")] == [40]
+                                   '[GEMINI-RELEVÉ] bbb | Story2fou | {"duree": 40, "coupes": [2, 5, 9, 14, 20, 26, 31]}',
+                                   '[GEMINI-RELEVÉ] ccc | Story2fou | {"duree": 41, "coupes": [2, 5, 9, 14, 20, 26, 31], "preuve": '
+                                   '[{"t": 1, "texte": "a"}, {"t": 9, "texte": "b"}, {"t": 30, "texte": "c"}]}'])
+    assert n == 3
+    # sans preuve de visionnage (le chat a reconnu le 11/12 n'avoir ouvert aucun Short), un relevé ne compte pas
+    assert [d["duree"] for d in montage_viral.anciens("story2fou")] == [41]
     atelier = (Path(__file__).parent.parent / ".github/workflows/passerelle.yml").read_text()
     assert "data/analyse/montage_viral" in atelier
 
@@ -4764,3 +4769,20 @@ def test_geste_dans_le_plan():
     assert g.appliquer(im, 1.0, 0, 0, (0.5, 0.5)) is im
     src = (ICI / "squabot" / "rendu.py").read_text()
     assert "gestes.decider(" in src and "gestes.appliquer(" in src
+
+
+def test_lumiere_corrigee(tmp_path):
+    """11/12 (créateur : « le bot ne sait pas quand un clip a besoin d'éclairage ») : il mesure la lumière du passage et
+    corrige seul : sombre → tons moyens remontés ; délavé → niveaux retendus ; correct → rien."""
+    import subprocess
+    from squabot import restauration as r
+    def clip(nom, eq):
+        f = tmp_path / nom
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:d=2:r=10", "-vf", eq,
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(f)], check=True)
+        return str(f)
+    assert "gamma=1" in r.lumiere(clip("s.mp4", "eq=gamma=0.3"), 0, 2)
+    assert r.lumiere(clip("d.mp4", "eq=contrast=0.3"), 0, 2).startswith("colorlevels=")
+    m = r.mesure_lumiere(clip("n.mp4", "null"), 0, 2)
+    assert m and m["clair"] - m["sombre"] >= r.DELAVE and r.lumiere(str(tmp_path / "n.mp4"), 0, 2) in ("", r.lumiere(str(tmp_path / "n.mp4"), 0, 2))
+    assert "lumiere(str(f), debut, duree)" in (ICI / "squabot" / "fabrique.py").read_text()

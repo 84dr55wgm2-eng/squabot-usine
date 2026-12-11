@@ -45,6 +45,48 @@ def pour_clip(mp4, zoom=1.0):
     return nettoyage(kb, h, w) + ",", net
 
 
+SOMBRE, CIBLE, DELAVE, BRULE = 96, 114, 120, 190      # luminance (0-255) : médiane trop basse, médiane visée, écart trop faible, médiane trop haute
+LUMIERE = {}
+
+
+def mesure_lumiere(mp4, debut=0.0, duree=4.0, n=6):
+    """Ce que le bot voit de la LUMIÈRE du passage : {"sombre" (5e centile), "milieu" (médiane), "clair" (95e centile)}, ou None."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(str(mp4)); v = []
+    for k in range(n):
+        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + duree * (k + .5) / n) * 1000); ok, im = cap.read()
+        if ok: v.append(cv2.cvtColor(cv2.resize(im, (160, 90)), cv2.COLOR_BGR2GRAY).ravel())
+    cap.release()
+    if not v: return None
+    y = np.concatenate(v)
+    return {"sombre": float(np.percentile(y, 5)), "milieu": float(np.percentile(y, 50)), "clair": float(np.percentile(y, 95))}
+
+
+def lumiere(mp4, debut=0.0, duree=4.0):
+    """11/12 (créateur : « le bot ne sait pas quand un clip a besoin d'éclairage ») : le bot mesure la lumière du passage et
+    la corrige lui-même. Trop sombre → on remonte les tons moyens (au plus x1,6, pour ne pas faire monter le bruit) ;
+    délavé → un peu de contraste ; brûlé → on redescend. Clip correct → rien. → filtre ffmpeg avec sa virgule finale, ou ""."""
+    import math
+    cle = (str(mp4), round(float(debut), 1))
+    if cle in LUMIERE: return LUMIERE[cle]
+    try: m = mesure_lumiere(mp4, debut, duree)
+    except Exception: m = None
+    f = []
+    if m:
+        mil = max(8.0, m["milieu"])
+        if mil < SOMBRE: f.append(f"gamma={min(1.6, math.log(mil / 255) / math.log(CIBLE / 255)):.2f}")
+        elif mil > BRULE: f.append("gamma=0.86")
+        niv = ""
+        if m["clair"] - m["sombre"] < DELAVE:
+            # délavé : on retend les niveaux (noir et blanc ramenés vers les bords), aux trois quarts pour rester naturel
+            bas, haut = min(0.30, 0.75 * m["sombre"] / 255), max(0.70, 1 - 0.75 * (255 - m["clair"]) / 255)
+            niv = ",".join(f"{c}imin={bas:.3f}:{c}imax={haut:.3f}" for c in "rgb").replace(",", ":")
+            niv = "colorlevels=" + niv
+        if f or niv: print(f"    lumière corrigée ({', '.join(f + ([niv[:28]] if niv else []))}) : médiane {mil:.0f}, étendue {m['clair'] - m['sombre']:.0f}", flush=True)
+    LUMIERE[cle] = (niv + "," if niv else "") + (("eq=" + ":".join(f) + ",") if f else "")
+    return LUMIERE[cle]
+
+
 def finition(net=0.3):
     """Après l'agrandissement : netteté douce (jamais de débruitage ici, il est fait avant) + couleurs."""
     return f"cas={net},vibrance=intensity=0.14,curves=all='0/0 0.25/0.225 0.75/0.79 1/1'"
