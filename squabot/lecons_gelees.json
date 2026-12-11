@@ -2721,5 +2721,15 @@
   "motif": "banc",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "bords-fins-sans-trou": {
+  "id": "bords-fins-sans-trou",
+  "symptome": "Banc du détourage (11/12) : le contour lumineux suivait le masque en escalier, et sur « combat » la main de l'adversaire posée sur le dos faisait un trou qui s'allumait au milieu du corps (240 trous sur 75 images, 1053 sur « visage »).",
+  "regle": "Avant d'éclairer, le masque est affiné sur l'image elle-même (filtre guidé écrit par nous, 50 à 70 ms par image) sans changer de taille (0,8 à 1,2 fois), puis tout petit vide intérieur (moins de 8 % de la forme) est rebouché ; un grand vide reste une ouverture.",
+  "garde": "silhouette.affiner + silhouette.boucher, appelés par rendu.silhouette",
+  "etape": "montage",
+  "motif": "trou dans la silhouette|contour en escalier",
+  "depuis": "2026-12-11",
+  "statut": "reglee"
  }
 }

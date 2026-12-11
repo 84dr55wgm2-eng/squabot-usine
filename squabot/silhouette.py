@@ -393,6 +393,46 @@ def lisser(m, rayon=3):
     return cv2.GaussianBlur(m8, (0, 0), rayon * 0.7) > 127
 
 
+def affiner(rgb, m, eps=2e-3):
+    """Bords fins (11/12, banc : le contour colle 5 à 10 % mieux aux vrais bords, ~40 ms par image). Filtre guidé écrit
+    par nous d'après la méthode publiée (He, Sun, Tang) : le masque se recale sur les bords de l'image elle-même.
+    `rgb` uint8, `m` booléen → masque booléen de la même taille. En cas de doute (forme qui fond ou gonfle), on rend `m`."""
+    import numpy as np, cv2
+    if m is None or not m.any(): return m
+    h, l = m.shape; k = 480 / max(h, l)
+    g = cv2.resize(rgb, (max(2, int(l * k)), max(2, int(h * k))), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+    p = cv2.resize(m.astype(np.float32), (g.shape[1], g.shape[0]), interpolation=cv2.INTER_AREA)
+    r = max(3, int(0.012 * max(g.shape[:2]))); b = lambda x: cv2.boxFilter(x, -1, (2 * r + 1, 2 * r + 1))
+    mi = b(g); mp = b(p); cov = b(g * p[..., None]) - mi * mp[..., None]
+    var = np.empty(g.shape[:2] + (3, 3), np.float32)
+    for i in range(3):
+        for j in range(i, 3):
+            v = b(g[..., i] * g[..., j]) - mi[..., i] * mi[..., j]; var[..., i, j] = v; var[..., j, i] = v
+    var += eps * np.eye(3, dtype=np.float32)
+    a = np.linalg.solve(var, cov[..., None])[..., 0]
+    q = (b(a) * g).sum(-1) + b(mp - (a * mi).sum(-1))
+    fin = cv2.resize(np.clip(q, 0, 1), (l, h), interpolation=cv2.INTER_LINEAR) > 0.5
+    avant, apres = int(m.sum()), int(fin.sum())
+    return boucher(fin if avant and 0.8 <= apres / avant <= 1.2 else m)
+
+
+TROU_MAX = 0.08     # un vide intérieur plus petit que cette part de la forme est rebouché
+
+
+def boucher(m):
+    """11/12 (banc, combat : la main de l'adversaire posée sur le dos faisait un trou, et ce trou s'allumait au milieu
+    du corps) : un petit vide À L'INTÉRIEUR de la forme est rebouché ; un grand vide (anse, espace sous une trompe)
+    reste une vraie ouverture."""
+    import numpy as np, cv2
+    if m is None or not m.any(): return m
+    m8 = m.astype(np.uint8); total = int(m8.sum())
+    cs, hi = cv2.findContours(m8, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+    if hi is None: return m
+    for c, h in zip(cs, hi[0]):
+        if h[3] >= 0 and cv2.contourArea(c) < TROU_MAX * total: cv2.drawContours(m8, [c], -1, 1, -1)
+    return m8.astype(bool)
+
+
 def eclairer(image, m, couleur=(255, 255, 255), force=1.0):
     """Le sujet s'illumine : le reste de l'image baisse, un trait net suit sa forme avec une petite marge, une lueur colorée
     s'en échappe. 11/12 (créateur, ratons : « déchets à la tête, contours en conflit, détourage peu visible ») : la lueur se

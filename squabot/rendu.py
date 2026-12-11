@@ -217,6 +217,7 @@ class Rendu:
             fl["_silhouette"] = True; fl["x"], fl["y"] = (x1 + x2) / 2, (y1 + y2) / 2
             fl["_cadre"] = (fl["x"], fl["y"], x2 - x1, y2 - y1)
         force = min(1.0, (t - t0) / 0.3, (t1 - t) / 0.2 + 0.05)
+        m = silhouette.affiner(fr, m)          # bords fins : le trait épouse le vrai contour du sujet
         return silhouette.eclairer(fr, m, silhouette.couleur_chaine(self.compte), force * tenue)
 
     def fond_flou(self, im, p, t, sombre=150):
