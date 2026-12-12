@@ -3381,5 +3381,15 @@
   "motif": "même nom sur des créneaux voisins|IShowSpeed et Speed",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "theme-de-la-video": {
+  "id": "theme-de-la-video",
+  "symptome": "12/12 (niche #78) : au moment de faire passer Frigo Drama de la cuisine au people, le contrôle jugeait chaque vidéo avec le thème ACTUEL de la chaîne. Tout le stock cuisine déjà prêt (13 au 18/12) serait parti « hors sujet », un défaut grave, et la chaîne serait restée sans vidéo.",
+  "regle": "Une vidéo se juge avec le thème pour lequel elle a été écrite (champ theme de la vidéo), sinon avec celui de la chaîne. Changer la niche d'une chaîne ne jette pas son stock : la bascule se fait sans jour vide, les nouvelles vidéos suivent le nouveau thème.",
+  "garde": "qualite.theme_de(v) dans hors_theme et controler ; publier lit aussi le thème de la vidéo ; test_theme_de_la_video",
+  "etape": "controle",
+  "motif": "stock jeté au changement de thème|hors sujet pour cette chaîne",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

@@ -71,10 +71,17 @@ def titre_casse(t):
     return not t or len(t) < 8 or bool(TITRE_CASSE.search(t))
 
 
+def theme_de(v):
+    """12/12 (leçon theme-de-la-video) : une vidéo se juge avec le thème pour lequel elle a été écrite, sinon celui de la
+    chaîne. Changer la niche d'une chaîne (Frigo Drama : cuisine → people) ne jette pas son stock déjà prêt : on bascule
+    sans jour vide."""
+    return v.get("theme") or config.comptes().get(v.get("compte"), {}).get("theme")
+
+
 def hors_theme(v):
     """Les règles de SUJET de la chaîne, vérifiables sans fabrication : titre interdit, mot du thème obligatoire, sujet
     d'une autre chaîne. 12/12 : sert aussi au rédacteur, qui les rejoue sur son stock avant de compter ses créneaux."""
-    c = config.comptes().get(v.get("compte"), {})
+    c = {**config.comptes().get(v.get("compte"), {}), "theme": theme_de(v)}
     th = config.themes().get(c.get("theme"), {}) or {}
     script = (v.get("script") or "").strip()
     out, texte = [], f"{v.get('titre', '')} {script[:300]}"
@@ -99,10 +106,9 @@ def controler(v, autres=()):
     script = (v.get("script") or "").strip()
     lignes = [l.strip() for l in script.split("\n") if l.strip()]
     n = len(script.split())
-    c = config.comptes().get(v.get("compte"), {})
     fmt = STRATEGIE["durees"]["short"]
     if v.get("format", "short") == "short":
-        lo, hi = (config.themes().get(c.get("theme"), {}) or {}).get("mots") or fmt["mots"]   # 03/12 : 25-35 s par thème
+        lo, hi = (config.themes().get(theme_de(v), {}) or {}).get("mots") or fmt["mots"]   # 03/12 : 25-35 s par thème
         if any(p.get("pause") for p in v.get("plans") or []) or any((w or {}).get("x") for p in v.get("plans") or [] for w in p.get("visuels") or []):
             lo = min(lo, 45)                                    # vidéo de clips : la durée vient des clips et des pauses
         if v.get("court") or v.get("experience") == {"variable": "duree", "valeur": "court"}: lo = min(lo, 40)                    # clip source court : vidéo courte plutôt que des images figées
@@ -112,7 +118,7 @@ def controler(v, autres=()):
     plans = v.get("plans") or []
     # 05/12 (leçon limites-du-theme, Glitch2fou : 6 vidéos GTA de suite alors que la consigne disait « au plus 1 sur 5 »,
     # et des comparatifs « X humilie Y » qui floppent) : les limites du thème sont appliquées par le code, pas par l'IA.
-    th = config.themes().get(c.get("theme"), {}) or {}
+    th = config.themes().get(theme_de(v), {}) or {}
     bloq += hors_theme(v)
     texte = f"{v.get('titre', '')} {script[:300]} {textes_sources(v)}"
     for lim in th.get("limites") or []:

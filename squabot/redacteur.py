@@ -1066,6 +1066,8 @@ def completer(v, cid, theme, mode, matiere, creneau):
     if _ret: print(f"  plans motion retirés (chiffres ni dits ni sourcés) : {_ret}", flush=True)
     if matiere.get("clips"): actions_sans_image(v, {o["url"]: o["vu"] for o in matiere["clips"]})
     v.update({"compte": cid, "date_prevue": creneau, "statut": "a_fabriquer", "format": "short",
+              # leçon theme-de-la-video : chaque vidéo note le thème pour lequel elle est écrite (le relais l'oubliait)
+              "theme": config.comptes().get(cid, {}).get("theme") or v.get("theme"),
               "niveau": theme.get("niveau", "tout-public"),
               "verite": theme.get("verite", "virale-non-verifiee") if mode == "actu" else "virale-non-verifiee"})
     _pers = (matiere.get("dossier") or {}).get("personnes")      # 11/12 : les personnes du dossier → portraits à l'écran (portraits.py)

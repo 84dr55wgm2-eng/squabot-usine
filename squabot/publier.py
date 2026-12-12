@@ -632,7 +632,7 @@ def publier():
                 print(f"{v['id']} : {v['rejet'][:160]}", flush=True); continue
         if attend_h3(v, maintenant):                             # drama : on attend les vrais clips, sauf créneau proche
             print(f"{v['id']} : attend ses clips H3 (version plans fixes en secours 3 h avant)", flush=True); continue
-        th = config.themes().get(c.get("theme"), {})
+        th = config.themes().get(v.get("theme") or c.get("theme"), {})      # leçon theme-de-la-video
         if th.get("relecture_obligatoire") and not v.get("relue"):     # actu : la planche doit avoir été relue
             print(f"{v['id']} : en attente de relecture de la planche", flush=True); continue
         pretes.append((f.parent, v))
