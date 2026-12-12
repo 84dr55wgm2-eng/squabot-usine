@@ -49,7 +49,7 @@ jobs:
         working-directory: donnees
         run: |
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          for p in data/analyse/gemini_passerelle.md data/analyse/gemini_idees.jsonl data/analyse/gemini_effets.jsonl data/analyse/passerelle_attente data/analyse/passerelle_boite data/analyse/passerelle_etat.json data/analyse/matiere_refusee.json data/analyse/passerelle_consommes.json data/analyse/montage_viral data/videos feuille-de-route passerelle-chat/file.md .gitattributes; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
+          for p in data/analyse/gemini_passerelle.md data/analyse/gemini_idees.jsonl data/analyse/gemini_effets.jsonl data/analyse/passerelle_attente data/analyse/passerelle_boite data/analyse/passerelle_etat.json data/analyse/matiere_refusee.json data/analyse/passerelle_consommes.json data/analyse/montage_viral data/videos feuille-de-route passerelle-chat .gitattributes; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
           for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done
       # 09/12 : les horaires « schedule » de GitHub ne partent pas sur ce dépôt (leçon horaires-github) : la passerelle se
       # relance elle-même à la fin de chaque tour (boucle continue) ; le cœur la relance aussi toutes les 30 min en secours.

@@ -3461,5 +3461,15 @@
   "motif": "pas assez d'articles lisibles",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "chat-reponse-sans-depot": {
+  "id": "chat-reponse-sans-depot",
+  "symptome": "Chat répondait par des explications sans dépôt ni outil (demandes 04, 08, 11 : 0 à 2 liens) et Chat-Feuille n'écrivait plus rien faute de mesure depuis 05 h 18 ; Claude ne le relançait pas (créateur, 12/12 : « demande-lui des repos clairement »)",
+  "regle": "Toute réponse de Chat commence par un tableau d'au moins 3 dépôts, modèles ou outils avec leur lien, licence, branchement, gain attendu et test ; sinon elle est relancée automatiquement (jusqu'à trois fois), puis Claude reformule la question",
+  "garde": "route.relancer (appelé par route.rendre, donc par l'atelier passerelle toutes les 5 min et par le relais) : exigence lue dans la question (depots par défaut dès la demande 18, ou liens, patch) ; relance claude.md / claude-2.md / claude-3.md depuis passerelle-chat/RELANCE.md ; file.md affiche « sans solution : Claude reformule » ; LISEZ-MOI : format obligatoire ; test_chat_reponse_sans_depot.",
+  "etape": "passerelle-chat",
+  "motif": "réponse de Chat sans solution concrète",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

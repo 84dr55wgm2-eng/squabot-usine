@@ -131,10 +131,84 @@ def statut_demande(d):
     """Le statut d'une demande à Chat, lu dans les fichiers de son dossier (personne ne l'écrit à la main)."""
     noms = {p.name for p in d.iterdir()}
     if "traitee.md" in noms: return "TRAITÉE"
-    for fichier, statut in (("reponse-3.md", "RÉPONDUE"), ("claude-2.md", "TOUR 3"), ("reponse-2.md", "RÉPONDUE"),
+    for fichier, statut in (("reponse-4.md", "RÉPONDUE"), ("claude-3.md", "TOUR 4"), ("reponse-3.md", "RÉPONDUE"),
+                            ("claude-2.md", "TOUR 3"), ("reponse-2.md", "RÉPONDUE"),
                             ("claude.md", "TOUR 2"), ("reponse.md", "RÉPONDUE")):
         if fichier in noms: return statut
     return "OUVERTE"
+
+
+# 12/12 (créateur : « Si tu vois qu'il te répond avec que des explications, demande-lui des repos clairement ») :
+# chaque réponse de Chat est comptée ; sans solution concrète, la relance part toute seule et la demande revient dans
+# sa file (leçon chat-reponse-sans-depot). Le gabarit de la relance vit dans le dépôt privé (passerelle-chat/RELANCE.md).
+HOTES_SOLUTION = ("github.com", "gitlab.com", "gitee.com", "codeberg.org", "huggingface.co", "hf.co", "pypi.org",
+                  "npmjs.com", "crates.io", "arxiv.org", "paperswithcode.com", "modelscope.cn", "sourceforge.net")
+MIN_SOLUTIONS = 3
+TOURS = (("reponse.md", "claude.md"), ("reponse-2.md", "claude-2.md"), ("reponse-3.md", "claude-3.md"))
+SUIVANTE = {"claude.md": "reponse-2.md", "claude-2.md": "reponse-3.md", "claude-3.md": "reponse-4.md"}
+RELANCE_COURTE = ("_Claude (relance automatique), {date} (Ottawa)_\n\n# Relance : `{reponse}` ne compte pas ({raison})\n\n"
+                  "Des solutions, pas des explications. Réponds dans `{suivant}` : d'abord le tableau | dépôt ou outil | "
+                  "lien | licence | dernière version | où ça se branche chez nous | gain attendu | test en une commande |, "
+                  "3 lignes au moins ; ensuite 5 lignes d'explication au plus. Pas de mesure n'est pas une excuse : "
+                  "donne le gain attendu et le test, Claude mesure.\n")
+
+
+def exigence(d):
+    """Ce qu'une réponse doit contenir pour compter : ligne `exige: depots|liens|patch|aucune` dans la question ;
+    par défaut « depots » dès la demande 18 (les demandes plus anciennes ne sont pas relancées)."""
+    q = d / "question.md"
+    m = re.search(r"(?im)^[\s*_]*exige[\s*_]*:\s*`?(depots|liens|patch|aucune)\b", q.read_text() if q.exists() else "")
+    if m: return m.group(1).lower()
+    return "depots" if d.name[:2].isdigit() and int(d.name[:2]) >= 18 else "aucune"
+
+
+def solutions(texte, hotes=HOTES_SOLUTION):
+    """Les liens distincts d'une réponse vers un dépôt, un modèle, un paquet ou un papier (nos dépôts, Google et Claude
+    exclus) ; hotes=None : tout lien externe compte."""
+    vus = set()
+    for u in re.findall(r"https?://[^\s)>\]\"'`|<]+", texte):
+        u = u.rstrip(".,;:!?*_").lower()
+        hote = re.sub(r"^https?://(www\.)?", "", u).split("/")[0].split(":")[0]
+        if "84dr55wgm2" in u or hote == "google.com" or hote.endswith(".google.com") or hote.endswith("claude.ai"): continue
+        if hotes is None or any(hote == h or hote.endswith("." + h) for h in hotes): vus.add(u)
+    return vus
+
+
+def defaut_reponse(d, nom):
+    """Pourquoi la réponse `nom` du dossier `d` ne compte pas ; None si elle compte."""
+    ex = exigence(d)
+    if ex == "aucune" or not (d / nom).exists(): return None
+    texte = (d / nom).read_text()
+    if ex == "patch": return None if "```" in texte else "aucun patch (bloc de code) dans la réponse"
+    n = len(solutions(texte, None if ex == "liens" else HOTES_SOLUTION))
+    if n >= MIN_SOLUTIONS: return None
+    quoi = "lien(s) vers des sources" if ex == "liens" else "dépôt(s), modèle(s) ou outil(s) avec leur lien"
+    return f"{n} {quoi}, il en faut {MIN_SOLUTIONS} au moins"
+
+
+def relancer(base=None):
+    """Écrit la relance de chaque réponse qui ne compte pas (claude.md, puis claude-2.md, puis claude-3.md), si Claude
+    n'a pas déjà écrit ce tour : la demande repasse en TOUR et Chat la reprend à son passage suivant.
+    → [(dossier, fichier écrit, raison)]."""
+    from pathlib import Path
+    base = Path(base or config.RACINE / "passerelle-chat")
+    if not base.exists(): return []
+    modele = base / "RELANCE.md"
+    faits = []
+    for d in sorted(x for x in base.iterdir() if x.is_dir() and re.match(r"\d{2}-", x.name)):
+        if (d / "traitee.md").exists(): continue
+        dernier = next(((r, c) for r, c in reversed(TOURS) if (d / r).exists()), None)
+        if not dernier or (d / dernier[1]).exists(): continue
+        raison = defaut_reponse(d, dernier[0])
+        if not raison: continue
+        m = maintenant()
+        texte = (modele.read_text() if modele.exists() else RELANCE_COURTE)
+        for cle, val in (("{date}", f"{m[8:10]}/{m[5:7]} {m[11:16]}"), ("{reponse}", dernier[0]), ("{raison}", raison),
+                         ("{suivant}", SUIVANTE[dernier[1]])):
+            texte = texte.replace(cle, val)
+        (d / dernier[1]).write_text(texte)
+        faits.append((d.name, dernier[1], raison))
+    return faits
 
 
 def file_chat(base=None):
@@ -165,15 +239,22 @@ def file_chat(base=None):
             sujet = re.sub(r"^#+\s*(?:(?:Demande\s+)?\d{2}\s*[—–-]\s*)?", "", tete).strip() or d.name[3:].replace("-", " ")
         sujet = re.sub(r"^#+\s*", "", sujet).strip() or d.name[3:].replace("-", " ")   # 12/12 : jamais de « # » en tête
         statut = statut_demande(d)
-        cible = {"OUVERTE": "question.md", "TOUR 2": "claude.md", "TOUR 3": "claude-2.md"}.get(statut)
+        cible = {"OUVERTE": "question.md", "TOUR 2": "claude.md", "TOUR 3": "claude-2.md", "TOUR 4": "claude-3.md"}.get(statut)
         cible = cible if cible and (d / cible).exists() else next(
-            (x for x in ("traitee.md", "reponse-3.md", "reponse-2.md", "reponse.md", "claude.md", "question.md") if (d / x).exists()), "")
+            (x for x in ("traitee.md", "reponse-4.md", "reponse-3.md", "reponse-2.md", "reponse.md", "claude.md", "question.md")
+             if (d / x).exists()), "")
+        if statut == "RÉPONDUE":                   # la dernière réponse ne compte pas et les relances sont épuisées
+            r = next((x for x in ("reponse-4.md", "reponse-3.md", "reponse-2.md", "reponse.md") if (d / x).exists()), None)
+            raison = r and defaut_reponse(d, r)
+            if raison: statut += f" · sans solution ({raison}) : Claude reformule"
         if (d / "codex.md").exists() and statut != "TRAITÉE": statut += " · lourde : Codex d'abord"
         lignes.append(f"| {num} | [{sujet.replace('|', '/')}]({d.name}/{cible}) | {statut} |")
     texte = "\n".join([
         "# File des demandes à Chat — refaite automatiquement, ne pas l'écrire à la main", "",
         "Le statut se lit dans les fichiers du dossier : OUVERTE (question seule) → réponds dans `reponse.md` · "
-        "TOUR 2 (`claude.md`) → `reponse-2.md` · TOUR 3 (`claude-2.md`) → `reponse-3.md` · RÉPONDUE : Claude vérifie · "
+        "TOUR 2 (`claude.md`) → `reponse-2.md` · TOUR 3 (`claude-2.md`) → `reponse-3.md` · TOUR 4 (`claude-3.md`) → "
+        "`reponse-4.md` · RÉPONDUE : Claude vérifie · une réponse sans 3 dépôts ou outils avec leur lien est relancée "
+        "automatiquement (`claude*.md`) · "
         "TRAITÉE (`traitee.md`) : vérifié et branché. « lourde » (`codex.md`) : Codex d'abord ; sans réponse 6 h après "
         "l'heure de la question, Chat-Passerelle la prend.", "",
         "| N° | Sujet | Statut |", "|----|-------|--------|", *lignes, ""])
@@ -256,6 +337,8 @@ def rendre():
     except ValueError as e: print("taches.yaml gardé :", e)
     taches, erreurs = lire()
     if dossier().exists(): (dossier() / "TABLEAU.md").write_text(tableau(taches, erreurs) + "\n")
-    if (config.RACINE / "passerelle-chat").exists(): file_chat()
+    if (config.RACINE / "passerelle-chat").exists():
+        for nom, fichier, raison in relancer(): print(f"relance automatique de Chat : {nom}/{fichier} ({raison})")
+        file_chat()
     if (config.RACINE / ".git").exists(): proteger()
     return taches, erreurs

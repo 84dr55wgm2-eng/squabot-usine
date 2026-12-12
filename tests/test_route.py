@@ -53,4 +53,4 @@ def test_feuille_visible_et_vivante(tmp_path):
     page = (racine / "cloudflare" / "page.html").read_text()
     assert "function feuille()" in page and "${feuille()}" in page and "Dernières évolutions" in page
     atelier = (racine / ".github" / "workflows" / "passerelle.yml").read_text()
-    assert "python -m squabot route" in atelier and "feuille-de-route passerelle-chat/file.md" in atelier
+    assert "python -m squabot route" in atelier and " feuille-de-route passerelle-chat " in atelier   # file.md + relances
