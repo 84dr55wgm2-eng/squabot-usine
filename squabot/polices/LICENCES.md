@@ -15,3 +15,8 @@ Licences libres (SIL Open Font License 1.1 ou Apache 2.0) (usage commercial auto
   `BarlowCondensed-BlackItalic.ttf` (Barlow Condensed, Jeremy Tribby) pour le foot ; `Unbounded.ttf` (Unbounded, NaN) pour
   le jeu et la tech ; `BricolageGrotesque.ttf` (Bricolage Grotesque, Mathieu Triay) pour l'insolite ;
   `Fraunces-Italic.ttf` (Fraunces, Undercase Type) pour la cuisine. Polices variables (graisse, largeur, douceur).
+- 12/12 (identités de chaîne, en essai ; toutes SIL OFL 1.1, source : dépôt google/fonts, accents français vérifiés avec
+  fontTools) : `BigShouldersDisplay.ttf` (Big Shoulders, Patric King) et `Anybody.ttf` (Anybody, Tyler Finck) pour le foot ;
+  `Oxanium.ttf` (Oxanium, Severin Meyer) pour le jeu et la tech ; `Caprasimo.ttf` (Caprasimo, Phaedra Charles et Flavia
+  Zimbardi) et `Changa.ttf` (Changa, Eduardo Tunni) pour l'insolite ; `AlfaSlabOne.ttf` (Alfa Slab One, JM Solé) et
+  `DMSans.ttf` (DM Sans, Colophon Foundry) pour la cuisine.

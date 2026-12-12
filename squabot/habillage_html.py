@@ -265,6 +265,131 @@ def fleche_html(i, f, t, fin, accent="#fff"):
     return html, js
 
 
+# 12/12 (créateur : « pas la même police sur toutes les chaînes », « Montserrat ok mais bof ») — une identité par chaîne.
+# Sous-titres allégés : contour 3 px (au lieu de 9), casse naturelle, segments de 2 à 4 mots, UN mot fort par segment
+# (le reste reste blanc). Titres : le mot fort seul change de couleur et de taille. Polices SIL OFL (polices/LICENCES.md).
+# Rien ici n'est « spécial Short » : tailles en px d'un cadre 1080 de large, le format long réutilise les mêmes classes.
+# EN ESSAI : aucune chaîne n'y passe tant que le créateur n'a pas validé les vidéos tests (STYLE_CHAINE, SQUABOT_ESSAI_STYLE).
+def _relief(c, n, flou="0 14px 26px rgba(0,0,0,.5)"):
+    return ",".join(f"0 {k}px 0 {c}" for k in range(1, n + 1)) + "," + flou
+
+
+def _identite(polices, css, accent, encre):
+    return {**STYLES["net"], "mots_max": 4, "mot_fort": True, "polices": polices, "css": STYLES["net"]["css"] + f"""
+.titre span.b{{max-width:960px}}.titre span.b i{{font-style:normal}}
+.sous .boite{{text-transform:none;max-width:940px}}.sous .boite span.cle{{display:inline-block}}
+.tampon{{color:{accent};-webkit-text-stroke:4px {encre};text-shadow:0 6px 0 {encre}}}
+.carton small{{color:{encre};background:{accent};border-radius:12px;font-weight:800}}
+.carton b{{background:#fff;color:{encre};border:0}}.gb i{{background:{accent}}}""" + css}
+
+
+STYLES["ballon"] = _identite({"BigS": ("BigShouldersDisplay.ttf", "font-weight:100 900"),
+                              "Anyb": ("Anybody.ttf", "font-weight:100 900;font-stretch:50% 150%")}, f"""
+#root{{font-family:Anyb,Mont,sans-serif}}
+.titre{{left:60px;right:60px;top:200px;text-align:left;transform:skewX(-8deg)}}
+.titre .petit{{display:inline-block;font:800 34px Anyb,sans-serif;font-stretch:80%;letter-spacing:.06em;text-transform:uppercase;
+  color:#fff;background:#ff375f;padding:8px 22px 6px;margin:0 0 10px;border-radius:0;box-shadow:none}}
+.titre span.b{{display:block;font:900 124px/0.92 BigS,sans-serif;letter-spacing:-.01em;color:#FFF9F1;
+  -webkit-text-stroke:3px #0b0b10;text-shadow:{_relief('#0b0b10', 5)}}}
+.titre span.b i{{color:#FFE500;font-size:1.4em;line-height:.8}}
+.sous .boite{{font:800 70px/1.05 Anyb,sans-serif;font-stretch:82%;color:#fff;-webkit-text-stroke:3px #0b0b10;
+  text-shadow:0 4px 0 #0b0b10,0 8px 18px rgba(0,0,0,.55)}}
+.sous .boite span.cle{{color:#FFE500;font-stretch:105%;font-weight:900}}""", "#FFE500", "#0b0b10")
+
+STYLES["glitch"] = _identite({"Oxa": ("Oxanium.ttf", "font-weight:200 800")}, """
+#root{font-family:Oxa,Mont,sans-serif}
+.titre{left:60px;right:60px}
+.titre .petit{display:table;margin:0 auto 18px;font:700 32px Oxa,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#39f5ff;
+  background:rgba(10,6,20,.82);border:2px solid #39f5ff;padding:8px 24px 6px;border-radius:0;box-shadow:none;
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.titre span.b{font:800 96px/1.0 Oxa,sans-serif;letter-spacing:.015em;color:#F8F5FF;-webkit-text-stroke:2.5px #0a0614;
+  text-shadow:0 4px 0 #0a0614,0 0 26px rgba(57,245,255,.45)}
+.titre span.b i{color:#39f5ff;text-shadow:-4px 0 0 #ff2e88,0 4px 0 #0a0614,0 0 30px rgba(57,245,255,.7)}
+.sous .boite{font:700 66px/1.12 Oxa,sans-serif;letter-spacing:.005em;color:#F8F5FF;-webkit-text-stroke:2.5px #0a0614;
+  text-shadow:0 3px 0 #0a0614,0 0 16px rgba(10,6,20,.9)}
+.sous .boite span.cle{color:#0a0614;background:#39f5ff;-webkit-text-stroke:0;text-shadow:none;padding:0 14px 2px;
+  box-shadow:6px 6px 0 #ff2e88}""", "#39f5ff", "#0a0614")
+
+STYLES["wtf"] = _identite({"Capra": ("Caprasimo.ttf", ""), "Changa": ("Changa.ttf", "font-weight:200 800")}, f"""
+#root{{font-family:Changa,Mont,sans-serif}}
+.titre{{left:60px;right:60px;top:200px;transform:rotate(-2.5deg)}}
+.titre .petit{{display:table;margin:0 auto 14px;font:800 34px Changa,sans-serif;letter-spacing:0;text-transform:none;color:#381849;
+  background:#ffd166;padding:4px 26px;border-radius:40px;transform:rotate(3deg);box-shadow:0 5px 0 #381849}}
+.titre span.b{{font:400 100px/1.0 Capra,serif;text-transform:none;color:#FFF8FF;-webkit-text-stroke:3px #381849;
+  text-shadow:{_relief('#6d2c91', 7, '0 16px 22px rgba(0,0,0,.35)')}}}
+.titre span.b i{{color:#ffd166;display:inline-block;transform:rotate(-3deg) scale(1.1);margin:0 .22em}}
+.sous .boite{{font:800 72px/1.05 Changa,sans-serif;color:#FFF8FF;-webkit-text-stroke:3px #381849;
+  text-shadow:0 5px 0 #6d2c91,0 9px 16px rgba(0,0,0,.4)}}
+.sous .boite span.cle{{font-family:Capra,serif;font-weight:400;color:#ffd166;font-size:1.12em}}""", "#ffd166", "#381849")
+
+STYLES["frigo"] = _identite({"Alfa": ("AlfaSlabOne.ttf", ""), "DMS": ("DMSans.ttf", "font-weight:100 1000")}, f"""
+#root{{font-family:DMS,Mont,sans-serif}}
+.titre{{left:60px;right:60px}}
+.titre .petit{{display:table;margin:0 auto 16px;font:800 32px DMS,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#120a05;
+  background:#fff7ef;padding:8px 26px;border-radius:6px;border-bottom:5px solid #ff7a1a;box-shadow:none}}
+.titre span.b{{font:400 96px/1.0 Alfa,serif;letter-spacing:-.01em;color:#fff7ef;-webkit-text-stroke:3px #120a05;
+  text-shadow:{_relief('#120a05', 5)}}}
+.titre span.b i{{display:inline-block;font-size:1.2em;line-height:1.05;color:#ff8a2a}}
+.sous .boite{{font:800 70px/1.06 DMS,sans-serif;letter-spacing:.005em;color:#fff7ef;-webkit-text-stroke:3px #120a05;
+  text-shadow:0 4px 0 #120a05,0 8px 16px rgba(0,0,0,.45)}}
+.sous .boite span.cle{{font-family:Alfa,serif;font-weight:400;color:#ff7a1a;text-transform:uppercase}}""", "#ff7a1a", "#120a05")
+
+STYLE_CHAINE = {"story2fou": "ballon", "glitch2fou": "glitch", "wtfclub": "wtf", "frigodrama": "frigo"}
+
+
+def style_essai(compte, defaut):
+    """Le style d'identité de la chaîne, seulement quand l'essai est demandé (SQUABOT_ESSAI_STYLE=1) : la production
+    garde son style tant que le créateur n'a pas validé les vidéos tests."""
+    return STYLE_CHAINE.get(compte, defaut) if os.environ.get("SQUABOT_ESSAI_STYLE") else defaut
+
+
+def _est_cle(w, cles):
+    """Mot fort, élision comprise : « l'arbitre » compte pour « arbitre »."""
+    n = _n(w)
+    return n in cles or re.split(r"['’]", n)[-1] in cles
+
+
+PETITS = {"et", "mais", "ou", "que", "qui", "le", "la", "les", "un", "une", "de", "du", "des", "à", "au", "aux", "en", "ne",
+          "il", "elle", "on", "ce", "cette", "son", "sa", "ses", "avec", "pour", "par", "dans", "sur", "est", "a", "se", "leur", "tout", "toute", "tous", "très", "plus"}
+
+
+def _segments(mots, cles, maxi=4):
+    """Sous-titres par segments de 2 à `maxi` mots : la phrase est coupée à la ponctuation, puis en parts ÉGALES (jamais
+    un mot orphelin en fin de phrase) ; une coupe ne tombe ni après un petit mot (« dans | la bière ») ni entre un mot
+    fort ou un nombre et le mot qu'il annonce (« trois | jours »)."""
+    phrases, cur = [], []
+    for i, m in enumerate(mots):
+        w = m["w"]
+        if not w.strip(".,!?;:…«»\"'- "):
+            if cur and w.strip() and w.strip()[-1] in ".!?;:…": phrases.append(cur); cur = []
+            continue
+        cur.append(i)
+        if w[-1] in ".,!?;:…": phrases.append(cur); cur = []
+    if cur: phrases.append(cur)
+    groupes = []
+    for ph in phrases:
+        reste = ph
+        while len(reste) > maxi:
+            parts = -(-len(reste) // maxi)
+            ideal = len(reste) / parts
+            def cout(k):
+                w = mots[reste[k - 1]]["w"]
+                return (abs(k - ideal) + (2 if _n(w) in PETITS else 0)
+                        + (2 if _est_cle(w, cles) or re.search(r"\d", w) else 0) + (3 if len(reste) - k == 1 else 0))
+            k = min(range(2, min(maxi, len(reste) - 1) + 1), key=cout)
+            groupes.append(reste[:k]); reste = reste[k:]
+        groupes.append(reste)
+    return groupes
+
+
+def _titre_fort(txt, cles):
+    """Le titre, avec UN mot fort entouré de <i> : un mot-clé du script, sinon un nombre ; sinon rien."""
+    mots = str(txt).split()
+    k = next((j for j, m in enumerate(mots) if _est_cle(m, cles)), None)
+    if k is None: k = next((j for j, m in enumerate(mots) if re.search(r"\d", m)), None)
+    return " ".join(f"<i>{_e(m)}</i>" if j == k else _e(m) for j, m in enumerate(mots))
+
+
 def _base(v):
     import hashlib
     return int(hashlib.md5(str(v.get("id", "")).encode()).hexdigest(), 16) % len(PALETTE)
@@ -307,7 +432,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             petit = p.get("petit")
             yt = p.get("_y_titre")               # 10/12 : un texte du clip occupe le haut → notre titre est posé dessous
             corps.append(f'<div class="titre" id="t{i}"' + (f' style="top:{int(yt)}px"' if yt else "") + '>' + (f'<div class="petit">{_e(petit)}</div>' if petit else "")
-                         + f'<span class="b">{_e(txt)}</span></div>')
+                         + f'<span class="b">{_titre_fort(txt, cles) if st.get("mot_fort") else _e(txt)}</span></div>')
             if t < 0.1:
                 # 11/12 (créateur : « rendre la première seconde plus attrayante, avec du texte ») : la toute première
                 # image d'un Short est celle que le fil YouTube montre avant le son. Le titre d'accroche y est DÉJÀ,
@@ -405,18 +530,20 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
         if m["w"][-1] in ".,!?;:…" or len(cur) == st.get("mots_max", 3): groupes.append(cur); cur = []
     if cur: groupes.append(cur)
     net = st.get("mot_a_mot", True) is False
+    if st.get("mot_fort"): groupes = _segments(mots, cles, st.get("mots_max", 4))
     DOUX = {"et", "mais", "sauf", "puis", "enfin", "alors", "bref", "que", "qui", "le", "la", "les", "un", "une", "de", "du",
             "des", "à", "au", "en", "il", "elle", "on", "ce", "cette", "son", "sa", "ses", "avec", "pour", "par"}
     serif_avant = False
     base = _base(v)
     for g, idx in enumerate(groupes):
-        spans = "".join(f'<span class="{"cle" if _n(mots[i]["w"]) in cles else ""}" id="w{i}">{_e(mots[i]["w"].strip(".,!?;:…«»"))}</span>' for i in idx)
+        fort = next((i for i in idx if _est_cle(mots[i]["w"], cles)), None) if st.get("mot_fort") else None   # un seul mot fort par segment
+        spans = "".join(f'<span class="{"cle" if (i == fort if st.get("mot_fort") else _n(mots[i]["w"]) in cles) else ""}" id="w{i}">{_e(mots[i]["w"].strip(".,!?;:…«»"))}</span>' for i in idx)
         a = mots[idx[0]]["s"]; b = mots[groupes[g + 1][0]]["s"] if g + 1 < len(groupes) else duree
         b = min(b, mots[idx[-1]]["e"] + 0.6)        # pendant une pause (le clip respire), plus de sous-titre figé
         if net:
             # un seul look : la boîte sombre ; mots forts en couleur ; petits mots en serif (jamais deux fois de suite)
-            classe = "cle" if any(_n(mots[i]["w"]) in cles for i in idx) else ""
-            if not classe and not serif_avant and all(_n(mots[i]["w"]) in DOUX for i in idx) and len(idx) <= 2:
+            classe = "cle" if any(_n(mots[i]["w"]) in cles for i in idx) and not st.get("mot_fort") else ""
+            if not classe and not st.get("mot_fort") and not serif_avant and all(_n(mots[i]["w"]) in DOUX for i in idx) and len(idx) <= 2:
                 classe = "serif"
             serif_avant = classe == "serif"
             # 04/12 : hauteur choisie par plan sur le fond sans texte (ne cache ni visage ni sujet ; milieu par défaut)
@@ -442,6 +569,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
     js.append('window.__timelines=window.__timelines||{};window.__timelines["root"]=tl;')
     return ("<!doctype html><html><head><meta charset=\"utf-8\"><style>"
             "@font-face{font-family:Noir;src:url(Noir.otf)}@font-face{font-family:Mono;src:url(Mono.ttf)}"
+            + "".join(f"@font-face{{font-family:{n};src:url({f}){';' + x if x else ''}}}" for n, (f, x) in (st.get("polices") or {}).items()) +
             "@font-face{font-family:Anton;src:url(Anton.woff2)}@font-face{font-family:Mont;src:url(Mont.ttf)}@font-face{font-family:Abril;src:url(Abril.ttf)}"
             "html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}"
             "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}"
@@ -486,6 +614,8 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
         p = (polices or {}).get(role)
         if p and (ICI / "polices" / p).exists():
             for n in noms: shutil.copy(ICI / "polices" / p, projet / n)
+    for f, _ in (STYLES[style].get("polices") or {}).values():      # polices d'identité de la chaîne
+        shutil.copy(ICI / "polices" / f, projet / f)
     duree = _duree(fond_mp4)
     (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, sources=sources))
     sortie = dossier / "video.mp4"

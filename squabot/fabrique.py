@@ -1645,6 +1645,7 @@ def fabriquer(dossier, planche_seule=False):
             else: srcs.append((q["_debut"], q["_fin"], noms[0]))
         c = config.compte(v["compte"])
         style_h = "conte" if anime else th["style_visuel"].get("habillage_style", "viral")   # 04/12 : serif + barre rouge bannis
+        if not anime: style_h = habillage_html.style_essai(v["compte"], style_h)     # 12/12 : identités de chaîne, en essai seulement
         try:                                     # 04/12 : fond sans texte → netteté du début + place du texte par plan
             from . import placement
             mf = placement.mesurer(sortie, v["_plans"], duree)
