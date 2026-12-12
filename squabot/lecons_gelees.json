@@ -3471,5 +3471,15 @@
   "motif": "réponse de Chat sans solution concrète",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "json-de-reflexion-lu": {
+  "id": "json-de-reflexion-lu",
+  "symptome": "Les IA de vision qui réfléchissent à voix haute (nemotron, Qwen3.6) rendaient « JSON illisible (7535 car.) » : accolades dans leur réflexion, ou réponse coupée par la limite de jetons ; le bot passait à l'IA suivante, 3 à 5 min perdues par clip (journal WTF Club du 12/12)",
+  "regle": "Une réponse d'IA garde son plus grand objet JSON valide ; coupée, elle est réparée depuis sa dernière accolade en début de ligne ; seule une réponse sans aucun objet est illisible",
+  "garde": "llm.extraire_json (raw_decode sur chaque accolade, puis json_repair de la queue) ; test_json_de_reflexion_lu.",
+  "etape": "comprehension",
+  "motif": "JSON illisible",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

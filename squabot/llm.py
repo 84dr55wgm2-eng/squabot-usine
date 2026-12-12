@@ -320,12 +320,29 @@ def extraire_json(texte):
         if a >= 0 and b > a: t = t[a:b + 1]
     try:
         return json.loads(t)
-    except json.JSONDecodeError:
-        # JSON presque bon (guillemet oublié, \escape, virgule) : réparé par json_repair (github.com/mangiucugna/json_repair)
-        from json_repair import repair_json
-        r = repair_json(t, return_objects=True)
-        if isinstance(r, dict) and r: return r
-        raise
+    except json.JSONDecodeError as e:
+        erreur = e
+    # 12/12 (journaux du rédacteur : « JSON illisible (7535 car.) » trois fois par clip, 3 à 5 min perdues) : les modèles
+    # qui réfléchissent à voix haute (nemotron, Qwen3.6) mettent des accolades dans leur réflexion puis le JSON à la fin.
+    # On garde le plus grand objet JSON valide du texte (le dernier à taille égale).
+    dec, meilleur = json.JSONDecoder(), None
+    for i in [k for k, ch in enumerate(texte) if ch == "{"][:400]:
+        try: obj, fin = dec.raw_decode(texte, i)
+        except json.JSONDecodeError: continue
+        if isinstance(obj, dict) and obj and (meilleur is None or fin - i >= meilleur[0]): meilleur = (fin - i, obj, i)
+    # JSON presque bon (guillemet oublié, \escape, virgule) ou coupé par la limite de jetons : réparé par json_repair
+    # (github.com/mangiucugna/json_repair). Une réponse coupée commence à la dernière accolade en début de ligne : si le
+    # plus grand objet valide est DEDANS (un moment du découpage), c'est la réponse entière réparée qu'on garde.
+    from json_repair import repair_json
+    queues = [m.start() for m in re.finditer(r"(?m)^\s*\{", texte)]
+    if queues and (meilleur is None or queues[-1] < meilleur[2]):
+        r = repair_json(texte[queues[-1]:], return_objects=True)
+        if isinstance(r, dict) and r and len(json.dumps(r)) > (meilleur[0] if meilleur else 0): return r
+    if meilleur: return meilleur[1]
+    for morceau in [t] + [texte[i:] for i in reversed(queues[-3:])]:
+        r = repair_json(morceau, return_objects=True)
+        if isinstance(r, dict) and len(r) >= 1 and any(v not in ("", None, [], {}) for v in r.values()): return r
+    raise erreur
 
 
 def sonde():
