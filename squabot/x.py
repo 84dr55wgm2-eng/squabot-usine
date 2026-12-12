@@ -940,6 +940,11 @@ def _telecharger_brut(url, dossier):
     # 12/12 (compte 𝕏 suspendu) : ni gallery-dl ni cookies (refusés) ; le fichier public, sans compte
     panne_x = est_x(url) and bool(compte_ko())
     if panne_x: sans_compte(url, dossier)
+    elif est_x(url) and lien_direct(url):
+        # 12/12 (leçon x-fils-publics-sans-compte) : adresse publique connue (veille par les fils) → le fichier public d'abord,
+        # au meilleur débit, et le compte n'est pas sollicité pour un clip déjà trouvé sans lui
+        sans_compte(url, dossier)
+        if any(f.suffix.lower() == ".mp4" for f in dossier.iterdir()): panne_x = True
     # 12/12 (veille TikTok / Instagram sans compte) : hors 𝕏, ni session ni cookie : la page publique seulement
     if panne_x: conf = None
     elif est_x(url): conf = _conf()

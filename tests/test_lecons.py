@@ -6820,6 +6820,21 @@ def test_x_fils_publics_sans_compte(tmp_path, monkeypatch):
     (tmp_path / "sources" / "x.yaml").write_text("story2fou:\n" + "".join(f"  - c{i}\n" for i in range(12)))
     appels.clear()
     assert x.fils(envoyer=lambda u: (appels.append(u), (429, ""))[1], pause=0) == [] and len(appels) == 8
+    # clip trouvé par les fils : le fichier public d'abord, même quand le compte marche, sans gallery-dl ni yt-dlp
+    import subprocess
+    monkeypatch.setattr(x, "compte_ko", lambda: None)
+    monkeypatch.setattr(x, "_conf", lambda: (_ for _ in ()).throw(AssertionError("compte sollicité pour un clip public")))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("gallery-dl ou yt-dlp lancé")))
+    def prendre(lien, cible):
+        assert "1920x1080/b.mp4" in lien; cible.write_bytes(b"0" * 60_000); return True
+    monkeypatch.setattr(x, "_prendre", prendre)
+    for nom in ("normaliser", "trop_faible"): monkeypatch.setattr(x, nom, lambda f: False)
+    monkeypatch.setattr(x, "_qualite", lambda f: (1080, 4_000_000))
+    monkeypatch.setattr(x, "_dimensions", lambda f: (1920, 1080))
+    from squabot import reserve
+    monkeypatch.setattr(reserve, "reprendre", lambda url, d: [])
+    pris = x._telecharger_brut("https://x.com/lequipe/status/101", tmp_path / "clip")
+    assert len(pris) == 1 and pris[0].endswith("101_1.mp4")
     # compte du bot en panne : les fils sont lus, le compte n'est plus sollicité (ni lecture, ni recherche, ni tendance)
     lus = []
     monkeypatch.setattr(x, "fils", lambda *a, **k: lus.append(1) or [])
