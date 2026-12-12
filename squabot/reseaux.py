@@ -66,8 +66,11 @@ def lire_compte(reseau, pseudo, envoyer=None):
     code, rep = monid.appeler("run", {"provider": "sft", "endpoint": ep, "input": {"body": {"handle": pseudo, "limit": 10}}}, envoyer)
     if code == 200 and isinstance(rep, dict):
         sortie = rep.get("output")
-        if sortie is None: code = ((rep.get("providerResponse") or {}).get("httpStatus")) or 404
-        else: return [p for p in (en_post(reseau, pseudo, v) for v in (sortie.get(champ) or []) if isinstance(v, dict)) if p], 200
+        # 12/12 (Chat, demande 12 bis) : seul un 404 DU FOURNISSEUR dit « pseudo introuvable » ; une réponse sans sortie ni
+        # statut, ou sans liste de vidéos, est illisible (-2) : ce compte est sauté sans être compté
+        if sortie is None: code = ((rep.get("providerResponse") or {}).get("httpStatus")) or -2
+        elif not isinstance(sortie, dict) or not isinstance(sortie.get(champ), list): code = -2
+        else: return [p for p in (en_post(reseau, pseudo, v) for v in sortie[champ] if isinstance(v, dict)) if p], 200
     return [], code
 
 
@@ -99,6 +102,8 @@ def suivre(par_passage=PAR_PASSAGE, envoyer=None):
         if code in (0, -1, 429) or (isinstance(code, int) and code >= 500):
             # pas lu (limite ou panne) : ni « lu », ni « introuvable » — il sera repris au passage suivant
             print(f"veille réseaux : Monid refuse pour l'instant (code {code}), on s'arrête", flush=True); break
+        if code == -2:
+            print(f"  {c['reseau']} @{c['pseudo']} : réponse illisible, repris au passage suivant", flush=True); continue
         e = etat.setdefault(c["cle"], {})
         e["lu_le"] = datetime.datetime.utcnow().isoformat(timespec="minutes")
         e["introuvable"] = 0 if code == 200 else e.get("introuvable", 0) + (1 if code == 404 else 0)

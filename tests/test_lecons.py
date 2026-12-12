@@ -6267,6 +6267,12 @@ def test_veille_sans_compte(tmp_path, monkeypatch):
     n429 = lambda action, corps: (200, {"output": None, "providerResponse": {"httpStatus": 429}})
     assert reseaux.suivre(envoyer=n429) == []
     assert json.loads((tmp_path / "data" / "x" / "reseaux.json").read_text()) == {}
+    # réponse vide sans statut, ou sans liste : illisible, ni lu ni compté (Chat, 12 bis)
+    assert reseaux.lire_compte("tiktok", "psg", envoyer=lambda a, c: (200, {}))[1] == -2
+    assert reseaux.lire_compte("tiktok", "psg", envoyer=lambda a, c: (200, {"output": {}}))[1] == -2
+    assert reseaux.lire_compte("tiktok", "psg", envoyer=lambda a, c: (200, {"output": {"videos": []}})) == ([], 200)
+    reseaux.suivre(envoyer=lambda a, c: (200, {}))
+    assert json.loads((tmp_path / "data" / "x" / "reseaux.json").read_text()) == {}
     (tmp_path / "data" / "x" / "reseaux.json").write_text(json.dumps(etat))
     etat["instagram:lequipe"]["introuvable"] = reseaux.ABANDON; etat["instagram:lequipe"]["lu_le"] = "2020-01-01T00:00"
     assert reseaux.a_lire(f, etat, 8) == []                                                      # pseudo introuvable : abandonné
