@@ -262,7 +262,7 @@ def x_inventaire():
                 x[f"{r.get('provider')}{r.get('endpoint')}"] = r
     notices = {}
     for k, r in x.items():
-        if str(r.get("endpoint", "")).startswith("/free/"):
+        if True:                                       # lire une notice ne consomme rien, gratuit ou non
             code, n = appeler("inspect", {"provider": r.get("provider"), "endpoint": r.get("endpoint")})
             notices[k] = n if code == 200 else {"code": code, "raison": str(n)[:300]}
     (d / "x_acces.json").write_text(json.dumps({"vus": x, "notices": notices}, ensure_ascii=False, indent=1))
