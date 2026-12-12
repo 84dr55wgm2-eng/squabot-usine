@@ -115,7 +115,7 @@ def test_titre_en_volume_essai_seulement(monkeypatch, tmp_path):
     faits = motion3d.preparer_titres({"compte": "story2fou", "mots_cles": ["97e"]}, plans, tmp_path)
     assert len(faits) == 1 and plans[0]["_titre3d"] and vus[0][0] == "ballon" and vus[0][1]["deja"] and vus[0][1]["fort"] == "97e"
     assert motion3d.preparer_titres({"compte": "inconnu"}, [{"texte": "x", "_debut": 0}], tmp_path) == []
-    assert motion3d.lignes_titre("Il marque à la 97e", "97e") == (["IL MARQUE", "À LA", "97E"], "97E")
+    assert motion3d.lignes_titre("Il marque à la 97e", "97e") == (["IL MARQUE", "À LA 97E"], "97E")   # 12/12 : « À LA » ne reste plus seul
     assert motion3d.lignes_titre("Les pingouins font la queue", "queue", False)[0] == ["Les pingouins", "font la", "queue"]
     assert set(motion3d.STYLE_TITRE.values()) == set(motion3d.TITRES) and all((habillage_html.ICI / "polices" / v[0]).exists() for v in motion3d.TITRES.values())
     assert 'p.get("_titre3d")' in open(habillage_html.__file__).read()
