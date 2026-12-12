@@ -17,6 +17,7 @@ jobs:
       SQUABOT_DONNEES: donnees
       X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
       X_CT0: ${{ secrets.X_CT0 }}
+      MONID_API_KEY: ${{ secrets.MONID_API_KEY }}       # 12/12 : veille TikTok / Instagram sans compte (accès gratuits)
       FASTEMBED_CACHE_PATH: /home/runner/.cache/fastembed
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +31,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
       - run: pip install -q PyYAML cryptography==50.0.1 gallery-dl==1.32.21 fastembed==0.9.1 Scweet==5.8.3
+      - name: "TikTok et Instagram (12/12) : clips des médias sans compte, même si 𝕏 est en panne"
+        continue-on-error: true
+        run: python -m squabot reseaux
       - name: Lire les comptes
+        continue-on-error: true
         run: python -m squabot x suivre && ( { [ $(( 10#$(date -u +%H) % 6 )) -eq 0 ] && python -m squabot x tendances; } || true ) && python -m squabot etat   # 11/12 : tendances 𝕏 toutes les 6 h (Google et YouTube couvrent le reste)
       - name: Enregistrer dans les données privées
         run: |
