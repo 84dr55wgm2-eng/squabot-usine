@@ -3,7 +3,7 @@ Le compte 𝕏 du bot est suspendu : plus aucun clip n'entrait. Les mêmes médi
 Instagram, déjà en vertical. Monid (accès gratuits, 0 $) rend les 10 derniers posts d'un compte public, sans lien de
 fichier : la vidéo est prise sur la page publique au moment où le bot la regarde (x.telecharger, sans compte ni cookie).
 Les posts vont dans le même index que ceux de 𝕏 (data/x/<jour>.json) : candidats, visionnage et rédacteur ne changent pas."""
-import datetime, json, re
+import datetime, json, re, time
 from . import config, monid
 
 ACCES = {"tiktok": ("/free/tiktok/videos", "videos"), "instagram": ("/free/instagram/reels", "reels")}
@@ -11,6 +11,7 @@ DELAI_H = 6          # créateur, 11/12 : un clip posté le matin n'attend pas l
 RESERVE_JOUR = 40    # lancements gratuits laissés aux autres usages de Monid (recherche web, transcription)
 RESERVE_HEURE = 8
 ABANDON = 3          # « introuvable » trois fois de suite : mauvais pseudo, on ne le relit plus (0 lancement gaspillé)
+PAUSE = 8            # s entre deux lectures (le fournisseur coupe au-delà de ~5 appels par minute)
 PAR_PASSAGE = 8      # 24 passages × 8 = 192 lectures au plus ; la réserve et la limite du jour coupent avant
 
 
@@ -93,12 +94,14 @@ def suivre(par_passage=PAR_PASSAGE, envoyer=None):
         j, h = monid.reste("sft")
         if j <= RESERVE_JOUR or h <= RESERVE_HEURE:
             print(f"veille réseaux : réserve gratuite atteinte (reste {j} aujourd'hui, {h} cette heure), on s'arrête", flush=True); break
+        if lus and not envoyer: time.sleep(PAUSE)                # 12/12 : 5 appels d'affilée → 429 au 6e ; on s'espace
         posts, code = lire_compte(c["reseau"], c["pseudo"], envoyer)
-        if code in (0, -1):
-            print(f"veille réseaux : Monid ne répond pas (code {code}), on s'arrête", flush=True); break
+        if code in (0, -1, 429) or (isinstance(code, int) and code >= 500):
+            # pas lu (limite ou panne) : ni « lu », ni « introuvable » — il sera repris au passage suivant
+            print(f"veille réseaux : Monid refuse pour l'instant (code {code}), on s'arrête", flush=True); break
         e = etat.setdefault(c["cle"], {})
         e["lu_le"] = datetime.datetime.utcnow().isoformat(timespec="minutes")
-        e["introuvable"] = 0 if code == 200 else e.get("introuvable", 0) + 1
+        e["introuvable"] = 0 if code == 200 else e.get("introuvable", 0) + (1 if code == 404 else 0)
         if code == 200: e["posts"] = e.get("posts", 0) + len(posts)
         lus[c["cle"]] = (c, posts)
         print(f"  {c['reseau']} @{c['pseudo']} : {len(posts)} vidéo(s)" + ("" if code == 200 else f" (code {code})"), flush=True)

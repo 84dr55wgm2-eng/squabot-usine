@@ -6262,6 +6262,12 @@ def test_veille_sans_compte(tmp_path, monkeypatch):
     etat = json.loads((tmp_path / "data" / "x" / "reseaux.json").read_text())
     assert etat["instagram:lequipe"]["introuvable"] == 1 and etat["tiktok:psg"]["introuvable"] == 0
     assert reseaux.a_lire(f, etat, 8) == []                                                      # rien à relire avant le délai
+    # 429 (trop d'appels) : ni lu ni introuvable, la veille s'arrête et reprendra ce compte au passage suivant
+    (tmp_path / "data" / "x" / "reseaux.json").write_text("{}")
+    n429 = lambda action, corps: (200, {"output": None, "providerResponse": {"httpStatus": 429}})
+    assert reseaux.suivre(envoyer=n429) == []
+    assert json.loads((tmp_path / "data" / "x" / "reseaux.json").read_text()) == {}
+    (tmp_path / "data" / "x" / "reseaux.json").write_text(json.dumps(etat))
     etat["instagram:lequipe"]["introuvable"] = reseaux.ABANDON; etat["instagram:lequipe"]["lu_le"] = "2020-01-01T00:00"
     assert reseaux.a_lire(f, etat, 8) == []                                                      # pseudo introuvable : abandonné
     # la limite gratuite arrête la veille AVANT : aucun lancement quand la réserve est entamée
