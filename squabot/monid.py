@@ -270,6 +270,25 @@ def x_inventaire():
     return x
 
 
+def clips_essai(comptes=("lequipe", "rmcsport")):
+    """12/12 : les médias de sport publient les mêmes clips sur TikTok et Instagram, déjà en vertical. Essai des accès
+    gratuits « dernières vidéos d'un compte » : la réponse entière est rangée dans le dépôt privé, le journal ne dit que sa forme."""
+    d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
+    bilan = {}
+    for nom, ep in (("tiktok_videos", "/free/tiktok/videos"), ("instagram_reels", "/free/instagram/reels"), ("tiktok_video", "/free/tiktok/video")):
+        acces = {"provider": "sft", "endpoint": ep}
+        champs = _notice(nom, acces)
+        if not champs: print(f"  monid {nom} : notice illisible", flush=True); continue
+        if nom == "tiktok_video": continue                                    # notice seulement : il faut un lien de vidéo
+        cle = next((k for k in champs if k.lower() in ("handle", "username", "user", "account", "profile", "url")), next(iter(champs)))
+        for c in comptes:
+            code, rep = _lancer(nom, acces, {cle: c})
+            (d / f"essai_{nom}_{c}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1)[:60000])
+            bilan[f"{nom}:{c}"] = code
+            print(f"  monid {nom} : code {code}, champs {sorted(champs)[:6]}, forme {json.dumps(forme(rep), ensure_ascii=False)[:500]}", flush=True)
+    return bilan
+
+
 RECHERCHES = ("free web search", "free fetch web page content", "free youtube search", "free youtube channel videos",
               "free youtube comments", "free tiktok search", "free tiktok comments", "free instagram reels",
               "free image generation promo", "free video editing promo", "free file storage", "free text to speech voices",
@@ -295,5 +314,5 @@ def inventaire():
     p = lire([x["lien"] for x in r[:2]])
     (d / "essai_recherche.json").write_text(json.dumps({"resultats": r, "pages": {k: v[:600] for k, v in p.items()}}, ensure_ascii=False, indent=1))
     print(f"  monid recherche : {len(r)} résultats, {len(p)} pages lues", flush=True)
-    x_inventaire()
+    x_inventaire(); clips_essai()
     return avant
