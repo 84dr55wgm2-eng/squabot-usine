@@ -176,6 +176,8 @@ GROS_OEIL_PAR_SCRIPT = 2          # clips relus par le gros œil pour un script 
 # 12/12 (leçon trier-avant-comprendre) : un sujet ne mange plus tout le temps du rédacteur. Au-delà de ce temps passé à
 # regarder ses clips, on écrit avec ceux qu'on a ; jamais plus de CLIPS_ESSAIS clips regardés pour un même sujet.
 BUDGET_CLIPS_SUJET = 20 * 60
+BUDGET_SANS_CLIP = 10 * 60                    # 12/12 (leçon budget-sujet-sans-clip) : sans aucun clip gardé, on lâche le sujet
+BUDGET_CRENEAU_ACTU = 15 * 60                 # temps d'actu par créneau avant le repli sur un clip viral (chaînes repli_clip)
 CLIPS_ESSAIS = 10
 
 
@@ -288,6 +290,10 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
         if len(out) >= n + 3 or essais >= CLIPS_ESSAIS: break
         if out and time.time() - t0 > BUDGET_CLIPS_SUJET:
             print(f"  {time.time() - t0:.0f} s passées sur les clips de ce sujet : on écrit avec les {len(out)} gardés", flush=True); break
+        # 12/12 (journal WTF Club / LE BALLON : 10 clips regardés puis jetés, 30 à 60 min pour un seul sujet sans image) :
+        # sans aucun clip gardé au bout de BUDGET_SANS_CLIP, le sujet n'a pas d'images : on passe au suivant.
+        if not out and time.time() - t0 > BUDGET_SANS_CLIP:
+            print(f"  {time.time() - t0:.0f} s sur ce sujet sans un seul clip gardé : sujet suivant", flush=True); break
         o = {"url": p["url"], "texte": p.get("texte") or "", "auteur": p.get("compte")}
         if POLITIQUE.search(o["texte"]):      # la légende suffit : rien à télécharger
             print(f"  clip écarté : politique — {p['url']}", flush=True); continue
@@ -496,13 +502,14 @@ def _texte_page(url, n=3500):
 _NOMS_VAGUES = {"ligue", "coupe", "champions", "league", "france", "monde", "europe", "premier", "serie", "liga", "video", "vidéo"}
 
 
-def pertinent(texte, sujet):
+def pertinent(texte, sujet, tous=False):
     """L'article parle-t-il vraiment du sujet ? 10/12 : pour « Axel Witsel », le bot avait gardé un article sur Pepe et un
     autre sur un arbitre (même mot-clé « geste fou ») → script hors sujet ou fait inventé. Il faut au moins la moitié des
     noms propres du sujet dans le texte (un au minimum) ; sans nom propre, 40 % des mots importants."""
     bas = texte.lower()
     mots = re.findall(r"[\wà-ÿ'-]+", sujet)
-    noms = {m.lower() for i, m in enumerate(mots) if i and m[:1].isupper() and len(m) >= 4 and m.lower() not in _NOMS_VAGUES}
+    # tous=True : le sujet n'est qu'une suite de noms (requête d'un sujet chaud de la veille) : le 1er mot en est un aussi
+    noms = {m.lower() for i, m in enumerate(mots) if (i or tous) and m[:1].isupper() and len(m) >= 4 and m.lower() not in _NOMS_VAGUES}
     if noms: return sum(1 for m in noms if m in bas) >= max(1, (len(noms) + 1) // 2)
     gros = {m.lower() for m in mots if len(m) >= 5}
     return not gros or sum(1 for m in gros if m in bas) >= 0.4 * len(gros)
@@ -512,16 +519,25 @@ def articles(sujet, n=3):
     """Articles lisibles sur un sujet : Bing Actualités RSS (de vrais liens, pas des redirections), puis GDELT quand Bing
     échoue ou en donne trop peu. 12/12 (leçon articles-deux-sources) : depuis GitHub, Bing renvoie parfois une page
     d'erreur (« not well-formed ») et le sujet mourait, faute d'articles (« pas assez d'articles lisibles »)."""
-    out = _articles_bing(sujet, n)
+    # 12/12 (leçon sujet-chaud-cherche-par-noms) : un sujet chaud de la veille est « noms : légende du post » ; la légende
+    # (« WHAT A KNOCKOUT … just KO'd ») ne trouve aucun article. On cherche par ses noms (2 au moins : un seul nom,
+    # « Panna », ramènerait des recettes de panna cotta) et chaque article doit en porter la majorité.
+    tete = [str(m) for m in getattr(sujet, "tete", ()) or ()]
+    q, tous = (" ".join(tete), True) if len(tete) >= 2 else (sujet, False)
+    out = _articles_bing(q, n, tous)
     if len(out) < n:
-        out += _articles_gdelt(sujet, n - len(out), {a["lien"] for a in out})
+        out += _articles_gdelt(q, n - len(out), {a["lien"] for a in out}, tous=tous)
     return out
+
+
+GDELT_BUDGET = 150                            # secondes de GDELT par passage du rédacteur (100 sujets × 40 s, sinon)
+_GDELT_T = [0.0]
 
 
 GDELT = "https://api.gdeltproject.org/api/v2/doc/doc?"
 
 
-def _articles_gdelt(sujet, n, deja=(), lectures=8):
+def _articles_gdelt(sujet, n, deja=(), lectures=8, tous=False):
     """GDELT (base mondiale d'actualités, ouverte, sans clé ni compte) : les articles des 7 derniers jours qui portent
     les noms du sujet, en français d'abord puis dans toutes les langues ; même lecture et même règle de pertinence."""
     mots = [w for w in re.findall(r"[\w'’-]+", str(sujet)) if w[:1].isupper() and len(w) >= 3 and w.lower() not in LIANTS_NOM]
@@ -530,6 +546,14 @@ def _articles_gdelt(sujet, n, deja=(), lectures=8):
     mots = [f'"{m}"' if re.search(r"[-'’]", m) else m for m in mots[:4]]
     out, lus = [], 0
     if not mots: return out
+    if _GDELT_T[0] > GDELT_BUDGET:
+        return out                             # plafond du passage atteint : Bing seul pour les sujets suivants
+    t0 = time.time()
+    try: return _gdelt_lire(mots, sujet, n, deja, lectures, tous, out, lus)
+    finally: _GDELT_T[0] += time.time() - t0
+
+
+def _gdelt_lire(mots, sujet, n, deja, lectures, tous, out, lus):
     for langue in (" sourcelang:french", ""):
         url = GDELT + urllib.parse.urlencode({"query": " ".join(mots) + langue, "mode": "ArtList", "maxrecords": 15,
                                               "format": "json", "timespan": "7d", "sort": "HybridRel"})
@@ -544,14 +568,14 @@ def _articles_gdelt(sujet, n, deja=(), lectures=8):
             if lus >= lectures: return out
             lus += 1
             t = _texte_page(lien)
-            if len(t) > 600 and pertinent((a.get("title") or "") + " " + t, sujet):
+            if len(t) > 600 and pertinent((a.get("title") or "") + " " + t, sujet, tous):
                 out.append({"lien": lien, "titre": a.get("title"), "texte": t})
             if len(out) >= n: return out
         time.sleep(5)                          # GDELT : une requête toutes les 5 s au plus
     return out
 
 
-def _articles_bing(sujet, n=3):
+def _articles_bing(sujet, n=3, tous=False):
     url = "https://www.bing.com/news/search?" + urllib.parse.urlencode({"q": sujet, "format": "rss", "setlang": "fr", "cc": "FR"})
     try:
         import xml.etree.ElementTree as ET
@@ -565,7 +589,7 @@ def _articles_bing(sujet, n=3):
         m = re.search(r"[?&]url=([^&]+)", lien)
         if m: lien = urllib.parse.unquote(m.group(1))
         t = _texte_page(lien)
-        if len(t) > 600 and pertinent((it.findtext("title") or "") + " " + t, sujet): out.append({"lien": lien, "titre": it.findtext("title"), "texte": t})
+        if len(t) > 600 and pertinent((it.findtext("title") or "") + " " + t, sujet, tous): out.append({"lien": lien, "titre": it.findtext("title"), "texte": t})
         if len(out) >= n: break
     return out
 
@@ -621,6 +645,12 @@ def parle_de_foot(sujet, arts=()):
     return bool(FOOT.search(t) or FOOT_SIGLES.search(t))
 
 
+class SujetX(str):
+    """Sujet chaud de la veille : « noms : légende du post le plus parlant ». tete = ses noms (la requête d'articles),
+    posts = liens des posts vidéo du groupe, du plus aimé au moins aimé (le repli sur un clip viral les prend d'abord)."""
+    tete, posts = (), ()
+
+
 def sujets_chauds_x(cid, theme, utilises, deja=(), heures=48, mini=3000, n=6, maintenant=None):
     """11/12 (créateur : « les recherches 𝕏 à 0, c'est quoi le problème ? ») : le rédacteur partait d'articles obscurs
     (« challenge sport durable ») pour lesquels 𝕏 n'a aucune vidéo, alors que la veille du bot tenait déjà les clips les
@@ -647,9 +677,9 @@ def sujets_chauds_x(cid, theme, utilises, deja=(), heures=48, mini=3000, n=6, ma
             noms = {m for m in re.findall(r"(?<=[a-zé,] )[A-ZÉ][\wé'’-]{3,}", t)} | {m.capitalize() for m in re.findall(r"\b[A-ZÉ]{4,}\b", t)}
             noms = {re.sub(r"['’]s$", "", m) for m in noms}
             noms = {m for m in noms if _norm_slug(m)[:6] not in VIDES_SUJET and m.lower() not in ("that", "this", "what", "when", "rude", "pure", "your")}
-            if noms: retenus[p["id"]] = (p.get("likes") or 0, t[:140], {_norm_slug(m)[:6]: m for m in noms})
+            if noms: retenus[p["id"]] = (p.get("likes") or 0, t[:140], {_norm_slug(m)[:6]: m for m in noms}, p.get("url"))
     groupes = []                                    # du plus aimé au moins aimé : un post rejoint le sujet dont il partage un nom
-    for likes, t, noms in sorted(retenus.values(), key=lambda x: -x[0]):
+    for likes, t, noms, url in sorted(retenus.values(), key=lambda x: -x[0]):
         lies = [g for g in groupes if set(noms) & set(g["noms"])]
         g = lies[0] if lies else {"likes": 0, "posts": 0, "noms": {}, "poids": {}, "textes": []}
         if not lies: groupes.append(g)
@@ -657,7 +687,7 @@ def sujets_chauds_x(cid, theme, utilises, deja=(), heures=48, mini=3000, n=6, ma
             g["likes"] += autre["likes"]; g["posts"] += autre["posts"]; g["textes"] += autre["textes"]
             for k, m in autre["noms"].items(): g["noms"].setdefault(k, m); g["poids"][k] = g["poids"].get(k, 0) + autre["poids"][k]
             groupes.remove(autre)
-        g["likes"] += likes; g["posts"] += 1; g["textes"].append((likes, t, set(noms)))
+        g["likes"] += likes; g["posts"] += 1; g["textes"].append((likes, t, set(noms), url))
         for k, m in noms.items(): g["noms"].setdefault(k, m); g["poids"][k] = g["poids"].get(k, 0) + likes
     out = []
     for g in sorted(groupes, key=lambda g: -g["likes"]):
@@ -666,7 +696,10 @@ def sujets_chauds_x(cid, theme, utilises, deja=(), heures=48, mini=3000, n=6, ma
         if len({k for k in g["noms"]} & set(deja)) >= 2: continue      # déjà traité par la chaîne
         forts = set(sorted(g["poids"], key=lambda k: -g["poids"][k])[:3])
         texte = max(g["textes"], key=lambda x: (len(x[2] & forts), x[0]))[1]     # le post qui nomme le mieux le sujet
-        out.append(" ".join(tete) + " : " + texte)
+        sujet = SujetX(" ".join(tete) + " : " + texte)
+        sujet.tete = tuple(tete)
+        sujet.posts = tuple(x[3] for x in sorted(g["textes"], key=lambda x: -x[0]) if x[3])
+        out.append(sujet)
         if len(out) >= n: break
     return out
 
@@ -1402,6 +1435,33 @@ def preparer(jours=3):
     return liste
 
 
+def repli_clip(e, cid, compte, theme, utilises, trop=(), rates=()):
+    """12/12 (leçon repli-clip-viral-sport ; journaux WTF Club et LE BALLON : 80 min, 0 vidéo, alors que la veille tenait
+    déjà 15 clips viraux regardés par chaîne — KO de Wilder, Antonelli champion, Mbappé à 4 millions de j'aime) : quand
+    aucun sujet d'actu n'a d'articles et d'images dans le temps du créneau, une chaîne `repli_clip` écrit sur le clip
+    viral le plus fort de sa veille, déjà regardé (aucun téléchargement), raconté comme un moment (mode clip, vérité
+    « virale-non-vérifiée », source citée). Les posts des sujets chauds restés sans articles passent en premier."""
+    if e.get("clips_repli") is None:
+        try: e["clips_repli"] = sans_compilation(clips_disponibles(cid, theme, utilises, regarder_reddit=0))
+        except Exception as ex:
+            print("  repli : réserve illisible —", str(ex)[:100], flush=True); e["clips_repli"] = []
+        print(f"  repli : {len(e['clips_repli'])} clip(s) viral(aux) déjà regardé(s) pour {cid}", flush=True)
+    rates = {_cle(u) for u in rates or ()}
+    clips = e["clips_repli"]
+    clips.sort(key=lambda o: 0 if _cle(o["url"]) in rates else 1)          # tri stable : le plus viral d'abord sinon
+    for i, o in enumerate(clips):
+        if _cle(o["url"]) in utilises: continue
+        txt = " ".join([str(o.get("texte") or ""), str(o.get("auteur") or "")])
+        if trop and not _hors_repetes(txt, trop): continue
+        if compte.get("sport_seul") == "foot" and not parle_de_foot(
+                txt + " " + json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]): continue
+        if compte.get("sport_seul") == "hors-foot" and (FOOT.search(txt) or FOOT_SIGLES.search(txt)): continue
+        if matiere_suffisante({}, [o], 8.0) or trier_clip(o, set(), "textes"): continue
+        print(f"  repli sur un clip viral de la veille : {o['url']} — « {txt[:70]} »", flush=True)
+        return {"clips": [clips.pop(i)]}
+    return None
+
+
 def rediger(jours=3, max_par_chaine=3, comptes=None):
     """comptes : écrire seulement ces chaînes (rédacteur par chaîne, en parallèle, 12/12) ; les tâches communes sont
     alors faites une fois par preparer(). Sans comptes : toutes les chaînes, tâches communes comprises."""
@@ -1447,7 +1507,8 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
             clips = alterner(cid, theme, vids, clips)
         except Exception as e: print("  familles :", e, flush=True)
         print(f"  mode {mode} : {len(clips)} clip(s), {len(sujets)} sujet(s) d'actu", flush=True)
-        etat[cid] = dict(compte=compte, theme=theme, libres=list(libres), mode=mode, sujets=sujets, clips=clips, n=0)
+        etat[cid] = dict(compte=compte, theme=theme, libres=list(libres), mode=mode, sujets=sujets, clips=clips, n=0,
+                         repli=mode == "actu" and bool(theme.get("repli_clip")))
     # 10/12 (WTF Club sans vidéo : dernière de la liste, jamais atteinte avant la limite de temps) : une vidéo par chaîne
     # à chaque tour, la chaîne la moins fournie d'abord — plus jamais trois vidéos pour l'une et zéro pour l'autre.
     def stock(c):
@@ -1459,7 +1520,7 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
             if e.get("fini") or not e["libres"]: continue
             compte, theme, mode, sujets, clips = e["compte"], e["theme"], e["mode"], e["sujets"], e["clips"]
             creneau = e["libres"].pop(0)
-            matiere = None
+            matiere, mode_v, t_creneau, rates = None, mode, time.time(), []
             trop = noms_repetes(cid, vids, creneau)      # leçon nom-repete-autour-du-creneau : les 4 vidéos d'avant CE créneau
             if trop: print(f"  {creneau} : déjà dans 2 des vidéos autour (4 avant, 2 après), exclus pour ce créneau : {', '.join(trop)}", flush=True)
             reportes = []
@@ -1471,6 +1532,9 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                     if i is not None:
                         sujets.insert(0, sujets.pop(i)); print(f"  créneau autre sport : « {sujets[0][:60]} »", flush=True)
                 while sujets and not matiere:
+                    if e["repli"] and time.time() - t_creneau > BUDGET_CRENEAU_ACTU:
+                        print(f"  {time.time() - t_creneau:.0f} s d'actu sans matière pour {creneau} : repli sur un clip viral", flush=True)
+                        break
                     s = sujets.pop(0)
                     if not _hors_repetes(s, trop): reportes.append(s); continue        # gardé pour un créneau suivant
                     # 11/12 (créateur, badminton sorti sur Story2fou : « c'est pas l'audience, c'est pas la chaîne ») :
@@ -1483,7 +1547,9 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                     d = dementi(s)
                     if d: print(f"  « {s[:60]} » écarté : démenti par les fact-checkeurs — {d}", flush=True); continue
                     arts = articles(s)
-                    if len(arts) < 2: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True); continue
+                    if len(arts) < 2:
+                        print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True)
+                        rates.extend(getattr(s, "posts", ()) or ()); continue
                     if compte.get("sport_seul") == "foot" and not parle_de_foot(s, arts):
                         print(f"  « {s[:60]} » écarté : ne parle pas de foot, pas pour cette chaîne", flush=True); continue
                     if compte.get("sport_seul") == "hors-foot" and not hors_foot(s, arts):
@@ -1500,6 +1566,9 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                     if peu: print(f"  « {s[:60]} » : {peu}, sujet suivant", flush=True); continue
                     matiere = {"sujet": s, "articles": arts, "clips": cl}
                 sujets[:0] = reportes
+                if not matiere and e["repli"]:
+                    matiere = repli_clip(e, cid, compte, theme, utilises, trop, rates)
+                    if matiere: mode_v = "clip"
             elif mode == "compil" and len(clips) >= 2:
                 matiere = {"clips": [clips.pop(0) for _ in range(min(3, len(clips)))]}
             elif clips:
@@ -1512,7 +1581,7 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
             if not matiere and trop and (reportes or clips):     # il reste de la matière, mais qui répète CE créneau
                 print(f"  {creneau} laissé libre : tout ce qui reste parle de {', '.join(trop)}", flush=True); continue
             if not matiere: print("  plus de matière pour", cid, flush=True); e["fini"] = True; continue
-            v = ecrire(cid, compte, theme, mode, matiere, creneau, vids)
+            v = ecrire(cid, compte, theme, mode_v, matiere, creneau, vids)
             if not v: continue
             d = config.RACINE / "data" / "videos" / v["id"]
             if d.exists(): v["id"] += "-" + creneau[11:13]; d = config.RACINE / "data" / "videos" / v["id"]

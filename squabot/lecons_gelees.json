@@ -3431,5 +3431,35 @@
   "motif": "pas assez d'articles lisibles|bing : not well-formed",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "repli-clip-viral-sport": {
+  "id": "repli-clip-viral-sport",
+  "symptome": "WTF Club et LE BALLON passaient 80 minutes par passage sans écrire une vidéo (sujets sans articles, clips regardés puis jetés), alors que la veille tenait déjà 15 clips viraux regardés par chaîne (KO de Wilder, Antonelli champion, Mbappé à 4 millions de j'aime) ; stock : 1 vidéo par jour, WTF Club vide du 13 au 15/12.",
+  "regle": "Une chaîne repli_clip (thème) qui n'a trouvé aucun sujet d'actu illustré dans BUDGET_CRENEAU_ACTU (15 min) pour un créneau écrit sur le clip viral le plus fort de sa veille, déjà regardé (aucun téléchargement) : mode clip, vérité « virale-non-vérifiée », source citée ; les posts des sujets chauds restés sans articles passent en premier ; filtre de la chaîne respecté (foot pour LE BALLON, hors foot pour WTF Club).",
+  "garde": "redacteur.repli_clip + BUDGET_CRENEAU_ACTU dans rediger ; repli_clip: true dans les thèmes de LE BALLON et WTF Club ; test_repli_clip_viral_sport.",
+  "etape": "redaction",
+  "motif": "aucun clip en rapport|pas assez d'articles lisibles|plus de matière",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
+ },
+ "budget-sujet-sans-clip": {
+  "id": "budget-sujet-sans-clip",
+  "symptome": "Sans un seul clip gardé, le rédacteur regardait jusqu'à 10 clips (2 à 9 minutes chacun : téléchargement, compréhension, gros œil) : 30 à 60 minutes pour un seul sujet sans images.",
+  "regle": "Au bout de BUDGET_SANS_CLIP (10 min) sur un sujet sans aucun clip gardé, le rédacteur passe au sujet suivant.",
+  "garde": "redacteur.clips_actu (BUDGET_SANS_CLIP) ; test_budget_sujet_sans_clip.",
+  "etape": "redaction",
+  "motif": "sans un seul clip gardé",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
+ },
+ "sujet-chaud-cherche-par-noms": {
+  "id": "sujet-chaud-cherche-par-noms",
+  "symptome": "Un sujet chaud de la veille (« noms : légende du post », ex. « Wilder Bakole : WHAT A KNOCKOUT … just KO'd ») était cherché par sa légende : aucun article trouvé, sujet perdu. Et GDELT, ajouté le même jour, pouvait coûter 40 s par sujet raté sur une centaine de sujets.",
+  "regle": "Un sujet chaud se cherche par ses noms (2 au moins ; un seul nom garde la recherche entière, « Panna » ramènerait des panna cotta) et chaque article doit porter la majorité de ces noms. GDELT a un plafond de temps par passage (GDELT_BUDGET).",
+  "garde": "redacteur.SujetX (tete, posts), articles(), pertinent(tous=True), GDELT_BUDGET ; test_sujet_chaud_cherche_par_noms.",
+  "etape": "redaction",
+  "motif": "pas assez d'articles lisibles",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
