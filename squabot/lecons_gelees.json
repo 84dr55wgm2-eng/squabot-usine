@@ -3751,5 +3751,15 @@
   "motif": "sous-titres incrustés partout",
   "depuis": "2026-12-12 22:40",
   "statut": "reglee"
+ },
+ "relance-seulement-montage": {
+  "id": "relance-seulement-montage",
+  "symptome": "La relance de précision renvoyait au chat Gemini les réponses du relais (refus de dépôts interdits), puis la réponse à sa propre relance (« rien à chiffrer »), en boucle (13 h 44, 16 h 54) ; elle citait ces lignes avec leur étiquette [GEMINI], si bien que le chat croyait les demandes déjà répondues : la demande STATS + MONTAGE de 16 h 06 n'a jamais eu de réponse et la tâche de 17 h n'a rien écrit. Les demandes [GROS] partaient du Doc après 3 h, avant le passage suivant de la tâche « Gros travaux ».",
+  "regle": "Seules les critiques de montage écrites par Gemini dans le Doc (sous une demande MONTAGE, jamais sous une relance) peuvent être relancées, et elles sont citées sans étiquette. Une demande est en attente tant qu'elle n'a pas sa ligne « [GEMINI] TRAITÉ » (consigne 1). Un [GROS] reste 10 h dans le Doc (plus long trou entre deux passages « Gros travaux ») ; une demande de script déjà traitée ailleurs en sort tout de suite. Toutes les chaînes.",
+  "garde": "passerelle.critiques_montage + recolter (relance sur du_doc filtré) + relancer_si_flou (citation sans étiquette) + elaguer (GROS_HEURES = 10, script sans fichier d'attente retiré) + recettes/passerelle.CONSIGNES.txt (consigne 1) ; test test_relance_seulement_montage",
+  "etape": "passerelle",
+  "motif": "RELANCE PRÉCISION",
+  "depuis": "2026-12-12 23:05",
+  "statut": "reglee"
  }
 }

@@ -278,6 +278,9 @@ def perime(entete, heures=12, maintenant=None):
     return now - d > datetime.timedelta(hours=heures)
 
 
+GROS_HEURES = 10      # durée de vie d'un [GROS] sans réponse dans le Doc (voir elaguer)
+
+
 def elaguer(s=None):
     """09/12 (créateur : « le bot supprime tout ce qu'il a déjà lu ») : après la récolte, chaque échange terminé — un
     message [BOT]/[CLAUDE]/[CRÉATEUR] suivi d'au moins une ligne [GEMINI…] — est retiré du Doc (déjà rangé dans
@@ -298,8 +301,17 @@ def elaguer(s=None):
         else:
             cour["f"] = f
             if t.startswith("[GEMINI"): cour["rep"] = True
-    for b in blocs:        # sans réponse : périmé après 12 h, et après 3 h pour les gros travaux [GROS] (créneau dépassé)
-        if not b["rep"] and perime(b.get("t", ""), 3 if "[GROS]" in b.get("t", "") else 12): b["rep"] = True
+    # 12/12 (créateur : tâches « Gros travaux » du chat Gemini à 9 h 45, 14 h 30, 19 h et 23 h 45, heure d'Ottawa) : un
+    # [GROS] périmé après 3 h partait avant le passage suivant (jusqu'à 10 h d'écart la nuit) et n'était jamais traité.
+    # Il reste GROS_HEURES h ; une demande de script déjà traitée ailleurs (relais, refus : plus de fichier d'attente)
+    # sort tout de suite, pour que Gemini ne réécrive pas un créneau déjà rempli.
+    att = ATTENTE()
+    for b in blocs:
+        if b["rep"]: continue
+        t = b.get("t", "")
+        m = re.search(r"SCRIPT À ÉCRIRE id=([\w.-]+)", t)
+        if m and att.is_dir() and not (att / f"{m.group(1)}.json").exists(): b["rep"] = True
+        elif perime(t, GROS_HEURES if "[GROS]" in t else 12): b["rep"] = True
     # 10/12 (créateur : « la passerelle est pleine » : 467 554 car., Gemini n'en lit que 24 000) : le Doc ne dépasse
     # jamais ~16 000 car. de messages en attente ; les plus anciens partent d'abord.
     reste = [b for b in blocs if not b["rep"]]
@@ -348,7 +360,9 @@ def recolter():
             _sauver_etat(e)
         except Exception: pass
         if du_doc: noter_retour("chat")
-        try: relancer_si_flou(nouv)
+        # 12/12 (leçon relance-seulement-montage) : la relance renvoyait à Gemini les réponses du RELAIS (refus de dépôts,
+        # « rien à chiffrer »), puis la réponse à la relance, en boucle. Seules ses critiques de montage du Doc comptent.
+        try: relancer_si_flou([l for l in du_doc if l in critiques_montage(doc)])
         except Exception as e: print("  relance précision :", str(e)[:150], flush=True)
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(deja.rstrip("\n") + "\n" + "\n".join(nouv) + "\n")
@@ -1080,6 +1094,17 @@ def _plans(v):
     return "\n".join(out)[:3500] or "(aucun plan détaillé)"
 
 
+def critiques_montage(doc):
+    """Lignes [GEMINI…] écrites sous une demande de critique de montage (MONTAGE AVANT PUBLICATION, STATS + MONTAGE),
+    jamais sous une relance : ce sont les seules qu'une relance de précision peut viser."""
+    out, tete = set(), ""
+    for l in (doc or "").splitlines():
+        l = l.strip()
+        if l.startswith(("[BOT", "[CLAUDE", "[CRÉATEUR")): tete = l[:200]
+        elif l.startswith("[GEMINI") and "MONTAGE" in tete and "RELANCE" not in tete: out.add(l)
+    return out
+
+
 FLOU = re.compile(r"\d+[,.]?\d*\s?s\b|\bplan\s?n?°?\s?\d|\d{1,3}\s?%|#[0-9a-f]{6}|\d+\s?(px|dB|ms)", re.I)
 
 
@@ -1099,10 +1124,14 @@ def relancer_si_flou(nouv):
     if not floues or len(recentes) >= 3: return
     for l in floues[:6]: rel[l[:120]] = maint.isoformat()
     _sauver_etat(st)
-    ecrire("RELANCE PRÉCISION — tes réponses ci-dessous sont trop vagues pour que le bot les applique sans erreur "
-           "(il ne voit pas la vidéo). Réécris chacune selon le format strict des CONSIGNES v3 : plan n°, seconde exacte, "
-           "zone de l'image, ce qu'on voit, problème, correction chiffrée (durée, %, px, dB, couleur, nom d'effet), puis "
-           "pousse plus loin : ce qu'un monteur de Shorts à 10 M de vues ferait en plus.\n- " + "\n- ".join(l[:300] for l in floues[:6]))
+    # 12/12 : les lignes sont citées SANS leur étiquette [GEMINI] : citées telles quelles, elles faisaient croire au chat
+    # que la demande était déjà répondue, et il ne répondait plus à rien.
+    cite = lambda l: "« " + re.sub(r"^\[GEMINI[^\]]*\]\s*", "", l)[:300] + " »"
+    ecrire("RELANCE PRÉCISION — tes critiques de montage ci-dessous sont trop vagues pour que le bot les applique sans "
+           "erreur (il ne voit pas la vidéo). Réécris chacune au format strict d'un défaut (Doc « Règles complètes ») : plan n°, "
+           "seconde exacte, zone de l'image, ce qu'on voit, problème, correction chiffrée (durée, %, px, dB, couleur, nom "
+           "d'effet), puis pousse plus loin : ce qu'un monteur de Shorts à 10 M de vues ferait en plus.\n- "
+           + "\n- ".join(cite(l) for l in floues[:6]))
     print(f"  {len(floues[:6])} réponse(s) floue(s) renvoyée(s) à Gemini pour précision", flush=True)
 
 
