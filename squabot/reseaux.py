@@ -188,6 +188,22 @@ def _commentaires_trouves(x, out):
         for v in x: _commentaires_trouves(v, out)
 
 
+def _maximum(x, champ):
+    """Le « maximum » annoncé pour un champ dans une notice (schéma JSON), où qu'il soit ; None sinon."""
+    if isinstance(x, dict):
+        pr = x.get("properties")
+        if isinstance(pr, dict) and isinstance(pr.get(champ), dict) and isinstance(pr[champ].get("maximum"), (int, float)):
+            return int(pr[champ]["maximum"])
+        for v in x.values():
+            m = _maximum(v, champ)
+            if m: return m
+    elif isinstance(x, list):
+        for v in x:
+            m = _maximum(v, champ)
+            if m: return m
+    return None
+
+
 def commentaires(url, n=12, envoyer=None):
     """Les n commentaires les plus aimés sous un clip public (TikTok ou YouTube) → [{texte, likes}] ; [] si rien.
     Les liens, les @ et les commentaires trop courts sont écartés : on garde ce qui dit quelque chose."""
@@ -204,11 +220,17 @@ def commentaires(url, n=12, envoyer=None):
     champs = monid._notice(f"{sorte}_commentaires", acces, envoyer) or {}
     cible = next((k for k in champs if "url" in k.lower()), None) or next(
         (k for k in champs if k.lower() in ("video", "videoid", "video_id", "id", "post")), "video")
-    entree = {cible: str(url).split("&")[0]}
-    for k in champs:
-        if k.lower() in ("limit", "count", "max", "maxresults", "max_results"): entree[k] = 40
+    entree = {cible: str(url).split("?")[0] if sorte == "tiktok" else str(url).split("&")[0]}
+    try: notice = json.loads((config.RACINE / "data" / "analyse" / "monid" / f"notice_{sorte}_commentaires.json").read_text())
+    except Exception: notice = {}
+    for k in champs:                                  # le nombre demandé reste sous le maximum annoncé par la notice
+        if k.lower() in ("limit", "count", "max", "maxresults", "max_results"):
+            entree[k] = min(40, _maximum(notice, k) or 20)
     sec = monid.CHAMP.get(f"{sorte}_commentaires/section") or "body"
     code, rep = monid.appeler("run", {**acces, "input": {sec: entree}}, envoyer)
+    if code == 400 and len(entree) > 1:               # 12/12 (essai réel : 400) : on redemande avec l'adresse seule
+        entree = {cible: entree[cible]}
+        code, rep = monid.appeler("run", {**acces, "input": {sec: entree}}, envoyer)
     out = []
     if code == 200: _commentaires_trouves((rep or {}).get("output") if isinstance(rep, dict) else rep, out)
     if not out:                                       # rien de lu : la réponse brute va au dépôt privé, la FORME au journal

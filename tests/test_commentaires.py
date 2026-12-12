@@ -31,7 +31,7 @@ def test_commentaires_du_clip_d_origine(tmp_path, monkeypatch):
     assert all("http" not in c["texte"] and "@" not in c["texte"] for c in cs)                  # ni lien ni @
     run = [c for a, c in appels if a == "run"]
     assert len(run) == 1 and run[0]["endpoint"] == "/free/tiktok/comments" and run[0]["provider"] == "sft"
-    assert run[0]["input"]["body"]["video"].startswith("https://www.tiktok.com/") and run[0]["input"]["body"]["limit"] == 40
+    assert run[0]["input"]["body"] == {"video": "https://www.tiktok.com/@psg/video/7712345678", "limit": 20}   # sans « ?… »
     assert reseaux.commentaires(url, envoyer=faux) == cs and len([a for a, _ in appels if a == "run"]) == 1   # cache : 0 appel
     assert reseaux.commentaires("https://www.instagram.com/reel/abc/", envoyer=faux) == []   # pas d'accès Instagram
     assert reseaux._sorte("https://youtube.com/shorts/abcdef12") == "youtube"
@@ -87,3 +87,22 @@ def test_droits_reclames_et_sources_a_eviter(tmp_path, monkeypatch):
     src = inspect.getsource(x.candidats)
     assert "droits.a_eviter()" in src and "in eviter" in src
     assert "contentDetails" in inspect.getsource(etat.stats_youtube) and "droits.relever()" in inspect.getsource(etat.main)
+
+
+def test_commentaires_400_redemande_et_maximum(tmp_path, monkeypatch):
+    """12/12 (essai réel : code 400 avec un nombre demandé trop grand) : le nombre reste sous le maximum de la notice, et
+    un refus 400 est redemandé une fois avec l'adresse seule."""
+    from squabot import config, monid, reseaux
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    monkeypatch.setattr(monid, "CHAMP", {})
+    envois = []
+    def faux(action, corps):
+        if action == "inspect":
+            return 200, {"input": {"body": {"properties": {"video": {"type": "string"}, "limit": {"type": "integer", "maximum": 25}}}},
+                         "price": {"type": "PER_CALL", "amount": {"value": 0}}}
+        envois.append(corps["input"]["body"])
+        if "limit" in corps["input"]["body"]: return 400, {"code": 400, "message": "bad"}
+        return 200, {"output": {"comments": [{"text": "Incroyable ce geste du gardien", "likes": 3}]}}
+    cs = reseaux.commentaires("https://www.tiktok.com/@a/video/123", envoyer=faux)
+    assert envois[0]["limit"] == 25 and envois[1] == {"video": "https://www.tiktok.com/@a/video/123"}
+    assert cs == [{"texte": "Incroyable ce geste du gardien", "likes": 3}]

@@ -22,7 +22,8 @@ jobs:
       - if: always()
         run: |
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add data/analyse/monid data/x/commentaires 2>/dev/null;   # 12/12 : data/x/<jour>.json est réécrit par la veille horaire (conflit)
+          git add data/analyse/monid   # 12/12 : pas data/x/<jour>.json, réécrit par la veille horaire (conflit)
+          if [ -d data/x/commentaires ]; then git add data/x/commentaires; fi
           git diff --cached --quiet && exit 0
           git commit -qm "Essai veille réseaux [skip ci]"
           for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q && exit 0; sleep $((i * 5)); done
