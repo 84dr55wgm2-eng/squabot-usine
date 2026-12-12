@@ -3581,5 +3581,15 @@
   "motif": "proxy|cookie|2api",
   "depuis": "2026-12-12 19:00",
   "statut": "reglee"
+ },
+ "niche-change-tout": {
+  "id": "niche-change-tout",
+  "symptome": "Frigo Drama passée de la bouffe aux stars (12/12) : sa demande de script parlait encore de « scène de bouffe », de chefs cuisiniers et d'œufs dans le pain ; WTF Club, devenue multisport, cherchait encore des chats dans son radar. Chaque mémoire rangée par chaîne (consigne apprise, directives, plume, leçons des chiffres, radar, bible de montage, veille, expériences, musique, jugement des clips, palmarès, commentaires, notes) continuait de guider l'écriture.",
+  "regle": "Quand une chaîne change de niche, tout ce que le bot a appris sur l'ancienne cesse de guider l'écriture, sans rien effacer : chaque mémoire est tamponnée de son thème (ou datée) et son lecteur ne garde que la niche actuelle ; les ateliers la refont. Toute nouvelle mémoire par chaîne est déclarée dans niche.MEMOIRES avec la façon dont elle suit la niche.",
+  "garde": "squabot/niche.py : suivre() note seul chaque changement de thème (niches.json, heure UTC) à chaque tour de la passerelle ; valide(), video() et garder() jugent chaque mémoire ; audit() écrit niche_audit.json (ce qui reste à refaire) ; inventaire() et lecteurs_sans_niche() font casser le test si un code range par chaîne une mémoire non déclarée ou lit une mémoire de niche sans niche.py ; figes() interdit les niches figées dans le code. Test test_niche_change_tout.",
+  "etape": "ecriture",
+  "motif": "ancienne niche|scène de bouffe|niche figée",
+  "depuis": "2026-12-12 20:30",
+  "statut": "reglee"
  }
 }

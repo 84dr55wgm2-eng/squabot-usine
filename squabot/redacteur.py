@@ -10,7 +10,7 @@ Trois façons d'écrire, choisies selon le thème de la chaîne :
 import base64, os, datetime as dt, html, json, re, time, urllib.parse, urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from . import config, qualite, recette
+from . import config, niche, qualite, recette
 from .llm import demander, extraire_json
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -90,7 +90,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
             vus_ids.add(p["id"]); out.append({"url": p["url"], "vu": vu, "dossier": d, "vues": p.get("vues") or 0,
                                               "texte": p.get("texte") or "", "auteur": p.get("compte")})
     # Reddit : les posts vidéo de la veille du thème (on en regarde quelques-uns de plus à chaque passage)
-    veille = sorted((config.RACINE / "data" / "veille").glob(f"*/{cid}.json"))
+    veille = veille_de_la_niche(cid)
     if veille:
         from .x import regarder
         n = 0
@@ -370,6 +370,26 @@ def qualite_clip(o):
     return best
 
 
+def veille_de_la_niche(cid):
+    """12/12 (leçon niche-change-tout) : les fichiers de veille de la chaîne faits pour sa niche ACTUELLE (tampon « theme »
+    du fichier, sinon son jour), du plus ancien au plus récent."""
+    out = []
+    for f in sorted((config.RACINE / "data" / "veille").glob(f"*/{cid}.json")):
+        try: th = json.loads(f.read_text()).get("theme")
+        except Exception: continue
+        if niche.valide(cid, f.parent.name, th): out.append(f)
+    return out
+
+
+def _univers_connu(o, cid):
+    """Verdict « ce clip a sa place sur la chaîne » déjà rendu POUR LA NICHE ACTUELLE (sinon None : à rejuger)."""
+    d = o.get("dossier"); f = (Path(d) / f"univers_{cid}.json") if d else None
+    if not f or not f.exists(): return None
+    try: v = json.loads(f.read_text())
+    except Exception: return None
+    return v if niche.valide(cid, None, v.get("theme")) else None
+
+
 UNIVERS_JUGES = 8      # clips jugés par passage (une question courte à une IA gratuite, réponse gardée avec le clip)
 UNIVERS_ASSEZ = 4      # on s'arrête dès que la chaîne a ce nombre de clips dans son univers
 
@@ -381,9 +401,8 @@ def dans_l_univers(o, cid, theme):
     chaîne ? Réponse gardée dans le dossier du clip (une fois par clip et par chaîne). Personne ne répond → le clip
     reste (le bot n'est jamais bloqué) et sera jugé au passage suivant."""
     d = o.get("dossier"); f = (Path(d) / f"univers_{cid}.json") if d else None
-    if f and f.exists():
-        try: return json.loads(f.read_text())
-        except Exception: pass
+    connu = _univers_connu(o, cid)               # 12/12 (leçon niche-change-tout) : jugé pour l'ancienne niche → rejugé
+    if connu is not None: return connu
     try:
         # l'univers d'une chaîne = son thème ET les catégories de veille qu'elle accepte (Glitch2fou : jeux, tech, mais aussi
         # les streamers — son carton du 10/12, « Speed se marie en Chine », ×141 la médiane, est un moment de streamer)
@@ -394,7 +413,7 @@ def dans_l_univers(o, cid, theme):
                                                     ton=" ".join(str(theme.get("ton", "")).split())[:400], clip=resume_clip(o)[:1800])
         rep, qui = demander([{"role": "user", "content": q}], json_attendu=True, temperature=0, max_tokens=200, forts_seulement=False)
         r = extraire_json(rep)
-        v = {"ok": bool(r.get("ok")), "raison": str(r.get("raison", ""))[:200], "par": qui}
+        v = {"ok": bool(r.get("ok")), "raison": str(r.get("raison", ""))[:200], "par": qui, "theme": niche.theme(cid)}
     except Exception as ex:
         print("  univers de la chaîne ? question impossible :", str(ex)[:100], flush=True); return {"ok": True, "raison": "non jugé"}
     if f:
@@ -408,7 +427,7 @@ def dans_univers(clips, cid, theme):
     bons, n = [], 0
     for k, o in enumerate(clips):
         if n >= UNIVERS_JUGES or len(bons) >= UNIVERS_ASSEZ: return bons + clips[k:]
-        d = o.get("dossier"); connu = bool(d) and (Path(d) / f"univers_{cid}.json").exists()
+        connu = _univers_connu(o, cid) is not None
         v = dans_l_univers(o, cid, theme); n += 0 if connu else 1
         if v.get("ok"): bons.append(o)
         else: print(f"  hors de l'univers de {cid}, écarté : {o.get('url')} ({v.get('raison', '')[:90]})", flush=True)
@@ -713,7 +732,7 @@ def sujets_actu(cid, theme, utilises, vids):
     try: out = sujets_chauds_x(cid, theme, utilises, {m[:6] for m in deja})    # d'abord là où sont les images
     except Exception as e: out = []; print("  sujets chauds 𝕏 :", str(e)[:100], flush=True)
     if out: print(f"  sujets chauds de la veille 𝕏 : {len(out)} (ex. « {out[0][:70]} »)", flush=True)
-    veille = sorted((config.RACINE / "data" / "veille").glob(f"*/{cid}.json"))
+    veille = veille_de_la_niche(cid)
     if veille:
         for c in sorted(json.loads(veille[-1].read_text()).get("candidats", []), key=lambda c: -(c.get("score") or 0)):
             t = (c.get("titre") or "").split(" - ")[0].strip()

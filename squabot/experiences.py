@@ -7,7 +7,7 @@ Une règle de plus de 45 jours est remise en test (le public change). Idée repr
 
     data/analyse/experiences.json  {cid: {"en_cours": {...}, "historique": [...], "regles": {variable: {...}}}}"""
 import datetime, json, statistics
-from . import config
+from . import config, niche
 
 VARIABLES = {
     "accroche": {"question": "Première phrase = une QUESTION intrigante qui promet la réponse (« Comment … ? »).",
@@ -33,12 +33,13 @@ def _ecrire(e):
     F().write_text(json.dumps(e, ensure_ascii=False, indent=1) + "\n")
 
 
-def _suivante(c):
-    faites = {h["variable"] for h in c.get("historique", [])[-len(ORDRE):]}
+def _suivante(c, cid=None):
+    """12/12 (leçon niche-change-tout) : une règle ou un essai fini sur l'ancienne niche ne compte plus : on re-teste."""
+    faites = {h["variable"] for h in c.get("historique", [])[-len(ORDRE):] if not cid or niche.valide(cid, h.get("fini_le"))}
     aujourd = datetime.date.today()
     for var in ORDRE:
         r = c.get("regles", {}).get(var)
-        vieille = r and (aujourd - datetime.date.fromisoformat(r["le"])).days > 45
+        vieille = r and ((aujourd - datetime.date.fromisoformat(r["le"])).days > 45 or (cid and not niche.valide(cid, r.get("le"))))
         if var not in faites and (not r or vieille): return var
     return ORDRE[len(c.get("historique", [])) % len(ORDRE)]
 
@@ -48,6 +49,7 @@ def _de_l_essai(v, ec):
     étiquette) si elle a été écrite depuis son début : un essai précédent sur la même variable ne pollue plus le nouveau."""
     exp = v.get("experience") or {}
     if exp.get("variable") != ec["variable"]: return False
+    if v.get("compte") and not niche.video(v["compte"], v): return False      # vidéo d'une ancienne niche : hors essai
     if exp.get("essai"): return exp["essai"] == ec.get("id")
     return (v.get("id") or "")[:10] >= ec.get("depuis", "")
 
@@ -56,7 +58,7 @@ def consigne(cid, vids):
     """Choisit la version de la vidéo à écrire → (texte à ajouter à la consigne, {"variable", "valeur"})."""
     e = _lire(); c = e.setdefault(cid, {})
     if not c.get("en_cours"):
-        c["en_cours"] = {"variable": _suivante(c), "depuis": datetime.date.today().isoformat()}
+        c["en_cours"] = {"variable": _suivante(c, cid), "depuis": datetime.date.today().isoformat()}
     ec = c["en_cours"]
     if not ec.get("id"):
         ec["id"] = f"{ec['variable']}-{ec['depuis']}"; _ecrire(e)
@@ -65,7 +67,8 @@ def consigne(cid, vids):
                 and v["experience"].get("valeur") == k and v.get("statut") != "rejete") for k in VARIABLES[var]}
     val = min(n, key=lambda k: (n[k], k))                    # la version la moins essayée
     txt = f"EXPÉRIENCE EN COURS ({var}) — pour cette vidéo, applique : {VARIABLES[var][val]}"
-    regles = [f"- {r['consigne']} (gagné ×{r['ecart']} sur {r['n']} vidéos)" for k, r in c.get("regles", {}).items() if k != var]
+    regles = [f"- {r['consigne']} (gagné ×{r['ecart']} sur {r['n']} vidéos)" for k, r in c.get("regles", {}).items()
+              if k != var and niche.valide(cid, r.get("le"))]
     if regles: txt = "RÈGLES APPRISES SUR CETTE CHAÎNE (les respecter) :\n" + "\n".join(regles) + "\n\n" + txt
     return txt, {"variable": var, "valeur": val, "essai": ec["id"]}
 

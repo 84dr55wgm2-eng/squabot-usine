@@ -7,7 +7,7 @@ Banque : musiques/lyria/<compte>/<id>.mp3 + index.json (dépôt privé). Le styl
 import base64, datetime, hashlib, json, os, random, urllib.request
 from pathlib import Path
 
-from . import config
+from . import config, niche
 
 MODELE = os.environ.get("LYRIA_MODELE", "lyria-3-clip-preview")
 JUGE = ("gemini-3.8-flash", "gemini-4-hydrogen")
@@ -22,6 +22,14 @@ def index(compte):
     f = banque(compte) / "index.json"
     try: return json.loads(f.read_text())
     except Exception: return []
+
+
+def du_style(compte, x):
+    """12/12 (leçon niche-change-tout) : un morceau sert la niche actuelle s'il en porte le thème, s'il vient d'un prompt
+    du thème actuel, ou s'il a été fait depuis le changement de niche (Frigo Drama gardait sa musique « vidéo de bouffe »)."""
+    prompts = (config.themes().get(niche.theme(compte)) or {}).get("lyria") or []
+    if x.get("theme"): return x["theme"] == niche.theme(compte)
+    return x.get("prompt") in prompts or niche.valide(compte, x.get("le"))
 
 
 def _appel(cle, modele, corps, timeout=300):
@@ -76,10 +84,10 @@ def remplir(par_chaine=2, maxi=15):
         prompts = th.get("lyria") or []
         if not prompts: continue
         idx = index(cid)
-        gardes = [x for x in idx if (x.get("note") or 0) >= NOTE_MINI]
+        gardes = [x for x in idx if (x.get("note") or 0) >= NOTE_MINI and du_style(cid, x)]
         if len(gardes) >= maxi: print(f"{cid} : banque pleine ({len(gardes)})"); continue
         essais = 0
-        while sum(1 for x in idx if (x.get("note") or 0) >= NOTE_MINI) < len(gardes) + par_chaine and essais < par_chaine * 2:
+        while sum(1 for x in idx if (x.get("note") or 0) >= NOTE_MINI and du_style(cid, x)) < len(gardes) + par_chaine and essais < par_chaine * 2:
             essais += 1
             prompt = random.choice(prompts)
             try: mp3 = creer(prompt)
@@ -90,7 +98,8 @@ def remplir(par_chaine=2, maxi=15):
             if not mp3: continue
             note, avis = juger(mp3, c.get("nom", cid), th.get("description", ""))
             mid = hashlib.md5(mp3).hexdigest()[:10]
-            x = {"id": mid, "le": datetime.date.today().isoformat(), "prompt": prompt, "note": note, "avis": avis}
+            x = {"id": mid, "le": datetime.date.today().isoformat(), "prompt": prompt, "note": note, "avis": avis,
+                 "theme": niche.theme(cid)}
             if (note or 0) >= NOTE_MINI:
                 banque(cid).mkdir(parents=True, exist_ok=True)
                 (banque(cid) / f"{mid}.mp3").write_bytes(mp3)
@@ -102,7 +111,8 @@ def remplir(par_chaine=2, maxi=15):
 
 def choisir(compte, graine, eviter=()):
     """→ (chemin, crédit) d'un morceau original de la chaîne, ou (None, None) si la banque est vide."""
-    bons = [x for x in index(compte) if (x.get("note") or 0) >= NOTE_MINI and (banque(compte) / f"{x['id']}.mp3").exists()]
+    bons = [x for x in index(compte) if (x.get("note") or 0) >= NOTE_MINI and du_style(compte, x)
+            and (banque(compte) / f"{x['id']}.mp3").exists()]
     if not bons: return None, None
     frais = [x for x in bons if not any(x["id"] in str(e) for e in eviter)] or bons
     x = frais[int(hashlib.md5(graine.encode()).hexdigest(), 16) % len(frais)]

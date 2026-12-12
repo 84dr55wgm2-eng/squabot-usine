@@ -3,7 +3,7 @@ réutilisable par le cerveau. → data/analyse/modeles/<id>.md
 
     python -m squabot decortiquer <lien YouTube>"""
 import json, os, re, urllib.request
-from . import config, recette
+from . import config, niche, recette
 
 CONSIGNE = recette.texte("decortiquer.CONSIGNE")
 
@@ -42,11 +42,8 @@ def decortiquer(url):
     return f
 
 
-NICHES = {
-    "wtfclub": ["animaux drôles", "chat drôle", "chien mignon", "vidéo insolite", "animal incroyable"],
-    "story2fou": ["résumé match", "actu sport", "exploit sportif", "mort d'une star", "histoire vraie incroyable"],
-    "glitch2fou": ["secret mario", "anecdote pokémon", "record jeu vidéo", "histoire nintendo", "robot incroyable"],
-}
+# 12/12 (leçon niche-change-tout) : plus de liste figée de niches ici ; les requêtes du radar viennent du thème de chaque
+# chaîne (requetes_par_chaine, champ radar ou mots_cles du thème).
 
 
 def _yt(chemin, **q):
@@ -56,6 +53,18 @@ def _yt(chemin, **q):
         return json.load(r)
 
 
+def requetes_par_chaine():
+    """12/12 (leçon niche-change-tout) : les requêtes du radar viennent du thème ACTUEL de chaque chaîne active (champ
+    radar, sinon mots_cles), plus d'une liste figée dans le code (WTF Club cherchait encore des chats après être passée
+    au multisport). Un thème sans requête est signalé par niche.audit()."""
+    out = {}
+    for cid, c in config.comptes().items():
+        if c.get("actif") is False: continue
+        q = niche.requetes(cid)
+        if q: out[cid] = q
+    return out
+
+
 def chercher_viraux(par_chaine=7, jours=14):
     """Radar des Shorts « hors norme » de nos niches (méthode outlier de darkzOGx/youtube-automation-agent, MIT) :
     multiplicateur = vues de la vidéo ÷ vues moyennes par vidéo de SA chaîne. Une petite chaîne qui fait ×10 montre un
@@ -63,7 +72,7 @@ def chercher_viraux(par_chaine=7, jours=14):
     import datetime
     apres = (datetime.datetime.utcnow() - datetime.timedelta(days=jours)).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = {}
-    for compte, requetes in NICHES.items():
+    for compte, requetes in requetes_par_chaine().items():
         ids = []
         for q in requetes:
             try:
@@ -94,6 +103,7 @@ def chercher_viraux(par_chaine=7, jours=14):
             x["engagement"] = round(100 * (x["likes"] + 3 * x["commentaires"]) / max(x["vues"], 1), 1)
         stats = [x for x in stats if x["vues"] >= 20000]
         stats.sort(key=lambda x: -(min(x["multiplicateur"], 30) * (x["vues"] ** 0.5)))
+        for x in stats: x["theme"] = niche.theme(compte)       # chaque trouvaille sait pour quelle niche elle a été cherchée
         out[compte] = stats[:par_chaine]
     return out
 
@@ -118,7 +128,9 @@ def viraux(par_chaine=7):
     (config.RACINE / "data" / "analyse" / "viraux.json").write_text(json.dumps(trouves, ensure_ascii=False, indent=1))
     radar_md(trouves)
     import datetime
-    if datetime.date.today().weekday() != 0 and (config.RACINE / "data" / "analyse" / "recettes.md").exists():
+    rec = config.RACINE / "data" / "analyse" / "recettes.md"
+    a_jour = rec.exists() and all(f"# {c} — thème {niche.theme(c)}" in rec.read_text() for c in trouves)
+    if datetime.date.today().weekday() != 0 and a_jour:                  # 12/12 : refaites aussi dès qu'une niche change
         print("radar mis à jour ; recettes refaites seulement le lundi (ménage Gemini)", flush=True); return
     resume = []
     for compte, liste in trouves.items():
@@ -142,7 +154,7 @@ def viraux(par_chaine=7):
             "5. Les 10 règles à suivre, et les 5 erreurs à éviter.\n"
             "Ne recopie aucun contenu des auteurs, seulement le format.\n\n" + "\n\n".join(textes)[:60000]}],
             temperature=0.4, max_tokens=3000)
-        resume.append(f"# {compte}\n_(synthèse de {len(textes)} Shorts viraux, par {qui})_\n\n{txt}\n")
+        resume.append(f"# {compte} — thème {niche.theme(compte)}\n_(synthèse de {len(textes)} Shorts viraux, par {qui})_\n\n{txt}\n")
     if resume:
         (config.RACINE / "data" / "analyse" / "recettes.md").write_text(
             "# Recettes tirées des Shorts viraux de nos niches\n\nRelire avant d'écrire chaque vidéo.\n\n" + "\n".join(resume))

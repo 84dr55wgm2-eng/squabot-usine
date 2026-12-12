@@ -6,7 +6,7 @@ lue par le réalisateur Gemini avant chaque fabrication. On copie la technique, 
 
     python -m squabot montage-viral [vidéos par chaîne]"""
 import collections, json, os, statistics, urllib.request
-from . import config, recette
+from . import config, niche, recette
 
 MODELES = ("gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash")
 
@@ -58,7 +58,12 @@ def regarder(yid, compte=None):
     """Relevé de montage d'un Short YouTube (Gemini lit la vidéo directement depuis YouTube). Mis en cache."""
     f = config.RACINE / "data" / "analyse" / "montage_viral" / f"{yid}.json"
     ancien = json.loads(f.read_text()) if f.exists() else None
-    if ancien and "transitions" in ancien: return ancien   # relevé ancien : refait une fois avec la consigne élargie, gardé si échec
+    if ancien and "transitions" in ancien:
+        if compte and ancien.get("compte") in (None, compte) and ancien.get("theme") != niche.theme(compte):
+            ancien.update(compte=compte, theme=niche.theme(compte), le=niche._maintenant())   # revu pour la niche actuelle
+            try: f.write_text(json.dumps(ancien, ensure_ascii=False, indent=1))
+            except OSError: pass
+        return ancien   # relevé ancien : refait une fois avec la consigne élargie, gardé si échec
     corps = {"contents": [{"parts": [{"file_data": {"file_uri": f"https://www.youtube.com/shorts/{yid}", "mime_type": "video/*"}},
                                      {"text": recette.texte("montage_viral.CONSIGNE")}]}],
              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1, "maxOutputTokens": 6000}}
@@ -69,7 +74,8 @@ def regarder(yid, compte=None):
                 from . import budget           # 07/12 : clé payante comptée et plafonnée aux crédits de l'abonnement
                 t = "".join(p.get("text", "") for p in budget.gemini(cle, m, corps, 300)["candidates"][0]["content"]["parts"])
                 d = json.loads(t[t.find("{"): t.rfind("}") + 1]); d["modele"] = m
-                if compte: d["compte"] = compte          # 11/12 : chaque relevé sait pour quelle chaîne il a été fait (cumul)
+                if compte:                               # 11/12 : chaque relevé sait pour quelle chaîne il a été fait (cumul)
+                    d.update(compte=compte, theme=niche.theme(compte), le=niche._maintenant())   # 12/12 : et pour quelle niche
                 f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d, ensure_ascii=False, indent=1))
                 return d
             except Exception as e:
@@ -132,16 +138,13 @@ def synthese(releves):
             "secrets": secrets[:8], "accroches": accroches[:5]}
 
 
-NICHES_EN_PLUS = {"frigodrama": ["street food", "nourriture insolite", "recette ratée", "fast food incroyable"]}
-
-
 def anciens(compte):
     """Tous les relevés déjà en mémoire pour cette chaîne."""
     out = []
     for f in sorted((config.RACINE / "data" / "analyse" / "montage_viral").glob("*.json")):
         try: d = json.loads(f.read_text())
         except ValueError: continue
-        if d.get("compte") == compte and not d.get("douteux"): out.append(d)
+        if d.get("compte") == compte and not d.get("douteux") and niche.valide(compte, d.get("le"), d.get("theme")): out.append(d)
     return out
 
 
@@ -152,7 +155,8 @@ def rythme_viral():
         try: d = json.loads(f.read_text())
         except ValueError: continue
         c, du = d.get("coupes") or [], _num(d.get("duree"))
-        if d.get("compte") and c and du and not d.get("douteux"): par.setdefault(d["compte"], []).append((60 * len(c) / du, _num(c[0]) or 0, du))
+        if (d.get("compte") and c and du and not d.get("douteux") and niche.valide(d["compte"], d.get("le"), d.get("theme"))):
+            par.setdefault(d["compte"], []).append((60 * len(c) / du, _num(c[0]) or 0, du))
     med = lambda l, k: round(statistics.median(x[k] for x in l), 1)
     return {c: {"n": len(l), "coupes_min": med(l, 0), "premiere_coupe_s": med(l, 1), "duree": med(l, 2)} for c, l in par.items()}
 
@@ -162,18 +166,19 @@ def bible(par_chaine=10):
     except Exception as e: print("études :", e, flush=True)
     import yaml
     from . import decortiquer
-    decortiquer.NICHES.update({k: v for k, v in NICHES_EN_PLUS.items() if k not in decortiquer.NICHES})
     f = config.RACINE / "data" / "analyse" / "viraux.json"
     trouves = decortiquer.chercher_viraux(par_chaine) if os.environ.get("YOUTUBE_API_KEY") else json.loads(f.read_text())
     out, md = {}, ["# Bible de montage des Shorts viraux", "",
                    "_Gemini a regardé et écouté les Shorts hors norme de chaque niche ; on copie la technique, jamais le contenu._", ""]
     for compte, liste in trouves.items():
+        liste = [s for s in liste if niche.valide(compte, None, s.get("theme"))]   # 12/12 : radar de la niche actuelle
         rel = [regarder(s["id"], compte) for s in liste[:par_chaine]]
         # 11/12 (créateur : « on est novices, il y a de meilleurs exemples ») : la bible se refaisait à chaque passage avec
         # les seuls Shorts du jour (3 à 6 par chaîne) ; elle cumule maintenant TOUS les relevés déjà faits pour la chaîne.
         rel = [r for r in rel if r] + [r for r in anciens(compte) if r not in rel]
         s = synthese(rel)
         if not s: continue
+        s["theme"] = niche.theme(compte)                 # 12/12 (leçon niche-change-tout) : bible tamponnée de sa niche
         out[compte] = s
         md += [f"## {compte} ({s['videos']} Shorts)", "",
                f"- Un plan toutes les **{s['secondes_par_plan']} s**, {s['zooms_par_10s']} zooms / 10 s, {s['bruitages_par_video']} bruitages par vidéo",
@@ -199,5 +204,6 @@ def pour(compte):
     """Bible de la chaîne (dict vide si pas encore faite)."""
     import yaml
     f = config.RACINE / "data" / "analyse" / "montage_viral.yaml"
-    try: return (yaml.safe_load(f.read_text()) or {}).get(compte) or {}
+    try: b = (yaml.safe_load(f.read_text()) or {}).get(compte) or {}
     except Exception: return {}
+    return b if niche.valide(compte, None, b.get("theme")) else {}        # bible d'une ancienne niche : ignorée

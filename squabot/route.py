@@ -406,6 +406,10 @@ def rendre():
     try:                                   # un ancien écrivain a recréé taches.yaml : on le range, tâche par tâche
         if (dossier() / "taches.yaml").exists(): decouper()
     except ValueError as e: print("taches.yaml gardé :", e)
+    try:                                   # 12/12 (leçon niche-change-tout) : un changement de niche est noté au tour suivant
+        from . import niche
+        niche.suivre(); niche.audit()
+    except Exception as e: print("niche :", str(e)[:150])
     taches, erreurs = lire()
     if dossier().exists(): (dossier() / "TABLEAU.md").write_text(tableau(taches, erreurs) + "\n")
     if (config.RACINE / "passerelle-chat").exists():

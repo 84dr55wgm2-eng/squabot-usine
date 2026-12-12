@@ -6,7 +6,7 @@ Ici, aucune IA : le bot décide seul d'après le script minuté (mots forts, pon
 son détecteur voit (où est le sujet), puis il applique le geste image par image sur le clip."""
 import json, re, statistics
 
-from . import config
+from . import config, niche
 
 PUNCH, LENT, DEZOOM = 1.15, 1.08, 1.14          # facteurs mesurés : un coup de poing reste lisible sous x1,2
 ECART = 1.8                                      # secondes minimum entre deux gestes marqués
@@ -21,7 +21,7 @@ def par_minute(compte=None, defaut=4.0):
         except ValueError: continue
         du = d.get("duree") or 0
         if d.get("douteux") or not isinstance(du, (int, float)) or du < 8: continue
-        if compte and d.get("compte") != compte: continue
+        if compte and (d.get("compte") != compte or not niche.valide(compte, d.get("le"), d.get("theme"))): continue   # 12/12 : niche actuelle
         v.append(60 * len(d.get("zooms") or []) / du)
     return min(7.0, max(2.0, statistics.median(v))) if len(v) >= 5 else defaut
 

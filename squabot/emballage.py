@@ -107,5 +107,6 @@ def titres_gagnants(cid):
     except Exception: return []
     l = p.get(cid) or p.get("chaines", {}).get(cid) or []
     if isinstance(l, dict): l = l.get("videos", [])
-    l = [x for x in l if isinstance(x, dict) and x.get("titre")]
+    from . import niche                  # 12/12 (leçon niche-change-tout) : titres de la niche actuelle seulement
+    l = niche.garder(cid, [x for x in l if isinstance(x, dict) and x.get("titre")])
     return [x["titre"] for x in sorted(l, key=lambda x: -(x.get("indice") or 0))[:6]]

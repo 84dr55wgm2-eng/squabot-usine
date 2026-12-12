@@ -398,11 +398,14 @@ def idees(nom_chaine, heures=2):
     for c in config.comptes().values():
         if _norm(c.get("nom", "")) == _norm(nom_chaine): noms |= {_norm(x) for x in c.get("anciens_noms") or []}
     noms.discard("")
+    from . import niche                  # 12/12 (leçon niche-change-tout) : pas d'idée donnée pour l'ancienne niche
+    cid = next((k for k, c in config.comptes().items() if _norm(c.get("nom", "")) == _norm(nom_chaine)), None)
     lim = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=heures); r = []
     for l in f.read_text().splitlines():
         try: d = json.loads(l)
         except Exception: continue
-        if dt.datetime.fromisoformat(d["le"]) >= lim and any(n in _norm(d["chaine"]) for n in noms): r.append(d)
+        if (dt.datetime.fromisoformat(d["le"]) >= lim and any(n in _norm(d["chaine"]) for n in noms)
+                and (not cid or niche.valide(cid, d["le"]))): r.append(d)
     return r[::-1]
 
 

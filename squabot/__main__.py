@@ -91,6 +91,7 @@ def compilations(minimum=8, maintenant=None):
         print("compilations en pause : montage paysage et miniature 2026 à valider"); return
     try: pal = json.loads((config.RACINE / "data" / "analyse" / "palmares.json").read_text())
     except Exception: pal = {}
+    from .niche import video as _de_la_niche     # 12/12 (leçon niche-change-tout) : une compilation reste dans la niche
     for cid, c0 in config.comptes().items():
         if not c0.get("actif"): continue
         c = config.compte(cid)
@@ -98,7 +99,7 @@ def compilations(minimum=8, maintenant=None):
         prets = []
         for f in sorted(VIDEOS.glob("*/video.json")):
             v = json.loads(f.read_text())
-            if (v.get("compte") == cid and v.get("statut") in ("envoyee", "publie") and not v.get("compilee")
+            if (v.get("compte") == cid and v.get("statut") in ("envoyee", "publie") and not v.get("compilee") and _de_la_niche(cid, v)
                     and v.get("format", "short") != "long" and v.get("type") != "compilation" and not v.get("rejet")):
                 # 06/12 (leçon compilation-controlee) : seuls les Shorts qui passent le contrôle d'aujourd'hui
                 if qualite.controler(v)[0]: continue

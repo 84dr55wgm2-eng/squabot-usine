@@ -129,11 +129,40 @@ def etudier(compte, auteur, url, titre="", demander=None, ecouter=None, regarder
     return r
 
 
+def _plat(t):
+    return re.sub(r"[^a-z0-9]", "", str(t or "").lower())
+
+
+def plumes_actuelles(compte):
+    """Noms des plumes que la fiche de la chaîne nomme aujourd'hui (comme `passage` les écrit dans les relevés) ;
+    None si la chaîne n'a pas de fiche ou ne nomme pas de plumes (rien à filtrer)."""
+    c = config.comptes().get(compte)
+    if not c or "plumes" not in c: return None
+    out = set()
+    for pl in c.get("plumes") or []:
+        out.add(_plat(pl if isinstance(pl, str) else (pl.get("nom") or pl.get("youtube"))))
+    out.discard("")
+    return out
+
+
+def hors_plumes(compte):
+    """Auteurs relevés qui ne sont plus des plumes de la chaîne (leçon niche-change-tout : ancienne niche)."""
+    act, out = plumes_actuelles(compte), set()
+    if act is None: return out
+    for f in racine(compte).glob("*.json"):
+        try: a = json.loads(f.read_text()).get("auteur")
+        except Exception: continue
+        if a and _plat(a) not in act: out.add(str(a))
+    return out
+
+
 def fiche(compte):
     """La fiche que lit le rédacteur : ce qui REVIENT d'une vidéo à l'autre (une mécanique vue une seule fois n'est pas un
-    style), puis les garde-fous. "" tant qu'aucune vidéo n'a été étudiée."""
+    style), puis les garde-fous. "" tant qu'aucune vidéo n'a été étudiée.
+    12/12 (leçon niche-change-tout) : seulement les relevés des plumes que la chaîne nomme AUJOURD'HUI."""
+    act = plumes_actuelles(compte)
     rel = [json.loads(f.read_text()) for f in sorted(racine(compte).glob("*.json"))]
-    rel = [r for r in rel if r.get("procedes") or r.get("accroches")]
+    rel = [r for r in rel if (r.get("procedes") or r.get("accroches")) and (act is None or _plat(r.get("auteur")) in act)]
     if not rel: return ""
     noms, comment = Counter(), {}
     for r in rel:
@@ -155,8 +184,11 @@ def fiche(compte):
 
 
 def pour(compte):
-    f = racine(compte) / "fiche.md"
-    return f.read_text() if f.exists() else ""
+    """Fiche refaite à chaque lecture (rapide) : un changement de plumes ou de niche compte tout de suite."""
+    try: return fiche(compte)
+    except Exception:
+        f = racine(compte) / "fiche.md"
+        return f.read_text() if f.exists() and not hors_plumes(compte) else ""
 
 
 def passage(seul=None, combien=PAR_PASSAGE):
@@ -172,3 +204,4 @@ def passage(seul=None, combien=PAR_PASSAGE):
                 faits += 1 if etudier(cid, pl.get("nom") or pl["youtube"], f"https://www.youtube.com/watch?v={vid}", titre) else 0
         t = fiche(cid)
         if t: (racine(cid) / "fiche.md").write_text(t); print(f"  fiche de plume {cid} : {len(t)} caractères", flush=True)
+        elif (racine(cid) / "fiche.md").exists(): (racine(cid) / "fiche.md").unlink()      # fiche d'anciennes plumes

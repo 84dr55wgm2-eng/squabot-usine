@@ -9,7 +9,7 @@ On compare chaque vidéo à la médiane de SA chaîne (×3 = carton, ÷3 = flop)
 comme une grande."""
 import datetime, json, re, statistics
 from zoneinfo import ZoneInfo
-from . import config, recette
+from . import config, niche, recette
 
 OTTAWA = ZoneInfo("America/Toronto")
 JOURS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
@@ -88,7 +88,7 @@ def lignes():
         plans = v.get("plans") or []
         clips = sum(1 for p in plans if any(w.get("x") for w in (p.get("visuels") or [])) or p.get("x"))
         out.append({
-            "youtube_id": yid, "id": v.get("id"), "compte": s.get("compte") or v.get("compte"), "titre": s.get("titre") or v.get("titre"),
+            "youtube_id": yid, "id": v.get("id"), "compte": s.get("compte") or v.get("compte"), "titre": s.get("titre") or v.get("titre"), "theme": v.get("theme"),
             "vues": s.get("vues", 0), "likes": s.get("likes", 0), "commentaires": s.get("commentaires", 0),
             "abonnes": s.get("abonnes_gagnes"), "regarde_pct": s.get("pourcentage_regarde"),
             "vues_ref": v48 if v48 is not None else s.get("vues", 0), "age_h": round(age),
@@ -190,17 +190,30 @@ def _fiche(x):
     return t
 
 
+def _lecons_du_theme(t, th):
+    """Le fichier de leçons est-il de ce thème ? → son texte (sans l'en-tête vide), sinon None."""
+    tete = t.split("\n", 1)[0]
+    if not tete.endswith(f"thème {th}_"): return None
+    return t if re.sub(r"^_.*_\n+", "", t).strip() else ""
+
+
 def lecons(cid, par=None, forcer=False):
-    """Une IA légère compare tops et flops de la chaîne → leçons courtes. Au plus une fois par jour et par chaîne."""
+    """Une IA légère compare tops et flops de la chaîne → leçons courtes. Au plus une fois par jour et par chaîne.
+    12/12 (leçon niche-change-tout) : seulement les vidéos de la niche actuelle ; l'en-tête porte le jour et le thème
+    (la date du fichier ne vaut rien après un checkout) : un autre jour ou une autre niche → refaites."""
     f = A() / "lecons" / f"{cid}.md"
-    if f.exists() and not forcer and (datetime.datetime.now().timestamp() - f.stat().st_mtime) < 20 * 3600:
-        return f.read_text()
+    th, jour = niche.theme(cid) or "", datetime.datetime.now(OTTAWA).strftime("%d/%m/%Y")
+    if f.exists() and not forcer:
+        t = f.read_text()
+        if t.startswith(f"_Leçons du {jour}") and _lecons_du_theme(t, th) is not None: return _lecons_du_theme(t, th)
     par = par or json.loads((A() / "palmares.json").read_text())
-    l = [x for x in par.get(cid, []) if not x["jeune"] or x["verdict"].startswith("carton")]
-    if len(l) < 3: return ""
-    autres = [x for c, xs in par.items() if c != cid for x in xs if x["verdict"] == "carton"]
-    try: avis = [ligne for ligne in (A() / "apprentissages.md").read_text().splitlines() if cid in ligne.lower() or "créateur" in ligne][-12:]
-    except Exception: avis = []
+    l = [x for x in niche.garder(cid, par.get(cid, [])) if not x["jeune"] or x["verdict"].startswith("carton")]
+    if len(l) < 3:
+        f.parent.mkdir(parents=True, exist_ok=True)       # l'ancienne niche ne doit plus être relue
+        f.write_text(f"_Leçons du {jour}, pas encore assez de vidéos de la niche ({len(l)}) — thème {th}_\n")
+        return ""
+    autres = [x for c, xs in par.items() if c != cid for x in niche.garder(c, xs) if x["verdict"] == "carton"]
+    avis = niche.apprentissages(cid, 12)
     texte = (f"Chaîne YouTube Shorts « {cid} ». Ses vidéos publiées, de la plus vue à la moins vue :\n"
              + "\n".join("- " + _fiche(x) for x in l)
              + ("\n\nCartons des autres chaînes du même créateur :\n" + "\n".join("- " + _fiche(x) for x in autres[:4]) if autres else "")
@@ -213,9 +226,9 @@ def lecons(cid, par=None, forcer=False):
     try: rep, qui = demander([{"role": "user", "content": texte}], max_tokens=900, temperature=0.4, leger=True)
     except Exception as e:
         print(f"  leçons {cid} : IA indisponible ({e})"[:200], flush=True)
-        return f.read_text() if f.exists() else ""
+        return (_lecons_du_theme(f.read_text(), th) or "") if f.exists() else ""
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(f"_Leçons du {datetime.datetime.now(OTTAWA):%d/%m/%Y} ({qui}), tirées de {len(l)} vidéos_\n\n{rep.strip()}\n")
+    f.write_text(f"_Leçons du {jour} ({qui}), tirées de {len(l)} vidéos — thème {th}_\n\n{rep.strip()}\n")
     print(f"  leçons {cid} ({qui}) écrites", flush=True)
     return f.read_text()
 
@@ -225,8 +238,7 @@ def pour_redacteur(cid):
     try: par = palmares()
     except Exception as e:
         print("  palmarès indisponible :", e, flush=True); return ""
-    l = par.get(cid, [])
-    if not l: return ""
+    l = niche.garder(cid, par.get(cid, []))            # 12/12 (leçon niche-change-tout) : la niche actuelle seulement
     mures = [x for x in l if not x["jeune"]]
     hauts = [x for x in l if x["verdict"].startswith("carton") or x["verdict"] == "bon"][:3]
     bas = [x for x in mures if x["verdict"] == "flop"][-3:]
@@ -235,12 +247,13 @@ def pour_redacteur(cid):
     if bas: morceaux.append("CE QUI N'A PAS MARCHÉ (ne pas refaire le même angle) :\n" + "\n".join("- " + _fiche(x) for x in bas))
     try: le = lecons(cid, par)
     except Exception as e: le = ""; print("  leçons :", e, flush=True)
-    if le: morceaux.append("LEÇONS TIRÉES DES CHIFFRES :\n" + re.sub(r"^_.*_\n+", "", le).strip())
+    corps = re.sub(r"^_.*_\n+", "", le or "").strip()
+    if corps: morceaux.append("LEÇONS TIRÉES DES CHIFFRES :\n" + corps)
     try: x = succes_croises(cid, par)                # 05/12 (créateur) : ce qui marche sur NOS AUTRES chaînes
     except Exception as e: x = ""; print("  succès croisés :", e, flush=True)
     if x: morceaux.append(x)
     try:                                         # ce qui explose en ce moment dans la niche (radar, decortiquer.py)
-        rad = json.loads((A() / "viraux.json").read_text()).get(cid) or []
+        rad = [x for x in json.loads((A() / "viraux.json").read_text()).get(cid) or [] if niche.valide(cid, None, x.get("theme"))]
         if rad: morceaux.append("CE QUI EXPLOSE EN CE MOMENT DANS LA NICHE (s'inspirer du FORMAT et de l'angle, jamais copier) :\n"
                                 + "\n".join(f"- ×{x.get('multiplicateur', '?')} la moyenne de sa chaîne, {x['vues']:,} vues : « {x['titre']} »" for x in rad[:5]))
     except Exception: pass
@@ -253,7 +266,7 @@ PRINCIPES_SHORTS = recette.texte("palmares.PRINCIPES_SHORTS")
 def succes_croises(cid, par=None):
     """Les meilleures vidéos de nos AUTRES chaînes (même formule d'écriture à transposer) + les principes mesurés."""
     par = par or palmares()
-    autres = sorted((x for c, l in par.items() if c != cid for x in l if x.get("vues", 0) >= 300),
+    autres = sorted((x for c, l in par.items() if c != cid for x in niche.garder(c, l) if x.get("vues", 0) >= 300),
                     key=lambda x: -x.get("vues", 0))[:5]
     t = PRINCIPES_SHORTS
     if autres:
@@ -273,7 +286,7 @@ def favoris_en_tete(cid, sujets):
     les autres gardent leur ordre (on continue d'essayer d'autres choses)."""
     try: par = json.loads((A() / "palmares.json").read_text())
     except Exception: return sujets
-    l = par.get(cid, [])
+    l = niche.garder(cid, par.get(cid, []))
     gagnants, perdants = set(), set()
     for x in l:
         if x["verdict"].startswith("carton") or x["verdict"] == "bon": gagnants |= _racines(x["titre"])

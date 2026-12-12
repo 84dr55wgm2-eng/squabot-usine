@@ -24,13 +24,30 @@ def _ecrire(cid, c):
     F(cid).write_text(json.dumps(c, ensure_ascii=False, indent=1) + "\n")
 
 
-def courante(cid):
-    """(texte à donner au rédacteur, numéro de version) ; ("", 0) tant qu'aucune consigne n'existe."""
+def _de_la_niche(cid, v):
+    """12/12 (leçon niche-change-tout) : une version apprise sur l'ancienne niche de la chaîne ne guide plus l'écriture."""
+    from . import niche
+    return niche.valide(cid, v.get("depuis"), v.get("theme"))
+
+
+def perimee(cid):
     c = _lire(cid)
     v = next((x for x in c["versions"] if x["v"] == c.get("active")), None)
-    if not v: return "", 0
+    return bool(v) and not _de_la_niche(cid, v)
+
+
+def courante(cid):
+    """(texte à donner au rédacteur, numéro de version) ; ("", 0) tant qu'aucune consigne de la niche actuelle n'existe."""
+    c = _lire(cid)
+    v = next((x for x in c["versions"] if x["v"] == c.get("active")), None)
+    if not v or not _de_la_niche(cid, v): return "", 0
     return ("CONSIGNE APPRISE DE LA CHAÎNE (version %d, tirée de ses vrais résultats, à appliquer) :\n" % v["v"]
             + "\n".join(f"- {r}" for r in v["regles"])), v["v"]
+
+
+def _video_niche(cid, v):
+    from . import niche
+    return niche.video(cid, v)
 
 
 def _refus(cid, n=8):
@@ -38,7 +55,7 @@ def _refus(cid, n=8):
     for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json"), reverse=True):
         try: v = json.loads(f.read_text())
         except Exception: continue
-        if v.get("compte") == cid and v.get("rejet"):
+        if v.get("compte") == cid and v.get("rejet") and _video_niche(cid, v):
             out.append(f"« {v.get('titre')} » : {v['rejet'][:220]}")
         if len(out) >= n: break
     return out
@@ -48,15 +65,18 @@ def affiner(cid, par, forcer=False):
     c = _lire(cid)
     aujourd = datetime.date.today().isoformat()
     if c.get("essaye_le") == aujourd and not forcer: return
-    l = par.get(cid, [])
+    from . import niche
+    l = niche.garder(cid, par.get(cid, []))          # 12/12 (leçon niche-change-tout) : seulement la niche actuelle
     act = next((x for x in c["versions"] if x["v"] == c.get("active")), None)
+    if act and not _de_la_niche(cid, act): act = None
+    if not act and niche.a_change(cid) and len(l) < 3: return      # nouvelle niche : 3 vraies vidéos avant une 1re consigne
     if act:
         # 08/12 (créateur : apprendre plus vite) : un Short fait l'essentiel de ses vues en 24 h → 3 vidéos de 24 h suffisent
         mures = [x["indice"] for x in l if x.get("consigne") == act["v"] and (x.get("age_h") or 0) >= 24]
         if len(mures) < 3 and not forcer: return               # pas encore assez de preuves pour la version active
         if mures:
             act["note"] = round(statistics.median(mures), 2); act["n"] = len(mures)
-        notees = [x for x in c["versions"] if x.get("note") is not None and x["v"] != act["v"]]
+        notees = [x for x in c["versions"] if x.get("note") is not None and x["v"] != act["v"] and _de_la_niche(cid, x)]
         meilleure = max(notees, key=lambda x: x["note"], default=None)
         if meilleure and act.get("note") is not None and act["note"] < 0.8 * meilleure["note"]:
             c["journal"] = c.get("journal", []) + [f"{aujourd} : v{act['v']} ({act['note']}) moins bonne que v{meilleure['v']} "
@@ -65,9 +85,7 @@ def affiner(cid, par, forcer=False):
     tops = [x for x in l if x["verdict"].startswith("carton") or x["verdict"] == "bon"][:4]
     flops = [x for x in l if x["verdict"] == "flop"][-5:]
     from .palmares import _fiche, A
-    try: avis = [ligne.strip() for ligne in (A() / "apprentissages.md").read_text().splitlines()
-                 if cid in ligne.lower() or "créateur" in ligne.lower()][-15:]
-    except Exception: avis = []
+    avis = niche.apprentissages(cid, 15)
     def _script(x):          # 08/12 (créateur : « le bot peut pas apprendre à mieux écrire ? ») : le TEXTE dit, pas que les chiffres
         try: return "\n    TEXTE DIT : " + json.loads((config.RACINE / "data" / "videos" / x["id"] / "video.json").read_text())["script"][:1200]
         except Exception: return ""
@@ -97,7 +115,8 @@ def affiner(cid, par, forcer=False):
     if len(regles) < 3:
         _ecrire(cid, c); return
     n = max((x["v"] for x in c["versions"]), default=0) + 1
-    c["versions"].append({"v": n, "regles": regles, "depuis": aujourd, "par": qui, "cause": str(d.get("cause", ""))[:600],
+    c["versions"].append({"v": n, "regles": regles, "depuis": aujourd, "theme": niche.theme(cid), "par": qui,
+                          "cause": str(d.get("cause", ""))[:600],
                           "changements": str(d.get("changements", ""))[:600], "parent": act["v"] if act else None})
     c["active"] = n
     c["journal"] = c.get("journal", []) + [f"{aujourd} : v{n} ({qui}) — {str(d.get('changements', ''))[:200]}"]
