@@ -85,3 +85,19 @@ def test_essais_drive_numerotes_sans_fuite(tmp_path, monkeypatch, capsys):
     at = (src / ".github/workflows/essai-drive.yml").read_text()
     assert "essai_style.py" in at and "vitrine.py" not in at
     assert 'os.environ["SQUABOT_VITRINE"] = "1"' in (src / "outils/essai_style.py").read_text(), "un essai n'est jamais publié"
+
+
+def test_carte_image_le_texte_evite_le_sujet(monkeypatch):
+    """Étape 2 (en essai) : une bande couverte par le sujet coûte plus cher ; la production ne change pas."""
+    import numpy as np
+    from squabot import placement as P
+    assert P.couverture([(0, .4, 1, .6)], .45, .55) == 1.0 and P.couverture([(0, .7, 1, .9)], .45, .55) == 0.0
+    assert 0.4 < P.couverture([(0.08, .4, .5, .6)], .45, .55) < 0.6
+    fr = np.full((960, 540, 3), 90, np.uint8)
+    monkeypatch.setattr(P, "sujets", lambda f: [(0.1, 0.42, 0.9, 0.58)])       # sujet au milieu
+    monkeypatch.setattr(P, "_VISAGES", False); monkeypatch.setattr(P, "_OCR", False)
+    monkeypatch.delenv("SQUABOT_ESSAI_STYLE", raising=False)
+    avant = P.cout_bandes(fr)
+    monkeypatch.setenv("SQUABOT_ESSAI_STYLE", "1")
+    apres = P.cout_bandes(fr)
+    assert apres["milieu"] > avant["milieu"] + 0.5 and abs(apres["bas"] - avant["bas"]) < 1e-6

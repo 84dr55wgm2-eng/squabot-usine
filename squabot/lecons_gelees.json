@@ -3131,5 +3131,15 @@
   "motif": "mauvais numéro|numéro inventé",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "reserve-jamais-servie": {
+  "id": "reserve-jamais-servie",
+  "symptome": "12/12 : essai refusé « source 𝕏 en panne, 1 clip à télécharger » alors que le clip était dans notre réserve. Les 79 clips rangés depuis le 11/12 n'ont jamais été repris : « gh release upload fichier#texte » ne renomme pas le fichier, la recherche « <clé>__* » ne trouvait rien.",
+  "regle": "Un clip déjà téléchargé est repris chez nous, sous son nom réel (« <numéro du post>_N.mp4 ») ou sous la clé ; la fabrique n'attend jamais 𝕏 pour un clip qui est en réserve ; un clip rangé porte la clé dans le NOM du fichier envoyé.",
+  "garde": "reserve.reprendre cherche les deux noms ; reserve.contient ; fabrique.clips_x_absents ignore un lien en réserve ; reserve.ranger envoie une copie renommée.",
+  "etape": "fabrication",
+  "motif": "source 𝕏 en panne",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

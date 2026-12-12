@@ -1456,6 +1456,8 @@ def clips_x_absents(dossier, v):
             if not lien or not _x.est_x(lien): continue
             d = cache / ("x_" + lien.rstrip("/").split("/")[-1].split("?")[0])
             if not (d.exists() and any(f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp") for f in d.glob("*"))) and lien not in out:
+                from . import reserve
+                if reserve.contient(lien): continue          # 12/12 : déjà chez nous (réserve), 𝕏 n'est pas nécessaire
                 out.append(lien)
     return out
 

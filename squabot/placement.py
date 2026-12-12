@@ -6,6 +6,7 @@
   visages par YuNet (opencv_zoo, MIT, modeles/yunet.onnx). Pas de YOLO (AGPL).
 """
 from pathlib import Path
+import os
 import cv2, numpy as np
 
 H = 1920
@@ -107,6 +108,32 @@ Y_EFFACE = (300, 1600)     # hors de cette zone (titre en haut, boutons de YouTu
 LIGNE = 84                 # hauteur en px d'une ligne de notre sous-titre à l'échelle 1
 
 
+def sujets(fr):
+    """12/12 — carte de l'image : boîtes (x1, y1, x2, y2 en fractions) de ce qu'on est venu voir (personnes, animaux,
+    ballon), d'après le détecteur du suivi. [] si le détecteur manque (jamais d'exception)."""
+    try:
+        from . import suivi
+        return [b[:4] for b in suivi.detecter(fr, 0.35)
+                if (suivi.CLASSES.get(b[5]) in suivi.ANIMES or suivi.CLASSES.get(b[5]) == "ballon") and (b[2] - b[0]) * (b[3] - b[1]) > 0.015]
+    except Exception:
+        return []
+
+
+def couverture(boites, a, b, x0=.08, x1=.92):
+    """Part (0 à 1) de la bande [a, b] (fractions de la hauteur), entre x0 et x1, couverte par les boîtes."""
+    if not boites or b <= a: return 0.0
+    n = 48; pris = np.zeros((n, n), bool)
+    for (bx1, by1, bx2, by2) in boites:
+        ya, yb = max(a, by1), min(b, by2); xa, xb = max(x0, bx1), min(x1, bx2)
+        if yb <= ya or xb <= xa: continue
+        pris[int((ya - a) / (b - a) * n):max(int((ya - a) / (b - a) * n) + 1, int((yb - a) / (b - a) * n)),
+             int((xa - x0) / (x1 - x0) * n):max(int((xa - x0) / (x1 - x0) * n) + 1, int((xb - x0) / (x1 - x0) * n))] = True
+    return float(pris.mean())
+
+
+POIDS_SUJET = 0.9      # un sous-titre qui couvre tout le sujet coûte presque autant qu'un visage caché
+
+
 def cout_bandes(fr, avec_texte=True, boites=None):
     """Coût de chaque bande pour le texte : saillance moyenne + forte pénalité si un visage ou un texte déjà incrusté
     (04/12, créateur : « l'IA doit savoir positionner le texte selon ce qui est affiché ») est dessous.
@@ -116,12 +143,14 @@ def cout_bandes(fr, avec_texte=True, boites=None):
     s = saillance(g)
     gene = [(b, 1.0) for b in (visages(fr) if _VISAGES is not False else [])]       # jamais de texte sur un visage
     if avec_texte and _OCR is not False: gene += [(b, 1.0) for b in (textes(fr) if boites is None else boites) if b[3] > 12 * k]   # ni sur un texte
+    suj = sujets(fr) if os.environ.get("SQUABOT_ESSAI_STYLE") else []       # 12/12 : en essai (carte de l'image)
     out = {}
     for nom, y in BANDES.items():
         a, b = int((y - DEMI) * k), int((y + DEMI) * k)
         c = float(s[a:b, int(g.shape[1] * .08):int(g.shape[1] * .92)].mean())
         for (x, yv, w, h), poids in gene:
             if yv < b and yv + h > a: c += poids
+        if suj: c += POIDS_SUJET * couverture(suj, a / g.shape[0], b / g.shape[0])     # le texte ne couvre pas le sujet
         out[nom] = c
     return out
 

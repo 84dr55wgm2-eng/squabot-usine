@@ -19,30 +19,68 @@ def _gh(*args, delai=300):
     except (OSError, subprocess.TimeoutExpired): return None
 
 
+def _id_post(url):
+    """Numéro du post 𝕏 d'un lien (« …/status/123 ») ou None."""
+    import re
+    m = re.search(r"/status/(\d+)", url or "")
+    return m.group(1) if m else None
+
+
+_NOMS = [None]
+
+
+def noms(frais=False):
+    """Noms des fichiers en réserve (une seule lecture par passage) ; [] sans jeton ou sans réserve."""
+    if _NOMS[0] is None or frais:
+        r = _gh("api", f"repos/{_depot()}/releases/tags/{ETIQUETTE}", "--paginate", "--jq", ".assets[].name", delai=60)
+        _NOMS[0] = (r.stdout.split() if r and not r.returncode else [])
+    return _NOMS[0]
+
+
+def contient(url):
+    """Le clip de ce lien est-il en réserve ? (12/12 : la fabrique n'attend plus 𝕏 pour un clip qu'elle a déjà.)"""
+    k, i = cle(url), _id_post(url)
+    return any(n.startswith(k + "__") or (i and n.startswith(i + "_")) for n in noms())
+
+
 def reprendre(url, dossier):
-    """Copie dans <dossier> les fichiers du clip déjà en réserve → liste des fichiers (vide si absent)."""
+    """Copie dans <dossier> les fichiers du clip déjà en réserve → liste des fichiers (vide si absent).
+    12/12 (leçon reserve-jamais-servie) : « gh release upload fichier#texte » ne renomme PAS le fichier (le texte après #
+    n'est qu'un libellé) : les 79 clips rangés depuis le 11/12 portaient leur nom d'origine « <numéro du post>_1.mp4 »
+    et la recherche « <clé>__* » ne trouvait jamais rien. On cherche les deux noms."""
     dossier = Path(dossier); dossier.mkdir(parents=True, exist_ok=True)
-    k = cle(url)
-    r = _gh("release", "download", ETIQUETTE, "-R", _depot(), "-p", f"{k}__*", "-D", str(dossier), "--clobber")
-    if not r or r.returncode: return []
+    k, i = cle(url), _id_post(url)
     sortie = []
-    for f in dossier.glob(f"{k}__*"):
-        cible = dossier / f.name.split("__", 1)[1]; f.replace(cible); sortie.append(str(cible))
-    return sorted(sortie)
+    for motif in (f"{k}__*",) + ((f"{i}_*",) if i else ()):
+        r = _gh("release", "download", ETIQUETTE, "-R", _depot(), "-p", motif, "-D", str(dossier), "--clobber")
+        if not r or r.returncode: continue
+        for f in dossier.glob(motif):
+            cible = dossier / (f.name.split("__", 1)[1] if "__" in f.name else f.name)
+            if cible != f: f.replace(cible)
+            sortie.append(str(cible))
+        if sortie: break
+    return sorted(set(sortie))
 
 
 def ranger(url, fichiers):
-    """Dépose les fichiers du clip dans la réserve (une seule fois : --clobber remplace)."""
+    """Dépose les fichiers du clip dans la réserve sous le nom « <clé>__<nom> » (copie renommée : le nom de l'asset est
+    celui du fichier envoyé)."""
+    import shutil, tempfile
     fichiers = [Path(f) for f in fichiers if Path(f).is_file() and Path(f).stat().st_size < 1_900_000_000]
     if not fichiers: return False
-    k = cle(url)
-    noms = [f"{f}#{k}__{f.name}" for f in fichiers]          # « fichier#nom » : nom de l'asset
-    r = _gh("release", "upload", ETIQUETTE, *noms, "-R", _depot(), "--clobber")
-    if r and r.returncode:                                    # première fois : la release n'existe pas encore
-        _gh("release", "create", ETIQUETTE, "-R", _depot(), "--title", "Réserve de clips", "--notes",
-            f"Clips gardés {JOURS} jours pour ne les télécharger qu'une fois.", "--prerelease")
-        r = _gh("release", "upload", ETIQUETTE, *noms, "-R", _depot(), "--clobber")
-    return bool(r and not r.returncode)
+    k = cle(url); tmp = Path(tempfile.mkdtemp())
+    try:
+        noms_ = []
+        for f in fichiers:
+            c = tmp / f"{k}__{f.name}"; shutil.copy(f, c); noms_.append(str(c))
+        r = _gh("release", "upload", ETIQUETTE, *noms_, "-R", _depot(), "--clobber")
+        if r and r.returncode:                                    # première fois : la release n'existe pas encore
+            _gh("release", "create", ETIQUETTE, "-R", _depot(), "--title", "Réserve de clips", "--notes",
+                f"Clips gardés {JOURS} jours pour ne les télécharger qu'une fois.", "--prerelease")
+            r = _gh("release", "upload", ETIQUETTE, *noms_, "-R", _depot(), "--clobber")
+        return bool(r and not r.returncode)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def menage(jours=JOURS):
