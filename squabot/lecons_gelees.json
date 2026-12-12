@@ -3331,5 +3331,15 @@
   "motif": "aucun clip en rapport|0 clip\\(s\\)|DenySuspendedUsers",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "passerelle-installe-le-controle": {
+  "id": "passerelle-installe-le-controle",
+  "symptome": "L'atelier passerelle n'avait pas OpenCV (« No module named 'cv2' ») depuis l'arrivée du contrôle de variété d'image : les scripts du relais n'étaient plus rangés (Lloris pour 15 h, demande gardée à chaque passage) ; et une réponse déjà servie pouvait resservir à la demande suivante du même créneau (même identifiant), d'où des doublons possibles.",
+  "regle": "Tout atelier qui range ou contrôle un script installe tout ce que le contrôle importe, même indirectement (OpenCV, orthographe…). Une réponse du relais n'est rangée qu'une fois : chaque ligne traitée est mémorisée par son empreinte, et un titre déjà en stock n'est jamais rangé deux fois.",
+  "garde": "test_passerelle_installe_le_controle : imports tiers du chemin de contrôle (variete_image, qualite, orthographe et leurs modules) tous installés par passerelle.yml ; mémoire passerelle_consommes.json enregistrée par l'atelier ; ancienne réponse, titre en stock et nouvelle demande du même créneau ne resservent pas.",
+  "etape": "ecriture",
+  "motif": "No module named|non rangé \\(demande gardée\\)",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

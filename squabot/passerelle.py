@@ -665,23 +665,51 @@ def scripts():
     try: doc = lire()
     except Exception: doc = ""
     relais = reponses_relais()
+    # 12/12 (leçon passerelle-installe-le-controle) : les identifiants sont ceux des créneaux ; une réponse déjà rangée
+    # (ou refusée par le contrôle) pour une ANCIENNE demande ne doit jamais servir à la demande suivante du même créneau.
+    # Chaque ligne traitée est mémorisée par son empreinte, et un titre déjà présent dans le stock n'est pas rangé deux fois.
+    deja, nouv = consommes(), False
     for l in (doc + "\n" + relais).splitlines():
         l = l.strip()
         if not l.startswith("[GEMINI-SCRIPT]"): continue
+        if empreinte(l) in deja: continue
         du_relais = l in relais
         try: v = r.extraire_json(l.split("]", 1)[1])
         except Exception as e: print("  script Gemini illisible :", str(e)[:100], flush=True); continue
         f = ATTENTE() / f"{v.get('id', '')}.json"
         if not f.exists(): continue
+        if v.get("titre") and any(w.get("titre") == v.get("titre") and w.get("statut") not in ("rejete", "perimee") for w in vids):
+            print(f"  script déjà rangé une première fois (« {v.get('titre')} ») : ignoré pour {v.get('id')}", flush=True)
+            deja.add(empreinte(l)); nouv = True; continue
         # 10/12 : la demande était effacée AVANT d'être traitée ; l'atelier plantait ensuite (module manquant) et le script
         # du relais était perdu sans trace. Elle n'est retirée qu'une fois la vidéo rangée ou le script vraiment refusé.
         a = json.loads(f.read_text())
         try: v = _ranger(v, a, vids, du_relais, r, config, qualite)
         except Exception as e:
             print(f"  script reçu pour {a.get('cid')} {a.get('creneau')} non rangé (demande gardée) : {str(e)[:150]}", flush=True); continue
-        f.unlink()
+        f.unlink(); deja.add(empreinte(l)); nouv = True
         if v: faits.append(v["id"]); print(f"  écrite par le conseiller Gemini : {v['id']} pour {a['creneau']}", flush=True)
+    if nouv: sauver_consommes(deja)
     return faits
+
+
+CONSOMMES = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_consommes.json"
+
+
+def empreinte(ligne):
+    """Empreinte courte d'une ligne de réponse (mémoire des scripts déjà traités)."""
+    import hashlib
+    return hashlib.sha1(ligne.strip().encode()).hexdigest()[:16]
+
+
+def consommes():
+    try: return set(json.loads(CONSOMMES().read_text()))
+    except Exception: return set()
+
+
+def sauver_consommes(deja):
+    CONSOMMES().parent.mkdir(parents=True, exist_ok=True)
+    CONSOMMES().write_text(json.dumps(sorted(deja), indent=0) + "\n")
 
 
 def _ranger(v, a, vids, du_relais, r, config, qualite):

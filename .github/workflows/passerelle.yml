@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg
-      - run: pip install -q google-auth requests PyYAML json-repair==0.64.10 cryptography==50.0.1 numpy soundfile
+      - run: pip install -q google-auth requests PyYAML json-repair==0.64.10 cryptography==50.0.1 numpy soundfile opencv-python-headless==5.1.0.95 spylls==0.1.7
       - run: if [ -n "$MSG" ]; then python -m squabot passerelle ecrire "$MSG"; fi; python -m squabot passerelle tour
       - name: "Veille : relire le Doc chaque minute jusqu'au prochain lancement"
         if: inputs.rapport != 'oui'
@@ -49,7 +49,7 @@ jobs:
         working-directory: donnees
         run: |
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          for p in data/analyse/gemini_passerelle.md data/analyse/gemini_idees.jsonl data/analyse/gemini_effets.jsonl data/analyse/passerelle_attente data/analyse/passerelle_boite data/analyse/passerelle_etat.json data/analyse/matiere_refusee.json data/analyse/montage_viral data/videos feuille-de-route passerelle-chat/file.md .gitattributes; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
+          for p in data/analyse/gemini_passerelle.md data/analyse/gemini_idees.jsonl data/analyse/gemini_effets.jsonl data/analyse/passerelle_attente data/analyse/passerelle_boite data/analyse/passerelle_etat.json data/analyse/matiere_refusee.json data/analyse/passerelle_consommes.json data/analyse/montage_viral data/videos feuille-de-route passerelle-chat/file.md .gitattributes; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
           for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done
       # 09/12 : les horaires « schedule » de GitHub ne partent pas sur ce dépôt (leçon horaires-github) : la passerelle se
       # relance elle-même à la fin de chaque tour (boucle continue) ; le cœur la relance aussi toutes les 30 min en secours.
