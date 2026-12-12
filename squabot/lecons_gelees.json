@@ -3141,5 +3141,15 @@
   "motif": "source 𝕏 en panne",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "sous-titre-sur-nos-elements": {
+  "id": "sous-titre-sur-nos-elements",
+  "symptome": "Essai du 12/12 (captures du créateur) : le sous-titre « Franchement » écrit sur notre fiche « DISNEY+ (ESPN) · 29 JANVIER », le sous-titre « en Ligue des champions » sur notre compteur « 12 ÉPISODES » et sa légende. Trois de nos textes empilés au même endroit.",
+  "regle": "Un sous-titre ne touche jamais un de nos propres éléments (titre, titre en volume, fiche, compteur, score). Chaque élément déclare la bande qu'il occupe et pendant combien de temps ; le sous-titre prend la hauteur libre la plus proche, jamais dans la zone des boutons de YouTube.",
+  "garde": "habillage_html.zones_prises + y_libre, appelés pour chaque segment de sous-titre dans composition() ; motion3d.preparer_titres déclare la bande du titre en volume (_titre3d_bande).",
+  "etape": "montage",
+  "motif": "sous-titre sur (la|notre) (fiche|compteur|titre)|textes? (empilés|superposés)",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

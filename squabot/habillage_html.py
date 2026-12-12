@@ -523,6 +523,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             js += [f'tl.fromTo("#p{i}",{{opacity:0,scale:2}},{{opacity:1,scale:1,duration:.18,ease:"power4.in"}},{tt:.2f});',
                    f'tl.to("#p{i}",{{opacity:0,duration:.2}},{min(max(tt + .5, fin - .2), tt + 1.6):.2f});']
     # sous-titres mot à mot, par groupes de 1 à 3 mots
+    zones = zones_prises(plans)
     groupes, cur = [], []
     for i, m in enumerate(mots):
         if not m["w"].strip(".,!?;:…«»\"'- "):          # ponctuation seule (« : ») : jamais de boîte vide
@@ -553,6 +554,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             if any(q.get("type") == "score" and q.get("_debut", 0) <= a < q.get("_fin", 0) for q in plans):
                 y = max(y, 1250)                     # 05/12 (Yamal) : sous le tableau de score, jamais dedans (texte-sur-texte)
             y = y_3d(plans, a) or y                 # 10/12 : pendant un plan 3D, la hauteur libre de ce modèle
+            y = y_libre(y, a, zones)                # 12/12 : jamais sur notre fiche, notre compteur ou notre titre
             k = next((q.get("_echelle") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None)
             if k and st.get("mot_fort"): k = max(float(k), 0.92)      # 12/12 (essai n° 1 regardé) : contour fin + réduction à 70 % = sous-titres illisibles
             pos = ";".join(x for x in (f"top:{y}px" if y != 960 else "", f"transform:translateY(-50%) scale({k})" if k else "") if x)
@@ -589,6 +591,31 @@ def outil():
         if d and ((Path(d) / "node_modules/.bin/kinetograph").exists() or (Path(d) / "node_modules/.bin/hyperframes").exists()):
             return Path(d)
     return None
+
+
+def zones_prises(plans):
+    """12/12 (captures du créateur : sous-titre écrit SUR notre fiche, sur notre compteur) : bandes verticales (début, fin,
+    y haut, y bas en px) que nos propres éléments occupent. Un sous-titre n'a pas le droit d'y entrer."""
+    z = []
+    for p in plans:
+        d, f = float(p.get("_debut") or 0), float(p.get("_fin") or 0)
+        if p.get("_titre3d_bande"): z.append(tuple(p["_titre3d_bande"]))
+        elif p.get("texte") or p.get("type") == "titre":
+            yt = float(p.get("_y_titre") or 200); z.append((d, f, yt - 20, yt + 340))
+        if not p.get("texte"):
+            if p.get("type") == "fiche" and p.get("lignes"): z.append((d, f, 1140, 1480))
+            if p.get("type") == "compteur" and p.get("a_valeur") is not None: z.append((d, f, 320, 740))
+            if p.get("type") == "score" and p.get("score"): z.append((d, f, 700, 1210))
+    return z
+
+
+def y_libre(y, a, zones, demi=105):
+    """La hauteur la plus proche de `y` où le sous-titre de l'instant `a` ne touche aucun de nos éléments."""
+    actives = [(h, b) for d, f, h, b in zones if d - 0.05 <= a < f]
+    if not actives: return y
+    for c in sorted({y, 960, 1140, 800, 1320, 640}, key=lambda c: (abs(c - y), c)):
+        if all(c + demi <= h or c - demi >= b for h, b in actives): return c
+    return y
 
 
 def y_3d(plans, a):

@@ -443,6 +443,8 @@ def preparer_titres(v, plans, dossier, fond=None):
         yt = p.get("_y_titre"); haut = (960 - (float(yt) + 260)) / 1920 if yt else None
         if haut is None and fond: haut = hauteur_libre(fond, debut, duree)
         mov = titre(style, txt, duree, Path(dossier) / f"titre3d_{i}", fort=fort, haut=haut, deja=debut < 0.1)
-        if mov: p["_titre3d"] = str(mov); faits.append((mov, debut))
+        if mov:
+            c = (0.5 - (0.3 if haut is None else haut)) * 1920        # centre du bloc de titre, en px
+            p["_titre3d"] = str(mov); p["_titre3d_bande"] = (debut, debut + duree, c - 290, c + 290); faits.append((mov, debut))
     if faits: print(f"  titres en volume : {len(faits)} rendu(s)", flush=True)
     return faits
