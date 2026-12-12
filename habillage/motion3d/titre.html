@@ -41,13 +41,15 @@ const font=new Font(new TTFLoader().parse(await (await fetch("police_titre.ttf")
 const A=new THREE.Color(CFG.acc);
 const DEG={ballon:[['#ffffff','#b9c8e6'],['#fff01a','#ff8a00']],glitch:[['#ffffff','#9aa6ff'],['#8dfcff','#009dff']],wtf:[['#d2a8ff','#6a22d8'],['#ffe14a','#ff9500']],frigo:[['#fffaf0','#f0cf9c'],['#ffb02e','#e24a00']]};
 const COTE={ballon:[0x33405e,0xb86a00],glitch:[0x3a2aa8,0xff2e88],wtf:[0x5a1fc0,0xe08a00],frigo:[0xc79a62,0xb84a00]};
+const V=P.v||{}; if(V.deg) DEG[ST]=V.deg; if(V.cote) COTE[ST]=V.cote; if(V.trait) CFG.trait=V.trait;      // variante de matière proposée au créateur
 function mats(fort){ const P=THREE.MeshPhysicalMaterial, c=COTE[ST][fort?1:0];
-  const R0={ballon:[.55,.24],glitch:[.85,.14],wtf:[0,.16],frigo:[0,.2]}[ST];
+  const R0=V.r0||{ballon:[.55,.24],glitch:[.85,.14],wtf:[0,.16],frigo:[0,.2]}[ST];
   const f=new P({color:0xffffff,vertexColors:true,metalness:R0[0],roughness:R0[1],clearcoat:1,clearcoatRoughness:.08});
   if(fort){ f.metalness=Math.min(f.metalness,.08); f.roughness=.34; f.clearcoat=.35; f.envMapIntensity=.45; }
   if(ST==="glitch"){ f.iridescence=fort?0:.8; f.iridescenceIOR=1.5; if(fort){f.emissive=new THREE.Color(0x00c8ff);f.emissiveIntensity=.3;} }
   const k=new P({color:c,metalness:ST==="glitch"||ST==="ballon"?.6:0,roughness:.3,clearcoat:1,clearcoatRoughness:.1});
   if(ST==="glitch"&&fort){k.emissive=new THREE.Color(0xff2e88);k.emissiveIntensity=.9;}
+  if(V.emis){ f.emissive=new THREE.Color(V.emis[fort?1:0]); f.emissiveIntensity=V.face||0; f.envMapIntensity=.35; k.emissive=new THREE.Color(V.emis[fort?1:0]); k.emissiveIntensity=(V.ei||.5)*2; f.iridescence=0; }
   return [f,k]; }
 const bloc=new THREE.Group(); scene.add(bloc); const lettres=[]; let y=0, lmax=0;
 const tailles=CFG.lignes.map(l=>l.trim()===CFG.fort?(ST==="wtf"?1.9:1.75):(CFG.fort&&l.includes(CFG.fort)&&ST==="ballon"?1.35:1));
@@ -73,7 +75,7 @@ function habiller(){ const gl=document.getElementById("c"), g=sil.getContext("2d
   const x=c2.getContext("2d"); x.clearRect(0,0,W,H);
   x.filter="blur(22px)"; x.globalAlpha=.6; x.drawImage(sil,0,26); x.filter="none"; x.globalAlpha=1;
   const r=ST==="wtf"?13:10; for(let i=0;i<32;i++){ const a=i/32*6.2832; x.drawImage(sil,Math.cos(a)*r,Math.sin(a)*r+4); }
-  if(ST==="glitch"){ x.globalCompositeOperation="lighter"; x.filter="blur(26px)"; x.globalAlpha=.55; x.drawImage(gl,0,0); x.filter="none"; x.globalAlpha=1; x.globalCompositeOperation="source-over"; }
+  if(ST==="glitch"||V.lueur){ x.globalCompositeOperation="lighter"; x.filter="blur(26px)"; x.globalAlpha=.55; x.drawImage(gl,0,0); x.filter="none"; x.globalAlpha=1; x.globalCompositeOperation="source-over"; }
   x.drawImage(gl,0,0); }
 const ressort=x=>{x=Math.min(1,Math.max(0,x));return 1-Math.exp(-6.5*x)*Math.cos(9.5*x);};
 function rendre(t){ const fin=1-Math.min(1,Math.max(0,(t-(D-0.14))/0.12)), N=lettres.length;

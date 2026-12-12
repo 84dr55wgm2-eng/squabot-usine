@@ -357,7 +357,7 @@ def lignes_titre(texte, fort="", capitales=True):
     else: lignes = deux(mots); cle = cle if cle in lignes else (cle or "")
     return [l for l in lignes if l.strip()], (cle or "")
 
-def titre(style, texte, duree, sortie, fort="", haut=None, deja=False):
+def titre(style, texte, duree, sortie, fort="", haut=None, deja=False, variante=None):
     """Rend le titre en volume sur fond transparent (.mov). → chemin, ou None (le plan garde alors son titre plat)."""
     from .habillage_html import outil
     outils = outil()
@@ -375,6 +375,7 @@ def titre(style, texte, duree, sortie, fort="", haut=None, deja=False):
     lignes, cle = lignes_titre(texte, fort, TITRES[style][2])
     p = {"style": style, "lignes": lignes, "fort": cle}
     if haut is not None: p["haut"] = float(haut)
+    if variante: p["v"] = variante                                   # matière d'essai (couleurs, métal, lueur)
     if deja: p["deja"] = 1                                           # première image du Short : le titre y est déjà, entier
     (projet / "index.html").write_text((GABARITS / "titre.html").read_text().replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
                                        .replace("__DUREE__", f"{float(duree):.2f}"))
