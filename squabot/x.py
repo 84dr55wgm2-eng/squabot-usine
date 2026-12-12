@@ -814,11 +814,15 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True, r
                  if re.search(r"(x|tiktok|instagram)\.com/", str(s))}
     limite = datetime.datetime.utcnow() - datetime.timedelta(hours=heures)
     choix, themes = {}, config.themes()             # 12/12 : lus une fois (relus pour chaque post : 2 min de perdues)
+    from . import droits                            # 12/12 (monétisation) : un compte qui fait réclamer nos vidéos est écarté
+    eviter = droits.a_eviter()
     for cid, c in config.comptes().items():
         if not c.get("actif", True): continue
         bons = []
         for p in posts.values():
             if p["id"] in deja or not any(m["type"] == "video" for m in p["medias"]): continue
+            if eviter and (droits.compte_source(p.get("url")) in eviter
+                           or f"{p.get('reseau') or 'x'}:{str(p.get('compte') or '').lower()}" in eviter): continue
             # 07/12 (leçon clip-pas-compilation : Frigo Drama jetée, le « clip » était une compilation de 59 min de sketchs
             # chinois sous-titrés ; on y a pioché des moments qui ne suivaient pas la voix) : un clip source fait au plus 3 min
             if all((m.get("duree") or 0) > DUREE_MAX_CLIP for m in p["medias"] if m["type"] == "video"): continue

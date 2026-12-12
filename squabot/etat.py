@@ -30,11 +30,14 @@ def stats_youtube():
             ids = [v["youtube_id"] for v in videos if v.get("compte") == cid and v.get("youtube_id")]
             par = {}
             for k in range(0, len(ids), 50):
-                for it in _api("https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=" + ",".join(ids[k:k + 50]), j).get("items", []):
+                # 12/12 (monétisation) : contentDetails ne coûte rien de plus et montre les vidéos bloquées par un ayant droit
+                for it in _api("https://www.googleapis.com/youtube/v3/videos?part=statistics,status,contentDetails&id=" + ",".join(ids[k:k + 50]), j).get("items", []):
                     s, st = it.get("statistics", {}), it.get("status", {})
+                    rr = (it.get("contentDetails") or {}).get("regionRestriction") or {}
                     par[it["id"]] = {"vues": int(s.get("viewCount", 0)), "likes": int(s.get("likeCount", 0)),
                                      "commentaires": int(s.get("commentCount", 0)), "visibilite": st.get("privacyStatus"),
-                                     "publication": st.get("publishAt")}
+                                     "publication": st.get("publishAt"), "bloque": rr.get("blocked") or [],
+                                     "autorise": rr.get("allowed"), "rejet": st.get("rejectionReason")}
         except Exception as e:
             print(f"  stats {cid} : {e}", flush=True); continue
         s = ch.get("statistics", {})
@@ -195,6 +198,11 @@ def ecrire():
         etat["capacite"] = conso.carte(config.RACINE)
     except Exception as e:
         print("capacité illisible :", e)
+    try:                                     # 12/12 : vidéos réclamées par un ayant droit (monétisation)
+        d = json.loads((config.RACINE / "data" / "analyse" / "droits.json").read_text())
+        etat["droits"] = {"videos": len(d.get("videos") or []), "a_eviter": d.get("a_eviter") or []}
+    except Exception:
+        pass
     try:                                     # 12/12 : feuille de route commune (en cours, à faire, fait)
         from . import route as feuille
         etat["feuille"] = feuille.resume(feuille.lire()[0])
@@ -209,4 +217,10 @@ def ecrire():
 
 def main():
     if os.environ.get("GOOGLE_CLIENT_ID"): stats_youtube()
+    try:                                     # 12/12 : vidéos réclamées par un ayant droit → comptes sources à éviter
+        from . import droits
+        d = droits.relever()
+        print(f"droits : {len(d['videos'])} vidéo(s) réclamée(s) ou bloquée(s), {len(d['a_eviter'])} compte(s) source à éviter", flush=True)
+    except Exception as e:
+        print("droits illisibles :", e, flush=True)
     ecrire()

@@ -63,3 +63,27 @@ def test_notre_public_et_matiere_des_reponses(tmp_path, monkeypatch):
     ctx = repondre._contexte({"video": "YT1"})
     assert ctx["description"] == "Un chat ouvre le frigo." and "non vérifiée" in ctx["verification"]
     assert ctx["public_du_clip_d_origine"] == ["Mon chat fait pareil 😂"]
+
+
+def test_droits_reclames_et_sources_a_eviter(tmp_path, monkeypatch):
+    """12/12 (monétisation, P0) : une vidéo bloquée ou refusée pour droits est relevée, remontée à son compte source, et un
+    compte qui fait réclamer deux vidéos n'est plus proposé au rédacteur."""
+    from squabot import config, droits, etat, x
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    (tmp_path / "data" / "stats").mkdir(parents=True); (tmp_path / "data" / "x").mkdir(parents=True)
+    (tmp_path / "data" / "stats" / "story2fou.json").write_text(json.dumps({"reseaux": {"youtube": {"videos": {
+        "A": {"vues": 10, "bloque": ["US", "GB"]}, "B": {"vues": 5, "rejet": "claim"}, "C": {"vues": 9, "bloque": []},
+        "D": {"vues": 1, "autorise": ["FR"]}}}}}))
+    for i, (yid, src) in enumerate([("A", "https://www.tiktok.com/@NBA/video/1"), ("B", "https://www.tiktok.com/@nba/video/2"),
+                                    ("C", "https://x.com/abc/status/3"), ("D", "https://www.instagram.com/reel/XYZ/")]):
+        d = tmp_path / "data" / "videos" / f"v{i}"; d.mkdir(parents=True)
+        (d / "video.json").write_text(json.dumps({"id": f"v{i}", "youtube_id": yid, "compte": "story2fou", "sources": [src]}))
+    (tmp_path / "data" / "x" / "2026-12-12.json").write_text(json.dumps([{"id": "XYZ", "reseau": "instagram", "compte": "ufc"}]))
+    d = droits.relever()
+    assert {v["youtube_id"] for v in d["videos"]} == {"A", "B", "D"}                       # C n'est pas touchée
+    assert d["comptes"] == {"tiktok:nba": 2, "instagram:ufc": 1} and d["a_eviter"] == ["tiktok:nba"]
+    assert droits.a_eviter() == {"tiktok:nba"}
+    assert droits.compte_source("https://twitter.com/Foo/status/9") == "x:foo"
+    src = inspect.getsource(x.candidats)
+    assert "droits.a_eviter()" in src and "in eviter" in src
+    assert "contentDetails" in inspect.getsource(etat.stats_youtube) and "droits.relever()" in inspect.getsource(etat.main)
