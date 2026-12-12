@@ -3611,5 +3611,15 @@
   "motif": "synchro: null|sonnette refusée|Chat ne passe pas",
   "depuis": "2026-12-12 20:10",
   "statut": "reglee"
+ },
+ "doc-chat-peu-a-la-fois": {
+  "id": "doc-chat-peu-a-la-fois",
+  "symptome": "Le 12/12, neuf longues demandes étaient dans le Doc « Passerelle Chat » à la fois (25, 26, 27, 18, 19, 20, 29, 30, 31). La tâche horaire de Chat passait, écrivait « vu : 25, 26, 27… » et repartait sans jamais répondre : trop de travail d'un coup pour un seul passage.",
+  "regle": "Le Doc ne montre à Chat que ce qu'il peut traiter en un passage : les 2 demandes normales les plus prioritaires, plus 1 place réservée à une erreur qui revient (une récidive ne prend jamais la place d'une demande normale, ni l'inverse). Les autres attendent dans le dépôt, sans rien perdre, et entrent dès qu'une place se libère ; un Doc trop plein est réduit tout seul au tour suivant, par ordre de priorité.",
+  "garde": "squabot/doc_chat.py : MAX_EN_COURS = 2, RECIDIVES_EN_PLUS = 1, _place() ; les blocs en trop sortent du Doc et leur date d'envoi est effacée pour qu'ils reviennent sans attendre. Test test_doc_chat_peu_a_la_fois.",
+  "etape": "passerelle",
+  "motif": "passage de Chat sans réponse|vu : .* sans réponse|Doc plein",
+  "depuis": "2026-12-12 21:55",
+  "statut": "reglee"
  }
 }

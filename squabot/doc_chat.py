@@ -38,8 +38,11 @@ A_POSTER = {"OUVERTE": "question.md", "TOUR 2": "claude.md", "TOUR 3": "claude-2
 ATTENDUE = {"OUVERTE": "reponse.md", "TOUR 2": "reponse-2.md", "TOUR 3": "reponse-3.md", "TOUR 4": "reponse-4.md"}
 LIMITE = 20_000          # caractères au plus par texte posté (le reste est dans le dépôt, que Chat peut lire)
 RAPPEL = 1_500           # rappel de la demande d'origine dans un tour : l'essentiel, la suite est dans le dépôt
-MAX_EN_COURS = 6         # demandes présentes à la fois dans le Doc : Chat en traite quelques-unes par passage, pas 16
-RECIDIVES_EN_PLUS = 3    # 12/12 (leçon recidive-vers-chat) : une erreur qui revient passe même quand le Doc est plein
+# 12/12 (leçon doc-chat-peu-a-la-fois) : avec 9 longues demandes dans le Doc, Chat passait toutes les heures (« vu : 25,
+# 26, 27, 18, 19, 20, 29, 30, 31 ») sans jamais répondre. Le Doc n'en garde que les plus prioritaires ; les autres en
+# sortent et reviennent dès qu'une place se libère.
+MAX_EN_COURS = 2         # demandes présentes à la fois dans le Doc (avant : 6)
+RECIDIVES_EN_PLUS = 1    # 12/12 (leçon recidive-vers-chat) : une erreur qui revient passe même quand le Doc est plein
 MAX_TEXTE_DOC = 60_000   # caractères de demandes dans le Doc au plus (une seule demande passe toujours, même longue)
 REPOSTER_APRES = datetime.timedelta(hours=6)   # un bloc disparu du Doc sans réponse revient, au plus toutes les 6 h
 GRACE_HORS = datetime.timedelta(hours=2)       # texte hors repères : recopié dans le dépôt puis retiré après 2 h
@@ -347,6 +350,13 @@ def sonner(noms):
         return False
 
 
+def _place(nom, presentes):
+    """Reste-t-il une place dans le Doc pour cette demande ? Deux réserves à part : MAX_EN_COURS demandes normales,
+    RECIDIVES_EN_PLUS erreurs qui reviennent (leçons doc-chat-peu-a-la-fois, recidive-vers-chat)."""
+    rec = "-recidive-" in nom
+    return sum(("-recidive-" in n) == rec for n in presentes) < (RECIDIVES_EN_PLUS if rec else MAX_EN_COURS)
+
+
 def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
     """Un tour de la passerelle Chat par le Doc : 1. recopie les réponses de Chat (dans le Doc ou dans un Doc à part),
     2. allège le Doc en un seul envoi gardé : réponses recopiées, demandes qui n'attendent plus (répondues, traitées, tour
@@ -397,9 +407,21 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
                 if d and recopier(d, _corps(texte), _tour_de(texte)): importes.add(cle_f)
         except Exception as e: print(f"  passerelle Chat : Docs de réponse à part illisibles ({type(e).__name__})", flush=True)
     (base / ".doc-importes").write_text(json.dumps(sorted(importes)))   # avant tout retrait : jamais recopiée deux fois
+    def rang(d):                       # les PRIORITAIRES d'abord, puis les nouvelles demandes, puis les tours
+        q = d / "question.md"
+        prio = "PRIORITAIRE" in (q.read_text()[:400] if q.exists() else "")
+        return (not prio, route.statut_demande(d) != "OUVERTE", int(route.numero(d.name) or 0), d.name)
+
+    attendent = []
     for nom, tour, a, b in demandes:                 # la demande n'attend plus ce tour-là : son bloc sort du Doc
         d = dossiers.get(nom)
         if not d or route.statut_demande(d) != tour: plages.append((a, b))
+        else: attendent.append((nom, a, b))
+    gardees = set()                                  # trop de demandes à la fois : les moins prioritaires sortent du Doc
+    for nom, a, b in sorted(attendent, key=lambda x: rang(dossiers[x[0]])):
+        if nom not in gardees and _place(nom, gardees): gardees.add(nom); continue
+        plages.append((a, b))
+        if nom not in gardees: postes.pop(nom, None)  # elle revient dès qu'une place se libère (pas d'attente de 6 h)
     if passages:                                     # signe de vie : noté (heure où le bot l'a vu) puis effacé du Doc
         etat["passage_chat"] = {"quand": quand, "texte": _neutre(passages[-1][2])[:200]}
         plages += [(a, b) for a, b, _ in passages]
@@ -410,11 +432,6 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
     except Exception as e: print(f"  passerelle Chat : retrait reporté au tour suivant ({type(e).__name__})", flush=True)
     restent = [(n, a, b) for n, t, a, b in demandes if not any(x <= a and b <= y for x, y in plages)]
     en_cours, taille = {n for n, a, b in restent}, sum(b - a for n, a, b in restent)
-
-    def rang(d):                       # les PRIORITAIRES d'abord, puis les nouvelles demandes, puis les tours
-        q = d / "question.md"
-        prio = "PRIORITAIRE" in (q.read_text()[:400] if q.exists() else "")
-        return (not prio, route.statut_demande(d) != "OUVERTE", int(route.numero(d.name) or 0), d.name)
 
     a_poster = []
     for d in sorted(dossiers.values(), key=rang):
@@ -429,10 +446,7 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
         try: recent = deja and maintenant - datetime.datetime.fromisoformat(deja) < REPOSTER_APRES
         except (TypeError, ValueError): recent = False
         if recent: continue                          # posté il y a peu et retiré par quelqu'un : on n'insiste pas tout de suite
-        recidive = "-recidive-" in nom
-        if len(en_cours) >= MAX_EN_COURS + (RECIDIVES_EN_PLUS if recidive else 0):
-            if recidive: continue
-            break
+        if not _place(nom, en_cours): continue        # places à part : une récidive ne bloque jamais une demande normale
         bloc = _bloc(d, f, st, texte)
         if en_cours and taille + len(bloc) > MAX_TEXTE_DOC: continue    # trop lourd pour ce tour ; une plus courte passe
         a_poster.append((nom, cle, bloc)); en_cours.add(nom); taille += len(bloc)
