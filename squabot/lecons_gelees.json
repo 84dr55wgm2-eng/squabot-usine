@@ -3201,5 +3201,15 @@
   "motif": "titre mal proportionné",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "sous-titre-ne-saute-pas": {
+  "id": "sous-titre-ne-saute-pas",
+  "symptome": "Le sous-titre changeait de bande presque à chaque coupe (5 sauts sur 8 plans sur un clip de Frigo Drama), l'œil devait le rechercher (relevé par Chat, 12/12).",
+  "regle": "À coût proche, le sous-titre garde la bande du plan précédent ; il ne bouge que si l'ancienne place cache nettement plus (visage, texte du clip).",
+  "garde": "placement.mesurer (prec) ; test_sous_titre_ne_saute_pas",
+  "etape": "montage",
+  "motif": "sous-titre qui saute",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

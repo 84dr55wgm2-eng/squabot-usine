@@ -165,7 +165,7 @@ def mesurer(fond, plans, duree):
         g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
         # image noire (coupe, fondu) : ni nette ni floue, on la note -1 et on l'ignore (fausse alerte Iron Man, 04/12)
         net.append(-1.0 if g.mean() < 25 else round(nettete(g), 1)); t += 0.5
-    ys = {}
+    ys, prec = {}, None
     for i, p in enumerate(plans):
         a, b = p.get("_debut", 0), p.get("_fin", 0)
         if b - a < 0.3: continue
@@ -185,6 +185,10 @@ def mesurer(fond, plans, duree):
         # le milieu reste préféré : on n'en sort que s'il cache nettement plus que l'autre choix
         meilleur = min(cout, key=cout.get)
         if meilleur != "milieu" and cout["milieu"] < cout[meilleur] * 1.35 + 0.04: meilleur = "milieu"
+        # 12/12 (Chat, demande 11) : à coût proche, le sous-titre reste où il était au plan d'avant (il ne saute pas
+        # d'une bande à l'autre à chaque coupe) ; il ne bouge que s'il cache nettement plus à l'ancienne place
+        if prec in cout and prec != meilleur and cout[prec] < 1.0 and cout[prec] <= cout[meilleur] * 1.15 + 0.03: meilleur = prec
+        prec = meilleur
         p["_y"] = ys[i] = BANDES[meilleur]
         if p.get("_y_efface") and Y_EFFACE[0] <= p["_y_efface"] <= Y_EFFACE[1]:
             # 11/12 (créateur : « que le sous-titre prenne la même place et la même taille que la bande ») : la source
