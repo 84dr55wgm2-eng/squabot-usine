@@ -712,6 +712,15 @@ def vertical(f, d, vis, duree):
     if isinstance(vis.get("debut"), (int, float)) and vis.get("x") and abs(float(debut) - float(vis["debut"])) >= 1.0:
         RECALES.append((vis["x"], float(vis["debut"]), round(float(debut), 2)))
     if not accroche: deja_clip.append((debut, debut + duree * vit / (ral if vit == 1 else 1)))
+    # 12/12 (créateur : « même notre outil pour flouter les sous-titres pas à nous n'est pas au point ») : les sous-titres
+    # de la source sont EFFACÉS, décor reconstruit (effaceur.nettoyer : vrai décor vu sans texte, sinon LaMa) sur une copie
+    # de l'extrait ; le flou reste le repli quand l'effaceur renonce (budget, rien relu, texte encore lisible).
+    src, deb = str(f), float(debut)
+    zones_txt = passages.zones_effacees(f, debut, fenetre=duree * 6 + 1)
+    if zones_txt:
+        from . import effaceur
+        propre = effaceur.nettoyer(str(f), float(debut), (duree + 0.6) * vit + 0.5, zones_txt, d, fps=FPS)
+        if propre: src, deb = propre, 0.0
     z = min(2.5, max(1.0, float(vis.get("zoom") or 1)))
     cx, cy = ([float(c) for c in vis.get("centre")][:2] if isinstance(vis.get("centre"), list) and len(vis["centre"]) >= 2 else (0.5, 0.5))
     tf = vis.get("temps_fort")
@@ -727,6 +736,7 @@ def vertical(f, d, vis, duree):
             large, m2 = plusieurs_au_premier_plan(str(f), float(debut), duree)
             if large: mesure = m2; print(f"  cadre large : {m2['combien']} personnes de premier plan ne tiennent pas dans le vertical ({m2})", flush=True)
     sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large2' if large else ''}_s3{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
+    if src != str(f): sortie = sortie.with_name(sortie.stem + "_ef" + sortie.suffix)
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
@@ -754,12 +764,13 @@ def vertical(f, d, vis, duree):
         _e = passages.bande_en_sortie(str(f), debut, duree * vit, H, bords=b, large=LARGE[str(sortie)])
         if _e: EFFACE[str(sortie)] = _e
     if not sortie.exists() and large:
-        filtre = ((f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}") +
+        flou_src = "" if src != str(f) else passages.flou_bande(f, debut, fenetre=duree * 6 + 1)
+        filtre = ((f"[0:v]{flou_src}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{flou_src}") +
                   f"split[fa][fb];[fa]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=28[fond];" +
                   (f"[fb]scale={int(W * zl) // 2 * 2}:-2:flags=lanczos,crop={W}:ih:'min(max(0,iw*{cxl:.3f}-{W // 2}),iw-{W})':0[av];"
                    if zl > 1.01 else f"[fb]scale={W}:-2:flags=lanczos[av];") +
                   f"[fond][av]overlay=0:(H-h)/2,setsar=1,fps={FPS}")
-        reste = (duree_media(str(f)) - debut) / vit
+        reste = (duree_media(src) - deb) / vit
         if vit > 1: filtre += f",setpts=PTS/{vit:g}"
         elif lent_repli > 1:        # ralenti fluide (rappel court, repli) aussi en cadre large
             filtre += f",setpts={lent_repli:.3f}*PTS,minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
@@ -771,7 +782,7 @@ def vertical(f, d, vis, duree):
         from . import restauration as _r
         filtre += "," + _r.lumiere(str(f), debut, duree) + BASE_IMAGE + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
-        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{deb:g}", "-i", src,
                         "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
                         "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True, timeout=600)   # 08/12 : leçon ffmpeg-fige
     if not sortie.exists():
@@ -819,13 +830,14 @@ def vertical(f, d, vis, duree):
         if _e: EFFACE[str(sortie)] = _e
         from . import restauration
         propre, net = restauration.pour_clip(str(f), z)
-        filtre = ((f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{passages.flou_bande(f, debut, fenetre=duree * 6 + 1)}") +
+        flou_src = "" if src != str(f) else passages.flou_bande(f, debut, fenetre=duree * 6 + 1)
+        filtre = ((f"[0:v]{flou_src}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{flou_src}") +
                   f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
                   f"'min(max(0,iw*{axe}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
                   f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
                   f"{propre}scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS}")
         # clip trop court : on le ralentit (jusqu'à ×1,5) plutôt que de figer la dernière image
-        reste = (duree_media(str(f)) - debut) / vit
+        reste = (duree_media(src) - deb) / vit
         if tf is not None and vit == 1:
             # vitesse normale jusqu'au mot fort, puis ralenti x0,5 fluide (images calculées) + couleurs qui claquent
             filtre += (f",setpts='if(lt(T,{tf}),PTS,({tf}+(T-{tf})*2)/TB)'"
@@ -850,7 +862,7 @@ def vertical(f, d, vis, duree):
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         def _rendre(fl, delai):
-            subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:g}", "-i", str(f),
+            subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{deb:g}", "-i", src,
                             "-t", f"{duree + 0.6:.2f}", "-filter_complex", fl, "-an", "-c:v", "libx264", "-crf", "10",
                             "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True, timeout=delai)   # 08/12 : leçon ffmpeg-fige   # intermédiaire quasi sans perte
         try: _rendre(filtre, 420)

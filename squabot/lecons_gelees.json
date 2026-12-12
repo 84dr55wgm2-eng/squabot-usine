@@ -3491,5 +3491,15 @@
   "motif": "chat|branche|sonnette|passerelle-chat-signal|muet",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "sous-titres-effaces-sans-trace": {
+  "id": "sous-titres-effaces-sans-trace",
+  "symptome": "Les sous-titres incrustés des clips sources étaient seulement floutés : une bande floue restait visible sous l'image (créateur, 12/12 : « même notre outil pour flouter les sous-titres pas à nous n'est pas au point »).",
+  "regle": "Le texte incrusté d'un clip source est effacé, pas flouté : lecture fine toutes les 0,25 s dans les zones repérées, puis remplissage par le vrai décor vu sans texte, sinon reprise d'une image clé, sinon le modèle LaMa (Apache-2.0, empreinte vérifiée). Relecture à mi-chemin des lectures : le moindre reste lisible = repli sur l'ancien flou. Budget de calcul : 600 s par fabrication, 240 s par plan.",
+  "garde": "effaceur.nettoyer (squabot/effaceur.py) appelé par fabrique.vertical avant la coupe ; la copie nettoyée remplace la source (nom « _ef ») et le flou n'est plus posé ; journal effaceur.JOURNAL (issue efface / restes / budget epuise) ; tests test_sous_titres_effaces_sans_trace et test_fabrique_efface_ou_floute. Vérifié le 12/12 sur 3 extraits réels (2 effacés sans trace, 1 renvoyé au flou par la relecture).",
+  "etape": "fabrication",
+  "motif": "sous-titre|texte incrusté|bande floue|flou du texte|texte du clip",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
