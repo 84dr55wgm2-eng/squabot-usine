@@ -3171,5 +3171,15 @@
   "motif": "experience polluee",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "decision-appliquee-pas-seulement-notee": {
+  "id": "decision-appliquee-pas-seulement-notee",
+  "symptome": "Le 11/12 le créateur a décidé que WTF Club devient multisport ; la décision a été écrite au registre mais jamais appliquée : le 12/12 la chaîne était encore réglée sur « insolite » et le bot écrivait toujours des vidéos d'animaux.",
+  "regle": "Une décision du créateur sur une chaîne (niche, cadence, nom, sources) est appliquée dans la fiche de la chaîne le jour même, puis vérifiée sur ce que le rédacteur écrit ensuite ; la noter au registre ne suffit pas. WTF Club = tout sport SAUF le foot, le foot reste à LE BALLON.",
+  "garde": "comptes/wtfclub.yaml (theme: multisport, sport_seul: hors-foot) ; redacteur.hors_foot écarte le foot et les sujets sans sport ; test_decision_appliquee_pas_seulement_notee.",
+  "etape": "ecriture",
+  "motif": "decision non appliquee",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

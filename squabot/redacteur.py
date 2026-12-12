@@ -495,6 +495,12 @@ FOOT = re.compile(r"\b(foot|football\w*|footballeu\w+|Ligue [12]|Ligue des champ
 FOOT_SIGLES = re.compile(r"\b(PSG|OM|OL|LOSC|CAN|FIFA|UEFA|RC Lens|AS Monaco|FC Nantes|Stade Rennais|OGC Nice|Bleus)\b")
 
 
+def hors_foot(sujet, arts=()):
+    """Chaîne multisport (WTF Club, 11/12) : le sujet nomme un autre sport que le foot et ne parle pas de foot."""
+    t = " ".join([str(sujet)] + [str(a.get("titre", "")) for a in list(arts or ())[:4]])
+    return bool(AUTRE_SPORT.search(t)) and not (FOOT.search(str(sujet)) or FOOT_SIGLES.search(str(sujet)))
+
+
 def parle_de_foot(sujet, arts=()):
     """Le sujet, ou le titre et le début de ses articles, nomme-t-il le foot ?"""
     t = " ".join([str(sujet)] + [str(a.get("titre", "")) + " " + str(a.get("texte", ""))[:600] for a in list(arts or ())[:4]])
@@ -1162,14 +1168,19 @@ def rediger(jours=3, max_par_chaine=3):
                     s = sujets.pop(0)
                     # 11/12 (créateur, badminton sorti sur Story2fou : « c'est pas l'audience, c'est pas la chaîne ») :
                     # une chaîne `sport_seul` ne traite aucun autre sport, à aucun créneau.
-                    if compte.get("sport_seul") and AUTRE_SPORT.search(s):
+                    if compte.get("sport_seul") and AUTRE_SPORT.search(s) and compte["sport_seul"] == "foot":
                         print(f"  « {s[:60]} » écarté : autre sport que le {compte['sport_seul']}, pas pour cette chaîne", flush=True); continue
+                    # 11/12 (créateur) : WTF Club devient multisport, le foot reste à LE BALLON.
+                    if compte.get("sport_seul") == "hors-foot" and (FOOT.search(s) or FOOT_SIGLES.search(s)):
+                        print(f"  « {s[:60]} » écarté : du foot, c'est pour LE BALLON", flush=True); continue
                     d = dementi(s)
                     if d: print(f"  « {s[:60]} » écarté : démenti par les fact-checkeurs — {d}", flush=True); continue
                     arts = articles(s)
                     if len(arts) < 2: print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True); continue
                     if compte.get("sport_seul") == "foot" and not parle_de_foot(s, arts):
                         print(f"  « {s[:60]} » écarté : ne parle pas de foot, pas pour cette chaîne", flush=True); continue
+                    if compte.get("sport_seul") == "hors-foot" and not hors_foot(s, arts):
+                        print(f"  « {s[:60]} » écarté : pas un sport hors foot, pas pour cette chaîne", flush=True); continue
                     cl = en_rapport(s, arts, sans_compilation(clips_actu(s, arts, utilises)))
                     if compte.get("sport_seul") == "foot":            # et chaque clip gardé montre du foot, pas un plateau télé
                         avant = len(cl)
