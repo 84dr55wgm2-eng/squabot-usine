@@ -419,16 +419,39 @@ MOTS_DE_TITRE = {"le", "la", "les", "ce", "cette", "ces", "quand", "il", "elle",
 def sujet_varie(cid, theme, vids, derniers=4):
     """05/12 (créateur : « encore GTA, toujours GTA ») : un nom propre présent dans 2 des 4 dernières vidéos de la chaîne
     (GTA, Rockstar…) est exclu des prochains sujets. Renvoie le thème avec « exclure » complété."""
-    recents = sorted((v for v in vids if v.get("compte") == cid and v.get("statut") in ("envoyee", "publiee", "prete", "a_fabriquer", "a_verifier")),
-                     key=lambda v: v.get("date_prevue", ""))[-derniers:]
-    compte = {}
-    for v in recents:
-        for m in {m for m in re.findall(r"\b[A-Z][A-Za-z0-9]{1,}\b", v.get("titre", "")) if m.lower() not in MOTS_DE_TITRE}:
-            compte[m] = compte.get(m, 0) + 1
-    trop = sorted(m for m, n in compte.items() if n >= 2)
+    trop = noms_repetes(cid, vids, None, derniers)
     if not trop: return theme
     print(f"{cid} : sujets trop répétés, exclus pour cette fois : {', '.join(trop)}", flush=True)
     return {**theme, "exclure": list(theme.get("exclure") or []) + trop}
+
+
+STATUTS_STOCK = ("envoyee", "publiee", "prete", "a_fabriquer", "a_verifier")
+
+
+def noms_repetes(cid, vids, creneau=None, derniers=4):
+    """12/12 (leçon nom-repete-autour-du-creneau : trois demandes Speed d'affilée pour Glitch2fou) : les noms propres
+    présents dans 2 des `derniers` vidéos qui PRÉCÈDENT le créneau (sans créneau : les dernières de la chaîne). Avant, les
+    vidéos déjà programmées APRÈS le créneau comptaient à la place de celles d'avant, et « IShowSpeed » n'était pas
+    « Speed ». Un nom contenu dans un autre nom des mêmes titres compte pour les deux ; le nom composé est exclu avec lui."""
+    pool = sorted((v for v in vids if v.get("compte") == cid and v.get("statut") in STATUTS_STOCK),
+                  key=lambda v: str(v.get("date_prevue", "")))
+    if creneau: pool = [v for v in pool if str(v.get("date_prevue", "")) < str(creneau)]
+    forme, par_video = {}, []
+    for v in pool[-derniers:]:
+        noms = {m.lower() for m in re.findall(r"\b[A-Z][A-Za-z0-9]{1,}\b", v.get("titre", "")) if m.lower() not in MOTS_DE_TITRE}
+        for m in re.findall(r"\b[A-Z][A-Za-z0-9]{1,}\b", v.get("titre", "")): forme.setdefault(m.lower(), m)
+        par_video.append(noms)
+    tous = set().union(*par_video) if par_video else set()
+    compte = {}
+    for noms in par_video:
+        for n in {n for n in tous if any(n == m or (len(n) >= 4 and n in m) for m in noms)}:
+            compte[n] = compte.get(n, 0) + 1
+    trop = {n for n, k in compte.items() if k >= 2}
+    return sorted(forme[n] for n in trop | {m for m in tous if any(len(n) >= 4 and n in m for n in trop)})
+
+
+def _hors_repetes(texte, trop):
+    return not trop or not re.search(r"\b(?:" + "|".join(map(re.escape, trop)) + r")\b", str(texte or ""), re.I)
 
 
 def planche_b64(o):
@@ -963,11 +986,19 @@ def sous_titres_incrustes(o, mini=4):
 # 10/12 (relais : le seul clip proposé à WTF Club était « Je ne parle pas aux chiens de Bolloré… » d'un député sur une chaîne
 # d'info) : la règle « jamais de politique » vaut pour toutes les chaînes ; un clip dont la légende ou l'auteur est politique
 # n'arrive plus jamais devant un rédacteur.
-POLITIQUE = re.compile(r"🗳|\b(d[ée]put[ée]e?s?|ministres?|s[ée]nat(eur|rice)s?|assembl[ée]e nationale|gouvernement|"
+POLITIQUE = re.compile(r"🗳|\b(d[ée]put[ée]e?s?|ministres?|s[ée]nat(eur|rice)s?(?! d'ottawa)|assembl[ée]e nationale|gouvernement|"
                        r"[ée]lections?|[ée]lecteurs?|pr[ée]sidentielles?|l[ée]gislatives?|municipales|politologue|politique|"
                        r"extr[êe]me[- ]droite|extr[êe]me[- ]gauche|lfi|insoumis\w*|rassemblement national|\brn\b|macron|"
                        r"m[ée]lenchon|le pen|bardella|bollor[ée]|parti socialiste|[ée]lys[ée]e|matignon|motion de censure|"
-                       r"vivre[- ]ensemble|immigration|cnews|cour des comptes|financement public|projet de loi|attal|lecornu|panot|villepin|zemmour|sarkozy|in[ée]ligibilit[ée])\b", re.I)
+                       r"vivre[- ]ensemble|immigration|cnews|cour des comptes|financement public|projet de loi|attal|lecornu|panot|villepin|zemmour|sarkozy|in[ée]ligibilit[ée]|"
+                       # 12/12 (leçon politique-internationale : mème « Netanyahu has lost power in Israel » proposé à Glitch2fou) :
+                       # la politique de TOUS les pays, en français et en anglais
+                       # (pas « senators » : les Ottawa Senators sont une équipe de hockey ; pas « la poutine » : un plat)
+                       r"s[ée]nats?|parlements?|parliament|premi(er|[èe]re) ministre|prime minister|chef d'[ée]tat|"
+                       r"netanyah[ou]u?|isra[ëeé]l\w*|gaza|hamas|hezbollah|sionis\w*|zionis\w*|palestin\w*|(?<!judd )trump|biden|kamala|obama|"
+                       r"(?<!la )(?<!une )(?<!de )(?<!ma )(?<!sa )(?<!ta )(?<!cette )poutine(?!\s+(?:maison|au|aux|à|végé|vegan|classique|qu[ée]b))|"
+                       r"putin|kremlin|zelensk[iy]+|maison[- ]blanche|white house|republicans?|r[ée]publicains|democrats?|"
+                       r"d[ée]mocrates|regime change|changement de r[ée]gime|crimes? de guerre|war crimes?|g[ée]nocides?|coup d'[ée]tat)\b", re.I)
 
 
 def sans_politique(clips):
@@ -1308,6 +1339,9 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
             compte, theme, mode, sujets, clips = e["compte"], e["theme"], e["mode"], e["sujets"], e["clips"]
             creneau = e["libres"].pop(0)
             matiere = None
+            trop = noms_repetes(cid, vids, creneau)      # leçon nom-repete-autour-du-creneau : les 4 vidéos d'avant CE créneau
+            if trop: print(f"  {creneau} : déjà dans 2 des 4 vidéos d'avant, exclus pour ce créneau : {', '.join(trop)}", flush=True)
+            reportes = []
             if mode == "actu":
                 # 09/12 (créateur : « on parle de l'autre sport qui fait le plus de buzz en ce moment ») : au créneau
                 # `autre_sport` de la chaîne, le sujet le plus chaud qui n'est PAS du foot passe en tête.
@@ -1317,6 +1351,7 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                         sujets.insert(0, sujets.pop(i)); print(f"  créneau autre sport : « {sujets[0][:60]} »", flush=True)
                 while sujets and not matiere:
                     s = sujets.pop(0)
+                    if not _hors_repetes(s, trop): reportes.append(s); continue        # gardé pour un créneau suivant
                     # 11/12 (créateur, badminton sorti sur Story2fou : « c'est pas l'audience, c'est pas la chaîne ») :
                     # une chaîne `sport_seul` ne traite aucun autre sport, à aucun créneau.
                     if compte.get("sport_seul") and AUTRE_SPORT.search(s) and compte["sport_seul"] == "foot":
@@ -1343,12 +1378,18 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                     peu = matiere_suffisante(theme, cl)
                     if peu: print(f"  « {s[:60]} » : {peu}, sujet suivant", flush=True); continue
                     matiere = {"sujet": s, "articles": arts, "clips": cl}
+                sujets[:0] = reportes
             elif mode == "compil" and len(clips) >= 2:
                 matiere = {"clips": [clips.pop(0) for _ in range(min(3, len(clips)))]}
             elif clips:
                 while clips and matiere_suffisante(theme, clips[:1], 8.0):       # un extrait de quelques secondes ne tient pas une vidéo
                     print("  clip trop court pour une vidéo :", clips.pop(0).get("url"), flush=True)
-                if clips: matiere = {"clips": [clips.pop(0)]}
+                i = next((k for k, o in enumerate(clips) if _hors_repetes(" ".join([str(o.get("texte") or ""),
+                          str(((o.get("vu") or {}).get("post") or {}).get("texte") or "")]), trop)), None)
+                if i is not None: matiere = {"clips": [clips.pop(i)]}
+                elif clips: print(f"  {creneau} : tous les clips restants parlent de {', '.join(trop)}", flush=True)
+            if not matiere and trop and (reportes or clips):     # il reste de la matière, mais qui répète CE créneau
+                print(f"  {creneau} laissé libre : tout ce qui reste parle de {', '.join(trop)}", flush=True); continue
             if not matiere: print("  plus de matière pour", cid, flush=True); e["fini"] = True; continue
             v = ecrire(cid, compte, theme, mode, matiere, creneau, vids)
             if not v: continue

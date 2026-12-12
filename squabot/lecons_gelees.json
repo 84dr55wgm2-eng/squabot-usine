@@ -3361,5 +3361,25 @@
   "motif": "clip écarté après compréhension|gros œil sur un clip jeté",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "politique-internationale": {
+  "id": "politique-internationale",
+  "symptome": "12/12 (relais) : un mème « Netanyahu has lost power in Israel » proposé à Glitch2fou est arrivé jusqu'au relais. Le filtre politique ne connaissait que la politique française.",
+  "regle": "La politique de tous les pays est interdite, en français et en anglais : chefs d'État et de gouvernement, partis, parlements, conflits (Israël, Gaza, Ukraine…), Maison-Blanche, crimes de guerre, génocide. Les faux amis restent permis : la poutine (le plat), Judd Trump (snooker), les Sénateurs d'Ottawa (hockey).",
+  "garde": "redacteur.POLITIQUE, utilisé par sans_politique, sans_compilation et le tri des sujets d'actu ; test_politique_internationale",
+  "etape": "redaction",
+  "motif": "politique étrangère|netanyahu|trump|poutine|israël",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
+ },
+ "nom-repete-autour-du-creneau": {
+  "id": "nom-repete-autour-du-creneau",
+  "symptome": "12/12 (relais) : trois demandes Speed pour Glitch2fou sur des créneaux voisins. La règle des noms répétés comptait les 4 dernières vidéos programmées (le stock futur), pas les 4 qui précèdent le créneau écrit, et « IShowSpeed » n'était pas « Speed ».",
+  "regle": "Pour chaque créneau, un nom propre déjà présent dans 2 des 4 vidéos qui le précèdent est exclu de ce créneau. Un nom contenu dans un autre (Speed dans IShowSpeed) compte pour les deux. Le sujet ou le clip écarté reste disponible pour un créneau suivant ; s'il ne reste que des noms répétés, le créneau reste libre plutôt que de répéter.",
+  "garde": "redacteur.noms_repetes(cid, vids, creneau) et _hors_repetes, appliqués créneau par créneau dans rediger ; sujet_varie fusionne aussi les alias ; test_nom_repete_autour_du_creneau",
+  "etape": "redaction",
+  "motif": "même nom sur des créneaux voisins|IShowSpeed et Speed",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
