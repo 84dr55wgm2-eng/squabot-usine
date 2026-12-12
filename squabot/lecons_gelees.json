@@ -3521,5 +3521,25 @@
   "motif": "doc trop lourd|doc chat lourd|relecture en double|doublon dans le doc|alléger le doc",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "doc-chat-sonnette": {
+  "id": "doc-chat-sonnette",
+  "symptome": "Demandes posées dans le Doc « Passerelle Chat » à 12 h 15 (Ottawa) et zéro réponse : aucune sonnette « 🔔 Claude » n'avait été tirée sur la PR n° 1 depuis 11 h 21, or la tâche ChatGPT de Chat-Passerelle ne se lève que sur elle (ou à son passage horaire). Le créateur : « zéro réponse de Chat, c'est pas normal ».",
+  "regle": "Tout envoi de demandes dans le Doc tire aussitôt la sonnette : un commentaire « 🔔 Claude → demandes NN, NN… » sur la PR n° 1, sans le texte des demandes, une fois par envoi. Pas d'envoi, pas de sonnette. Chat ne surveille pas le Doc en continu : sans sonnette il ne voit les demandes qu'à son prochain passage horaire.",
+  "garde": "doc_chat.sonner appelé par doc_chat.synchroniser quand des demandes sont postées ; test_doc_chat_sonnette.",
+  "etape": "passerelle",
+  "motif": "zéro réponse de chat|chat ne répond pas|chat ne voit pas|sonnette oubliée|pas de sonnette",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
+ },
+ "drive-quota-avant-depot": {
+  "id": "drive-quota-avant-depot",
+  "symptome": "Quota de 4 vidéos par jour envoyées à Gemini atteint : avant_publication déposait quand même la copie dans le Drive puis abandonnait sans la noter ; la même vidéo (9 Mo + planche) repartait toutes les 6 min, 11 doublons en une heure.",
+  "regle": "Un quota se regarde AVANT le travail coûteux (dépôt Drive, appel IA) et se compte une fois le travail fait. Les doublons déjà déposés (même nom) sont supprimés au nettoyage : seule la copie la plus récente reste, et tout fichier de plus de 36 h part.",
+  "garde": "passerelle.reste avant copie_legere dans avant_publication ; nettoyer_drive dédoublonne ; test_drive_quota_avant_depot.",
+  "etape": "passerelle",
+  "motif": "doublon drive|même vidéo déposée|drive plein|quota après dépôt|dépôt en boucle",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

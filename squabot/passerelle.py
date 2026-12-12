@@ -809,6 +809,14 @@ def autorise(e, cle, maxi):
     return True
 
 
+def reste(e, cle, maxi):
+    """Combien de messages de ce type on peut encore écrire aujourd'hui (heure de Paris), sans rien compter : à regarder
+    AVANT un travail coûteux (dépôt Drive), `autorise` ne comptant qu'une fois le travail fait."""
+    jour = datetime.datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d")
+    c = e.get("compteurs") or {}
+    return maxi if c.get("jour") != jour else max(0, maxi - c.get(cle, 0))
+
+
 def agenda(e):
     """Un message utile à tour de rôle, au plus un par quart d'heure."""
     import time
@@ -922,16 +930,28 @@ def copie_legere(v, e):
 def nettoyer_drive(e, heures=36):
     """09/12 (créateur : « mettre à jour le cloud où il y a les vidéos pour ménager le stockage ») : les copies allégées
     et planches déposées pour Gemini sont supprimées 36 h après dépôt (le verdict est rendu en quelques minutes).
-    Le bot ne voit que ses propres fichiers (accès drive.file) : rien d'autre du Drive ne peut être touché."""
+    Le bot ne voit que ses propres fichiers (accès drive.file) : rien d'autre du Drive ne peut être touché.
+    12/12 : un même nom déposé plusieurs fois (boucle du quota, leçon drive-quota-avant-depot) : seule la copie la plus
+    récente est gardée. → nombre de fichiers supprimés."""
     import requests
     jeton = _jeton_drive(); dossier = _dossier_drive(e, jeton); h = {"Authorization": f"Bearer {jeton}"}
     limite = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=heures)).strftime("%Y-%m-%dT%H:%M:%S")
-    r = requests.get("https://www.googleapis.com/drive/v3/files", headers=h, timeout=30, params={
-        "q": f"'{dossier}' in parents and createdTime < '{limite}' and trashed = false", "fields": "files(id,name)", "pageSize": 100})
-    r.raise_for_status(); n = 0
-    for f in r.json().get("files", []):
-        if requests.delete(f"https://www.googleapis.com/drive/v3/files/{f['id']}", headers=h, timeout=30).ok: n += 1
-    if n: print(f"  Drive : {n} ancien(s) fichier(s) supprimé(s)", flush=True)
+    fichiers, page = [], None
+    for _ in range(20):                                   # 20 pages de 200 au plus
+        p = {"q": f"'{dossier}' in parents and trashed = false", "fields": "nextPageToken,files(id,name,createdTime)",
+             "pageSize": 200, "orderBy": "createdTime desc"}
+        if page: p["pageToken"] = page
+        r = requests.get("https://www.googleapis.com/drive/v3/files", headers=h, timeout=30, params=p)
+        r.raise_for_status(); j = r.json(); fichiers += j.get("files", [])
+        page = j.get("nextPageToken")
+        if not page: break
+    jeter, vus = [], set()
+    for f in sorted(fichiers, key=lambda f: str(f.get("createdTime", "")), reverse=True):     # le plus récent d'abord
+        if f.get("name") in vus or str(f.get("createdTime", "")) < limite: jeter.append(f)
+        vus.add(f.get("name"))
+    n = sum(1 for f in jeter if requests.delete(f"https://www.googleapis.com/drive/v3/files/{f['id']}", headers=h, timeout=30).ok)
+    if n: print(f"  Drive : {n} fichier(s) supprimé(s) (anciens ou en double)", flush=True)
+    return n
 
 
 def avant_publication(e, n=2):
@@ -947,6 +967,9 @@ def avant_publication(e, n=2):
         except Exception: continue
         if v["id"] in vues or not v.get("video_url") or str(v.get("date_prevue", "")) < maintenant: continue
         if v.get("statut") not in ("prete", "envoyee"): continue
+        # 12/12 (leçon drive-quota-avant-depot) : le quota était regardé APRÈS le dépôt ; une fois les 4 du jour atteints,
+        # la même vidéo partait dans le Drive à chaque passage (toutes les 6 min), puis était abandonnée sans être notée.
+        if not reste(e, "avant_publication", 4): break
         liens = copie_legere(v, e)
         if not liens: continue
         lien, lien_p = liens
