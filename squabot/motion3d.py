@@ -352,7 +352,8 @@ def lignes_titre(texte, fort="", capitales=True):
         if len(t) <= 11 or len(ws) < 2: return [t]
         k = min(range(1, len(ws)), key=lambda i: max(len(" ".join(ws[:i])), len(" ".join(ws[i:]))))
         return [" ".join(ws[:k]), " ".join(ws[k:])]
-    if cle and len(mots) > 1 and mots[-1] is cle: lignes = deux(mots[:-1]) + [cle]
+    if len(" ".join(mots)) <= 11: lignes = [" ".join(mots)]            # titre court (« 29 JANVIER ») : une seule ligne, le mot fort en couleur dedans
+    elif cle and len(mots) > 1 and mots[-1] is cle: lignes = deux(mots[:-1]) + [cle]
     else: lignes = deux(mots); cle = cle if cle in lignes else (cle or "")
     return [l for l in lignes if l.strip()], (cle or "")
 
@@ -439,7 +440,7 @@ def preparer_titres(v, plans, dossier, fond=None):
         if not txt or p.get("type") in ("fiche", "compteur", "score", "numero") or p.get("_y3d"): continue
         debut = float(p.get("_debut") or 0); duree = max(1.2, min(2.8, float(p.get("_fin") or debut + 2.6) - debut))
         cles = [str(c) for c in (v.get("mots_cles") or [])]
-        fort = next((w.strip(".,!?…:;«»") for w in str(txt).split() if any(c.lower() == w.strip(".,!?…:;«»").lower().split("'")[-1] for c in cles)), "") or max(str(txt).split(), key=len).strip(".,!?…:;«»")
+        fort = next((w.strip(".,!?…:;«»") for w in str(txt).split() if any(c.lower() == w.strip(".,!?…:;«»").lower().split("'")[-1] for c in cles)), "") or next((w.strip(".,!?…:;«»") for w in str(txt).split() if any(ch.isdigit() for ch in w)), "") or max(str(txt).split(), key=len).strip(".,!?…:;«»")     # à défaut de mot-clé : le chiffre, sinon le mot le plus long
         yt = p.get("_y_titre"); haut = (960 - (float(yt) + 260)) / 1920 if yt else None
         if haut is None and fond: haut = hauteur_libre(fond, debut, duree)
         mov = titre(style, txt, duree, Path(dossier) / f"titre3d_{i}", fort=fort, haut=haut, deja=debut < 0.1)

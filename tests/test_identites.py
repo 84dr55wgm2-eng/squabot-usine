@@ -128,3 +128,13 @@ def test_sous_titres_jamais_minuscules():
     html = h.composition({"mots_cles": []}, mots, [{"_debut": 0, "_fin": 2, "_echelle": 0.7}], 2, style="ballon")
     assert "scale(0.92)" in html and "scale(0.7)" not in html
     assert "scale(0.7)" in h.composition({"mots_cles": []}, mots, [{"_debut": 0, "_fin": 2, "_echelle": 0.7}], 2, style="net")
+
+
+def test_titre_court_sur_une_ligne(monkeypatch, tmp_path):
+    """12/12 (essai n° 5 regardé) : « 29 JANVIER » tient sur une ligne, et le mot fort est le chiffre, pas le mot le plus long."""
+    from squabot import motion3d
+    assert motion3d.lignes_titre("29 janvier", "29") == (["29 JANVIER"], "29")
+    monkeypatch.setenv("SQUABOT_ESSAI_STYLE", "1"); vus = []
+    monkeypatch.setattr(motion3d, "titre", lambda style, txt, duree, sortie, **k: vus.append(k) or tmp_path / "t.mov")
+    motion3d.preparer_titres({"compte": "story2fou"}, [{"texte": "29 JANVIER", "_debut": 5, "_fin": 8}], tmp_path)
+    assert vus[0]["fort"] == "29" and not vus[0]["deja"]
