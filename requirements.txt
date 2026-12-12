@@ -23,3 +23,4 @@ google-auth
 trafilatura==2.4.0
 spylls==0.1.7              # Hunspell en Python pur : mots qui n'existent pas (orthographe.py)
 fonttools>=4.50      # titres en volume : fige la graisse d'une police variable
+skia-pathops>=0.8

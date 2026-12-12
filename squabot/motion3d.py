@@ -343,6 +343,11 @@ def _police_titre(style, cible, police=None):
         elif "fvar" in f:
             from fontTools.varLib import instancer
             instancer.instantiateVariableFont(f, {a.axisTag: a.defaultValue for a in f["fvar"].axes}, inplace=True)
+        try:                                                         # contours superposés (polices variables) : sinon lettres trouées en 3D
+            from fontTools.ttLib.removeOverlaps import removeOverlaps
+            removeOverlaps(f, ignoreErrors=True)
+        except Exception as e:
+            print("  titre 3D : contours non fusionnés,", str(e)[:60], flush=True)
         f.flavor = None; f.save(str(cible)); return cible
     except Exception as e:
         print("  titre 3D : police non préparée,", str(e)[:80], flush=True)
