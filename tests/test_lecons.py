@@ -6288,6 +6288,8 @@ def test_veille_sans_compte(tmp_path, monkeypatch):
     assert "if est_x(url): conf = _conf()" in src and '_cookies_netscape()] if est_x(url) else []' in src
     assert reseaux.est_reseau("https://www.instagram.com/reel/Dg1ukmBOGSV/") and not reseaux.est_reseau("https://x.com/a/status/1")
     assert "tiktok|instagram" in inspect.getsource(x.candidats)                                    # un clip déjà monté n'est pas repris
+    src = inspect.getsource(x.candidats)                       # le rédacteur rafraîchit la liste, sans perdre son temps sur 𝕏
+    assert "regarder_max" in src and 'if est_x(p["url"]) and compte_ko(): continue' in src and "themes.get(c.get(" in src
 
 
 def test_taille_titre_par_lignes():

@@ -800,7 +800,7 @@ def contexte(url):
     return post
 
 
-def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True):
+def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True, regarder_max=None):
     """Pour chaque chaîne active : les meilleurs posts récents de son thème avec une vidéo, pas encore utilisés.
     Les regarde (planche + paroles) pour que le cerveau écrive d'après les images. → data/x/candidats/<date>.json"""
     dossier = config.RACINE / "data" / "x"
@@ -845,11 +845,17 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True):
     sortie = dossier / "candidats" / f"{datetime.date.today()}.json"
     sortie.parent.mkdir(parents=True, exist_ok=True)
     sortie.write_text(json.dumps(choix, ensure_ascii=False, indent=1))
-    for cid, l in choix.items():
-        print(f"{cid} : {len(l)} posts candidats", flush=True)
-        if regarder_aussi:
-            for p in l:
+    regardes = 0
+    # 12/12 (𝕏 en panne, clips TikTok / Instagram) : le rédacteur rafraîchit la liste à chaque passage et ne regarde que
+    # quelques nouveaux clips (regarder_max), les plus viraux de chaque chaîne à tour de rôle
+    ordre = [(cid, p) for k in range(par_chaine) for cid, l in choix.items() if k < len(l) for p in [l[k]]]
+    for cid, l in choix.items(): print(f"{cid} : {len(l)} posts candidats", flush=True)
+    if regarder_aussi:
+        for cid, p in ordre:
+                if regarder_max is not None and regardes >= regarder_max: break
                 if (dossier / "vus" / p["id"] / "vu.json").exists(): continue
+                if est_x(p["url"]) and compte_ko(): continue          # compte 𝕏 refusé : ce clip ne se téléchargerait pas
+                regardes += 1
                 try: regarder(p["url"])
                 except Exception as e: print(f"  {p['url']} : impossible à regarder ({e})", flush=True)
     return choix

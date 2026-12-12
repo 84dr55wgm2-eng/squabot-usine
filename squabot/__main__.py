@@ -338,7 +338,7 @@ def main(a):
     elif cmd == "x":
         from . import x
         if a[1:2] == ["telecharger"]: print("\n".join(x.telecharger(a[2], a[3])))
-        elif a[1:2] == ["candidats"]: x.candidats()
+        elif a[1:2] == ["candidats"]: x.candidats(regarder_max=int(a[2]) if a[2:3] else None)
         elif a[1:2] == ["tendances"]: x.tendances_x()
         elif a[1:2] == ["regarder"]:
             for u in a[2:]: x.regarder(u)

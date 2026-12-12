@@ -57,6 +57,10 @@ jobs:
       - name: Entraîneur (directives par chaîne, 1 appel IA gratuit par chaîne et par jour)
         continue-on-error: true
         run: python -m squabot entraineur
+      - name: "Clips candidats frais (12/12 : TikTok et Instagram, 6 nouveaux regardés au plus)"
+        timeout-minutes: 20
+        continue-on-error: true
+        run: python -m squabot x candidats 6
       - name: Écrire les vidéos manquantes
         # 10/12 : coupé net à 120 min AVANT d'enregistrer => tout était perdu, aucune vidéo (leçon redacteur-sauve-meme-coupe).
         # L'écriture a son propre délai ; coupée ou non, la suite enregistre ce qui est déjà écrit.
@@ -78,7 +82,7 @@ jobs:
           git add -A data/analyse/passerelle_attente data/analyse/matiere_refusee.json 2>/dev/null || true
           git add -A data/analyse/passerelle_boite data/analyse/monid 2>/dev/null || true
           git add -A data/analyse/empreintes_clips.json 2>/dev/null || true
-          git add -A data/videos data/journal data/x/vus data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/creneaux.json data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes data/analyse/directives 2>/dev/null || git add -A data/videos data/journal data/x/vus data/etat.json
+          git add -A data/videos data/journal data/x/vus data/x/candidats data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/creneaux.json data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes data/analyse/directives 2>/dev/null || git add -A data/videos data/journal data/x/vus data/x/candidats data/etat.json
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
           git commit -m "Rédacteur : vidéos écrites [skip ci]"
           for i in 1 2 3 4 5; do git pull --rebase --autostash -X theirs origin main && git push && break; sleep $((i * 6)); done
