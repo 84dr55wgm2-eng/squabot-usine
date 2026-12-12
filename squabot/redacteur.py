@@ -1094,7 +1094,7 @@ def _frequences():
     """Veille 𝕏 récente : dans combien de posts chaque mot apparaît (préfixes de 5 lettres, sans accents), et les mots
     déjà lus en minuscules (donc des mots courants, pas des noms)."""
     if "df" not in _FREQ:
-        df, bas, n = {}, set(), 0
+        df, bas, n, hors_dieses = {}, set(), 0, set()
         for fx in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-8:]:
             try: posts = json.loads(fx.read_text())
             except Exception: continue
@@ -1102,27 +1102,71 @@ def _frequences():
                 n += 1; t = str(p.get("texte") or "")
                 for m in {w[:5] for w in re.findall(r"\w{3,}", _norm_slug(t))}: df[m] = df.get(m, 0) + 1
                 bas |= {_norm_slug(w) for w in re.findall(r"\b[a-zà-ÿ][\w'’-]{2,}", t)}
-        _FREQ["df"], _FREQ["bas"], _FREQ["n"] = df, bas, n
+                # hors mots-dièses et pseudos (« #mbappe » n'en fait pas un mot courant) : pour les noms de famille
+                hors_dieses |= {_nom(w)[:5] for w in re.findall(r"(?<![#@\w])[a-zà-ÿ][\w'’-]{2,}", t)}
+        _FREQ["df"], _FREQ["bas"], _FREQ["n"], _FREQ["minuscules"] = df, bas, n, hors_dieses
     return _FREQ["df"], _FREQ["bas"], _FREQ["n"]
+
+
+class NomsSujet(set):
+    """Les noms d'un sujet (préfixes de 5 lettres), avec leurs groupes : des mots à majuscule qui se suivent forment UN
+    nom (« Villa des Cœurs Brisés », « Lamine Yamal »). `du_sujet` : les groupes lus dans la ligne du sujet elle-même ;
+    `nom_de_famille` : le dernier mot du groupe suffit à le reconnaître (jamais lu en minuscules : « Mbappé », « Diaz »)."""
+    groupes, du_sujet, nom_de_famille = (), frozenset(), frozenset()
+
+
+LIANTS_NOM = {"de", "des", "du", "la", "le", "les", "of", "the", "et", "and", "del", "da", "di", "van", "von", "y", "el",
+              "do", "un", "une", "au", "aux"}
+
+
+def _nom(w):
+    return _norm_slug(w).replace("œ", "oe").replace("æ", "ae")
 
 
 def mots_distinctifs(sujet, arts=()):
     """Les mots qui désignent CE sujet : noms propres et sigles du sujet et des titres d'articles (« NBA », « Lanier »,
     « Emirates »). Un mot qu'on lit aussi en minuscules dans la veille (« Les », « Financement », « Quand ») ou qui revient
-    dans plus d'un post sur vingt (« FLASH », « Ligue ») ne distingue aucun sujet."""
+    dans plus d'un post sur vingt (« FLASH », « Ligue ») ne distingue aucun sujet.
+    12/12 (leçon prenom-seul-pas-un-sujet : « La Villa des Cœurs Brisés » livré avec un After Foot sur le PSG, relié par
+    « Kevin » — l'ex de Manon / Kevin Diaz — et « Villa » — Aston Villa) : on garde aussi les GROUPES de noms (un nom en
+    plusieurs mots compte en entier, même fait de mots courants) et ceux du sujet lui-même ; voir rapport."""
     df, bas, n = _frequences()
-    noms, larges = set(), set()
-    for t in [sujet] + [a.get("titre", "") for a in list(arts or ())[:3]]:
+    noms, larges, groupes = set(), set(), []
+    for ti, t in enumerate([sujet] + [a.get("titre", "") for a in list(arts or ())[:3]]):
         for bout in re.split(r"[:|.!?–—«»]", str(t)):
-            for k, w in enumerate(re.findall(r"[\w'’-]+", bout)):
-                w = re.sub(r"^[ldjnsLDJNS]['’]", "", w)              # « l'Emirates » → « Emirates »
+            groupe, fin = [], None
+            for k, m in enumerate(re.finditer(r"[\w'’-]+", bout)):
+                colle = fin is not None and not bout[fin:m.start()].strip()      # rien entre les deux mots (ni virgule ni « & »)
+                fin, w = m.end(), re.sub(r"^[ldjnsLDJNS]['’]", "", m.group(0))   # « l'Emirates » → « Emirates »
+                liant = w.lower() in LIANTS_NOM
+                if groupe and (not colle or not (w[:1].isupper() or liant)):
+                    groupes.append((ti, groupe)); groupe = []
                 if len(w) < 3 or not w[0].isupper(): continue
+                if not liant: groupe.append(_nom(w)[:5])
                 nu = _norm_slug(w)
                 if df.get(nu[:5], 0) > max(3, 0.05 * n): continue
-                if nu not in bas: noms.add(nu[:5])
+                if nu not in bas: noms.add(_nom(w)[:5])
                 # repli : sigle (« NBA », lu aussi en « #nba ») ou majuscule en cours de phrase (« la Cour des comptes »)
-                if w.isupper() or k > 0: larges.add(nu[:5])
-    return noms or larges
+                if w.isupper() or k > 0: larges.add(_nom(w)[:5])
+            if groupe: groupes.append((ti, groupe))
+    out = NomsSujet(noms or larges)
+    vus = {}                                   # groupe → lu dans la ligne du sujet ?
+    for ti, g in groupes:
+        g = tuple(dict.fromkeys(g))
+        vus[g] = vus.get(g, False) or ti == 0
+    # un groupe contenu dans un plus grand est le même nom (« Villa » dans « Villa des Cœurs Brisés », « Real » du sujet
+    # dans « Real Madrid » d'un article) ; puis un mot seul ne compte que s'il distingue le sujet
+    for g in sorted(vus, key=len):
+        plus = [h for h in vus if h != g and set(g) < set(h)]
+        if plus:
+            if vus[g]: vus[plus[0]] = True
+            del vus[g]
+    vus = {g: v for g, v in vus.items() if len(g) > 1 or g[0] in out}
+    out.groupes = tuple(vus)
+    out.du_sujet = frozenset(i for i, g in enumerate(out.groupes) if vus[g])
+    minuscules = _FREQ.get("minuscules", set())
+    out.nom_de_famille = frozenset(i for i, g in enumerate(out.groupes) if len(g) > 1 and g[-1] not in minuscules)
+    return out
 
 
 def en_rapport(sujet, arts, clips):
@@ -1144,7 +1188,17 @@ def rapport(mots, o):
     l'image). Sans mot distinctif, tout clip est en rapport."""
     if not mots: return True
     t = " ".join([str(o.get("texte") or ""), str(o.get("auteur") or ""), json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]])
-    return bool(mots & {w[:5] for w in re.findall(r"\w{3,}", _norm_slug(t))})
+    lus = {w[:5] for w in re.findall(r"\w{3,}", _nom(t))}
+    groupes = getattr(mots, "groupes", ())
+    if not groupes: return bool(mots & lus)
+    # 12/12 (leçon prenom-seul-pas-un-sujet) : un nom en plusieurs mots est vu par deux de ses mots, ou par son dernier
+    # s'il ne s'écrit jamais en minuscules (« Mbappé » pour « Kylian Mbappé » ; « Villa » seul n'est pas « Villa des Cœurs
+    # Brisés ») ; et il faut un nom du sujet lui-même, ou deux noms différents des articles (« Kevin » seul : n'importe
+    # quel Kevin).
+    trouves = {i for i, g in enumerate(groupes)
+               if (g[0] in lus if len(g) == 1 else len(set(g) & lus) >= 2 or (i in mots.nom_de_famille and g[-1] in lus))}
+    if trouves & mots.du_sujet: return True
+    return len(trouves) >= (2 if mots.du_sujet else 1)
 
 
 def trier_clip(o, mots, quand, sujet=""):

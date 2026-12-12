@@ -3391,5 +3391,15 @@
   "motif": "stock jeté au changement de thème|hors sujet pour cette chaîne",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "prenom-seul-pas-un-sujet": {
+  "id": "prenom-seul-pas-un-sujet",
+  "symptome": "12/12 (relais) : le sujet « La Villa des Cœurs Brisés » (Frigo Drama, people) est arrivé avec un seul clip, un After Foot de RMC sur le PSG. Il avait été relié au sujet par le prénom « Kevin » (l'ex de Manon dans l'article ; dans le clip, Kevin Diaz) et par le mot « Villa » (Aston Villa).",
+  "regle": "Un clip n'accompagne un sujet d'actu que s'il porte un nom du sujet lui-même, ou deux noms différents des articles. Un nom en plusieurs mots compte en entier : deux de ses mots, ou son nom de famille s'il ne s'écrit jamais en minuscules. « Villa » seul n'est pas « Villa des Cœurs Brisés », « Kevin » seul n'est pas l'ex de Manon.",
+  "garde": "redacteur.mots_distinctifs (groupes de noms, du_sujet, nom_de_famille) et redacteur.rapport, appliqués par trier_clip et en_rapport avant toute demande d'écriture ; test_prenom_seul_pas_un_sujet",
+  "etape": "redaction",
+  "motif": "clip d'un autre sujet relié par un prénom|nom partiel|Aston Villa",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
