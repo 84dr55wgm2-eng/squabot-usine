@@ -138,3 +138,15 @@ def test_titre_court_sur_une_ligne(monkeypatch, tmp_path):
     monkeypatch.setattr(motion3d, "titre", lambda style, txt, duree, sortie, **k: vus.append(k) or tmp_path / "t.mov")
     motion3d.preparer_titres({"compte": "story2fou"}, [{"texte": "29 JANVIER", "_debut": 5, "_fin": 8}], tmp_path)
     assert vus[0]["fort"] == "29" and not vus[0]["deja"]
+
+
+def test_matiere_choisie_selon_le_clip():
+    """12/12 (créateur : « il pourra lui-même alterner… en fonction de la couleur du clip pour la visibilité »)."""
+    from squabot import motion3d as m
+    assert len(m.VARIANTES["glitch"]) == 2 and len(m.VARIANTES["wtf"]) == 3
+    assert m.choisir_variante("ballon") is None
+    assert [m.choisir_variante("wtf", None, k) for k in range(3)] == m.VARIANTES["wtf"]      # sans mesure : on alterne
+    vert = m.choisir_variante("wtf", (60, 200, 30))                                         # fond vert : jamais la verte
+    assert vert is not m.VARIANTES["wtf"][2]
+    violet = m.choisir_variante("wtf", (150, 110, 240))                                     # fond violet : jamais la violette
+    assert violet is not None

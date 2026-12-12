@@ -365,6 +365,8 @@ def titre(style, texte, duree, sortie, fort="", haut=None, deja=False, variante=
     nm = outils / "node_modules"
     if not (nm / "three/build/three.module.js").exists(): return None
     sortie = Path(sortie).resolve().with_suffix(".mov")
+    if shutil.disk_usage(sortie.parent).free < 1.5e9:               # le rendu transparent écrit de gros fichiers temporaires
+        print("  titre 3D sauté : moins de 1,5 Go libres sur le disque", flush=True); return None
     projet = sortie.parent / f"titre3d_{sortie.stem}"; shutil.rmtree(projet, ignore_errors=True); projet.mkdir(parents=True)
     shutil.copy(nm / "gsap/dist/gsap.min.js", projet / "gsap.min.js")
     for f in ("three.module.js", "three.core.js"): shutil.copy(nm / "three/build" / f, projet / f)
@@ -401,6 +403,7 @@ def incruster(clip, titres, sortie):
                               "-pix_fmt", "yuv420p", "-c:a", "copy", str(sortie)], capture_output=True, text=True)
     if r.returncode != 0 or not Path(sortie).exists():
         print("  titre 3D non incrusté :", (r.stderr or "")[-200:], flush=True); return None
+    for m, _ in titres: Path(m).unlink(missing_ok=True)              # fichier transparent très lourd : inutile une fois collé
     return Path(sortie)
 
 def hauteur_libre(fond, debut, duree, bloc=0.26):
@@ -429,6 +432,37 @@ def hauteur_libre(fond, debut, duree, bloc=0.26):
     except Exception:
         return None
 
+# Matières validées par le créateur (12/12) : la 1re (None) est celle du gabarit ; le bot choisit selon la couleur du clip.
+VARIANTES = {
+    "glitch": [None, {"deg": [["#ff8ae6", "#39f5ff"], ["#fff36b", "#ff7a00"]], "cote": [0x5a2ad8, 0xb83a00], "r0": [.9, .1],
+                      "trait": "#12052e", "lueur": 1}],
+    "wtf": [None, {"deg": [["#ff9fd6", "#ff3d9a"], ["#d9ff4a", "#7bd600"]], "cote": [0xc21870, 0x4f9900], "trait": "#4a0630"},
+            {"deg": [["#b6ff3a", "#2fb800"], ["#d39bff", "#7a22e0"]], "cote": [0x1f7a00, 0x4a12a0], "trait": "#0d2e00"}],
+}
+TEINTES = {"glitch": ["#dfe6f5", "#39f5ff"], "wtf": ["#b48cff", "#ffb23a"]}   # couleurs des faces du gabarit (variante None)
+
+def _rvb(h): h = h.lstrip("#"); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+def couleur_zone(fond, debut, haut):
+    """Couleur moyenne (r, v, b) de la bande où ira le titre, ou None."""
+    y = max(0.0, min(0.64, 0.5 - (0.3 if haut is None else haut) - 0.18))
+    r = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{float(debut) + 0.4:.2f}", "-i", str(fond), "-frames:v", "1",
+                        "-vf", f"crop=iw:ih*0.36:0:ih*{y:.3f},scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+    return tuple(r.stdout[:3]) if r.returncode == 0 and len(r.stdout) >= 3 else None
+
+def choisir_variante(style, zone=None, rang=0):
+    """Matière la plus lisible sur ce clip : celle dont les faces sont les plus loin de la couleur du fond ; à écart
+    proche (ou sans mesure), on alterne d'un titre à l'autre pour ne pas se répéter."""
+    choix = VARIANTES.get(style)
+    if not choix: return None
+    if zone is None: return choix[rang % len(choix)]
+    def ecart(v):
+        faces = [c for paire in v["deg"] for c in paire] if v else TEINTES.get(style, ["#ffffff"])
+        return min(sum((a - b) ** 2 for a, b in zip(_rvb(c), zone)) ** 0.5 for c in faces)
+    notes = [ecart(v) for v in choix]; mieux = max(notes)
+    bons = [k for k, n in enumerate(notes) if n >= mieux - 25]
+    return choix[bons[rang % len(bons)]]
+
 STYLE_TITRE = {"story2fou": "ballon", "glitch2fou": "glitch", "wtfclub": "wtf", "frigodrama": "frigo"}
 MAX_TITRES = 3                                                         # ~50 s de calcul par titre
 
@@ -448,7 +482,9 @@ def preparer_titres(v, plans, dossier, fond=None):
         fort = next((w.strip(".,!?…:;«»") for w in str(txt).split() if any(c.lower() == w.strip(".,!?…:;«»").lower().split("'")[-1] for c in cles)), "") or next((w.strip(".,!?…:;«»") for w in str(txt).split() if any(ch.isdigit() for ch in w)), "") or max(str(txt).split(), key=len).strip(".,!?…:;«»")     # à défaut de mot-clé : le chiffre, sinon le mot le plus long
         yt = p.get("_y_titre"); haut = (960 - (float(yt) + 260)) / 1920 if yt else None
         if haut is None and fond: haut = hauteur_libre(fond, debut, duree)
-        mov = titre(style, txt, duree, Path(dossier) / f"titre3d_{i}", fort=fort, haut=haut, deja=debut < 0.1)
+        zone = couleur_zone(fond, debut, haut) if fond else None
+        mov = titre(style, txt, duree, Path(dossier) / f"titre3d_{i}", fort=fort, haut=haut, deja=debut < 0.1,
+                    variante=choisir_variante(style, zone, len(faits)))
         if mov:
             c = (0.5 - (0.3 if haut is None else haut)) * 1920        # centre du bloc de titre, en px
             p["_titre3d"] = str(mov); p["_titre3d_bande"] = (debut, debut + duree, c - 350, c + 350); faits.append((mov, debut))
