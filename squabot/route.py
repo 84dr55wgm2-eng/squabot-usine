@@ -162,7 +162,8 @@ def file_chat(base=None):
         if not sujet:
             q = d / "question.md"
             tete = next((x for x in (q.read_text().splitlines() if q.exists() else []) if x.strip() and not SIGNATURE.match(x)), "")
-            sujet = re.sub(r"^#+\s*(Demande\s+)?\d{2}\s*[—–-]\s*", "", tete).strip() or d.name[3:].replace("-", " ")
+            sujet = re.sub(r"^#+\s*(?:(?:Demande\s+)?\d{2}\s*[—–-]\s*)?", "", tete).strip() or d.name[3:].replace("-", " ")
+        sujet = re.sub(r"^#+\s*", "", sujet).strip() or d.name[3:].replace("-", " ")   # 12/12 : jamais de « # » en tête
         statut = statut_demande(d)
         cible = {"OUVERTE": "question.md", "TOUR 2": "claude.md", "TOUR 3": "claude-2.md"}.get(statut)
         cible = cible if cible and (d / cible).exists() else next(

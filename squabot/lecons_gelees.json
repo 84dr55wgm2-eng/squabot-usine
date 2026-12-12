@@ -3271,5 +3271,15 @@
   "motif": "regarde tout puis choisit",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "outil-conteste-avant-branchement": {
+  "id": "outil-conteste-avant-branchement",
+  "symptome": "12/12 : Claude a choisi Qwen3-TTS pour les voix des chaînes sans le soumettre à Chat (créateur : « T'as demandé à chat si on pouvait pas trouver mieux ? Stp je veux de la remise en question, je fais que le dire »).",
+  "regle": "Aucun outil (modèle, dépôt, service) n'est branché en production sans être inscrit dans passerelle-chat/choix-a-contester.md et contesté par Chat ; un essai comparatif sur les mêmes clips décide, et le chiffre est écrit dans la ligne.",
+  "garde": "test test_outil_conteste_avant_branchement : chaque paquet de requirements.txt figure dans le registre, et les consignes de Chat et du relais y renvoient",
+  "etape": "outils",
+  "motif": "outil imposé sans contestation",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
