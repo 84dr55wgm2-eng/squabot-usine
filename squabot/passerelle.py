@@ -94,7 +94,10 @@ def _pousser_boite(d):
         if g("commit", "-q", "-m", "boîte du relais", "--", "data/analyse/passerelle_boite").returncode: return False
         for _ in range(3):
             if g("push", "-q").returncode == 0: return True
-            g("pull", "-q", "--no-rebase", "--no-edit")
+            if g("pull", "-q", "--no-rebase", "--no-edit", "-X", "ours").returncode:
+                # 12/12 (leçon enregistrement-sans-conflit) : une fusion ratée laissée en plan bloquait tout le passage
+                # (34 min de travail perdues) ; on l'annule : la boîte partira avec l'enregistrement de fin (pousser.sh)
+                g("merge", "--abort"); return False
     except Exception as e:
         print("  boîte du relais non poussée :", str(e)[:80], flush=True)
     return False

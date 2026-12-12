@@ -3621,5 +3621,15 @@
   "motif": "passage de Chat sans réponse|vu : .* sans réponse|Doc plein",
   "depuis": "2026-12-12 21:55",
   "statut": "reglee"
+ },
+ "enregistrement-sans-conflit": {
+  "id": "enregistrement-sans-conflit",
+  "symptome": "Le 12/12 à 20 h 06 (UTC), les rédacteurs de Glitch2fou et Frigo Drama ont fini leurs scripts puis échoué à l'enregistrement : « CONFLICT (rename/rename) … could not apply … boîte du relais », puis 7 fois « Pulling is not possible because you have unmerged files » et « enregistrement impossible après 8 essais » : environ 34 minutes de travail perdues. Les ateliers qui tournent en même temps ajoutent et retirent des fichiers dans le même dossier (data/analyse/passerelle_boite/) ; git y devine des renommages, se bloque, et la boucle d'enregistrement ne sortait jamais du rebase raté.",
+  "regle": "Aucun atelier n'enregistre plus par « git pull » ou « git rebase ». Tous passent par outils/pousser.sh : il repart de la dernière version de main et y rejoue nos changements fichier par fichier, sans deviner de renommage (ajouté ou modifié par nous → notre version ; modifié des deux côtés → fusion ligne à ligne où notre version gagne ; retiré par nous → retiré ; le reste → la version de main). Un rebase ou une fusion laissés en plan sont annulés d'abord ; le travail local pas encore enregistré est gardé.",
+  "garde": "outils/pousser.sh (utilisé par outils/enregistrer_redaction.sh et par tous les ateliers .github/workflows) ; squabot/passerelle.py _pousser_boite annule une fusion ratée (merge --abort). Test test_enregistrement_sans_conflit : reproduit le conflit du 12/12 (deux variantes), vérifie qu'aucun atelier ne fait plus de git pull ni de git push nu.",
+  "etape": "systeme",
+  "motif": "enregistrement impossible|could not apply|Pulling is not possible|unmerged files",
+  "depuis": "2026-12-12 20:30",
+  "statut": "reglee"
  }
 }

@@ -29,5 +29,5 @@ jobs:
           if [ -d data/x/commentaires ]; then git add data/x/commentaires; fi
           git diff --cached --quiet && exit 0
           git commit -qm "Essai veille réseaux [skip ci]"
-          for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q && exit 0; sleep $((i * 5)); done
+          bash "$GITHUB_WORKSPACE/outils/pousser.sh" && exit 0
           exit 1

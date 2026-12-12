@@ -27,4 +27,4 @@ jobs:
           git add data/analyse/musiques_notes.json 2>/dev/null || exit 0
           git diff --cached --quiet && exit 0
           git commit -qm "Notes de la banque libre (écoute Gemini gratuite)"
-          for i in 1 2 3 4; do git pull -q --rebase --autostash && git push -q && break; sleep 5; done
+          bash "$GITHUB_WORKSPACE/outils/pousser.sh" || true

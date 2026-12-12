@@ -39,4 +39,4 @@ jobs:
         if: always()
         run: |
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add data/analyse/vision_etat.json && git commit -qm "Yeux du bot [skip ci]" && for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done || true
+          git add data/analyse/vision_etat.json && git commit -qm "Yeux du bot [skip ci]" && bash "$GITHUB_WORKSPACE/outils/pousser.sh" || true

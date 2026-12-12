@@ -864,7 +864,7 @@ LECONS_MINIMUM = [
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
     "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure", "planche-du-relais-gardee", "recidive-vers-chat",
-    "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois",
+    "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois", "enregistrement-sans-conflit",
 ]
 
 
@@ -8101,3 +8101,71 @@ def test_doc_chat_peu_a_la_fois(tmp_path):
     doc.repondre("29-recidive-a", long)                # la récidive répondue : la suivante prend SA réserve
     postees, _, _ = doc_chat.synchroniser(base, doc, maintenant=t0 + dt.timedelta(minutes=15))
     assert postees == ["30-recidive-b"]
+
+
+_SCENARIO_CONFLIT = r'''
+set -u
+D="$1"; POUSSER="$2"; ESSAIS="$3"; VARIANTE="$4"; cd "$D"
+git init -q --bare -b main origine.git
+cfg() { git config user.name t; git config user.email t@t; git config push.negotiate false; }
+git clone -q origine.git a 2>/dev/null; cd a; cfg
+mkdir -p boite; for i in $(seq 1 30); do echo "texte commun de la demande $i"; done > boite/1212-134607-glitch2fou-2026-12-13-1000.md
+head -c 3000 /dev/urandom > boite/glitch2fou-2026-12-13-1000-clip1.jpg
+printf 'ligne1\nligne2\nligne3\n' > partage.txt; echo garde > a_modifier.txt; echo garde > a_retirer.txt
+git add -A; git commit -qm init; git push -q origin main 2>/dev/null; cd ..
+git clone -q origine.git b 2>/dev/null; cd b; cfg; cd ../a
+git rm -q boite/1212-134607-glitch2fou-2026-12-13-1000.md boite/glitch2fou-2026-12-13-1000-clip1.jpg; mkdir -p boite
+for i in $(seq 1 30); do echo "texte commun de la demande $i"; done > boite/1212-142934-story2fou-2026-12-13-1230.md
+[ "$VARIANTE" = identique ] || echo "créneau 13-1230 de story2fou" >> boite/1212-142934-story2fou-2026-12-13-1230.md
+printf 'ligne1 AUTRE\nligne2\nligne3\n' > partage.txt; echo "modifié par l'autre" > a_retirer.txt; git rm -q a_modifier.txt
+git add -A; git commit -qm "autre atelier"; git push -q origin main 2>/dev/null; cd ../b
+git mv boite/1212-134607-glitch2fou-2026-12-13-1000.md boite/1212-145945-glitch2fou-2026-12-14-1230.md
+git mv boite/glitch2fou-2026-12-13-1000-clip1.jpg boite/glitch2fou-2026-12-14-1230-clip1.jpg
+echo ajout >> boite/1212-145945-glitch2fou-2026-12-14-1230.md
+printf 'ligne1 NOUS\nligne2\nligne3\n' > partage.txt; echo "modifié par nous" > a_modifier.txt; git rm -q a_retirer.txt
+mkdir -p videos/v1; echo '{"statut": "script"}' > videos/v1/video.json
+git add -A; git commit -qm "boîte du relais"
+git fetch -q origin main; git rebase -q -X theirs origin/main >/dev/null 2>&1 && echo "ANCIEN=passe" || { echo "ANCIEN=bloque"; git rebase --abort; }
+echo "en cours" > videos/v1/brouillon.txt; echo "modif locale" >> partage.txt      # travail pas encore enregistré
+bash "$POUSSER" "$ESSAIS"; echo "CODE=$?"
+echo "LOCAL=$(git status --short | tr '\n' ' ')"; echo "DERNIERE=$(tail -1 partage.txt)"
+cd ..; git clone -q origine.git c 2>/dev/null; cd c
+echo "FICHIERS=$(find . -path ./.git -prune -o -type f -print | sort | tr '\n' ' ')"
+echo "PARTAGE=$(head -1 partage.txt)"; [ -f a_modifier.txt ] && echo "MODIF=$(cat a_modifier.txt)"
+'''
+
+
+def test_enregistrement_sans_conflit(tmp_path):
+    """Leçon enregistrement-sans-conflit (12/12) : deux rédacteurs ont perdu 34 min de travail. Git a pris des fichiers
+    retirés et ajoutés dans la boîte du relais pour des renommages croisés, le rebase s'est arrêté et la boucle
+    d'enregistrement n'en est jamais sortie. Tous les ateliers enregistrent par outils/pousser.sh, qui rejoue nos
+    changements sur la dernière version de main sans deviner de renommage : notre version gagne, le fichier ajouté par
+    l'autre atelier reste, le travail local pas encore enregistré aussi."""
+    import inspect, re, subprocess
+    racine = Path(__file__).resolve().parents[1]
+    pousser = racine / "outils" / "pousser.sh"
+    scenario = tmp_path / "scenario.sh"; scenario.write_text(_SCENARIO_CONFLIT)
+    for variante in ("identique", "different"):     # identique : git y voyait un renommage exact (ajout de l'autre perdu)
+        d = tmp_path / variante; d.mkdir()
+        r = subprocess.run(["bash", str(scenario), str(d), str(pousser), "2", variante], capture_output=True, text=True, timeout=120)
+        sortie = dict(l.split("=", 1) for l in r.stdout.splitlines() if re.match(r"^[A-Z]+=", l))
+        assert sortie.get("ANCIEN") == "bloque", r.stdout + r.stderr      # le scénario reproduit bien le blocage du 12/12
+        assert sortie.get("CODE") == "0", r.stdout + r.stderr
+        fichiers = set(sortie["FICHIERS"].split())
+        assert {"./boite/1212-142934-story2fou-2026-12-13-1230.md",           # l'ajout de l'autre atelier est gardé
+                "./boite/1212-145945-glitch2fou-2026-12-14-1230.md", "./boite/glitch2fou-2026-12-14-1230-clip1.jpg",
+                "./videos/v1/video.json", "./a_modifier.txt"} <= fichiers, fichiers
+        assert not {"./boite/1212-134607-glitch2fou-2026-12-13-1000.md", "./a_retirer.txt"} & fichiers, fichiers
+        assert sortie["PARTAGE"] == "ligne1 NOUS" and sortie["MODIF"] == "modifié par nous", sortie
+        assert "M partage.txt" in sortie["LOCAL"] and "brouillon.txt" in sortie["LOCAL"], sortie   # rien de local perdu
+        assert sortie["DERNIERE"] == "modif locale", sortie
+    # aucun atelier n'enregistre sans le script commun (sauf les poussées forcées vers une branche à part)
+    for f in sorted((racine / ".github" / "workflows").glob("*.yml")) + sorted((racine / "outils").glob("*.sh")):
+        if f.name == "pousser.sh": continue
+        for n, l in enumerate(f.read_text().splitlines(), 1):
+            assert "git pull" not in l, f"{f.name}:{n} : {l.strip()[:120]}"
+            if "git push" in l:
+                assert re.search(r'git push -qf "https://x-access-token:[^"]*" (?!main\b)[\w-]+', l), f"{f.name}:{n} : {l.strip()[:120]}"
+    assert 'bash "$ICI/pousser.sh"' in (racine / "outils" / "enregistrer_redaction.sh").read_text()
+    from squabot import passerelle
+    assert '"merge", "--abort"' in inspect.getsource(passerelle._pousser_boite)

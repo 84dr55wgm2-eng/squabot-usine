@@ -2,6 +2,7 @@
 # 12/12 (leçon redaction-parallele) : enregistre dans le dépôt privé ce qu'un rédacteur (préparation, une chaîne, clips
 # candidats) a produit. Plusieurs rédacteurs poussent en même temps : rebase avec 8 essais et attente croissante.
 # Usage : bash outils/enregistrer_redaction.sh "message du commit"   (lancé depuis la racine de l'usine)
+ICI=$(cd "$(dirname "$0")" && pwd)
 cd donnees || exit 1
 git config user.name squabot && git config user.email squabot@users.noreply.github.com
 git add -A data/avatars 2>/dev/null || true
@@ -13,8 +14,6 @@ git add -A data/analyse/empreintes_clips.json 2>/dev/null || true
 git add -A data/videos data/journal data/x/vus data/x/candidats data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/creneaux.json data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes data/analyse/directives 2>/dev/null || git add -A data/videos data/journal data/x/vus data/x/candidats data/etat.json
 git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
 git commit -q -m "$1 [skip ci]"
-for i in 1 2 3 4 5 6 7 8; do
-  git pull -q --rebase --autostash -X theirs origin main && git push -q && { echo "enregistré (essai $i)"; exit 0; }
-  sleep $((i * 7))
-done
-echo "::warning::enregistrement impossible après 8 essais"; exit 1
+# 12/12 (leçon enregistrement-sans-conflit) : 34 min de travail perdues par deux rédacteurs sur un conflit de la boîte du
+# relais ; l'enregistrement passe désormais par le script commun, qui tranche les conflits sans rien perdre.
+bash "$ICI/pousser.sh" 8
