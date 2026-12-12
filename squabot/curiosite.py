@@ -24,6 +24,20 @@ MANQUES_FIXES = [
 ]
 
 
+# 12/12 (leçon curiosite-dans-les-regles) : la curiosité proposait de « contourner » une facture avec un proxy et un pool de
+# cookies. Jamais de piste qui enfreint nos règles de sécurité : filtrée avant ET après le tri, et rappelée à l'IA qui trie.
+INTERDIT = re.compile(r"(?i)proxy|cookie|\w2api\b|web.?api.?(wrapper|unofficial)|unofficial|non.?officiel|gpt4free|\bg4f\b|"
+                      r"jailbreak|crack|keygen|captcha|bypass|account.?pool|pool de comptes|auto.?login|billing|factur")
+# Une facture ou un quota épuisé a déjà sa solution (la passerelle, le reset) : ce n'est pas un blocage à contourner.
+QUOTA = re.compile(r"(?i)billing|factur|quota|resource.?exhausted|\b429\b|rate.?limit|plan and")
+REGLES_TRI = ("JAMAIS : proxy, cookies, API non officielle d'un site web, contournement de facturation ou de quota, robot qui "
+              "pilote un compte, piratage. Une piste qui en a besoin est rejetée.")
+
+
+def permise(x):
+    return not INTERDIT.search(" ".join(str(x.get(k) or "") for k in ("r", "d", "comment")))
+
+
 def manques(n=6, jour=None):
     """Causes d'échec récentes, défauts les plus fréquents de l'audit, puis manques fixes en rotation."""
     jour = jour if jour is not None else datetime.date.today().toordinal()
@@ -35,6 +49,7 @@ def manques(n=6, jour=None):
             except Exception: continue
             if x.get("fin") != "failure": continue
             c = re.sub(r"\s+", " ", x.get("cause") or "")[:160]
+            if QUOTA.search(c): continue
             cle = re.sub(r"[0-9]+", "#", c)[:50]
             if c and cle not in vus:
                 vus.add(cle); out.append(f"échec de {x.get('atelier')} : {c}")
@@ -85,10 +100,11 @@ def trier(manque, repos):
         r = _json("Manque du bot : " + manque + "\nDépôts GitHub candidats :\n" +
                   "\n".join(f"- {x['r']} ({x['s']}★, licence {x['l']}, MAJ {x['p']}) : {x['d']}" for x in repos) +
                   '\nGarde AU PLUS 2 dépôts réellement utiles ET de licence libre (MIT, Apache-2.0, BSD, MPL, GPL ok pour un outil externe), '
-                  'ni payant ni service en ligne. Pour chacun : comment le brancher en une phrase. JSON : '
+                  'ni payant ni service en ligne. ' + REGLES_TRI + ' Pour chacun : comment le brancher en une phrase. JSON : '
                   '{"gardes": [{"r": "owner/nom", "comment": "..."}]}')
         ok = {x["r"]: x for x in repos}
-        return [dict(ok[g["r"]], comment=str(g.get("comment", ""))[:260]) for g in r.get("gardes", []) if g.get("r") in ok][:2]
+        gardes = [dict(ok[g["r"]], comment=str(g.get("comment", ""))[:260]) for g in r.get("gardes", []) if g.get("r") in ok]
+        return [g for g in gardes if permise(g)][:2]
     except Exception as e:
         print("  tri impossible :", str(e)[:100], flush=True); return []
 
@@ -103,7 +119,7 @@ def tourner(envoyer=True):
         trouves = []
         for q in requetes(m):
             trouves += [x for x in chercher(q) if x["r"] not in deja]
-        uniques = list({x["r"]: x for x in trouves}.values())
+        uniques = [x for x in {x["r"]: x for x in trouves}.values() if permise(x)]
         gardes = trier(m, uniques)
         lignes.append(f"## {m}\n" + ("\n".join(f"- {g['r']} ({g['s']}★, {g['l']}) : {g['comment']}" for g in gardes) or "- rien de neuf"))
         for g in gardes: deja.add(g["r"]); tops.append((m, g))

@@ -3571,5 +3571,15 @@
   "motif": "revient malgré la correction",
   "depuis": "2026-12-12 18:25",
   "statut": "reglee"
+ },
+ "curiosite-dans-les-regles": {
+  "id": "curiosite-dans-les-regles",
+  "symptome": "La curiosité du jour a proposé de « contourner » une erreur de facturation Gemini avec un proxy inverse, une API non officielle et un pool de cookies (AIStudio2API, gemini-web2api-go, ccx).",
+  "regle": "Une piste qui enfreint nos règles de sécurité (proxy, cookies, API non officielle d'un site, contournement de facturation ou de quota, robot sur un compte, piratage) n'est jamais proposée. Une facture ou un quota épuisé a déjà sa solution (passerelle, attente du reset) : ce n'est pas un blocage à contourner.",
+  "garde": "curiosite.INTERDIT et permise() filtrent les dépôts avant et après le tri ; REGLES_TRI est dans la consigne du tri ; manques() ignore les échecs de facture ou de quota (QUOTA).",
+  "etape": "curiosite",
+  "motif": "proxy|cookie|2api",
+  "depuis": "2026-12-12 19:00",
+  "statut": "reglee"
  }
 }
