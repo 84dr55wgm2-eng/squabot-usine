@@ -427,6 +427,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             k += 1
         elif p.get("_y3d") and p.get("type") not in ("titre", "fiche", "compteur", "score"):
             pass                                     # 10/12 : le plan 3D porte déjà son texte, pas de titre posé dessus
+        elif p.get("_titre3d"):
+            pass                                     # 12/12 (essai) : ce titre est rendu en volume et incrusté après l'habillage
         elif p.get("texte") or p.get("type") == "titre":
             txt = p.get("texte") or p.get("grand") or ""
             petit = p.get("petit")

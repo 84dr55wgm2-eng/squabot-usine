@@ -101,3 +101,21 @@ def test_carte_image_le_texte_evite_le_sujet(monkeypatch):
     monkeypatch.setenv("SQUABOT_ESSAI_STYLE", "1")
     apres = P.cout_bandes(fr)
     assert apres["milieu"] > avant["milieu"] + 0.5 and abs(apres["bas"] - avant["bas"]) < 1e-6
+
+
+def test_titre_en_volume_essai_seulement(monkeypatch, tmp_path):
+    """12/12 : les titres en volume ne vivent qu'en essai ; hors essai rien n'est rendu et le titre plat reste."""
+    from squabot import motion3d, habillage_html
+    plans = [{"texte": "Il marque à la 97e", "_debut": 0, "_fin": 3}]
+    monkeypatch.delenv("SQUABOT_ESSAI_STYLE", raising=False)
+    assert motion3d.preparer_titres({"compte": "story2fou"}, plans, tmp_path) == [] and "_titre3d" not in plans[0]
+    monkeypatch.setenv("SQUABOT_ESSAI_STYLE", "1")
+    vus = []
+    monkeypatch.setattr(motion3d, "titre", lambda style, txt, duree, sortie, **k: vus.append((style, k)) or tmp_path / "t.mov")
+    faits = motion3d.preparer_titres({"compte": "story2fou", "mots_cles": ["97e"]}, plans, tmp_path)
+    assert len(faits) == 1 and plans[0]["_titre3d"] and vus[0][0] == "ballon" and vus[0][1]["deja"] and vus[0][1]["fort"] == "97e"
+    assert motion3d.preparer_titres({"compte": "inconnu"}, [{"texte": "x", "_debut": 0}], tmp_path) == []
+    assert motion3d.lignes_titre("Il marque à la 97e", "97e") == (["IL MARQUE", "À LA", "97E"], "97E")
+    assert motion3d.lignes_titre("Les pingouins font la queue", "queue", False)[0] == ["Les pingouins", "font la", "queue"]
+    assert set(motion3d.STYLE_TITRE.values()) == set(motion3d.TITRES) and all((habillage_html.ICI / "polices" / v[0]).exists() for v in motion3d.TITRES.values())
+    assert 'p.get("_titre3d")' in open(habillage_html.__file__).read()

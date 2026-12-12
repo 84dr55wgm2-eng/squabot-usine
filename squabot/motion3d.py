@@ -320,3 +320,106 @@ def chiffres_inventes(v, source=""):
         if plans: plans[0]["a"] = vide.get("a", plans[0].get("a"))
     if retires: v["plans"] = plans
     return retires
+
+
+# 12/12 (créateur : « tes polices, je suis toujours pas satisfait… lettrage maison, 3D, matières, niveau MrBeast ») : le titre
+# n'est plus une étiquette plate posée sur l'image mais un objet en volume, éclairé, avec la police et la matière de la chaîne,
+# rendu sur fond transparent puis incrusté sur le clip. Essai seulement tant que le créateur n'a pas validé.
+TITRES = {"ballon": ("BigShouldersDisplay.ttf", 900, True), "glitch": ("Oxanium.ttf", 800, True),
+          "wtf": ("Caprasimo.ttf", None, False), "frigo": ("AlfaSlabOne.ttf", None, True)}     # police, graisse figée, capitales
+
+def _police_titre(style, cible):
+    """Copie la police du style ; une police variable est figée à sa graisse forte (le moteur 3D lit des contours fixes)."""
+    from .habillage_html import ICI
+    nom, graisse, _ = TITRES[style]; src = ICI / "polices" / nom
+    if graisse:
+        try:
+            from fontTools.ttLib import TTFont
+            from fontTools.varLib import instancer
+            f = TTFont(str(src)); axes = {a.axisTag: a.defaultValue for a in f["fvar"].axes}; axes["wght"] = graisse
+            instancer.instantiateVariableFont(f, axes, inplace=True); f.save(str(cible)); return cible
+        except Exception as e:
+            print("  titre 3D : graisse non figée,", str(e)[:80], flush=True)
+    shutil.copy(src, cible); return cible
+
+def lignes_titre(texte, fort="", capitales=True):
+    """2 ou 3 lignes courtes, le mot fort seul sur la dernière quand c'est possible."""
+    mots = str(texte or "").replace("\n", " ").split()
+    if capitales: mots = [w.upper() for w in mots]; fort = str(fort or "").upper()
+    cle = next((w for w in mots if fort and w.strip(".,!?…:;«»\"'").endswith(fort.strip(".,!?"))), None)
+    def deux(ws):                                                  # une ligne si c'est court, sinon la coupe la plus équilibrée
+        t = " ".join(ws)
+        if len(t) <= 11 or len(ws) < 2: return [t]
+        k = min(range(1, len(ws)), key=lambda i: max(len(" ".join(ws[:i])), len(" ".join(ws[i:]))))
+        return [" ".join(ws[:k]), " ".join(ws[k:])]
+    if cle and len(mots) > 1 and mots[-1] is cle: lignes = deux(mots[:-1]) + [cle]
+    else: lignes = deux(mots); cle = cle if cle in lignes else (cle or "")
+    return [l for l in lignes if l.strip()], (cle or "")
+
+def titre(style, texte, duree, sortie, fort="", haut=None, deja=False):
+    """Rend le titre en volume sur fond transparent (.mov). → chemin, ou None (le plan garde alors son titre plat)."""
+    from .habillage_html import outil
+    outils = outil()
+    if outils is None or style not in TITRES or not str(texte or "").strip(): return None
+    nm = outils / "node_modules"
+    if not (nm / "three/build/three.module.js").exists(): return None
+    sortie = Path(sortie).resolve().with_suffix(".mov")
+    projet = sortie.parent / f"titre3d_{sortie.stem}"; shutil.rmtree(projet, ignore_errors=True); projet.mkdir(parents=True)
+    shutil.copy(nm / "gsap/dist/gsap.min.js", projet / "gsap.min.js")
+    for f in ("three.module.js", "three.core.js"): shutil.copy(nm / "three/build" / f, projet / f)
+    jsm = nm / "three/examples/jsm"
+    for f in ("loaders/TTFLoader.js", "loaders/FontLoader.js", "libs/opentype.module.js", "geometries/TextGeometry.js", "environments/RoomEnvironment.js"):
+        (projet / "jsm" / f).parent.mkdir(parents=True, exist_ok=True); shutil.copy(jsm / f, projet / "jsm" / f)
+    _police_titre(style, projet / "police_titre.ttf")
+    lignes, cle = lignes_titre(texte, fort, TITRES[style][2])
+    p = {"style": style, "lignes": lignes, "fort": cle}
+    if haut is not None: p["haut"] = float(haut)
+    if deja: p["deja"] = 1                                           # première image du Short : le titre y est déjà, entier
+    (projet / "index.html").write_text((GABARITS / "titre.html").read_text().replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
+                                       .replace("__DUREE__", f"{float(duree):.2f}"))
+    try:
+        r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(sortie), "-f", "30", "--format", "mov", "--quiet"],
+                           capture_output=True, text=True, cwd=outils, timeout=900)
+    except subprocess.TimeoutExpired:
+        print("  titre 3D trop long à rendre : le plan garde son titre plat", flush=True); return None
+    if r.returncode != 0 or not sortie.exists():
+        print("  titre 3D non rendu :", ((r.stdout or "") + (r.stderr or ""))[-300:], flush=True); return None
+    shutil.rmtree(projet, ignore_errors=True)
+    return sortie
+
+def incruster(clip, titres, sortie):
+    """Pose les titres transparents [(mov, début en s)] sur la vidéo, en une seule passe (son gardé). → chemin ou None."""
+    titres = [(m, d) for m, d in titres if m and Path(m).exists()]
+    if not titres: return None
+    cmd, fl, av = ["ffmpeg", "-loglevel", "error", "-y", "-i", str(clip)], [], "0:v"
+    for k, (m, d) in enumerate(titres, 1):
+        cmd += ["-itsoffset", f"{float(d):.2f}", "-i", str(m)]
+        fl.append(f"[{k}:v]scale=1080:1920,format=yuva444p[t{k}];[{av}][t{k}]overlay=0:0:eof_action=pass:format=auto[v{k}]"); av = f"v{k}"
+    r = subprocess.run(cmd + ["-filter_complex", ";".join(fl), "-map", f"[{av}]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+                              "-pix_fmt", "yuv420p", "-c:a", "copy", str(sortie)], capture_output=True, text=True)
+    if r.returncode != 0 or not Path(sortie).exists():
+        print("  titre 3D non incrusté :", (r.stderr or "")[-200:], flush=True); return None
+    return Path(sortie)
+
+STYLE_TITRE = {"story2fou": "ballon", "glitch2fou": "glitch", "wtfclub": "wtf", "frigodrama": "frigo"}
+MAX_TITRES = 3                                                         # ~50 s de calcul par titre
+
+def preparer_titres(v, plans, dossier):
+    """Essai (SQUABOT_ESSAI_STYLE) : rend en volume l'accroche et jusqu'à 2 autres titres ; le plan reçoit `_titre3d` et
+    l'habillage ne pose plus son titre plat. Sans effet hors essai ou si le rendu échoue."""
+    import os
+    style = STYLE_TITRE.get(v.get("compte"))
+    if not os.environ.get("SQUABOT_ESSAI_STYLE") or not style: return []
+    faits = []
+    for i, p in enumerate(plans):
+        if len(faits) >= MAX_TITRES: break
+        txt = p.get("texte") or (p.get("grand") if p.get("type") == "titre" else "")
+        if not txt or p.get("type") in ("fiche", "compteur", "score", "numero") or p.get("_y3d"): continue
+        debut = float(p.get("_debut") or 0); duree = max(1.2, min(2.8, float(p.get("_fin") or debut + 2.6) - debut))
+        cles = [str(c) for c in (v.get("mots_cles") or [])]
+        fort = next((w.strip(".,!?…:;«»") for w in str(txt).split() if any(c.lower() == w.strip(".,!?…:;«»").lower().split("'")[-1] for c in cles)), "") or max(str(txt).split(), key=len).strip(".,!?…:;«»")
+        yt = p.get("_y_titre"); haut = (960 - (float(yt) + 260)) / 1920 if yt else None
+        mov = titre(style, txt, duree, Path(dossier) / f"titre3d_{i}", fort=fort, haut=haut, deja=debut < 0.1)
+        if mov: p["_titre3d"] = str(mov); faits.append((mov, debut))
+    if faits: print(f"  titres en volume : {len(faits)} rendu(s)", flush=True)
+    return faits

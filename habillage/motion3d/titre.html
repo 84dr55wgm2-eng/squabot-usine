@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=1080, height=1920">
+<script src="gsap.min.js"></script>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<style>html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:transparent}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:transparent}
+#c{position:absolute;left:0;top:0;width:1080px;height:1920px;visibility:hidden}
+#c2{position:absolute;left:0;top:0;width:1080px;height:1920px;display:block}</style></head>
+<body><div id="root" data-composition-id="t3d" data-start="0" data-duration="__DUREE__" data-width="1080" data-height="1920">
+<canvas id="c" width="1080" height="1920"></canvas>
+<canvas id="c2" width="1080" height="1920" class="clip" data-start="0" data-duration="__DUREE__" data-track-index="1"></canvas></div>
+<script>
+(function(){
+  var D=__DUREE__, clock={t:0}, S={duree:D, clock:clock, rendre:null};
+  window.__t3d=S; window.__hf=window.__hf||{}; window.__hf.buildReady=window.__hf.buildReady||{};
+  window.__hf.buildReady["t3d"]=new Promise(function(ok){S.pret=ok;});
+  var tl=gsap.timeline({paused:true});
+  tl.to(clock,{t:D,duration:D,ease:"none",onUpdate:function(){ if(S.rendre) S.rendre(clock.t); }});
+  window.__timelines=window.__timelines||{}; window.__timelines["t3d"]=tl;
+})();
+</script>
+<script type="module">
+// Titre en volume incrusté sur le clip (fond transparent) : une matière et une police par chaîne, contour et ombre pour se détacher de l'image.
+import * as THREE from "./three.module.js";
+import {RoomEnvironment} from "./jsm/environments/RoomEnvironment.js"; import {TTFLoader} from "./jsm/loaders/TTFLoader.js"; import {Font} from "./jsm/loaders/FontLoader.js"; import {TextGeometry} from "./jsm/geometries/TextGeometry.js";
+const S=window.__t3d, P=__PARAMS__, D=S.duree, ST=P.style;
+const STYLES={
+ ballon:{acc:"#FFE500",penche:0.18,depth:.2,bev:[.06,.035,8],esp:.03,ih:1.34,ry:-0.1,haut:.3,trait:"#070b1c"},
+ glitch:{acc:"#39f5ff",penche:0,depth:.16,bev:[.05,.03,8],esp:.07,ih:1.32,ry:0.1,haut:.3,trait:"#0a0320"},
+ wtf:{acc:"#ffd166",penche:0,depth:.12,bev:[.16,.07,14],esp:.1,ih:1.38,ry:0.08,haut:.3,trait:"#2a0b55"},
+ frigo:{acc:"#ff8a1a",penche:0,depth:.16,bev:[.1,.05,12],esp:.05,ih:1.46,ry:0.08,haut:.3,trait:"#3a1403"}};
+const CFG=Object.assign({},STYLES[ST],{lignes:P.lignes,fort:P.fort||"",haut:P.haut==null?STYLES[ST].haut:P.haut});
+const W=1080,H=1920,R=new THREE.WebGLRenderer({canvas:document.getElementById("c"),antialias:true,alpha:true,preserveDrawingBuffer:true});
+R.setPixelRatio(1); R.setSize(W,H,false); R.setClearColor(0,0); R.outputColorSpace=THREE.SRGBColorSpace; R.toneMapping=THREE.NeutralToneMapping; R.toneMappingExposure=0.9;
+R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(32,W/H,0.1,100); cam.position.set(0,0,26);
+scene.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),0.03).texture; scene.environmentIntensity=ST==="glitch"?0.9:0.6;
+const cle=new THREE.DirectionalLight(0xffffff,1.5); cle.position.set(-2.5,5,14);  cle.shadow.mapSize.set(2048,2048);
+Object.assign(cle.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:1,far:40}); cle.shadow.radius=9; cle.shadow.bias=-0.0006; scene.add(cle);
+scene.add(new THREE.AmbientLight(0xffffff,0.25));
+const font=new Font(new TTFLoader().parse(await (await fetch("police_titre.ttf")).arrayBuffer()));
+const A=new THREE.Color(CFG.acc);
+const DEG={ballon:[['#ffffff','#b9c8e6'],['#fff01a','#ff8a00']],glitch:[['#ffffff','#9aa6ff'],['#8dfcff','#009dff']],wtf:[['#d2a8ff','#6a22d8'],['#ffe14a','#ff9500']],frigo:[['#fffaf0','#f0cf9c'],['#ffb02e','#e24a00']]};
+const COTE={ballon:[0x33405e,0xb86a00],glitch:[0x3a2aa8,0xff2e88],wtf:[0x5a1fc0,0xe08a00],frigo:[0xc79a62,0xb84a00]};
+function mats(fort){ const P=THREE.MeshPhysicalMaterial, c=COTE[ST][fort?1:0];
+  const R0={ballon:[.55,.24],glitch:[.85,.14],wtf:[0,.16],frigo:[0,.2]}[ST];
+  const f=new P({color:0xffffff,vertexColors:true,metalness:R0[0],roughness:R0[1],clearcoat:1,clearcoatRoughness:.08});
+  if(fort){ f.metalness=Math.min(f.metalness,.08); f.roughness=.34; f.clearcoat=.35; f.envMapIntensity=.45; }
+  if(ST==="glitch"){ f.iridescence=fort?0:.8; f.iridescenceIOR=1.5; if(fort){f.emissive=new THREE.Color(0x00c8ff);f.emissiveIntensity=.3;} }
+  const k=new P({color:c,metalness:ST==="glitch"||ST==="ballon"?.6:0,roughness:.3,clearcoat:1,clearcoatRoughness:.1});
+  if(ST==="glitch"&&fort){k.emissive=new THREE.Color(0xff2e88);k.emissiveIntensity=.9;}
+  return [f,k]; }
+const bloc=new THREE.Group(); scene.add(bloc); const lettres=[]; let y=0, lmax=0;
+const tailles=CFG.lignes.map(l=>l.trim()===CFG.fort?(ST==="wtf"?1.9:1.75):(CFG.fort&&l.includes(CFG.fort)&&ST==="ballon"?1.35:1));
+CFG.lignes.forEach((ligne,li)=>{ const s=tailles[li]; const g=new THREE.Group(); let x=0;
+  for(const mot of ligne.split(" ")){ const fort=mot===CFG.fort, k=(fort&&ST==="wtf")?1.25:1;
+    for(const ch of mot){ const geo=new TextGeometry(ch,{font,size:s*k,depth:CFG.depth*s,curveSegments:10,bevelEnabled:true,bevelThickness:CFG.bev[0]*s,bevelSize:CFG.bev[1]*s,bevelSegments:CFG.bev[2]});
+      geo.computeBoundingBox(); const bb=geo.boundingBox, l=bb.max.x-bb.min.x; geo.translate(-bb.min.x,0,-CFG.depth*s/2);
+      if(CFG.penche){ const p=geo.attributes.position; for(let i=0;i<p.count;i++) p.setX(i,p.getX(i)+p.getY(i)*CFG.penche); geo.computeVertexNormals(); }
+      { const p=geo.attributes.position, col=new Float32Array(p.count*3), G=DEG[ST][fort?1:0], c0=new THREE.Color(G[0]), c1=new THREE.Color(G[1]), c=new THREE.Color();
+        for(let i=0;i<p.count;i++){ const u=Math.min(1,Math.max(0,(p.getY(i)-bb.min.y)/(bb.max.y-bb.min.y))); c.copy(c1).lerp(c0,Math.pow(u,0.8)); col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b; }
+        geo.setAttribute("color",new THREE.BufferAttribute(col,3)); }
+      const m=new THREE.Mesh(geo,mats(fort)); m.castShadow=m.receiveShadow=true; m.position.x=x; m.userData={n:lettres.length,fort}; x+=l+CFG.esp*s; g.add(m); lettres.push(m); }
+    x+=0.32*s; }
+  x-=0.32*s; g.userData.l=x; g.children.forEach(m=>m.position.x-=x/2); y-= (li? s*CFG.ih:0); g.position.y=y; lmax=Math.max(lmax,x); bloc.add(g); });
+bloc.rotation.set(-0.1,CFG.ry,ST==="wtf"?0.04:0); bloc.updateMatrixWorld(true);
+{ const bx=new THREE.Box3().setFromObject(bloc), lv=2*26*Math.tan(16*Math.PI/180)*(W/H), hv=lv*H/W;
+  const e=Math.min(0.9*lv/(bx.max.x-bx.min.x), 0.36*hv/(bx.max.y-bx.min.y)); bloc.scale.setScalar(e); bloc.updateMatrixWorld(true);
+  const b2=new THREE.Box3().setFromObject(bloc); bloc.position.x-=(b2.max.x+b2.min.x)/2; bloc.position.y+= hv*CFG.haut-(b2.max.y+b2.min.y)/2; }
+const c2=document.getElementById("c2");
+const sil=document.createElement("canvas"); sil.width=W; sil.height=H;
+function habiller(){ const gl=document.getElementById("c"), g=sil.getContext("2d"); g.globalCompositeOperation="source-over"; g.clearRect(0,0,W,H); g.drawImage(gl,0,0);
+  g.globalCompositeOperation="source-in"; g.fillStyle=CFG.trait; g.fillRect(0,0,W,H);
+  const x=c2.getContext("2d"); x.clearRect(0,0,W,H);
+  x.filter="blur(22px)"; x.globalAlpha=.6; x.drawImage(sil,0,26); x.filter="none"; x.globalAlpha=1;
+  const r=ST==="wtf"?13:10; for(let i=0;i<32;i++){ const a=i/32*6.2832; x.drawImage(sil,Math.cos(a)*r,Math.sin(a)*r+4); }
+  if(ST==="glitch"){ x.globalCompositeOperation="lighter"; x.filter="blur(26px)"; x.globalAlpha=.55; x.drawImage(gl,0,0); x.filter="none"; x.globalAlpha=1; x.globalCompositeOperation="source-over"; }
+  x.drawImage(gl,0,0); }
+const ressort=x=>{x=Math.min(1,Math.max(0,x));return 1-Math.exp(-6.5*x)*Math.cos(9.5*x);};
+function rendre(t){ const fin=1-Math.min(1,Math.max(0,(t-(D-0.24))/0.2)); lettres.forEach(m=>{const a=(P.deja?1:ressort((t-m.userData.n*0.03)/0.6))*(0.9+0.1*fin); m.position.z=(1-a)*3; m.rotation.x=(1-a)*-1.2; m.scale.setScalar(Math.max(.001,a)*(1+(m.userData.fort?0.04*Math.sin(t*3):0)));});
+  R.render(scene,cam); habiller(); c2.style.opacity=String(fin); if(P.deja){ c2.style.transformOrigin="50% 32%"; c2.style.transform="scale("+(1+0.14*Math.pow(1-Math.min(1,t/0.35),3)).toFixed(4)+")"; } }
+S.rendre=rendre; rendre(S.clock.t); S.pret();
+</script></body></html>

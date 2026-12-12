@@ -1658,12 +1658,23 @@ def fabriquer(dossier, planche_seule=False):
         except Exception as e: print("  mesures du fond :", e, flush=True)
         for q in v["_plans"]:                    # 10/12 : fenêtres des plans 3D → hauteur de sous-titre imposée
             q["_y3d"] = [(u["debut"], u["fin"], Y3D[u["cle"]]) for u in q.get("_sous") or [] if u.get("cle") in Y3D]
+        titres3d = []
+        try:
+            from . import motion3d
+            if not anime: titres3d = motion3d.preparer_titres(v, v["_plans"], dossier)        # 12/12 (essai) : titres en volume
+        except Exception as e: print("  titres en volume :", e, flush=True)
         sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, style_h,
                                        (c or {}).get("nom", v["compte"]), srcs, th["style_visuel"].get("polices"))
         try:                                     # 04/12 (lot 2) : titre de l'accroche DERRIÈRE le sujet, s'il reste lisible
             from . import derriere
             derriere.appliquer(sortie, dossier / "fond.mp4", v["_plans"])
         except Exception as e: print("  texte derrière le sujet :", e, flush=True)
+        if titres3d:
+            try:
+                import shutil
+                pose = motion3d.incruster(sortie, titres3d, Path(dossier) / "avec_titres3d.mp4")
+                if pose: shutil.move(str(pose), str(sortie))
+            except Exception as e: print("  incrustation des titres en volume :", e, flush=True)
         try: candidats = miniature.images_cles(dossier / "fond.mp4", v["_plans"], dossier)   # images SANS textes
         except Exception as e: print("  images de miniature :", e, flush=True)
         (dossier / "fond.mp4").unlink(missing_ok=True)    # fond sans habillage : lourd, plus utile
