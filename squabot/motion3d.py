@@ -438,8 +438,13 @@ VARIANTES = {
                       "trait": "#12052e", "lueur": 1}],
     "wtf": [None, {"deg": [["#ff9fd6", "#ff3d9a"], ["#d9ff4a", "#7bd600"]], "cote": [0xc21870, 0x4f9900], "trait": "#4a0630"},
             {"deg": [["#b6ff3a", "#2fb800"], ["#d39bff", "#7a22e0"]], "cote": [0x1f7a00, 0x4a12a0], "trait": "#0d2e00"}],
+    "ballon": [None, {"deg": [["#fff3b0", "#e09a00"], ["#ffffff", "#c9d6ee"]], "cote": [0x8a5200, 0x33405e], "r0": [.85, .2],
+                      "trait": "#1a0f00"}],
+    "frigo": [None, {"deg": [["#ff5a3a", "#c21400"], ["#ffe04a", "#ffae00"]], "cote": [0x8a0c00, 0xc27a00], "r0": [0, .14],
+                     "trait": "#3a0500"}],
 }
-TEINTES = {"glitch": ["#dfe6f5", "#39f5ff"], "wtf": ["#b48cff", "#ffb23a"]}   # couleurs des faces du gabarit (variante None)
+TEINTES = {"glitch": ["#dfe6f5", "#39f5ff"], "wtf": ["#b48cff", "#ffb23a"], "ballon": ["#dfe6f5", "#ffb40d"],
+           "frigo": ["#f8e4c6", "#f07a17"]}   # couleurs des faces du gabarit (variante None)
 
 def _rvb(h): h = h.lstrip("#"); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 

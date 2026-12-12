@@ -144,7 +144,8 @@ def test_matiere_choisie_selon_le_clip():
     """12/12 (créateur : « il pourra lui-même alterner… en fonction de la couleur du clip pour la visibilité »)."""
     from squabot import motion3d as m
     assert len(m.VARIANTES["glitch"]) == 2 and len(m.VARIANTES["wtf"]) == 3
-    assert m.choisir_variante("ballon") is None
+    assert len(m.VARIANTES["ballon"]) == 2 and len(m.VARIANTES["frigo"]) == 2
+    assert m.choisir_variante("inconnu") is None
     assert [m.choisir_variante("wtf", None, k) for k in range(3)] == m.VARIANTES["wtf"]      # sans mesure : on alterne
     vert = m.choisir_variante("wtf", (60, 200, 30))                                         # fond vert : jamais la verte
     assert vert is not m.VARIANTES["wtf"][2]
