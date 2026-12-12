@@ -7,7 +7,7 @@ Trois façons d'écrire, choisies selon le thème de la chaîne :
 - « clip »  : un post vidéo (𝕏 ou Reddit) déjà regardé (planche + paroles), raconté plan par plan (Glitch2fou) ;
 - « compil » : 3 à 5 clips viraux commentés par notre voix (WTF Club : contenu viral transformé, règle du créateur) ;
 - « actu »  : un sujet chaud vérifié dans 2 articles lus, illustré de vraies photos libres (Story2fou)."""
-import base64, os, datetime as dt, html, json, re, urllib.parse, urllib.request
+import base64, os, datetime as dt, html, json, re, time, urllib.parse, urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from . import config, qualite, recette
@@ -109,7 +109,8 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     if exclus:
         rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I)
         out = [o for o in out if not rx.search(o["texte"])]
-    out = dans_univers(sans_ecran(sorted(out, key=lambda o: -o["vues"])), cid, theme)
+    # 12/12 (leçon trier-avant-comprendre) : compilations, sous-titres et politique écartés AVANT les questions aux IA
+    out = dans_univers(sans_ecran(sans_compilation(sorted(out, key=lambda o: -o["vues"]))), cid, theme)
     # 08/12 (leçon raconte-donc-montre, correctif rétroactif) : les meilleurs clips regardés avant que Gemini les
     # comprenne en entier sont regardés à nouveau (3 par passage, pour la clé payante) avant que le rédacteur écrive
     from .x import regarder as _regarder
@@ -118,7 +119,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
         if refaits >= 3: break
         if any(m.get("type") == "video" and not _compris(m) for m in o["vu"].get("medias", [])):
             refaits += 1
-            try: o["vu"] = _regarder(o["url"])
+            try: o["vu"] = _regarder(o["url"], tri=lambda v_, q_, o=o: trier_clip({**o, "vu": v_}, set(), q_))
             except Exception as e: print("  regard complet impossible :", o["url"][:80], str(e)[:80], flush=True)
     return out
 
@@ -172,6 +173,10 @@ def resume_clip(o, n=1):
 
 
 GROS_OEIL_PAR_SCRIPT = 2          # clips relus par le gros œil pour un script d'actu (≈ 6 min de carte chacun)
+# 12/12 (leçon trier-avant-comprendre) : un sujet ne mange plus tout le temps du rédacteur. Au-delà de ce temps passé à
+# regarder ses clips, on écrit avec ceux qu'on a ; jamais plus de CLIPS_ESSAIS clips regardés pour un même sujet.
+BUDGET_CLIPS_SUJET = 20 * 60
+CLIPS_ESSAIS = 10
 
 
 def _compris(m):
@@ -274,28 +279,50 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
             if (p.get("likes") or 0) < 10: raisons["peu aimé"] = raisons.get("peu aimé", 0) + 1; continue
             trouves[p["id"]] = p
         if raisons: print(f"    écartés : {raisons}", flush=True)
-    out = []
-    for p in sorted(trouves.values(), key=lambda p: -(p.get("likes") or 0))[:n + 3]:
+    out, essais, t0 = [], 0, time.time()
+    mots_sujet = mots_distinctifs(sujet, arts)
+    for p in sorted(trouves.values(), key=lambda p: -(p.get("likes") or 0)):
+        # 12/12 (leçon trier-avant-comprendre) : on s'arrête dès qu'on a assez de clips gardés, après CLIPS_ESSAIS clips
+        # regardés ou BUDGET_CLIPS_SUJET passées sur ce sujet (avec au moins un clip) — avant : 8 clips regardés en entier,
+        # compris puis passés au gros œil, et 6 jetés juste après (80 min pour un seul sujet de WTF Club).
+        if len(out) >= n + 3 or essais >= CLIPS_ESSAIS: break
+        if out and time.time() - t0 > BUDGET_CLIPS_SUJET:
+            print(f"  {time.time() - t0:.0f} s passées sur les clips de ce sujet : on écrit avec les {len(out)} gardés", flush=True); break
+        o = {"url": p["url"], "texte": p.get("texte") or "", "auteur": p.get("compte")}
+        if POLITIQUE.search(o["texte"]):      # la légende suffit : rien à télécharger
+            print(f"  clip écarté : politique — {p['url']}", flush=True); continue
         vu, d = _vu(p["url"])
+        if vu:                                # déjà regardé : les tris sur ce qu'on en sait, sans le regarder à nouveau
+            raison = trier_clip({**o, "vu": vu}, mots_sujet, "textes")
+            if not raison and not rapport(mots_sujet, {**o, "vu": vu}) and (vu.get("ecarte_tot") or all(
+                    _compris(m) for m in vu.get("medias", []) if m.get("type") == "video" and not m.get("ecarte"))):
+                raison = f"sans rapport avec « {str(sujet)[:50]} »"
+            if raison: print(f"  clip écarté (déjà regardé) : {raison} — {p['url']}", flush=True); continue
         vieux = vu and not any(t.get("pos") for m in vu.get("medias", []) for t in m.get("textes_ecran") or [])
         # 08/12 (leçon raconte-donc-montre) : clip regardé avant que Gemini le comprenne en entier → on le regarde à nouveau
-        vieux = vieux or (vu and any(m.get("type") == "video" and not _compris(m) for m in vu.get("medias", [])))
+        vieux = vieux or (vu and any(m.get("type") == "video" and not m.get("ecarte") and not _compris(m) for m in vu.get("medias", [])))
         if vu is None or vieux:              # regardé avant la lecture de la position du score : on regarde à nouveau
-            try: vu = x.regarder(p["url"], gros_oeil=False); d = _vu(p["url"])[1]
+            essais += 1
+            try: vu = x.regarder(p["url"], gros_oeil=False, tri=lambda v_, q_, o=o: trier_clip({**o, "vu": v_}, mots_sujet, q_, sujet))
             except Exception as e: print("  clip illisible :", p["url"], str(e)[:100], flush=True); continue
-        if vu and any(m.get("type") == "video" for m in vu.get("medias", [])):
-            out.append({"url": p["url"], "vu": vu, "dossier": d, "vues": p.get("vues") or 0, "texte": p.get("texte") or "",
-                        "auteur": p.get("compte")})
+            d = _vu(p["url"])[1]
+        if vu and not vu.get("ecarte_tot") and any(m.get("type") == "video" and not m.get("ecarte") for m in vu.get("medias", [])):
+            out.append({**o, "vu": vu, "dossier": d, "vues": p.get("vues") or 0})
     # 02/12 (créateur) : « on veut voir le vrai score dans le clip » → les clips où l'OCR lit un score incrusté passent devant
     def score_visible(o):
         return any(t.get("score") for m in o["vu"].get("medias", []) for t in m.get("textes_ecran") or [])
     # 07/12 (créateur, Højbjerg : « on n'a pas pu trouver le même clip en meilleure qualité ? ») : entre clips du même
     # événement, le plus net passe devant (définition réelle, puis débit) ; le score à l'écran reste prioritaire
     out.sort(key=lambda o: (not score_visible(o), -qualite_clip(o)))
-    out = sans_ecran(out, n + 3)[:n]
-    for o in out[:GROS_OEIL_PAR_SCRIPT]:                     # 10/12 : les clips qu'on va montrer sont relus par le gros œil (carte comptée)
-        v = x.approfondir(o["url"])
-        if v: o["vu"] = v
+    # 12/12 (leçon trier-avant-comprendre) : tout ce qui écarte un clip passe AVANT le gros œil (avant : 2 clips relus
+    # 9 min chacun sur la carte, puis jetés pour sous-titres ou « sans rapport »)
+    out = en_rapport(sujet, arts, sans_compilation(sans_ecran(out, n + 3)))[:n]
+    relire = out[:GROS_OEIL_PAR_SCRIPT]       # 10/12 : les clips qu'on va montrer sont relus par le gros œil (carte comptée)
+    if relire:                                # 12/12 : en même temps (deux cartes), pas l'un après l'autre
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=len(relire)) as pool:
+            for o, v in zip(relire, pool.map(lambda o: x.approfondir(o["url"]), relire)):
+                if v: o["vu"] = v
     print(f"  {len(out)} clip(s) de l'événement retenu(s), dont {sum(map(score_visible, out))} avec le score à l'écran", flush=True)
     return out
 
@@ -963,7 +990,7 @@ def sans_compilation(clips):
         d = max([m.get("duree") or 0 for m in (o.get("vu") or {}).get("medias") or [] if m.get("type", "video") == "video"] or [0])
         st = sous_titres_incrustes(o)
         if d > DUREE_MAX_CLIP: print(f"  clip écarté : vidéo de {d / 60:.0f} min (compilation) — {o.get('url', '')}", flush=True)
-        elif st: print(f"  clip écarté : sous-titres incrustés ({st} lus, ex. chinois) — {o.get('url', '')}", flush=True)
+        elif st: print(f"  clip écarté : sous-titres incrustés ({st} lus) — {o.get('url', '')}", flush=True)
         else: garde.append(o)
     try:                                     # 11/12 : le même extrait reposté sous un autre lien n'est pas un nouveau clip
         from . import reprise
@@ -1070,12 +1097,28 @@ def en_rapport(sujet, arts, clips):
     if not mots: return list(clips or [])
     garde = []
     for o in clips or []:
-        # tout ce que le bot sait du clip : légende, auteur, paroles, textes lus à l'écran, compréhension du clip
-        # (une légende réduite à un émoji n'écarte pas le but de Yamal : le score et les noms sont à l'image)
-        t = " ".join([str(o.get("texte") or ""), str(o.get("auteur") or ""), json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]])
-        if mots & {w[:5] for w in re.findall(r"\w{3,}", _norm_slug(t))}: garde.append(o)
+        if rapport(mots, o): garde.append(o)
         else: print(f"  clip écarté : sans rapport avec « {str(sujet)[:50]} » — {o.get('url', '')}", flush=True)
     return garde
+
+
+def rapport(mots, o):
+    """Un clip est-il en rapport avec le sujet ? Tout ce que le bot sait du clip : légende, auteur, paroles, textes lus à
+    l'écran, compréhension (une légende réduite à un émoji n'écarte pas le but de Yamal : le score et les noms sont à
+    l'image). Sans mot distinctif, tout clip est en rapport."""
+    if not mots: return True
+    t = " ".join([str(o.get("texte") or ""), str(o.get("auteur") or ""), json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]])
+    return bool(mots & {w[:5] for w in re.findall(r"\w{3,}", _norm_slug(t))})
+
+
+def trier_clip(o, mots, quand, sujet=""):
+    """12/12 (leçon trier-avant-comprendre) : le tri bon marché d'un clip, au moment où l'analyse le permet.
+    quand="textes" (textes de l'image lus) : sous-titres incrustés. quand="avant" (paroles et réponses lues, avant la
+    compréhension) : sans rapport avec le sujet. → raison d'écarter le clip, ou None."""
+    st = sous_titres_incrustes(o)
+    if st: return f"sous-titres incrustés ({st} lus)"
+    if quand != "textes" and not rapport(mots, o): return f"sans rapport avec « {str(sujet)[:50]} »"
+    return None
 
 
 def _norm_slug(s):

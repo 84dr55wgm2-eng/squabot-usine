@@ -3351,5 +3351,15 @@
   "motif": "sous-titre du clip encore lisible|sous-titres-source",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "trier-avant-comprendre": {
+  "id": "trier-avant-comprendre",
+  "symptome": "12/12 : le rédacteur WTF Club a tourné 80 min (délai dépassé) pour presque rien. Chaque clip était regardé en entier (planche, transcription, intérêt, compréhension de 1 à 6 min avec des IA saturées), deux étaient relus au gros œil (9 min chacun), puis 6 sur 8 étaient jetés juste après pour sous-titres incrustés ou « sans rapport avec le sujet ». Résultat : aucune vidéo WTF Club pour le 13 au 15/12.",
+  "regle": "Le tri bon marché passe avant le travail cher. Les sous-titres incrustés se jugent dès que les textes de l'image sont lus (ni transcription ni compréhension) ; le rapport avec le sujet se juge avant la compréhension ; tout ce qui écarte un clip (compilation, sous-titres, politique, reprise, écran filmé, sans rapport) passe avant le gros œil. Un clip déjà regardé est trié sur ce qu'on en sait, sans être regardé à nouveau. Un sujet a un budget : on s'arrête dès qu'on a assez de clips, après 10 clips regardés, ou après 20 min s'il y a au moins un clip. Les deux relectures au gros œil tournent en même temps.",
+  "garde": "x.regarder(tri=…) appelé quand=\"textes\" puis quand=\"avant\" ; redacteur.trier_clip et rapport ; clips_actu : BUDGET_CLIPS_SUJET, CLIPS_ESSAIS, filtres avant approfondir, gros œil en parallèle (oeil_gpu._VERROU sur le compteur de carte) ; clips_disponibles : sans_compilation avant sans_ecran. Test : test_trier_avant_comprendre.",
+  "etape": "redaction",
+  "motif": "clip écarté après compréhension|gros œil sur un clip jeté",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

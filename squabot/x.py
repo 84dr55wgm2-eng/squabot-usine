@@ -1041,9 +1041,13 @@ def plan_vu(media, debut, duree_plan=1.0):
         return debut, False
 
 
-def regarder(url, gros_oeil=None):
+def regarder(url, gros_oeil=None, tri=None):
     """« Regarde » un post avant d'écrire dessus : planche d'images minutées (1/s) + ce qui est dit dans la vidéo.
-    Résultat dans data/x/vus/<id>/ : planche_<n>.jpg et vu.json. Le script doit décrire CE QU'ON VOIT, plan par plan."""
+    Résultat dans data/x/vus/<id>/ : planche_<n>.jpg et vu.json. Le script doit décrire CE QU'ON VOIT, plan par plan.
+    12/12 (leçon trier-avant-comprendre : WTF Club, 80 min pour jeter APRÈS compréhension et gros œil 6 clips sur 8 —
+    sous-titres incrustés, sans rapport avec le sujet) : `tri(vu, quand)` → raison d'écarter le clip, ou None. Demandé dès
+    que les textes de l'image sont lus (quand="textes" : le média est laissé de côté, sans transcription ni intérêt), puis
+    avant la compréhension (quand="avant" : ni compréhension ni gros œil, vu["ecarte_tot"] dit pourquoi)."""
     import cv2
     from PIL import Image, ImageDraw
     tid = url.rstrip("/").split("/")[-1].split("?")[0]
@@ -1080,9 +1084,18 @@ def regarder(url, gros_oeil=None):
                       f"est regardée (note {note})", flush=True)
                 duree = vraie
             t_etape = time.time()
-        video_1 = video_1 or f
         pas = 0.5 if duree <= 40 else (1.0 if duree <= 90 else 2.0)        # plus d'images quand le clip est court
         coupes, textes = coupes_et_textes(f, duree)
+        raison = tri({"url": url, "medias": vu["medias"] + [{"n": k, "type": "video", "duree": round(duree, 1),
+                                                             "textes_ecran": textes}]}, "textes") if tri else None
+        if raison:                                # leçon trier-avant-comprendre : rien de plus sur un clip qu'on jettera
+            cap.release()
+            print(f"  clip écarté dès la lecture de l'image : {raison} (ni transcription, ni compréhension)", flush=True)
+            vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "ecarte": raison, "pas": pas,
+                                 "instants": [], "paroles": [], "coupes": coupes, "textes_ecran": textes, "planche": "", **entree})
+            _chrono("planche et coupes", t_etape)
+            continue
+        video_1 = video_1 or f
         instants = instants_planche(duree, pas, coupes)                 # chaque plan du clip a son image (leçon passage-ecrit-sur-une-image-vue)
         vignettes = []
         for t in instants:
@@ -1127,6 +1140,10 @@ def regarder(url, gros_oeil=None):
     except Exception as e: vu["post"] = {"erreur": str(e)[:160]}
     # 08/12 (créateur : « le bot est aveugle ») : Gemini regarde la 1re vidéo EN ENTIER avec le son → découpage minuté
     vid = [m for m in vu["medias"] if m.get("type") == "video" and not m.get("ecarte")]
+    raison = tri(vu, "avant") if tri and vid and video_1 else None
+    if raison:
+        vu["ecarte_tot"] = raison; vid = []
+        print(f"  clip écarté avant la compréhension : {raison} (ni compréhension, ni gros œil)", flush=True)
     if vid and video_1:
         from . import comprendre, oreille
         # 11/12 : l'oreille note les réactions (sifflet, choc, cri, foule) à la seconde ; seuils pas encore calibrés →

@@ -4,7 +4,7 @@ Gratuit tant qu'on reste dans le crédit mensuel offert (plafond de dépense à 
 dans data/analyse/gpu.json et s'arrête de lui-même à PLAFOND_H heures par mois. Sans clé Modal, sans crédit ou en cas
 d'échec, il renvoie None et le reste de la chaîne (IA gratuites, œil local) continue : le bot n'est jamais bloqué par lui.
 """
-import datetime as dt, json, os, subprocess, sys, tempfile, shutil
+import datetime as dt, json, os, subprocess, sys, tempfile, shutil, threading
 from pathlib import Path
 from . import config
 
@@ -17,6 +17,9 @@ MOTEUR = Path(__file__).resolve().parents[1]
 
 
 def _journal(): return config.RACINE / "data" / "analyse" / "gpu.json"
+
+
+_VERROU = threading.Lock()       # 12/12 : deux relectures au gros œil en même temps (rédacteur) ne s'écrasent pas le compteur
 
 
 def consomme(mois=None):
@@ -58,11 +61,12 @@ def regarder(mp4, consigne="", questions=(), delai=int(os.environ.get("SQUABOT_O
             out = json.loads(f.read_text()) if f.exists() else None
             if out and not any(str(x.get("texte") or "").strip() for x in out.get("reponses") or []) and not out.get("decoupage"):
                 out = None                                                   # il a tourné mais n'a rien dit : repli
-            try: h = json.loads(_journal().read_text())
-            except Exception: h = []
-            h.append({"quand": debut.strftime("%Y-%m-%d %H:%M"), "secondes": round(ecoule), "carte": CARTE, "modele": nom,
-                      "ok": bool(out and not out.get("erreur"))})
-            _journal().write_text(json.dumps(h[-500:], ensure_ascii=False, indent=0))
+            with _VERROU:
+                try: h = json.loads(_journal().read_text())
+                except Exception: h = []
+                h.append({"quand": debut.strftime("%Y-%m-%d %H:%M"), "secondes": round(ecoule), "carte": CARTE, "modele": nom,
+                          "ok": bool(out and not out.get("erreur"))})
+                _journal().write_text(json.dumps(h[-500:], ensure_ascii=False, indent=0))
             if out or not disponible(): break
             print(f"  gros œil : {nom} n'a pas répondu, repli", flush=True); f.unlink(missing_ok=True)
         if not out:
