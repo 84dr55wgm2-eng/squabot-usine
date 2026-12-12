@@ -1,5 +1,5 @@
 """12/12 — identités de chaîne (polices, sous-titres allégés), en essai tant que le créateur n'a pas validé."""
-import re
+import json, re
 from pathlib import Path
 
 from squabot import habillage_html as h
@@ -61,3 +61,27 @@ def test_un_seul_mot_fort_elision_comprise():
     assert "font-family:BigS" in html and "BigShouldersDisplay.ttf" in html
     avant = h.composition({"id": "x", "mots_cles": ["arbitre"]}, mots, plans, 3, "viral")
     assert "BigS" not in avant and "<i>" not in avant.split("<body>")[1], "le style de production ne bouge pas"
+
+
+def test_essais_drive_numerotes_sans_fuite(tmp_path, monkeypatch, capsys):
+    """Dossier « Essais Squabot » : vidéo + fiche numérotées, liens gardés dans le dépôt privé, rien d'imprimé."""
+    from squabot import config, essais, passerelle
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    envois = []
+    monkeypatch.setattr(passerelle, "_jeton_drive", lambda: "j")
+    monkeypatch.setattr(essais, "_dossier", lambda e, j: e.setdefault("dossier", "D"))
+    monkeypatch.setattr(essais, "_envoyer", lambda ch, nom, mime, d, j: envois.append((nom, mime, open(ch, "rb").read())) or "lien-" + nom)
+    mp4 = tmp_path / "v.mp4"; mp4.write_bytes(b"x")
+    assert essais.deposer(mp4, "a", "Quoi regarder", "LE BALLON – police") == 1
+    assert essais.deposer(mp4, "b", "Autre", "WTF – police") == 2
+    assert [n for n, _, _ in envois] == ["01 – LE BALLON – police.mp4", "01 – LE BALLON – police – À LIRE.txt",
+                                         "02 – WTF – police.mp4", "02 – WTF – police – À LIRE.txt"]
+    assert b"Quoi regarder" in envois[1][2]
+    e = json.loads((tmp_path / "data/essais/drive.json").read_text())
+    assert [x["n"] for x in e["essais"]] == [1, 2] and e["essais"][0]["avis"] is None
+    assert capsys.readouterr().out == "", "journaux publics : ni lien ni nom"
+    src = Path(h.__file__).parents[1]
+    assert "print" not in (src / "squabot/essais.py").read_text().split('"""', 2)[2]
+    at = (src / ".github/workflows/essai-drive.yml").read_text()
+    assert "essai_style.py" in at and "vitrine.py" not in at
+    assert 'os.environ["SQUABOT_VITRINE"] = "1"' in (src / "outils/essai_style.py").read_text(), "un essai n'est jamais publié"
