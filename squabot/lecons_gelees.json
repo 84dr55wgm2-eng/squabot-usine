@@ -3481,5 +3481,15 @@
   "motif": "JSON illisible",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "chat-ecrit-sur-main": {
+  "id": "chat-ecrit-sur-main",
+  "symptome": "Chat-Passerelle a répondu dix heures durant (12/12, 1 h 41 → 11 h 15 Ottawa) sur la branche de la sonnette passerelle-chat-signal, dont la copie de la file était périmée : il a répondu deux fois à la 06, déjà traitée, et jamais aux demandes 18 à 28. Rien n'arrivait sur main, la file semblait muette.",
+  "regle": "Chat lit et écrit uniquement sur main. La branche de la sonnette ne sert qu'aux commentaires de la PR n° 1 ; elle porte un avis qui renvoie vers main. Toute réponse de Chat posée sur cette branche est recopiée sur main automatiquement (premier nom libre, une seule fois) et la file le signale pendant 24 h.",
+  "garde": "route.importer_sonnette() appelée par route.rendre() à chaque tour de la passerelle (~5 min) ; empreintes dans passerelle-chat/.sonnette-importes ; alerte passerelle-chat/.sonnette-alerte affichée en tête de file.md ; file.md et LISEZ-MOI.md disent « uniquement sur main ».",
+  "etape": "passerelle",
+  "motif": "chat|branche|sonnette|passerelle-chat-signal|muet",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

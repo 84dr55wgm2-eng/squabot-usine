@@ -211,6 +211,49 @@ def relancer(base=None):
     return faits
 
 
+BRANCHE_SONNETTE = "passerelle-chat-signal"
+REPONSE_CHAT = re.compile(r"passerelle-chat/(\d{2}-[^/]+)/reponse(?:-\d+)?\.md$")
+
+
+def importer_sonnette(racine=None):
+    """12/12 (leçon chat-ecrit-sur-main) : Chat-Passerelle a répondu dix heures durant sur la branche de la sonnette, dont
+    la copie de la file était périmée (la 06, déjà traitée, deux fois ; rien sur les demandes 18 à 28). Toute réponse de
+    Chat posée sur cette branche est recopiée sur main, au premier nom libre (reponse.md, reponse-2.md…), une seule fois
+    (empreintes gardées dans passerelle-chat/.sonnette-importes). → [(dossier, fichier écrit)]."""
+    import subprocess
+    from pathlib import Path
+    racine = Path(racine or config.RACINE)
+    base = racine / "passerelle-chat"
+    if not (racine / ".git").exists() or not base.exists(): return []
+    def git(*a):
+        try: return subprocess.run(["git", "-C", str(racine), *a], capture_output=True, text=True, timeout=90)
+        except (OSError, subprocess.TimeoutExpired): return subprocess.CompletedProcess(a, 1, "", "")
+    ref = f"refs/remotes/origin/{BRANCHE_SONNETTE}"
+    if git("fetch", "-q", "origin", f"+refs/heads/{BRANCHE_SONNETTE}:{ref}").returncode != 0: return []
+    registre = base / ".sonnette-importes"
+    deja = set(registre.read_text().split()) if registre.exists() else set()
+    faits, vus = [], set()
+    for ligne in git("ls-tree", "-r", ref, "--", "passerelle-chat").stdout.splitlines():
+        try:
+            meta, chemin = ligne.split("\t", 1); blob = meta.split()[2]
+        except (ValueError, IndexError): continue
+        m = REPONSE_CHAT.match(chemin)
+        if not m or blob in deja: continue
+        d = base / m.group(1)
+        if not d.is_dir(): continue
+        vus.add(blob)
+        if blob in {git("hash-object", str(x)).stdout.strip() for x in d.glob("reponse*.md")}: continue
+        texte = git("cat-file", "-p", blob).stdout
+        nom = next((n for n in ("reponse.md", *(f"reponse-{k}.md" for k in range(2, 10))) if not (d / n).exists()), None)
+        if not texte.strip() or not nom: continue
+        (d / nom).write_text(texte)
+        faits.append((d.name, nom))
+    if vus: registre.write_text("\n".join(sorted(deja | vus)) + "\n")
+    if faits:
+        (base / ".sonnette-alerte").write_text(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M+00:00") + " " + " ".join(f"{n}/{f}" for n, f in faits) + "\n")
+    return faits
+
+
 def file_chat(base=None):
     """Refait passerelle-chat/file.md depuis les dossiers NN-nom/ ; garde les sujets déjà écrits. → le texte."""
     from pathlib import Path
@@ -251,6 +294,8 @@ def file_chat(base=None):
         lignes.append(f"| {num} | [{sujet.replace('|', '/')}]({d.name}/{cible}) | {statut} |")
     texte = "\n".join([
         "# File des demandes à Chat — refaite automatiquement, ne pas l'écrire à la main", "",
+        "**Tout se passe sur la branche `main`** : lis et écris uniquement là (la branche `passerelle-chat-signal` ne sert "
+        "qu'à la sonnette, sa copie est périmée).", "",
         "Le statut se lit dans les fichiers du dossier : OUVERTE (question seule) → réponds dans `reponse.md` · "
         "TOUR 2 (`claude.md`) → `reponse-2.md` · TOUR 3 (`claude-2.md`) → `reponse-3.md` · TOUR 4 (`claude-3.md`) → "
         "`reponse-4.md` · RÉPONDUE : Claude vérifie · une réponse sans 3 dépôts ou outils avec leur lien est relancée "
@@ -258,6 +303,14 @@ def file_chat(base=None):
         "TRAITÉE (`traitee.md`) : vérifié et branché. « lourde » (`codex.md`) : Codex d'abord ; sans réponse 6 h après "
         "l'heure de la question, Chat-Passerelle la prend.", "",
         "| N° | Sujet | Statut |", "|----|-------|--------|", *lignes, ""])
+    alerte = base / ".sonnette-alerte"
+    if alerte.exists():
+        quand, *quoi = alerte.read_text().split()
+        try: recent = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(quand) < dt.timedelta(hours=24)
+        except (ValueError, TypeError): recent = False
+        if recent:
+            texte = texte.replace("| N° | Sujet | Statut |", f"**⚠ Tu as écrit sur la branche de la sonnette (le {quand[8:10]}/{quand[5:7]} à {quand[11:16]} UTC) : "
+                                  f"{', '.join(quoi)} recopié sur main. Écris uniquement sur `main`.**\n\n| N° | Sujet | Statut |", 1)
     if base.exists(): f.write_text(texte)
     return texte
 
@@ -338,6 +391,7 @@ def rendre():
     taches, erreurs = lire()
     if dossier().exists(): (dossier() / "TABLEAU.md").write_text(tableau(taches, erreurs) + "\n")
     if (config.RACINE / "passerelle-chat").exists():
+        for nom, fichier in importer_sonnette(): print(f"Chat a écrit sur la branche de la sonnette : {nom}/{fichier} recopié sur main")
         for nom, fichier, raison in relancer(): print(f"relance automatique de Chat : {nom}/{fichier} ({raison})")
         file_chat()
     if (config.RACINE / ".git").exists(): proteger()
