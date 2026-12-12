@@ -408,17 +408,21 @@ def hauteur_libre(fond, debut, duree, bloc=0.26):
     try:
         import cv2
         from . import placement
-        cap = cv2.VideoCapture(str(fond)); fps = cap.get(cv2.CAP_PROP_FPS) or 30; boites, tetes = [], []
+        cap = cv2.VideoCapture(str(fond)); fps = cap.get(cv2.CAP_PROP_FPS) or 30; boites, tetes, ecrits = [], [], []
         for t in (debut + 0.1, debut + duree / 2, debut + duree - 0.2):
             cap.set(cv2.CAP_PROP_POS_FRAMES, int(max(0, t) * fps)); ok, fr = cap.read()
             if not ok: continue
             b = placement.sujets(fr); boites += b; tetes += [(x1, y1, x2, y1 + (y2 - y1) * 0.35) for (x1, y1, x2, y2) in b]
+            H_, W_ = fr.shape[:2]
+            frac = lambda r: [(x / W_, y / H_, (x + w) / W_, (y + h) / H_) for (x, y, w, h) in r]
+            tetes += frac(placement.visages(fr))                           # vrais visages
+            ecrits += [q for q in frac(placement.textes(fr)) if (q[2] - q[0]) > 0.25]     # gros textes déjà dans le clip (pas les filigranes)
         cap.release()
-        if not boites: return None
+        if not boites and not ecrits: return None
         choix = []
         for haut in (0.3, -0.2):                                       # tiers haut, ou tiers bas (au-dessus des boutons de YouTube, hors des sous-titres du milieu)
             c = 0.5 - haut; a, b = c - bloc / 2, c + bloc / 2
-            choix.append((placement.couverture(boites, a, b) + 1.5 * placement.couverture(tetes, a, b), haut))
+            choix.append((placement.couverture(boites, a, b) + 1.5 * placement.couverture(tetes, a, b) + 1.5 * placement.couverture(ecrits, a, b), haut))
         mini = min(c for c, _ in choix)
         return next(h for c, h in choix if c <= mini + 0.04)
     except Exception:
