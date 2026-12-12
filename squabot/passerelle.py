@@ -186,19 +186,27 @@ def reponses_relais():
     except Exception: return ""
 
 
-def ecrire(texte, s=None, complet=None):
+def ecrire(texte, s=None, complet=None, doc=True):
     if texte.startswith("QUESTION") and deja_posee(texte):
         print("  question déjà posée (réponse en mémoire), pas renvoyée", flush=True); return
-    en_boite(texte, complet)
-    if os.environ.get("SQUABOT_SANS_DOC") == "1": return               # relais seul : rien n'est écrit dans le Doc
-    if relais_actif() and texte.startswith("SCRIPT À ÉCRIRE"): return   # le relais écrit les scripts : le quota du chat Gemini est gardé pour regarder les vidéos
-    s = s or _session(); i = doc_id(s)
-    if len(texte) > 7000: texte = texte[:7000] + "\n(coupé par le bot : 7 000 caractères au maximum par message)"
-    fin = s.get(f"https://docs.googleapis.com/v1/documents/{i}").json()["body"]["content"][-1]["endIndex"] - 1
-    h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
-    r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": [
-        {"insertText": {"location": {"index": max(1, fin)}, "text": f"\n[BOT {h}] {_gros(texte)}\n"}}]})
-    r.raise_for_status()
+    dans_boite = en_boite(texte, complet)
+    if os.environ.get("SQUABOT_SANS_DOC") == "1" or not doc: return    # relais seul : rien n'est écrit dans le Doc
+    # 12/12 (leçon gemini-chat-ecrit-aussi, créateur : « si t'as besoin de Gemini parle avec lui via sa passerelle ») :
+    # pendant le relais, les demandes de script n'allaient plus du tout au chat Gemini (quota gardé « pour regarder les
+    # vidéos ») alors que son forfait était à 0 %. Elles vont désormais aux DEUX : le premier qui répond écrit le créneau,
+    # l'autre réponse est refusée au rangement (« créneau déjà rempli »).
+    try:
+        s = s or _session(); i = doc_id(s)
+        if len(texte) > 7000: texte = texte[:7000] + "\n(coupé par le bot : 7 000 caractères au maximum par message)"
+        fin = s.get(f"https://docs.googleapis.com/v1/documents/{i}").json()["body"]["content"][-1]["endIndex"] - 1
+        h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
+        r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": [
+            {"insertText": {"location": {"index": max(1, fin)}, "text": f"\n[BOT {h}] {_gros(texte)}\n"}}]})
+        r.raise_for_status()
+    except Exception as e:
+        if dans_boite and relais_actif():   # le relais a la demande : un Doc injoignable ne bloque jamais l'écriture
+            print(f"  Doc Passerelle injoignable ({type(e).__name__}) : la demande reste au relais", flush=True); return
+        raise
 
 
 def consignes(s=None):
@@ -326,12 +334,20 @@ def recolter():
     except Exception as e: print("  refus des conseillers :", str(e)[:200], flush=True)
     try: doc = lire()
     except Exception as ex: print("  Doc illisible, réponses du relais seules :", str(ex)[:100], flush=True); doc = ""
-    nouv = [l.strip() for l in (doc + "\n" + reponses_relais()).splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
+    du_doc = [l.strip() for l in doc.splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
+    nouv = list(dict.fromkeys(du_doc + [l.strip() for l in reponses_relais().splitlines()
+                                        if l.strip().startswith("[GEMINI") and l.strip() not in deja]))
+    try: gemini_muet(doc, bool(du_doc))
+    except Exception as ex: print("  surveillance de Gemini :", str(ex)[:120], flush=True)
     if nouv:
         try:                                        # 09/12 : « Gemini a répondu » est mémorisé (voir chat_disponible)
-            e = _etat(); e["gemini_vu"] = datetime.datetime.now(datetime.timezone.utc).isoformat(); _sauver_etat(e)
+            e = _etat(); quand = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            # 12/12 : seules les lignes du Doc prouvent que GEMINI répond ; celles du relais faisaient croire qu'il était là
+            if du_doc: e["gemini_vu"] = quand
+            else: e["relais_vu"] = quand
+            _sauver_etat(e)
         except Exception: pass
-        noter_retour("chat")
+        if du_doc: noter_retour("chat")
         try: relancer_si_flou(nouv)
         except Exception as e: print("  relance précision :", str(e)[:150], flush=True)
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -350,6 +366,41 @@ def recolter():
     try: ranger_idees(nouv)
     except Exception as e: print("  idées :", str(e)[:200], flush=True)
     return nouv
+
+
+def gemini_muet(doc, a_repondu, heures=12, maintenant=None):
+    """12/12 : les 6 tâches Gemini du créateur n'ont rien écrit pendant 24 h sans que personne ne le voie. Une demande
+    [BOT] attend dans le Doc depuis plus de 6 h et Gemini n'a rien écrit depuis `heures` h → « gemini_muet » dans l'état
+    de la passerelle (lu par le relais et l'appli : le créateur doit vérifier ses tâches). → nombre d'heures de silence ou 0."""
+    maintenant = maintenant or datetime.datetime.now(datetime.timezone.utc)
+    e = _etat()
+    if a_repondu:
+        if e.pop("gemini_muet", None): _sauver_etat(e)
+        return 0
+    try: vu = datetime.datetime.fromisoformat(e.get("gemini_vu") or "2000-01-01T00:00:00+00:00")
+    except Exception: vu = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
+    silence = (maintenant - vu).total_seconds() / 3600
+    attente, bloc_sans_reponse = 0.0, None
+    for l in doc.splitlines():
+        t = l.strip()
+        m = re.match(r"\[BOT (\d\d)/(\d\d) (\d\d):(\d\d)\]", t)
+        if m:
+            if bloc_sans_reponse: attente = max(attente, bloc_sans_reponse)
+            try:
+                h = datetime.datetime(maintenant.year, int(m.group(2)), int(m.group(1)), int(m.group(3)), int(m.group(4)),
+                                      tzinfo=ZoneInfo("America/Toronto"))
+                bloc_sans_reponse = (maintenant - h).total_seconds() / 3600
+            except Exception: bloc_sans_reponse = None
+        elif t.startswith("[GEMINI") and bloc_sans_reponse is not None: bloc_sans_reponse = None
+    if bloc_sans_reponse: attente = max(attente, bloc_sans_reponse)
+    if silence >= heures and attente >= 6:
+        e["gemini_muet"] = {"depuis_h": round(silence, 1), "demande_la_plus_vieille_h": round(attente, 1),
+                            "note": "les tâches programmées Gemini du créateur ne répondent plus : à vérifier dans l'appli Gemini"}
+        _sauver_etat(e)
+        print(f"  ⚠ Gemini muet depuis {silence:.0f} h (demande en attente depuis {attente:.0f} h) : tâches Gemini à vérifier", flush=True)
+        return silence
+    if e.pop("gemini_muet", None): _sauver_etat(e)
+    return 0
 
 
 def ranger_releves(nouv):
@@ -531,6 +582,16 @@ def sature(acces):
     return datetime.datetime.now(datetime.timezone.utc) < datetime.datetime.fromisoformat(a["jusqu_a"])
 
 
+def gemini_recent(heures=3):
+    """Le chat Gemini lui-même (pas le relais) a écrit dans le Doc depuis moins de `heures` heures."""
+    try: vu = datetime.datetime.fromisoformat(_etat().get("gemini_vu") or "2000-01-01T00:00:00+00:00")
+    except Exception: return False
+    return datetime.datetime.now(datetime.timezone.utc) - vu <= datetime.timedelta(hours=heures)
+
+
+DOC_SCRIPTS_MAX = 3     # demandes de script présentes à la fois dans le Doc (Gemini ne lit que ~24 000 caractères)
+
+
 def chat_disponible(cid="", creneau=""):
     """False = passer par la clé API : chat saturé il y a moins de 3 h, ou 1 script sur 3 (répartir les deux quotas)."""
     import zlib
@@ -538,10 +599,7 @@ def chat_disponible(cid="", creneau=""):
     # 09/12 (créateur : les tâches Gemini ne peuvent ni tourner plus d'une fois par jour ni écrire dans le Doc) : le chat ne
     # répond plus tout seul. Il n'est consulté que si Gemini a répondu dans le Doc depuis moins de 3 h (le créateur est
     # en train de lui parler) ; sinon les IA gratuites et la clé API écrivent tout de suite, sans attendre 10 minutes pour rien.
-    try:
-        vu = datetime.datetime.fromisoformat(_etat().get("gemini_vu") or "2000-01-01T00:00:00+00:00")
-    except Exception: vu = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
-    if datetime.datetime.now(datetime.timezone.utc) - vu > datetime.timedelta(hours=3): return False
+    if not gemini_recent(3): return False
     if sature("api"): return True          # clé saturée : tout passe par le chat
     # 09/12 (créateur : « 40 min c'est trop long ») : une autre demande sans réponse depuis plus de 8 min = le chat ne
     # suit pas en ce moment → clé API tout de suite, sans attendre l'expiration de cette demande-ci.
@@ -578,9 +636,14 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     if (d / f"{rid}.json").exists(): return
     # 10/12 : Gemini ne lit que les ~24 000 derniers caractères du Doc ; 13 demandes de 10 000 car. empilées => ses
     # réponses « prompt tronqué par le bot » (refus). Au plus 3 demandes en attente à la fois, 6 000 car. chacune.
-    if len([f for f in d.glob("*.json") if not f.name.startswith("_")]) >= (12 if relais_actif() else 3):
+    en_attente = [f for f in d.glob("*.json") if not f.name.startswith("_")]
+    if len(en_attente) >= (12 if relais_actif() else DOC_SCRIPTS_MAX):
         print("  demandes d'écriture déjà nombreuses chez Gemini : celle-ci attend", flush=True); return
-    (d / f"{rid}.json").write_text(json.dumps({"cid": cid, "theme": theme_id, "mode": mode, "matiere": matiere,
+    def _dans_doc(f):
+        try: return json.loads(f.read_text()).get("doc", True)
+        except Exception: return True
+    vers_doc = sum(1 for f in en_attente if _dans_doc(f)) < DOC_SCRIPTS_MAX     # Doc léger ; le reste va au relais seul
+    (d / f"{rid}.json").write_text(json.dumps({"cid": cid, "theme": theme_id, "mode": mode, "matiere": matiere, "doc": vers_doc,
                                                 "creneau": creneau, "le": datetime.datetime.now(datetime.timezone.utc).isoformat()}, ensure_ascii=False, default=str))
     # 09/12 (bilan Gemini : 39/39 demandes coupées au début, sujet et clips perdus) : la demande du créneau (sujet,
     # articles, clips) passe EN PREMIER et entière ; la consigne générale suit, coupée par la fin s'il faut.
@@ -591,8 +654,8 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
             f"avec en plus la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n")
     entier = "SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n" + "\n\n".join(parts[:-1])
     if relais_actif(): planches_boite(rid, matiere)                     # avant la demande : poussées avec elle
-    ecrire(tete + consigne, complet=tete + entier)
-    print(f"  demande d'écriture envoyée aux conseillers ({rid})", flush=True)
+    ecrire(tete + consigne, complet=tete + entier, doc=vers_doc)
+    print(f"  demande d'écriture envoyée aux conseillers ({rid}{', chat Gemini + relais' if vers_doc else ', relais seul : Doc plein'})", flush=True)
 
 
 def script_direct(cid, mode, creneau, messages, minutes=35):
@@ -601,7 +664,7 @@ def script_direct(cid, mode, creneau, messages, minutes=35):
     import time
     from .llm import extraire_json
     if sature("chat"): print("  chat Gemini saturé (quota) : clé API directement", flush=True); return None
-    if relais_actif(): return None                 # le relais ne répond pas en direct : l'essai n'attend pas 10 min pour rien
+    if relais_actif() and not gemini_recent(3): return None    # ni Gemini en ce moment ni relais en direct : l'essai n'attend pas pour rien
     rid = f"essai-{cid}-{datetime.datetime.now().strftime('%d%H%M%S')}"
     parts = [_texte(m) for m in messages]
     consigne = ("SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n"

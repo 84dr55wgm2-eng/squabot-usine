@@ -3721,5 +3721,25 @@
   "motif": "laissé au repos (9[0-9]|1[0-4][0-9]) s",
   "depuis": "2026-12-12 21:53",
   "statut": "reglee"
+ },
+ "gemini-chat-ecrit-aussi": {
+  "id": "gemini-chat-ecrit-aussi",
+  "symptome": "Pendant le relais, les demandes de script n'allaient plus du tout au chat Gemini (son forfait restait à 0 %) : le relais seul écrivait, et j'ai annoncé « Gemini saturé » alors que seule la clé API gratuite l'était. Le relais répondait aussi à tout avant le passage des tâches Gemini, qui n'avaient plus rien à faire. Le créateur : « si t'as besoin de Gemini parle avec lui via sa passerelle ».",
+  "regle": "Une demande de script part au chat Gemini (Doc Passerelle, au plus 3 demandes de script à la fois) ET à la boîte du relais ; le premier qui répond écrit le créneau, l'autre réponse est refusée au rangement. « Gemini a répondu » ne compte que les lignes du Doc, jamais celles du relais. Gemini muet depuis 12 h avec une demande qui attend depuis 6 h = signalé (« gemini_muet » dans l'état de la passerelle) ; « saturé » ne se dit que sur une preuve (429, compteur).",
+  "garde": "passerelle.ecrire (plus de coupure pendant le relais), demander_script (champ doc), gemini_recent, gemini_muet, recolter (gemini_vu seulement pour le Doc) ; test test_gemini_chat_ecrit_aussi.",
+  "etape": "passerelle",
+  "motif": "Gemini muet depuis",
+  "depuis": "2026-12-12 22:15",
+  "statut": "reglee"
+ },
+ "chat-urgent-d-abord": {
+  "id": "chat-urgent-d-abord",
+  "symptome": "Les demandes que le créateur attend en direct (« demande à Chat », niveau visuel 2027, rédacteur) seraient passées derrière 8 demandes PRIORITAIRES automatiques et auraient attendu des heures hors du Doc de Chat.",
+  "regle": "« URGENT » dans l'en-tête d'une demande à Chat la fait entrer dans le Doc avant toutes les autres : URGENT, puis PRIORITAIRE, puis les nouvelles demandes, puis les tours. Réservé à ce que le créateur attend en direct.",
+  "garde": "doc_chat.synchroniser (rang) ; test test_chat_urgent_d_abord.",
+  "etape": "passerelle",
+  "motif": "URGENTE? hors du Doc",
+  "depuis": "2026-12-12 22:15",
+  "statut": "reglee"
  }
 }
