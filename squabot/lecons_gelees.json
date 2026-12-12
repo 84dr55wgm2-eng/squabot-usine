@@ -3631,5 +3631,15 @@
   "motif": "enregistrement impossible|could not apply|Pulling is not possible|unmerged files",
   "depuis": "2026-12-12 20:30",
   "statut": "reglee"
+ },
+ "gemini-non-grave-lu-grave": {
+  "id": "gemini-non-grave-lu-grave",
+  "symptome": "Le 12/12 à 6 h 25 (UTC), le conseiller Gemini avant publication a écrit pour « MrBeast privatise le Colisée » (Glitch2fou, note 9,5) : « texte sur texte, défaut non grave, remonter une fois ». Le bot a lu le mot « grave » et a jeté la vidéo au lieu de la remonter. Même piège possible avec « défaut mineur » (lu comme un enfant mineur), « pas de nudité » ou un texte « illisible » derrière un grillage.",
+  "regle": "Un verdict de Gemini ne jette une vidéo que si le défaut est dans la liste grave du créateur une fois retiré tout ce qui est nié (« non grave », « aucun défaut grave », « rien de grave », « pas de nudité », « sans gravité ») ; « mineur » ne compte que s'il désigne une personne ; « illisible » seulement si c'est tout l'écran. Sinon la vidéo est remontée une fois avec la correction. Ce qui avait été jeté à tort revient tout seul en fabrication si son créneau laisse 2 heures.",
+  "garde": "squabot/passerelle.py : est_grave() (NIE, GRAVE), _remonter(), repecher_verdicts() appelé à chaque passage de la passerelle Gemini. Test test_gemini_non_grave_lu_grave.",
+  "etape": "publication",
+  "motif": "conseiller Gemini avant publication : .*(non grave|pas grave|mineur|illisible)",
+  "depuis": "2026-12-12 21:05",
+  "statut": "reglee"
  }
 }

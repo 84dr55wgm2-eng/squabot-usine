@@ -341,6 +341,10 @@ def recolter():
     print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
     try: verdicts(nouv)
     except Exception as e: print("  verdicts :", str(e)[:200], flush=True)
+    try:
+        r = repecher_verdicts()
+        if r: print(f"  repêchée(s) (jetée(s) à tort par la lecture « grave » de Gemini) : {', '.join(r)}", flush=True)
+    except Exception as e: print("  repêchage des verdicts :", str(e)[:200], flush=True)
     try: print(f"  {ranger_releves(nouv)} relevé(s) de montage rangé(s)", flush=True)
     except Exception as e: print("  relevés :", str(e)[:200], flush=True)
     try: ranger_idees(nouv)
@@ -1039,7 +1043,61 @@ def relancer_si_flou(nouv):
     print(f"  {len(floues[:6])} réponse(s) floue(s) renvoyée(s) à Gemini pour précision", flush=True)
 
 
-GRAVE = re.compile(r"GRAVE|nudité|mineur|droit d'auteur|content id|invent|haine|hors sujet|écran noir|son cass|illisible", re.I)
+# 12/12 (leçon gemini-non-grave-lu-grave) : « défaut non grave, remonter une fois » contenait le mot « grave » et jetait la
+# vidéo (MrBeast au Colisée, note 9,5, Glitch2fou). On retire d'abord ce qui est nié (« non grave », « aucun défaut grave »,
+# « pas de nudité ») ; « mineur » ne compte que s'il désigne une personne (« défaut mineur » n'est pas grave) ; un texte
+# « illisible » n'est grave que si c'est tout l'écran.
+NIE = re.compile(r"\b(?:non|pas|aucun\w*|sans|ni|rien de|jamais)\b(?:(?!\bmais\b|\bpar contre\b|\bcependant\b)[\s\w'’-]){0,25}?"
+                 r"(?:grav\w*|nudit\w*|haine|hors[- ]sujet|droits? d.auteur|content id|invent\w*|[ée]cran noir|son cass\w*)", re.I)
+GRAVE = re.compile(r"\bgrave\b|nudit[ée]|sexuel|droits? d.auteur|content id|copyright|fait invent|\binvent[ée]e?s?\b|haine|racis|"
+                   r"hors[- ]sujet|[ée]cran noir|son cass|(?:[ée]cran|image|vid[ée]o) (?:enti[èe]re(?:ment)? )?illisible|d[ée]mon[ée]tis|"
+                   r"\b(?:un|une|des|d.un|d.une|le|la|les|aux?|enfant|personne|fille|gar[çc]on|ado\w*|jeune)\s+mineur\w*|"
+                   r"\bmineur\w*\s+(?:identifiable|visible|reconnaissable|film[ée]|nomm[ée])", re.I)
+
+
+def est_grave(texte):
+    """Le défaut décrit par Gemini est-il dans la liste grave du créateur (règle 2), une fois retiré ce qui est nié ?"""
+    return bool(GRAVE.search(NIE.sub(" ", str(texte or ""))))
+
+
+def _remonter(f, v, texte, corrections):
+    """Défaut non grave : la vidéo est remontée UNE fois avec les instructions exactes de Gemini (règle 2 du 09/12)."""
+    import datetime as dt
+    from . import config
+    v["retouches_monteur"] = [{"ou": "", "action": "correction de Gemini", "quoi": c[:400]} for c in corrections[:12]]
+    v["retouchee"] = 1; v["verdict_gemini"] = texte[:400]; v["statut"] = "a_fabriquer"
+    f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
+    try:
+        with (config.RACINE / "data" / "analyse" / "apprentissages.md").open("a") as fh:
+            fh.write(f"\n- {dt.date.today().strftime('%d/%m/%Y')} · correction Gemini ({v.get('compte')}) : « {v.get('titre')} » — "
+                     + " | ".join(corrections)[:600] + ". Appliquer aux prochaines vidéos.\n")
+    except Exception: pass
+    print(f"  remontée avec les instructions de Gemini : {v['id']} ({len(corrections)} correction(s))", flush=True)
+
+
+def repecher_verdicts(maintenant=None):
+    """12/12 (leçon gemini-non-grave-lu-grave, corrige aussi l'existant) : une vidéo jetée par le conseiller Gemini alors que
+    son défaut n'est pas grave selon la lecture d'aujourd'hui revient en fabrication avec la correction de Gemini, une seule
+    fois, si son créneau laisse le temps de la remonter (2 h) et qu'elle n'est pas déjà sur YouTube. → identifiants repêchés."""
+    import datetime as dt
+    from . import config
+    maintenant = maintenant or dt.datetime.now(ZoneInfo("Europe/Paris"))
+    limite = (maintenant + dt.timedelta(hours=2)).strftime("%Y-%m-%d %H:%M")
+    faits = []
+    for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json")):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        r = str(v.get("raison_rejet") or "")
+        if v.get("statut") != "rejete" or v.get("repechee") or v.get("youtube_id") or str(v.get("date_prevue", "")) < limite: continue
+        if not r.startswith("conseiller Gemini avant publication : "): continue
+        texte = r.split(" : ", 1)[1]
+        if est_grave(texte): continue
+        c = config.compte(v.get("compte")) or {}
+        if c.get("actif") is False: continue
+        v["repechee"] = maintenant.strftime("%Y-%m-%d %H:%M"); v["raison_rejet_levee"] = r; v.pop("raison_rejet", None)
+        _remonter(f, v, texte, [texte])
+        faits.append(v["id"])
+    return faits
 
 
 def verdicts(nouv):
@@ -1060,7 +1118,7 @@ def verdicts(nouv):
         v = json.loads(f.read_text())
         if str(v.get("date_prevue", "")) < maintenant or v.get("statut") in ("rejete", "publiee"): continue
         texte = m.group(3)
-        if m.group(2).upper().startswith("À") and GRAVE.search(texte) or (m.group(2).upper().startswith("C") and "GRAVE" in texte.upper()):
+        if est_grave(texte):
             v["statut"] = "rejete"; v["raison_rejet"] = "conseiller Gemini avant publication : " + texte[:400]
             f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
             print(f"  jetée avant publication (Gemini, défaut grave) : {v['id']} — {texte[:120]}", flush=True)
@@ -1069,16 +1127,7 @@ def verdicts(nouv):
         for x in nouv[i + 1:]:
             if "VERDICT id=" in x or "TRAITÉ" in x: break
             if x.startswith("[GEMINI"): suite.append(x)
-        corrections = suite or [texte]
-        v["retouches_monteur"] = [{"ou": "", "action": "correction de Gemini", "quoi": c[:400]} for c in corrections[:12]]
-        v["retouchee"] = 1; v["verdict_gemini"] = texte[:400]; v["statut"] = "a_fabriquer"
-        f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
-        try:
-            with (config.RACINE / "data" / "analyse" / "apprentissages.md").open("a") as fh:
-                fh.write(f"\n- {dt.date.today().strftime('%d/%m/%Y')} · correction Gemini ({v.get('compte')}) : « {v.get('titre')} » — "
-                         + " | ".join(corrections)[:600] + ". Appliquer aux prochaines vidéos.\n")
-        except Exception: pass
-        print(f"  remontée avec les instructions de Gemini : {v['id']} ({len(corrections)} correction(s))", flush=True)
+        _remonter(f, v, texte, suite or [texte])
 
 
 def veille(minutes=4.0):
