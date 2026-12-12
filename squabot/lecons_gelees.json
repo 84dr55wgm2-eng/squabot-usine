@@ -3771,5 +3771,15 @@
   "motif": "répondu deux fois|réponse en double|réponses en bas du doc|traité à la fin",
   "depuis": "2026-12-12 23:02",
   "statut": "reglee"
+ },
+ "decision-createur-prime": {
+  "id": "decision-createur-prime",
+  "symptome": "Le 12/12 à 17 h 51, Gemini a rangé dans le Doc la règle « verrou final anti-CTA : supprimer toute dernière phrase avec abonne / like et tout bandeau S'abonner » (et avant : « fin sèche et zéro abonne-toi »). Ces règles partaient telles quelles au rédacteur et à l'audit, alors que le créateur veut un appel à l'action sur toutes les chaînes (29/11 et 04/12 : une action tirée au sort par vidéo, avec son bouton). Les relevés [GEMINI-RELEVÉ] passaient aussi pour des règles.",
+  "regle": "Une décision du créateur ne se renverse jamais par une IA extérieure (Gemini, Chat, IA gratuites). Les décisions vivent dans recettes/decisions_createur.yaml (une ligne « contredit » par décision) ; une règle qui en contredit une n'arrive ni au rédacteur ni à l'audit. Gemini les connaît par le Doc « Règles complètes ». Critiquer la place, la durée ou la formulation de l'appel reste permis. Seules les lignes [GEMINI-RÈGLE] sont des règles.",
+  "garde": "passerelle.decisions_createur, passerelle.contredit_createur, passerelle.regles, audit.regles ; test_decision_createur_prime.",
+  "etape": "redaction",
+  "motif": "contredit le créateur|anti-cta|supprimer abonne|décision du créateur",
+  "depuis": "2026-12-12 23:20",
+  "statut": "reglee"
  }
 }

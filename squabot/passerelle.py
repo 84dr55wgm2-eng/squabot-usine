@@ -563,12 +563,33 @@ def rapport():
     print(f"rapport envoyé : {len(lignes)} vidéo(s)", flush=True)
 
 
+def decisions_createur():
+    """Décisions du créateur qu'aucune IA extérieure ne renverse (recettes/decisions_createur.yaml, dépôt privé)."""
+    from . import config
+    import yaml
+    try: return (yaml.safe_load((config.RACINE / "recettes" / "decisions_createur.yaml").read_text()) or {}).get("decisions") or []
+    except Exception: return []
+
+
+def contredit_createur(texte, decisions=None):
+    """12/12 (leçon decision-createur-prime) : l'identifiant de la décision du créateur que cette règle proposée par une IA
+    contredit (ex. « supprimer tout abonne-toi » contre l'appel à l'action voulu sur toutes les chaînes), sinon None."""
+    for d in (decisions if decisions is not None else decisions_createur()):
+        try:
+            if d.get("contredit") and re.search(d["contredit"], texte or "", re.I): return d.get("id") or "?"
+        except re.error: continue
+    return None
+
+
 def regles(n=15):
-    """Les dernières règles durables données par Gemini (lignes [GEMINI-RÈGLE]), pour le rédacteur."""
+    """Les dernières règles durables données par Gemini (lignes [GEMINI-RÈGLE] seulement : les relevés [GEMINI-RELEVÉ] n'en
+    sont pas), pour le rédacteur. Une règle qui contredit une décision du créateur n'arrive jamais (contredit_createur)."""
     from . import config
     f = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
     if not f.exists(): return []
-    return [l.split("]", 1)[1].strip() for l in f.read_text().splitlines() if l.startswith("[GEMINI-R")][-n:]
+    ds = decisions_createur()
+    rs = [l.split("]", 1)[1].strip() for l in f.read_text().splitlines() if re.match(r"\[GEMINI-R[ÈE]GLE\]", l)]
+    return [r for r in rs if not contredit_createur(r, ds)][-n:]
 
 
 ATTENTE = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_attente"

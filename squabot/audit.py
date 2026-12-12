@@ -15,11 +15,13 @@ GARDE = ("pret", "prete", "programmee", "envoyee", "a_publier")
 
 
 def regles(n=60):
+    from .passerelle import contredit_createur, decisions_createur
     f = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
-    vues, out = set(), []
+    vues, out, ds = set(), [], decisions_createur()
     for l in (f.read_text() if f.exists() else "").splitlines():
         l = l.strip()
         if not l.startswith("[GEMINI-RÈGLE]") or "COMMENTAIRES" in l[:40]: continue
+        if contredit_createur(l, ds): continue            # 12/12 : une décision du créateur passe avant Gemini
         t = re.sub(r"^\[GEMINI-RÈGLE\]\s*(REMPLACE\s*)?", "", l)[:240]
         k = t[:60].lower()
         if k in vues: continue
