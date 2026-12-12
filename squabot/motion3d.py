@@ -144,13 +144,24 @@ MOTS_DECORS = ((r"sport|foot|match|ligue|but\b|stade|basket|tennis|rugby|olympi"
 # arène neutre. Les sports d'abord, le foot en dernier : « football américain » ou « gardien de but » au hockey ne sont pas du foot.
 SPORTS = (("basket", r"basket|\bnba\b|wnba|dunk|wemby|wembanyama|lakers|celtics|euroleague"),
           ("tennis", r"tennis|roland[- ]garros|wimbledon|us open|open d.australie|\batp\b|\bwta\b|djokovic|alcaraz|sinner|nadal|federer"),
-          ("boxe", r"boxe|boxeur|\bufc\b|\bmma\b|\bring\b|\bko\b|k\.o\.|knock-?out|ceinture (mondiale|wbc|wba|ibf|wbo)|poids lourds?"),
+          ("boxe", r"boxe|boxeur|\bufc\b|\bmma\b|\bring\b|\bko\b|k\.-?o\b|knock-?out|ceinture (mondiale|wbc|wba|ibf|wbo)|poids lourds?|"
+                   r"usyk|canelo|deontay wilder|tyson fury"),
           ("course", r"\bf1\b|formule ?1|grand prix|\bgp\b|moto ?gp|rallye|nascar|indycar|pole position|paddock|écurie|pilote de (f1|course|moto)"),
           ("ovale", r"rugby|\bxv\b|top 14|six nations|\bnfl\b|super bowl|football am[ée]ricain|quarterback"),
           ("neutre", r"hockey|\bnhl\b|patin|\bski\b|biathlon|snowboard|natation|nageu|piscine|athl[ée]tisme|golf|cyclis|tour de france|v[ée]lo|"
                      r"handball|volley|judo|escrime|surf|skate|jeux olympiques|\bjo\b|fl[ée]chettes|p[ée]tanque"),
           ("foot", r"football|\bfoot\b|ligue 1|ligue des champions|champions league|premier league|\bliga\b|serie a|bundesliga|mercato|"
                    r"penalt|coup franc|ballon d.or|coupe du monde|\bmondial\b|\bpsg\b|real madrid|barça|\bbarcelone\b|\bbuteur\b|gardien de but"))
+
+
+VRAIS_SPORTS = tuple(n for n, _ in SPORTS if n != "neutre")
+
+
+def sport_video(titre="", script="", decor_sport=""):
+    """12/12 : le sport du décor se décide une fois pour toute la vidéo : celui imposé par le thème (LE BALLON = foot),
+    sinon celui que nomment le titre et le script, sinon « neutre ». Une phrase isolée (« comme au foot ») ne le change pas."""
+    if decor_sport in VRAIS_SPORTS: return decor_sport
+    return sport(f"{titre or ''} {script or ''}", decor_sport)
 
 
 def sport(sujet="", defaut=""):
@@ -253,7 +264,8 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
     lieu = "" if m["modele"] in SANS_DECOR else decor(theme, sujet, m)
     objs = objets(m, sujet)                                            # ballon, trophée, burger, manette… : le décor parle du sujet
     for i, f in enumerate(objs): shutil.copy(f, projet / f"obj{i}.png")
-    (projet / "index.html").write_text(page(m, duree, couleur, fond, avec, len(objs), lieu, sport(sujet, sport_defaut) if lieu == "stade" else ""))
+    (projet / "index.html").write_text(page(m, duree, couleur, fond, avec, len(objs), lieu,
+                (sport_defaut if sport_defaut in {n for n, _ in SPORTS} else sport(sujet, sport_defaut)) if lieu == "stade" else ""))
     try:
         r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
                            capture_output=True, text=True, cwd=outils, timeout=900)

@@ -256,13 +256,33 @@ def _longue(v):
     return v.get("type") == "compilation" or v.get("format") == "long"
 
 
-def _jour_couvert(cid, jour, pretes):
-    pretes = [x for x in pretes if not _longue(x[1])]
+def minimum_jour(cid, comptes=None):
+    """12/12 (créateur : « 3 par jour minimum » ; leçon jour-couvert-au-minimum) : le nombre de Shorts qu'une chaîne doit
+    sortir par jour (3, 4 sur les chaînes sport) ; même calcul que les créneaux (creneaux.nombre)."""
+    from .creneaux import nombre
+    return nombre(((comptes or config.comptes()).get(cid) or {}).get("rythme"))
+
+
+def heures_du_jour(cid, jour, pretes):
+    """Heures (« HH:MM ») des Shorts de la chaîne qui sortent ce jour-là : envoyés ou publiés (disque) + prêts (`pretes`)."""
+    h = []
     for f in VIDEOS.glob("*/video.json"):
         try: v = json.loads(f.read_text())
         except Exception: continue
-        if v.get("compte") == cid and v.get("statut") in ("envoyee", "publie") and not _longue(v) and str(v.get("date_prevue", "")).startswith(jour): return True
-    return any(v["compte"] == cid and v.get("statut") == "prete" and str(v.get("date_prevue", "")).startswith(jour) for _, v in pretes)
+        if v.get("compte") == cid and v.get("statut") in ("envoyee", "publie") and not _longue(v) and str(v.get("date_prevue", "")).startswith(jour):
+            h.append(str(v["date_prevue"])[11:16])
+    return h + [str(v["date_prevue"])[11:16] for _, v in pretes if not _longue(v) and v.get("compte") == cid and v.get("statut") == "prete"
+                and str(v.get("date_prevue", "")).startswith(jour)]
+
+
+def videos_du_jour(cid, jour, pretes):
+    """Nombre de Shorts de la chaîne qui sortent ce jour-là."""
+    return len(heures_du_jour(cid, jour, pretes))
+
+
+def _jour_couvert(cid, jour, pretes, mini=1):
+    """Le jour a-t-il au moins `mini` Shorts ? mini=1 : « rien ne sort » (règle 3, combler) ; minimum_jour : la règle 1."""
+    return videos_du_jour(cid, jour, pretes) >= mini
 
 
 def attend_h3(v, maintenant):
@@ -278,7 +298,9 @@ def jour_de_publication(compte, jour):
 
 
 def combler(pretes, maintenant, jours=2):
-    """03/12 (créateur) : 1 vidéo par jour minimum et par chaîne. Pour aujourd'hui ET demain (04/12) : si une chaîne n'a
+    """Règle 3 du créateur (03/12) : si RIEN ne sort un jour sur une chaîne (aujourd'hui ET demain, 04/12), sa prochaine vidéo
+    prête est avancée. 12/12 : un jour qui a déjà une vidéo mais moins du minimum (3, 4 sport) n'est pas vidé ailleurs pour
+    autant : la garantie relance le rédacteur et rationner déplace seulement le surplus. Si une chaîne n'a
     rien qui sort ce jour-là, sa prochaine vidéo prête (plus tard) est avancée à ce jour : au créneau s'il n'est pas passé,
     sinon dans 40 min."""
     comptes = config.comptes()
@@ -404,12 +426,22 @@ def rationner(pretes, maintenant):
         jours = [(depart + datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(RATION_JOURS)]
         jours = [j for j in jours if jour_de_publication(comptes.get(cid), j)]
         def du(j): return sorted((x for x in lot if str(x[1]["date_prevue"]).startswith(j)), key=lambda x: str(x[1]["date_prevue"]))
+        mini = minimum_jour(cid, comptes)
         for j in jours:
-            if du(j) or _jour_couvert(cid, j, pretes): continue
-            riches = [k for k in jours if k < j and len(du(k)) >= 2]
+            n = videos_du_jour(cid, j, pretes)
+            if n >= mini: continue
+            # 12/12 (leçon jour-couvert-au-minimum) : un jour vide prend à un jour qui en a deux (11/12) ; un jour sous le
+            # minimum ne prend que le SURPLUS d'un jour au-dessus du minimum (jamais faire passer un autre jour sous la règle)
+            riches = [k for k in jours if k < j and len(du(k)) >= (2 if n == 0 else mini + 1)]
             if not riches: continue
             f, v = du(riches[-1])[-1]                      # le surplus le plus proche, la dernière de son jour
-            avant = str(v["date_prevue"])[:16]; apres = f"{j} {avant[11:16]}"
+            avant = str(v["date_prevue"])[:16]
+            # 12/12 : le jour visé peut déjà avoir des vidéos : jamais deux au même créneau (son heure, sinon un créneau libre)
+            prises = set(heures_du_jour(cid, j, pretes))
+            heure = next((h for h in [avant[11:16]] + sorted(((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or [])
+                          if h not in prises), None)
+            if not heure: continue
+            apres = f"{j} {heure}"
             if v.get("statut") == "envoyee":
                 try: reprogrammer_youtube(cid, v["youtube_id"], datetime.datetime.strptime(apres, "%Y-%m-%d %H:%M").replace(tzinfo=PARIS))
                 except Exception as e:
@@ -422,7 +454,7 @@ def rationner(pretes, maintenant):
 
 
 def garantie(maintenant=None, jours=2):
-    """04/12 (créateur) : chaque chaîne active a sa vidéo aujourd'hui et demain. → [(chaîne, jour)] sans vidéo
+    """04/12 (créateur) : chaque chaîne active a ses vidéos aujourd'hui et demain (12/12 : son minimum, 3 ou 4 sport). → [(chaîne, jour)] sans vidéo
     envoyée ni prête ; écrit data/analyse/garantie.json (le workflow relance alors rédacteur + fabrication)."""
     maintenant = maintenant or datetime.datetime.now(PARIS)
     pretes = []
@@ -435,11 +467,14 @@ def garantie(maintenant=None, jours=2):
         if c.get("actif") is False or "youtube" not in (c.get("publier_sur") or {"youtube": 1}): continue
         for k in range(jours):
             jour = (maintenant + datetime.timedelta(days=k)).strftime("%Y-%m-%d")
-            if jour_de_publication(c, jour) and not _jour_couvert(cid, jour, pretes): trous.append((cid, jour))
+            mini = minimum_jour(cid)              # 12/12 : 3 vidéos par jour minimum (4 sport), plus « au moins une »
+            if jour_de_publication(c, jour) and not _jour_couvert(cid, jour, pretes, mini): trous.append((cid, jour))
     (config.RACINE / "data" / "analyse").mkdir(parents=True, exist_ok=True)
     (config.RACINE / "data" / "analyse" / "garantie.json").write_text(json.dumps(
         {"date": maintenant.strftime("%Y-%m-%d %H:%M"), "trous": trous}, ensure_ascii=False))
-    for cid, jour in trous: print(f"MANQUE : {cid} n'a pas de vidéo le {jour} → rédacteur + fabrication relancés", flush=True)
+    for cid, jour in trous:
+        print(f"MANQUE : {cid} n'a que {videos_du_jour(cid, jour, pretes)}/{minimum_jour(cid)} vidéo(s) le {jour} → rédacteur + "
+              "fabrication relancés", flush=True)
     return trous
 
 
@@ -552,15 +587,15 @@ def repecher(maintenant):
     for f in sorted(VIDEOS.glob("*/video.json")):
         try: tous.append((f, json.loads(f.read_text())))
         except Exception: continue
-    def couvert(cid, jour):
-        return any(v.get("compte") == cid and v.get("statut") in ("prete", "envoyee", "publie") and not _longue(v)
-                   and str(v.get("date_prevue", "")).startswith(jour) for _, v in tous)
+    def couvert(cid, jour):                      # 12/12 : couvert = le minimum de la chaîne (3, 4 sport), plus une seule vidéo
+        return sum(1 for _, v in tous if v.get("compte") == cid and v.get("statut") in ("prete", "envoyee", "publie") and not _longue(v)
+                   and str(v.get("date_prevue", "")).startswith(jour)) >= minimum_jour(cid)
     for f, v in sorted(tous, key=lambda x: str(x[1].get("date_prevue", ""))):
         if v.get("statut") != "rejete" or v.get("repechee") or v.get("youtube_id") or not v.get("video_url"): continue
         if not str(v.get("rejet", "")).startswith("contrôle auto") or _longue(v) or v.get("compte") in chaines: continue
         pbs = (v.get("controle") or {}).get("problemes") or []
         nudite = "nudit" in str(v.get("rejet", "")).lower() or "nudit" in str(v.get("alerte", "")).lower()
-        if any(controle.encore_grave(p) for p in pbs) or (not pbs and not nudite): continue
+        if any(controle.encore_grave(p, v) for p in pbs) or (not pbs and not nudite): continue   # 12/12 : avec la vidéo (cartes animées, consignes recopiées)
         try:
             quand = datetime.datetime.strptime(str(v.get("rejet_auto")), "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
             prevue = datetime.datetime.strptime(str(v.get("date_prevue")), "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)

@@ -158,7 +158,7 @@ def _consigne(cid, b, n_ep, creneau):
              "L'arc précédent est fini : commence un NOUVEL arc (nouvelle situation, même bande de persos, 3 à 5 épisodes). "
              "Écris d'abord son PLAN (« plan_arc ») : pour chaque épisode, un événement NOUVEAU et sa fin, de plus en plus fou "
              "(« regle_du_monde » : facultatif, l'idée absurde de départ).")
-    try: regles = lecons.regles("ecriture,montage")[:2500]
+    try: regles = lecons.regles("ecriture,montage")            # 12/12 : toutes les leçons, plus seulement les 2 500 premiers caractères
     except Exception: regles = ""
     return f"""Tu écris l'épisode {n_ep} de la série « {b['serie']} » (chaîne YouTube Shorts {cid}), pour le {creneau}.
 

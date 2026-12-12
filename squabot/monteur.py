@@ -35,12 +35,14 @@ def alleger(mp4, dossier):
 
 
 def consigne(v):
-    txt = recette.texte("monteur.CONSIGNE")
+    """12/12 (leçon ia-recoit-toutes-les-lecons) : les exigences en entier et TOUTES les leçons (avant : 2 500 caractères,
+    soit les ~10 plus anciennes sur 164) ; nos cartes animées sont annoncées comme voulues (recette controle.COMMUN)."""
+    txt = recette.texte("monteur.CONSIGNE") + "\n\n" + recette.texte("controle.COMMUN")
     ex = config.RACINE / "docs" / "exigences-montage.md"
-    if ex.exists(): txt += "\n\nEXIGENCES DU CRÉATEUR :\n" + ex.read_text()[:3500]
+    if ex.exists(): txt += "\n\nEXIGENCES DU CRÉATEUR :\n" + ex.read_text()
     try:
         from . import lecons
-        txt += "\n\nLEÇONS DÉJÀ APPRISES (règles absolues) :\n" + lecons.regles("montage,ecriture,controle")[:2500]
+        txt += "\n\nLEÇONS DÉJÀ APPRISES (règles absolues) :\n" + lecons.regles("montage,ecriture,controle")
     except Exception: pass
     c = config.comptes().get(v.get("compte")) or {}
     return (txt + f"\n\nCHAÎNE : {c.get('nom', v.get('compte'))} (thème {c.get('theme')})\nTITRE : {v.get('titre')}\n"
@@ -53,8 +55,12 @@ def nettoyer(d):
     pbs = [dict(gravite=p["gravite"], quoi="(IA) " + str(p.get("quoi", ""))[:300], ou=str(p.get("ou", ""))[:40],
                 **({"nature": str(p["nature"])[:20].lower()} if p.get("nature") else {}))
            for p in d.get("problemes") or [] if isinstance(p, dict) and p.get("gravite") in GRAVITES][:10]
+    try: from .controle import recopie        # 12/12 (leçon ia-recopie-les-consignes) : une consigne recopiée n'est ni un défaut ni une retouche
+    except Exception: recopie = lambda q: False
+    pbs = [p for p in pbs if not recopie(p["quoi"])]
     mtg = [dict(ou=str(m.get("ou", ""))[:40], action=m["action"], quoi=str(m.get("quoi", ""))[:300])
-           for m in d.get("montage") or [] if isinstance(m, dict) and m.get("action") in ACTIONS][:8]
+           for m in d.get("montage") or [] if isinstance(m, dict) and m.get("action") in ACTIONS
+           and not recopie(m.get("quoi", ""))][:8]
     try: note = max(0.0, min(10.0, float(d.get("note_spectateur"))))
     except Exception: note = None
     return {"note_spectateur": note, "accroche": str(d.get("accroche") or "")[:300],

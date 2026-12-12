@@ -1126,7 +1126,7 @@ def preparer_images(v, theme, dossier):
             fichier, credit = None, None; AUTRES.clear()
             if isinstance(vis.get("motion"), dict):
                 # 08/12 (créateur : montage 2026) : séquence de motion design (globe, barres, compteur, titre, versus…)
-                from . import motion
+                from . import motion, motion3d
                 mo = motion.rendre(vis["motion"], max(1.5, p["_fin"] - p["_debut"]), cache / f"motion_{p['_id']}_{k}.mp4",
                                    # 10/12 : la couleur d'accent et le fond de la CHAÎNE (style_visuel.couleurs du thème) ; avant,
                                    # « couleur » n'existait dans aucun thème : tous les plans motion sortaient en jaune par défaut.
@@ -1134,7 +1134,8 @@ def preparer_images(v, theme, dossier):
                                    fond=(style.get("couleurs") or {}).get("fond") or "#0b1020",
                                    image=next(reversed(list(fichiers.values())), None),        # le décor du plan 3D = le clip d'avant, flouté
                                    sujet=f"{v.get('titre') or ''} {p.get('texte') or ''}", theme=f"{style.get('decor') or ''} {theme.get('nom') or ''}",   # objets du décor = ceux du sujet
-                                   sport_defaut=str(theme.get("decor_sport") or ""))   # 12/12 : le stade suit le sport du sujet (leçon decor-selon-le-sport)
+                                   # 12/12 (leçon decor-selon-le-sport) : un seul sport pour toute la vidéo (thème, sinon titre + script)
+                                   sport_defaut=motion3d.sport_video(v.get("titre"), v.get("script"), str(theme.get("decor_sport") or "")))
                 if mo:
                     import numpy as np
                     from . import motion3d                        # 10/12 : chaque scène en volume a sa signature sonore

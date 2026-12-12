@@ -159,20 +159,13 @@ def controler(v, mp4, ia=False):
     plans = v.get("plans") or []
     n_clip = sum(1 for p in plans if any(w.get("x") for w in p.get("visuels") or []))
     # part du script dite sur une image fixe (photo zoomée) : le créateur veut voir des choses bouger
-    from .voix import _norm
-    mots = [_norm(m) for m in (v.get("script") or "").split()]
-    pos = []
-    for p in plans:
-        c = [_norm(x) for x in str(p.get("a", "")).split() if _norm(x)][:3]
-        j = next((i for i in range(pos[-1][0] if pos else 0, len(mots)) if c and mots[i:i + len(c)] == c), None)
-        if j is not None: pos.append((j, p))
-    fixe = sum((pos[k + 1][0] if k + 1 < len(pos) else len(mots)) - j for k, (j, p) in enumerate(pos)
-               if p.get("type") in ("photo", "illustration") and not any(w.get("x") for w in p.get("visuels") or [])
-               and not re.search(r"abonne", str(p.get("a", "")), re.I))
-    part_fixe = fixe / max(1, len(mots))
+    part_fixe, part_motion = parts(v)
     if part_fixe > 0.3 and v.get("format_visuel") != "anime":
         pb.append({"gravite": GRAVE if part_fixe > 0.6 else MOYEN, "quoi": f"{100 * part_fixe:.0f} % de la vidéo sur des images fixes (photos zoomées)",
                    "ou": "remplacer par des clips"})
+    if part_motion > 0.5:          # 12/12 : nos cartes sont voulues mais une actu montre d'abord l'événement (jamais grave)
+        pb.append({"gravite": CONSEIL, "quoi": f"{100 * part_motion:.0f} % de la vidéo sur des cartes animées : montrer davantage "
+                   "l'événement (clips)", "ou": "toute la vidéo"})
     sources = {w["x"] for p in plans for w in p.get("visuels") or [] if w.get("x")}
     mini = int((config.themes().get(v.get("theme")) or {}).get("clips_mini") or 0)
     if mini and len(sources) < mini:
@@ -211,8 +204,8 @@ def controler(v, mp4, ia=False):
         vus = regard["problemes"] if regard else regard_ia(v, Path(mp4).parent / "planche.jpg")
         # 04/12 (fausse alerte Yamal, Iron Man, Laylow) : l'IA lit la planche (1 image/s) et prend un clip peu mobile pour
         # des « images fixes ». La mesure réelle fait foi : peu de photos et rien de figé → l'avis IA ne peut pas être grave.
-        if part_fixe <= 0.3 and total_fige < 3:
-            vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
+        # 12/12 : même chose pour nos cartes animées prises pour des « gabarits » ; une consigne recopiée n'est pas un défaut.
+        vus = fausses_alertes(v, vus, part_fixe, total_fige)
         vus = contre_verifier(v, mp4, vus)
         # 12/12 (ballon en chocolat : « Sous-titres espagnols d'origine visibles », nature « autre », jamais corrigé) :
         # ce défaut a désormais sa correction automatique (remontage, bandes effacées en entier)
@@ -260,7 +253,7 @@ def controler(v, mp4, ia=False):
     return {"note": round(note, 1), "problemes": pb, "le": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
             **({"monteur": {k: regard[k] for k in ("note_spectateur", "accroche", "decroche_a", "montage", "modele")}} if regard else {}),
             **({"vision": v["vision"]} if v.get("vision") else {}),          # ce que le bot a vu, plan par plan
-            "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip, **({"rythme": ryt} if ryt else {}),
+            "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "part_motion": round(part_motion, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip, **({"rythme": ryt} if ryt else {}),
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
 
 
@@ -340,7 +333,7 @@ VRAI_GRAVE = re.compile(r"nudit|sexuel|mineur|enfant identifiable|droits? d.aute
                         r"ne montre (jamais|pas|absolument pas|aucun)|montre autre chose|"
                         r"[ée]crans? (noir|vide|blanc)|passages? noirs?|noir complet|image (noire|vide)|aucune image|sans image|"
                         r"[ée]cran \w+ uni|fonds? unis?|aplat|carton de (fin|cha[iî]ne)|logo d.un diffuseur|"
-                        r"son (cass|coup|absent|satur)|muet|inaudible|illisible|d[ée]mon[ée]tis|casino|paris? sportif|"
+                        r"son (cass|coup|absent|satur)|muet|inaudible|(?:[ée]cran|image|vid[ée]o) (?:enti[èe]re(?:ment)? )?illisible|d[ée]mon[ée]tis|casino|paris? sportif|"
                         r"arme|sang|violence|mort|cadavre|main.{0,30}d[ée]form|doigts", re.I)
 
 
@@ -363,15 +356,37 @@ def grave_reel(quoi, nature=None):
 DECLASSES = re.compile(r"^début flou")      # défauts de mesure qui jetaient et ne jettent plus (règle du 09/12) : voir publier.repecher
 
 
-def encore_grave(p):
-    """Un défaut noté « grave » dans un ancien contrôle le serait-il encore avec la règle d'aujourd'hui ?"""
+def encore_grave(p, v=None):
+    """Un défaut noté « grave » dans un ancien contrôle le serait-il encore avec la règle d'aujourd'hui ? 12/12 : avec la
+    vidéo `v`, une consigne recopiée ou une carte animée prise pour une image fixe ne l'est plus (fausses_alertes)."""
     q = str(p.get("quoi", ""))
     if p.get("gravite") != GRAVE: return False
-    if q.startswith("(IA)"): return grave_reel(q, p.get("nature"))
+    if q.startswith("(IA)"):
+        if recopie(q): return False
+        if v is not None:
+            m = (v.get("controle") or {}).get("mesures") or {}
+            r = fausses_alertes(v, [p], parts(v)[0], float(m.get("fige_s") or 0))
+            if not r or r[0].get("gravite") != GRAVE: return False
+        return grave_reel(q, p.get("nature"))
     return not DECLASSES.search(q)
 
 
 FIXE_IA = re.compile(r"images? fixes?|diaporama|image statique|photos? zoom", re.I)
+
+
+def consigne_planche(v):
+    """Ce que lit l'IA qui regarde la planche. 12/12 : la consigne vit dans recettes/ (dépôt privé) et l'IA reçoit TOUTES les
+    leçons, plus seulement les 2 500 premiers caractères (les ~10 plus anciennes : leçon ia-recoit-toutes-les-lecons)."""
+    from . import recette
+    regles = config.RACINE / "docs" / "exigences-montage.md"
+    txt = regles.read_text() if regles.exists() else ""
+    try:                                   # 04/12 : toutes les leçons apprises, règles absolues, sur toutes les chaînes
+        from . import lecons
+        txt += "\n\nLEÇONS DÉJÀ APPRISES (règles absolues, jamais de régression) :\n" + lecons.regles("montage,ecriture,controle")
+    except Exception: pass
+    return ("Tu contrôles un Short avant publication, image par image (planche : 1 image par seconde).\n"
+            f"Titre : {v.get('titre')}\nScript : {v.get('script', '')[:900]}\n\nEXIGENCES DU CRÉATEUR :\n{txt}\n\n"
+            + recette.texte("controle.COMMUN") + "\n\n" + recette.texte("controle.PLANCHE"))
 
 
 def regard_ia(v, planche):
@@ -379,42 +394,116 @@ def regard_ia(v, planche):
     import base64
     from .llm import demander, extraire_json
     if not planche.exists(): return []
-    regles = config.RACINE / "docs" / "exigences-montage.md"
-    txt = regles.read_text()[:3500] if regles.exists() else ""
-    try:                                   # 04/12 : toutes les leçons apprises, règles absolues, sur toutes les chaînes
-        from . import lecons
-        txt += "\n\nLEÇONS DÉJÀ APPRISES (règles absolues, jamais de régression) :\n" + lecons.regles("montage,ecriture,controle")[:2500]
-    except Exception: pass
     b = "data:image/jpeg;base64," + base64.b64encode(planche.read_bytes()).decode()
     try:
         rep, _ = demander([{"role": "user", "content": [
-            {"type": "text", "text": f"Tu contrôles un Short avant publication, image par image (planche : 1 image par seconde).\n"
-                                     f"Titre : {v.get('titre')}\nScript : {v.get('script', '')[:900]}\n\nEXIGENCES DU CRÉATEUR :\n{txt}\n\n"
-                                     "Images dessinées ou générées par IA : regarde les MAINS et les doigts ; main déformée au premier plan "
-                                     "(doigts en trop, fondus, tordus, main en bouillie) = défaut GRAVE ; petite main floue au loin = moyen.\n"
-                                     "Défaut GRAVE aussi (05/12, manège WTF) : la voix décrit une ACTION (« ils sautent », « il vient "
-                                     "l'attacher », « la nacelle monte ») et l'image montre autre chose à ce moment ; la dernière seconde "
-                                     "montre un plan vide ou un clip qui s'arrête au lieu du moment fort.\n"
-                                     "MAIS (05/12, fausses alertes du manège v5) : avant de signaler une action ou une personne absente, "
-                                     "regarde AUSSI les images 1 s avant et 1 s après ; si l'action y est visible, ce n'est PAS un défaut. "
-                                     "Un plan large où l'action se voit en petit compte comme montré. N'invente pas de décalage.\n"
-                                     "Défaut GRAVE aussi (05/12, Manchester United) : des sous-titres étrangers incrustés dans le clip qui se superposent "
-                                     "aux nôtres ; le même présentateur ou plateau télé immobile pendant plus de 8 s.\n"
-                                     "Défaut GRAVE toujours : une image filmée sur un écran (télé, ordi, téléphone : reflets, moiré, bords d'écran) "
-                                     "ou pixelisée / très basse qualité ; un logo, un titre ou un texte du clip COUPÉ par le bord du cadre (recadrage vertical mal centré) ; "
-                                     "la voix DÉSIGNE quelqu'un ou quelque chose à l'image (« le gars en noir », « celui de gauche ») et on ne le voit pas "
-                                     "à ce moment, ou la flèche rouge pointe autre chose que ce que la voix nomme.\n"
-                                     'Liste UNIQUEMENT les défauts visibles, précis, avec la seconde. JSON : {"problemes": '
-                                     '[{"gravite": "grave|moyen|conseil", "nature": "hors-sujet|droits|nudite|haine|fait-invente|ecran-casse|'
-                                     'son-casse|demonetisation|autre", "quoi": "…", "ou": "12 s"}]}\n'
-                                     "nature « hors-sujet » = plus de 3 s d'affilée montrent un AUTRE sujet que celui de la voix (autre sport, "
-                                     "jeu vidéo à la place du vrai événement, autres personnes) ; un détail décalé = « autre »."},
+            {"type": "text", "text": consigne_planche(v)},
             {"type": "image_url", "image_url": {"url": b, "detail": "high"}}]}], json_attendu=True, vision=True, leger=True,
             temperature=0.2, max_tokens=1500)
         return [dict(p, quoi="(IA) " + str(p.get("quoi", ""))) for p in extraire_json(rep).get("problemes", [])
                 if isinstance(p, dict) and p.get("gravite") in (GRAVE, MOYEN, CONSEIL)][:8]
     except Exception as e:
         print("  regard IA impossible :", str(e)[:120], flush=True); return []
+
+
+# 12/12 (Olise, Bakole : « templates graphiques fixes », « images fixes (le fond généré) ») : nos cartes animées (titres 3D,
+# compteurs, podiums) sont du motion design voulu. Un plan « motion » n'est pas une image fixe ; un avis IA qui les traite de
+# gabarits ou d'images fixes n'est grave que s'il nomme un AUTRE sport que celui de la vidéo (pelouse de foot sur de la boxe).
+GABARIT_IA = re.compile(r"gabarits?|templates?|graphismes?|graphiques? (fixes?|g[ée]n[ée]riques?)|cartes? (graphiques?|anim[ée]es?|3d)|"
+                        r"incrustations? graphiques?|infographies?|images? g[ée]n[ée]r[ée]es?|fonds? g[ée]n[ée]r[ée]s?|motion design|"
+                        r"titres? (3d|en relief)|[ée]crans? (de )?textes?", re.I)
+
+
+def _a_motion(p):
+    return p.get("type") == "motion" or bool(p.get("motion")) or any(isinstance(w, dict) and w.get("motion") for w in p.get("visuels") or [])
+
+
+def parts(v):
+    """(part du script dite sur une image fixe, part dite sur nos cartes animées). 12/12 : une carte animée (plan « motion »)
+    n'est pas une photo zoomée ; avant, elle comptait comme image fixe (Olise : 35 % « d'images fixes » pour 3 cartes)."""
+    from .voix import _norm
+    mots = [_norm(m) for m in (v.get("script") or "").split()]
+    pos = []
+    for p in v.get("plans") or []:
+        c = [_norm(x) for x in str(p.get("a", "")).split() if _norm(x)][:3]
+        j = next((i for i in range(pos[-1][0] if pos else 0, len(mots)) if c and mots[i:i + len(c)] == c), None)
+        if j is not None: pos.append((j, p))
+    def part(garder):
+        n = sum((pos[k + 1][0] if k + 1 < len(pos) else len(mots)) - j for k, (j, p) in enumerate(pos) if garder(p))
+        return n / max(1, len(mots))
+    fixe = part(lambda p: p.get("type") in ("photo", "illustration") and not _a_motion(p)
+                and not any(isinstance(w, dict) and w.get("x") for w in p.get("visuels") or [])
+                and not re.search(r"abonne", str(p.get("a", "")), re.I))
+    return fixe, part(_a_motion)
+
+
+def sports_nommes(texte):
+    """Les sports que nomme un texte (« ballon de foot … sur de la F1 » → {foot, course})."""
+    from .motion3d import SPORTS
+    t = str(texte or "").lower()
+    return {nom for nom, motif in SPORTS if nom != "neutre" and re.search(motif, t)}
+
+
+def sport_de(v):
+    from . import motion3d
+    th = config.themes().get(v.get("theme") or (config.comptes().get(v.get("compte")) or {}).get("theme"), {}) or {}
+    return motion3d.sport_video(v.get("titre"), v.get("script"), str(th.get("decor_sport") or ""))
+
+
+# 12/12 (Declan Rice, iShowSpeed jetées) : l'IA rendait des phrases de NOS consignes comme défauts (« les 2 premières secondes
+# sont une image figée … le bot n'a pas l'intelligence de cadrage », « la voix décrit une ACTION (« ils sautent »…) »), puis la
+# contre-vérification les « confirmait ». Un défaut dont la plupart des suites de 6 mots viennent de nos consignes est recopié.
+def _mots(t):
+    import unicodedata
+    t = unicodedata.normalize("NFKD", str(t or "").lower())
+    return re.findall(r"[a-z0-9]+", "".join(c for c in t if not unicodedata.combining(c)))
+
+
+def _grammes(mots, n=6):
+    return {tuple(mots[i:i + n]) for i in range(len(mots) - n + 1)}
+
+
+_REFERENCE = {}
+
+
+def reference():
+    """Toutes les suites de 6 mots de ce qu'on dit aux IA du contrôle (consignes privées, anciennes comprises, exigences,
+    toutes les leçons). Une observation réelle cite la vidéo ; une consigne recopiée cite ces textes."""
+    if "g" not in _REFERENCE:
+        from . import recette
+        txt = [recette.texte(n) for n in ("controle.COMMUN", "controle.PLANCHE", "controle.ANCIENNES", "monteur.CONSIGNE")]
+        for doc in ("exigences-montage.md", "retours-format-long.md"):
+            f = config.RACINE / "docs" / doc
+            if f.exists(): txt.append(f.read_text())
+        try:                               # seulement ce que l'IA reçoit (jamais les symptômes : ils citent de vrais défauts passés)
+            from . import lecons
+            txt.append(lecons.regles("montage,ecriture,controle"))
+        except Exception: pass
+        _REFERENCE["g"] = _grammes(_mots("\n".join(txt)))
+    return _REFERENCE["g"]
+
+
+def recopie(quoi, seuil=0.6):
+    """Le défaut annoncé par l'IA est-il une de nos consignes recopiée (au moins `seuil` de ses suites de 6 mots) ?"""
+    q = re.sub(r"\[contre-v[ée]rifi[ée][^\]]*\]|\(IA\)", " ", str(quoi or ""))
+    g = _grammes(_mots(q))
+    return len(g) >= 3 and len(g & reference()) >= seuil * len(g)
+
+
+def fausses_alertes(v, vus, part_fixe, total_fige):
+    """Corrige l'avis d'une IA avec ce que le bot sait déjà : consigne recopiée → retirée ; « images fixes » ou « gabarits »
+    alors que la mesure dit peu de photos et rien de figé → moyen, sauf si l'IA nomme un autre sport que celui de la vidéo."""
+    sortie, sp = [], None
+    for x in vus:
+        quoi = str(x.get("quoi", ""))
+        if recopie(quoi):
+            print(f"  avis IA ignoré (consigne recopiée, pas un défaut vu) : {quoi[:100]}", flush=True); continue
+        if x.get("gravite") == GRAVE and (FIXE_IA.search(quoi) or GABARIT_IA.search(quoi)) and part_fixe <= 0.3 and total_fige < 3:
+            sp = sp if sp is not None else sport_de(v)
+            if not (sports_nommes(quoi) - {sp}):
+                x = dict(x, gravite=MOYEN, quoi=quoi + " [carte animée voulue : ni image fixe ni gabarit]")
+        sortie.append(x)
+    return sortie
 
 
 def contre_verifier(v, mp4, vus, maxi=3):

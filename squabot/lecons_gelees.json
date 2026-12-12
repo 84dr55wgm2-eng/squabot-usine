@@ -3651,5 +3651,45 @@
   "motif": "stade de foot|ballons? de foot|terrain de foot(ball)? (pour|au lieu)|pelouse de foot",
   "depuis": "2026-12-12 21:00",
   "statut": "reglee"
+ },
+ "cartes-animees-pas-images-fixes": {
+  "id": "cartes-animees-pas-images-fixes",
+  "symptome": "LE BALLON (Olise) et WTF Club (Bakole) jetées pour « templates graphiques fixes », « images fixes (le fond généré) » : nos cartes animées (titres en relief 3D, compteurs, podiums) comptaient comme des photos zoomées dans la mesure (35 % « d'images fixes » pour 3 cartes) et l'IA les prenait pour des gabarits vides, nature « hors-sujet », donc grave.",
+  "regle": "Une carte animée (plan motion : titre 3D, compteur, podium, face-à-face sur un décor animé) est du motion design voulu, ni une image fixe ni un gabarit vide. Un avis d'IA « images fixes / gabarits / graphismes » n'est grave que si la mesure trouve vraiment des photos (plus de 30 %) ou du figé, ou s'il nomme un AUTRE sport que celui de la vidéo (pelouse de foot sur de la boxe). Les cartes restent minoritaires dans une actu : au-delà de la moitié, conseil « montrer davantage l'événement ».",
+  "garde": "squabot/controle.py : parts() (part_fixe hors plans motion, part_motion), GABARIT_IA, sports_nommes(), sport_de(), fausses_alertes() avant la contre-vérification, encore_grave(p, v) pour le stock (publier.repecher) ; recettes/controle.COMMUN (monteur Gemini et planche) ; docs/exigences-montage.md règles 1 et 11. Test test_cartes_animees_pas_images_fixes.",
+  "etape": "controle",
+  "motif": "templates? graphiques?|gabarits? vides?|images? fixes? \\(le fond g[ée]n[ée]r[ée]\\)|graphismes g[ée]n[ée]riques",
+  "depuis": "2026-12-12 21:15",
+  "statut": "reglee"
+ },
+ "ia-recopie-les-consignes": {
+  "id": "ia-recopie-les-consignes",
+  "symptome": "LE BALLON (Declan Rice) et Glitch2fou (iShowSpeed) jetées pour des défauts qui étaient nos propres consignes recopiées mot pour mot (« les 2 premières secondes sont une image figée … le bot n'a pas l'intelligence de cadrage », « la voix décrit une ACTION (« ils sautent »…) », « un logo … COUPÉ par le bord du cadre ») ; la contre-vérification les « confirmait ». 11 avis de ce genre dans le stock.",
+  "regle": "Un avis d'IA dont la plupart des suites de 6 mots viennent de nos consignes (recettes, exigences, leçons, anciennes consignes comprises) n'est pas un défaut vu : il est retiré avant la contre-vérification, et ne compte ni pour jeter, ni pour retoucher. Les consignes disent à l'IA de décrire ce qu'elle voit sur CETTE vidéo. Le retour du créateur sur le format long n'est plus lu par le contrôle des Shorts.",
+  "garde": "squabot/controle.py : reference(), recopie() (seuil 60 %), fausses_alertes(), encore_grave() ; squabot/monteur.py : nettoyer() filtre défauts et retouches ; recettes/controle.COMMUN « NE RECOPIE JAMAIS », recettes/controle.ANCIENNES (textes d'avant, pour les reconnaître) ; docs/retours-format-long.md. Test test_ia_recopie_les_consignes.",
+  "etape": "controle",
+  "motif": "intelligence de cadrage|la nacelle monte|recadrage vertical mal centr|le gars en noir|ne fait pas encore 2027",
+  "depuis": "2026-12-12 21:15",
+  "statut": "reglee"
+ },
+ "ia-recoit-toutes-les-lecons": {
+  "id": "ia-recoit-toutes-les-lecons",
+  "symptome": "La règle « le contrôle IA reçoit toutes les leçons » était fausse : le monteur Gemini, le contrôle sur planche et le drama coupaient les leçons à 2 500 caractères, soit les ~10 plus anciennes sur 164 (35 559 caractères) ; aucune leçon récente (cartes animées, décor du bon sport…) n'arrivait à l'IA.",
+  "regle": "Toute IA qui juge ou écrit une vidéo reçoit toutes les leçons de ses étapes, jamais une coupe arbitraire. Une coupe nécessaire se fait par budget explicite, des plus récentes aux plus anciennes, et se teste.",
+  "garde": "squabot/monteur.py consigne(), squabot/controle.py consigne_planche(), squabot/drama.py : lecons.regles() sans coupe ; test test_ia_recoit_toutes_les_lecons (aucun « lecons.regles(...)[: » dans le moteur).",
+  "etape": "controle",
+  "motif": "leçons? (tronqu|coup[ée]es?) à 2 ?500",
+  "depuis": "2026-12-12 21:15",
+  "statut": "reglee"
+ },
+ "jour-couvert-au-minimum": {
+  "id": "jour-couvert-au-minimum",
+  "symptome": "La règle « 3 vidéos par jour minimum (4 sport) » n'avait changé que les créneaux : la publication disait un jour « couvert » dès UNE vidéo. La garantie restait muette à 1/3, le repêchage d'une vidéo rejetée à tort était refusé (LE BALLON le 13/12 avait déjà 1 vidéo) et l'étalement du stock pouvait poser deux vidéos au même créneau.",
+  "regle": "Un jour est couvert quand la chaîne atteint SON minimum (max de 3, de ses créneaux et de videos_par_jour : 4 pour LE BALLON et WTF Club). La garantie relance rédacteur et fabrication sous ce minimum ; le repêchage complète jusqu'au minimum ; un jour sous le minimum ne prend que le surplus d'un autre jour, jamais deux vidéos au même créneau. Changer une règle = chercher tous les endroits qui comptent la même chose (publication, garantie, repêchage, étalement, tests).",
+  "garde": "squabot/publier.py : minimum_jour(), heures_du_jour(), videos_du_jour(), _jour_couvert(mini), rationner(), garantie(), repecher() ; test test_jour_couvert_au_minimum (+ test_jour_vide et test_rejet_a_tort_repeche adaptés).",
+  "etape": "publication",
+  "motif": "n.a que [0-2]/[34] vidéo",
+  "depuis": "2026-12-12 21:20",
+  "statut": "reglee"
  }
 }

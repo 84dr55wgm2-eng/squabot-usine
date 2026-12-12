@@ -278,9 +278,13 @@ def test_jour_vide(monkeypatch, tmp_path):
     assert ("a", "2026-12-04") in publier.garantie(m)
     publier.combler(pretes, m)
     assert pretes[0][1]["date_prevue"] == "2026-12-04 18:00" and pretes[1][1]["date_prevue"] == "2026-12-05 18:00"
-    assert publier.garantie(m) == []
+    # 12/12 (leçon jour-couvert-au-minimum) : une vidéo ne couvre plus la journée ; le minimum (3) la couvre
+    assert publier.garantie(m) == [("a", "2026-12-04"), ("a", "2026-12-05")]
     pretes.append(vid("z", "prete", "2026-12-05 18:00")); publier.etaler(pretes, m)
     assert pretes[2][1]["date_prevue"] == "2026-12-06 18:00"
+    for j in ("04", "05"):
+        for h in ("10", "12"): vid(f"en{j}{h}", "envoyee", f"2026-12-{j} {h}:00")
+    assert publier.garantie(m) == []
     t3 = dt.datetime.now(publier.PARIS) + dt.timedelta(hours=3)        # créneau bloqué dans moins de 8 h, à toute heure
     cb = {"rythme": {"creneaux": [t3.strftime("%H:00")]}}
     bloquee = [{"compte": "a", "statut": "a_verifier", "date_prevue": t3.strftime("%Y-%m-%d %H:00")}]
@@ -400,7 +404,7 @@ def test_source_filmee_ecran(tmp_path):
     subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=red:s=426x240:d=1", str(petit)], check=True)
     assert x.trop_faible(petit)
     assert "FILMÉ SUR UN ÉCRAN" in _src("redacteur")
-    assert "filmée sur un écran" in (ICI / "squabot/controle.py").read_text()
+    assert "filmée sur un écran" in _planche()                 # 12/12 : la consigne vit dans recettes/ (dépôt privé)
 
 
 def test_habillage_de_page():
@@ -679,7 +683,7 @@ def test_source_filmee_ecran_question_dediee(tmp_path, monkeypatch):
 
 def test_logo_coupe():
     """05/12 (Justice, GTA 6) : logo « VI » coupé par le recadrage vertical → défaut grave du contrôle IA."""
-    assert "COUPÉ par le bord du cadre" in (ICI / "squabot/controle.py").read_text()
+    assert "coupé par le bord du cadre" in _planche().lower()
 
 
 # --- leçons gelées : jamais supprimées, jamais régressées, pour toutes les chaînes et plateformes (créateur, 04/12) ---
@@ -772,7 +776,7 @@ def test_designe_visible(tmp_path):
     out2 = fabrique.vertical(f, tmp_path, {"debut": 0.5, "cible_x": 0.1}, 1.5)
     assert 0 <= fabrique.SUIVI[out2] < 0.5 and "cible_x" in (ICI / "squabot/fabrique.py").read_text()
     assert "DÉSIGNE" in redacteur.REGLES_CLIP and '"cible"' in redacteur.PLAN_CLIP and "GLISSE" in redacteur.REGLES_CLIP
-    assert "DÉSIGNE" in (ICI / "squabot/controle.py").read_text()
+    assert "la voix désigne" in _planche().lower()
     assert 'vis.get("cadre") == "large"' in (ICI / "squabot/fabrique.py").read_text()
 
 
@@ -864,7 +868,7 @@ LECONS_MINIMUM = [
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
     "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure", "planche-du-relais-gardee", "recidive-vers-chat",
-    "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois", "enregistrement-sans-conflit", "gemini-non-grave-lu-grave", "decor-selon-le-sport",
+    "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois", "enregistrement-sans-conflit", "gemini-non-grave-lu-grave", "decor-selon-le-sport", "cartes-animees-pas-images-fixes", "ia-recopie-les-consignes", "ia-recoit-toutes-les-lecons", "jour-couvert-au-minimum",
 ]
 
 
@@ -984,7 +988,7 @@ def test_mains_nettes():
     from squabot import drama
     p = drama.composer({"action": "he waves", "lieu": "a", "cadrage": "gros plan"}, {"a": "a courtroom"}, {})
     assert "four fingers" in p
-    assert "MAINS" in (ICI / "squabot/controle.py").read_text()
+    assert "MAINS" in _planche()
     assert 'b.get("style_images", ""), MAINS' in (ICI / "squabot/drama.py").read_text()
 
 
@@ -1015,10 +1019,16 @@ def test_limites_du_theme(monkeypatch):
     assert not any("trop de" in b for b in qualite.controler({**base, "id": "c", "titre": "Le papy gamer"}, autres)[0])
 
 
+def _planche():
+    """12/12 : la consigne du contrôle sur planche vit dans recettes/ (dépôt privé) : on teste le texte réellement envoyé."""
+    from squabot import controle
+    return controle.consigne_planche({"titre": "t", "script": "s"})
+
+
 def test_sous_titres_etrangers():
     """05/12 : Short Manchester United à moitié fait d'un présentateur BBC immobile avec des sous-titres anglais incrustés
     sous les nôtres ; le contrôle IA ne le classait que « moyen »."""
-    t = (ICI / "squabot/controle.py").read_text()
+    t = _planche()
     assert "sous-titres étrangers incrustés" in t and "plus de 8 s" in t
 
 
@@ -1184,7 +1194,9 @@ def test_controle_ia_tolere_une_seconde():
     import inspect
     from squabot import controle
     src = inspect.getsource(controle.regard_ia)
-    assert "1 s avant et 1 s après" in src and "compte comme montré" in src
+    assert "consigne_planche(v)" in src                        # 12/12 : la consigne vit dans recettes/ (dépôt privé)
+    txt = controle.consigne_planche({"titre": "t", "script": "s"})
+    assert "1 s avant et 1 s après" in txt and "compte comme montré" in txt
 
 
 def test_drama_jamais_sans_fiche(monkeypatch, tmp_path):
@@ -1385,7 +1397,7 @@ def test_compilation_publiee():
     assert "config.compte(cid)" in src and "VIDEOS / ident" in src and "00:00" in src
     pub = inspect.getsource(publier.publier)
     assert "longues" in pub and "not _longue(x[1])" in pub
-    assert "_longue" in inspect.getsource(publier._jour_couvert)
+    assert "videos_du_jour" in inspect.getsource(publier._jour_couvert) and "_longue" in inspect.getsource(publier.heures_du_jour)
 
 
 def test_creneaux_sur_vues():
@@ -2996,12 +3008,147 @@ def test_decor_selon_le_sport():
     assert all(f'SP==="{x}"' in js for x in ("foot", "ovale", "basket", "tennis", "boxe", "course"))
     assert 'String(P.__sport||"neutre")' in js and "if(b)" in js                        # pas de ballon de foot par défaut
     src = (Path(motion3d.__file__).parent / "fabrique.py").read_text()
-    assert 'sport_defaut=str(theme.get("decor_sport")' in src and "decor_sport" in niche.CLES_THEME
+    assert 'sport_defaut=motion3d.sport_video(v.get("titre"), v.get("script"), str(theme.get("decor_sport")' in src
+    assert "decor_sport" in niche.CLES_THEME
+    # 12/12 : un seul sport pour toute la vidéo ; le thème foot l'impose, une phrase isolée ne le change pas
+    assert motion3d.sport_video("Olise, 25 ans", "Il marque comme au basket", "foot") == "foot"
+    assert motion3d.sport_video("Bakole éteint Wilder à Cardiff", "Martin Bakole met K.-O. Deontay Wilder", "neutre") == "boxe"
+    assert motion3d.sport_video("Un record fou", "rien", "neutre") == "neutre"
+    rsrc = (Path(motion3d.__file__)).read_text()
+    assert "sport_defaut if sport_defaut in {n for n, _ in SPORTS}" in rsrc
     for tid, t in config.themes().items():                        # un thème au décor « stade » qui n'est pas foot n'a jamais foot par défaut
         nom = f"{(t.get('style_visuel') or {}).get('decor') or ''} {t.get('nom') or ''}"
         if motion3d.decor(nom, "") == "stade":
             assert t.get("decor_sport") in ("foot", "neutre"), tid
             if "foot" not in str(t.get("nom", "")).lower(): assert t.get("decor_sport") != "foot", tid
+
+
+def test_cartes_animees_pas_images_fixes():
+    """12/12 (Olise, Bakole jetées) : nos cartes animées (titres 3D, compteurs, podiums) comptaient comme « images fixes »
+    (35 % pour 3 cartes) et l'IA les traitait de « templates graphiques fixes » ou de « gabarits vides » : vidéo jetée. Un plan
+    motion n'est pas une image fixe ; l'avis IA « images fixes / gabarits » devient moyen quand la mesure dit peu de photos et
+    rien de figé, SAUF s'il nomme un autre sport que celui de la vidéo (pelouse de foot sur de la boxe : défaut réel)."""
+    import inspect
+    from squabot import controle
+    v = {"compte": "wtfclub", "titre": "Boxe : Joshua refuse le gant de Fury", "script": "un deux trois quatre cinq six sept huit neuf dix",
+         "plans": [{"a": "un deux", "type": "illustration", "visuels": [{"motion": {"modele": "texte3d", "texte": "RECORD"}}]},
+                   {"a": "trois quatre", "type": "illustration", "visuels": [{"x": "https://www.tiktok.com/@a/video/1"}]},
+                   {"a": "cinq six", "type": "photo", "visuels": [{"q": "photo"}]},
+                   {"a": "sept huit", "type": "illustration", "visuels": [{"motion": {"modele": "compteur", "valeur": 41}}]},
+                   {"a": "neuf dix", "type": "illustration", "visuels": [{"x": "https://www.tiktok.com/@a/video/2"}]}]}
+    fixe, motion = controle.parts(v)
+    assert round(fixe, 2) == 0.2 and round(motion, 2) == 0.4          # avant : 0,6 « d'images fixes »
+    G = controle.GRAVE
+    olise = {"gravite": G, "nature": "hors-sujet", "quoi": "(IA) Utilisation d'images générées ou de templates graphiques fixes "
+             "(les écrans 'Record', '6 passes') au lieu de clips vidéo réels, ce qui contrevient à la règle d'interdiction des images fixes"}
+    bakole = {"gravite": G, "nature": "hors-sujet", "quoi": "(IA) Plus de 30% du script est illustré par des images fixes (le fond généré)"}
+    joshua = {"gravite": G, "nature": "hors-sujet", "quoi": "(IA) Utilisation massive de graphismes génériques (stades, ballons de foot, "
+              "trophées) au lieu de montrer les images réelles du combat de boxe"}
+    f1 = {"gravite": G, "nature": "hors-sujet", "quoi": "(IA) Images générées par IA (stade de foot, ballons) au lieu de clips réels de F1"}
+    r = controle.fausses_alertes(v, [olise, bakole, joshua, f1], fixe, 0)
+    assert [x["gravite"] for x in r] == [controle.MOYEN, controle.MOYEN, G, G]
+    assert all(x["gravite"] == G for x in controle.fausses_alertes(v, [olise, bakole], 0.5, 0))   # vraies photos : l'avis reste
+    assert all(x["gravite"] == G for x in controle.fausses_alertes(v, [olise], fixe, 6))           # vraie image figée : l'avis reste
+    assert controle.sports_nommes(f1["quoi"]) == {"foot", "course"}
+    assert not controle.encore_grave(olise, v) and controle.encore_grave(joshua, v)               # le stock est rejugé pareil
+    assert "cartes animées : montrer davantage" in inspect.getsource(controle.controler)         # plus de la moitié : conseil
+    assert '"part_motion"' in inspect.getsource(controle.controler)
+    # « illisible » ne jette que si tout l'écran l'est (comme passerelle.est_grave) : des sous-titres coupés se corrigent
+    assert not controle.grave_reel("(IA) Les sous-titres sont coupés, mal positionnés et illisibles")
+    assert controle.grave_reel("(IA) image illisible, pixelisée en bouillie")
+    for nom in ("controle.COMMUN",):                                   # la consigne privée dit que nos cartes sont voulues
+        from squabot import recette
+        assert "CARTES ANIMÉES SONT VOULUES" in recette.texte(nom)
+    ex = (controle.config.RACINE / "docs" / "exigences-montage.md").read_text()
+    assert "motion design voulu" in ex and "gabarit vide (une carte sans le contenu" in ex
+
+
+def test_ia_recopie_les_consignes():
+    """12/12 (Declan Rice, iShowSpeed jetées) : l'IA rendait des phrases de nos consignes comme défauts (« les 2 premières
+    secondes sont une image figée … le bot n'a pas l'intelligence de cadrage », « un logo … COUPÉ par le bord du cadre ») et la
+    contre-vérification les « confirmait ». Un avis dont la plupart des suites de 6 mots viennent de nos consignes est ignoré."""
+    from squabot import controle, monteur
+    recopies = ["(IA) Les 2 premières secondes sont une image figée ; pas de zooms, pas de détails, pas de mouvement de caméra : "
+                "« le bot n'a pas l'intelligence de cadrage, de réalisateur ». [contre-vérifié de près : confirmé]",
+                "(IA) un logo, un titre ou un texte du clip COUPÉ par le bord du cadre (recadrage vertical mal centré)",
+                "(IA) La voix décrit une ACTION (« ils sautent », « il vient l'attacher », « la nacelle monte ») et l'image montre autre chose",
+                "(IA) des sous-titres étrangers incrustés dans le clip qui se superposent aux nôtres ; le même présentateur ou plateau télé immobile"]
+    vus = ["(IA) Sous-titres étrangers (chinois) incrustés dans le clip qui se superposent aux nôtres. [contre-vérifié de près : confirmé]",
+           "(IA) Le texte 'SUJET : INCONNU' apparaît à l'écran alors que la vidéo traite de Michael Olise",
+           "(IA) Le script parle d'un gâteau roulé dans un appareil à paninis, mais à partir de la seconde 9, la vidéo montre une autre recette"]
+    for q in recopies: assert controle.recopie(q), q
+    for q in vus: assert not controle.recopie(q), q
+    G = controle.GRAVE
+    r = controle.fausses_alertes({"titre": "x", "script": ""}, [{"gravite": G, "quoi": q} for q in recopies + vus], 0, 0)
+    assert [x["quoi"] for x in r] == vus                                # les recopies sont retirées, les vrais avis restent
+    assert not controle.encore_grave({"gravite": G, "nature": "fait-invente", "quoi": recopies[0]})     # stock rejugé
+    n = monteur.nettoyer({"problemes": [{"gravite": "grave", "quoi": recopies[1][5:]}, {"gravite": "moyen", "quoi": vus[1][5:]}],
+                          "montage": [{"action": "zoom", "ou": "3 s", "quoi": recopies[0][5:]}, {"action": "zoom", "ou": "4 s", "quoi": "zoom sur le score"}]})
+    assert [p["quoi"] for p in n["problemes"]] == ["(IA) " + vus[1][5:]] and [m["quoi"] for m in n["montage"]] == ["zoom sur le score"]
+    ex = (controle.config.RACINE / "docs" / "exigences-montage.md").read_text()
+    assert "intelligence de cadrage" not in ex                         # le retour format long n'est plus lu par le contrôle des Shorts
+    assert "intelligence de cadrage" in (controle.config.RACINE / "docs" / "retours-format-long.md").read_text()
+    from squabot import recette
+    assert "NE RECOPIE JAMAIS" in recette.texte("controle.COMMUN") and "la nacelle monte" in recette.texte("controle.ANCIENNES")
+
+
+def test_ia_recoit_toutes_les_lecons():
+    """12/12 : « le contrôle IA reçoit toutes les leçons » (CLAUDE.md) était faux : monteur Gemini, planche et drama coupaient
+    les leçons à 2 500 caractères, soit les ~10 plus anciennes sur 164. Chacun reçoit désormais toutes les leçons."""
+    import re as _re
+    from pathlib import Path
+    from squabot import controle, monteur, lecons
+    lec = [l for l in lecons.charger() if l.get("etape") in ("montage", "ecriture", "controle") and l.get("regle") and l.get("statut") == "reglee"]
+    v = {"compte": "story2fou", "titre": "t", "script": "s"}
+    for txt in (monteur.consigne(v), controle.consigne_planche(v)):
+        assert lec[0]["regle"] in txt and lec[-1]["regle"] in txt
+        assert "CARTES ANIMÉES SONT VOULUES" in txt and "NE RECOPIE JAMAIS" in txt
+    for f in (Path(controle.__file__).parent).glob("*.py"):
+        assert not _re.search(r"lecons\.regles\([^)]*\)\[:", f.read_text()), f.name
+
+
+def test_jour_couvert_au_minimum(tmp_path, monkeypatch):
+    """12/12 : la règle passée à « 3 vidéos par jour minimum » (4 sport) n'avait changé que les créneaux : la publication
+    comptait encore un jour « couvert » dès UNE vidéo (garantie, repêchage, étalement du stock). Couvert = le minimum de la
+    chaîne ; un jour sous le minimum ne prend que le surplus d'un autre jour, jamais au même créneau qu'une vidéo déjà là."""
+    import datetime as dt
+    from squabot import publier, x
+    assert publier.minimum_jour("story2fou") >= 4 and publier.minimum_jour("wtfclub") >= 4 and publier.minimum_jour("glitch2fou") >= 3
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path / "videos")
+    monkeypatch.setattr(publier.config, "RACINE", tmp_path / "racine")
+    monkeypatch.setattr(publier.config, "comptes", lambda: {"a": {"rythme": {"creneaux": ["09:00", "12:30", "17:30"]}}})
+    monkeypatch.setattr(x, "compte_ko", lambda: True)                       # source en panne : le stock est étalé
+    monkeypatch.setattr(publier, "jour_de_publication", lambda c, j: True)
+    monkeypatch.setattr(publier, "RATION_JOURS", 3)                         # le 13, le 14 et le 15
+    m = dt.datetime(2026, 12, 13, 6, 0, tzinfo=publier.PARIS)
+    pretes = []
+    def vid(i, quand):
+        d = tmp_path / "videos" / i; d.mkdir(parents=True)
+        v = {"id": i, "compte": "a", "statut": "prete", "date_prevue": quand, "format": "short"}
+        (d / "video.json").write_text(json.dumps(v)); pretes.append((d, v)); return v
+    for i, h in enumerate(("09:00", "10:00", "12:30", "17:30")): vid(f"j1{i}", f"2026-12-13 {h}")      # 4 : un de trop
+    for i, h in enumerate(("09:00", "12:30", "17:30")): vid(f"j2{i}", f"2026-12-14 {h}")               # 3 : juste le minimum
+    vid("j3", "2026-12-15 17:30")                                                                       # 1 : sous le minimum
+    faits = publier.rationner(pretes, m)
+    assert [f[0] for f in faits] == ["j13"]                    # seul le surplus du 13 bouge ; le 14 (au minimum) ne donne rien
+    assert pretes[3][1]["date_prevue"] == "2026-12-15 09:00"   # 17:30 était déjà pris le 15 : premier créneau libre
+    assert [publier.videos_du_jour("a", j, pretes) for j in ("2026-12-13", "2026-12-14", "2026-12-15")] == [3, 3, 2]
+    assert publier.rationner(pretes, m) == []                  # plus aucun surplus : rien ne bouge au passage suivant
+    assert publier.garantie(m) == []                           # le 13 et le 14 ont leurs 3 vidéos
+    # un jour sous le minimum est signalé (avant : une seule vidéo suffisait à le dire « couvert »)
+    (tmp_path / "videos" / "j21" / "video.json").write_text(json.dumps({"id": "j21", "compte": "a", "statut": "rejet",
+                                                                          "date_prevue": "2026-12-14 12:30"}))
+    assert publier.garantie(m) == [("a", "2026-12-14")]
+    # un jour VIDE prend à un jour qui en a deux (11/12 : une vidéo peut sortir, pas deux puis rien)
+    pretes2 = []
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path / "v2")
+    for i, h in enumerate(("09:00", "17:30")):
+        d = tmp_path / "v2" / f"k{i}"; d.mkdir(parents=True)
+        v = {"id": f"k{i}", "compte": "a", "statut": "prete", "date_prevue": f"2026-12-13 {h}", "format": "short"}
+        (d / "video.json").write_text(json.dumps(v)); pretes2.append((d, v))
+    assert [f[0] for f in publier.rationner(pretes2, m)] == ["k1"] and pretes2[1][1]["date_prevue"] == "2026-12-14 17:30"
+    src = Path(publier.__file__).read_text()
+    assert "_jour_couvert(cid, jour, pretes, mini)" in src and "heures_du_jour(cid, j, pretes)" in src
 
 
 def test_toujours_au_bon_creneau(tmp_path, monkeypatch):
@@ -3481,8 +3628,10 @@ def test_rejet_a_tort_repeche(tmp_path, monkeypatch):
     # une seule fois par vidéo ; et jamais si le jour est déjà couvert sur la chaîne
     v.update(statut="rejete", rejet="contrôle auto : recontrôle"); (tmp_path / "sonic" / "video.json").write_text(json.dumps(v))
     assert publier.repecher(mnt) == []
-    video("autre", [flou], prevue="2026-12-13 12:30"); video("prete", [flou], prevue="2026-12-13 15:00")
-    w = lire("prete"); w.update(statut="prete"); w.pop("rejet"); (tmp_path / "prete" / "video.json").write_text(json.dumps(w))
+    video("autre", [flou], prevue="2026-12-13 12:30")
+    for k in range(publier.minimum_jour("glitch2fou")):      # 12/12 : « couvert » = le minimum de la chaîne (3), plus une vidéo
+        video(f"prete{k}", [flou], prevue=f"2026-12-13 1{k}:00")
+        w = lire(f"prete{k}"); w.update(statut="prete"); w.pop("rejet"); (tmp_path / f"prete{k}" / "video.json").write_text(json.dumps(w))
     assert publier.repecher(mnt) == []
 
 
