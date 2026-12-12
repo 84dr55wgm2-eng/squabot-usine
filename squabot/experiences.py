@@ -43,20 +43,31 @@ def _suivante(c):
     return ORDRE[len(c.get("historique", [])) % len(ORDRE)]
 
 
+def _de_l_essai(v, ec):
+    """Une vidéo compte pour l'essai en cours seulement si elle en porte l'étiquette, ou (anciennes vidéos sans
+    étiquette) si elle a été écrite depuis son début : un essai précédent sur la même variable ne pollue plus le nouveau."""
+    exp = v.get("experience") or {}
+    if exp.get("variable") != ec["variable"]: return False
+    if exp.get("essai"): return exp["essai"] == ec.get("id")
+    return (v.get("id") or "")[:10] >= ec.get("depuis", "")
+
+
 def consigne(cid, vids):
     """Choisit la version de la vidéo à écrire → (texte à ajouter à la consigne, {"variable", "valeur"})."""
     e = _lire(); c = e.setdefault(cid, {})
     if not c.get("en_cours"):
         c["en_cours"] = {"variable": _suivante(c), "depuis": datetime.date.today().isoformat()}
-        _ecrire(e)
-    var = c["en_cours"]["variable"]
-    n = {k: sum(1 for v in vids if v.get("compte") == cid and (v.get("experience") or {}).get("variable") == var
+    ec = c["en_cours"]
+    if not ec.get("id"):
+        ec["id"] = f"{ec['variable']}-{ec['depuis']}"; _ecrire(e)
+    var = ec["variable"]
+    n = {k: sum(1 for v in vids if v.get("compte") == cid and _de_l_essai(v, ec)
                 and v["experience"].get("valeur") == k and v.get("statut") != "rejete") for k in VARIABLES[var]}
     val = min(n, key=lambda k: (n[k], k))                    # la version la moins essayée
     txt = f"EXPÉRIENCE EN COURS ({var}) — pour cette vidéo, applique : {VARIABLES[var][val]}"
     regles = [f"- {r['consigne']} (gagné ×{r['ecart']} sur {r['n']} vidéos)" for k, r in c.get("regles", {}).items() if k != var]
     if regles: txt = "RÈGLES APPRISES SUR CETTE CHAÎNE (les respecter) :\n" + "\n".join(regles) + "\n\n" + txt
-    return txt, {"variable": var, "valeur": val}
+    return txt, {"variable": var, "valeur": val, "essai": ec["id"]}
 
 
 def evaluer(par):
@@ -68,8 +79,7 @@ def evaluer(par):
         var = ec["variable"]
         groupes = {}
         for x in par.get(cid, []):
-            exp = x.get("experience") or {}
-            if exp.get("variable") == var and not x["jeune"]: groupes.setdefault(exp["valeur"], []).append(x["indice"])
+            if _de_l_essai(x, ec) and not x["jeune"]: groupes.setdefault(x["experience"]["valeur"], []).append(x["indice"])
         if len(groupes) < 2 or min(len(g) for g in groupes.values()) < 3: continue
         med = {k: statistics.median(g) for k, g in groupes.items()}
         gagne, perd = max(med, key=med.get), min(med, key=med.get)

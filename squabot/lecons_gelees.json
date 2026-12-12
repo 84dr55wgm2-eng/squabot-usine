@@ -3161,5 +3161,15 @@
   "motif": "écran noir|grandes bandes noires|plan noir",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "essai-sans-contamination": {
+  "id": "essai-sans-contamination",
+  "symptome": "Une expérience (accroche, durée, titre, fin) comptait les vidéos d'un ancien essai sur la même variable : une version pouvait gagner ×3 sans qu'aucune vidéo du nouvel essai ne la porte (trouvé par ChatGPT, 12/12, reproduit).",
+  "regle": "Une vidéo ne compte que pour l'essai qui l'a produite : étiquette d'essai (variable + date de début) posée à la rédaction ; les anciennes vidéos sans étiquette ne comptent que si elles ont été écrites depuis le début de l'essai.",
+  "garde": "experiences._de_l_essai filtre consigne() et evaluer() ; consigne() renvoie {\"essai\": id}.",
+  "etape": "ecriture",
+  "motif": "experience polluee",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
