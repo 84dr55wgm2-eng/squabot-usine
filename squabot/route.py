@@ -127,6 +127,19 @@ def decouper(base=None):
     return n
 
 
+def numero(nom):
+    """« 28-petits-problemes » → « 28 », « 100-x » → « 100 », « 25 » → « 25 » (12/12 : les demandes automatiques des
+    erreurs qui reviennent dépasseront 99 ; leçon recidive-vers-chat). Rien si ce n'est pas un nom de demande."""
+    m = re.match(r"(\d{2,3})(?=-|$)", str(nom))
+    return m.group(1) if m else ""
+
+
+def demandes(base):
+    """Les dossiers NN-nom/ (ou NNN-nom/) de passerelle-chat, dans l'ordre des numéros (100 après 99)."""
+    return sorted((d for d in base.iterdir() if d.is_dir() and numero(d.name) and d.name[len(numero(d.name)):][:1] == "-"),
+                  key=lambda d: (int(numero(d.name)), d.name))
+
+
 def statut_demande(d):
     """Le statut d'une demande à Chat, lu dans les fichiers de son dossier (personne ne l'écrit à la main)."""
     noms = {p.name for p in d.iterdir()}
@@ -159,7 +172,7 @@ def exigence(d):
     q = d / "question.md"
     m = re.search(r"(?im)^[\s*_]*exige[\s*_]*:\s*`?(depots|liens|patch|aucune)\b", q.read_text() if q.exists() else "")
     if m: return m.group(1).lower()
-    return "depots" if d.name[:2].isdigit() and int(d.name[:2]) >= 18 else "aucune"
+    return "depots" if numero(d.name) and int(numero(d.name)) >= 18 else "aucune"
 
 
 def solutions(texte, hotes=HOTES_SOLUTION):
@@ -195,7 +208,7 @@ def relancer(base=None):
     if not base.exists(): return []
     modele = base / "RELANCE.md"
     faits = []
-    for d in sorted(x for x in base.iterdir() if x.is_dir() and re.match(r"\d{2}-", x.name)):
+    for d in demandes(base):
         if (d / "traitee.md").exists(): continue
         dernier = next(((r, c) for r, c in reversed(TOURS) if (d / r).exists()), None)
         if not dernier or (d / dernier[1]).exists(): continue
@@ -212,7 +225,7 @@ def relancer(base=None):
 
 
 BRANCHE_SONNETTE = "passerelle-chat-signal"
-REPONSE_CHAT = re.compile(r"passerelle-chat/(\d{2}-[^/]+)/reponse(?:-\d+)?\.md$")
+REPONSE_CHAT = re.compile(r"passerelle-chat/(\d{2,3}-[^/]+)/reponse(?:-\d+)?\.md$")
 
 
 def importer_sonnette(racine=None):
@@ -261,25 +274,25 @@ def file_chat(base=None):
     f = base / "file.md"
     anciens, par_num = {}, {}
     for l in (f.read_text() if f.exists() else "").splitlines():
-        m = re.match(r"\|\s*(\d{2})\s*\|\s*(.+?)\s*\|[^|]*\|\s*$", l)
+        m = re.match(r"\|\s*(\d{2,3})\s*\|\s*(.+?)\s*\|[^|]*\|\s*$", l)
         if not m: continue
         lien = re.match(r"\[(.+?)\]\(([^/)]+)/", m.group(2))
         if lien: anciens[lien.group(2)] = lien.group(1)
         else: par_num.setdefault(m.group(1), []).append(m.group(2))
-    dossiers = sorted(d for d in base.iterdir() if d.is_dir() and re.match(r"\d{2}-", d.name))
+    dossiers = demandes(base)
     lignes = []
     for d in dossiers:
-        num = d.name[:2]
+        num = numero(d.name)
         # 12/12 : une signature (« _Claude, 12/12 05:15 (Ottawa)_ ») n'est jamais un sujet, même gardée de l'ancienne file
         sujet = anciens.get(d.name)
         if sujet and SIGNATURE.match(sujet): sujet = None
-        if not sujet and len(par_num.get(num, [])) == 1 and sum(x.name[:2] == num for x in dossiers) == 1:
+        if not sujet and len(par_num.get(num, [])) == 1 and sum(numero(x.name) == num for x in dossiers) == 1:
             sujet = par_num[num][0]
             if SIGNATURE.match(sujet): sujet = None
         if not sujet:
             q = d / "question.md"
             tete = next((x for x in (q.read_text().splitlines() if q.exists() else []) if x.strip() and not SIGNATURE.match(x)), "")
-            sujet = re.sub(r"^#+\s*(?:(?:Demande\s+)?\d{2}\s*[—–-]\s*)?", "", tete).strip() or d.name[3:].replace("-", " ")
+            sujet = re.sub(r"^#+\s*(?:(?:Demande\s+)?\d{2,3}\s*[—–-]\s*)?", "", tete).strip() or d.name[3:].replace("-", " ")
         sujet = re.sub(r"^#+\s*", "", sujet).strip() or d.name[3:].replace("-", " ")   # 12/12 : jamais de « # » en tête
         statut = statut_demande(d)
         cible = {"OUVERTE": "question.md", "TOUR 2": "claude.md", "TOUR 3": "claude-2.md", "TOUR 4": "claude-3.md"}.get(statut)
@@ -398,14 +411,19 @@ def rendre():
     if (config.RACINE / "passerelle-chat").exists():
         for nom, fichier in importer_sonnette(): print(f"Chat a écrit sur la branche de la sonnette : {nom}/{fichier} recopié sur main")
         for nom, fichier, raison in relancer(): print(f"relance automatique de Chat : {nom}/{fichier} ({raison})")
+        try:                               # 12/12 (créateur) : une erreur qui revient malgré la correction part chez Chat
+            from . import lecons           # avant le Doc, pour qu'elle y soit postée au même tour (leçon recidive-vers-chat)
+            for nom in lecons.vers_chat(): print(f"erreur qui revient malgré la correction : demande à Chat {numero(nom)} ouverte")
+        except Exception as e:
+            print(f"erreurs qui reviennent → Chat : {type(e).__name__}")
         # 12/12 (créateur : « Chat est meilleur avec Drive et Docs ») : les demandes passent par le Doc « Passerelle Chat »,
         # ses réponses reviennent en reponse*.md (leçon chat-par-doc). Journal public : des numéros, jamais de texte.
         try:
             from . import doc_chat
             postees, recopiees, retires = doc_chat.synchroniser()
             if postees or recopiees or retires:
-                print(f"passerelle Chat (Doc) : {len(postees)} postée(s) {[n[:2] for n in postees]}, "
-                      f"{len(recopiees)} réponse(s) recopiée(s) {[n[:2] for n, _ in recopiees]}, {retires} bloc(s) retiré(s)")
+                print(f"passerelle Chat (Doc) : {len(postees)} postée(s) {[numero(n) for n in postees]}, "
+                      f"{len(recopiees)} réponse(s) recopiée(s) {[numero(n) for n, _ in recopiees]}, {retires} bloc(s) retiré(s)")
             for nom, fichier, raison in relancer():      # une réponse recopiée du Doc est jugée tout de suite
                 print(f"relance automatique de Chat : {nom}/{fichier} ({raison})")
             diag = doc_chat.diagnostic()

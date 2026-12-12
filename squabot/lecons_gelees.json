@@ -3561,5 +3561,15 @@
   "motif": "planche du clip absente de la boîte",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "recidive-vers-chat": {
+  "id": "recidive-vers-chat",
+  "symptome": "12/12 : des erreurs réglées revenaient des dizaines de fois (écrans noirs 25 fois, début flou 23 fois depuis le 04/12) : le bot les comptait (lecons_etat.json) mais personne ne cherchait de solution durable.",
+  "regle": "Une leçon réglée qui régresse (garde-fou en place, au moins 3 rejets depuis sa correction) ouvre toute seule une demande PRIORITAIRE à Chat avec son historique (symptôme, règle, garde-fou, test, derniers rejets). Une seule à la fois par leçon, 3 par jour, les plus fréquentes d'abord ; si l'erreur revient après la demande traitée, nouveau tour avec la demande précédente en référence.",
+  "garde": "lecons.vers_chat appelé à chaque tour de la passerelle (route.rendre), avant l'envoi dans le Doc ; registre passerelle-chat/.recidives.json ; gabarit passerelle-chat/RECIDIVE.md ; numéros de demande à 2 ou 3 chiffres (route.numero, route.demandes, doc_chat.JETON). Test test_recidive_vers_chat.",
+  "etape": "suivi",
+  "motif": "revient malgré la correction",
+  "depuis": "2026-12-12 18:25",
+  "statut": "reglee"
  }
 }

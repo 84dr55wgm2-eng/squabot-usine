@@ -164,3 +164,83 @@ def apprendre(jours=7):
             "public": public}
     (config.RACINE / "data" / "analyse" / "lecons_etat.json").write_text(json.dumps(etat, ensure_ascii=False, indent=1))
     return etat
+
+
+# 12/12 (créateur : « à chaque fois que le bot fait des erreurs après plusieurs corrections, demande à Chat une façon
+# durable de régler ça une bonne fois pour toutes ») : une leçon réglée qui régresse (garde-fou en place, au moins SEUIL
+# rejets depuis sa correction) ouvre toute seule une demande à Chat avec son historique (leçon recidive-vers-chat). Le
+# gabarit vit dans le dépôt privé (passerelle-chat/RECIDIVE.md) ; celui-ci ne sert que s'il manque.
+RECIDIVE_COURTE = ("_Claude (automatique), {date} (Ottawa)_\n\n# {num} — PRIORITAIRE — Erreur qui revient malgré la "
+                   "correction : {lid}\n\nexige: depots\n\nCe qui revient : {symptome}\nRègle : {regle}\nGarde-fou en "
+                   "place : {garde} ({test})\nCorrigée le {depuis}, revenue {nb} fois depuis (tour {tour}).\n{precedent}\n"
+                   "Exemples :\n{exemples}\n\nUne solution durable : 3 dépôts ou outils au moins (lien, licence, version), "
+                   "le raccord chez nous, le gain attendu et le test qui casse si ça revient.\n")
+SEUIL_RECIDIVE, RECIDIVES_PAR_JOUR = 3, 3
+
+
+def _rejet(vid):
+    """Heure réelle du rejet d'une vidéo (rejet_auto), son motif ; ('', '') si on ne la trouve pas."""
+    try: v = json.loads((config.RACINE / "data" / "videos" / vid / "video.json").read_text())
+    except (OSError, ValueError): return "", ""
+    return str(v.get("rejet_auto") or ""), str(v.get("rejet") or "")
+
+
+def vers_chat(base=None, etat=None, maintenant=None, seuil=SEUIL_RECIDIVE, par_jour=RECIDIVES_PAR_JOUR):
+    """Ouvre une demande à Chat (passerelle-chat/NN-recidive-<leçon>/question.md) pour chaque leçon réglée qui régresse,
+    les plus fréquentes d'abord, au plus `par_jour` par jour. Une seule demande en cours par leçon ; quand elle est
+    TRAITÉE, l'erreur ne recompte qu'à partir de là et, si elle revient encore `seuil` fois, un nouveau tour part avec la
+    demande précédente en référence. Registre : passerelle-chat/.recidives.json. → les dossiers créés."""
+    from pathlib import Path
+    from zoneinfo import ZoneInfo
+    from . import route
+    base = Path(base or config.RACINE / "passerelle-chat")
+    if not base.exists(): return []
+    maintenant = maintenant or datetime.datetime.now()
+    if etat is None:
+        try: etat = json.loads((config.RACINE / "data" / "analyse" / "lecons_etat.json").read_text())
+        except (OSError, ValueError): etat = {}
+    fr = base / ".recidives.json"
+    try: registre = json.loads(fr.read_text())
+    except (OSError, ValueError): registre = {}
+    horo, change, crees = maintenant.strftime("%Y-%m-%d %H:%M"), False, []
+    for tours in registre.values():                 # une demande traitée garde sa date : on recompte à partir de là
+        if tours and not tours[-1].get("traitee") and (base / tours[-1]["dossier"] / "traitee.md").exists():
+            tours[-1]["traitee"] = horo; change = True
+    faites = sum(1 for tours in registre.values() for t in tours if str(t.get("date", ""))[:10] == horo[:10])
+    lecons = {l.get("id"): l for l in charger()}
+    modele = base / "RECIDIVE.md"
+    gabarit = modele.read_text() if modele.exists() else RECIDIVE_COURTE
+    tests = Path(__file__).resolve().parent.parent / "tests" / "test_lecons.py"
+    tests = tests.read_text() if tests.exists() else ""
+    for lid, ids in sorted((etat.get("regressions") or {}).items(), key=lambda x: (-len(x[1]), x[0])):
+        if faites >= par_jour: break
+        l = lecons.get(lid)
+        if not l or l.get("statut") != "reglee" or not str(l.get("garde") or "").strip(): continue
+        tours = registre.get(lid) or []
+        if tours and not tours[-1].get("traitee") and (base / tours[-1]["dossier"]).exists(): continue  # Chat y est
+        depuis = str(tours[-1].get("traitee") or "") if tours else ""
+        ids = [i for i in ids if not depuis or _rejet(i)[0] > depuis]
+        if len(ids) < seuil: continue
+        num = max((int(route.numero(d.name)) for d in route.demandes(base)), default=0) + 1
+        nom = f"{num:02d}-recidive-{lid}"[:56].rstrip("-") + (f"-{len(tours) + 1}" if tours else "")
+        nt = "test_" + re.sub(r"[^a-z0-9]+", "_", lid.lower()).strip("_")
+        test = (f"test `{nt}` de tests/test_lecons.py, dépôt squabot-usine" if f"def {nt}(" in tests
+                else "aucun test à son nom dans tests/test_lecons.py")
+        ex = "\n".join(f"- {i} : {(_rejet(i)[1] or '?')[:180]}" for i in ids[-4:])
+        prec = (f"Tour précédent : demande {tours[-1]['dossier']} (traitée le {depuis}) : la solution branchée n'a pas "
+                "tenu ; lis sa réponse et dis pourquoi avant de proposer autre chose.\n") if tours else ""
+        champs = {"date": datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M"), "num": f"{num:02d}",
+                  "lid": lid, "symptome": str(l.get("symptome") or "")[:400], "regle": str(l.get("regle") or "")[:400],
+                  "garde": str(l.get("garde") or "")[:300], "test": test,
+                  "depuis": depuis or str(l.get("depuis") or l.get("date") or "?"), "nb": len(ids),
+                  "tour": len(tours) + 1, "precedent": prec, "exemples": ex}
+        try: texte = gabarit.format(**champs)
+        except (KeyError, IndexError, ValueError): texte = RECIDIVE_COURTE.format(**champs)
+        d = base / nom
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "question.md").write_text(texte)
+        registre.setdefault(lid, []).append({"dossier": nom, "date": horo, "nb": len(ids)})
+        faites += 1; change = True; crees.append(nom)
+    if change: fr.write_text(json.dumps(registre, ensure_ascii=False, indent=1) + "\n")
+    return crees
+

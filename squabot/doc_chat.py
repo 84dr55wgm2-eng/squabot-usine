@@ -21,7 +21,7 @@ DOC_MIME = "application/vnd.google-apps.document"
 ZONE = "Les demandes arrivent sous cette ligne"       # au-dessus : règles et notes du créateur, jamais touchées
 TETE = "═══ [CLAUDE → CHAT] DEMANDE "
 PIED = "═══ [CLAUDE] FIN DE LA DEMANDE "
-JETON = r"(\d{2}(?:-[a-z0-9-]+)?)"
+JETON = r"(\d{2,3}(?:-[a-z0-9-]+)?)"      # 12/12 : 100 et plus (leçon recidive-vers-chat)
 # 12/12 (Chat) : « [CHAT] RÉPONSE 25-nom T2 » : le tour auquel Chat répond, facultatif ; une réponse tardive à un tour
 # déjà passé est rangée à part et ne fait jamais avancer la demande (leçon doc-chat-boucle-sure)
 TOUR_OPT = r"(?:[ \t]*[·,:–—-]?[ \t]*(?:T|TOUR[ \t]*)(\d)\b)?"
@@ -186,7 +186,8 @@ def _resoudre(jeton, dossiers):
     """« 25-nom » ou « 25 » → le dossier de la demande ; à numéro partagé, celle qui attend une réponse."""
     from . import route
     if jeton in dossiers: return dossiers[jeton]
-    cands = [d for n, d in sorted(dossiers.items()) if n[:2] == jeton[:2]]
+    num = route.numero(jeton)
+    cands = [d for n, d in sorted(dossiers.items()) if num and route.numero(n) == num]
     if len(cands) > 1:
         cands = [d for d in cands if route.statut_demande(d) in A_POSTER] or cands
         cands.sort(key=lambda d: max((p.stat().st_mtime for p in d.iterdir()), default=0))
@@ -328,7 +329,8 @@ def sonner(noms):
     jeton = os.environ.get("SQUABOT_TOKEN")
     if not jeton or not noms: return False
     import requests
-    corps = (f"🔔 Claude → demandes {', '.join(n[:2] for n in noms)} : elles t'attendent dans le Google Doc « {NOM_DOC} » "
+    from . import route
+    corps = (f"🔔 Claude → demandes {', '.join(route.numero(n) for n in noms)} : elles t'attendent dans le Google Doc « {NOM_DOC} » "
              "(dossier Passerelle de ton Drive), les PRIORITAIRES d'abord. Réponds tout en bas du Doc, entre une ligne "
              "« [CHAT] RÉPONSE NN-nom T1 » (T2, T3 : le tour indiqué dans la demande) et une ligne « [CHAT] FIN NN-nom » "
              "(ou, si tu n'as pas le Doc, dans passerelle-chat/NN-nom/reponse.md sur main). À chaque réveil, écris d'abord "
@@ -359,7 +361,8 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
     postes = _charger(base / ".doc-postes", {})
     if not isinstance(postes, dict): postes = {}
     importes = set(_charger(base / ".doc-importes", []))
-    dossiers = {d.name: d for d in base.iterdir() if d.is_dir() and re.match(r"\d{2}-", d.name)}
+    from . import route
+    dossiers = {d.name: d for d in route.demandes(base)}
     demandes, reponses, hors, passages = blocs(doc.paragraphes(), dossiers)
     recopiees, plages = [], []
     # 12/12 (Chat : « ne supprimer aucune réponse du Doc avant confirmation de sa sauvegarde sur GitHub ») : chaque tour part
@@ -407,7 +410,7 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
     def rang(d):                       # les PRIORITAIRES d'abord, puis les nouvelles demandes, puis les tours
         q = d / "question.md"
         prio = "PRIORITAIRE" in (q.read_text()[:400] if q.exists() else "")
-        return (not prio, route.statut_demande(d) != "OUVERTE", d.name)
+        return (not prio, route.statut_demande(d) != "OUVERTE", int(route.numero(d.name) or 0), d.name)
 
     a_poster = []
     for d in sorted(dossiers.values(), key=rang):

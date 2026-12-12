@@ -52,6 +52,10 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
    qui a déjà été fait ? ») : le garde-fou passe par le contrôle (`qualite.controler`), qui est rejoué sur tout ce qui n'est
    pas sorti (épisodes à dessiner, vidéos prêtes, vidéos programmées) ; on vérifie le stock à la main avant de dire « réglé »,
    et ce qui rate est jeté et retiré de YouTube (leçon `correctif-retroactif`).
+   **Une erreur qui revient malgré la correction part chez Chat** (créateur, 12/12 : « à chaque fois que le bot fait des
+   erreurs après plusieurs corrections, demande à Chat une façon durable de régler ça une bonne fois pour toutes ») :
+   `lecons.vers_chat` ouvre seul une demande PRIORITAIRE (leçon réglée + garde-fou + 3 rejets depuis), je teste et branche
+   sa réponse, j'écris `traitee.md` ; si l'erreur revient encore, un nouveau tour part (leçon `recidive-vers-chat`).
 
 ## Contenu
 
