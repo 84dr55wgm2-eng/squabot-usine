@@ -3121,5 +3121,15 @@
   "motif": "même extrait que",
   "depuis": "2026-12-11",
   "statut": "reglee"
+ },
+ "numero-lu-deux-fois": {
+  "id": "numero-lu-deux-fois",
+  "symptome": "Le 11/12, à l'essai réel du gros œil Qwen4 sur un clip de foot, le même joueur a été lu « numéro 15 » sur un passage et « numéro 13 » sur un autre. Un numéro faux désigne le mauvais joueur dans le script.",
+  "regle": "Un numéro de maillot n'est repris que si au moins deux passages du clip le lisent pareil. Lu une seule fois, il est retiré : le joueur est décrit par sa tenue.",
+  "garde": "perception.enchainer retire des fiches tout numéro lu dans un seul passage (champ numeros et description).",
+  "etape": "ecriture",
+  "motif": "mauvais numéro|numéro inventé",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

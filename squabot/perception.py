@@ -568,6 +568,16 @@ def enchainer(fiches, p):
     alors que le clip continue n'est pas un tir, c'est une longue passe ou un dégagement (but de Mbappé, 4,5 s : la relance
     du défenseur était décrite comme un tir vers la cage)."""
     morts = [tuple(x) for x in (p.get("temps_morts") or [])]
+    # 12/12 (essai réel de Qwen4 : le même joueur lu « numéro 15 » puis « numéro 13 » d'un passage à l'autre) : un numéro de
+    # maillot lu dans UN SEUL passage n'est pas repris ; il faut qu'au moins deux passages le lisent pareil.
+    lus = [set(re.findall(r"\d{1,2}", str(f.get("numeros") or ""))) | {m for m in re.findall(r"(?:#|n°|nº|num[ée]ro)\s*(\d{1,2})", str(f.get("description") or ""), re.I)}
+           for f in fiches]
+    surs = {n for n in set().union(*lus) if sum(n in l for l in lus) >= 2} if lus else set()
+    for f, l in zip(fiches, lus):
+        if l - surs:
+            garde = [n for n in re.findall(r"\d{1,2}", str(f.get("numeros") or "")) if n in surs]
+            f["numeros"] = ", ".join(garde) if garde else "aucun"
+            f["description"] = re.sub(r"\s{2,}", " ", NUMERO_UN.sub(lambda m: m.group(0) if m.group(1) in surs else " ", str(f.get("description") or ""))).replace(" ,", ",").strip()
     for k, f in enumerate(fiches):
         if f.get("action") == "tir" and f.get("ballon_dans_le_but") != "oui" and k < len(fiches) - 1 \
            and any(abs(m0 - f["a"]) <= 0.6 for m0, _ in morts):
@@ -601,6 +611,9 @@ def zone_du_passage(p, de, a, marge=0.07, mini=(0.45, 0.3)):
 
 
 NUMERO = re.compile(r"\s*[\(\[]?\s*(?:#|n°|nº|numéro|numero|num\.?)\s*\d{1,2}(?:\s+(?:visible|lisible))?\s*[\)\]]?", re.I)
+
+
+NUMERO_UN = re.compile(r"\s*[\(\[]?\s*(?:portant\s+le\s+|avec\s+le\s+|au\s+)?(?:#|n°|nº|numéro|numero|num\.?)\s*(\d{1,2})\s*[\)\]]?", re.I)
 
 
 def sans_numeros(texte):
