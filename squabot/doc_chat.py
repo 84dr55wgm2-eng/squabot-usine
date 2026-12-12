@@ -39,6 +39,7 @@ ATTENDUE = {"OUVERTE": "reponse.md", "TOUR 2": "reponse-2.md", "TOUR 3": "repons
 LIMITE = 20_000          # caractères au plus par texte posté (le reste est dans le dépôt, que Chat peut lire)
 RAPPEL = 1_500           # rappel de la demande d'origine dans un tour : l'essentiel, la suite est dans le dépôt
 MAX_EN_COURS = 6         # demandes présentes à la fois dans le Doc : Chat en traite quelques-unes par passage, pas 16
+RECIDIVES_EN_PLUS = 3    # 12/12 (leçon recidive-vers-chat) : une erreur qui revient passe même quand le Doc est plein
 MAX_TEXTE_DOC = 60_000   # caractères de demandes dans le Doc au plus (une seule demande passe toujours, même longue)
 REPOSTER_APRES = datetime.timedelta(hours=6)   # un bloc disparu du Doc sans réponse revient, au plus toutes les 6 h
 GRACE_HORS = datetime.timedelta(hours=2)       # texte hors repères : recopié dans le dépôt puis retiré après 2 h
@@ -423,7 +424,10 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
         try: recent = quand and maintenant - datetime.datetime.fromisoformat(quand) < REPOSTER_APRES
         except (TypeError, ValueError): recent = False
         if recent: continue                          # posté il y a peu et retiré par quelqu'un : on n'insiste pas tout de suite
-        if len(en_cours) >= MAX_EN_COURS: break
+        recidive = "-recidive-" in nom
+        if len(en_cours) >= MAX_EN_COURS + (RECIDIVES_EN_PLUS if recidive else 0):
+            if recidive: continue
+            break
         bloc = _bloc(d, f, st, texte)
         if en_cours and taille + len(bloc) > MAX_TEXTE_DOC: continue    # trop lourd pour ce tour ; une plus courte passe
         a_poster.append((nom, cle, bloc)); en_cours.add(nom); taille += len(bloc)

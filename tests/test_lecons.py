@@ -7612,6 +7612,12 @@ def test_doc_chat_leger(tmp_path, monkeypatch):
     postees, recopiees, retires = doc_chat.synchroniser(base, doc, maintenant=t0)
     assert len(recopiees) == 2 and postees == ["46-n", "47-n"] and doc.envois == avant + 1   # deux places, un envoi
     assert "[CHAT] RÉPONSE 40-n" in doc.t and doc.t.count(doc_chat.TETE) == doc_chat.MAX_EN_COURS   # sur main au tour suivant
+    # une erreur qui revient (demande PRIORITAIRE « recidive ») passe même Doc plein, 3 au plus en plus (leçon recidive-vers-chat)
+    for i in range(4):
+        d = base / f"{60 + i}-recidive-l{i}"; d.mkdir(); (d / "question.md").write_text(f"# {60 + i} — PRIORITAIRE — récidive {i}\n")
+    postees2 = doc_chat.synchroniser(base, doc, maintenant=t0)[0]
+    assert postees2 == ["60-recidive-l0", "61-recidive-l1", "62-recidive-l2"], postees2
+    for i in range(4): __import__("shutil").rmtree(base / f"{60 + i}-recidive-l{i}")
     doc_chat.synchroniser(base, doc, maintenant=t0)
     assert "40-n" not in doc.t
     # Doc léger (créateur, 12/12) : texte hors repères recopié dans le dépôt puis retiré après 2 h, une seule fois ;
