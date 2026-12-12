@@ -1100,6 +1100,7 @@ def preparer_images(v, theme, dossier):
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
     DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear(); RECALES.clear()
+    passages.RENFORT[0] = bool(v.get("effacement_renforce"))   # 12/12 : 2e montage, bandes de sous-titres effacées en entier
     ETALONNAGE[0] = style.get("etalonnage")
     CADRE_AUTO[0] = bool(style.get("cadre_auto"))   # jamais sport ni jeu : leurs plans larges deviendraient minuscules
     pris_stock = set()                       # une même vidéo ou photo libre n'est utilisée qu'une fois
@@ -1719,6 +1720,13 @@ def fabriquer(dossier, planche_seule=False):
                       "clip" if any(w.get("x") for w in (p.get("visuels") or [])) else
                       "image" if p.get("visuels") or p.get("fichier") else "graphique", (p.get("texte") or "")[:30]]
                      for p in v["_plans"]]
+    # 12/12 (leçon sous-titres-source-effaces) : où la ligne de sous-titre de la source a été effacée, plan par plan
+    # (fractions de la hauteur), et ce qu'elle disait : le contrôle vérifie qu'aucun de ces textes ne reste lisible
+    v["effacements"] = [[round(p.get("_debut", 0), 2), round(p.get("_fin", 0), 2), round(p["_y_efface"] / H, 3), round(p["_h_efface"] / H, 3)]
+                        for p in v["_plans"] if p.get("_y_efface") and p.get("_h_efface")]
+    v["textes_source"] = sorted({t for f, _ in ORIGINE.values() for t in passages.TEXTES_EFFACES.get(str(f), [])})[:80]
+    for k in ("effacements", "textes_source"):
+        if not v[k]: v.pop(k)
     # 10/12 : ce que le moteur a déplacé par rapport aux secondes du rédacteur (visible dans la fiche, lu par caler_les_plans)
     v["recalages"] = [{"x": x.rstrip("/").split("/")[-1], "ecrit": e, "monte": m} for x, e, m in RECALES]
     if not v["recalages"]: v.pop("recalages")
@@ -1780,6 +1788,12 @@ def fabriquer(dossier, planche_seule=False):
             v["statut_force"] = "a_fabriquer"
             print(f"  passages recalés à tort ({v['calee']}) : vidéo remontée une fois aux secondes exactes du rédacteur", flush=True)
     except Exception as e: print("  calage :", str(e)[:120], flush=True)
+    try:                                         # 12/12 : un sous-titre du clip encore lisible → remontée UNE fois, bandes effacées en entier
+        if not est_essai(v) and not v.get("statut_force") and not v.get("effacement_renforce") and \
+                any(p.get("nature") == "sous-titres-source" for p in (v.get("controle") or {}).get("problemes") or []):
+            v["effacement_renforce"] = 1; v["statut_force"] = "a_fabriquer"
+            print("  sous-titre du clip encore lisible : vidéo remontée une fois, bandes des sous-titres effacées en entier", flush=True)
+    except Exception as e: print("  effacement :", str(e)[:120], flush=True)
     try:                                         # 07/12 : bonne mais perfectible → remontée une fois avec les retouches du monteur
         from . import realisateur
         if not est_essai(v) and realisateur.a_retoucher(v):

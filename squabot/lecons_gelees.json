@@ -3291,5 +3291,15 @@
   "motif": "une chaîne en prive une autre",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "sous-titres-source-effaces": {
+  "id": "sous-titres-source-effaces",
+  "symptome": "12/12 (créateur, captures de la vidéo Frigo Drama « ballon en chocolat » publiée) : « AVELLANAS TOSTADAS » lisible sous notre sous-titre, « LUEGO » à moitié flouté, une tache bleue dans le flou. Mesuré sur le vrai clip (relecture à 4 images/s) : 13 lignes sur 94 restaient lisibles. Cause : l'OCR coupe une ligne en mots (« AVELLANAS » + « HOSTADAS ») et un mot seul n'était pas un sous-titre ; un trou d'une lecture coupait le flou ; le contrôle IA l'avait signalé (nature « autre ») mais rien ne le corrigeait.",
+  "regle": "Une ligne coupée en mots est UNE ligne (passages.lignes) ; dans la bande où les sous-titres d'un clip reviennent (≥ 3 lectures), tout texte centré est effacé, même un mot seul ou mal lu ; une lecture ratée ne coupe plus le flou (trou ≤ 1,2 s) ; 2e passe d'OCR à mi-chemin aux bords de chaque suite ; relecture dès 40 % de la hauteur ; marge qui suit la hauteur du texte (surlignage coloré) ; une légende large dans la zone des sous-titres n'est jamais un logo. Après fabrication, un texte du clip encore lisible (dans une bande effacée, ou reprenant un sous-titre relu sur la source) = défaut moyen « sous-titres-source » → la vidéo est remontée UNE fois, bandes effacées pendant tout l'extrait.",
+  "garde": "passages.lignes / bandes_recurrentes / dans_bande / bords_des_passages / zones_effacees (RENFORT) ; regard.sous_titres_lisibles ; fabrique note v[\"effacements\"] et v[\"textes_source\"], remonte une fois (effacement_renforce) ; controle.SOUS_TITRES_SOURCE donne la nature corrigeable au constat de l'IA ; test test_sous_titres_source_effaces.",
+  "etape": "fabrication",
+  "motif": "sous-titres d'origine visibles",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

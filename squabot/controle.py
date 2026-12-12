@@ -211,6 +211,10 @@ def controler(v, mp4, ia=False):
         if part_fixe <= 0.3 and total_fige < 3:
             vus = [dict(x, gravite=MOYEN) if x["gravite"] == GRAVE and FIXE_IA.search(x["quoi"]) else x for x in vus]
         vus = contre_verifier(v, mp4, vus)
+        # 12/12 (ballon en chocolat : « Sous-titres espagnols d'origine visibles », nature « autre », jamais corrigé) :
+        # ce défaut a désormais sa correction automatique (remontage, bandes effacées en entier)
+        vus = [dict(x, nature="sous-titres-source") if SOUS_TITRES_SOURCE.search(str(x.get("quoi", ""))) and x.get("nature") in (None, "", "autre")
+               else x for x in vus]
         vus = [dict(x, gravite=MOYEN, hors_liste_grave=True) if x.get("gravite") == GRAVE and not grave_reel(x.get("quoi"), x.get("nature")) else x
                for x in vus]                    # 10/12 : seule la liste grave du créateur jette (grave_reel)
         pb += vus
@@ -256,6 +260,10 @@ def controler(v, mp4, ia=False):
             "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip, **({"rythme": ryt} if ryt else {}),
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
 
+
+# 12/12 : ce que l'IA écrit quand un sous-titre de la source reste lisible (« sous-titres espagnols d'origine visibles »)
+SOUS_TITRES_SOURCE = re.compile(r"sous-titres?\b[^.]{0,40}?\b(?:d'origine|originaux|de la source|du clip|incrust[ée]s? sur les images|"
+                                r"anglais|espagnols?|chinois|japonais|cor[ée]ens?|arabes?|portugais|italiens?|allemands?|russes?)", re.I)
 
 SEUIL_GTA = 0.35
 _GTA = ["a screenshot of the video game Grand Theft Auto", "a screenshot of GTA 6 in Vice City, Miami, Florida",

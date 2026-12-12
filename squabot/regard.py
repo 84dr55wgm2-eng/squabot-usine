@@ -113,7 +113,57 @@ PETIT_TEXTE = 0.025          # hauteur (fraction de l'image) sous laquelle un te
 def _norm(t): return re.sub(r"[^a-z0-9àâäçéèêëîïôöùûüÿœ]+", " ", str(t).lower()).strip()
 
 
-def constats(f, script="", incrustes=()):
+def _compact(t):
+    import unicodedata
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", str(t).lower()).encode("ascii", "ignore").decode())
+
+
+def _trigrammes(c): return {c[i:i + 3] for i in range(len(c) - 2)}
+
+
+def sous_titres_lisibles(f, script="", incrustes=(), effacements=(), textes_source=(), appel=None):
+    """12/12 (créateur, Frigo Drama « ballon en chocolat » : « AVELLANAS TOSTADAS » lisible sous notre sous-titre ; le
+    contrôle l'avait vu mais rien ne le corrigeait). Relit la vidéo FINIE. Une ligne de texte qui n'est pas la nôtre est
+    un sous-titre de la source resté lisible si
+      1) elle tombe dans une bande que la fabrique a effacée pendant ce plan (`effacements` = [[de, à, y_centre, h]]
+         en fractions de la hauteur) : l'effacement a raté ; ou
+      2) elle reprend un sous-titre relu sur le clip avant le montage (`textes_source`, mêmes trigrammes à 60 %).
+    Rien d'autre : nos cartes d'abonnement (`appel` = [de, à]), nos titres et les écritures du décor ne sont jamais
+    signalés (essai sur 49 vidéos du stock : une règle « deux lignes à la même hauteur » donnait 29 fausses alertes).
+    Gravité moyenne (jamais jetée) : la fabrique remonte la vidéo une fois, bande entière effacée (leçon
+    sous-titres-source-effaces). → constats"""
+    from .passages import lignes
+    if not f or not f.get("secondes"): return []
+    notre = _compact(script + " " + " ".join(incrustes)); tri = _trigrammes(notre)
+    def a_nous(txt):
+        c = _compact(txt); tr = _trigrammes(c)
+        return len(c) < 4 or c in notre or (bool(tr) and len(tr & tri) / len(tr) >= 0.7)
+    sources = [(c, _trigrammes(c)) for c in {_compact(t) for t in textes_source or ()} if len(c) >= 5]
+    def de_la_source(txt):
+        c = _compact(txt); tr = _trigrammes(c)
+        return len(c) >= 5 and any(c in s_ or (len(s_) >= 5 and s_ in c) or (bool(tr) and len(tr & ts) / len(tr) >= 0.6)
+                                   for s_, ts in sources)
+    out = []
+    for s in f["secondes"]:
+        t = float(s["t"])
+        if appel and float(appel[0]) - 0.3 <= t <= float(appel[1]) + 0.3: continue
+        bruts = [{"t": t, "texte": x["texte"], "boite": [x["x1"], x["y1"], x["x2"], x["y2"]]} for x in s.get("textes") or []]
+        for x in lignes(bruts):
+            x0, y0, x1, y1 = x["boite"]
+            if y1 - y0 < 0.015 or a_nous(x["texte"]): continue
+            dans = any(float(a) - 0.05 <= t <= float(b) + 0.05 and abs((y0 + y1) / 2 - float(yc)) <= max(float(h), y1 - y0)
+                       and 0.15 <= (x0 + x1) / 2 <= 0.85 for a, b, yc, h in effacements or ())
+            if dans: out.append(x | {"cas": "effacement raté"})
+            elif de_la_source(x["texte"]): out.append(x | {"cas": "sous-titre de la source"})
+    if not out: return []
+    x = out[0]; n = len({round(y["t"]) for y in out})
+    return [{"gravite": "moyen", "nature": "sous-titres-source",
+             "quoi": f"sous-titre du clip encore lisible ({x['cas']}) : « {x['texte'][:40]} » ({n} s à l'écran)",
+             "ou": f"{x['t']:g} s, zone x {x['boite'][0]:.0%}-{x['boite'][2]:.0%}, y {x['boite'][1]:.0%}-{x['boite'][3]:.0%}",
+             "action": "remonter la vidéo en effaçant toute la bande des sous-titres du clip"}]
+
+
+def constats(f, script="", incrustes=(), effacements=(), textes_source=(), appel=None):
     """Les faits de la fiche qui méritent une action, chacun avec plan/seconde, zone et valeur chiffrée.
     `script` et `incrustes` (nos propres titres, source, pseudo…) servent à distinguer NOTRE texte de celui du clip.
     Gravité « conseil » : ces constats renseignent le monteur et l'IA ; ils ne jettent rien tant qu'ils n'ont pas été vérifiés sur le stock."""
@@ -173,6 +223,7 @@ def constats(f, script="", incrustes=()):
                 and not 0.3 <= sj["centre_x"] <= 0.7:
             out.append({"gravite": "conseil", "quoi": f"le sujet (personne) est coupé par le bord pendant {sj['touche_bord']:.0%} du plan",
                         "ou": f"plan {p['n']}, {p['debut']:g}-{p['fin']:g} s, centre du sujet à x = {sj['centre_x']:.0%}", "action": f"recentrer le cadre sur x = {sj['centre_x']:.0%} ou passer en cadre large"})
+    out += sous_titres_lisibles(f, script, incrustes, effacements, textes_source, appel)
     vus_, uniques = set(), []
     for c in out:                                                      # un même constat n'est dit qu'une fois
         cle = (c["quoi"][:50], str(c["ou"])[:14])
@@ -206,7 +257,14 @@ def regarder(v, mp4):
         f = fiche(mp4, plans)
         if not f: return []
         incr = [str(v.get(k) or "") for k in ("titre", "accroche", "source", "credit")] + [str(p.get("texte") or "") for p in v.get("plans") or []]
-        c = constats(f, v.get("script") or "", incr)
+        # 12/12 : tous NOS textes (tampons, fiches, compteurs, flèches, nom de la chaîne) — jamais pris pour ceux du clip
+        incr += [json.dumps(p[k], ensure_ascii=False) for p in v.get("plans") or [] for k in ("tampon", "fiche", "compteur", "score", "fleche", "carton", "titre") if p.get(k)]
+        try:
+            from . import config
+            c_ = config.comptes().get(v.get("compte")) or {}
+            incr += [str(v.get("compte") or ""), str(c_.get("nom") or "")]
+        except Exception: pass
+        c = constats(f, v.get("script") or "", incr, v.get("effacements") or (), v.get("textes_source") or (), v.get("appel_pose"))
         f["constats"] = c
         (Path(mp4).parent / "vision.json").write_text(json.dumps(f, ensure_ascii=False, default=float))   # nombres numpy
         return c
