@@ -209,8 +209,14 @@ def commentaires(url, n=12, envoyer=None):
         if k.lower() in ("limit", "count", "max", "maxresults", "max_results"): entree[k] = 40
     sec = monid.CHAMP.get(f"{sorte}_commentaires/section") or "body"
     code, rep = monid.appeler("run", {**acces, "input": {sec: entree}}, envoyer)
-    if code != 200: return []
-    out = []; _commentaires_trouves((rep or {}).get("output") if isinstance(rep, dict) else rep, out)
+    out = []
+    if code == 200: _commentaires_trouves((rep or {}).get("output") if isinstance(rep, dict) else rep, out)
+    if not out:                                       # rien de lu : la réponse brute va au dépôt privé, la FORME au journal
+        d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
+        try: (d / f"dernier_vide_{sorte}_commentaires.json").write_text(json.dumps({"code": code, "entree_champs": list(entree), "rep": rep}, ensure_ascii=False, indent=1)[:8000])
+        except Exception: pass
+        print(f"  commentaires {sorte} : code {code}, champs envoyés {list(entree)}, forme {monid.forme(rep)}"[:400], flush=True)
+        return []
     garde, vus = [], set()
     for c in sorted(out, key=lambda c: -c["likes"]):
         t = re.sub(r"https?://\S+|@\w+", "", c["texte"]).strip()
