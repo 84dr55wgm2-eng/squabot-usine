@@ -3551,5 +3551,15 @@
   "motif": "chat muet|chat ne passe pas|réponse perdue|réponse tardive|signe de vie|boucle chat",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "planche-du-relais-gardee": {
+  "id": "planche-du-relais-gardee",
+  "symptome": "12/12 : aucune des 8 demandes de script dans la boîte du relais n'avait la planche de son clip. Le relais, qui n'écrit jamais sur un clip sans l'avoir vu, laissait la demande et le créneau restait vide (WTF Club vide les 14 et 15/12).",
+  "regle": "La planche d'une demande est rangée avant la demande ; le ménage de la boîte, lancé juste avant l'écriture de cette demande, ne doit jamais effacer les planches de la demande en cours d'écriture.",
+  "garde": "en_boite appelle purger_boite(garder=<id>) ; purger_boite garde les planches de cet identifiant. Test test_planche_du_relais_gardee (demander_script réel : planche présente après écriture et après une purge ordinaire). Procédure du relais : si une planche manque malgré tout, elle est dans data/x/vus/<id du clip>/planche_1.jpg.",
+  "etape": "relais",
+  "motif": "planche du clip absente de la boîte",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

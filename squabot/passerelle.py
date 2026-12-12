@@ -115,7 +115,7 @@ def _age_h(nom, maintenant=None):
     except Exception: return 0.0
 
 
-def purger_boite(vids=None):
+def purger_boite(vids=None, garder=None):
     """10/12 (relais : 30 demandes dans la boîte pour une douzaine de créneaux, dont des créneaux passés ou déjà pourvus ; le
     relais lit 8 demandes par passage et perdait son temps sur des doublons). Ne restent que les demandes utiles : la plus
     récente par identifiant ; un script dont le créneau n'est pas passé, pas pourvu, et toujours demandé ; un autre message
@@ -150,6 +150,9 @@ def purger_boite(vids=None):
         else: perime = _age_h(f.name) > 24
         if perime: f.unlink(); n += 1
         else: gardes.add(rid)
+    # 12/12 (leçon planche-du-relais-gardee) : la purge passe juste AVANT l'écriture de la nouvelle demande ; ses planches,
+    # rangées une seconde plus tôt, étaient prises pour celles d'une demande disparue et effacées : le relais n'en a reçu aucune.
+    if garder: gardes.add(garder)
     for j in d.glob("*.jpg"):                                              # planche d'une demande qui n'existe plus
         if re.sub(r"-clip\d+$", "", j.stem) not in gardes: j.unlink(); n += 1
     return n
@@ -162,7 +165,7 @@ def en_boite(texte, complet=None):
         m0 = re.search(r"id=([\w.-]+)", texte)
         if m0:                                                             # la nouvelle demande remplace l'ancienne du même identifiant
             for vieux in d.glob(f"*-{m0.group(1)}.md"): vieux.unlink()
-        try: purger_boite()
+        try: purger_boite(garder=m0.group(1) if m0 else None)
         except Exception as e: print("  boîte du relais : purge impossible,", str(e)[:80], flush=True)
         h = datetime.datetime.now(ZoneInfo("America/Toronto"))
         m = re.search(r"id=([\w.-]+)", texte)
