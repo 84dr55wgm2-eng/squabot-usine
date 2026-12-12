@@ -266,6 +266,25 @@ def x_chercher(q, apres=None, n=10, envoyer=None):
                     "likes": nb("likes"), "reposts": nb("reposts"), "reponses": nb("comments"), "vues": nb("views"),
                     "medias": [{"type": "video", "url": None, "duree": None}], "par": "monid"})
     print(f"  recherche 𝕏 gratuite : code {code}, {len(trouves)} post(s), vignettes {sortes}", flush=True)
+    if envoyer is None and out:
+        # 12/12 (Chat, demande 18, piste M) : FxEmbed dit si le post a VRAIMENT une vidéo, sa durée, ses compteurs à jour
+        # et sa date exacte (Google rend souvent des compteurs vieux ou absents) ; post sans vidéo écarté
+        from . import x
+        gardes = []
+        for p in out:
+            fx = x.fx_post(p["url"])
+            if fx is None: gardes.append(p); continue                      # service muet : on garde, le téléchargement tranchera
+            if not fx["videos"]: continue
+            v = fx["videos"][0]
+            p["medias"] = [{"type": "video", "url": v["liens"][0], "duree": v.get("duree")}]
+            for k, cle in (("likes", "likes"), ("vues", "vues"), ("reponses", "reponses"), ("reposts", "partages")):
+                if isinstance(fx.get(cle), int) and fx[cle] > (p.get(k) or 0): p[k] = fx[cle]
+            if fx.get("date"):
+                try: p["date"] = dt.datetime.strptime(fx["date"], "%a %b %d %H:%M:%S %z %Y").strftime("%Y-%m-%d %H:%M:%S")
+                except ValueError: pass
+            gardes.append(p)
+        print(f"  FxEmbed : {len(gardes)} post(s) vidéo confirmé(s) sur {len(out)}", flush=True)
+        out = gardes
     return out
 
 

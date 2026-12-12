@@ -31,7 +31,29 @@ def son_par_seconde(son, sr=16000):
     return _norm(db - np.median(db))
 
 
+def mouvement_flux(mp4, duree, larg=96, haut=54):
+    """12/12 : le mouvement par seconde lu EN FLUX (ffmpeg, 2 images/s, 96×54 en gris) au lieu de deux sauts par seconde
+    dans la vidéo : 5,7 s au lieu de 16,2 s pour 4 min de 720p (mesuré). Même mesure : écart moyen entre images voisines,
+    (s - 0,5 → s) et (s → s + 0,5)."""
+    n = max(1, int(duree))
+    p = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(mp4), "-vf", f"fps=2,scale={larg}:{haut},format=gray",
+                        "-f", "rawvideo", "-"], capture_output=True, timeout=max(180, int(duree)))
+    if p.returncode or not p.stdout: raise RuntimeError("ffmpeg : " + p.stderr.decode(errors="replace")[-120:])
+    im = np.frombuffer(p.stdout, np.uint8)
+    k = len(im) // (larg * haut)
+    if k < 2: raise RuntimeError("moins de deux images lues")
+    im = im[:k * larg * haut].reshape(k, haut, larg).astype(np.float32)
+    d = np.abs(np.diff(im, axis=0)).mean(axis=(1, 2))
+    out = np.zeros(n)
+    for s in range(n):
+        v = d[max(0, 2 * s - 1): 2 * s + 1]
+        out[s] = float(v.mean()) if len(v) else 0.0
+    return out
+
+
 def mouvement_par_seconde(mp4, duree):
+    try: return _norm(mouvement_flux(mp4, duree))
+    except Exception as e: print("  mouvement en flux impossible, lecture image par image :", str(e)[:90], flush=True)
     import cv2
     cap = cv2.VideoCapture(mp4); out = []; prec = None
     for s in range(int(duree)):

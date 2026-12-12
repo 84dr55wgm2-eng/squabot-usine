@@ -278,6 +278,9 @@ def main(a):
     elif cmd == "reseaux":                          # 12/12 : veille TikTok / Instagram sans compte (Monid gratuit)
         from . import reseaux
         if a[1:2] == ["essai"]: reseaux.suivre(); reseaux.essai()
+        elif a[1:2] == ["fils-x"]:                  # 12/12 : quelles portes publiques, sans compte, listent les posts d'un compte 𝕏
+            from . import x
+            x.essai_fils(a[2:] or None)
         elif a[1:2] == ["essai-x"]:                  # 12/12 : clips 𝕏 téléchargés sans compte (adresse publique, intégration)
             from . import x
             x.essai_sans_compte()

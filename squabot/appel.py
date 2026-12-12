@@ -318,6 +318,10 @@ SVG = {
     "coupe": '<path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.5A5 5 0 0 1 13 14.900V18h3v3H8v-3h3v-3.100A5 5 0 0 1 8.500 12H8a4 4 0 0 1-4-4V5h3z" />',
     "tchat": '<path d="M3 4h18v12h-8v4H9v-4H3z" />',
     "plus": '<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" />',
+    # 12/12 (niches : streamers sur Glitch2fou, people sur Frigo Drama) : icônes propres aux deux nouvelles identités
+    "clap": '<path d="M3 10h18v10H3z M2.6 5.2l16.8-3 .7 3.9-16.8 3z M7 3.7l3 3.5 M12 2.8l3 3.5" />',
+    "diamant": '<path d="M6.5 3h11L22 9 12 21 2 9z" />',
+    "enveloppe": '<path d="M2 7.5l10 6.5 10-6.5V19H2z M2 5h20l-10 6.5z" />',
     "coche": '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
 }
 
@@ -334,6 +338,7 @@ POINTEURS = {   # 11/12 (créateur : « le même curseur blanc à chaque fois »
     "ballon": '<svg viewBox="0 0 24 24"><defs><radialGradient id="bg" cx="34%" cy="28%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#ececf2"/><stop offset="1" stop-color="#9a9aa8"/></radialGradient><radialGradient id="bo" cx="36%" cy="30%" r="78%"><stop offset=".55" stop-color="rgba(0,0,0,0)"/><stop offset="1" stop-color="rgba(0,0,0,.5)"/></radialGradient><clipPath id="bc"><circle cx="12" cy="12" r="10.6"/></clipPath></defs><circle cx="12" cy="12" r="10.6" fill="url(#bg)"/><g clip-path="url(#bc)"><polygon points="11.20,7.70 14.34,9.98 13.14,13.67 9.26,13.67 8.06,9.98" fill="#17171f"/><polygon points="11.20,4.70 8.35,2.63 9.44,-0.73 12.96,-0.73 14.05,2.63" fill="#17171f"/><polygon points="17.19,9.05 18.28,5.70 21.81,5.70 22.90,9.05 20.04,11.13" fill="#17171f"/><polygon points="14.90,16.10 18.43,16.10 19.52,19.45 16.67,21.52 13.81,19.45" fill="#17171f"/><polygon points="7.50,16.10 8.59,19.45 5.73,21.52 2.88,19.45 3.97,16.10" fill="#17171f"/><polygon points="5.21,9.05 2.36,11.13 -0.50,9.05 0.59,5.70 4.12,5.70" fill="#17171f"/><path d="M11.20 7.70L11.20 4.60M14.34 9.98L17.29 9.02M13.14 13.67L14.96 16.18M9.26 13.67L7.44 16.18M8.06 9.98L5.11 9.02" stroke="#17171f" stroke-width=".7" fill="none"/></g><circle cx="12" cy="12" r="10.6" fill="url(#bo)"/><ellipse cx="8.3" cy="6.6" rx="3.4" ry="1.9" transform="rotate(-32 8.3 6.6)" fill="rgba(255,255,255,.75)"/><circle cx="12" cy="12" r="10.6" fill="none" stroke="rgba(0,0,0,.35)" stroke-width=".5"/></svg>',
     "curseur": '<svg viewBox="0 0 24 24"><path d="M5 2v17.5l4.6-4.4 3.3 7.3 3.2-1.5-3.3-7.2h6.6z" fill="#fff" stroke="#0a0614" stroke-width="1.6" stroke-linejoin="round"/></svg>',
     "fourchette": '<svg viewBox="0 0 24 24"><g transform="rotate(-35 12 12)"><path d="M7.5 1.5v6.8a3.2 3.2 0 0 0 2.6 3.1V22.5h3.8V11.4a3.2 3.2 0 0 0 2.6-3.1V1.5h-1.7v6h-1.3v-6h-1.7v6h-1.3v-6z" fill="#fff" stroke="#2a1405" stroke-width="1.2" stroke-linejoin="round"/></g></svg>',
+    "micro": '<svg viewBox="0 0 24 24"><g transform="rotate(-28 12 12)"><rect x="8.2" y="1.5" width="7.6" height="11.5" rx="3.8" fill="#ffd166" stroke="#24160a" stroke-width="1.3"/><path d="M9 5h6M9 7.4h6M9 9.8h6" stroke="#8a5a0a" stroke-width=".9"/><path d="M6 10.5a6 6 0 0 0 12 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M12 16.5v5M8.5 22h7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g></svg>',
     "main": '<svg viewBox="0 0 24 24"><path d="M9 11.5V4.3a1.6 1.6 0 0 1 3.2 0v5.5l5.3 1.2a2.6 2.6 0 0 1 2 3l-.9 5a3.2 3.2 0 0 1-3.1 2.6h-4.300a3.200 3.200 0 0 1-2.600-1.300L4.800 15.200l.9-.9a1.700 1.700 0 0 1 2.400 0l.9.9z" fill="#fff" stroke="#1a0b26" stroke-width="1.4" stroke-linejoin="round"/></svg>',
 }
 IDENT = {"fait": "#3f3f3f", "texte_fait": "#ffffff", "pointeur": "", "effet": "", "lueur": "", "anneau": "", "penche": 0, "italique": False, "forme": "pilule", "fond": "#ffffff", "encre": "#0f0f0f", "sous": "#606060", "bouton": "#0f0f0f", "texte_bouton": "#ffffff",
@@ -401,6 +406,9 @@ def carte_html(action, nom, avatar, duree, fin, police_rel="Mont.ttf", ident=Non
         "glitch": f'tl.to("#carte",{{skewX:9,x:"+=16",duration:.04,yoyo:true,repeat:5}},{T_APPUI:.2f});'
                   f'tl.fromTo("#carte",{{filter:"drop-shadow(10px 0 0 #39f5ff) drop-shadow(-10px 0 0 #ff2e88)"}},{{filter:"drop-shadow(0px 0 0 #39f5ff) drop-shadow(0px 0 0 #ff2e88)",duration:.4}},{T_APPUI:.2f});',
         "rebond": f'tl.to("#carte",{{rotation:{angle} + 4,duration:.09,yoyo:true,repeat:3,ease:"sine.inOut"}},{T_APPUI:.2f});',
+        # 12/12 (people) : flash de photographe à l'appui, deux éclairs comme sur un tapis rouge
+        "flash": f'tl.fromTo("#carte",{{filter:"brightness(2.4) drop-shadow(0 0 30px #fff)"}},{{filter:"brightness(1) drop-shadow(0 0 0px #fff)",duration:.18,ease:"power2.out"}},{T_APPUI:.2f});'
+                 f'tl.fromTo("#carte",{{filter:"brightness(2.0) drop-shadow(0 0 24px #ffd166)"}},{{filter:"brightness(1) drop-shadow(0 0 0px #ffd166)",duration:.22,ease:"power2.out"}},{T_APPUI + .22:.2f});',
         "croque": f'tl.to("#doigt",{{rotation:-18,duration:.1,yoyo:true,repeat:1}},{T_APPUI:.2f});tl.to("#btn",{{scaleY:.8,duration:.08,yoyo:true,repeat:1}},{T_APPUI + .1:.2f});',
     }.get(ef, "")
     av = (f'<img class="av" src="{avatar}">' if avatar else f'<div class="av ini">{(nom or "?")[:1]}</div>')

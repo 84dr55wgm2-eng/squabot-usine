@@ -16,6 +16,9 @@ QUI = ("claude", "chat", "createur", "bot", "gemini")
 CHAMPS = ("id", "titre", "priorite", "etat", "qui", "source", "depuis")
 
 
+
+SIGNATURE = re.compile(r"^\s*_[^_].*_\s*$")      # ligne de signature d'un fichier de la passerelle
+
 def dossier():
     return config.RACINE / "feuille-de-route"
 
@@ -150,12 +153,15 @@ def file_chat(base=None):
     lignes = []
     for d in dossiers:
         num = d.name[:2]
+        # 12/12 : une signature (« _Claude, 12/12 05:15 (Ottawa)_ ») n'est jamais un sujet, même gardée de l'ancienne file
         sujet = anciens.get(d.name)
+        if sujet and SIGNATURE.match(sujet): sujet = None
         if not sujet and len(par_num.get(num, [])) == 1 and sum(x.name[:2] == num for x in dossiers) == 1:
             sujet = par_num[num][0]
+            if SIGNATURE.match(sujet): sujet = None
         if not sujet:
             q = d / "question.md"
-            tete = next((x for x in (q.read_text().splitlines() if q.exists() else []) if x.strip()), "")
+            tete = next((x for x in (q.read_text().splitlines() if q.exists() else []) if x.strip() and not SIGNATURE.match(x)), "")
             sujet = re.sub(r"^#+\s*(Demande\s+)?\d{2}\s*[—–-]\s*", "", tete).strip() or d.name[3:].replace("-", " ")
         statut = statut_demande(d)
         cible = {"OUVERTE": "question.md", "TOUR 2": "claude.md", "TOUR 3": "claude-2.md"}.get(statut)

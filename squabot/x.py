@@ -6,7 +6,7 @@ connectées : la session d'un compte secondaire est lue dans les secrets X_AUTH_
     python -m squabot x suivre            → data/x/<date>.json (posts récents des comptes suivis, notés)
     python -m squabot x telecharger <url> <dossier>   → vidéo ou photos du post dans <dossier>
 """
-import datetime, json, os, re, shutil, subprocess, tempfile
+import datetime, json, os, re, shutil, subprocess, tempfile, time
 from pathlib import Path
 import yaml
 from . import config
@@ -510,10 +510,57 @@ def lien_direct(url, fichiers=12):
     return list(_INDEX_MEDIAS[0].get(tid, []))
 
 
+FX_API = "https://api.fxtwitter.com/2/status/"
+_FX = {}
+
+
+def fx_post(url):
+    """12/12 (Chat, demande 18, piste M : FxEmbed, MIT, interface publique sans inscription ni compte) : un post 𝕏 PUBLIC →
+    texte, compteurs à jour (likes, vues, réponses, partages), date et adresses directes de ses vidéos (meilleur débit
+    d'abord). Vérifié le 12/12 : un post rend 4 qualités (jusqu'à 1280×720) ; la lecture des profils, elle, ne marche
+    pas (3 comptes sur 4 « introuvables ») : FxEmbed sert à ENRICHIR et TÉLÉCHARGER un post trouvé ailleurs, pas à
+    découvrir. Un appel par post, gardé en mémoire pour la passe. None si le service ne répond pas."""
+    import urllib.request
+    tid = re.sub(r"\D", "", str(url).rstrip("/").split("/status/")[-1].split("/")[0].split("?")[0])
+    if not tid: return None
+    if tid in _FX: return _FX[tid]
+    try:
+        req = urllib.request.Request(FX_API + tid, headers={"User-Agent": "Mozilla/5.0 (compatible; squabot)"})
+        with urllib.request.urlopen(req, timeout=25) as r: d = json.loads(r.read().decode())
+        st = d.get("status") or d.get("tweet") or {}
+        if not isinstance(st, dict) or not st.get("id"): raise ValueError("pas de post")
+    except Exception as e:
+        print(f"  FxEmbed : pas de réponse ({type(e).__name__})", flush=True); _FX[tid] = None; return None
+    vids = []
+    for v in ((st.get("media") or {}).get("videos") or []):
+        fs = [f for f in (v.get("formats") or v.get("variants") or []) if isinstance(f, dict)
+              and str(f.get("url", "")).startswith("https://video.twimg.com/") and ".mp4" in str(f.get("url"))]
+        fs.sort(key=lambda f: -(f.get("bitrate") or 0))
+        liens = [f["url"] for f in fs] or ([v["url"]] if str(v.get("url", "")).startswith("https://video.twimg.com/") else [])
+        if liens: vids.append({"liens": liens, "largeur": v.get("width"), "hauteur": v.get("height"), "duree": v.get("duration")})
+    _FX[tid] = {"id": tid, "texte": st.get("text") or "", "likes": st.get("likes"), "vues": st.get("views"),
+                "reponses": st.get("replies"), "partages": st.get("reposts"), "date": st.get("created_at"), "videos": vids}
+    return _FX[tid]
+
+
+def _prendre(lien, cible):
+    """Télécharge une adresse publique de vidéo ; garde le fichier s'il pèse plus de 50 ko. → True si gardé."""
+    import urllib.request
+    try:
+        req = urllib.request.Request(lien, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=120) as r, open(cible, "wb") as out: shutil.copyfileobj(r, out)
+        if cible.stat().st_size > 50_000: return True
+    except Exception as e:
+        print(f"  adresse directe refusée ({type(e).__name__})", flush=True)
+    cible.unlink(missing_ok=True)
+    return False
+
+
 def sans_compte(url, dossier):
     """12/12 (créateur : « trouve un moyen de les télécharger ») : compte 𝕏 suspendu → le fichier vidéo d'un post PUBLIC
     sans aucun compte ni cookie : 1) l'adresse directe déjà relevée par la veille (serveur public video.twimg.com) ;
-    2) yt-dlp par le service public d'intégration des posts (celui des tweets affichés sur les sites : api=syndication).
+    2) les adresses directes données par FxEmbed (interface publique, demande 18 de Chat) ;
+    3) yt-dlp par le service public d'intégration des posts (celui des tweets affichés sur les sites : api=syndication).
     Le journal (public) ne dit que le nombre de fichiers. → [fichiers mp4]."""
     import urllib.request
     dossier = Path(dossier); dossier.mkdir(parents=True, exist_ok=True)
@@ -521,16 +568,17 @@ def sans_compte(url, dossier):
     sortie = []
     for k, lien in enumerate(lien_direct(url), 1):
         cible = dossier / f"{tid}_{k}.mp4"
-        try:
-            req = urllib.request.Request(lien, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=120) as r, open(cible, "wb") as out: shutil.copyfileobj(r, out)
-            if cible.stat().st_size > 50_000: sortie.append(cible)
-            else: cible.unlink()
-        except Exception as e:
-            print(f"  adresse directe refusée ({type(e).__name__})", flush=True)
-            cible.unlink(missing_ok=True)
+        if _prendre(lien, cible): sortie.append(cible)
     if sortie:
         print(f"  𝕏 sans compte : {len(sortie)} vidéo(s) prise(s) à l'adresse publique", flush=True)
+        return [str(f) for f in sortie]
+    # 12/12 (Chat, piste M) : post trouvé hors de notre veille (recherche Monid, lien du créateur) → FxEmbed donne ses
+    # adresses directes ; le meilleur débit d'abord, le suivant si le premier est refusé
+    for k, v in enumerate((fx_post(url) or {}).get("videos") or [], 1):
+        cible = dossier / f"{tid}_{k}.mp4"
+        if any(_prendre(lien, cible) for lien in v["liens"][:3]): sortie.append(cible)
+    if sortie:
+        print(f"  𝕏 sans compte : {len(sortie)} vidéo(s) par FxEmbed (interface publique)", flush=True)
         return [str(f) for f in sortie]
     tmp = Path(tempfile.mkdtemp())
     try:
@@ -551,6 +599,33 @@ def sans_compte_prouve():
     clip 𝕏 hors réserve reste « perdu » pendant la panne (on n'écrit pas sur une promesse)."""
     try: return bool(json.loads((config.RACINE / "data" / "analyse" / "monid" / "x_sans_compte.json").read_text()).get("ok"))
     except Exception: return False
+
+
+FILS_PUBLICS = {                 # 12/12 (Chat : FxEmbed v2 documente les posts d'un profil et des flux RSS) — sans compte
+    "fxembed-statuses": "https://api.fxtwitter.com/2/profile/{h}/statuses",
+    "fxembed-rss": "https://fxtwitter.com/{h}/feed.xml",
+    "fxembed-rss-medias": "https://fxtwitter.com/{h}/media.xml",
+    "integration-publique": "https://syndication.twitter.com/srv/timeline-profile/screen-name/{h}",
+}
+
+
+def essai_fils(comptes=None):
+    """Teste, depuis l'atelier, chaque porte publique qui LISTE les posts récents d'un compte 𝕏 sans compte à nous :
+    code HTTP, nombre de posts trouvés, date du plus récent. Rien n'est enregistré, seuls les chiffres sont affichés."""
+    import urllib.request
+    comptes = comptes or ["FabrizioRomano", "lequipe", "brfootball", "ESPNFC", "NBA"]
+    for nom, modele in FILS_PUBLICS.items():
+        for h in comptes:
+            url = modele.format(h=h)
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; squabot-essai)"})
+                with urllib.request.urlopen(req, timeout=30) as r: code, corps = r.status, r.read().decode("utf-8", "replace")
+            except urllib.error.HTTPError as e: code, corps = e.code, ""
+            except Exception as e: code, corps = type(e).__name__, ""
+            n = len(re.findall(r"<item>|\"id_str\"\s*:|\"tweet\"\s*:\s*\{|\"url\"\s*:\s*\"https://(?:x|twitter)\.com/[^/\"]+/status/", corps))
+            dates = re.findall(r"<pubDate>([^<]+)</pubDate>|\"created_at\"\s*:\s*\"([^\"]+)\"", corps)
+            recent = next((a or b for a, b in dates), "") if dates else ""
+            print(f"{nom:22} {h:16} {code!s:>5}  {n:3} posts  {len(corps):7} octets  plus récent : {recent[:31]}", flush=True)
 
 
 def essai_sans_compte(n=2):
@@ -595,6 +670,47 @@ def essai_sans_compte(n=2):
 
 
 def telecharger(url, dossier):
+    """Médias d'un post (voir _telecharger_brut). 12/12 : une vidéo regardée par fenêtre (voir _survol) est ramenée ici à
+    cette fenêtre, pour tous ceux qui la retéléchargent (fabrique, relecture du gros œil, restauration, paysage) : les
+    temps notés au visionnage restent justes partout."""
+    sortie = _telecharger_brut(url, dossier)
+    try: _fenetres(url, sortie)
+    except Exception as e: print("  fenêtre du visionnage non appliquée :", str(e)[:100], flush=True)
+    return sortie
+
+
+def _duree(mp4):
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
+                           capture_output=True, text=True, timeout=60)
+        return float(r.stdout.strip() or 0)
+    except Exception: return 0.0
+
+
+def _fenetres(url, sortie):
+    """Ramène chaque vidéo regardée par fenêtre à sa fenêtre [début, longueur] notée dans vu.json (une seule fois)."""
+    tid = url.rstrip("/").split("/")[-1].split("?")[0]
+    f = config.RACINE / "data" / "x" / "vus" / tid / "vu.json"
+    if not f.exists(): return
+    vu = json.loads(f.read_text())
+    mp4 = [x for x in sortie if str(x).endswith(".mp4")]
+    for m in vu.get("medias") or []:
+        fen = m.get("fenetre")
+        if not fen: continue
+        cible = next((x for x in mp4 if Path(x).name == m.get("fichier")), None)
+        if cible is None:
+            k = int(m.get("n") or 0) - 1
+            cible = sortie[k] if 0 <= k < len(sortie) and str(sortie[k]).endswith(".mp4") else (mp4[0] if len(mp4) == 1 else None)
+        if cible is None: continue
+        debut, longueur = float(fen[0]), float(fen[1])
+        if abs(_duree(cible) - longueur) < 1.5: continue                    # déjà ramenée à la fenêtre
+        g = _couper(cible, debut, longueur, Path(cible).with_name(Path(cible).stem + "_fen.mp4"))
+        if g:
+            shutil.move(str(g), cible)
+            print(f"  clip ramené à la fenêtre regardée : {debut:.0f}–{debut + longueur:.0f} s", flush=True)
+
+
+def _telecharger_brut(url, dossier):
     """Médias d'un post dans <dossier> (vidéos mp4 et photos), vidéos dans la MEILLEURE qualité disponible :
     gallery-dl, puis yt-dlp (« bv*+ba/b », la variante au plus fort débit) ; on garde la meilleure des deux."""
     dossier = Path(dossier); dossier.mkdir(parents=True, exist_ok=True)
@@ -719,16 +835,38 @@ def regarder(url, gros_oeil=None):
     tid = url.rstrip("/").split("/")[-1].split("?")[0]
     d = config.RACINE / "data" / "x" / "vus" / tid; d.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp())
-    medias = telecharger(url, tmp)
+    medias = _telecharger_brut(url, tmp)          # brut : la fenêtre se choisit ici
     vu = {"url": url, "medias": [], "v": 2}
     video_1 = None             # v2 : Reddit réessayé par yt-dlp (07/12)
     for k, f in enumerate(medias, 1):
         if not f.endswith(".mp4"):
             im = Image.open(f).convert("RGB"); im.thumbnail((720, 720)); im.save(d / f"photo_{k}.jpg", quality=85)
             vu["medias"].append({"n": k, "type": "photo", "image": f"photo_{k}.jpg"}); continue
-        video_1 = video_1 or f
         cap = cv2.VideoCapture(f); fps = cap.get(cv2.CAP_PROP_FPS) or 30
         duree = cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps
+        # 12/12 (créateur : « pourquoi il ne regarde pas où c'est intéressant AVANT d'analyser ? ») : on survole d'abord
+        t_etape = time.time(); entree = {"fichier": Path(f).name}
+        if duree > DUREE_MAX_CLIP:                # 26,7 min d'analyse pour une vidéo de 499 s écartée juste après (12/12)
+            cap.release()
+            print(f"  vidéo de {duree:.0f} s : compilation, pas analysée (le rédacteur écarte tout ce qui dépasse {DUREE_MAX_CLIP} s)", flush=True)
+            vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "ecarte": "compilation", "pas": 1.0,
+                                 "instants": [], "paroles": [], "coupes": [], "textes_ecran": [], "planche": "", **entree})
+            continue
+        if duree > REGARD_MAX + 5:
+            try:
+                debut, longueur, note = _survol(f, duree)
+                g = _couper(f, debut, longueur, Path(f).with_name(Path(f).stem + "_fenetre.mp4")) if longueur < duree - 3 else None
+            except Exception as e:
+                g = None; print("  survol impossible, vidéo regardée en entier :", str(e)[:100], flush=True)
+            if g:
+                cap.release(); f = str(g); cap = cv2.VideoCapture(f); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+                vraie = cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps
+                entree.update({"fenetre": [debut, round(vraie, 3)], "duree_source": round(duree, 1)})
+                print(f"  vidéo de {duree:.0f} s : survol en {time.time() - t_etape:.0f} s → seule la fenêtre {debut:.0f}–{debut + vraie:.0f} s "
+                      f"est regardée (note {note})", flush=True)
+                duree = vraie
+            t_etape = time.time()
+        video_1 = video_1 or f
         pas = 0.5 if duree <= 40 else (1.0 if duree <= 90 else 2.0)        # plus d'images quand le clip est court
         coupes, textes = coupes_et_textes(f, duree)
         instants = instants_planche(duree, pas, coupes)                 # chaque plan du clip a son image (leçon passage-ecrit-sur-une-image-vue)
@@ -745,6 +883,7 @@ def regarder(url, gros_oeil=None):
         planche = Image.new("RGB", (240 * col, 266 * max(1, rangs)))
         for i, v in enumerate(vignettes): planche.paste(v, ((i % col) * 240, (i // col) * 266))
         planche.save(d / f"planche_{k}.jpg", quality=80)
+        t_etape = _chrono("planche et coupes", t_etape)
         if k == 1 and vignettes:                       # vignette pour l'appli : l'image du milieu du clip
             vignettes[len(vignettes) // 2].crop((0, 26, 240, 266)).save(d / "vignette.jpg", quality=82)
         dit, son = [], None
@@ -758,6 +897,7 @@ def regarder(url, gros_oeil=None):
             dit = [{"de": round(s.start, 1), "a": round(s.end, 1), "texte": s.text.strip()} for s in segs]
         except Exception as e:
             dit = [{"erreur": str(e)[:120]}]
+        t_etape = _chrono("transcription", t_etape)
         try:
             from .interet import calculer
             interet = calculer(f, duree, son, [p for p in dit if p.get("texte")], coupes, textes, url)
@@ -767,20 +907,24 @@ def regarder(url, gros_oeil=None):
                              "planche": f"planche_{k}.jpg", "paroles": dit, "coupes": coupes, "textes_ecran": textes,
                              "interet": interet, "montrable": montrable(f, textes),
                              # 07/12 (créateur, Højbjerg : « pourquoi la vidéo est de mauvaise qualité ? ») : qualité réelle
-                             "qualite": dict(zip(("hauteur", "debit"), _qualite(f)))})
+                             "qualite": dict(zip(("hauteur", "debit"), _qualite(f))), **entree})
+        t_etape = _chrono("intérêt et cadre montrable", t_etape)
     try: vu["post"] = contexte(url)
     except Exception as e: vu["post"] = {"erreur": str(e)[:160]}
     # 08/12 (créateur : « le bot est aveugle ») : Gemini regarde la 1re vidéo EN ENTIER avec le son → découpage minuté
-    vid = [m for m in vu["medias"] if m.get("type") == "video"]
+    vid = [m for m in vu["medias"] if m.get("type") == "video" and not m.get("ecarte")]
     if vid and video_1:
         from . import comprendre, oreille
         # 11/12 : l'oreille note les réactions (sifflet, choc, cri, foule) à la seconde ; seuils pas encore calibrés →
         # on enregistre pour mesurer, le rédacteur ne les reçoit pas encore
+        t_etape = time.time()
         vid[0]["oreille"] = oreille.ecouter(video_1)
+        t_etape = _chrono("oreille", t_etape)
         # 10/12 : les réponses du public sont des indices (« passe de Valverde », « pied gauche »), jamais des faits
         vid[0]["comprendre"] = comprendre.clip(video_1, vid[0].get("paroles"), (vu.get("post") or {}).get("texte", ""), THEME_COURANT[0],
                                                coupes=vid[0].get("coupes"), indices=_indices(vu), preuve=d / "mesures_1.jpg",
                                                gros_oeil=gros_oeil)
+        _chrono("compréhension (mesures + yeux)", t_etape)
     (d / "vu.json").write_text(json.dumps(vu, ensure_ascii=False, indent=1))
     print(f"{url} : {len(vu['medias'])} média(s) regardé(s) → {d}", flush=True)
     return vu
@@ -819,6 +963,72 @@ def approfondir(url):
         print("  gros œil : relecture impossible", str(e)[:100], flush=True); return None
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+REGARD_MAX = 150             # s : au-delà, on ne regarde finement que la meilleure fenêtre de cette longueur (12/12)
+
+
+def _survol(mp4, duree, largeur=REGARD_MAX):
+    """12/12 (créateur : « utiliser l'outil où regarder après avoir tout analysé, c'est nul ») : survol BON MARCHÉ de toute
+    la vidéo AVANT l'analyse fine — son par seconde, rires / ovations (SenseVoice), mouvement lu en flux — puis la fenêtre
+    de `largeur` s qui en a le plus. → (début calé sur une image clé, longueur, note moyenne)."""
+    import numpy as np
+    from . import interet
+    n = max(1, int(duree))
+    ajuste = lambda v: np.pad(np.asarray(v, float), (0, max(0, n - len(v))))[:n]
+    a, ev, m = np.zeros(n), np.zeros(n), np.zeros(n)
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        w = tmp / "survol.wav"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-ar", "16000", "-ac", "1", str(w)],
+                       check=True, timeout=180)
+        import soundfile as sf
+        son, _ = sf.read(str(w), dtype="float32")
+        a = ajuste(interet.son_par_seconde(son)); ev = ajuste(interet.evenements_son(son)[0])
+    except Exception as e: print("  survol : son illisible", str(e)[:80], flush=True)
+    finally: shutil.rmtree(tmp, ignore_errors=True)
+    try: m = ajuste(interet._norm(interet.mouvement_flux(mp4, duree)))
+    except Exception as e: print("  survol : mouvement illisible", str(e)[:80], flush=True)
+    note = 0.45 * a + 0.35 * m + 0.2 * ev
+    L = min(int(largeur), n)
+    cs = np.concatenate([[0.0], np.cumsum(note)])
+    sommes = cs[L:] - cs[:-L]
+    meilleur = int(np.argmax(sommes))
+    if sommes[meilleur] < 1.08 * sommes[0]: meilleur = 0           # pas nettement mieux ailleurs : le début (la mise en place)
+    debut = _image_cle(mp4, meilleur)
+    return round(debut, 3), round(min(duree - debut, L + (meilleur - debut)), 3), round(float(sommes[meilleur]) / max(1, L), 3)
+
+
+def _image_cle(mp4, t):
+    """Dernière image clé à t s ou avant (temps comptés depuis le début du fichier) : y couper ne demande aucun réencodage."""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags",
+                            "-of", "csv=p=0", str(mp4)], capture_output=True, text=True, timeout=120)
+        z = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=start_time", "-of", "csv=p=0", str(mp4)],
+                           capture_output=True, text=True, timeout=60)
+        zero = float(z.stdout.strip() or 0)
+        cles = sorted(float(l.split(",")[0]) - zero for l in r.stdout.splitlines()
+                      if ",K" in l and l.split(",")[0] not in ("", "N/A"))
+        avant = [k for k in cles if k <= t + 1e-3]
+        return max(0.0, max(avant)) if avant else 0.0
+    except Exception: return 0.0
+
+
+def _couper(mp4, debut, longueur, sortie):
+    """Fenêtre [début, début + longueur] d'une vidéo, sans réencodage (le début est une image clé). → sortie ou None."""
+    sortie = Path(sortie)
+    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:.3f}", "-i", str(mp4), "-t", f"{longueur:.3f}",
+                        "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart",
+                        str(sortie)], capture_output=True, text=True, timeout=180)
+    if r.returncode or not sortie.exists() or sortie.stat().st_size < 1000: return None
+    return sortie
+
+
+def _chrono(nom, t0, seuil=15):
+    """12/12 : chaque étape du visionnage qui dépasse `seuil` s est notée dans le journal (on voit enfin OÙ part le temps)."""
+    d = time.time() - t0
+    if d >= seuil: print(f"  ⏱ {nom} : {d:.0f} s", flush=True)
+    return time.time()
 
 
 DUREE_MAX_CLIP = 300         # s : au-delà, c'est une compilation ou une émission entière, pas UN moment fort

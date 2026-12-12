@@ -3261,5 +3261,15 @@
   "motif": "clip 𝕏 intéléchargeable",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "survol-avant-analyse": {
+  "id": "survol-avant-analyse",
+  "symptome": "12/12 : le rédacteur passait 26,7 min à analyser une vidéo de 499 s (planche, coupes, OCR, Whisper, intérêt, oreille, yeux), écartée juste après par la règle des 300 s ; l'outil « où regarder » (note d'intérêt par seconde) ne tournait qu'après tout le reste (créateur : « c'est nul, pourquoi il ne s'en sert pas avant ? »).",
+  "regle": "Survoler avant d'analyser : une vidéo de plus de 300 s n'est pas analysée ; au-delà de 150 s, un survol bon marché (son par seconde, rires et ovations, mouvement lu en flux) choisit la meilleure fenêtre de 150 s, coupée sur une image clé sans réencodage ; cette fenêtre devient le clip pour tous (le téléchargement la réapplique) et elle seule est analysée finement. Chaque étape de plus de 15 s est chronométrée dans le journal.",
+  "garde": "x.regarder (saut des compilations, x._survol, x._couper, chrono), x.telecharger → x._fenetres ; interet.mouvement_flux (3 fois plus rapide) ; test test_survol_avant_analyse",
+  "etape": "veille",
+  "motif": "regarde tout puis choisit",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
