@@ -609,12 +609,19 @@ FILS_PUBLICS = {                 # 12/12 (Chat : FxEmbed v2 documente les posts 
 }
 
 
-def essai_fils(comptes=None):
+def essai_fils(comptes=None, portes=("fxembed-rss-medias", "fxembed-statuses")):
     """Teste, depuis l'atelier, chaque porte publique qui LISTE les posts récents d'un compte 𝕏 sans compte à nous :
-    code HTTP, nombre de posts trouvés, date du plus récent. Rien n'est enregistré, seuls les chiffres sont affichés."""
-    import urllib.request
-    comptes = comptes or ["FabrizioRomano", "lequipe", "brfootball", "ESPNFC", "NBA"]
-    for nom, modele in FILS_PUBLICS.items():
+    code HTTP, nombre de posts trouvés, date du plus récent.
+    12/12 (1er essai : seul media.xml de @FabrizioRomano a répondu, 90 posts) : tous les comptes suivis sont essayés,
+    une requête par seconde ; bilan dans data/analyse/monid/x_fils.json (dépôt privé) et un exemple de réponse gardé
+    pour écrire la lecture."""
+    import urllib.request, time
+    if not comptes:
+        conf = yaml.safe_load((config.RACINE / "sources" / "x.yaml").read_text()) or {}
+        comptes = list(dict.fromkeys(h for k, l in conf.items() if isinstance(l, list) for h in l if isinstance(h, str)))
+    bilan = {"le": datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "portes": {}, "exemple": {}}
+    for nom in portes:
+        modele = FILS_PUBLICS[nom]; ok = []
         for h in comptes:
             url = modele.format(h=h)
             try:
@@ -625,7 +632,17 @@ def essai_fils(comptes=None):
             n = len(re.findall(r"<item>|\"id_str\"\s*:|\"tweet\"\s*:\s*\{|\"url\"\s*:\s*\"https://(?:x|twitter)\.com/[^/\"]+/status/", corps))
             dates = re.findall(r"<pubDate>([^<]+)</pubDate>|\"created_at\"\s*:\s*\"([^\"]+)\"", corps)
             recent = next((a or b for a, b in dates), "") if dates else ""
-            print(f"{nom:22} {h:16} {code!s:>5}  {n:3} posts  {len(corps):7} octets  plus récent : {recent[:31]}", flush=True)
+            print(f"{nom:22} {h:18} {code!s:>5}  {n:3} posts  {len(corps):7} octets  plus récent : {recent[:31]}", flush=True)
+            if n:
+                ok.append({"compte": h, "posts": n, "recent": recent[:31]})
+                bilan["exemple"].setdefault(nom, corps[:20000])
+            time.sleep(1.0)
+        bilan["portes"][nom] = {"essayes": len(comptes), "repondent": ok}
+        print(f"{nom} : {len(ok)} compte(s) sur {len(comptes)} répondent", flush=True)
+    f = config.RACINE / "data" / "analyse" / "monid" / "x_fils.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(bilan, ensure_ascii=False, indent=1))
+    return bilan
 
 
 def essai_sans_compte(n=2):
