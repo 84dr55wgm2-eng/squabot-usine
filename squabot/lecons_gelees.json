@@ -3211,5 +3211,15 @@
   "motif": "sous-titre qui saute",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "journal-atelier-lisible": {
+  "id": "journal-atelier-lisible",
+  "symptome": "Les questions de blocage du bot disaient « journal illisible : HTTP Error 401 » : il ne savait jamais pourquoi un atelier avait échoué.",
+  "regle": "Le journal d'un atelier GitHub est une redirection vers un stockage signé : on suit la redirection soi-même, sans renvoyer la clé GitHub.",
+  "garde": "passerelle._gh : redirection arrêtée puis suivie sans en-tête Authorization ; test_journal_atelier_lisible (serveur local qui refuse la clé).",
+  "etape": "passerelle",
+  "motif": "journal illisible : HTTP Error 401",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

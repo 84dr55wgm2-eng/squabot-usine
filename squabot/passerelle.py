@@ -721,11 +721,24 @@ def _sauver_etat(e):
     ETAT().parent.mkdir(parents=True, exist_ok=True); ETAT().write_text(json.dumps(e, ensure_ascii=False))
 
 
+API_GITHUB = "https://api.github.com/repos/"
+
+
 def _gh(chemin):
+    import urllib.error
     import urllib.request
-    req = urllib.request.Request("https://api.github.com/repos/" + chemin, headers={
+    req = urllib.request.Request(API_GITHUB + chemin, headers={
         "Authorization": "Bearer " + os.environ.get("GITHUB_TOKEN", ""), "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=30) as r: return r.read()
+    # 12/12 (« journal illisible : HTTP Error 401: Server failed to authenticate the request ») : les journaux sont une
+    # redirection vers un stockage signé ; urllib y renvoyait notre clé GitHub et le stockage refusait. On suit la
+    # redirection nous-mêmes, sans la clé.
+    class _Arret(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k): return None
+    try:
+        with urllib.request.build_opener(_Arret).open(req, timeout=30) as r: return r.read()
+    except urllib.error.HTTPError as x:
+        if x.code not in (301, 302, 303, 307, 308) or not x.headers.get("Location"): raise
+        with urllib.request.urlopen(x.headers["Location"], timeout=60) as r: return r.read()
 
 
 def blocages(e):
@@ -947,6 +960,8 @@ def relancer_si_flou(nouv):
     # 10/12 : un refus de script ou un accusé de traitement n'est pas une critique de montage : rien à préciser
     floues = [l for l in nouv if l.startswith("[GEMINI]") and "VERDICT" not in l and "PUBLIER" not in l
               and not re.match(r"\[GEMINI\]\s*(REFUS|TRAITÉ|CURIOSITÉ)\b", l)   # 11/12 : un avis sur un dépôt non plus
+              # 12/12 (relance d'une réponse de panne « Blocage … rien à faire ») : un diagnostic d'atelier non plus
+              and not re.search(r"\b(blocage|atelier|panne|journal)\b", l, re.I)
               and not FLOU.search(l) and l[:120] not in rel]
     if not floues or len(recentes) >= 3: return
     for l in floues[:6]: rel[l[:120]] = maint.isoformat()
