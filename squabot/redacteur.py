@@ -509,7 +509,49 @@ def pertinent(texte, sujet):
 
 
 def articles(sujet, n=3):
-    """Articles lisibles sur un sujet (Bing Actualités RSS : de vrais liens, pas des redirections)."""
+    """Articles lisibles sur un sujet : Bing Actualités RSS (de vrais liens, pas des redirections), puis GDELT quand Bing
+    échoue ou en donne trop peu. 12/12 (leçon articles-deux-sources) : depuis GitHub, Bing renvoie parfois une page
+    d'erreur (« not well-formed ») et le sujet mourait, faute d'articles (« pas assez d'articles lisibles »)."""
+    out = _articles_bing(sujet, n)
+    if len(out) < n:
+        out += _articles_gdelt(sujet, n - len(out), {a["lien"] for a in out})
+    return out
+
+
+GDELT = "https://api.gdeltproject.org/api/v2/doc/doc?"
+
+
+def _articles_gdelt(sujet, n, deja=(), lectures=8):
+    """GDELT (base mondiale d'actualités, ouverte, sans clé ni compte) : les articles des 7 derniers jours qui portent
+    les noms du sujet, en français d'abord puis dans toutes les langues ; même lecture et même règle de pertinence."""
+    mots = [w for w in re.findall(r"[\w'’-]+", str(sujet)) if w[:1].isupper() and len(w) >= 3 and w.lower() not in LIANTS_NOM]
+    if len(mots) < 2:
+        mots = sorted({w for w in re.findall(r"[\w'’-]+", str(sujet)) if len(w) >= 4}, key=len, reverse=True)
+    mots = [f'"{m}"' if re.search(r"[-'’]", m) else m for m in mots[:4]]
+    out, lus = [], 0
+    if not mots: return out
+    for langue in (" sourcelang:french", ""):
+        url = GDELT + urllib.parse.urlencode({"query": " ".join(mots) + langue, "mode": "ArtList", "maxrecords": 15,
+                                              "format": "json", "timespan": "7d", "sort": "HybridRel"})
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
+                d = json.loads(r.read().decode("utf-8", "replace") or "{}")
+        except Exception as e:
+            print("  gdelt :", str(e)[:100], flush=True); return out
+        for a in d.get("articles") or []:
+            lien = a.get("url") or ""
+            if not lien or lien in deja or any(o["lien"] == lien for o in out): continue
+            if lus >= lectures: return out
+            lus += 1
+            t = _texte_page(lien)
+            if len(t) > 600 and pertinent((a.get("title") or "") + " " + t, sujet):
+                out.append({"lien": lien, "titre": a.get("title"), "texte": t})
+            if len(out) >= n: return out
+        time.sleep(5)                          # GDELT : une requête toutes les 5 s au plus
+    return out
+
+
+def _articles_bing(sujet, n=3):
     url = "https://www.bing.com/news/search?" + urllib.parse.urlencode({"q": sujet, "format": "rss", "setlang": "fr", "cc": "FR"})
     try:
         import xml.etree.ElementTree as ET

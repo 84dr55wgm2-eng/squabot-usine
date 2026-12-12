@@ -3421,5 +3421,15 @@
   "motif": "hors niche|DLC|You Only Live Once",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "articles-deux-sources": {
+  "id": "articles-deux-sources",
+  "symptome": "12/12 (passages du rédacteur Glitch2fou et Frigo Drama) : « bing : not well-formed » puis « pas assez d'articles lisibles » ; depuis GitHub, Bing Actualités renvoie parfois une page d'erreur au lieu du flux, et le sujet mourait faute d'articles, alors que le stock manque.",
+  "regle": "Les articles d'un sujet viennent de deux sources : Bing Actualités d'abord, puis GDELT (base mondiale d'actualités, ouverte, sans clé ni compte) quand Bing échoue ou en donne moins que demandé. Même lecture du corps de l'article, même règle de pertinence ; un sujet ne meurt plus parce qu'une seule source est en panne.",
+  "garde": "redacteur.articles → _articles_bing puis _articles_gdelt ; atelier articles-essai.yml (vérification réelle depuis GitHub) ; test_articles_deux_sources",
+  "etape": "redaction",
+  "motif": "pas assez d'articles lisibles|bing : not well-formed",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

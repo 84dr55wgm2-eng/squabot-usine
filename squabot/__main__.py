@@ -11,7 +11,7 @@
   python -m squabot veille                    collecte les sujets frais de chaque thème actif (data/veille/)
   python -m squabot index                     met à jour data/index.json pour le tableau de bord
 """
-import json, sys
+import json, sys, urllib.parse
 from pathlib import Path
 from . import config
 
@@ -234,6 +234,13 @@ def main(a):
     elif cmd == "bilan":                           # taux de rejet par chaîne et motifs (refonte 04/12)
         from .bilan import bilan
         print(bilan(int(sys.argv[2]) if len(sys.argv) > 2 else 3))
+    elif cmd == "articles-essai":                   # 12/12 : Bing et GDELT trouvent-ils des articles lisibles ?
+        from . import redacteur as r
+        for sujet in a[1:] or ["La Villa des Cœurs Brisés saison 11", "Squeezie GP Explorer", "Kylian Mbappé Real Madrid",
+                               "Booba Kaaris", "Lady Gaga Witcher"]:
+            b = r._articles_bing(sujet, 3); g = r._articles_gdelt(sujet, 3)
+            print(f"{sujet} : Bing {len(b)}, GDELT {len(g)}", flush=True)
+            for x in b + g: print("   ", (x.get("titre") or "")[:90], "—", urllib.parse.urlparse(x["lien"]).netloc, flush=True)
     elif cmd == "outils-essai":                     # boîte à outils : Steam et archives répondent-ils ?
         from . import outils
         for jeu in sys.argv[2:] or ["Enshrouded", "Red Dead Redemption 2", "Counter-Strike 2"]: print("Steam :", outils.steam(jeu))

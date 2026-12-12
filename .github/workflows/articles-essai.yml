@@ -1,0 +1,22 @@
+# 12/12 (leçon articles-deux-sources) : Bing Actualités et GDELT trouvent-ils des articles lisibles depuis GitHub ?
+# Lecture seule, aucun secret, sujets d'actualité publics. À la demande seulement.
+name: Essai articles
+on:
+  workflow_dispatch:
+    inputs:
+      sujets: {description: "sujets séparés par « | » (vide : liste par défaut)", required: false, default: ""}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q PyYAML==6.0.3 trafilatura==2.4.0
+      - name: Bing et GDELT
+        env: {SUJETS: "${{ inputs.sujets }}"}
+        run: |
+          IFS='|' read -ra S <<< "$SUJETS"
+          SQUABOT_DONNEES=. python -m squabot articles-essai "${S[@]}"
