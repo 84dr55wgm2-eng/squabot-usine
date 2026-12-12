@@ -256,7 +256,9 @@ def x_chercher(q, apres=None, n=10, envoyer=None):
         sorte = "video" if re.search(r"video_thumb|amplify_video|ext_tw_video", vignette) else ("photo" if vignette else "inconnu")
         sortes[sorte] += 1
         if sorte == "photo": continue
-        nb = lambda k: v.get(k) if isinstance(v.get(k), (int, float)) else 0
+        def nb(k):                               # 12/12 : la recherche rend les nombres en texte (« 2850 »)
+            try: return int(float(str(v.get(k)).replace(",", "")))
+            except (TypeError, ValueError): return 0
         auteur = v.get("author")
         out.append({"id": url.rstrip("/").split("/")[-1], "compte": (auteur.get("handle") or auteur.get("username") or auteur.get("name"))
                     if isinstance(auteur, dict) else str(auteur or ""), "url": url,
