@@ -46,6 +46,7 @@ function mats(fort){ const P=THREE.MeshPhysicalMaterial, c=COTE[ST][fort?1:0];
   const R0=V.r0||{ballon:[.55,.24],glitch:[.85,.14],wtf:[0,.16],frigo:[0,.2]}[ST];
   const f=new P({color:0xffffff,vertexColors:true,metalness:R0[0],roughness:R0[1],clearcoat:1,clearcoatRoughness:.08});
   if(fort){ f.metalness=Math.min(f.metalness,.08); f.roughness=.34; f.clearcoat=.35; f.envMapIntensity=.45; }
+  if(ST==="frigo"&&!fort){ f.clearcoat=.25; f.roughness=.5; f.envMapIntensity=.35; }   // sinon un reflet blanc balaie les lignes de gauche à droite
   if(ST==="glitch"){ f.iridescence=fort?0:.8; f.iridescenceIOR=1.5; if(fort){f.emissive=new THREE.Color(0x00c8ff);f.emissiveIntensity=.3;} }
   const k=new P({color:c,metalness:ST==="glitch"||ST==="ballon"?.6:0,roughness:.3,clearcoat:1,clearcoatRoughness:.1});
   if(ST==="glitch"&&fort){k.emissive=new THREE.Color(0xff2e88);k.emissiveIntensity=.9;}
@@ -66,7 +67,7 @@ CFG.lignes.forEach((ligne,li)=>{ const s=tailles[li]; const g=new THREE.Group();
   x-=0.32*s; g.userData.l=x; g.children.forEach(m=>m.position.x-=x/2); y-= (li? s*CFG.ih:0); g.position.y=y; lmax=Math.max(lmax,x); bloc.add(g); });
 bloc.rotation.set(-0.1,CFG.ry,ST==="wtf"?0.04:0); bloc.updateMatrixWorld(true);
 { const bx=new THREE.Box3().setFromObject(bloc), lv=2*26*Math.tan(16*Math.PI/180)*(W/H), hv=lv*H/W;
-  const e=Math.min(0.9*lv/(bx.max.x-bx.min.x), 0.36*hv/(bx.max.y-bx.min.y)); bloc.scale.setScalar(e); bloc.updateMatrixWorld(true);
+  const e=Math.min(0.9*lv/(bx.max.x-bx.min.x), (ST==="frigo"?0.29:0.36)*hv/(bx.max.y-bx.min.y)); bloc.scale.setScalar(e); bloc.updateMatrixWorld(true);
   const b2=new THREE.Box3().setFromObject(bloc); bloc.position.x-=(b2.max.x+b2.min.x)/2; bloc.position.y+= hv*CFG.haut-(b2.max.y+b2.min.y)/2; }
 const c2=document.getElementById("c2");
 const sil=document.createElement("canvas"); sil.width=W; sil.height=H;

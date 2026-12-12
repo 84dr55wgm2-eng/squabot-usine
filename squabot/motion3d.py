@@ -328,18 +328,24 @@ def chiffres_inventes(v, source=""):
 TITRES = {"ballon": ("BigShouldersDisplay.ttf", 900, True), "glitch": ("Oxanium.ttf", 800, True),
           "wtf": ("Caprasimo.ttf", None, False), "frigo": ("AlfaSlabOne.ttf", None, True)}     # police, graisse figée, capitales
 
-def _police_titre(style, cible):
-    """Copie la police du style ; une police variable est figée à sa graisse forte (le moteur 3D lit des contours fixes)."""
+def _police_titre(style, cible, police=None):
+    """Copie la police (celle du style, ou `police` = (fichier, graisse, capitales)) en .ttf lisible par le moteur 3D :
+    une police variable est figée à sa graisse forte, un .woff2 est décompressé."""
     from .habillage_html import ICI
-    nom, graisse, _ = TITRES[style]; src = ICI / "polices" / nom
-    if graisse:
-        try:
-            from fontTools.ttLib import TTFont
+    nom, graisse, _ = police or TITRES[style]; src = ICI / "polices" / nom
+    try:
+        from fontTools.ttLib import TTFont
+        f = TTFont(str(src))
+        if graisse and "fvar" in f:
             from fontTools.varLib import instancer
-            f = TTFont(str(src)); axes = {a.axisTag: a.defaultValue for a in f["fvar"].axes}; axes["wght"] = graisse
-            instancer.instantiateVariableFont(f, axes, inplace=True); f.save(str(cible)); return cible
-        except Exception as e:
-            print("  titre 3D : graisse non figée,", str(e)[:80], flush=True)
+            axes = {a.axisTag: a.defaultValue for a in f["fvar"].axes}; axes["wght"] = min(graisse, max(a.maxValue for a in f["fvar"].axes if a.axisTag == "wght"))
+            instancer.instantiateVariableFont(f, axes, inplace=True)
+        elif "fvar" in f:
+            from fontTools.varLib import instancer
+            instancer.instantiateVariableFont(f, {a.axisTag: a.defaultValue for a in f["fvar"].axes}, inplace=True)
+        f.flavor = None; f.save(str(cible)); return cible
+    except Exception as e:
+        print("  titre 3D : police non préparée,", str(e)[:80], flush=True)
     shutil.copy(src, cible); return cible
 
 def lignes_titre(texte, fort="", capitales=True):
@@ -357,32 +363,40 @@ def lignes_titre(texte, fort="", capitales=True):
     else: lignes = deux(mots); cle = cle if cle in lignes else (cle or "")
     return [l for l in lignes if l.strip()], (cle or "")
 
-def titre(style, texte, duree, sortie, fort="", haut=None, deja=False, variante=None):
-    """Rend le titre en volume sur fond transparent (.mov). → chemin, ou None (le plan garde alors son titre plat)."""
+def projet_titre(style, texte, duree, projet, fort="", haut=None, deja=False, variante=None, police=None):
+    """Écrit le dossier du titre en volume (page, moteur 3D, police). → dossier, ou None si l'outil manque."""
     from .habillage_html import outil
     outils = outil()
     if outils is None or style not in TITRES or not str(texte or "").strip(): return None
     nm = outils / "node_modules"
     if not (nm / "three/build/three.module.js").exists(): return None
-    sortie = Path(sortie).resolve().with_suffix(".mov")
-    if shutil.disk_usage(sortie.parent).free < 1.5e9:               # le rendu transparent écrit de gros fichiers temporaires
-        print("  titre 3D sauté : moins de 1,5 Go libres sur le disque", flush=True); return None
-    projet = sortie.parent / f"titre3d_{sortie.stem}"; shutil.rmtree(projet, ignore_errors=True); projet.mkdir(parents=True)
+    projet = Path(projet); shutil.rmtree(projet, ignore_errors=True); projet.mkdir(parents=True)
     shutil.copy(nm / "gsap/dist/gsap.min.js", projet / "gsap.min.js")
     for f in ("three.module.js", "three.core.js"): shutil.copy(nm / "three/build" / f, projet / f)
     jsm = nm / "three/examples/jsm"
     for f in ("loaders/TTFLoader.js", "loaders/FontLoader.js", "libs/opentype.module.js", "geometries/TextGeometry.js", "environments/RoomEnvironment.js"):
         (projet / "jsm" / f).parent.mkdir(parents=True, exist_ok=True); shutil.copy(jsm / f, projet / "jsm" / f)
-    _police_titre(style, projet / "police_titre.ttf")
-    lignes, cle = lignes_titre(texte, fort, TITRES[style][2])
+    _police_titre(style, projet / "police_titre.ttf", police)
+    lignes, cle = lignes_titre(texte, fort, (police or TITRES[style])[2])
     p = {"style": style, "lignes": lignes, "fort": cle}
     if haut is not None: p["haut"] = float(haut)
-    if variante: p["v"] = variante                                   # matière d'essai (couleurs, métal, lueur)
+    if variante: p["v"] = variante                                   # matière (couleurs, métal, lueur)
     if deja: p["deja"] = 1                                           # première image du Short : le titre y est déjà, entier
     (projet / "index.html").write_text((GABARITS / "titre.html").read_text().replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
                                        .replace("__DUREE__", f"{float(duree):.2f}"))
+    return projet
+
+def titre(style, texte, duree, sortie, fort="", haut=None, deja=False, variante=None, police=None):
+    """Rend le titre en volume sur fond transparent (.mov). → chemin, ou None (le plan garde alors son titre plat)."""
+    from .habillage_html import outil
+    sortie = Path(sortie).resolve().with_suffix(".mov")
+    if shutil.disk_usage(sortie.parent).free < 1.5e9:               # le rendu transparent écrit de gros fichiers temporaires
+        print("  titre 3D sauté : moins de 1,5 Go libres sur le disque", flush=True); return None
+    projet = projet_titre(style, texte, duree, sortie.parent / f"titre3d_{sortie.stem}", fort, haut, deja, variante, police)
+    if projet is None: return None
+    outils = outil()
     try:
-        r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(sortie), "-f", "30", "--format", "mov", "--quiet"],
+        r = subprocess.run([str(outils / "node_modules/.bin/hyperframes"), "render", str(projet), "-o", str(sortie), "-f", "30", "--format", "mov", "--quiet"],
                            capture_output=True, text=True, cwd=outils, timeout=900)
     except subprocess.TimeoutExpired:
         print("  titre 3D trop long à rendre : le plan garde son titre plat", flush=True); return None

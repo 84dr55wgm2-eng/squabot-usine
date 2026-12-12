@@ -1,0 +1,31 @@
+# 12/12 : dépose les planches de titres (dépôt privé) dans le Drive et pose UNE question groupée à Gemini dans la passerelle.
+name: Nuancier — avis de Gemini
+on:
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  envoyer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SQUABOT_DONNEES: donnees
+      GOOGLE_PONT_JSON: ${{ secrets.GOOGLE_PONT_JSON }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      SQUABOT_CLE: ${{ secrets.SQUABOT_CLE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q google-auth requests PyYAML json-repair==0.64.10 cryptography==50.0.1 numpy soundfile
+      - run: python -m squabot nuancier
+      - name: État rangé
+        if: always()
+        working-directory: donnees
+        run: |
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse 2>/dev/null && git commit -qm "Nuancier envoyé [skip ci]" || exit 0
+          for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase --autostash -X ours --no-edit; done
