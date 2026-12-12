@@ -3541,5 +3541,15 @@
   "motif": "doublon drive|même vidéo déposée|drive plein|quota après dépôt|dépôt en boucle",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "doc-chat-boucle-sure": {
+  "id": "doc-chat-boucle-sure",
+  "symptome": "Chat-Passerelle muet 4 h sans que rien ne le montre (sa tâche ChatGPT lisait encore l'ancienne branche de la PR n° 1, pas le Doc) ; une réponse recopiée était retirée du Doc avant que sa copie soit sur GitHub (un envoi raté l'aurait perdue) ; une réponse tardive ou en plus pouvait être prise pour celle du tour suivant.",
+  "regle": "Une réponse ne sort du Doc qu'une fois enregistrée sur main (au tour suivant de la passerelle) ; à chaque réveil Chat écrit « [CHAT] PASSAGE JJ/MM HH:MM — vu : NN », noté puis effacé ; la demande annonce le tour attendu (« [CHAT] RÉPONSE NN-nom T2 ») et une réponse tardive ou en plus va dans reponse-N-suite.md sans faire avancer la demande ; file.md porte en tête le diagnostic de la boucle (demandes en attente, dernier signe de vie, dernière réponse, dernière synchro) avec « ⚠ » quand Chat ne passe pas depuis 2 h, passe sans répondre ou que la passerelle ne synchronise plus.",
+  "garde": "doc_chat.synchroniser (sur_main, passages, .doc-etat.json), _archiver_hors (sur_main), _fichier_reponse, diagnostic, route.file_chat ; test_doc_chat_boucle_sure.",
+  "etape": "passerelle",
+  "motif": "chat muet|chat ne passe pas|réponse perdue|réponse tardive|signe de vie|boucle chat",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

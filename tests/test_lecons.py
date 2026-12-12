@@ -863,7 +863,7 @@ LECONS_MINIMUM = [
     'doc-jamais-plein',
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
-    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot",
+    "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure",
 ]
 
 
@@ -7526,7 +7526,9 @@ def test_chat_par_doc(tmp_path, monkeypatch):
     assert sorted(recopiees) == [("12-b", "reponse.md"), ("13-z", "reponse-2.md"), ("18-x", "reponse.md")], recopiees
     assert "(par le Doc)" in (d18 / "reponse.md").read_text() and long.strip() in (d18 / "reponse.md").read_text()
     assert not (base / "12-a" / "reponse-2.md").exists() and route.statut_demande(d12) == "RÉPONDUE"
-    assert all(n not in doc.t for n in ("18-x", "13-z", "12-b")) and "25-y" in doc.t and retires >= 1     # blocs voisins : une plage
+    assert retires >= 1 and "[CHAT] RÉPONSE 18-x" in doc.t   # recopiée à ce tour-ci : elle reste jusqu'à être sur main
+    assert doc_chat.synchroniser(base, doc, maintenant=t0)[1] == []           # tour suivant (copie enregistrée) : elle sort
+    assert all(n not in doc.t for n in ("18-x", "13-z", "12-b")) and "25-y" in doc.t     # blocs voisins : une plage
 
     doc.repondre("18-x", long)                         # la même réponse recollée : jamais recopiée deux fois
     assert doc_chat.synchroniser(base, doc, maintenant=t0)[1] == [] and not (d18 / "reponse-2.md").exists()
@@ -7581,7 +7583,9 @@ def test_doc_chat_leger(tmp_path, monkeypatch):
     avant = doc.envois
     postees, recopiees, retires = doc_chat.synchroniser(base, doc, maintenant=t0)
     assert len(recopiees) == 2 and postees == ["46-n", "47-n"] and doc.envois == avant + 1   # deux places, un envoi
-    assert "40-n" not in doc.t and doc.t.count(doc_chat.TETE) == doc_chat.MAX_EN_COURS
+    assert "[CHAT] RÉPONSE 40-n" in doc.t and doc.t.count(doc_chat.TETE) == doc_chat.MAX_EN_COURS   # sur main au tour suivant
+    doc_chat.synchroniser(base, doc, maintenant=t0)
+    assert "40-n" not in doc.t
     # Doc léger (créateur, 12/12) : texte hors repères recopié dans le dépôt puis retiré après 2 h, une seule fois ;
     # lignes vides ôtées tout de suite ; les notes au-dessus de la ligne de zone ne bougent jamais
     doc.ajouter("note libre de Chat écrite hors des repères\n\n\n")
@@ -7643,7 +7647,75 @@ def test_doc_chat_sonnette(tmp_path, monkeypatch):
     url, k = envois[-1]
     assert url.endswith("/issues/1/comments") and k["json"]["body"].startswith("🔔 Claude → demandes 25, 18")
     assert "Texte secret" not in k["json"]["body"] and "Generated by [Claude Code]" in k["json"]["body"]
+    assert "[CHAT] PASSAGE" in k["json"]["body"]                 # la sonnette rappelle le signe de vie
     assert "sonnette(postees)" in inspect.getsource(doc_chat.synchroniser)
+
+
+def test_doc_chat_boucle_sure(tmp_path):
+    """Leçon doc-chat-boucle-sure (12/12 : Chat-Passerelle muet 4 h, sa tâche lisait encore l'ancienne branche et rien ne le
+    montrait ; Chat : « ne supprimer aucune réponse du Doc avant sa sauvegarde sur GitHub », « une réponse tardive ne doit
+    jamais être attribuée au tour suivant ») : une réponse ne sort du Doc qu'une fois enregistrée sur main ; le signe de
+    vie « [CHAT] PASSAGE » est noté puis effacé, jamais pris pour une réponse ; une réponse tardive ou en plus est rangée
+    à part sans faire avancer la demande ; le diagnostic dit quand Chat ne passe pas ou ne répond pas."""
+    import datetime as dt, inspect, json
+    from squabot import doc_chat, route
+    base = tmp_path / "passerelle-chat"
+    def demande(nom, *fichiers):
+        d = base / nom; d.mkdir(parents=True)
+        (d / "question.md").write_text(f"# {nom} sujet\nTexte.\n")
+        for f in fichiers: (d / f).write_text(f"contenu {f}\n")
+        return d
+    d30, d31 = demande("30-a"), demande("31-b", "reponse.md", "claude.md")      # 31-b attend le tour 2
+    doc, t0 = _FauxDocChat(), dt.datetime(2026, 12, 12, 17, tzinfo=dt.timezone.utc)
+    doc_chat.synchroniser(base, doc, maintenant=t0)
+    assert "« [CHAT] RÉPONSE 30-a T1 »" in doc.t and "« [CHAT] RÉPONSE 31-b T2 »" in doc.t      # le tour attendu est annoncé
+    long = "Solution : https://github.com/a/b (MIT) branchée dans la fabrique, test en une commande. " * 2
+
+    # 1. hors du Doc seulement une fois sur main ; envoi raté sur GitHub (clone neuf sans la copie) : recopiée à nouveau
+    sauve = (base / ".doc-importes").read_text()
+    doc.repondre("30-a", long)
+    assert doc_chat.synchroniser(base, doc, maintenant=t0)[1] == [("30-a", "reponse.md")]
+    assert "[CHAT] RÉPONSE 30-a" in doc.t
+    (d30 / "reponse.md").unlink(); (base / ".doc-importes").write_text(sauve)      # le push de ce tour a échoué
+    assert doc_chat.synchroniser(base, doc, maintenant=t0)[1] == [("30-a", "reponse.md")]
+    assert "[CHAT] RÉPONSE 30-a" in doc.t
+    doc_chat.synchroniser(base, doc, maintenant=t0)                # ce tour-là est arrivé sur main : elle sort du Doc
+    assert "[CHAT] RÉPONSE 30-a" not in doc.t and long.strip() in (d30 / "reponse.md").read_text()
+
+    # 2. signe de vie : noté, effacé, jamais une réponse ; il clôt une réponse restée sans ligne de fin
+    doc.repondre("31-b", long + " tour deux sans fin", fin=False)
+    doc.ajouter("[CHAT] PASSAGE 12/12 12:10 — vu : 31\n")
+    _, recopiees, _ = doc_chat.synchroniser(base, doc, maintenant=t0 + dt.timedelta(minutes=10))
+    assert recopiees == [("31-b", "reponse-2.md")] and "PASSAGE" not in (d31 / "reponse-2.md").read_text()
+    assert "[CHAT] PASSAGE" not in doc.t
+    etat = json.loads((base / ".doc-etat.json").read_text())
+    assert etat["passage_chat"]["quand"].startswith("2026-12-12T17:10") and "vu : 31" in etat["passage_chat"]["texte"]
+
+    # 3. réponse tardive (tour passé) ou en plus (déjà répondue) : rangée à part, la demande n'avance pas ;
+    #    un tour annoncé qui n'existe pas encore ne compte pas
+    doc.repondre("31-b T1", long + " ancienne réponse au tour 1")
+    _, recopiees, _ = doc_chat.synchroniser(base, doc, maintenant=t0 + dt.timedelta(minutes=20))
+    assert recopiees == [("31-b", "reponse-1-suite.md")] and route.statut_demande(d31) == "RÉPONDUE"
+    doc.repondre("31-b", long + " complément sans tour")
+    assert doc_chat.synchroniser(base, doc, maintenant=t0 + dt.timedelta(minutes=30))[1] == [("31-b", "reponse-2-suite.md")]
+    assert route.statut_demande(d31) == "RÉPONDUE" and not (d31 / "reponse-3.md").exists()
+    demande("32-c"); doc_chat.synchroniser(base, doc, maintenant=t0 + dt.timedelta(minutes=30))
+    doc.repondre("32-c T3", long + " tour impossible")
+    assert doc_chat.synchroniser(base, doc, maintenant=t0 + dt.timedelta(minutes=40))[1] == [("32-c", "reponse.md")]
+
+    # 4. diagnostic : rien d'anormal, Chat ne passe pas, passe sans répondre, passerelle arrêtée ; jamais un nom de demande
+    demande("33-d"); t1 = t0 + dt.timedelta(minutes=50)
+    doc_chat.synchroniser(base, doc, maintenant=t1)
+    assert not doc_chat.diagnostic(base, t1 + dt.timedelta(minutes=10)).startswith("⚠")
+    doc_chat.synchroniser(base, doc, maintenant=t1 + dt.timedelta(hours=3))
+    assert doc_chat.diagnostic(base, t1 + dt.timedelta(hours=3)).startswith("⚠ Chat ne passe pas")
+    assert doc_chat.diagnostic(base, t1 + dt.timedelta(hours=4)).startswith("⚠ La passerelle ne synchronise plus")
+    doc.ajouter("[CHAT] PASSAGE 12/12 15:55 — vu : 33\n")
+    doc_chat.synchroniser(base, doc, maintenant=t1 + dt.timedelta(hours=3, minutes=5))
+    diag = doc_chat.diagnostic(base, t1 + dt.timedelta(hours=3, minutes=5))
+    assert diag.startswith("⚠ Chat passe mais ne répond pas") and "33-d" not in diag and "vu : 33" not in diag
+    assert "**Boucle avec Chat** :" in route.file_chat(base)          # en tête de file.md
+    assert "sur_main" in inspect.getsource(doc_chat.synchroniser) and "sur_main" in inspect.getsource(doc_chat._archiver_hors)
 
 
 def test_drive_quota_avant_depot(tmp_path, monkeypatch):

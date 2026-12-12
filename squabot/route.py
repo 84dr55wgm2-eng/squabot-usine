@@ -303,6 +303,11 @@ def file_chat(base=None):
         "TRAITÉE (`traitee.md`) : vérifié et branché. « lourde » (`codex.md`) : Codex d'abord ; sans réponse 6 h après "
         "l'heure de la question, Chat-Passerelle la prend.", "",
         "| N° | Sujet | Statut |", "|----|-------|--------|", *lignes, ""])
+    try:                                   # 12/12 : où en est la boucle avec Chat, en tête de file (leçon doc-chat-boucle-sure)
+        from . import doc_chat
+        diag = doc_chat.diagnostic(base)
+    except Exception: diag = ""
+    if diag: texte = texte.replace("| N° | Sujet | Statut |", f"**Boucle avec Chat** : {diag}\n\n| N° | Sujet | Statut |", 1)
     alerte = base / ".sonnette-alerte"
     if alerte.exists():
         quand, *quoi = alerte.read_text().split()
@@ -403,6 +408,8 @@ def rendre():
                       f"{len(recopiees)} réponse(s) recopiée(s) {[n[:2] for n, _ in recopiees]}, {retires} bloc(s) retiré(s)")
             for nom, fichier, raison in relancer():      # une réponse recopiée du Doc est jugée tout de suite
                 print(f"relance automatique de Chat : {nom}/{fichier} ({raison})")
+            diag = doc_chat.diagnostic()
+            if diag.startswith("⚠"): print("passerelle Chat : alerte — " + diag.split(". ")[0].lstrip("⚠ "))
         except Exception as e:
             print(f"passerelle Chat (Doc) indisponible : {type(e).__name__}")
         file_chat()

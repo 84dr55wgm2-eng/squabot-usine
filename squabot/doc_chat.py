@@ -22,10 +22,17 @@ ZONE = "Les demandes arrivent sous cette ligne"       # au-dessus : règles et n
 TETE = "═══ [CLAUDE → CHAT] DEMANDE "
 PIED = "═══ [CLAUDE] FIN DE LA DEMANDE "
 JETON = r"(\d{2}(?:-[a-z0-9-]+)?)"
-RE_DEBUT = re.compile(r"^[ \t]*\[CHAT\][ \t]*R[ÉE]PONSE[ \t]*(?:N°[ \t]*)?" + JETON, re.I)
+# 12/12 (Chat) : « [CHAT] RÉPONSE 25-nom T2 » : le tour auquel Chat répond, facultatif ; une réponse tardive à un tour
+# déjà passé est rangée à part et ne fait jamais avancer la demande (leçon doc-chat-boucle-sure)
+TOUR_OPT = r"(?:[ \t]*[·,:–—-]?[ \t]*(?:T|TOUR[ \t]*)(\d)\b)?"
+RE_DEBUT = re.compile(r"^[ \t]*\[CHAT\][ \t]*R[ÉE]PONSE[ \t]*(?:N°[ \t]*)?" + JETON + TOUR_OPT, re.I)
 RE_FIN = re.compile(r"^[ \t]*\[CHAT\][ \t]*FIN[ \t]*(?:DE LA R[ÉE]PONSE[ \t]*)?" + JETON, re.I)
 RE_NOM = re.compile(r"R[ÉE]PONSE[ \t]*(?:N°[ \t]*)?" + JETON, re.I)        # nom d'un Doc de réponse à part
 RE_TOUR = re.compile(r"·\s*(?:première demande|tour\s+(\d))", re.I)
+# signe de vie : à chaque réveil, Chat écrit « [CHAT] PASSAGE JJ/MM HH:MM — vu : 25, 26 » ; le bot le note puis l'efface
+RE_PASSAGE = re.compile(r"^[ \t]*\[CHAT\][ \t]*PASSAGE\b[ \t]*[:—–-]?[ \t]*(.*)$", re.I)
+SANS_PASSAGE = datetime.timedelta(hours=2)     # demandes en attente et aucun signe de vie depuis 2 h : Chat ne passe pas
+ATTENTE_NORMALE = datetime.timedelta(minutes=75)   # sa tâche passe toutes les heures : avant 75 min, rien d'anormal
 REPONSES = ("reponse.md",) + tuple(f"reponse-{i}.md" for i in range(2, 10))
 A_POSTER = {"OUVERTE": "question.md", "TOUR 2": "claude.md", "TOUR 3": "claude-2.md", "TOUR 4": "claude-3.md"}
 ATTENDUE = {"OUVERTE": "reponse.md", "TOUR 2": "reponse-2.md", "TOUR 3": "reponse-3.md", "TOUR 4": "reponse-4.md"}
@@ -150,6 +157,31 @@ def _corps(texte):
     return "\n".join(l for l in texte.splitlines() if not (RE_DEBUT.match(l) or RE_FIN.match(l))).strip()
 
 
+def _tour_de(texte):
+    """Le tour annoncé par la première ligne « [CHAT] RÉPONSE NN-nom T2 » d'un texte, ou None."""
+    m = re.compile(RE_DEBUT.pattern, re.I | re.M).search(texte or "")
+    return int(m.group(2)) if m and m.group(2) else None
+
+
+def _fichier_reponse(d, tour=None):
+    """Où ranger une réponse de Chat. Le tour attendu vient du statut de la demande ; une réponse tardive (tour annoncé
+    déjà passé) ou en plus (demande déjà répondue ou traitée) va dans « reponse-N-suite.md » : elle est gardée et lue,
+    mais ne fait jamais avancer la demande au tour suivant (12/12, Chat : « une réponse tardive ne doit jamais être
+    attribuée automatiquement au tour suivant » ; leçon doc-chat-boucle-sure). → nom du fichier, ou None."""
+    from . import route
+    st = route.statut_demande(d)
+    nom = lambda n: "reponse.md" if n == 1 else f"reponse-{n}.md"
+    courant = 1 if st == "OUVERTE" else int(st.split()[1]) if st.startswith("TOUR ") else None
+    if courant and tour and tour > courant: tour = None            # tour impossible (pas encore posé) : le statut fait foi
+    if courant and tour in (None, courant) and not (d / nom(courant)).exists():
+        return nom(courant)
+    n = tour or courant or max([i for i in range(1, 10) if (d / nom(i)).exists()] or [1])
+    for k in range(1, 30):
+        f = f"reponse-{n}-suite{'' if k == 1 else f'-{k}'}.md"
+        if not (d / f).exists(): return f
+    return None
+
+
 def _resoudre(jeton, dossiers):
     """« 25-nom » ou « 25 » → le dossier de la demande ; à numéro partagé, celle qui attend une réponse."""
     from . import route
@@ -163,16 +195,17 @@ def _resoudre(jeton, dossiers):
 
 def blocs(paras, dossiers):
     """Ce que contient le Doc sous la ligne « Les demandes arrivent sous cette ligne ».
-    → (demandes [(nom, tour, début, fin)], réponses [(dossier, début, fin, texte)], hors [(début, fin, texte)]).
+    → (demandes [(nom, tour, début, fin)], réponses [(dossier, début, fin, texte, tour annoncé ou None)],
+       hors [(début, fin, texte)], passages [(début, fin, texte)] : les signes de vie « [CHAT] PASSAGE … »).
     Une réponse sans ligne de fin n'est lue que si une autre réponse ou une nouvelle demande la suit (sinon Chat est
     peut-être encore en train d'écrire). « hors » : le texte de la zone des demandes qui n'est ni une demande ni une
     réponse (lignes vides comprises), par morceaux contigus ; sans la ligne de zone, rien n'est jamais « hors »."""
-    demandes, reponses, hors, ouv_d, ouv_r, zone, morceau = [], [], [], {}, None, False, None
+    demandes, reponses, hors, passages, ouv_d, ouv_r, zone, morceau = [], [], [], [], {}, None, False, None
 
     def fermer(ouverte, fin):
-        jeton, debut, morceaux = ouverte
+        jeton, debut, morceaux, tour = ouverte
         d = _resoudre(jeton.lower(), dossiers)
-        if d: reponses.append((d, debut, fin, "".join(morceaux).strip()))
+        if d: reponses.append((d, debut, fin, "".join(morceaux).strip(), tour))
 
     def couper():
         nonlocal morceau
@@ -192,6 +225,11 @@ def blocs(paras, dossiers):
 
     for a, b, t in paras:
         s = t.strip()
+        if zone and not ouv_d and RE_PASSAGE.match(s):   # signe de vie : jamais une réponse ; il clôt une réponse sans fin
+            couper()
+            if ouv_r: fermer(ouv_r, a); ouv_r = None
+            passages.append((a, b, RE_PASSAGE.match(s).group(1).strip()))
+            continue
         if s.startswith(TETE):
             couper()
             if ouv_r: fermer(ouv_r, a); ouv_r = None
@@ -204,7 +242,8 @@ def blocs(paras, dossiers):
         elif RE_DEBUT.match(s):
             couper()
             if ouv_r: fermer(ouv_r, a)
-            ouv_r = (RE_DEBUT.match(s).group(1), a, [])
+            m = RE_DEBUT.match(s)
+            ouv_r = (m.group(1), a, [], int(m.group(2)) if m.group(2) else None)
         elif RE_FIN.match(s) and ouv_r:
             fermer(ouv_r, b); ouv_r = None
         elif ouv_r:
@@ -216,7 +255,7 @@ def blocs(paras, dossiers):
         # la zone ne commence qu'à la ligne de repère SEULE : la même phrase citée dans une consigne de l'en-tête ne compte pas
         if not zone and s.rstrip(" .:").strip() == ZONE and not ouv_d and not ouv_r: zone = True
     couper()
-    return demandes, reponses, hors
+    return demandes, reponses, hors, passages
 
 
 def _bloc(d, fichier, statut, texte):
@@ -230,9 +269,10 @@ def _bloc(d, fichier, statut, texte):
         rappel = (f"\n--- Rappel de la demande d'origine (entière dans le dépôt : passerelle-chat/{d.name}/question.md ; "
                   f"ta réponse précédente : passerelle-chat/{d.name}/reponse*.md) ---\n"
                   + (rq[:RAPPEL] + ("\n(…)" if len(rq) > RAPPEL else "")))
+    n = 1 if statut == "OUVERTE" else int(statut.split()[1]) if statut.startswith("TOUR ") else 1
     return (f"\n{TETE}{d.name} · {tour} · {_ottawa()} (Ottawa) ═══\n"
             f"Sujet : {_neutre(titre)}\n"
-            f"Ta réponse : tout en bas du document, entre une ligne « [CHAT] RÉPONSE {d.name} » et une ligne "
+            f"Ta réponse : tout en bas du document, entre une ligne « [CHAT] RÉPONSE {d.name} T{n} » et une ligne "
             f"« [CHAT] FIN {d.name} » (chacune seule sur sa ligne). Le dossier complet : dépôt squabot, "
             f"passerelle-chat/{d.name}/.\n\n"
             f"{_neutre(texte.strip())}\n{_neutre(rappel)}\n{PIED}{d.name} ═══\n")
@@ -252,13 +292,15 @@ def _archiver_hors(base, hors, maintenant):
     f = base / ".doc-hors-blocs"
     etat = _charger(f, {})
     vus, archives = dict(etat.get("vus") or {}), list(etat.get("archives") or [])
+    sur_main = set(archives)              # chaque tour part d'un clone neuf du dépôt : ce qui est lu ici est sur main
     garder, plages, n = {}, [], 0
     for a, b, t in hors:
         if not t.strip():
             plages.append((a, b)); continue
         cle = _empreinte(t)
-        if cle in archives:                              # déjà dans le dépôt : il ne reste qu'à l'ôter du Doc
+        if cle in sur_main:                              # déjà enregistré sur main : il ne reste qu'à l'ôter du Doc
             plages.append((a, b)); continue
+        if cle in archives: continue                     # recopié à ce tour-ci : retiré au suivant, une fois enregistré
         premier = vus.get(cle) or maintenant.isoformat(timespec="seconds")
         try: mur = maintenant - datetime.datetime.fromisoformat(premier) >= GRACE_HORS
         except (TypeError, ValueError): mur = False
@@ -269,7 +311,7 @@ def _archiver_hors(base, hors, maintenant):
                                          "ici puis les retire du Doc (2 h après les avoir vus). Claude les lit au relais.\n")
         with open(arch, "a") as fh:
             fh.write(f"{tete}\n## {_ottawa()} (Ottawa)\n\n{t.strip()}\n")
-        archives.append(cle); plages.append((a, b)); n += 1
+        archives.append(cle); n += 1                   # 12/12 : retiré au tour suivant seulement (leçon doc-chat-boucle-sure)
     f.write_text(json.dumps({"vus": garder, "archives": archives[-300:]}, indent=0))
     if n: print(f"  passerelle Chat : {n} texte(s) hors des repères recopié(s) dans hors-blocs.md", flush=True)
     return plages
@@ -288,8 +330,9 @@ def sonner(noms):
     import requests
     corps = (f"🔔 Claude → demandes {', '.join(n[:2] for n in noms)} : elles t'attendent dans le Google Doc « {NOM_DOC} » "
              "(dossier Passerelle de ton Drive), les PRIORITAIRES d'abord. Réponds tout en bas du Doc, entre une ligne "
-             "« [CHAT] RÉPONSE NN-nom » et une ligne « [CHAT] FIN NN-nom » (ou, si tu n'as pas le Doc, dans "
-             "passerelle-chat/NN-nom/reponse.md sur main).\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_")
+             "« [CHAT] RÉPONSE NN-nom T1 » (T2, T3 : le tour indiqué dans la demande) et une ligne « [CHAT] FIN NN-nom » "
+             "(ou, si tu n'as pas le Doc, dans passerelle-chat/NN-nom/reponse.md sur main). À chaque réveil, écris d'abord "
+             "une ligne seule « [CHAT] PASSAGE JJ/MM HH:MM — vu : NN, NN » : c'est ton signe de vie, le bot l'efface.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_")
     try:
         r = requests.post(SONNETTE, json={"body": corps}, timeout=20,
                           headers={"Authorization": f"Bearer {jeton}", "Accept": "application/vnd.github+json"})
@@ -317,33 +360,43 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
     if not isinstance(postes, dict): postes = {}
     importes = set(_charger(base / ".doc-importes", []))
     dossiers = {d.name: d for d in base.iterdir() if d.is_dir() and re.match(r"\d{2}-", d.name)}
-    demandes, reponses, hors = blocs(doc.paragraphes(), dossiers)
+    demandes, reponses, hors, passages = blocs(doc.paragraphes(), dossiers)
     recopiees, plages = [], []
+    # 12/12 (Chat : « ne supprimer aucune réponse du Doc avant confirmation de sa sauvegarde sur GitHub ») : chaque tour part
+    # d'un clone neuf du dépôt, donc une empreinte lue ici est déjà sur main ; une réponse recopiée à ce tour-ci reste dans
+    # le Doc jusqu'au tour suivant. Un envoi raté sur GitHub ne perd plus rien (leçon doc-chat-boucle-sure).
+    sur_main = set(importes)
+    etat = _charger(base / ".doc-etat.json", {})
+    if not isinstance(etat, dict): etat = {}
+    quand = maintenant.isoformat(timespec="seconds")
 
-    def recopier(d, texte):
+    def recopier(d, texte, tour=None):
         """→ True si la réponse est dans le dépôt (recopiée maintenant ou déjà), False s'il n'y a pas de quoi la garder."""
         if len(texte) < 20: return False
         cle = _empreinte(f"{d.name}|{texte}")          # par demande : un même texte pour deux demandes n'est pas un doublon
         if cle in importes: return True
-        voulu = ATTENDUE.get(route.statut_demande(d))
-        nom = voulu if voulu and not (d / voulu).exists() else next((n for n in REPONSES if not (d / n).exists()), None)
+        nom = _fichier_reponse(d, tour)
         if not nom: return False
         (d / nom).write_text(f"_Chat-Passerelle (par le Doc), {_ottawa()} (Ottawa)_\n\n{texte}\n")
         importes.add(cle); recopiees.append((d.name, nom))
         return True
 
-    for d, debut, fin, texte in reponses:
-        if recopier(d, texte): plages.append((debut, fin))
+    for d, debut, fin, texte, tour in reponses:
+        if recopier(d, texte, tour) and _empreinte(f"{d.name}|{texte}") in sur_main: plages.append((debut, fin))
     if hasattr(doc, "fichiers_reponse"):
         try:
             for cle_f, jeton, texte in doc.fichiers_reponse(importes):
                 d = _resoudre(jeton, dossiers)
-                if d and recopier(d, _corps(texte)): importes.add(cle_f)
+                if d and recopier(d, _corps(texte), _tour_de(texte)): importes.add(cle_f)
         except Exception as e: print(f"  passerelle Chat : Docs de réponse à part illisibles ({type(e).__name__})", flush=True)
     (base / ".doc-importes").write_text(json.dumps(sorted(importes)))   # avant tout retrait : jamais recopiée deux fois
     for nom, tour, a, b in demandes:                 # la demande n'attend plus ce tour-là : son bloc sort du Doc
         d = dossiers.get(nom)
         if not d or route.statut_demande(d) != tour: plages.append((a, b))
+    if passages:                                     # signe de vie : noté (heure où le bot l'a vu) puis effacé du Doc
+        etat["passage_chat"] = {"quand": quand, "texte": _neutre(passages[-1][2])[:200]}
+        plages += [(a, b) for a, b, _ in passages]
+        print(f"  passerelle Chat : signe de vie de Chat noté ({len(passages)} ligne(s))", flush=True)
     plages = _fusion(plages + _archiver_hors(base, hors, maintenant))
     retires = 0
     try: retires = doc.retirer(plages) if plages else 0
@@ -383,5 +436,51 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
     (base / ".doc-postes").write_text(json.dumps(postes, ensure_ascii=False, indent=0, sort_keys=True))
     if postees and sonnette:                         # sans sonnette, Chat ne voit les demandes qu'à son prochain passage horaire
         ok = sonnette(postees)
+        etat["sonnette"] = {"quand": quand, "ok": bool(ok)}
         print(f"  passerelle Chat : sonnette {'tirée' if ok else 'impossible (jeton absent ou refus)'} pour {len(postees)} demande(s)", flush=True)
+    # tableau de bord de la boucle (12/12, Chat : distinguer « pas réveillé », « réveillé sans répondre », « réponse pas
+    # récupérée ») : lu par diagnostic(), affiché en tête de file.md
+    if postees: etat["envoi"] = {"quand": quand, "demandes": postees}
+    if recopiees: etat["reponse"] = {"quand": quand, "demandes": [n for n, _ in recopiees]}
+    depuis = [max(v.values()) for n, v in postes.items() if n in en_cours and isinstance(v, dict) and v]
+    etat.update({"synchro": quand, "en_attente": sorted(en_cours), "attente_depuis": min(depuis) if depuis else None})
+    (base / ".doc-etat.json").write_text(json.dumps(etat, ensure_ascii=False, indent=0, sort_keys=True))
     return postees, recopiees, retires
+
+
+def diagnostic(base=None, maintenant=None):
+    """Où en est la boucle avec Chat, en une phrase (tête de file.md, relais). Commence par « ⚠ » quand la passerelle ne
+    synchronise plus, quand Chat ne passe pas (aucun signe de vie depuis 2 h, demandes en attente depuis plus de 75 min)
+    ou quand il passe sans répondre (12/12 : quatre heures sans réponse avant de voir que sa tâche lisait encore l'ancienne
+    branche ; leçon doc-chat-boucle-sure). Jamais de texte de Chat ni de nom de demande. → "" sans état."""
+    from . import config
+    base = Path(base or config.RACINE / "passerelle-chat")
+    e = _charger(base / ".doc-etat.json", {})
+    if not isinstance(e, dict) or not e.get("synchro"): return ""
+    maint = maintenant or datetime.datetime.now(datetime.timezone.utc)
+
+    def t(x):
+        try: return datetime.datetime.fromisoformat(x) if x else None
+        except (TypeError, ValueError): return None
+
+    def il_y_a(x):
+        v = t(x)
+        if not v: return "jamais"
+        m = max(0, int((maint - v).total_seconds() // 60))
+        return f"il y a {m} min" if m < 120 else f"il y a {m // 60} h {m % 60:02d}"
+
+    attente = e.get("en_attente") or []
+    passage, depuis = (e.get("passage_chat") or {}).get("quand"), e.get("attente_depuis")
+    reponse = (e.get("reponse") or {}).get("quand")
+    etat_txt = (f"{len(attente)} demande(s) en attente dans le Doc" + (f" (la plus ancienne {il_y_a(depuis)})" if attente and depuis else "")
+                + f" · dernier signe de vie de Chat : {il_y_a(passage)} · dernière réponse recopiée : {il_y_a(reponse)}"
+                + f" · dernière synchro : {il_y_a(e.get('synchro'))}")
+    ts, td, tp, tr = t(e.get("synchro")), t(depuis), t(passage), t(reponse)
+    if ts and maint - ts > datetime.timedelta(minutes=30):
+        return "⚠ La passerelle ne synchronise plus le Doc (atelier passerelle arrêté ?). " + etat_txt
+    if attente and td and maint - td > ATTENTE_NORMALE and (not tp or maint - tp > SANS_PASSAGE):
+        return ("⚠ Chat ne passe pas : aucun signe de vie depuis plus de 2 h alors que des demandes attendent. Vérifier sa "
+                "tâche ChatGPT (active, consignes du Doc, crédit). " + etat_txt)
+    if attente and td and tp and tp > td and maint - td > datetime.timedelta(hours=3) and (not tr or tr < td):
+        return "⚠ Chat passe mais ne répond pas aux demandes en attente : les raccourcir ou lui demander ce qui bloque. " + etat_txt
+    return etat_txt
