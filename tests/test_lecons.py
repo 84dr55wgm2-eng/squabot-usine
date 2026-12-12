@@ -127,7 +127,7 @@ def test_images_fixes():
 
 
 def test_un_seul_clip():
-    assert "il en faut au moins 2" in (ICI / "squabot/controle.py").read_text()
+    assert "il en faut au moins {mini}" in (ICI / "squabot/controle.py").read_text()   # 12/12 : minimum lu dans le thème
     pl = [{"a": "x", "type": "illustration", "visuels": [{"x": "https://x.com/a/status/1"}]}] * 4
     b, _ = qualite.controler({"theme": "jeux-video", "script": "Un jeu sort.", "plans": pl})
     assert any("clip(s) différent" in x for x in b)                                       # régression Iron Man, 04/12
@@ -864,7 +864,7 @@ LECONS_MINIMUM = [
     'demandes-script-limitees-pour-gemini','redacteur-sauve-meme-coupe', 'toujours-au-bon-creneau', 'correction-precise-sans-rejet', 'monetisable-sans-strike', "express-pas-la-nuit", "titre-morceau-de-json", "source-normalisee", "ffmpeg-fige", "bible-jamais-videe", 'meilleure-source', 'montrer-ce-qui-est-dit', 'fleche-visee', 'flou-sous-titres-source', 'vision-plan-par-plan', 'gta-a-l-image', 'voix-faite-une-fois', 'source-lue-par-le-controle', 'image-vide-refusee', 'sous-titres-avant-ecriture','cadre-sujet-large','carte-appel-moderne','arret-sur-indice','action-audible','story2fou-sport-glitch2fou-sans-gta','banque-libre-triee','import-local-masque','entraineur-directives','fenetre-dans-le-clip','sous-titres-cjk','zero-generation-sans-accord','reddit-yt-dlp','auto-createur-format-drama','actions-de-match-seulement','clip-pas-compilation','budget-etale', 'permission-commentaires', 'veille-des-outils', 'budget-abonnement', 'musique-originale', 'enregistrement-autostash', 'repli-gemini-payant', 'sujet-du-theme', 'retouches-du-monteur', 'realisateur-gemini', 'bible-de-montage-virale', 'monteur-gemini', 'audience-lue-par-le-redacteur', 'reponses-jamais-automatisees', 'voix-pro-par-chaine', 'consigne-lue-a-voix-haute', 'reponses-commentaires', 'savoir-faire-prive', 'compilation-controlee', 'capacite-en-anneaux', 'trier-avant-ecrire', 'persos-figes', 'fiche-dans-la-serie', 'dessin-lie-a-son-texte', 'scenes-jamais-rejouees', 'correctif-retroactif', 'jetee-retiree-de-youtube', 'public-le-son-de-la-musique-trop-fort', 'commentaires-pris-en-compte', 'plus-de-a-verifier', 'fausse-alerte-homophones', 'ecrit-comme-une-ia', 'auto-limites-du-theme-lecon', 'jamais-sexualiser-un-mineur', 'jamais-de-noir-dans-un-plan', 'voix-cache-moteur', 'kaggle-envoi-refuse', 'nvidia-prompt-800', 'visage-dessine-sur-le-fruit', 'voix-gemini-seule', 'toujours-la-meme-voix', 'dialogue-secours-expressif', 'creneaux-sur-vues', 'compilation-publiee', 'creneaux-sur-chiffres', 'voix-gemini-espacee', 'clip-montrable-avant-ecriture', 'modele-retire-remplace', 'sous-titres-toutes-langues', 'bible-jamais-ecrasee', 'frigo-brainrot-sans-logique', 'drama-ecrit-par-claude', 'ecran-noir-mesure', 'drama-reparations-mecaniques', 'plan-hors-dialogue-retire', 'drama-methode-courts-dramas', 'alerte-contre-verifiee', 'drama-jamais-sans-fiche', 'controle-ia-tolere-une-seconde', 'telechargement-sans-blocage', 'type-plan-nettoye', 'serie-sans-repetition', 'flou-action', 'drama-mouvement-mesure', 'rappel-moteur', 'ordre-libre', 'relance-sans-copie', 'audit-applique', 'actions-visibles', 'fin-moment-fort', 'sujet-avec-chute', 'combler-dans-l-ordre', 'sous-titres-etrangers', 'limites-du-theme', 'relance-reessaie', 'mains-nettes', 'decision-reessaie', 'drama-longueur-propre', 'drama-clips-remplacent-controle', 'palmares-fiches-vides', 'succes-croises', 'deux-videos-par-jour', 'drama-attend-ses-clips', 'diagnostic-chaines', 'dessin-nvidia-premier', 'apercu-video-appli', 'quota-jour-memorise', 'quota-cloudflare-klein', 'auto-recontrole-avant-publication-plusieurs', 'auto-rejetee-depuis-l-appli', 'etat-sans-coffre', 'remplacee-fantome', 'designe-visible', 'recherche-github-profonde', 'voix-secours-programmee', 'ancien-format', 'sujet-repete', 'logo-coupe', 'service-bloque-relais', 'remplacante-garde-creneau', 'carton-score-invisible', 'fabrique-version-perimee', 'action-dite-montree', 'dessin-quota-epuise', 'lancement-verifie', 'cerveau-lance-par-bot', 'bouton-anime-contraste', 'prononciation-noms-etrangers', 'fin-figee', 'texte-derriere-lisible', 'images-en-boucle', 'musique-par-chaine', 'compteur-powerpoint', 'temps-fort-ralenti', 'voix-homme-unique', 'habillage-de-page', 'musique-enterrement', 'appel-unique-aleatoire', 'habillage-ringard', 'source-filmee-ecran', 'auto-redacteur-gratuit-faits-dates', 'bandes-noires', 'brouillon-casse', 'carton-en-premier', 'chaine-sans-pilote', 'clips-trop-courts', 'debut-flou', 'double-publication', 'drama-fiche-recopiee', 'fautes-orales', 'gpu-file-coincee', 'gpu-un-seul-fournisseur', 'h3-sans-clips', 'h3-saut-image', 'horaires-github', 'images-fixes', 'nudite-fausse-alerte', 'parleur-hors-champ', 'passage-noir-blanc-uni', 'police-datee', 'publication-bloquee', 'sous-titres-anglais', 'texte-illisible', 'texte-sur-texte', 'tpu-place-perdue', 'un-seul-clip', 'upscale-ia-deforme', 'voix-mauvais-perso', 'kaggle-file-api',
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
     "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure", "planche-du-relais-gardee", "recidive-vers-chat",
-    "curiosite-dans-les-regles", "niche-change-tout",
+    "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort",
 ]
 
 
@@ -2824,7 +2824,13 @@ def test_consignes_courtes_remplacent_les_longues(monkeypatch):
                 def raise_for_status(self): pass
             return R()
     monkeypatch.setattr(passerelle, "doc_id", lambda s=None: "x")
+    etat = {}                                              # 12/12 : jamais l'état réel (empreinte des consignes)
+    monkeypatch.setattr(passerelle, "_etat", lambda: dict(etat))
+    monkeypatch.setattr(passerelle, "_sauver_etat", lambda e: etat.update(e))
     passerelle.consignes(S())
+    assert etat.get("consignes_hash") and len(envoye) == 1
+    passerelle.consignes(S()); assert len(envoye) == 1     # mêmes consignes : le Doc n'est pas réécrit
+    etat["consignes_hash"] = "ancienne"; passerelle.consignes(S()); assert len(envoye) == 2   # consignes changées : remplacées
     reqs = envoye[0]["requests"]
     assert "deleteContentRange" in reqs[0] and reqs[0]["deleteContentRange"]["range"] == {"startIndex": 1, "endIndex": 1 + sum(len(t) for t in textes[:3])}
     assert "insertText" in reqs[1] and "v4" in reqs[1]["insertText"]["text"]
@@ -3016,7 +3022,11 @@ def test_cle_google_reservee_a_story2fou():
     from squabot import llm, redacteur
     assert "sans=None" in inspect.getsource(llm.demander) and 'ident.startswith(tuple(sans))' in inspect.getsource(llm.demander)
     src = inspect.getsource(redacteur)
-    assert 'None if cid == "story2fou" else ("gemini/", "geminipro/")' in src and "dernier recours : clé Google" in src
+    assert 'None if compte.get("api_google") == "prioritaire" else ("gemini/", "geminipro/")' in src   # 12/12 : lu dans la fiche
+    assert "dernier recours : clé Google" in src
+    if (config.RACINE / "comptes").exists():
+        prio = sorted(c for c, f in config.comptes().items() if f.get("api_google") == "prioritaire" and f.get("actif") is not False)
+        assert prio == ["story2fou"]                                     # LE BALLON seule, comme décidé le 10/12
 
 
 def test_motion_dans_les_vraies_videos():
@@ -5388,7 +5398,8 @@ def test_miniature_affiche_moderne():
     from pathlib import Path
     from squabot import miniature_html as m
     src = Path(m.__file__).read_text()
-    polices = {m.style_de(t)["police"] for t in ("actu-mainstream", "gaming-tech", "insolite-wtf", "cuisine-wtf")}
+    # 12/12 (leçon mise-a-jour-sans-angle-mort) : le style suit l'identité de la chaîne (clé marque), plus le nom du thème
+    polices = {m.style_de(None, compte=c)["police"] for c in ("story2fou", "glitch2fou", "wtfclub", "frigodrama")}
     assert len(polices) == 4                                              # une identité par chaîne
     assert all((Path(m.__file__).parent / "polices" / p).exists() for p in polices)
     assert "stroke" not in src and "drop-shadow" in src                   # ombre portée, plus de contour épais
@@ -7962,3 +7973,81 @@ def test_niche_change_tout(tmp_path, monkeypatch):
                                       'NICHES = {"wtfclub": ["chat drôle"]}\n')
     assert niche.inventaire(faux) == [("nouveau.py", "nouvelle_memoire/<cid>.json", None)]
     assert niche.lecteurs_sans_niche(faux) == [("nouveau.py", "data/analyse/viraux.json")] and niche.figes(faux)
+
+
+def test_mise_a_jour_sans_angle_mort(tmp_path, monkeypatch):
+    """Leçon mise-a-jour-sans-angle-mort (12/12, créateur : « une solution durable et flexible de façon autonome, pour que
+    toute future mise à jour soit intégralement faite … sans oublier de dépendances ni d'angles morts ») : après le
+    changement de niche, « Léo Marchand » était cherché pour la chaîne foot, les consignes de Gemini et des réponses
+    décrivaient les anciennes niches, les miniatures de deux chaînes tombaient sur le style « wtf », la règle des 2 clips
+    et la catégorie YouTube dépendaient de noms de thème écrits dans le code. Une règle de niche vit dans le thème, chaque
+    clé est classée, les consignes ont des repères remplis, chaque réglage fait main est revu et tamponné, et ce qui reste
+    part seul chez Chat."""
+    import json, yaml
+    from squabot import config, niche, miniature_html, qualite, recette
+    if not (config.RACINE / "themes").exists(): pytest.skip("données privées absentes")
+    # 1. le vrai stock : aucun nom de thème ou de chaîne dans le code hors des cas déclarés, aucune consigne en clair
+    assert niche.en_dur() == {k: n for k, (n, _) in niche.EN_DUR.items()}, \
+        "nom de thème ou de chaîne écrit dans le code : mettre la règle dans le thème (ou déclarer le cas dans niche.EN_DUR)"
+    assert niche.recettes_en_clair() == [], "consigne privée qui décrit une chaîne en clair : utiliser ⟦chaines⟧, ⟦nom⟧, ⟦persona⟧"
+    fiches = {f.stem: yaml.safe_load(f.read_text()) or {} for f in (config.RACINE / "comptes").glob("*.yaml")}
+    assert {k for c in fiches.values() for k in c} - set(niche.FICHE) == set(), "clé de fiche non classée dans niche.FICHE"
+    for f in (config.RACINE / "themes").glob("*.yaml"):
+        assert set(yaml.safe_load(f.read_text()) or {}) - set(niche.CLES_THEME) == set(), f"clé de {f.name} non classée (CLES_THEME)"
+    actives = {cid: c for cid, c in fiches.items() if c.get("actif") is not False and c.get("theme")}
+    for cid, c in actives.items():
+        th = config.themes()[c["theme"]]
+        assert [k for k, (ob, _) in niche.CLES_THEME.items() if ob and k not in th] == [], f"thème de {cid} incomplet"
+        assert niche.marque(cid) in niche.MARQUES, f"{cid} sans identité visuelle (clé marque)"
+        assert niche.mots_coherents(th, c.get("mots_cles")) == list(c.get("mots_cles") or []), f"mots-clés de {cid} hors niche"
+        assert th.get("images_ia") is False or (th.get("style_visuel") or {}).get("prompt"), f"{cid} : images sans style"
+        assert int(th["categorie_youtube"]) in (1, 2, 10, 15, 17, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29)
+    for t in ("actu-mainstream", "multisport"): assert config.themes()[t]["categorie_youtube"] == 17     # sport, pas 24
+    foot = config.themes()["actu-mainstream"]
+    assert niche.mots_coherents(foot, ["Léo Marchand natation", "Mbappé"]) == ["Mbappé"]                # le bug du 12/12
+    assert "_toutes" not in niche.audit(ecrire=False)
+    # 2. consignes remplies depuis les fiches et les thèmes : jamais de repère ni d'ancienne niche
+    txt = niche.remplir("⟦chaines⟧|⟦chaines_court⟧|⟦nom⟧|⟦persona⟧", compte="frigodrama", theme_id="people-stars")
+    assert "⟦" not in txt and all((c.get("nom") or cid) in txt for cid, c in actives.items())
+    assert str(config.themes()["people-stars"]["persona_reponses"]).strip() in txt and niche.remplir("rien", "x") == "rien"
+    for nom in ("repondre.CONSIGNE", "passerelle.CONSIGNES", "passerelle.REGLES"):
+        assert "⟦" not in recette.texte(nom, compte="frigodrama", theme="people-stars"), nom
+    # 3. style des miniatures : l'identité de la chaîne, plus le thème
+    assert miniature_html.nom_du_style({}, "frigodrama") == "cuisine" and miniature_html.nom_du_style({}, "story2fou") == "foot"
+    assert miniature_html.nom_du_style({"style": "jeu"}, "frigodrama") == "jeu" and miniature_html.nom_du_style({}) == "wtf"
+    # 4. minimum de clips et catégorie YouTube lus dans le thème
+    pl = [{"a": "x", "type": "illustration", "visuels": [{"x": "https://x.com/a/status/1"}]}] * 4
+    monkeypatch.setattr(config, "themes", lambda: {"essai": {"clips_mini": 3}, "libre": {}})
+    assert any("au moins 3" in x for x in qualite.controler({"theme": "essai", "script": "Un fait.", "plans": pl})[0])
+    assert not any("clip(s) différent" in x for x in qualite.controler({"theme": "libre", "script": "Un fait.", "plans": pl})[0])
+    assert 'get("categorie_youtube")' in (ICI / "squabot/publier.py").read_text()
+    monkeypatch.undo()
+    # 5. revue tamponnée + demande à Chat automatique, sur un dépôt d'essai
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    for d in ("comptes", "themes", "recettes", "data/analyse", "passerelle-chat/31-autre"): (tmp_path / d).mkdir(parents=True)
+    (tmp_path / "themes" / "bouffe.yaml").write_text(yaml.safe_dump({"nom": "bouffe", "persona_reponses": "gourmand", "lyria": ["x"]}))
+    (tmp_path / "themes" / "stars.yaml").write_text(yaml.safe_dump({"nom": "people", "resume": "les stars", "persona_reponses": "piquant"}))
+    fiche = {"nom": "Frigo Drama", "theme": "bouffe", "marque": "frigo", "plumes": [{"nom": "Chef Michel"}], "mots_cles": ["œuf"]}
+    ecrire = lambda: (tmp_path / "comptes" / "frigo.yaml").write_text(yaml.safe_dump(fiche, allow_unicode=True))
+    ecrire(); niche.suivre("2026-12-10 08:00")
+    assert niche.a_revoir("frigo") == [] and niche.vers_chat(maintenant="x") == []        # jamais changé : rien à revoir
+    fiche["theme"] = "stars"; ecrire(); niche.suivre("2026-12-12 14:00")
+    revoir = niche.a_revoir("frigo")
+    assert {"marque", "plumes", "mots_cles", "sources", "sources_x", "perte:lyria"} <= set(revoir)
+    assert "perte:persona_reponses" not in revoir and "nom" not in revoir and "theme" not in revoir
+    with pytest.raises(ValueError): niche.marquer("frigo", ["inconnu"])
+    niche.marquer("frigo", ["mots_cles"], note="vidés : la bouffe n'est plus la niche", maintenant="2026-12-12 15:00")
+    assert "mots_cles" not in niche.a_revoir("frigo")
+    assert json.loads((tmp_path / niche.REVUES).read_text())["frigo"]["mots_cles"]["theme"] == "stars"
+    assert any("pas encore revus" in p for p in niche.audit("2026-12-12 15:00")["frigo"])
+    assert niche.vers_chat(maintenant="2026-12-12 15:00") == ["32-niche-frigo"]                  # numéro suivant, une seule
+    q = (tmp_path / "passerelle-chat" / "32-niche-frigo" / "question.md").read_text()
+    assert "Frigo Drama" in q and "bouffe" in q and "people" in q and "Chef Michel" in q and "mots_cles :" not in q
+    assert niche.vers_chat() == []                                                               # pas de doublon
+    assert json.loads((tmp_path / "passerelle-chat" / ".niches.json").read_text())["frigo:stars"]["dossier"] == "32-niche-frigo"
+    # 6. un futur code qui écrit un nom de thème ou une consigne qui nomme une chaîne casse le test
+    faux = tmp_path / "faux"; faux.mkdir()
+    (faux / "nouveau.py").write_text('def f(v):\n    if v.get("theme") == "stars": return 2\n    return f"{v}" + "stars et plus"\n')
+    assert niche.en_dur(faux) == {("nouveau.py", "stars"): 1}
+    (tmp_path / "recettes" / "x.txt").write_text("Frigo Drama raconte la bouffe.\nEx. : Frigo Drama (11/12) a fait 10 000 vues.\n")
+    assert niche.recettes_en_clair() == [("x.txt", 1, "Frigo Drama raconte la bouffe.")]

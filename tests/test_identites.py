@@ -22,7 +22,8 @@ def test_identites_en_essai_seulement(monkeypatch):
 
 def test_quatre_identites_distinctes_polices_presentes():
     polices = []
-    for s in h.STYLE_CHAINE.values():
+    from squabot import niche
+    for s in niche.MARQUES:
         st = h.STYLES[s]
         assert st["polices"], s
         for f, _ in st["polices"].values():
@@ -117,7 +118,8 @@ def test_titre_en_volume_essai_seulement(monkeypatch, tmp_path):
     assert motion3d.preparer_titres({"compte": "inconnu"}, [{"texte": "x", "_debut": 0}], tmp_path) == []
     assert motion3d.lignes_titre("Il marque à la 97e", "97e") == (["IL MARQUE", "À LA 97E"], "97E")   # 12/12 : « À LA » ne reste plus seul
     assert motion3d.lignes_titre("Les pingouins font la queue", "queue", False)[0] == ["Les pingouins", "font la queue"]   # 12/12 : pas de « font la » seul
-    assert set(motion3d.STYLE_TITRE.values()) == set(motion3d.TITRES) and all((habillage_html.ICI / "polices" / v[0]).exists() for v in motion3d.TITRES.values())
+    from squabot import niche
+    assert set(niche.MARQUES) == set(motion3d.TITRES) and all((habillage_html.ICI / "polices" / v[0]).exists() for v in motion3d.TITRES.values())
     assert 'p.get("_titre3d")' in open(habillage_html.__file__).read()
 
 

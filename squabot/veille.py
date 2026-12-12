@@ -152,7 +152,8 @@ def veiller(theme_id, theme, extra=None):
         elif s.get("type") == "youtube-chaine":
             essai(f"youtube-chaine/{s['chaine']}", youtube_chaine, s["chaine"])
     # mots-clés du thème dans la langue de la chaîne (mots_cles_en, mots_cles_es…), sinon ceux en français
-    for m in theme.get(f"mots_cles_{langue}", theme.get("mots_cles", [])) + extra.get("mots_cles", []):
+    from . import niche                    # 12/12 : « Léo Marchand » (natation) n'est plus cherché pour la chaîne foot
+    for m in theme.get(f"mots_cles_{langue}", theme.get("mots_cles", [])) + niche.mots_coherents(theme, extra.get("mots_cles", [])):
         essai(f"google/{m}", google_actus, m, langue)
         essai(f"youtube/{m}", youtube, m, 10, langue)
     vus, uniques = set(), []

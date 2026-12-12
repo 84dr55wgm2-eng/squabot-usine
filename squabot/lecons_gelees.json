@@ -3591,5 +3591,15 @@
   "motif": "ancienne niche|scène de bouffe|niche figée",
   "depuis": "2026-12-12 20:30",
   "statut": "reglee"
+ },
+ "mise-a-jour-sans-angle-mort": {
+  "id": "mise-a-jour-sans-angle-mort",
+  "symptome": "Après le changement de niche du 12/12, des réglages faits main suivaient encore l'ancienne : « Léo Marchand » (natation) cherché pour la chaîne foot, consignes de Gemini et des réponses aux commentaires qui décrivaient WTF Club en insolite, Frigo Drama en bouffe et LE BALLON en foot/basket, miniatures de Frigo Drama et Glitch2fou tombées sur le style « wtf », règle des 2 clips morte depuis le 04/12 (liée au thème jeux-video), vidéos sport envoyées en catégorie 24, faits de match et API Google liés à des noms de chaîne écrits dans le code.",
+  "regle": "Une mise à jour (niche, nom, style) se fait en entier et seule : une règle de niche vit dans le thème (jamais un nom de thème ou de chaîne écrit dans le code), chaque clé de fiche et de thème est classée, les consignes privées utilisent des repères remplis depuis les fiches (⟦chaines⟧, ⟦persona⟧…), chaque réglage fait main est revu et tamponné pour la nouvelle niche, et ce qui reste à revoir part seul chez Chat.",
+  "garde": "squabot/niche.py : FICHE (clés de fiche neutres ou à revoir), CLES_THEME (clés de thème obligatoires ou facultatives), EN_DUR (seuls noms écrits dans le code permis, avec leur raison) et en_dur(), recettes_en_clair(), remplir(), marque(), mots_coherents(), a_revoir()/marquer() (registre niche_revues.json, commande niche-revu) et vers_chat() (une demande par chaîne et par niche, gabarit passerelle-chat/NICHE.md), appelé à chaque tour de la passerelle ; audit() les signale. Test test_mise_a_jour_sans_angle_mort.",
+  "etape": "ecriture",
+  "motif": "ancienne niche|style wtf|catégorie 24|écrit dans le code",
+  "depuis": "2026-12-12 21:30",
+  "statut": "reglee"
  }
 }

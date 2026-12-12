@@ -1254,7 +1254,7 @@ def preparer_images(v, theme, dossier):
                         deja.add(nom2); prets[(p["_id"], 100 + k * 10 + j)] = (f2, False, f"Wikimedia Commons : {nom2}", vis)
                 AUTRES.clear()
             elif vis.get("prompt") and not sans_ia:
-                f = file.submit(images.illustration, vis["prompt"], style["prompt"], cache, vis.get("graine", p.get("graine", 1)))
+                f = file.submit(images.illustration, vis["prompt"], style.get("prompt", ""), cache, vis.get("graine", p.get("graine", 1)))
                 attente[f] = (p["_id"], k, vis)
 
     def traiter(pid, k, fichier, generee, credit, vis):
@@ -1453,7 +1453,7 @@ def faire_miniature(v, dossier, fichiers, th, candidats=()):
             mes, choisie = None, None
             for cand in miniature.classer(list(candidats))[:3]:
                 m2 = miniature_html.composer(dossier / "miniature_essai.jpg", cand, m.get("titre") or v["titre"], config.compte(v["compte"]).get("theme"),
-                                             (th.get("style_visuel") or {}).get("miniature"))
+                                             (th.get("style_visuel") or {}).get("miniature"), v["compte"])
                 if mes is None or m2.get("tete_couverte", 0) < mes.get("tete_couverte", 0) - 0.1:
                     mes, choisie = m2, cand; (dossier / "miniature_essai.jpg").replace(dossier / "miniature.jpg")
                 if mes.get("tete_couverte", 0) <= 0.25: break

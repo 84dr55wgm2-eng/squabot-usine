@@ -64,19 +64,8 @@ AUTRES = {
     "people": "célébrités, télé-réalité, influenceurs, rumeurs, couples de stars",
     "football": "football, transferts, matchs, joueurs, Ligue 1, Ligue des champions",
 }
-# Mots typiques de 𝕏 qui aident à reconnaître un thème.
-ENRICHI = {
-    "jeux-video": "GTA 6, Rockstar, gameplay, PS5, Xbox, Nintendo Switch, Fortnite, Call of Duty, patch, trailer, joueurs, mission, console",
-    "anime": "anime, manga, Jujutsu Kaisen, One Piece, Naruto, épisode, saison, chapitre, studio, opening",
-    "automobile": "voiture réelle, constructeur, essai auto, moteur, supercar, Formule 1, salon automobile",
-    "cinema-series": "film, série, Netflix, bande-annonce, box-office, acteur, réalisateur, saison",
-    "sport": "match, équipe, championnat, NBA, MMA, tennis, Jeux olympiques",
-    "tech-ia": "technologie, IA, ChatGPT, Apple, smartphone, startup, application",
-    "cuisine-wtf": "nourriture, bouffe, recette, plat géant, street food, burger, pizza, fromage, chocolat, gâteau, chef, cuisine, restaurant, dégustation, food fail, food porn",
-    "insolite-wtf": "vidéo insolite, wtf, fail, incroyable, absurde, bizarre, chute, animal drôle, vidéo virale, réaction, on a filmé ça",
-    # 12/12 : thème de LE BALLON, foot seulement (avant : NBA, concerts, stars… classés pour la chaîne foot puis jetés)
-    "actu-mainstream": "football, foot, match de foot, but, Ligue 1, Ligue des champions, Premier League, Liga, mercato, transfert, PSG, OM, Real Madrid, Barça, Mbappé, Ballon d'or, Coupe du monde, équipe de France, les Bleus, gardien, entraîneur",
-}
+# 12/12 (leçon mise-a-jour-sans-angle-mort) : les mots typiques de 𝕏 d'une niche vivent dans son thème (clé mots_x) ;
+# la table d'ici oubliait les nouveaux thèmes (people-stars, streamers-influenceurs, multisport).
 SEUIL = 0.30
 
 
@@ -94,7 +83,7 @@ def categories():
     """{id: texte descriptif} : thèmes des chaînes + catégories de veille."""
     c = {}
     for tid, t in config.themes().items():
-        c[tid] = f"{t.get('nom', tid)} : {ENRICHI.get(tid, '')}. {t.get('description', '')} {' '.join(t.get('mots_cles', []))}"
+        c[tid] = f"{t.get('nom', tid)} : {t.get('mots_x', '')}. {t.get('description', '')} {' '.join(t.get('mots_cles', []))}"
     for k, v in AUTRES.items(): c.setdefault(k, f"{k} : {v}")
     return c
 

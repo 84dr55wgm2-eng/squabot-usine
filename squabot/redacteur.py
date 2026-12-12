@@ -140,7 +140,8 @@ def resume_clip(o, n=1):
                                  "y voit, la blague, le débat, la question ; jamais des faits) : "
                                  + " | ".join(f"{c['texte'][:120]} ({c['likes']} likes)" for c in cs[:8]))
         except Exception as e: print("  commentaires du clip :", str(e)[:80], flush=True)
-    if (o.get("theme") or o.get("theme_compte")) in ("actu-mainstream", "sport", "foot") or o.get("chaine") == "story2fou":
+    _t = o.get("theme") or o.get("theme_compte") or (config.comptes().get(o.get("chaine")) or {}).get("theme")
+    if (config.themes().get(_t) or {}).get("faits_match") == "football":     # 12/12 : vient du thème (plus de nom en dur)
         try:                                          # 11/12 : les FAITS du match viennent des données du match, pas des réponses
             from . import match
             fm = match.faits((post.get("texte") or o.get("texte") or "") + " " + " ".join(rep[:3]))
@@ -974,7 +975,7 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             else:
                 # 10/12 (créateur : « réserver l'API Google à Story2fou ») : les autres chaînes écrivent d'abord avec les IA
                 # gratuites ; la clé Google ne sert qu'en dernier recours, quand toutes les autres ont échoué.
-                sans_google = None if cid == "story2fou" else ("gemini/", "geminipro/")
+                sans_google = None if compte.get("api_google") == "prioritaire" else ("gemini/", "geminipro/")
                 vis = (mode != "actu" or bool(matiere.get("clips")))
                 try: rep, qui = demander(messages, json_attendu=True, vision=vis, sans=sans_google)
                 except RuntimeError:

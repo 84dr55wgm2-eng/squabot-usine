@@ -409,6 +409,7 @@ def rendre():
     try:                                   # 12/12 (leçon niche-change-tout) : un changement de niche est noté au tour suivant
         from . import niche
         niche.suivre(); niche.audit()
+        for d in niche.vers_chat(): print(f"  niche : réglages à revoir, demande ouverte pour Chat : {d}", flush=True)
     except Exception as e: print("niche :", str(e)[:150])
     taches, erreurs = lire()
     if dossier().exists(): (dossier() / "TABLEAU.md").write_text(tableau(taches, erreurs) + "\n")

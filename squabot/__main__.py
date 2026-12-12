@@ -246,6 +246,15 @@ def main(a):
         from . import outils
         for jeu in sys.argv[2:] or ["Enshrouded", "Red Dead Redemption 2", "Counter-Strike 2"]: print("Steam :", outils.steam(jeu))
         for q in ["Mona Lisa theft 1911", "Eiffel tower construction"]: print("Archives :", q, outils.archives(q, 3))
+    elif cmd == "niche-revu":                      # 12/12 : « niche-revu <chaîne> <réglage>… [--note texte] [--par qui] »
+        from . import niche                        # tamponne des réglages revus pour la niche actuelle de la chaîne
+        a = sys.argv[2:]
+        def opt(nom, defaut=""):
+            if nom in a: i = a.index(nom); v = a[i + 1] if i + 1 < len(a) else defaut; del a[i:i + 2]; return v
+            return defaut
+        note, par = opt("--note"), opt("--par", "claude")
+        if len(a) < 2: sys.exit("usage : niche-revu <chaîne> <réglage>… — réglages à revoir : " + str({c: niche.a_revoir(c) for c in config.comptes()}))
+        print("revus :", niche.marquer(a[0], a[1:], par=par, note=note), "— reste :", niche.a_revoir(a[0]))
     elif cmd == "lecons-geler":                    # 04/12 : leçons réglées → registre gelé (jamais supprimées)
         from .lecons import geler
         print("gelées :", geler())

@@ -3,13 +3,22 @@ chaîne (polices × matières, vignettes numérotées), déposée dans le Drive,
 Les planches sont fabriquées à part et rangées dans le dépôt privé (data/essais/nuancier/<style>.jpg)."""
 from . import config
 
-NOMS = {"ballon": "LE BALLON (foot)", "glitch": "Glitch2fou (jeux vidéo)", "wtf": "WTF Club (insolite, animaux)", "frigo": "Frigo Drama (cuisine)"}
+
+def noms():
+    """{identité visuelle: « Chaîne (niche) »}, lus dans les fiches et les thèmes (12/12 : la liste écrite à la main disait
+    encore « Frigo Drama (cuisine) » et « WTF Club (insolite, animaux) » après le changement de niche)."""
+    from . import niche
+    out = {}
+    for cid, c in sorted(config.comptes().items()):
+        m = niche.marque(cid)
+        if m and c.get("actif", True): out[m] = f"{c.get('nom') or cid} ({(config.themes().get(c.get('theme')) or {}).get('nom') or c.get('theme')})"
+    return out
 
 def envoyer():
     from . import passerelle
     d = config.RACINE / "data" / "essais" / "nuancier"
     e = passerelle._etat(); liens = []
-    for st, nom in NOMS.items():
+    for st, nom in noms().items():
         f = d / f"{st}.jpg"
         if f.exists(): liens.append(f"{nom} : {passerelle.deposer(f, f'nuancier-{st}.jpg', e, 'image/jpeg')}")
     passerelle._sauver_etat(e)

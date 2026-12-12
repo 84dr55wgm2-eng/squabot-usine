@@ -139,8 +139,9 @@ def controler(v, autres=()):
     if not plans: bloq.append("aucun plan : renvoyer la liste « plans » complète")
     # 04/12 (leçon un-seul-clip, régression Iron Man) : vérifié dès l'écriture, pas après fabrication
     sources = {w.get("x") for p in plans for w in p.get("visuels") or [] if (w or {}).get("x")}
-    if v.get("theme") == "jeux-video" and plans and len(sources) < 2:
-        bloq.append(f"seulement {len(sources)} clip(s) différent(s) : jeu vidéo = au moins 2 clips différents")
+    mini = int((config.themes().get(v.get("theme")) or {}).get("clips_mini") or 0)     # 12/12 : vient du thème
+    if mini and plans and len(sources) < mini:
+        bloq.append(f"seulement {len(sources)} clip(s) différent(s) : ce thème en demande au moins {mini}")
     # 04/12 (leçon clips-trop-courts, tir à l'arc : 6 s de clip pour 21 s de voix → 15 s d'écran noir)
     besoin = n / MOTS_SECONDE
     if sources and all((w or {}).get("x") for p in plans for w in p.get("visuels") or []) and besoin:

@@ -511,14 +511,15 @@ def choisir_variante(style, zone=None, rang=0):
     bons = [k for k, n in enumerate(notes) if n >= mieux - 25]
     return choix[bons[rang % len(bons)]]
 
-STYLE_TITRE = {"story2fou": "ballon", "glitch2fou": "glitch", "wtfclub": "wtf", "frigodrama": "frigo"}
+# 12/12 : le style de titre est l'identité de la chaîne, lue dans sa fiche (clé marque, niche.marque).
 MAX_TITRES = 3                                                         # ~50 s de calcul par titre
 
 def preparer_titres(v, plans, dossier, fond=None):
     """Essai (SQUABOT_ESSAI_STYLE) : rend en volume l'accroche et jusqu'à 2 autres titres ; le plan reçoit `_titre3d` et
     l'habillage ne pose plus son titre plat. Sans effet hors essai ou si le rendu échoue."""
     import os
-    style = STYLE_TITRE.get(v.get("compte"))
+    from . import niche
+    style = niche.marque(v.get("compte"))
     if not os.environ.get("SQUABOT_ESSAI_STYLE") or not style: return []
     faits = []
     for i, p in enumerate(plans):

@@ -202,24 +202,28 @@ def consignes(s=None):
     """Consignes COURTES (v4, ~1 400 car.) tout en haut du Doc, relues à chaque passage de Gemini ; les anciennes
     (v3, longues) sont retirées. Le détail vit dans le Doc « Règles complètes » (regles_completes), lu seulement par les
     tâches « Gros travaux » (créateur, 09/12 : forfait du chat épuisé par des consignes relues pour rien)."""
-    from . import config
+    import hashlib
+    from . import config, niche
     f = config.RACINE / "recettes" / "passerelle.CONSIGNES.txt"
     if not f.exists(): return
+    texte = niche.remplir(f.read_text()); h = hashlib.sha1(texte.encode()).hexdigest()
+    e = _etat()
+    if e.get("consignes_hash") == h: return
     s = s or _session(); i = doc_id(s)
     paras = []
     for b in s.get(f"https://docs.googleapis.com/v1/documents/{i}").json().get("body", {}).get("content", []):
         if "paragraph" in b:
             t = "".join(e["textRun"]["content"] for e in b["paragraph"].get("elements", []) if "textRun" in e)
             paras.append((b["startIndex"], b["endIndex"], t))
-    if any("=== CONSIGNES PERMANENTES v4" in t for _, _, t in paras): return
     reqs = []
     debut = next((d for d, _, t in paras if "=== CONSIGNES PERMANENTES" in t), None)
     fin = next((e for _, e, t in paras if "FIN DES CONSIGNES" in t), None)
     if debut is not None and fin is not None and fin > debut:
         reqs.append({"deleteContentRange": {"range": {"startIndex": debut, "endIndex": fin}}})
-    reqs.append({"insertText": {"location": {"index": 1}, "text": f.read_text()}})
+    reqs.append({"insertText": {"location": {"index": 1}, "text": texte}})
     r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": reqs})
-    r.raise_for_status(); print("consignes courtes (v4) placées en haut du Doc", flush=True)
+    r.raise_for_status(); print("consignes courtes placées en haut du Doc (remplies depuis les thèmes)", flush=True)
+    e = _etat(); e["consignes_hash"] = h; _sauver_etat(e)
 
 
 def regles_completes():
@@ -227,9 +231,10 @@ def regles_completes():
     mis à jour si la recette change. Hors du dossier nettoyé par nettoyer_drive."""
     import hashlib, requests
     from . import config
+    from . import niche
     f = config.RACINE / "recettes" / "passerelle.REGLES.txt"
     if not f.exists(): return
-    texte = f.read_text(); h = hashlib.sha1(texte.encode()).hexdigest()
+    texte = niche.remplir(f.read_text()); h = hashlib.sha1(texte.encode()).hexdigest()   # 12/12 : chaînes lues dans les thèmes
     e = _etat()
     if e.get("regles_hash") == h: return
     jeton = _jeton_drive(); a = {"Authorization": f"Bearer {jeton}"}
@@ -832,7 +837,8 @@ def agenda(e):
     from . import config
     tour = ORDRE[e.get("tour", 0) % len(ORDRE)]; e["tour"] = e.get("tour", 0) + 1
     comptes = [c for c, v in config.comptes().items() if v.get("actif", True)]
-    cid = comptes[e["tour"] % len(comptes)] if comptes else "story2fou"
+    if not comptes: return False
+    cid = comptes[e["tour"] % len(comptes)]
     nom = (config.comptes().get(cid) or {}).get("nom", cid)
     if tour == "sujets":
         ecrire(f"SUJETS — chaîne {nom} : donne les 5 meilleurs sujets des dernières 12 h (moment visible à l'image, source + lien).")

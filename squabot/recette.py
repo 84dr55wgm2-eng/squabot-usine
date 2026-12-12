@@ -12,9 +12,13 @@ def chemin(nom):
     return DOSSIER / nom
 
 
-def texte(nom):
+def texte(nom, compte=None, theme=None):
+    """12/12 (leçon mise-a-jour-sans-angle-mort) : une consigne ne décrit jamais une chaîne en clair ; ses repères
+    ⟦chaines⟧, ⟦chaines_court⟧, ⟦nom⟧, ⟦persona⟧ sont remplis depuis les fiches et les thèmes (niche.remplir)."""
     f = chemin(nom + ".txt")
-    return f.read_text() if f.exists() else f"[recette privée absente : {nom}]"
+    if not f.exists(): return f"[recette privée absente : {nom}]"
+    from . import niche
+    return niche.remplir(f.read_text(), compte, theme)
 
 
 def yaml(nom):

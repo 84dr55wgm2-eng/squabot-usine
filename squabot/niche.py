@@ -211,7 +211,269 @@ def requetes(cid, n=5):
     return [str(x) for x in q if str(x).strip()][:n]
 
 
-def audit(maintenant=None):
+# ── 2e couche (12/12, même demande) : réglages faits main, règles de niche, consignes privées ──────────────────────────
+# L'audit du 12/12 a trouvé ce que la 1re couche ne voyait pas, faute d'être une mémoire : « Léo Marchand » (natation)
+# cherché par la veille de la chaîne foot ; des consignes privées qui décrivaient encore « WTF Club insolite, Frigo Drama
+# bouffe » à Gemini et aux réponses aux commentaires ; les miniatures de deux chaînes tombées sur le style violet d'une
+# troisième (table par thème sans les nouveaux thèmes) ; la règle « jeu vidéo = 2 clips » et la catégorie YouTube
+# « Jeux vidéo » attachées à un ancien nom de thème (mortes depuis le 04/12). Désormais :
+# 1. chaque clé d'une fiche de chaîne est classée (FICHE) ; une clé nouvelle non classée fait casser le test ;
+# 2. ce qui se revoit à la main quand la niche change porte un tampon (data/analyse/niche_revues.json) ; tant qu'il
+#    manque, l'audit le dit et une demande part seule chez Chat (vers_chat) ;
+# 3. une règle de niche vit dans le fichier du thème, jamais dans le code : un nom de thème ou de chaîne écrit en dur doit
+#    être déclaré dans EN_DUR (nombre d'occurrences + raison), sinon le test casse ;
+# 4. chaque clé de thème est classée (CLES_THEME) : obligatoire pour un thème en service, ou facultative avec son défaut ;
+#    les fonctions de l'ancien thème que le nouveau n'a plus (pertes) doivent être revues une à une ;
+# 5. une consigne privée (recettes/) ne décrit jamais une chaîne en clair : ⟦chaines⟧, ⟦chaines_court⟧, ⟦persona⟧ et
+#    ⟦nom⟧ sont remplis ici depuis les fiches et les thèmes (remplir) ; une ligne qui nomme une chaîne sans date fait
+#    casser le test.
+FICHE = {   # clé d'une fiche comptes/<cid>.yaml → (« neutre » ou « revoir » quand la niche change, raison)
+    "nom": ("neutre", "nom affiché ; un changement de nom garde l'ancien dans anciens_noms"),
+    "anciens_noms": ("neutre", "noms d'avant, pour reconnaître la chaîne dans les vieux textes"),
+    "theme": ("neutre", "la niche elle-même"),
+    "langue": ("neutre", "langue de la chaîne"), "registre": ("neutre", "registre de langue"),
+    "accent": ("neutre", "accent de la voix"), "actif": ("neutre", "chaîne en service"),
+    "nsfw": ("neutre", "contenu adulte refusé"), "rythme": ("neutre", "cadence et créneaux (règle 1)"),
+    "validation": ("neutre", "publication automatique (règle 4)"), "appel_action": ("neutre", "appel à s'abonner"),
+    "publier_sur": ("neutre", "comptes de publication"), "express": ("neutre", "voie rapide du rédacteur"),
+    "clone_graine": ("neutre", "graine de la voix maison : la voix reste celle de la chaîne"),
+    "api_google": ("neutre", "priorité sur l'API Google payante (décision du créateur)"),
+    "marque": ("revoir", "identité visuelle : titres 3D, miniatures, habillage"),
+    "voix": ("revoir", "voix.consigne décrit ce que la chaîne raconte"),
+    "mots": ("revoir", "longueur des scripts"),
+    "mots_cles": ("revoir", "recherches de la veille en plus du thème (filtrées par ses règles)"),
+    "sources": ("revoir", "sources de la veille en plus du thème"),
+    "plumes": ("revoir", "créateurs dont l'écriture est étudiée"),
+    "formats": ("revoir", "formats (short, compilation) selon la matière de la niche"),
+    "sport_seul": ("revoir", "partage des sports entre chaînes"),
+    "calendrier": ("revoir", "calendrier des matchs suivis"),
+}
+TOUJOURS = ("marque", "voix", "mots_cles", "sources", "plumes", "formats")    # revus même absents de la fiche
+AILLEURS = {"sources_x": "sources/x.yaml : comptes 𝕏 suivis pour la chaîne",
+            "sources_reseaux": "sources/reseaux.yaml : comptes TikTok et Instagram suivis pour la chaîne"}
+MARQUES = ("ballon", "glitch", "wtf", "frigo")      # identités visuelles fabriquées (titres 3D, miniatures, habillage)
+CLES_THEME = {   # clé d'un thème → (obligatoire pour un thème en service ?, rôle ou défaut si absente)
+    "nom": (True, "nom de la niche"), "description": (True, "la niche en clair"),
+    "resume": (True, "une ligne : ce que la chaîne raconte (consignes privées ⟦chaines⟧)"),
+    "groupe": (True, "rangement"), "icone": (True, "icône"), "couleur": (True, "couleur de la niche"),
+    "niveau": (True, "tout-public, mature ou adulte"), "verite": (True, "vérifiée ou virale"),
+    "ton": (True, "ton d'écriture"), "densite": (True, "densité de plans"), "mots_cles": (True, "veille"),
+    "radar": (True, "requêtes du radar des tendances et de la bible de montage"),
+    "sources": (True, "sources de la veille"), "categories_x": (True, "catégories de veille 𝕏 acceptées"),
+    "mots_x": (True, "mots typiques de la niche sur 𝕏 (classement des posts)"),
+    "sujet_interdit": (True, "sujets refusés"), "mots_requis": (True, "un script sans ces mots est hors sujet"),
+    "exclure": (True, "mots qui écartent un post (politique…)"), "regles": (True, "règles d'écriture"),
+    "redaction": (True, "mode du rédacteur : actu, clip ou compil"), "plans_types": (True, "plans possibles"),
+    "transitions": (True, "transitions de la niche"), "style_visuel": (True, "couleurs, carte, habillage"),
+    "images_ia": (True, "images générées permises ? (vrai exige style_visuel.prompt)"),
+    "musique": (True, "musique d'ambiance"), "lyria": (True, "invites de musique originale"),
+    "persona_reponses": (True, "caractère des réponses aux commentaires"),
+    "categorie_youtube": (True, "catégorie YouTube des vidéos (17 sport, 20 jeux, 24 divertissement)"),
+    "mots": (False, "longueur par défaut du format"), "titre_interdit": (False, "aucun titre refusé en plus"),
+    "musique_gain": (False, "volume de musique 1,0"), "relecture_obligatoire": (False, "pas de relecture imposée"),
+    "recherches_x": (False, "pas de recherche 𝕏 propre (la recherche par compte est arrêtée : règle sans compte)"),
+    "peu_prioritaire": (False, "aucun sujet relégué"), "limites": (False, "aucune limite de sujet répété"),
+    "repli_clip": (False, "sans actu illustrée, pas de repli sur le clip viral de la veille"),
+    "mots_requis_x": (False, "les posts 𝕏 ne sont triés que par catégories, sujet_interdit et exclure"),
+    "clips_mini": (False, "un seul clip suffit"), "faits_match": (False, "pas de données de match"),
+    "recette": (False, "pas de fiche de série à lire"), "familles": (False, "pas de familles de clips"),
+    "famille_gagnante": (False, "pas de famille favorite"),
+}
+# Noms de thème ou de chaîne écrits en dur dans le code (squabot/*.py) : (module, nom) → (occurrences, raison).
+EN_DUR = {
+    ("drama.py", "drama-objets"): (1, "module du format série drama : son propre thème"),
+    ("controle.py", "drama-objets"): (3, "contrôles propres au format série drama (vidéo H3), pas à une niche"),
+    ("qualite.py", "drama-objets"): (1, "format série drama : jugé à part"),
+    ("entraineur.py", "drama-objets"): (1, "format série drama : pas d'entraîneur"),
+    ("redacteur.py", "drama-objets"): (1, "format série drama : écrit par drama.py, pas par le rédacteur"),
+    ("anime.py", "anime"): (1, "dossier du format visuel « anime » (dessin animé), pas le thème du même nom"),
+    ("controle.py", "anime"): (1, "format visuel « anime », pas le thème du même nom"),
+    ("fabrique.py", "anime"): (1, "format visuel « anime », pas le thème du même nom"),
+    ("drama.py", "anime"): (1, "format visuel « anime » des séries drama, pas le thème du même nom"),
+}
+REVUES = "data/analyse/niche_revues.json"
+
+
+def _premiere_phrase(t):
+    t = re.sub(r"\s*\((?:créateur|\d{2}/\d{2})[^)]*\)", "", str(t or "")).strip()
+    return re.split(r"(?<=[.!?])\s", t, maxsplit=1)[0][:220]
+
+
+def marque(cid):
+    """Identité visuelle de la chaîne (fiche, clé `marque`) : ballon, glitch, wtf, frigo ; None si absente."""
+    m = (config.comptes().get(cid) or {}).get("marque")
+    return m if m in MARQUES else None
+
+
+def mots_coherents(th, mots):
+    """Mots-clés en plus (fiche de la chaîne) qui respectent les règles du thème : ni sujet interdit, ni mot exclu, et
+    les mots requis s'il y en a. (« Léo Marchand », natation, n'est pas cherché pour la chaîne foot.)"""
+    th, out = th or {}, []
+    ex = [str(x).lower() for x in th.get("exclure") or []]
+    for m in mots or []:
+        m = str(m)
+        if th.get("sujet_interdit") and re.search(th["sujet_interdit"], m, re.I): continue
+        if ex and re.search(r"\b(?:" + "|".join(map(re.escape, ex)) + r")\b", m.lower()): continue
+        if th.get("mots_requis") and not re.search(th["mots_requis"], m, re.I): continue
+        out.append(m)
+    return out
+
+
+def blocs(cid):
+    """Réglages de la chaîne qui se revoient quand sa niche change : clés « revoir » de sa fiche (certaines toujours) +
+    sources suivies ailleurs + fonctions de l'ancien thème que le nouveau n'a plus (« perte:<clé> »)."""
+    c = config.comptes().get(cid) or {}
+    out = [k for k, (s, _) in FICHE.items() if s == "revoir" and (k in c or k in TOUJOURS)]
+    return out + list(AILLEURS) + [f"perte:{k}" for k in pertes(cid)]
+
+
+def pertes(cid):
+    """Clés de l'ancien thème (niches.json) absentes du nouveau : une fonction que la chaîne avait et n'a plus."""
+    e = lire().get(cid) or {}
+    if not e.get("avant") or e.get("theme") != theme(cid): return []
+    a, b = config.themes().get(e["avant"]) or {}, config.themes().get(theme(cid)) or {}
+    return sorted(set(a) - set(b))
+
+
+def revues():
+    return _json(REVUES)
+
+
+def a_revoir(cid):
+    """Réglages pas encore revus pour la niche actuelle (tampon de revue d'un autre thème ou absent). Une chaîne qui
+    n'a jamais changé de niche a été réglée avec elle : rien à revoir."""
+    if not a_change(cid): return []
+    r, th = revues().get(cid) or {}, theme(cid)
+    return [b for b in blocs(cid) if (r.get(b) or {}).get("theme") != th]
+
+
+def marquer(cid, quels, par="claude", note="", maintenant=None):
+    """Tamponne des réglages comme revus pour la niche actuelle (qui, quand, pourquoi). → blocs tamponnés."""
+    inconnus = [b for b in quels if b not in blocs(cid)]
+    if inconnus: raise ValueError(f"réglages inconnus pour {cid} : {', '.join(inconnus)} (connus : {', '.join(blocs(cid))})")
+    r = revues(); r.setdefault(cid, {})
+    for b in quels: r[cid][b] = {"theme": theme(cid), "le": maintenant or _maintenant(), "par": par, **({"note": note} if note else {})}
+    (config.RACINE / REVUES).parent.mkdir(parents=True, exist_ok=True)
+    (config.RACINE / REVUES).write_text(json.dumps(r, ensure_ascii=False, indent=1, sort_keys=True) + "\n")
+    return list(quels)
+
+
+def chaines_texte(court=False):
+    """Les chaînes actives décrites depuis leurs fiches et leurs thèmes (jamais à la main dans une consigne)."""
+    lignes = []
+    for cid, c in sorted(config.comptes().items()):
+        if c.get("actif") is False: continue
+        th = config.themes().get(c.get("theme")) or {}
+        nom = c.get("nom") or cid
+        if court: lignes.append(f"{nom} {th.get('nom') or c.get('theme')}"); continue
+        ex = f" (ex-{c['anciens_noms'][0]})" if c.get("anciens_noms") else ""
+        lignes.append(f"- {nom}{ex} : {str(th.get('resume') or _premiere_phrase(th.get('description'))).strip()}")
+    return ", ".join(lignes) if court else "\n".join(lignes)
+
+
+def remplir(texte, compte=None, theme_id=None):
+    """Remplit les repères d'une consigne privée : ⟦chaines⟧, ⟦chaines_court⟧, ⟦nom⟧ (la chaîne), ⟦persona⟧ (caractère
+    des réponses du thème de la vidéo, sinon de la chaîne)."""
+    if "⟦" not in str(texte): return texte
+    c = (config.comptes().get(compte) or {}) if compte else {}
+    th = config.themes().get(theme_id or c.get("theme")) or {}
+    for k, v in (("⟦chaines⟧", chaines_texte), ("⟦chaines_court⟧", lambda: chaines_texte(True)),
+                 ("⟦nom⟧", lambda: c.get("nom") or compte or ""), ("⟦persona⟧", lambda: str(th.get("persona_reponses") or "").strip())):
+        if k in texte: texte = texte.replace(k, v())
+    return texte
+
+
+def noms_de_chaines():
+    """Tous les noms qu'une chaîne a portés (fiche : nom + anciens_noms), pour les garde-fous qui les reconnaissent."""
+    return sorted({str(n) for c in config.comptes().values() for n in [c.get("nom")] + list(c.get("anciens_noms") or []) if n},
+                  key=len, reverse=True)
+
+
+def recettes_en_clair(dossier=None):
+    """Lignes des consignes privées qui décrivent une chaîne en clair (son nom, sans date d'exemple « jj/mm ») : elles
+    vieillissent au premier changement de niche. → [(fichier, n° de ligne, ligne)]."""
+    dossier = Path(dossier or config.RACINE / "recettes")
+    noms = [n for n in noms_de_chaines() if len(n) > 3]
+    if not dossier.exists() or not noms: return []
+    motif = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, noms)) + r")(?!\w)")
+    return [(f.name, i, l.strip()[:160]) for f in sorted(dossier.iterdir()) if f.suffix in (".txt", ".yaml", ".md")
+            for i, l in enumerate(f.read_text().splitlines(), 1) if motif.search(l) and not re.search(r"\b\d{2}/\d{2}\b", l)]
+
+
+def en_dur(dossier=None):
+    """Noms de thème ou de chaîne écrits en dur dans le code (chaînes de caractères exactes) → {(module, nom): nombre}."""
+    import io, tokenize
+    dossier = Path(dossier or Path(__file__).parent)
+    ids = {f.stem for d in ("themes", "comptes") for f in (config.RACINE / d).glob("*.yaml")}
+    out = {}
+    for f in sorted(dossier.glob("*.py")):
+        if f.name == "niche.py": continue
+        try: jetons = list(tokenize.generate_tokens(io.StringIO(f.read_text()).readline))
+        except (tokenize.TokenError, SyntaxError): continue
+        for j in jetons:
+            if j.type == tokenize.STRING and re.fullmatch(r"[rRbBuU]?(['\"])([\w-]+)\1", j.string):
+                v = j.string.strip("rRbBuU")[1:-1]
+                if v in ids: out[(f.name, v)] = out.get((f.name, v), 0) + 1
+    return out
+
+
+def vers_chat(base=None, maintenant=None):
+    """Ouvre UNE demande à Chat par chaîne et par niche quand des réglages restent à revoir après un changement de niche
+    (passerelle-chat/NN-niche-<cid>/question.md, gabarit privé passerelle-chat/NICHE.md). Registre : .niches.json.
+    → dossiers créés."""
+    from zoneinfo import ZoneInfo
+    from . import route
+    base = Path(base or config.RACINE / "passerelle-chat")
+    if not base.exists(): return []
+    fr = base / ".niches.json"
+    try: registre = json.loads(fr.read_text())
+    except (OSError, ValueError): registre = {}
+    modele = base / "NICHE.md"
+    gabarit = modele.read_text() if modele.exists() else NICHE_COURTE
+    crees = []
+    for cid, c in sorted(config.comptes().items()):
+        manque = [] if c.get("actif") is False else a_revoir(cid)
+        cle = f"{cid}:{theme(cid)}"
+        if not manque or cle in registre: continue
+        e, ths = lire().get(cid) or {}, config.themes()
+        num = max((int(route.numero(d.name)) for d in route.demandes(base)), default=0) + 1
+        nom = f"{num:02d}-niche-{cid}"
+        valeurs = "\n".join(f"- {b} : {_valeur(cid, b)}" for b in manque)
+        champs = {"date": datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M"), "num": f"{num:02d}",
+                  "cid": cid, "chaine": c.get("nom") or cid, "avant": (ths.get(e.get("avant")) or {}).get("nom") or e.get("avant") or "?",
+                  "apres": (ths.get(theme(cid)) or {}).get("nom") or theme(cid), "theme": theme(cid),
+                  "resume": str((ths.get(theme(cid)) or {}).get("resume") or "").strip(), "blocs": valeurs}
+        try: texte = gabarit.format(**champs)
+        except (KeyError, IndexError, ValueError): texte = NICHE_COURTE.format(**champs)
+        (base / nom).mkdir(parents=True, exist_ok=True)
+        (base / nom / "question.md").write_text(texte)
+        registre[cle] = {"dossier": nom, "date": maintenant or _maintenant(), "blocs": manque}
+        crees.append(nom)
+    if crees: fr.write_text(json.dumps(registre, ensure_ascii=False, indent=1, sort_keys=True) + "\n")
+    return crees
+
+
+NICHE_COURTE = ("_Demande automatique, {date} (Ottawa)_\n\n# {num} — {chaine} change de niche : réglages à revoir\n\n"
+                "{chaine} passe de « {avant} » à « {apres} » ({resume}). Pour chaque réglage ci-dessous, donne la valeur "
+                "exacte à mettre pour la nouvelle niche (comptes, créateurs, mots, avec liens vérifiés) ou dis pourquoi "
+                "garder l'actuelle :\n\n{blocs}\n")
+
+
+def _valeur(cid, b):
+    """Valeur actuelle d'un réglage, en une ligne (pour la demande à Chat)."""
+    c = config.comptes().get(cid) or {}
+    if b.startswith("perte:"):
+        e = lire().get(cid) or {}
+        return f"l'ancien thème avait « {b[6:]} » = {str((config.themes().get(e.get('avant')) or {}).get(b[6:]))[:200]}"
+    if b == "sources_x": v = _yaml("sources/x.yaml").get(cid)
+    elif b == "sources_reseaux": v = _yaml("sources/reseaux.yaml").get(cid)
+    elif b == "voix": v = (c.get("voix") or {}).get("consigne")
+    elif b == "plumes": v = [p.get("nom") for p in c.get("plumes") or [] if isinstance(p, dict)]
+    else: v = c.get(b)
+    return str(v if v not in (None, "", [], {}) else "(vide)")[:260]
+
+
+def audit(maintenant=None, ecrire=True):
     """Pour chaque chaîne active : ce qui n'est pas encore refait pour sa niche actuelle, nommé (les lecteurs l'ignorent
     déjà ; c'est la liste de ce que les ateliers doivent refaire). Écrit data/analyse/niche_audit.json seulement quand la
     liste change. → {cid: [problèmes]} (vide = tout suit la niche)."""
@@ -247,7 +509,24 @@ def audit(maintenant=None):
             ex = (_json("data/analyse/experiences.json").get(cid) or {}).get("regles") or {}
             vieilles = [k for k, r in ex.items() if not valide(cid, r.get("le"))]
             if vieilles: pb.append(f"règles d'expérience de l'ancienne niche ignorées, à re-tester : {', '.join(vieilles)}")
+            manque = a_revoir(cid)
+            if manque: pb.append("réglages pas encore revus pour la niche (demande à Chat ouverte seule) : " + ", ".join(manque))
+        if th:
+            oblig = [k for k, (ob, _) in CLES_THEME.items() if ob and k not in th]
+            if oblig: pb.append(f"thème « {theme(cid)} » sans : {', '.join(oblig)} (défauts silencieux)")
+            if th.get("images_ia") is not False and not (th.get("style_visuel") or {}).get("prompt"):
+                pb.append("images générées permises sans style_visuel.prompt")
+            hors = [m for m in c.get("mots_cles") or [] if m not in mots_coherents(th, [m])]
+            if hors: pb.append(f"mots-clés de la fiche hors de la niche (ignorés par la veille) : {', '.join(map(str, hors))}")
+        if not c.get("plumes"): pb.append("aucune plume : l'écriture n'a pas de créateur de référence")
+        if not marque(cid): pb.append("pas d'identité visuelle (clé marque de la fiche) : titres et miniatures par défaut")
         out[cid] = pb
+    inconnues = sorted({k for c in config.comptes().values() for k in c if k not in FICHE} - {"_creneaux_mesures"})
+    if inconnues: out["_toutes"] = [f"clés de fiche non classées (FICHE) : {', '.join(inconnues)}"]
+    clair = recettes_en_clair()
+    if clair: out.setdefault("_toutes", []).append(
+        "consignes privées qui décrivent une chaîne en clair : " + ", ".join(sorted({f"{f}:{i}" for f, i, _ in clair}))[:300])
+    if not ecrire: return out                                        # tests : jamais le vrai rapport
     try:
         g = config.RACINE / "data" / "analyse" / "niche_audit.json"
         if _json("data/analyse/niche_audit.json").get("chaines") != out:

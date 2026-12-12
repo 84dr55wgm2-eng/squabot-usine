@@ -25,9 +25,20 @@ def verifier(reponse):
     if re.search(r"\b(vous|votre|vos)\b", r, re.I): pb.append("vouvoiement")
     # 07/12 (créateur) : le compte répond comme UNE personne, le créateur (« je »), jamais « on / nous / l'équipe »
     # « on » interdit même au sens général (créateur : « je lâche rien » plutôt que « on ne lâche rien »)
-    m = re.search(r"\b(nous|notre|nos|l'équipe|la chaîne|story2fou|glitch2fou|wtf club|frigo drama|on|qu'on|l'on)\b", r, re.I)
+    m = re.search(r"\b(nous|notre|nos|l'équipe|la chaîne|on|qu'on|l'on)\b", r, re.I) or _nom_de_chaine(r)
     if m: pb.append(f"pas à la 1re personne : « {m.group(0)} »")
     return pb
+
+
+def _nom_de_chaine(r):
+    """12/12 : les noms de chaîne viennent des fiches (nom + anciens_noms ; « LE BALLON » manquait à la liste écrite à la
+    main). Un nom qui commence par un article (« LE BALLON ») n'est reconnu qu'écrit comme lui : « le ballon » est permis."""
+    from . import niche
+    for n in niche.noms_de_chaines():
+        art = bool(re.match(r"(?i)(le|la|les|l')\b", n))
+        m = re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", r, 0 if art else re.I)
+        if m: return m
+    return None
 
 
 def _contexte(c):
@@ -41,6 +52,7 @@ def _contexte(c):
     # 12/12 (créateur : « donner des ressources au bot pour mieux répondre ») : de quoi répondre comme quelqu'un qui connaît
     # le sujet — ce que dit la description, si l'histoire est vérifiée, et ce que le public du clip d'origine en pense
     if v.get("description"): ctx["description"] = str(v["description"])[:500]
+    ctx["_theme"] = v.get("theme")          # 12/12 : le caractère de la réponse suit le thème de la vidéo commentée
     if v.get("verite"): ctx["verification"] = {"virale-non-verifiee": "histoire virale, non vérifiée : ne rien affirmer de plus",
                                                "vraie": "histoire vraie, sources lues"}.get(v["verite"], v["verite"])
     try:
@@ -54,7 +66,9 @@ def _contexte(c):
 
 def ecrire(c, chaine, deja=()):
     from .llm import demander, extraire_json
-    consigne = recette.texte("repondre.CONSIGNE").replace("{chaine}", chaine)
+    ctx = _contexte(c)
+    th_video = ctx.pop("_theme", None)
+    consigne = recette.texte("repondre.CONSIGNE", compte=c.get("compte"), theme=th_video).replace("{chaine}", chaine)
     if consigne.startswith("[recette privée absente"): raise RuntimeError("consigne privée repondre.CONSIGNE absente")
     # 09/12 (créateur : « je veux que Gemini développe ça ») : règles de réponse écrites par le conseiller Gemini dans le Doc
     # Passerelle, lignes « [GEMINI-RÈGLE] COMMENTAIRES | <chaîne ou TOUTES> | règle ».
@@ -65,7 +79,6 @@ def ecrire(c, chaine, deja=()):
                   and (chaine.lower() in l.split("|")[1].lower() or "toutes" in l.split("|")[1].lower())]
         if regles:
             consigne += "\n\nRÈGLES DU CONSEILLER (prioritaires sur le style, jamais sur les interdits) :\n- " + "\n- ".join(dict.fromkeys(regles[-40:]))
-    ctx = _contexte(c)
     msg = (f"VIDÉO : {json.dumps(ctx, ensure_ascii=False)}\n\nCOMMENTAIRE de {c.get('auteur')} "
            f"({c.get('likes', 0)} like(s)) :\n{c.get('texte')}")
     if deja: msg += ("\n\nRÉPONSES DÉJÀ ÉCRITES SOUS CETTE VIDÉO (ne reprends ni leur début, ni leur question, ni leurs mots) :\n- "

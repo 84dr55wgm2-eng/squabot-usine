@@ -269,7 +269,7 @@ def fleche_html(i, f, t, fin, accent="#fff"):
 # Sous-titres allégés : contour 3 px (au lieu de 9), casse naturelle, segments de 2 à 4 mots, UN mot fort par segment
 # (le reste reste blanc). Titres : le mot fort seul change de couleur et de taille. Polices SIL OFL (polices/LICENCES.md).
 # Rien ici n'est « spécial Short » : tailles en px d'un cadre 1080 de large, le format long réutilise les mêmes classes.
-# EN ESSAI : aucune chaîne n'y passe tant que le créateur n'a pas validé les vidéos tests (STYLE_CHAINE, SQUABOT_ESSAI_STYLE).
+# EN ESSAI : aucune chaîne n'y passe tant que le créateur n'a pas validé les vidéos tests (clé marque de la fiche, SQUABOT_ESSAI_STYLE).
 def _relief(c, n, flou="0 14px 26px rgba(0,0,0,.5)"):
     return ",".join(f"0 {k}px 0 {c}" for k in range(1, n + 1)) + "," + flou
 
@@ -334,13 +334,14 @@ STYLES["frigo"] = _identite({"Alfa": ("AlfaSlabOne.ttf", ""), "DMS": ("DMSans.tt
   text-shadow:0 4px 0 #120a05,0 8px 16px rgba(0,0,0,.45)}}
 .sous .boite span.cle{{font-family:Alfa,serif;font-weight:400;color:#ff7a1a;text-transform:uppercase}}""", "#ff7a1a", "#120a05")
 
-STYLE_CHAINE = {"story2fou": "ballon", "glitch2fou": "glitch", "wtfclub": "wtf", "frigodrama": "frigo"}
+# 12/12 : l'identité de la chaîne vient de sa fiche (clé marque, niche.marque) ; plus de table par chaîne ici.
 
 
 def style_essai(compte, defaut):
     """Le style d'identité de la chaîne, seulement quand l'essai est demandé (SQUABOT_ESSAI_STYLE=1) : la production
     garde son style tant que le créateur n'a pas validé les vidéos tests."""
-    return STYLE_CHAINE.get(compte, defaut) if os.environ.get("SQUABOT_ESSAI_STYLE") else defaut
+    from . import niche
+    return (niche.marque(compte) or defaut) if os.environ.get("SQUABOT_ESSAI_STYLE") else defaut
 
 
 def _est_cle(w, cles):

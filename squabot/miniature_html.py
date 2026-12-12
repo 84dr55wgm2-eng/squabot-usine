@@ -32,16 +32,25 @@ STYLES = {
                     encre="#fff4e0", plaque="#ff5a1f", encre_plaque="#fff4e0", penche=-2, forme="transform:rotate(-2deg);border-radius:999px;",
                     amorce="font-family:Titre;font-variation-settings:'wght' 500,'SOFT' 100,'opsz' 30;", taille=250),
 }
-PAR_THEME = {"actu-mainstream": "foot", "football": "foot", "sport": "foot", "gaming-tech": "jeu", "jeux-video": "jeu",
-             "tech-ia": "jeu", "insolite-wtf": "wtf", "histoires-folles": "wtf", "cuisine-wtf": "cuisine"}
+# 12/12 (leçon mise-a-jour-sans-angle-mort) : le style suit l'IDENTITÉ de la chaîne (clé marque de sa fiche), qui ne bouge
+# pas quand la niche change. L'ancienne table par thème oubliait les nouveaux thèmes : Frigo Drama et Glitch2fou tombaient
+# sur le style violet de WTF Club. Un thème peut encore imposer le sien (style_visuel.miniature.style).
+PAR_MARQUE = {"ballon": "foot", "glitch": "jeu", "wtf": "wtf", "frigo": "cuisine"}
 PETITS_MOTS = {"le", "la", "les", "un", "une", "des", "de", "du", "d", "l", "et", "à", "a", "au", "aux", "en", "il", "elle",
                "on", "ce", "se", "sa", "son", "ses", "qui", "que", "est", "sur", "par", "pour", "ne", "pas", "y", "the", "of"}
 
 
-def style_de(theme, reglages=None):
-    """Le style d'une chaîne : celui de son thème, puis ce que le thème précise dans `style_visuel.miniature`."""
+def nom_du_style(reglages=None, compte=None):
+    """Nom du style : celui que le thème impose, sinon celui de l'identité de la chaîne, sinon « wtf »."""
+    from . import niche
     r = dict(reglages or {})
-    s = dict(STYLES.get(r.pop("style", None)) or STYLES[PAR_THEME.get(str(theme), "wtf")]); s.update(r); return s
+    return r.get("style") if r.get("style") in STYLES else PAR_MARQUE.get(niche.marque(compte) if compte else None, "wtf")
+
+
+def style_de(theme, reglages=None, compte=None):
+    """Le style d'une chaîne (nom_du_style), puis ce que le thème précise dans `style_visuel.miniature`."""
+    r = dict(reglages or {}); n = nom_du_style(r, compte); r.pop("style", None)
+    s = dict(STYLES[n]); s.update(r); return s
 
 
 def decouper(titre):
@@ -162,11 +171,11 @@ return {{fort:p?p.getBoundingClientRect().height:0,haut:b.top,bas:b.bottom}};}};
 </script></body></html>"""
 
 
-def composer(sortie, image, titre, theme, reglages=None):
+def composer(sortie, image, titre, theme, reglages=None, compte=None):
     """Compose la miniature. → dict des mesures (hauteur du mot fort réduit, côté du texte, recadrage).
     Lève une exception si le navigateur manque : l'appelant retombe sur l'ancienne miniature."""
     from playwright.sync_api import sync_playwright
-    sortie = Path(sortie); s = style_de(theme, reglages)
+    sortie = Path(sortie); s = style_de(theme, reglages, compte)
     im = Image.open(image).convert("RGB")
     SOMMET[0] = None
     boite, cy = cadre_sujet(im)
@@ -192,4 +201,4 @@ def composer(sortie, image, titre, theme, reglages=None):
         pg.screenshot(path=str(sortie), type="jpeg", quality=93); b.close()
     fond.unlink(missing_ok=True)
     return {"fort_petit": round(mesure.get("fort", 0) * PETIT / W, 1), "texte": "bas" if en_bas else "haut", "tete_couverte": round(couvert, 2),
-            "recadre": list(boite), "style": PAR_THEME.get(str(theme), "wtf")}
+            "recadre": list(boite), "style": nom_du_style(reglages, compte)}
