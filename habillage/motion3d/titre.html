@@ -66,8 +66,9 @@ CFG.lignes.forEach((ligne,li)=>{ const s=tailles[li]; const g=new THREE.Group();
     x+=0.32*s; }
   x-=0.32*s; g.userData.l=x; g.children.forEach(m=>m.position.x-=x/2); y-= (li? s*CFG.ih:0); g.position.y=y; lmax=Math.max(lmax,x); bloc.add(g); });
 bloc.rotation.set(-0.1,CFG.ry,ST==="wtf"?0.04:0); bloc.updateMatrixWorld(true);
+// V.lmax : part de la largeur occupée, V.hmax : hauteur maxi du bloc en px (sur 1920)
 { const bx=new THREE.Box3().setFromObject(bloc), lv=2*26*Math.tan(16*Math.PI/180)*(W/H), hv=lv*H/W;
-  const e=Math.min(0.9*lv/(bx.max.x-bx.min.x), (ST==="frigo"?0.29:0.36)*hv/(bx.max.y-bx.min.y)); bloc.scale.setScalar(e); bloc.updateMatrixWorld(true);
+  const e=Math.min((V.lmax||0.9)*lv/(bx.max.x-bx.min.x), (V.hmax?V.hmax/1920:(ST==="frigo"?0.29:0.36))*hv/(bx.max.y-bx.min.y)); bloc.scale.setScalar(e); bloc.updateMatrixWorld(true);
   const b2=new THREE.Box3().setFromObject(bloc); bloc.position.x-=(b2.max.x+b2.min.x)/2; bloc.position.y+= hv*CFG.haut-(b2.max.y+b2.min.y)/2; }
 const c2=document.getElementById("c2");
 const sil=document.createElement("canvas"); sil.width=W; sil.height=H;
