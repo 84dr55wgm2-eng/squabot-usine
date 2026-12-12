@@ -6889,7 +6889,8 @@ def test_nom_repete_autour_du_creneau(tmp_path, monkeypatch, capsys):
         ("2026-12-12 12:30", "Le mime qui imite IShowSpeed"), ("2026-12-13 07:00", "Hit and Run"),
         ("2026-12-13 12:30", "Ce robot copie Speed"), ("2026-12-16 07:00", "Sonic revient")]]
     assert R.noms_repetes("g", vids, "2026-12-14 07:00") == ["IShowSpeed", "Speed"]
-    assert R.noms_repetes("g", vids, "2026-12-13 07:00") == []          # avant ce créneau, Speed n'est qu'une fois
+    assert R.noms_repetes("g", vids, "2026-12-13 07:00") == ["IShowSpeed", "Speed"]   # entre deux vidéos Speed : pas une 3e
+    assert R.noms_repetes("g", vids, "2026-12-12 07:00") == []          # une seule vidéo Speed autour : permis
     assert "IShowSpeed" in R.sujet_varie("g", {}, vids)["exclure"]      # la règle de chaîne fusionne aussi les alias
     monkeypatch.setattr(config, "comptes", lambda: {"g": {"theme": "t"}})
     monkeypatch.setattr(config, "themes", lambda: {"t": {}})

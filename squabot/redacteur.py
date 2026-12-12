@@ -428,16 +428,19 @@ def sujet_varie(cid, theme, vids, derniers=4):
 STATUTS_STOCK = ("envoyee", "publiee", "prete", "a_fabriquer", "a_verifier")
 
 
-def noms_repetes(cid, vids, creneau=None, derniers=4):
+def noms_repetes(cid, vids, creneau=None, derniers=4, apres=2):
     """12/12 (leçon nom-repete-autour-du-creneau : trois demandes Speed d'affilée pour Glitch2fou) : les noms propres
-    présents dans 2 des `derniers` vidéos qui PRÉCÈDENT le créneau (sans créneau : les dernières de la chaîne). Avant, les
-    vidéos déjà programmées APRÈS le créneau comptaient à la place de celles d'avant, et « IShowSpeed » n'était pas
-    « Speed ». Un nom contenu dans un autre nom des mêmes titres compte pour les deux ; le nom composé est exclu avec lui."""
+    présents dans 2 des vidéos qui ENTOURENT le créneau : les `derniers` d'avant et les `apres` déjà programmées juste
+    après (un créneau vide entre deux vidéos Speed ne prend pas une 3e vidéo Speed). Sans créneau : les dernières de la
+    chaîne. « IShowSpeed » est aussi « Speed » : un nom contenu dans un autre compte pour les deux, exclus ensemble."""
     pool = sorted((v for v in vids if v.get("compte") == cid and v.get("statut") in STATUTS_STOCK),
                   key=lambda v: str(v.get("date_prevue", "")))
-    if creneau: pool = [v for v in pool if str(v.get("date_prevue", "")) < str(creneau)]
+    voisins = pool[-derniers:]
+    if creneau:
+        voisins = [v for v in pool if str(v.get("date_prevue", "")) < str(creneau)][-derniers:] \
+                  + [v for v in pool if str(v.get("date_prevue", "")) > str(creneau)][:apres]
     forme, par_video = {}, []
-    for v in pool[-derniers:]:
+    for v in voisins:
         noms = {m.lower() for m in re.findall(r"\b[A-Z][A-Za-z0-9]{1,}\b", v.get("titre", "")) if m.lower() not in MOTS_DE_TITRE}
         for m in re.findall(r"\b[A-Z][A-Za-z0-9]{1,}\b", v.get("titre", "")): forme.setdefault(m.lower(), m)
         par_video.append(noms)
@@ -1342,7 +1345,7 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
             creneau = e["libres"].pop(0)
             matiere = None
             trop = noms_repetes(cid, vids, creneau)      # leçon nom-repete-autour-du-creneau : les 4 vidéos d'avant CE créneau
-            if trop: print(f"  {creneau} : déjà dans 2 des 4 vidéos d'avant, exclus pour ce créneau : {', '.join(trop)}", flush=True)
+            if trop: print(f"  {creneau} : déjà dans 2 des vidéos autour (4 avant, 2 après), exclus pour ce créneau : {', '.join(trop)}", flush=True)
             reportes = []
             if mode == "actu":
                 # 09/12 (créateur : « on parle de l'autre sport qui fait le plus de buzz en ce moment ») : au créneau
