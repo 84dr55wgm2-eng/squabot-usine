@@ -3,14 +3,22 @@ passerelle Gemini »). Le dépôt privé reste la mémoire : chaque demande (pas
 claude*.md) est recopiée en bas du Doc « Passerelle Chat » (dossier Passerelle, partagé avec le robot pont) ; Chat répond
 en bas du Doc entre deux lignes « [CHAT] RÉPONSE NN-nom » et « [CHAT] FIN NN-nom » (ou dans un Doc à part du même dossier
 dont le nom contient « RÉPONSE NN-nom ») ; le bot recopie la réponse en reponse*.md, où route.file_chat, route.relancer et
-les contrôles la traitent comme avant ; les blocs recopiés ou périmés sortent du Doc. Journal public : seulement des
-numéros et des nombres, jamais le texte du Doc ni le nom d'un fichier du Drive (leçon chat-par-doc)."""
+les contrôles la traitent comme avant. Journal public : seulement des numéros et des nombres, jamais le texte du Doc ni
+le nom d'un fichier du Drive (leçon chat-par-doc).
+
+Doc toujours léger (créateur, 12/12 : « alléger le doc en permanence pour gagner en performance et éviter les relectures
+qui feront doublon ») : n'y restent que les demandes en attente (6 au plus, 60 000 caractères au plus) et les réponses en
+cours d'écriture. Une réponse recopiée, une demande qui n'attend plus, une ligne vide laissée par un retrait sortent au tour
+suivant ; un texte écrit hors des repères est recopié dans passerelle-chat/hors-blocs.md puis retiré 2 h après (le temps
+que Chat le lise). Tout effacement est refusé si le Doc a bougé depuis la lecture (requiredRevisionId) : jamais au mauvais
+endroit. Les demandes partent en un seul envoi par tour. Rien n'est perdu : le dépôt garde tout."""
 import datetime, hashlib, json, os, re
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 NOM_DOC = "Passerelle Chat"
 DOC_MIME = "application/vnd.google-apps.document"
+ZONE = "Les demandes arrivent sous cette ligne"       # au-dessus : règles et notes du créateur, jamais touchées
 TETE = "═══ [CLAUDE → CHAT] DEMANDE "
 PIED = "═══ [CLAUDE] FIN DE LA DEMANDE "
 JETON = r"(\d{2}(?:-[a-z0-9-]+)?)"
@@ -22,8 +30,11 @@ REPONSES = ("reponse.md",) + tuple(f"reponse-{i}.md" for i in range(2, 10))
 A_POSTER = {"OUVERTE": "question.md", "TOUR 2": "claude.md", "TOUR 3": "claude-2.md", "TOUR 4": "claude-3.md"}
 ATTENDUE = {"OUVERTE": "reponse.md", "TOUR 2": "reponse-2.md", "TOUR 3": "reponse-3.md", "TOUR 4": "reponse-4.md"}
 LIMITE = 20_000          # caractères au plus par texte posté (le reste est dans le dépôt, que Chat peut lire)
+RAPPEL = 1_500           # rappel de la demande d'origine dans un tour : l'essentiel, la suite est dans le dépôt
 MAX_EN_COURS = 6         # demandes présentes à la fois dans le Doc : Chat en traite quelques-unes par passage, pas 16
+MAX_TEXTE_DOC = 60_000   # caractères de demandes dans le Doc au plus (une seule demande passe toujours, même longue)
 REPOSTER_APRES = datetime.timedelta(hours=6)   # un bloc disparu du Doc sans réponse revient, au plus toutes les 6 h
+GRACE_HORS = datetime.timedelta(hours=2)       # texte hors repères : recopié dans le dépôt puis retiré après 2 h
 
 
 def _ottawa():
@@ -69,6 +80,7 @@ class DocGoogle:
         f = self._chercher(f"name = '{NOM_DOC}' and mimeType = '{DOC_MIME}' and trashed = false", "files(id,parents)")
         if not f: raise RuntimeError("Doc de la passerelle Chat introuvable (dossier Passerelle partagé avec le robot pont ?)")
         self.id, self.parents = f[0]["id"], f[0].get("parents") or []
+        self.revision, self._paras = None, []
 
     def _chercher(self, q, champs):
         r = self.s.get("https://www.googleapis.com/drive/v3/files", params={
@@ -77,24 +89,30 @@ class DocGoogle:
         r.raise_for_status()
         return r.json().get("files") or []
 
-    def _maj(self, reqs):
-        r = self.s.post(f"https://docs.googleapis.com/v1/documents/{self.id}:batchUpdate", json={"requests": reqs})
+    def _maj(self, reqs, garde=False):
+        corps = {"requests": reqs}
+        if garde and self.revision: corps["writeControl"] = {"requiredRevisionId": self.revision}
+        r = self.s.post(f"https://docs.googleapis.com/v1/documents/{self.id}:batchUpdate", json=corps)
         r.raise_for_status()
 
     def paragraphes(self):
         r = self.s.get(f"https://docs.googleapis.com/v1/documents/{self.id}")
         r.raise_for_status()
-        return paragraphes(r.json())
+        j = r.json()
+        self.revision, self._paras = j.get("revisionId"), paragraphes(j)
+        return self._paras
 
     def ajouter(self, texte):
-        self._maj([{"insertText": {"endOfSegmentLocation": {}, "text": texte}}])
+        self._maj([{"insertText": {"endOfSegmentLocation": {}, "text": texte}}])     # en fin de Doc : jamais décalé
 
     def retirer(self, plages):
-        if not plages: return 0
-        fin_doc = max(b for _, b, _ in self.paragraphes())      # le dernier saut de ligne du Doc ne s'efface jamais
+        """Retire des plages de la dernière lecture, en un envoi, refusé tel quel si le Doc a changé depuis : jamais
+        d'effacement au mauvais endroit (on réessaie au tour suivant)."""
+        if not plages or not self._paras: return 0
+        fin_doc = max(b for _, b, _ in self._paras)      # le dernier saut de ligne du Doc ne s'efface jamais
         reqs = [{"deleteContentRange": {"range": {"startIndex": a, "endIndex": min(b, fin_doc - 1)}}}
                 for a, b in sorted(set(plages), reverse=True) if min(b, fin_doc - 1) > a]
-        if reqs: self._maj(reqs)
+        if reqs: self._maj(reqs, garde=True)
         return len(reqs)
 
     def fichiers_reponse(self, deja):
@@ -115,6 +133,10 @@ class DocGoogle:
 def _charger(f, defaut):
     try: return json.loads(f.read_text())
     except Exception: return defaut
+
+
+def _empreinte(texte):
+    return hashlib.sha1(re.sub(r"\s+", " ", texte).strip().encode()).hexdigest()[:16]
 
 
 def _neutre(texte):
@@ -140,36 +162,61 @@ def _resoudre(jeton, dossiers):
 
 
 def blocs(paras, dossiers):
-    """Les demandes postées et les réponses de Chat présentes dans le Doc.
-    → (demandes [(nom, tour, début, fin)], réponses [(dossier, début, fin, texte)]). Une réponse sans ligne de fin n'est
-    lue que si une autre réponse ou une nouvelle demande la suit (sinon Chat est peut-être encore en train d'écrire)."""
-    demandes, reponses, ouv_d, ouv_r = [], [], {}, None
+    """Ce que contient le Doc sous la ligne « Les demandes arrivent sous cette ligne ».
+    → (demandes [(nom, tour, début, fin)], réponses [(dossier, début, fin, texte)], hors [(début, fin, texte)]).
+    Une réponse sans ligne de fin n'est lue que si une autre réponse ou une nouvelle demande la suit (sinon Chat est
+    peut-être encore en train d'écrire). « hors » : le texte de la zone des demandes qui n'est ni une demande ni une
+    réponse (lignes vides comprises), par morceaux contigus ; sans la ligne de zone, rien n'est jamais « hors »."""
+    demandes, reponses, hors, ouv_d, ouv_r, zone, morceau = [], [], [], {}, None, False, None
 
     def fermer(ouverte, fin):
         jeton, debut, morceaux = ouverte
         d = _resoudre(jeton.lower(), dossiers)
         if d: reponses.append((d, debut, fin, "".join(morceaux).strip()))
 
+    def couper():
+        nonlocal morceau
+        if morceau: hors.append(morceau)
+        morceau = None
+
+    def hors_bloc(a, b, t):                              # morceaux contigus regroupés
+        nonlocal morceau
+        if morceau and morceau[1] == a:
+            morceau = (morceau[0], b, morceau[2] + t)
+        else:
+            couper()
+            morceau = (a, b, t)
+
+    def nom_apres(s, marque):
+        return (s[len(marque):].split() or [""])[0]
+
     for a, b, t in paras:
         s = t.strip()
         if s.startswith(TETE):
+            couper()
             if ouv_r: fermer(ouv_r, a); ouv_r = None
             m = RE_TOUR.search(s)
             tour = (f"TOUR {m.group(1)}" if m.group(1) else "OUVERTE") if m else "?"
-            ouv_d[(s[len(TETE):].split() or [""])[0]] = (a, tour)
-        elif s.startswith(PIED):
-            nom = (s[len(PIED):].split() or [""])[0]
-            if nom in ouv_d:
-                debut, tour = ouv_d.pop(nom)
-                demandes.append((nom, tour, debut, b))
+            ouv_d[nom_apres(s, TETE)] = (a, tour)
+        elif s.startswith(PIED) and nom_apres(s, PIED) in ouv_d:
+            debut, tour = ouv_d.pop(nom_apres(s, PIED))
+            demandes.append((nom_apres(s, PIED), tour, debut, b))
         elif RE_DEBUT.match(s):
+            couper()
             if ouv_r: fermer(ouv_r, a)
             ouv_r = (RE_DEBUT.match(s).group(1), a, [])
-        elif RE_FIN.match(s):
-            if ouv_r: fermer(ouv_r, b); ouv_r = None
+        elif RE_FIN.match(s) and ouv_r:
+            fermer(ouv_r, b); ouv_r = None
         elif ouv_r:
             ouv_r[2].append(t)
-    return demandes, reponses
+        elif ouv_d:
+            pass                                          # dans une demande
+        elif zone:
+            hors_bloc(a, b, t)
+        # la zone ne commence qu'à la ligne de repère SEULE : la même phrase citée dans une consigne de l'en-tête ne compte pas
+        if not zone and s.rstrip(" .:").strip() == ZONE and not ouv_d and not ouv_r: zone = True
+    couper()
+    return demandes, reponses, hors
 
 
 def _bloc(d, fichier, statut, texte):
@@ -180,7 +227,9 @@ def _bloc(d, fichier, statut, texte):
     rappel = ""
     if statut != "OUVERTE" and q.exists():
         rq = q.read_text()
-        rappel = "\n--- Rappel de la demande d'origine ---\n" + (rq[:LIMITE // 2] + ("\n(coupé)" if len(rq) > LIMITE // 2 else ""))
+        rappel = (f"\n--- Rappel de la demande d'origine (entière dans le dépôt : passerelle-chat/{d.name}/question.md ; "
+                  f"ta réponse précédente : passerelle-chat/{d.name}/reponse*.md) ---\n"
+                  + (rq[:RAPPEL] + ("\n(…)" if len(rq) > RAPPEL else "")))
     return (f"\n{TETE}{d.name} · {tour} · {_ottawa()} (Ottawa) ═══\n"
             f"Sujet : {_neutre(titre)}\n"
             f"Ta réponse : tout en bas du document, entre une ligne « [CHAT] RÉPONSE {d.name} » et une ligne "
@@ -197,10 +246,40 @@ def _fusion(plages):
     return out
 
 
+def _archiver_hors(base, hors, maintenant):
+    """Texte hors des repères : recopié dans passerelle-chat/hors-blocs.md (une seule fois) puis retiré du Doc, 2 h après
+    l'avoir vu pour la première fois ; lignes vides retirées tout de suite. → plages à retirer."""
+    f = base / ".doc-hors-blocs"
+    etat = _charger(f, {})
+    vus, archives = dict(etat.get("vus") or {}), list(etat.get("archives") or [])
+    garder, plages, n = {}, [], 0
+    for a, b, t in hors:
+        if not t.strip():
+            plages.append((a, b)); continue
+        cle = _empreinte(t)
+        if cle in archives:                              # déjà dans le dépôt : il ne reste qu'à l'ôter du Doc
+            plages.append((a, b)); continue
+        premier = vus.get(cle) or maintenant.isoformat(timespec="seconds")
+        try: mur = maintenant - datetime.datetime.fromisoformat(premier) >= GRACE_HORS
+        except (TypeError, ValueError): mur = False
+        if not mur:
+            garder[cle] = premier; continue
+        arch = base / "hors-blocs.md"
+        tete = "" if arch.exists() else ("# Textes trouvés hors des repères du Doc « Passerelle Chat »\n\nLe bot les recopie "
+                                         "ici puis les retire du Doc (2 h après les avoir vus). Claude les lit au relais.\n")
+        with open(arch, "a") as fh:
+            fh.write(f"{tete}\n## {_ottawa()} (Ottawa)\n\n{t.strip()}\n")
+        archives.append(cle); plages.append((a, b)); n += 1
+    f.write_text(json.dumps({"vus": garder, "archives": archives[-300:]}, indent=0))
+    if n: print(f"  passerelle Chat : {n} texte(s) hors des repères recopié(s) dans hors-blocs.md", flush=True)
+    return plages
+
+
 def synchroniser(base=None, doc=None, maintenant=None):
     """Un tour de la passerelle Chat par le Doc : 1. recopie les réponses de Chat (dans le Doc ou dans un Doc à part),
-    2. retire du Doc les réponses recopiées et les demandes qui n'attendent plus (répondues, traitées, tour dépassé),
-    3. poste les demandes qui attendent Chat et ne sont pas dans le Doc (PRIORITAIRES d'abord, 6 à la fois au plus).
+    2. allège le Doc en un seul envoi gardé : réponses recopiées, demandes qui n'attendent plus (répondues, traitées, tour
+    dépassé), lignes vides, texte hors repères déjà recopié dans le dépôt, 3. poste en un seul envoi les demandes qui
+    attendent Chat et ne sont pas dans le Doc (PRIORITAIRES d'abord, 6 et 60 000 caractères au plus).
     → (postées [nom], recopiées [(nom, fichier)], blocs retirés). Sans accès au Doc (essais, poste local) : rien."""
     from . import config, route
     base = Path(base or config.RACINE / "passerelle-chat")
@@ -213,13 +292,13 @@ def synchroniser(base=None, doc=None, maintenant=None):
     if not isinstance(postes, dict): postes = {}
     importes = set(_charger(base / ".doc-importes", []))
     dossiers = {d.name: d for d in base.iterdir() if d.is_dir() and re.match(r"\d{2}-", d.name)}
-    demandes, reponses = blocs(doc.paragraphes(), dossiers)
+    demandes, reponses, hors = blocs(doc.paragraphes(), dossiers)
     recopiees, plages = [], []
 
     def recopier(d, texte):
         """→ True si la réponse est dans le dépôt (recopiée maintenant ou déjà), False s'il n'y a pas de quoi la garder."""
         if len(texte) < 20: return False
-        cle = hashlib.sha1(re.sub(r"\s+", " ", texte).encode()).hexdigest()[:16]
+        cle = _empreinte(f"{d.name}|{texte}")          # par demande : un même texte pour deux demandes n'est pas un doublon
         if cle in importes: return True
         voulu = ATTENDUE.get(route.statut_demande(d))
         nom = voulu if voulu and not (d / voulu).exists() else next((n for n in REPONSES if not (d / n).exists()), None)
@@ -240,18 +319,19 @@ def synchroniser(base=None, doc=None, maintenant=None):
     for nom, tour, a, b in demandes:                 # la demande n'attend plus ce tour-là : son bloc sort du Doc
         d = dossiers.get(nom)
         if not d or route.statut_demande(d) != tour: plages.append((a, b))
-    plages = _fusion(plages)
+    plages = _fusion(plages + _archiver_hors(base, hors, maintenant))
     retires = 0
     try: retires = doc.retirer(plages) if plages else 0
-    except Exception as e: print(f"  passerelle Chat : retrait des blocs impossible ({type(e).__name__})", flush=True)
-    en_cours = {n for n, t, a, b in demandes if not any(x <= a and b <= y for x, y in plages)}
+    except Exception as e: print(f"  passerelle Chat : retrait reporté au tour suivant ({type(e).__name__})", flush=True)
+    restent = [(n, a, b) for n, t, a, b in demandes if not any(x <= a and b <= y for x, y in plages)]
+    en_cours, taille = {n for n, a, b in restent}, sum(b - a for n, a, b in restent)
 
     def rang(d):                       # les PRIORITAIRES d'abord, puis les nouvelles demandes, puis les tours
         q = d / "question.md"
         prio = "PRIORITAIRE" in (q.read_text()[:400] if q.exists() else "")
         return (not prio, route.statut_demande(d) != "OUVERTE", d.name)
 
-    postees = []
+    a_poster = []
     for d in sorted(dossiers.values(), key=rang):
         nom, st = d.name, route.statut_demande(d)
         f = A_POSTER.get(st)
@@ -263,9 +343,17 @@ def synchroniser(base=None, doc=None, maintenant=None):
         except (TypeError, ValueError): recent = False
         if recent: continue                          # posté il y a peu et retiré par quelqu'un : on n'insiste pas tout de suite
         if len(en_cours) >= MAX_EN_COURS: break
-        doc.ajouter(_bloc(d, f, st, texte))
-        if not isinstance(postes.get(nom), dict): postes[nom] = {}
-        postes[nom][cle] = maintenant.isoformat(timespec="seconds")
-        postees.append(nom); en_cours.add(nom)
+        bloc = _bloc(d, f, st, texte)
+        if en_cours and taille + len(bloc) > MAX_TEXTE_DOC: continue    # trop lourd pour ce tour ; une plus courte passe
+        a_poster.append((nom, cle, bloc)); en_cours.add(nom); taille += len(bloc)
+    postees = []
+    if a_poster:
+        try:
+            doc.ajouter("".join(b for _, _, b in a_poster))                 # un seul envoi pour toutes les demandes
+            for nom, cle, _ in a_poster:
+                if not isinstance(postes.get(nom), dict): postes[nom] = {}
+                postes[nom][cle] = maintenant.isoformat(timespec="seconds")
+                postees.append(nom)
+        except Exception as e: print(f"  passerelle Chat : dépôt des demandes reporté ({type(e).__name__})", flush=True)
     (base / ".doc-postes").write_text(json.dumps(postes, ensure_ascii=False, indent=0, sort_keys=True))
     return postees, recopiees, retires

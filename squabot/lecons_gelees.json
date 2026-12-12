@@ -3511,5 +3511,15 @@
   "motif": "passerelle chat|chat ne répond|chat-passerelle|demande à chat|doc passerelle chat",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "doc-chat-leger": {
+  "id": "doc-chat-leger",
+  "symptome": "Le Doc « Passerelle Chat » pouvait grossir (blocs posté un par un, lignes vides laissées par chaque retrait, texte écrit hors des repères gardé pour toujours) et un même texte de réponse pour deux demandes était pris pour un doublon puis retiré sans être recopié.",
+  "regle": "Le Doc ne garde que l'en-cours : 6 demandes et 60 000 caractères au plus, envoyées en un seul envoi par tour ; réponses recopiées, demandes qui n'attendent plus et lignes vides sortent au tour suivant ; un texte hors repères est recopié dans passerelle-chat/hors-blocs.md puis retiré 2 h après ; au-dessus de la ligne « Les demandes arrivent sous cette ligne » rien n'est jamais touché ; tout effacement porte la révision lue (requiredRevisionId) et attend le tour suivant si le Doc a bougé ; l'empreinte d'une réponse inclut sa demande. Rien n'est perdu : le dépôt garde tout.",
+  "garde": "doc_chat.synchroniser (envoi unique, plafonds, _archiver_hors, retirer gardé) ; test_doc_chat_leger.",
+  "etape": "passerelle",
+  "motif": "doc trop lourd|doc chat lourd|relecture en double|doublon dans le doc|alléger le doc",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
