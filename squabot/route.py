@@ -393,6 +393,18 @@ def rendre():
     if (config.RACINE / "passerelle-chat").exists():
         for nom, fichier in importer_sonnette(): print(f"Chat a écrit sur la branche de la sonnette : {nom}/{fichier} recopié sur main")
         for nom, fichier, raison in relancer(): print(f"relance automatique de Chat : {nom}/{fichier} ({raison})")
+        # 12/12 (créateur : « Chat est meilleur avec Drive et Docs ») : les demandes passent par le Doc « Passerelle Chat »,
+        # ses réponses reviennent en reponse*.md (leçon chat-par-doc). Journal public : des numéros, jamais de texte.
+        try:
+            from . import doc_chat
+            postees, recopiees, retires = doc_chat.synchroniser()
+            if postees or recopiees or retires:
+                print(f"passerelle Chat (Doc) : {len(postees)} postée(s) {[n[:2] for n in postees]}, "
+                      f"{len(recopiees)} réponse(s) recopiée(s) {[n[:2] for n, _ in recopiees]}, {retires} bloc(s) retiré(s)")
+            for nom, fichier, raison in relancer():      # une réponse recopiée du Doc est jugée tout de suite
+                print(f"relance automatique de Chat : {nom}/{fichier} ({raison})")
+        except Exception as e:
+            print(f"passerelle Chat (Doc) indisponible : {type(e).__name__}")
         file_chat()
     if (config.RACINE / ".git").exists(): proteger()
     return taches, erreurs

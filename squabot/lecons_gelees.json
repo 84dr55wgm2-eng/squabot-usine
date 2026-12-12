@@ -3501,5 +3501,15 @@
   "motif": "sous-titre|texte incrusté|bande floue|flou du texte|texte du clip",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "chat-par-doc": {
+  "id": "chat-par-doc",
+  "symptome": "Chat-Passerelle ne lisait plus ses demandes dans le dépôt GitHub (rien écrit depuis 16 h 15 UTC le 12/12) alors qu'il lit et écrit vite dans Drive (essai du créateur : lecture 0,2 s, écriture 1 s, réveil indépendant réussi).",
+  "regle": "Les demandes à Chat passent par le Doc « Passerelle Chat » (dossier Passerelle, robot pont), comme Gemini : le bot y poste chaque demande qui attend Chat (prioritaires d'abord, 6 au plus à la fois), Chat répond en bas entre « [CHAT] RÉPONSE NN-nom » et « [CHAT] FIN NN-nom » (ou dans un Doc à part), le bot recopie la réponse dans le bon reponse*.md une seule fois, la juge (relance sans dépôts) et retire du Doc ce qui est recopié ou périmé. Le dépôt reste la mémoire ; le journal public ne montre que des numéros.",
+  "garde": "doc_chat.synchroniser appelé par route.rendre à chaque tour de la passerelle ; test_chat_par_doc (faux Doc : postage, numéro seul, tour 2, doublon, réponse sans fin, Doc à part, limite de 6, lignes neutralisées).",
+  "etape": "passerelle",
+  "motif": "passerelle chat|chat ne répond|chat-passerelle|demande à chat|doc passerelle chat",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
