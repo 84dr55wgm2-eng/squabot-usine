@@ -24,7 +24,7 @@ def test_feuille_de_route_commune(tmp_path):
     assert route.prochaine(taches, "chat")["id"] == "en-route"                 # ce qui est en cours passe d'abord
     t = route.tableau(taches, erreurs, aujourd_hui=datetime.date(2026, 12, 12))
     assert t.index("## En cours") < t.index("À faire — P0") < t.index("À faire — P1") < t.index("Fait ces 14")
-    assert "À corriger dans taches.yaml" in t
+    assert "À corriger dans taches" in t
     r = route.resume(taches)
     assert r["nombres"]["fait"] == 2 and r["suite"][0]["titre"] == "C" and len(r["suite"]) <= 5
     assert route.lire(tmp_path / "absent.yaml") == ([], ["absent.yaml absent"])

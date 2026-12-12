@@ -2,7 +2,8 @@
 commune, où vous stockez les idées et pistes d'amélioration… comme ça on sait toujours quoi faire, ce qu'on a déjà fait,
 où on en est, ce qu'on va faire, avec moi comme chef »).
 
-Source unique : feuille-de-route/taches.yaml (dépôt privé). Claude et ChatGPT y écrivent ; le créateur tranche.
+Source : feuille-de-route/taches/<id>.yaml, un fichier par tâche (dépôt privé). Claude et ChatGPT y écrivent ; le
+créateur tranche.
 Ce module la lit, la vérifie, rend le tableau lisible (feuille-de-route/TABLEAU.md), donne la prochaine tâche au relais
 horaire et un résumé à l'appli. Une feuille mal écrite ne bloque jamais l'usine : les erreurs sont listées, pas levées."""
 import datetime as dt, re
@@ -19,15 +20,45 @@ def dossier():
     return config.RACINE / "feuille-de-route"
 
 
-def lire(chemin=None):
-    """→ (tâches, erreurs). Une tâche fautive est gardée (pour qu'on la voie) avec ses erreurs."""
+# 12/12 (créateur : « Chat a écrit dans la feuille de route en même temps que moi… trouve une solution pour que quand
+# ça arrive ça casse rien ») : Claude et deux tâches ChatGPT écrivent en même temps. Chacun son fichier (une tâche par
+# fichier, une réponse par fichier), les vues (TABLEAU.md, passerelle-chat/file.md) sont refaites depuis les fichiers
+# et personne ne les écrit à la main, les journaux en ajout seul sont fusionnés par union : plus rien à fusionner à la main.
+ATTRIBUTS = ("passerelle-chat/APPRIS.md merge=union", "passerelle-chat/demandes-de-chat.md merge=union",
+             "data/analyse/passerelle_reponses.md merge=union", "data/analyse/lancements.jsonl merge=union")
+
+
+def _brut(f):
     import yaml
-    f = chemin or dossier() / "taches.yaml"
-    if not f.exists(): return [], [f"{f.name} absent"]
-    try: brut = yaml.safe_load(f.read_text()) or []
-    except Exception as e: return [], [f"YAML illisible : {str(e)[:160]}"]
-    if isinstance(brut, dict): brut = brut.get("taches") or []
-    taches, erreurs, vus = [], [], set()
+    try: b = yaml.safe_load(f.read_text()) or []
+    except Exception as e: return None, f"YAML illisible ({f.name}) : {str(e)[:160]}"
+    if isinstance(b, dict): b = (b.get("taches") or []) if "taches" in b else [b]
+    return (b if isinstance(b, list) else [b]), None
+
+
+def lire(chemin=None):
+    """→ (tâches, erreurs). Source : un fichier par tâche, feuille-de-route/taches/<id>.yaml ; l'ancien taches.yaml (une
+    liste) est encore lu et une tâche du dossier le remplace. `chemin` : le dossier de la feuille ou un seul fichier.
+    Une tâche fautive est gardée (pour qu'on la voie) avec ses erreurs."""
+    from pathlib import Path
+    base = Path(chemin) if chemin else dossier()
+    if chemin and not base.exists(): return [], [f"{base.name} absent"]
+    if base.is_file(): fichiers = [base]
+    else: fichiers = [f for f in [base / "taches.yaml"] if f.exists()] + sorted((base / "taches").glob("*.yaml"))
+    if not fichiers: return [], [f"aucune tâche dans {base.name}"]
+    erreurs, lues, du_dossier = [], [], {}
+    for f in fichiers:
+        brut, err = _brut(f)
+        if err: erreurs.append(err); continue
+        seul = f.parent.name == "taches"
+        if seul and len(brut) != 1: erreurs.append(f"{f.name} : un fichier = une seule tâche")
+        for t in brut:
+            if seul and isinstance(t, dict):
+                if str(t.get("id")) != f.stem: erreurs.append(f"{f.name} : le nom du fichier doit être l'id ({t.get('id')})")
+                du_dossier[t.get("id")] = t
+            lues.append((t, seul))
+    brut = [t for t, seul in lues if seul or not (isinstance(t, dict) and t.get("id") in du_dossier)]
+    taches, vus = [], set()
     for i, t in enumerate(brut, 1):
         if not isinstance(t, dict): erreurs.append(f"entrée {i} : pas une tâche"); continue
         nom = t.get("id") or f"entrée {i}"
@@ -42,6 +73,105 @@ def lire(chemin=None):
         if t.get("id") and not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,60}", str(t["id"])): erreurs.append(f"{nom} : id en minuscules-avec-tirets")
         taches.append(t)
     return taches, erreurs
+
+
+def ecrire_tache(t, base=None):
+    """Écrit UNE tâche dans son propre fichier (taches/<id>.yaml), sans toucher aux autres."""
+    import yaml
+    from pathlib import Path
+    d = Path(base or dossier()) / "taches"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{t['id']}.yaml"
+    f.write_text(yaml.safe_dump(dict(t), allow_unicode=True, sort_keys=False, width=1000))
+    return f
+
+
+def decouper(base=None):
+    """Passe l'ancien taches.yaml (une liste) à un fichier par tâche, puis le retire. Rien n'est perdu : une tâche déjà
+    dans le dossier garde sa version du dossier. → nombre de fichiers écrits."""
+    from pathlib import Path
+    base = Path(base or dossier())
+    vieux = base / "taches.yaml"
+    if not vieux.exists(): return 0
+    brut, err = _brut(vieux)
+    if err: raise ValueError(err)
+    n = 0
+    for t in brut:
+        if not (isinstance(t, dict) and t.get("id")): continue
+        f = base / "taches" / f"{t['id']}.yaml"
+        if not f.exists(): ecrire_tache(t, base); n += 1; continue
+        # Un ancien écrivain (tâche ChatGPT pas encore à jour) a recréé taches.yaml : on garde la version du dossier,
+        # mais ses notes nouvelles ne sont pas perdues.
+        actuel, _ = _brut(f)
+        actuel = actuel[0] if actuel and isinstance(actuel[0], dict) else {}
+        neuf = str(t.get("notes") or "").strip()
+        if neuf and neuf not in str(actuel.get("notes") or ""):
+            actuel["notes"] = (str(actuel.get("notes") or "") + " | " + neuf).strip(" |")
+            ecrire_tache(actuel, base); n += 1
+    restes = [t for t in brut if not (isinstance(t, dict) and t.get("id"))]
+    if restes: raise ValueError(f"{len(restes)} entrée(s) sans id : taches.yaml gardé")
+    vieux.unlink()
+    return n
+
+
+def statut_demande(d):
+    """Le statut d'une demande à Chat, lu dans les fichiers de son dossier (personne ne l'écrit à la main)."""
+    noms = {p.name for p in d.iterdir()}
+    if "traitee.md" in noms: return "TRAITÉE"
+    for fichier, statut in (("reponse-3.md", "RÉPONDUE"), ("claude-2.md", "TOUR 3"), ("reponse-2.md", "RÉPONDUE"),
+                            ("claude.md", "TOUR 2"), ("reponse.md", "RÉPONDUE")):
+        if fichier in noms: return statut
+    return "OUVERTE"
+
+
+def file_chat(base=None):
+    """Refait passerelle-chat/file.md depuis les dossiers NN-nom/ ; garde les sujets déjà écrits. → le texte."""
+    from pathlib import Path
+    base = Path(base or config.RACINE / "passerelle-chat")
+    f = base / "file.md"
+    anciens, par_num = {}, {}
+    for l in (f.read_text() if f.exists() else "").splitlines():
+        m = re.match(r"\|\s*(\d{2})\s*\|\s*(.+?)\s*\|[^|]*\|\s*$", l)
+        if not m: continue
+        lien = re.match(r"\[(.+?)\]\(([^/)]+)/", m.group(2))
+        if lien: anciens[lien.group(2)] = lien.group(1)
+        else: par_num.setdefault(m.group(1), []).append(m.group(2))
+    dossiers = sorted(d for d in base.iterdir() if d.is_dir() and re.match(r"\d{2}-", d.name))
+    lignes = []
+    for d in dossiers:
+        num = d.name[:2]
+        sujet = anciens.get(d.name)
+        if not sujet and len(par_num.get(num, [])) == 1 and sum(x.name[:2] == num for x in dossiers) == 1:
+            sujet = par_num[num][0]
+        if not sujet:
+            q = d / "question.md"
+            tete = next((x for x in (q.read_text().splitlines() if q.exists() else []) if x.strip()), "")
+            sujet = re.sub(r"^#+\s*(Demande\s+)?\d{2}\s*[—–-]\s*", "", tete).strip() or d.name[3:].replace("-", " ")
+        statut = statut_demande(d)
+        cible = {"OUVERTE": "question.md", "TOUR 2": "claude.md", "TOUR 3": "claude-2.md"}.get(statut)
+        cible = cible if cible and (d / cible).exists() else next(
+            (x for x in ("traitee.md", "reponse-3.md", "reponse-2.md", "reponse.md", "claude.md", "question.md") if (d / x).exists()), "")
+        if (d / "codex.md").exists() and statut != "TRAITÉE": statut += " · lourde : Codex d'abord"
+        lignes.append(f"| {num} | [{sujet.replace('|', '/')}]({d.name}/{cible}) | {statut} |")
+    texte = "\n".join([
+        "# File des demandes à Chat — refaite automatiquement, ne pas l'écrire à la main", "",
+        "Le statut se lit dans les fichiers du dossier : OUVERTE (question seule) → réponds dans `reponse.md` · "
+        "TOUR 2 (`claude.md`) → `reponse-2.md` · TOUR 3 (`claude-2.md`) → `reponse-3.md` · RÉPONDUE : Claude vérifie · "
+        "TRAITÉE (`traitee.md`) : vérifié et branché. « lourde » (`codex.md`) : Codex d'abord ; sans réponse 6 h après "
+        "l'heure de la question, Chat-Passerelle la prend.", "",
+        "| N° | Sujet | Statut |", "|----|-------|--------|", *lignes, ""])
+    if base.exists(): f.write_text(texte)
+    return texte
+
+
+def proteger(racine=None):
+    """Ajoute les fusions par union (ATTRIBUTS) au .gitattributes du dépôt privé s'il en manque. → lignes ajoutées."""
+    from pathlib import Path
+    f = Path(racine or config.RACINE) / ".gitattributes"
+    deja = f.read_text().splitlines() if f.exists() else []
+    manque = [a for a in ATTRIBUTS if a not in deja]
+    if manque: f.write_text("\n".join([*deja, *manque]).strip() + "\n")
+    return manque
 
 
 def _cle(t):
@@ -62,9 +192,9 @@ def tableau(taches, erreurs=(), aujourd_hui=None):
                        f"{str(t.get('notes') or t.get('preuve') or '').replace('|', '/')[:160]} |")
     tete = "| Prio | Tâche | Qui | Source | Notes / preuve |\n|---|---|---|---|---|"
     out = ["# Feuille de route Squabot", "",
-           f"Rendu le {j.isoformat()} depuis `taches.yaml` (ne pas modifier ce fichier à la main : il est refait). "
-           "Règles : `LISEZ-MOI.md`.", ""]
-    if erreurs: out += ["## ⚠ À corriger dans taches.yaml", ""] + [f"- {e}" for e in erreurs] + [""]
+           f"Rendu le {j.isoformat()} depuis `taches/` (un fichier par tâche ; ne pas modifier ce tableau à la main : "
+           "il est refait). Règles : `LISEZ-MOI.md`.", ""]
+    if erreurs: out += ["## ⚠ À corriger dans taches/", ""] + [f"- {e}" for e in erreurs] + [""]
     blocs = [("En cours", lambda t: t.get("etat") == "en-cours"),
              *[(f"À faire — {p}", lambda t, p=p: t.get("etat") == "a-faire" and t.get("priorite") == p) for p in PRIORITES],
              ("En attente du créateur", lambda t: t.get("etat") == "attente-createur"),
@@ -89,7 +219,13 @@ def resume(taches):
 
 
 def rendre():
-    """Refait TABLEAU.md ; rend (tâches, erreurs). Appelé par `python -m squabot route` et par le relais."""
+    """Refait TABLEAU.md et passerelle-chat/file.md, garde les fusions par union ; rend (tâches, erreurs).
+    Appelé par `python -m squabot route` et par le relais."""
+    try:                                   # un ancien écrivain a recréé taches.yaml : on le range, tâche par tâche
+        if (dossier() / "taches.yaml").exists(): decouper()
+    except ValueError as e: print("taches.yaml gardé :", e)
     taches, erreurs = lire()
     if dossier().exists(): (dossier() / "TABLEAU.md").write_text(tableau(taches, erreurs) + "\n")
+    if (config.RACINE / "passerelle-chat").exists(): file_chat()
+    if (config.RACINE / ".git").exists(): proteger()
     return taches, erreurs

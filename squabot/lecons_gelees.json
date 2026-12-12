@@ -3231,5 +3231,15 @@
   "motif": "hors sujet pour cette chaîne",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "ecritures-simultanees-sans-casse": {
+  "id": "ecritures-simultanees-sans-casse",
+  "symptome": "Chat (tâches ChatGPT) et Claude écrivaient en même temps dans feuille-de-route/taches.yaml et passerelle-chat/file.md : conflit git à fusionner à la main, risque de perdre une entrée (12/12, créateur : « trouve une solution pour que quand ça arrive ça casse rien »).",
+  "regle": "Une tâche par fichier (feuille-de-route/taches/<id>.yaml) ; la file des demandes à Chat (passerelle-chat/file.md) et TABLEAU.md sont refaits depuis les fichiers, personne ne les écrit à la main ; les journaux en ajout seul (APPRIS.md, demandes-de-chat.md, passerelle_reponses.md, lancements.jsonl) sont fusionnés par union (.gitattributes).",
+  "garde": "route.lire (dossier taches/, nom de fichier = id), route.file_chat (statut lu dans les fichiers présents), route.proteger (.gitattributes) appelés par route.rendre ; test_ecritures_simultanees_sans_casse (deux clones écrivent en même temps, fusion sans conflit).",
+  "etape": "organisation",
+  "motif": "conflit de fusion dans la feuille de route",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
