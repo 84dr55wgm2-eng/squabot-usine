@@ -3641,5 +3641,15 @@
   "motif": "conseiller Gemini avant publication : .*(non grave|pas grave|mineur|illisible)",
   "depuis": "2026-12-12 21:05",
   "statut": "reglee"
+ },
+ "decor-selon-le-sport": {
+  "id": "decor-selon-le-sport",
+  "symptome": "Les cartes en motion design de WTF Club (F1, boxe, basket…) étaient posées sur une pelouse de foot avec un but et un ballon : le contrôle les a jetées à raison (« stade de foot au lieu de clips réels de F1 »). Le thème « Multisport » contenait le mot sport, donc le décor « stade » sortait toujours en terrain de foot.",
+  "regle": "Le décor « stade » suit le sport du sujet (foot, ovale, basket, tennis, boxe, course) ; si le sujet ne le dit pas, il prend le sport du thème (decor_sport), sinon une arène neutre sans ballon. Jamais la pelouse de foot par défaut : une chaîne multisport ne montre du foot que si le sujet est du foot. Chaque thème au décor « stade » déclare decor_sport.",
+  "garde": "squabot/motion3d.py : sport(sujet, defaut) puis page(..., sport_decor) ; habillage/motion3d/decors.js : solSport() et balle() par sport dans le décor stade ; fabrique.py passe theme.decor_sport ; niche.py CLES_THEME decor_sport. Test test_decor_selon_le_sport.",
+  "etape": "montage",
+  "motif": "stade de foot|ballons? de foot|terrain de foot(ball)? (pour|au lieu)|pelouse de foot",
+  "depuis": "2026-12-12 21:00",
+  "statut": "reglee"
  }
 }

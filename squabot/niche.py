@@ -274,6 +274,7 @@ CLES_THEME = {   # clé d'un thème → (obligatoire pour un thème en service ?
     "recherches_x": (False, "pas de recherche 𝕏 propre (la recherche par compte est arrêtée : règle sans compte)"),
     "peu_prioritaire": (False, "aucun sujet relégué"), "limites": (False, "aucune limite de sujet répété"),
     "repli_clip": (False, "sans actu illustrée, pas de repli sur le clip viral de la veille"),
+    "decor_sport": (False, "le décor « stade » suit le sport du sujet, sinon une arène neutre (jamais la pelouse de foot par défaut)"),
     "mots_requis_x": (False, "les posts 𝕏 ne sont triés que par catégories, sujet_interdit et exclure"),
     "clips_mini": (False, "un seul clip suffit"), "faits_match": (False, "pas de données de match"),
     "recette": (False, "pas de fiche de série à lire"), "familles": (False, "pas de familles de clips"),
