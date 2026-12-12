@@ -247,6 +247,21 @@ def essai():
         code, rep = appeler(action, corps)
         (d / f"{nom}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1) if not isinstance(rep, str) else json.dumps({"raison": rep}))
         print(f"  monid {nom} : code {code}, forme {json.dumps(forme(rep), ensure_ascii=False)[:400]}", flush=True)
+    # 12/12 (compte 𝕏 du bot suspendu) : la famille /free/x/… de Monid, gratuite pour de bon, remplace la lecture de 𝕏.
+    x = {}
+    for q in ("free x twitter user tweets", "free x twitter user timeline posts", "free x twitter search tweets",
+              "free x twitter tweet details media video", "free x twitter replies", "free x twitter user profile"):
+        code, rep = appeler("discover", {"query": q})
+        for r in (rep.get("results") or []) if isinstance(rep, dict) else []:
+            if str(r.get("endpoint", "")).startswith("/free/x/") or "twitter" in json.dumps(r).lower():
+                x[f"{r.get('provider')}{r.get('endpoint')}"] = r
+    notices = {}
+    for k, r in x.items():
+        if str(r.get("endpoint", "")).startswith("/free/"):
+            code, n = appeler("inspect", {"provider": r.get("provider"), "endpoint": r.get("endpoint")})
+            notices[k] = n if code == 200 else {"code": code, "raison": str(n)[:300]}
+    (d / "x_acces.json").write_text(json.dumps({"vus": x, "notices": notices}, ensure_ascii=False, indent=1))
+    print(f"  monid 𝕏 : {len(x)} accès vus, {sum(1 for k in x if '/free/' in k)} gratuits : {sorted(x)[:12]}", flush=True)
     print("  monid, reste (jour, heure) :", reste(), flush=True)
 
 
