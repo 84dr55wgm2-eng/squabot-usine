@@ -298,10 +298,14 @@ def main(a):
         from . import yeux
         print(yeux.bilan())
     elif cmd == "rediger":
-        from .redacteur import rediger
+        from .redacteur import rediger, preparer
         jours = int(a[a.index("--jours") + 1]) if "--jours" in a else 3
         mx = int(a[a.index("--max") + 1]) if "--max" in a else 3
-        print("écrites :", rediger(jours, mx))
+        if "--preparer" in a:                 # 12/12 : tâches communes + chaînes à écrire (JSON sur la dernière ligne)
+            print(json.dumps(preparer(jours)))
+        else:
+            comptes = [c for c in a[a.index("--compte") + 1].split(",") if c] if "--compte" in a else None
+            print("écrites :", rediger(jours, mx, comptes))
     elif cmd == "controler":
         from . import controle
         if a[1:2] == ["--publiees"]: print(controle.publiees())

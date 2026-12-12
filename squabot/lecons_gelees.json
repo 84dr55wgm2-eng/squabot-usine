@@ -3281,5 +3281,15 @@
   "motif": "outil imposé sans contestation",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "redaction-parallele": {
+  "id": "redaction-parallele",
+  "symptome": "12/12 : un seul rédacteur pour toutes les chaînes (80 min au total, toutes les 2 h, file unique où les passages en trop étaient annulés) ; une vidéo analysée 26,7 min et les refus d'une chaîne privaient les autres : WTF Club n'avait rien pour le 13 et le 14/12.",
+  "regle": "Un rédacteur PAR CHAÎNE, en parallèle, chaque heure, chacun dans sa file ; les tâches communes (leçons, refus du conseiller, stock aux règles du jour, palmarès, entraîneur, clips candidats) tournent une fois, à part. Une chaîne lente ne prive plus les autres.",
+  "garde": "redacteur.yml : job preparer (rediger --preparer → liste des chaînes à créneau libre) + matrice ecrire par chaîne (file redaction-<chaîne>) + job candidats, cron horaire ; redacteur.rediger(comptes=…), redacteur.preparer() ; outils/enregistrer_redaction.sh ; test test_redaction_parallele",
+  "etape": "redaction",
+  "motif": "une chaîne en prive une autre",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

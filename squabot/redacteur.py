@@ -1176,26 +1176,63 @@ def jeter_clips_perdus(vids):
     return jetes
 
 
-def rediger(jours=3, max_par_chaine=3):
-    try:                                  # le bot apprend de ses rejets avant d'écrire (leçons, régressions)
+def a_ecrire(cid, compte):
+    """Chaîne écrite par le rédacteur automatique (active, hors séries drama écrites par drama.py)."""
+    return compte.get("actif", True) and compte.get("theme") != "drama-objets"
+
+
+def preparer(jours=3):
+    """12/12 (WTF Club sans rien pour le 13 et le 14/12 : un seul rédacteur pour toutes les chaînes, 80 min au total,
+    toutes les 2 h ; une chaîne lente privait les autres). Les tâches COMMUNES tournent une fois, avant les rédacteurs
+    par chaîne qui travaillent en parallèle : leçons, refus du conseiller, stock jeté aux règles du jour. → la liste des
+    chaînes qui ont au moins un créneau libre (leçon redaction-parallele)."""
+    try:
         from . import lecons
         e = lecons.apprendre()
         if e["regressions"] or e["nouvelles"]: print("leçons :", e, flush=True)
     except Exception as e: print("leçons :", e, flush=True)
+    try:
+        from . import passerelle
+        passerelle.refus()
+    except Exception as e: print("  refus du conseiller non lus :", str(e)[:100], flush=True)
     vids = videos()
     jeter_hors_theme(vids)
     jeter_clips_perdus(vids)
-    utilises = deja_utilises(vids)
+    liste = []
+    for cid, compte in config.comptes().items():
+        if not a_ecrire(cid, compte): continue
+        n = len(creneaux_libres(cid, compte, vids, jours))
+        print(f"{cid} : {n} créneau(x) libre(s) sur {jours} jours", flush=True)
+        if n: liste.append(cid)
+    return liste
+
+
+def rediger(jours=3, max_par_chaine=3, comptes=None):
+    """comptes : écrire seulement ces chaînes (rédacteur par chaîne, en parallèle, 12/12) ; les tâches communes sont
+    alors faites une fois par preparer(). Sans comptes : toutes les chaînes, tâches communes comprises."""
+    seules = set(comptes) if comptes else None
+    if not seules:
+        try:                              # le bot apprend de ses rejets avant d'écrire (leçons, régressions)
+            from . import lecons
+            e = lecons.apprendre()
+            if e["regressions"] or e["nouvelles"]: print("leçons :", e, flush=True)
+        except Exception as e: print("leçons :", e, flush=True)
+    vids = videos()
+    a_moi = [v for v in vids if not seules or v.get("compte") in seules]
+    jeter_hors_theme(a_moi)
+    jeter_clips_perdus(a_moi)
+    utilises = deja_utilises(vids)        # les clips de TOUTES les chaînes restent pris
     refusee = {"clips": set(), "sujets": set()}
     try:                                  # 10/12 : ce qu'un conseiller a refusé d'écrire n'est pas reproposé (7 jours)
         from . import passerelle
-        passerelle.refus(); refusee = passerelle.matiere_refusee()
+        if not seules: passerelle.refus()
+        refusee = passerelle.matiere_refusee()
         utilises |= refusee["clips"]
     except Exception as e: print("  matière refusée non lue :", str(e)[:100], flush=True)
     ecrites, etat = [], {}
     for cid, compte in config.comptes().items():
-        if not compte.get("actif", True): continue
-        if compte.get("theme") == "drama-objets": continue      # séries drama : écrites par drama.py (pilote, 04/12)
+        if seules and cid not in seules: continue
+        if not a_ecrire(cid, compte): continue                 # séries drama : écrites par drama.py (pilote, 04/12)
         theme = sujet_varie(cid, config.themes().get(compte.get("theme"), {}), vids)
         libres = creneaux_libres(cid, compte, vids, jours)
         print(f"{cid} : {len(libres)} créneau(x) libre(s) sur {jours} jours", flush=True)
@@ -1282,7 +1319,8 @@ def rediger(jours=3, max_par_chaine=3):
     j = config.RACINE / "data" / "journal" / f"{dt.date.today()}.md"
     j.parent.mkdir(parents=True, exist_ok=True)
     with j.open("a") as f:
-        f.write(f"\nRédacteur {dt.datetime.now(PARIS):%H:%M} — {len(ecrites)} vidéo(s) écrite(s) : {', '.join(ecrites) or 'aucune'}.\n")
+        qui = f" ({', '.join(sorted(seules))})" if seules else ""
+        f.write(f"\nRédacteur {dt.datetime.now(PARIS):%H:%M}{qui} — {len(ecrites)} vidéo(s) écrite(s) : {', '.join(ecrites) or 'aucune'}.\n")
     return ecrites
 
 
