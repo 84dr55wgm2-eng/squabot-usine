@@ -211,8 +211,9 @@ def ecrire(texte, s=None, complet=None, doc=True):
 
 def consignes(s=None):
     """Consignes COURTES (v4, ~1 400 car.) tout en haut du Doc, relues à chaque passage de Gemini ; les anciennes
-    (v3, longues) sont retirées. Le détail vit dans le Doc « Règles complètes » (regles_completes), lu seulement par les
-    tâches « Gros travaux » (créateur, 09/12 : forfait du chat épuisé par des consignes relues pour rien)."""
+    (v3, longues) sont retirées. Le détail vit dans le Doc « Règles complètes » (regles_completes), lu seulement quand
+    un [GROS] attend (créateur, 09/12 : forfait du chat épuisé par des consignes relues pour rien). 12/12 : Gemini n'a
+    droit qu'à 10 tâches programmées par compte ; chaque passage traite donc aussi les [GROS] (au plus 3)."""
     import hashlib
     from . import config, niche
     f = config.RACINE / "recettes" / "passerelle.CONSIGNES.txt"
@@ -279,6 +280,30 @@ def perime(entete, heures=12, maintenant=None):
 
 
 GROS_HEURES = 10      # durée de vie d'un [GROS] sans réponse dans le Doc (voir elaguer)
+NON_MOTS = {"BOT", "CLAUDE", "CRÉATEUR", "GROS", "ID", "GEMINI"}
+
+
+def _cle_message(t):
+    """« [BOT 12/12 13:09] [BOT] CURIOSITÉ DU JOUR : … », « BOT 12/12 13:09 CURIOSITÉ DU JOUR » ou « RELANCE 12/12 13:09 »
+    → ("12/12 13:09", "CURIOSITÉ") : la minute du message et son premier vrai mot."""
+    m = re.search(r"\d\d/\d\d \d\d:\d\d", t or "")
+    if not m: return None, ""
+    reste = re.sub(r"\[[^\]]*\]", " ", t[:m.start()] + " " + t[m.end():])
+    mots = [w.upper() for w in re.findall(r"\w+", reste) if w.upper() not in NON_MOTS]
+    return m.group(0), (mots[0] if mots else "")
+
+
+def traites(lignes):
+    """Messages que Gemini déclare finis (« [GEMINI] TRAITÉ id=… »), où que soit la ligne dans le Doc : clés
+    (minute, premier mot) et identifiants de script (chaine-aaaa-mm-jj-hhmm)."""
+    cles, ids = set(), set()
+    for l in lignes:
+        m = re.match(r"\[GEMINI\]\s*TRAITÉ\s*id\s*=\s*(.+)", (l or "").strip())
+        if not m: continue
+        quand, mot = _cle_message(m.group(1))
+        if quand: cles.add((quand, mot))
+        ids.update(re.findall(r"[a-z0-9]+-\d{4}-\d\d-\d\d-\d{4}", m.group(1)))
+    return cles, ids
 
 
 def elaguer(s=None):
@@ -301,6 +326,22 @@ def elaguer(s=None):
         else:
             cour["f"] = f
             if t.startswith("[GEMINI"): cour["rep"] = True
+    # 12/12 (passage Gemini de 17 h 51) : son outil n'écrit qu'à la FIN du Doc. Il a répondu aux 4 messages d'un coup,
+    # tout en bas, avec une ligne « [GEMINI] TRAITÉ id=BOT 12/12 13:09 CURIOSITÉ… » par message : sans ligne [GEMINI]
+    # collée dessous, 3 messages restaient « ouverts » et le passage suivant y aurait répondu une 2e fois. Un message
+    # nommé par une ligne TRAITÉ, où qu'elle soit, est fini. Une demande de script ne sort que sur son identifiant, et
+    # une clé partagée par deux messages (même minute, même mot) n'en retire aucun : rien d'ouvert ne se perd.
+    cles, ids = traites(p[2] for p in paras[k:])
+    if cles or ids:
+        vus = [(b, _cle_message(b["t"])) for b in blocs if not b["rep"] and b.get("t")]
+        n_cle = {}; n_min = {}
+        for _, (q, mot) in vus:
+            n_cle[(q, mot)] = n_cle.get((q, mot), 0) + 1; n_min[q] = n_min.get(q, 0) + 1
+        for b, (q, mot) in vus:
+            sid = re.search(r"SCRIPT À ÉCRIRE id=([\w.-]+)", b["t"])
+            if sid: b["rep"] = sid.group(1) in ids
+            elif q and (((q, mot) in cles and n_cle[(q, mot)] == 1) or ((q, "") in cles and n_min[q] == 1)):
+                b["rep"] = True
     # 12/12 (créateur : tâches « Gros travaux » du chat Gemini à 9 h 45, 14 h 30, 19 h et 23 h 45, heure d'Ottawa) : un
     # [GROS] périmé après 3 h partait avant le passage suivant (jusqu'à 10 h d'écart la nuit) et n'était jamais traité.
     # Il reste GROS_HEURES h ; une demande de script déjà traitée ailleurs (relais, refus : plus de fichier d'attente)

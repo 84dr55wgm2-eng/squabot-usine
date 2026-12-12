@@ -3761,5 +3761,15 @@
   "motif": "RELANCE PRÉCISION",
   "depuis": "2026-12-12 23:05",
   "statut": "reglee"
+ },
+ "reponses-en-bas-du-doc": {
+  "id": "reponses-en-bas-du-doc",
+  "symptome": "Le 12/12 à 17 h 51, Gemini a répondu aux 4 messages du Doc d'un coup, tout en bas (son outil n'écrit qu'à la fin), avec une ligne « [GEMINI] TRAITÉ id=… » par message. Le bot ne retirait que le dernier message : les 3 autres restaient « ouverts » et le passage suivant y aurait répondu une 2e fois (quota gaspillé, doublons).",
+  "regle": "Un message nommé par une ligne « [GEMINI] TRAITÉ id=… » est fini, où que soit cette ligne dans le Doc. Une demande de script ne sort que sur son identifiant ; deux messages de même minute et même premier mot restent (aucun message ouvert ne se perd).",
+  "garde": "passerelle._cle_message, passerelle.traites, passerelle.elaguer ; test_traite_en_bas_du_doc.",
+  "etape": "passerelle",
+  "motif": "répondu deux fois|réponse en double|réponses en bas du doc|traité à la fin",
+  "depuis": "2026-12-12 23:02",
+  "statut": "reglee"
  }
 }
