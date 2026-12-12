@@ -247,7 +247,12 @@ def essai():
         code, rep = appeler(action, corps)
         (d / f"{nom}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1) if not isinstance(rep, str) else json.dumps({"raison": rep}))
         print(f"  monid {nom} : code {code}, forme {json.dumps(forme(rep), ensure_ascii=False)[:400]}", flush=True)
-    # 12/12 (compte 𝕏 du bot suspendu) : la famille /free/x/… de Monid, gratuite pour de bon, remplace la lecture de 𝕏.
+    print("  monid, reste (jour, heure) :", reste(), flush=True)
+
+
+def x_inventaire():
+    """12/12 (compte 𝕏 du bot suspendu) : la famille /free/x/… de Monid, gratuite pour de bon, remplace la lecture de 𝕏."""
+    d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
     x = {}
     for q in ("free x twitter user tweets", "free x twitter user timeline posts", "free x twitter search tweets",
               "free x twitter tweet details media video", "free x twitter replies", "free x twitter user profile"):
@@ -262,7 +267,7 @@ def essai():
             notices[k] = n if code == 200 else {"code": code, "raison": str(n)[:300]}
     (d / "x_acces.json").write_text(json.dumps({"vus": x, "notices": notices}, ensure_ascii=False, indent=1))
     print(f"  monid 𝕏 : {len(x)} accès vus, {sum(1 for k in x if '/free/' in k)} gratuits : {sorted(x)[:12]}", flush=True)
-    print("  monid, reste (jour, heure) :", reste(), flush=True)
+    return x
 
 
 RECHERCHES = ("free web search", "free fetch web page content", "free youtube search", "free youtube channel videos",
@@ -290,4 +295,5 @@ def inventaire():
     p = lire([x["lien"] for x in r[:2]])
     (d / "essai_recherche.json").write_text(json.dumps({"resultats": r, "pages": {k: v[:600] for k, v in p.items()}}, ensure_ascii=False, indent=1))
     print(f"  monid recherche : {len(r)} résultats, {len(p)} pages lues", flush=True)
+    x_inventaire()
     return avant
