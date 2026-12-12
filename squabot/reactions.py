@@ -44,3 +44,26 @@ def youtube(sujet, n=8, jours=4, langue="fr", videos=3):
     for x in out:
         if x["texte"].lower() not in vus: vus.add(x["texte"].lower()); net.append(x)
     return net[:n]
+
+
+DEMANDE = __import__("re").compile(r"\?|\b(fais|faites|fait une|parle|la suite|partie 2|part 2|encore|qui est|c'?est qui|"
+                                   r"pourquoi|comment|j'aimerais|tu peux|vous pouvez|on veut|je veux)\b", __import__("re").I)
+
+
+def notre_public(cid, n=6, jours=30):
+    """12/12 (créateur : « analyser les commentaires pour aider la narration ») : ce que NOTRE public écrit sous nos
+    vidéos (relevé par l'analyste), questions et demandes d'abord, puis les plus aimés. Sert à choisir l'angle et à
+    répondre dans la vidéo à ce qu'il demande. Jamais un fait, jamais un nom d'auteur."""
+    try: coms = json.loads((config.RACINE / "data" / "analyse" / "commentaires.json").read_text()).values()
+    except Exception: return []
+    limite = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=jours)).strftime("%Y-%m-%d")
+    out = []
+    for c in coms:
+        if not isinstance(c, dict) or c.get("compte") != cid or str(c.get("date") or "")[:10] < limite: continue
+        t = " ".join(str(c.get("texte") or "").split())
+        if len(t) < 12: continue
+        demande = bool(DEMANDE.search(t))
+        out.append({"texte": t[:160], "video": str(c.get("titre") or "")[:70], "demande": demande,
+                    "_note": (2 if demande else 0) + min(int(c.get("likes") or 0), 20) / 5})
+    out.sort(key=lambda c: -c["_note"])
+    return [{k: v for k, v in c.items() if k != "_note"} for c in out[:n]]

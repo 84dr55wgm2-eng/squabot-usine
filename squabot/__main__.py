@@ -349,6 +349,12 @@ def main(a):
     elif cmd == "dessin":
         from .dessin import lot
         lot(a[1], a[2])
+    elif cmd == "route":                            # 12/12 : feuille de route commune Claude + Chat (dépôt privé)
+        from . import route as feuille
+        taches, erreurs = feuille.rendre()
+        p = feuille.prochaine(taches, (a[1:2] or ["claude"])[0])
+        print(f"{len(taches)} tâches, {len(erreurs)} erreur(s)" + "".join(f"\n  ⚠ {e}" for e in erreurs)
+              + (f"\nprochaine : [{p['priorite']}] {p['titre']}" if p else "\nrien à faire"))
     elif cmd == "etat":
         from .etat import main as etat_main
         etat_main()

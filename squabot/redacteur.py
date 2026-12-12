@@ -131,6 +131,14 @@ def resume_clip(o, n=1):
     rep = [r["texte"] for r in (post.get("reponses") or [])[:6] if len(r.get("texte", "")) > 12]
     if rep: lignes.append("Réponses les plus aimées : " + " | ".join(x[:120] for x in rep))
     if post.get("note_communaute"): lignes.append(f"Note de la communauté : {str(post['note_communaute'])[:300]}")
+    if n == 1 and not rep:                            # 12/12 : clip TikTok / YouTube, pas de réponses 𝕏 → ses propres commentaires
+        try:
+            from . import reseaux
+            cs = reseaux.commentaires(o["url"])
+            if cs: lignes.append("Commentaires les plus aimés sous le clip d'origine (pour le TON et l'ANGLE : ce que le public "
+                                 "y voit, la blague, le débat, la question ; jamais des faits) : "
+                                 + " | ".join(f"{c['texte'][:120]} ({c['likes']} likes)" for c in cs[:8]))
+        except Exception as e: print("  commentaires du clip :", str(e)[:80], flush=True)
     if (o.get("theme") or o.get("theme_compte")) in ("actu-mainstream", "sport", "foot") or o.get("chaine") == "story2fou":
         try:                                          # 11/12 : les FAITS du match viennent des données du match, pas des réponses
             from . import match
@@ -698,6 +706,14 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         if pub: corps[0]["text"] += ("\n\nPUBLIC RÉEL DE LA CHAÎNE (YouTube, 28 derniers jours) : " + pub + ". Choisis l'angle, "
                                      "les références et les mots qui parlent à CE public (sans jamais le nommer ni le dire).")
     except Exception as e: print("  audience :", e, flush=True)
+    try:                                   # 12/12 (créateur) : les commentaires de NOS vidéos aident la narration
+        from .reactions import notre_public
+        dit = notre_public(cid)
+        if dit: corps[0]["text"] += ("\n\nCE QUE NOTRE PUBLIC ÉCRIT SOUS NOS VIDÉOS (30 derniers jours, questions et demandes "
+                                     "d'abord) : " + " | ".join(f"« {c['texte']} » (sous « {c['video']} »)" for c in dit)
+                                     + ". Si le sujet s'y prête, réponds dans la vidéo à leur question ou reprends leurs mots ; "
+                                     "jamais un nom, jamais un fait tiré de là.")
+    except Exception as e: print("  notre public :", e, flush=True)
     corps[0]["text"] += ("\n\nLES 2 PREMIÈRES SECONDES (les plus importantes) : le 1er plan montre tout de suite l'image la plus "
                          "forte et NETTE du clip (pas de mise au point, pas de flou de bougé, pas de fondu) ; un début flou est "
                          "rejeté par le contrôle. Le texte se place tout seul là où il ne cache ni visage ni sujet.")

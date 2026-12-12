@@ -36,8 +36,20 @@ def _contexte(c):
     suivi = json.loads((config.RACINE / "data" / "analyse" / "suivi.json").read_text()) \
         if (config.RACINE / "data" / "analyse" / "suivi.json").exists() else {}
     s = suivi.get(c.get("video"), {})
-    return {"titre": v.get("titre") or c.get("titre"), "script": (v.get("script") or "")[:1200],
-            "vues": s.get("vues"), "likes": s.get("likes"), "date": v.get("date_prevue")}
+    ctx = {"titre": v.get("titre") or c.get("titre"), "script": (v.get("script") or "")[:1200],
+           "vues": s.get("vues"), "likes": s.get("likes"), "date": v.get("date_prevue")}
+    # 12/12 (créateur : « donner des ressources au bot pour mieux répondre ») : de quoi répondre comme quelqu'un qui connaît
+    # le sujet — ce que dit la description, si l'histoire est vérifiée, et ce que le public du clip d'origine en pense
+    if v.get("description"): ctx["description"] = str(v["description"])[:500]
+    if v.get("verite"): ctx["verification"] = {"virale-non-verifiee": "histoire virale, non vérifiée : ne rien affirmer de plus",
+                                               "vraie": "histoire vraie, sources lues"}.get(v["verite"], v["verite"])
+    try:
+        from . import reseaux
+        source = next((u for u in (v.get("sources") or []) if reseaux._sorte(u)), None)
+        cs = reseaux.commentaires(source, n=6) if source else []
+        if cs: ctx["public_du_clip_d_origine"] = [x["texte"][:140] for x in cs]
+    except Exception as e: print("  commentaires du clip :", str(e)[:80], flush=True)
+    return ctx
 
 
 def ecrire(c, chaine, deja=()):

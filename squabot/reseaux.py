@@ -153,4 +153,68 @@ def essai(n=2):
         if not courts: print(f"  {reseau} : aucun clip court dans l'index", flush=True)
     f = config.RACINE / "data" / "analyse" / "monid" / "essai_telechargement.json"
     f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(bilan, ensure_ascii=False, indent=1))
+    tk = next((p for p in posts if p.get("reseau") == "tiktok" and (p.get("reponses") or 0) >= 5), None)
+    if tk:                                            # 12/12 : les commentaires du clip d'origine se lisent aussi (journal : nombres)
+        cs = commentaires(tk["url"])
+        print(f"  commentaires tiktok : {len(cs)} gardés, likes du premier {cs[0]['likes'] if cs else 0}", flush=True)
+        (f.parent / "essai_commentaires.json").write_text(json.dumps({"id": tk["id"], "commentaires": cs}, ensure_ascii=False, indent=1))
     return bilan
+
+
+# 12/12 (créateur : « On peut analyser les commentaires pour aider la narration ? ») : les commentaires les plus aimés sous
+# le clip d'origine disent ce que le public y voit (la blague, le débat, la question). Ils donnent le TON et l'ANGLE au
+# rédacteur, jamais des faits. Accès gratuits Monid : TikTok et YouTube (Instagram n'en a pas). Un clip = un appel au plus,
+# gardé en cache (data/x/commentaires/<id>.json) : le même clip relu par le rédacteur puis par les réponses ne coûte rien.
+COMMENTAIRES = {"tiktok": "/free/tiktok/comments", "youtube": "/free/youtube/comments"}
+
+
+def _sorte(url):
+    u = str(url or "")
+    if "tiktok.com" in u: return "tiktok"
+    if re.search(r"(youtube\.com/(watch|shorts/)|youtu\.be/)", u): return "youtube"
+    return None
+
+
+def _commentaires_trouves(x, out):
+    """Tout objet qui porte un texte de commentaire, où qu'il soit rangé dans la réponse du fournisseur."""
+    if isinstance(x, dict):
+        texte = next((x[k] for k in ("text", "comment", "content", "textOriginal", "textDisplay") if isinstance(x.get(k), str)), None)
+        if texte and texte.strip():
+            likes = next((x[k] for k in ("likes", "likeCount", "diggCount", "likesCount") if isinstance(x.get(k), (int, float))), 0)
+            out.append({"texte": " ".join(texte.split())[:300], "likes": int(likes or 0)})
+        else:
+            for v in x.values(): _commentaires_trouves(v, out)
+    elif isinstance(x, list):
+        for v in x: _commentaires_trouves(v, out)
+
+
+def commentaires(url, n=12, envoyer=None):
+    """Les n commentaires les plus aimés sous un clip public (TikTok ou YouTube) → [{texte, likes}] ; [] si rien.
+    Les liens, les @ et les commentaires trop courts sont écartés : on garde ce qui dit quelque chose."""
+    sorte = _sorte(url)
+    if not sorte: return []
+    cle = re.sub(r"[^A-Za-z0-9_-]", "", str(url).split("?")[0].rstrip("/").split("/")[-1].replace("watch", ""))[:40] or "x"
+    if sorte == "youtube":
+        m = re.search(r"(?:v=|shorts/|youtu\.be/)([A-Za-z0-9_-]{6,})", str(url)); cle = m.group(1) if m else cle
+    cache = config.RACINE / "data" / "x" / "commentaires" / f"{sorte}-{cle}.json"
+    if cache.exists():
+        try: return json.loads(cache.read_text())[:n]
+        except Exception: pass
+    acces = {"provider": "sft", "endpoint": COMMENTAIRES[sorte]}
+    champs = monid._notice(f"{sorte}_commentaires", acces, envoyer) or {}
+    cible = next((k for k in champs if "url" in k.lower()), None) or next(
+        (k for k in champs if k.lower() in ("video", "videoid", "video_id", "id", "post")), "video")
+    entree = {cible: str(url).split("&")[0]}
+    for k in champs:
+        if k.lower() in ("limit", "count", "max", "maxresults", "max_results"): entree[k] = 40
+    sec = monid.CHAMP.get(f"{sorte}_commentaires/section") or "body"
+    code, rep = monid.appeler("run", {**acces, "input": {sec: entree}}, envoyer)
+    if code != 200: return []
+    out = []; _commentaires_trouves((rep or {}).get("output") if isinstance(rep, dict) else rep, out)
+    garde, vus = [], set()
+    for c in sorted(out, key=lambda c: -c["likes"]):
+        t = re.sub(r"https?://\S+|@\w+", "", c["texte"]).strip()
+        if len(t) < 12 or t.lower() in vus: continue
+        vus.add(t.lower()); garde.append({"texte": t, "likes": c["likes"]})
+    cache.parent.mkdir(parents=True, exist_ok=True); cache.write_text(json.dumps(garde[:30], ensure_ascii=False, indent=1))
+    return garde[:n]
