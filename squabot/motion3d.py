@@ -353,22 +353,45 @@ def _police_titre(style, cible, police=None):
         print("  titre 3D : police non préparée,", str(e)[:80], flush=True)
     shutil.copy(src, cible); return cible
 
+LIAISON = {"à", "a", "au", "aux", "la", "le", "les", "l'", "de", "du", "des", "d'", "un", "une", "et", "en", "sur", "dans", "pour",
+           "par", "avec", "ce", "cet", "cette", "il", "elle", "on", "qui", "que", "ne", "pas", "se", "sa", "son", "ses", "the", "of", "a", "to"}
+
+# 12/12 (Chat, demande 10, vérifié en image) : part de largeur et hauteur d'encre maxi (px sur 1920) selon le nombre de
+# lignes ; « o » = titre d'ouverture (il porte la promesse), « m » = titre au milieu (il ne doit pas cacher l'action).
+TAILLES = {"ballon": {"o": (0.86, (188, 344, 496)), "m": (0.76, (128, 240, 336))},
+           "wtf":    {"o": (0.84, (172, 312, 440)), "m": (0.74, (124, 232, 320))},
+           "glitch": {"o": (0.82, (168, 304, 424)), "m": (0.70, (120, 224, 304))},
+           "frigo":  {"o": (0.84, (176, 320, 448)), "m": (0.74, (128, 232, 320))}}
+
+def taille_titre(style, n_lignes, ouverture):
+    """{"lmax", "hmax"} du titre 3D, ou {} pour un style sans réglage."""
+    t = TAILLES.get(style)
+    if not t: return {}
+    l, h = t["o" if ouverture else "m"]
+    return {"lmax": l, "hmax": h[max(1, min(3, n_lignes)) - 1]}
+
 def lignes_titre(texte, fort="", capitales=True):
     """2 ou 3 lignes courtes, le mot fort seul sur la dernière quand c'est possible."""
     mots = str(texte or "").replace("\n", " ").split()
     if capitales: mots = [w.upper() for w in mots]; fort = str(fort or "").upper()
     cle = next((w for w in mots if fort and w.strip(".,!?…:;«»\"'").endswith(fort.strip(".,!?"))), None)
+    def vide(ws): return all(w.lower().strip(".,!?…:;«»\"'") in LIAISON for w in ws)
     def deux(ws):                                                  # une ligne si c'est court, sinon la coupe la plus équilibrée
         t = " ".join(ws)
         if len(t) <= 11 or len(ws) < 2: return [t]
-        k = min(range(1, len(ws)), key=lambda i: max(len(" ".join(ws[:i])), len(" ".join(ws[i:]))))
+        # 12/12 (Chat, demande 10) : jamais une ligne faite seulement de mots de liaison (« À LA » seul mange un tiers du titre)
+        k = min(range(1, len(ws)), key=lambda i: (vide(ws[:i]) or vide(ws[i:]), max(len(" ".join(ws[:i])), len(" ".join(ws[i:])))))
         return [" ".join(ws[:k]), " ".join(ws[k:])]
     if len(" ".join(mots)) <= 11: lignes = [" ".join(mots)]            # titre court (« 29 JANVIER ») : une seule ligne, le mot fort en couleur dedans
-    elif cle and len(mots) > 1 and mots[-1] is cle: lignes = deux(mots[:-1]) + [cle]
+    elif cle and len(mots) > 1 and mots[-1] is cle:                 # les mots de liaison qui précèdent le mot fort restent avec lui
+        k = len(mots) - 1
+        while k > 1 and vide(mots[k - 1:k]): k -= 1
+        lignes = deux(mots[:k]) + [" ".join(mots[k:])]
+        if len(lignes) > 2 and any(len(l) < 5 for l in lignes[:-1]): lignes = deux(mots)   # pas de mot court isolé (« font »)
     else: lignes = deux(mots); cle = cle if cle in lignes else (cle or "")
     return [l for l in lignes if l.strip()], (cle or "")
 
-def projet_titre(style, texte, duree, projet, fort="", haut=None, deja=False, variante=None, police=None):
+def projet_titre(style, texte, duree, projet, fort="", haut=None, deja=False, variante=None, police=None, ouverture=True):
     """Écrit le dossier du titre en volume (page, moteur 3D, police). → dossier, ou None si l'outil manque."""
     from .habillage_html import outil
     outils = outil()
@@ -385,19 +408,20 @@ def projet_titre(style, texte, duree, projet, fort="", haut=None, deja=False, va
     lignes, cle = lignes_titre(texte, fort, (police or TITRES[style])[2])
     p = {"style": style, "lignes": lignes, "fort": cle}
     if haut is not None: p["haut"] = float(haut)
-    if variante: p["v"] = variante                                   # matière (couleurs, métal, lueur)
+    v = dict(taille_titre(style, len(lignes), ouverture)); v.update(variante or {})   # une variante peut imposer sa taille
+    if v: p["v"] = v                                                 # matière (couleurs, métal, lueur) et taille
     if deja: p["deja"] = 1                                           # première image du Short : le titre y est déjà, entier
     (projet / "index.html").write_text((GABARITS / "titre.html").read_text().replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
                                        .replace("__DUREE__", f"{float(duree):.2f}"))
     return projet
 
-def titre(style, texte, duree, sortie, fort="", haut=None, deja=False, variante=None, police=None):
+def titre(style, texte, duree, sortie, fort="", haut=None, deja=False, variante=None, police=None, ouverture=True):
     """Rend le titre en volume sur fond transparent (.mov). → chemin, ou None (le plan garde alors son titre plat)."""
     from .habillage_html import outil
     sortie = Path(sortie).resolve().with_suffix(".mov")
     if shutil.disk_usage(sortie.parent).free < 1.5e9:               # le rendu transparent écrit de gros fichiers temporaires
         print("  titre 3D sauté : moins de 1,5 Go libres sur le disque", flush=True); return None
-    projet = projet_titre(style, texte, duree, sortie.parent / f"titre3d_{sortie.stem}", fort, haut, deja, variante, police)
+    projet = projet_titre(style, texte, duree, sortie.parent / f"titre3d_{sortie.stem}", fort, haut, deja, variante, police, ouverture)
     if projet is None: return None
     outils = outil()
     try:
@@ -508,7 +532,7 @@ def preparer_titres(v, plans, dossier, fond=None):
         if haut is None and fond: haut = hauteur_libre(fond, debut, duree)
         zone = couleur_zone(fond, debut, haut) if fond else None
         mov = titre(style, txt, duree, Path(dossier) / f"titre3d_{i}", fort=fort, haut=haut, deja=debut < 0.1,
-                    variante=choisir_variante(style, zone, len(faits)))
+                    variante=choisir_variante(style, zone, len(faits)), ouverture=not faits and debut < 1.0)
         if mov:
             c = (0.5 - (0.3 if haut is None else haut)) * 1920        # centre du bloc de titre, en px
             p["_titre3d"] = str(mov); p["_titre3d_bande"] = (debut, debut + duree, c - 350, c + 350); faits.append((mov, debut))

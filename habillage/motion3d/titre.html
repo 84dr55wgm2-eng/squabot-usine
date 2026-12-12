@@ -53,9 +53,9 @@ function mats(fort){ const P=THREE.MeshPhysicalMaterial, c=COTE[ST][fort?1:0];
   if(V.emis){ f.emissive=new THREE.Color(V.emis[fort?1:0]); f.emissiveIntensity=V.face||0; f.envMapIntensity=.35; k.emissive=new THREE.Color(V.emis[fort?1:0]); k.emissiveIntensity=(V.ei||.5)*2; f.iridescence=0; }
   return [f,k]; }
 const bloc=new THREE.Group(); scene.add(bloc); const lettres=[]; let y=0, lmax=0;
-const tailles=CFG.lignes.map(l=>l.trim()===CFG.fort?(ST==="wtf"?1.9:1.75):(CFG.fort&&l.includes(CFG.fort)&&ST==="ballon"?1.35:1));
+const tailles=CFG.lignes.map(l=>l.trim()===CFG.fort?(ST==="wtf"?1.45:1.75):(CFG.fort&&l.includes(CFG.fort)&&ST==="ballon"?1.35:1));
 CFG.lignes.forEach((ligne,li)=>{ const s=tailles[li]; const g=new THREE.Group(); let x=0;
-  for(const mot of ligne.split(" ")){ const fort=mot===CFG.fort, k=(fort&&ST==="wtf")?1.25:1;
+  for(const mot of ligne.split(" ")){ const fort=mot===CFG.fort, k=1;   // 12/12 (Chat) : mot fort de WTF au plus 1,45 fois une ligne ordinaire
     for(const ch of mot){ const geo=new TextGeometry(ch,{font,size:s*k,depth:CFG.depth*s,curveSegments:10,bevelEnabled:true,bevelThickness:CFG.bev[0]*s,bevelSize:CFG.bev[1]*s,bevelSegments:CFG.bev[2]});
       geo.computeBoundingBox(); const bb=geo.boundingBox, l=bb.max.x-bb.min.x; geo.translate(-bb.min.x,0,-CFG.depth*s/2);
       if(CFG.penche){ const p=geo.attributes.position; for(let i=0;i<p.count;i++) p.setX(i,p.getX(i)+p.getY(i)*CFG.penche); geo.computeVertexNormals(); }

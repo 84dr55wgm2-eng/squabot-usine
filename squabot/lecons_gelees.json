@@ -3191,5 +3191,15 @@
   "motif": "source 𝕏 en panne",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "taille-titre-par-lignes": {
+  "id": "taille-titre-par-lignes",
+  "symptome": "Titres 3D trop gros ou trop petits selon le nombre de lignes ; « À LA » seul sur une ligne mangeait un tiers du titre ; le mot fort de WTF Club écrasait la phrase (relevé par Chat sur nos planches, 12/12).",
+  "regle": "La taille d'un titre dépend de son nombre de lignes et de sa place (ouverture plus grande, milieu plus petit pour laisser voir l'action) ; aucune ligne faite seulement de mots de liaison ni de mot court isolé ; mot fort de WTF Club au plus 1,45 fois une ligne ordinaire.",
+  "garde": "motion3d.TAILLES, taille_titre, lignes_titre (LIAISON) ; titre.html ; test_taille_titre_par_lignes",
+  "etape": "montage",
+  "motif": "titre mal proportionné",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
