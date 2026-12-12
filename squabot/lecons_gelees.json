@@ -3601,5 +3601,15 @@
   "motif": "ancienne niche|style wtf|catégorie 24|écrit dans le code",
   "depuis": "2026-12-12 21:30",
   "statut": "reglee"
+ },
+ "doc-chat-heure-du-tour": {
+  "id": "doc-chat-heure-du-tour",
+  "symptome": "Chat n'a répondu à aucune demande du Doc pendant plus de quatre heures (12/12) sans aucune alerte : l'état de la synchro gardait « synchro: null » et « envoi.quand: null », donc le diagnostic croyait qu'il n'y avait pas d'état et se taisait. La boucle des demandes réutilisait le nom « quand » et écrasait l'heure du tour.",
+  "regle": "L'heure d'un tour de synchro reste celle du tour : aucune variable de boucle ne la réutilise ; l'état dit toujours quand la synchro, l'envoi et la sonnette ont eu lieu, et le diagnostic n'est jamais muet quand des demandes attendent. Un refus de la sonnette écrit son code dans le journal.",
+  "garde": "squabot/doc_chat.py : variable « deja » dans la boucle des demandes ; sonner() écrit le code de refus de GitHub. Test test_doc_chat_heure_du_tour (échoue sur l'ancien code).",
+  "etape": "passerelle",
+  "motif": "synchro: null|sonnette refusée|Chat ne passe pas",
+  "depuis": "2026-12-12 20:10",
+  "statut": "reglee"
  }
 }

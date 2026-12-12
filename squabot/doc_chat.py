@@ -339,8 +339,11 @@ def sonner(noms):
     try:
         r = requests.post(SONNETTE, json={"body": corps}, timeout=20,
                           headers={"Authorization": f"Bearer {jeton}", "Accept": "application/vnd.github+json"})
+        if r.status_code != 201:          # 12/12 : la cause dans le journal (code seulement, jamais le texte)
+            print(f"  passerelle Chat : sonnette refusée par GitHub (code {r.status_code})", flush=True)
         return r.status_code == 201
-    except Exception:
+    except Exception as e:
+        print(f"  passerelle Chat : sonnette impossible ({type(e).__name__})", flush=True)
         return False
 
 
@@ -420,8 +423,10 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
         if not f or not (d / f).exists() or nom in en_cours: continue
         texte = (d / f).read_text()
         cle = f"{f}@{hashlib.sha1(texte.encode()).hexdigest()[:12]}"
-        quand = (postes.get(nom) or {}).get(cle) if isinstance(postes.get(nom), dict) else None
-        try: recent = quand and maintenant - datetime.datetime.fromisoformat(quand) < REPOSTER_APRES
+        # 12/12 : « deja », pas « quand » : ce nom écrasait l'heure du tour, et l'état gardait « synchro: null » (le
+        # diagnostic se taisait : quatre heures sans réponse de Chat sans alerte ; leçon doc-chat-heure-du-tour)
+        deja = (postes.get(nom) or {}).get(cle) if isinstance(postes.get(nom), dict) else None
+        try: recent = deja and maintenant - datetime.datetime.fromisoformat(deja) < REPOSTER_APRES
         except (TypeError, ValueError): recent = False
         if recent: continue                          # posté il y a peu et retiré par quelqu'un : on n'insiste pas tout de suite
         recidive = "-recidive-" in nom
