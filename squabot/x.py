@@ -813,7 +813,7 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True):
         deja |= {s.split("?")[0].rstrip("/").split("/")[-1] for s in (v.get("sources") or [])
                  if re.search(r"(x|tiktok|instagram)\.com/", str(s))}
     limite = datetime.datetime.utcnow() - datetime.timedelta(hours=heures)
-    choix = {}
+    choix, themes = {}, config.themes()             # 12/12 : lus une fois (relus pour chaque post : 2 min de perdues)
     for cid, c in config.comptes().items():
         if not c.get("actif", True): continue
         bons = []
@@ -822,7 +822,7 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True):
             # 07/12 (leçon clip-pas-compilation : Frigo Drama jetée, le « clip » était une compilation de 59 min de sketchs
             # chinois sous-titrés ; on y a pioché des moments qui ne suivaient pas la voix) : un clip source fait au plus 3 min
             if all((m.get("duree") or 0) > DUREE_MAX_CLIP for m in p["medias"] if m["type"] == "video"): continue
-            th = config.themes().get(c.get("theme"), {})
+            th = themes.get(c.get("theme"), {})
             acceptes = {c.get("theme")} | set(th.get("categories_x") or [])   # thème large : plusieurs catégories de veille
             if p.get("chaine") not in (None, cid) or (p.get("theme") not in acceptes and p.get("chaine") != cid): continue
             txt = p.get("texte") or ""   # 07/12 (leçon sujet-du-theme) : le sujet de la chaîne est vérifié par le code
