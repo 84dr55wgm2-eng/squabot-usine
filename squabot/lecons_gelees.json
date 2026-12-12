@@ -3321,5 +3321,15 @@
   "motif": "NameError|undefined name|is not defined",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "x-fils-publics-sans-compte": {
+  "id": "x-fils-publics-sans-compte",
+  "symptome": "Compte 𝕏 du bot suspendu depuis le 11/12 au soir : plus aucun post 𝕏 découvert ; le 12/12, la veille de LE BALLON et de WTF Club ne trouvait plus de clip (« 0 clip(s), 63 sujets », « aucun clip en rapport, sujet suivant ») et le flux gratuit de Monid ne répondait que pour 1 compte sur 5.",
+  "regle": "La veille 𝕏 ne dépend d'aucun compte : chaque passage lit le flux public des médias de chaque compte suivi (FxEmbed, media.xml), complète les vidéos nouvelles de moins de 3 jours (likes, vues, meilleure qualité) à tour de rôle entre les comptes, recompte une fois celles lues trop tôt, et les range dans data/x/<jour>.json. Compte du bot en panne : aucune lecture, recherche ni tendance avec lui.",
+  "garde": "test_x_fils_publics_sans_compte : lecture du flux (comptes de sources/x.yaml sauf compte_bot et veille_outils), photo et vieux post écartés, compteurs et meilleure qualité, budget à tour de rôle, recompte unique, arrêt au 8e refus, adresse directe indexée pour sans_compte, suivre() et tendances_x() sans compte pendant la panne.",
+  "etape": "veille",
+  "motif": "aucun clip en rapport|0 clip\\(s\\)|DenySuspendedUsers",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

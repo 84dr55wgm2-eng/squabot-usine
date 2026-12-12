@@ -350,7 +350,13 @@ def a_relire(etat, par_passage, maintenant=None, rend=None):
 
 
 def suivre(par_passage=int(os.environ.get("SQUABOT_X_PAR_PASSAGE", 20))):     # 11/12 : 60 comptes par passage ont coûté le compte ; 20 au plus, selon le rendement
-    """Lit les comptes les moins récemment lus (par_passage à chaque fois : prudence avec 𝕏), les classe, note les posts."""
+    """Lit les comptes les moins récemment lus (par_passage à chaque fois : prudence avec 𝕏), les classe, note les posts.
+    12/12 : d'abord les fils publics, sans compte (fils) ; compte du bot en panne → on s'arrête là, sans le solliciter."""
+    try: fils()
+    except Exception as e: print("  fils 𝕏 (sans compte) :", str(e)[:160], flush=True)
+    if compte_ko():
+        print("  compte 𝕏 en panne : aucune lecture avec lui, les fils publics suffisent", flush=True)
+        return []
     conf = _conf()
     etat, etat_f = comptes_suivis(conf)
     a_lire = a_relire(etat, par_passage)
@@ -684,6 +690,192 @@ def essai_sans_compte(n=2):
     f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(bilan, ensure_ascii=False, indent=1))
     print(f"  𝕏 sans compte : {'prouvé' if bilan['ok'] else 'pas prouvé'}", flush=True)
     return bilan
+
+
+# 12/12 (essai fils-x sur un atelier : 70 comptes suivis sur 73 répondent, 90 posts avec vidéo chacun, adresses directes
+# video.twimg.com) : la DÉCOUVERTE des posts 𝕏 se fait sans aucun compte, par le flux public des médias d'un profil
+# (FxEmbed, MIT, media.xml). Les compteurs (likes, vues) viennent ensuite de fx_post, le fichier de sans_compte.
+FIL = "https://fxtwitter.com/{h}/media.xml"
+FIL_PAUSE = 1.0             # s entre deux appels : un service public et gratuit, on le ménage
+FIL_ENRICHIR = 150          # posts complétés (likes, vues, meilleure qualité) par passage
+FIL_RAFRAICHIR = 50         # dont posts déjà vus, recomptés : un post lu à 10 likes une heure après sa sortie en a 2 000 le soir
+FIL_JOURS = 3               # posts de moins de 3 jours seulement
+FIL_ETAT = "fils.json"      # data/x/fils.json : par compte, dernière lecture et posts déjà complétés
+
+
+def _texte_fil(description, titre=""):
+    """Texte d'un post dans le flux : le HTML de la description, sans le lien « Media » ajouté par le flux."""
+    import html as _html
+    s = re.sub(r"<a [^>]*>\s*Media\s*</a>", "", description or "")
+    s = re.sub(r"<br\s*/?>", "\n", s)
+    s = _html.unescape(re.sub(r"<[^>]+>", "", s)).strip()
+    return s or _html.unescape(titre or "").strip()
+
+
+def lire_fil(pseudo, envoyer=None):
+    """Flux public des médias d'un compte 𝕏 (sans compte à nous) → (posts au format de lire_compte, code HTTP).
+    code : 200 lu, 404 introuvable, autre nombre = refus ou panne, -1 réseau, -2 réponse illisible."""
+    import urllib.request, urllib.error, email.utils, xml.etree.ElementTree as ET
+    url = FIL.format(h=pseudo)
+    try:
+        if envoyer: code, corps = envoyer(url)
+        else:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; squabot)"})
+            with urllib.request.urlopen(req, timeout=30) as r: code, corps = r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e: return [], e.code
+    except Exception: return [], -1
+    if code != 200: return [], code
+    try: racine = ET.fromstring(corps)
+    except ET.ParseError: return [], -2
+    posts = []
+    for it in racine.iter("item"):
+        m = re.search(r"(?:x|twitter)\.com/([A-Za-z0-9_]+)/status/(\d+)", it.findtext("link") or it.findtext("guid") or "")
+        if not m: continue
+        auteur, tid = m.groups()
+        try:
+            d = email.utils.parsedate_to_datetime(it.findtext("pubDate") or "")
+            date = d.astimezone(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        except Exception: date = ""
+        medias = []
+        for enc in it.findall("enclosure"):
+            u = enc.get("url") or ""
+            if not u.startswith("https://"): continue
+            video = "video" in (enc.get("type") or "") or ".mp4" in u
+            medias.append({"type": "video" if video else "photo", "url": u, "duree": None})
+        posts.append({"id": tid, "compte": auteur, "url": f"https://x.com/{auteur}/status/{tid}", "date": date,
+                      "texte": _texte_fil(it.findtext("description"), it.findtext("title")), "langue": "",
+                      "likes": None, "reposts": None, "reponses": None, "vues": None, "medias": medias,
+                      "source": "fil", "lu_par": pseudo})
+    return posts, 200
+
+
+def completer(p):
+    """Compteurs à jour et meilleure qualité d'un post (FxEmbed) → True si complété."""
+    d = fx_post(p["url"])
+    if not d: return False
+    p.update(likes=d.get("likes") or 0, vues=d.get("vues") or 0, reponses=d.get("reponses") or 0,
+             reposts=d.get("partages") or 0, complete_le=datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M"))
+    if d.get("texte"): p["texte"] = d["texte"]
+    vids = [v for v in d.get("videos") or [] if v.get("liens")]
+    if vids:
+        p["medias"] = [{"type": "video", "url": v["liens"][0], "duree": v.get("duree"), "largeur": v.get("largeur"),
+                        "hauteur": v.get("hauteur")} for v in vids]
+    return True
+
+
+def _a_recompter(p, maintenant):
+    """Un post complété tôt (moins de 12 h après sa sortie) est recompté une fois, 4 h plus tard au moins."""
+    try:
+        sortie = datetime.datetime.fromisoformat(str(p["date"])[:19])
+        fait = datetime.datetime.fromisoformat(str(p["complete_le"])[:16])
+    except (KeyError, ValueError, TypeError): return False
+    return not p.get("recompte") and (fait - sortie) < datetime.timedelta(hours=12) and (maintenant - fait) >= datetime.timedelta(hours=4) \
+        and (maintenant - sortie) < datetime.timedelta(days=FIL_JOURS)
+
+
+def comptes_des_fils(conf=None):
+    """{pseudo: (chaine ou None, thème ou None)} : les comptes de sources/x.yaml (« libres » : thème lu post par post ;
+    la veille d'outils n'apporte pas de clips, elle n'est pas lue ici)."""
+    if conf is None:
+        f = config.RACINE / "sources" / "x.yaml"
+        conf = yaml.safe_load(f.read_text()) if f.exists() else {}
+    chaines, out = config.comptes(), {}
+    for cle, pseudos in (conf or {}).items():
+        if cle in ("compte_bot", "veille_outils") or not isinstance(pseudos, list): continue
+        for ps in pseudos:
+            if not isinstance(ps, str) or ps in out: continue
+            out[ps] = (None, None) if cle == "libres" else (cle, (chaines.get(cle) or {}).get("theme", cle))
+    return out
+
+
+def fils(enrichir_max=FIL_ENRICHIR, envoyer=None, pause=FIL_PAUSE, classer_libres=True):
+    """Veille 𝕏 SANS COMPTE : lit le flux des médias de chaque compte suivi, garde les vidéos de moins de FIL_JOURS jours
+    jamais vues, les complète (likes, vues, meilleure qualité) — les plus récentes d'abord, à tour de rôle entre les
+    comptes — et recompte celles lues trop tôt. Rangé dans data/x/<jour>.json comme la veille par compte.
+    → liste des posts ajoutés ou mis à jour."""
+    import time
+    comptes = comptes_des_fils()
+    if not comptes: print("fils 𝕏 : aucun compte dans sources/x.yaml", flush=True); return []
+    etat_f = config.RACINE / "data" / "x" / FIL_ETAT
+    try: etat = json.loads(etat_f.read_text())
+    except Exception: etat = {}
+    maintenant = datetime.datetime.utcnow()
+    limite = maintenant - datetime.timedelta(days=FIL_JOURS)
+    dossier = config.RACINE / "data" / "x"
+    connus = {}
+    for f in sorted(dossier.glob("20*.json"))[-(FIL_JOURS + 1):]:
+        try:
+            for p in json.loads(f.read_text()):
+                if isinstance(p, dict) and p.get("id"): connus[str(p["id"])] = (f, p)
+        except Exception: continue
+    nouveaux, refus, lus = {}, 0, 0
+    for ps, (chaine, theme) in comptes.items():
+        if lus and pause: time.sleep(pause)
+        posts, code = lire_fil(ps, envoyer)
+        lus += 1
+        e = etat.setdefault(ps, {})
+        if code != 200:
+            e["introuvable"] = e.get("introuvable", 0) + (1 if code == 404 else 0)
+            refus += 1
+            print(f"  fil @{ps} : code {code}", flush=True)
+            if refus >= 8 and refus * 2 > lus:
+                print("fils 𝕏 : le service public refuse (8 refus, plus d'un sur deux), on s'arrête là", flush=True); break
+            continue
+        e.update(lu_le=maintenant.strftime("%Y-%m-%d %H:%M"), introuvable=0, posts=len(posts))
+        frais = 0
+        for p in posts:
+            if not any(m["type"] == "video" for m in p["medias"]) or p["id"] in connus or p["id"] in nouveaux: continue
+            try:
+                if datetime.datetime.fromisoformat(p["date"]) < limite: continue
+            except ValueError: continue
+            p["theme_compte"] = theme or "divers"
+            if theme: p["theme"] = theme
+            if chaine: p["chaine"] = chaine
+            nouveaux[p["id"]] = p; frais += 1
+        print(f"  fil @{ps} : {len(posts)} post(s), {frais} vidéo(s) nouvelle(s)", flush=True)
+    # à tour de rôle entre les comptes, les plus récentes d'abord : un compte très actif ne prend pas toute la passe
+    par = {}
+    for p in sorted(nouveaux.values(), key=lambda p: p["date"], reverse=True): par.setdefault(p["lu_par"], []).append(p)
+    file = []
+    while any(par.values()):
+        for l in par.values():
+            if l: file.append(l.pop(0))
+    recompter = sorted((p for f, p in connus.values() if p.get("source") == "fil" and _a_recompter(p, maintenant)),
+                       key=lambda p: p["date"], reverse=True)[:min(FIL_RAFRAICHIR, enrichir_max)]
+    a_faire = file[:max(0, enrichir_max - len(recompter))]
+    faits = []
+    for p in a_faire + recompter:
+        if pause: time.sleep(pause / 2)
+        deja = p.get("complete_le")
+        if not completer(p): continue
+        if deja: p["recompte"] = True
+        faits.append(p)
+    if classer_libres:
+        libres = [p for p in faits if not p.get("theme")]
+        if libres:
+            try: ranger_posts(libres)
+            except Exception as ex: print("  classement des posts libres impossible :", str(ex)[:100], flush=True)
+    for p in faits:
+        p.setdefault("theme", p.get("theme_compte") or "divers")
+        p["buzz"] = noter(p)
+    # rangement : un nouveau post dans le fichier du jour, un post recompté reste dans le sien
+    jour = dossier / f"{maintenant.date()}.json"
+    dossier.mkdir(parents=True, exist_ok=True)
+    fichiers = {}
+    for p in faits:
+        f = connus[p["id"]][0] if p["id"] in connus else jour
+        fichiers.setdefault(f, []).append(p)
+    for f, l in fichiers.items():
+        try: tout = {str(q["id"]): q for q in json.loads(f.read_text())} if f.exists() else {}
+        except Exception: tout = {}
+        for p in l: tout[str(p["id"])] = p
+        f.write_text(json.dumps(sorted(tout.values(), key=lambda q: -(q.get("buzz") or 0)), ensure_ascii=False, indent=1))
+    etat_f.write_text(json.dumps(etat, ensure_ascii=False, indent=1, sort_keys=True))
+    _INDEX_MEDIAS[0] = None                    # les nouvelles adresses directes servent tout de suite à sans_compte
+    neufs = sum(1 for p in faits if not p.get("recompte"))
+    print(f"fils 𝕏 (sans compte) : {lus} compte(s) lus, {len(nouveaux)} vidéo(s) nouvelle(s), {neufs} complétée(s), "
+          f"{len(faits) - neufs} recomptée(s), {max(0, len(file) - neufs)} pour la passe suivante", flush=True)
+    return faits
 
 
 def telecharger(url, dossier):
@@ -1219,6 +1411,7 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True, r
 def tendances_x():
     """Tendances de la page Explorer de 𝕏, avec la session du compte de veille (Scweet, maintenu, sans API payante).
     → data/x/tendances.json ; fusionnées dans les tendances de l'appli et lues par le cerveau."""
+    if compte_ko(): print("tendances 𝕏 : compte en panne, sautées (on ne sollicite pas un compte refusé)", flush=True); return []
     jeton = os.environ.get("X_AUTH_TOKEN", "").strip()
     if not jeton: print("session 𝕏 absente", flush=True); return []
     from Scweet import Scweet
