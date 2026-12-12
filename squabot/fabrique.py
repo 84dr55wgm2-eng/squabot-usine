@@ -1267,6 +1267,13 @@ def preparer_images(v, theme, dossier):
 CAMS = ["avance", "recule"]      # 02/12 (créateur) : une image fixe, c'est juste un zoom, rien qui la déforme ou la balade
 
 
+def image_voisine(plans, i):
+    """Clé de la photo la plus proche du plan i (d'abord avant, puis après), ou None."""
+    for j in list(range(i - 1, -1, -1)) + list(range(i + 1, len(plans))):
+        if plans[j].get("_cles"): return plans[j]["_cles"][-1 if j < i else 0]
+    return None
+
+
 def decouper(plans, densite=2.2, clips=None):
     """Chaque plan devient des sous-plans. Images fixes : un visuel toutes les `densite` secondes environ, puis gros plans
     quand un visuel revient. Vraies vidéos : chaque clip est joué UNE fois, en continu, à la suite (pas de va-et-vient
@@ -1294,6 +1301,14 @@ def decouper(plans, densite=2.2, clips=None):
             # (ou prend le prochain clip), comme un carton ; jamais un fond noir
             if dernier not in clips: dernier, joue = next((c for c in tous if c in clips), None), 0.0
             p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": dernier, "decalage": joue}] if dernier in clips else []
+            if not p["_sous"]:
+                # 12/12 (Regragui, rejet « écran noir » + « grandes bandes noires ») : vidéo sans aucun clip et photo
+                # introuvable → le plan restait NOIR. Il reprend la photo voisine (précédente, sinon suivante), autre mouvement.
+                photo = image_voisine(plans, i)
+                if photo:
+                    p["_sous"] = [{"debut": p["_debut"], "fin": p["_fin"], "cle": photo, "camera": CAMS[(i + 1) % len(CAMS)],
+                                   "zoom": 1.0, "focus": p.get("focus", 0.5)}]
+                    print(f"  plan {i} sans image : il reprend la photo voisine {photo} plutôt qu'un écran noir", flush=True)
             joue += p["_fin"] - p["_debut"]; continue
         d = p["_fin"] - p["_debut"]
         if all(c in clips for c in cles):

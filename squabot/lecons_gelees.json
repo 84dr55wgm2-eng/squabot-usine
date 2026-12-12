@@ -3151,5 +3151,15 @@
   "motif": "sous-titre sur (la|notre) (fiche|compteur|titre)|textes? (empilés|superposés)",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "plan-sans-photo-jamais-noir": {
+  "id": "plan-sans-photo-jamais-noir",
+  "symptome": "Regragui (12/12, LE BALLON) jetée pour « écran noir » et « grandes bandes noires » : vidéo sans aucun clip, deux photos introuvables (« Walid Regragui Morocco 2022 », banque « football pitch night lights ») → ces plans restaient noirs avec seulement le texte. La garde « jamais de noir » ne marchait que s'il y avait un clip à reprendre.",
+  "regle": "Un plan dont l'image manque ne reste jamais noir : il reprend le clip en cours, sinon la photo voisine (précédente, sinon suivante) avec un autre mouvement de caméra.",
+  "garde": "fabrique.decouper : branche « plan sans image » → image_voisine(plans, i) quand aucun clip n'existe.",
+  "etape": "montage",
+  "motif": "écran noir|grandes bandes noires|plan noir",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
