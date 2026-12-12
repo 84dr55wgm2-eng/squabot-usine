@@ -298,6 +298,8 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
                     _compris(m) for m in vu.get("medias", []) if m.get("type") == "video" and not m.get("ecarte"))):
                 raison = f"sans rapport avec « {str(sujet)[:50]} »"
             if raison: print(f"  clip écarté (déjà regardé) : {raison} — {p['url']}", flush=True); continue
+        if vu is None and (autre := autre_sujet(mots_sujet, o)):       # leçon legende-d-un-autre-sujet : rien à télécharger
+            print(f"  clip écarté sur sa légende : autre sujet ({autre}) — {p['url']}", flush=True); continue
         vieux = vu and not any(t.get("pos") for m in vu.get("medias", []) for t in m.get("textes_ecran") or [])
         # 08/12 (leçon raconte-donc-montre) : clip regardé avant que Gemini le comprenne en entier → on le regarde à nouveau
         vieux = vieux or (vu and any(m.get("type") == "video" and not m.get("ecarte") and not _compris(m) for m in vu.get("medias", [])))
@@ -1199,6 +1201,24 @@ def rapport(mots, o):
                if (g[0] in lus if len(g) == 1 else len(set(g) & lus) >= 2 or (i in mots.nom_de_famille and g[-1] in lus))}
     if trouves & mots.du_sujet: return True
     return len(trouves) >= (2 if mots.du_sujet else 1)
+
+
+def autre_sujet(mots, o):
+    """12/12 (leçon legende-d-un-autre-sujet : pour « 007 First Light », Glitch2fou a téléchargé et regardé des clips de
+    l'UFC et de DailyLoud — planche, paroles, intérêt — avant de les jeter « sans rapport » : des minutes perdues par
+    sujet). Une légende qui nomme au moins deux autres personnes ou choses et aucun nom du sujet parle d'un autre
+    événement : écartée avant le téléchargement. Une légende vide, un émoji ou une phrase sans nom propre ne disent
+    rien : ce clip-là est regardé. → les autres noms lus, ou "" pour regarder le clip."""
+    if not mots or rapport(mots, {"texte": o.get("texte"), "auteur": o.get("auteur")}): return ""
+    _frequences()
+    connus = set(mots) | {m for g in getattr(mots, "groupes", ()) for m in g}
+    minuscules, autres = _FREQ.get("minuscules", set()), []
+    for m in re.finditer(r"(?<![#@\w])[A-ZÀ-Ý][\w'’-]{2,}", str(o.get("texte") or "")):
+        w = re.sub(r"^[LDJNS]['’]", "", m.group(0))
+        k = _nom(w)[:5]
+        if len(w) >= 3 and w.lower() not in LIANTS_NOM and k not in minuscules and k not in connus and k not in autres:
+            autres.append(k)
+    return ", ".join(autres[:4]) if len(autres) >= 2 else ""
 
 
 def trier_clip(o, mots, quand, sujet=""):

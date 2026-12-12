@@ -3401,5 +3401,15 @@
   "motif": "clip d'un autre sujet relié par un prénom|nom partiel|Aston Villa",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "legende-d-un-autre-sujet": {
+  "id": "legende-d-un-autre-sujet",
+  "symptome": "12/12 (passage du rédacteur Glitch2fou) : pour le sujet « 007 First Light », des clips de l'UFC, de DailyLoud et de FrenchRapUS ont été téléchargés et analysés (planche, paroles, intérêt : 30 à 60 s chacun) avant d'être jetés « sans rapport ». Des minutes perdues à chaque sujet, alors que le stock manque.",
+  "regle": "Avant de télécharger un clip d'actu, on lit sa légende : si elle nomme au moins deux autres personnes ou choses et aucun nom du sujet, le clip parle d'un autre événement et il est écarté sans être téléchargé. Une légende vide, un émoji ou une phrase sans nom propre ne dit rien : ce clip-là est regardé.",
+  "garde": "redacteur.autre_sujet, appelé dans clips_actu avant x.regarder ; test_legende_d_un_autre_sujet",
+  "etape": "redaction",
+  "motif": "sans rapport avec|écarté avant la compréhension",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
