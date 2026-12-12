@@ -3701,5 +3701,25 @@
   "motif": "3e vidéo de suite en forme",
   "depuis": "2026-12-12 21:45",
   "statut": "reglee"
+ },
+ "reponse-tronquee": {
+  "id": "reponse-tronquee",
+  "symptome": "Le rédacteur LE BALLON (12/12 20 h 42 UTC) n'écrivait rien : Nemotron (NVIDIA et Kilo) rendait « None » 0 mots ou « JSON illisible (12 460 car.) ». Il réfléchissait jusqu'à épuiser les 3 500 jetons demandés et n'écrivait jamais le script ; le créneau partait au relais.",
+  "regle": "Une réponse coupée par la limite de jetons (finish_reason length) et illisible est redemandée une fois au même modèle avec 12 000 jetons et un délai de 7 min, au lieu d'être comptée comme un échec.",
+  "garde": "llm.demander : finish_reason length + JSON illisible → nouvel appel seulement=ce modèle avec JETONS_LONGS ; test test_reponse_tronquee.",
+  "etape": "ecriture",
+  "motif": "JSON illisible \\(1[0-9]{4} car\\.\\)|« None » 0 mots",
+  "depuis": "2026-12-12 21:53",
+  "statut": "reglee"
+ },
+ "repos-court-attendu": {
+  "id": "repos-court-attendu",
+  "symptome": "Qwen (OVH) avait écrit un vrai script LE BALLON (PSG 2-0 Paris FC) ; la correction a pris un 429 « laissé au repos 90 s » et le bot a abandonné le créneau au relais au lieu d'attendre 90 s.",
+  "regle": "Pour une écriture (JSON, ni légère ni image), quand toutes les IA ont échoué et qu'un modèle fort n'est au repos que 150 s au plus, on attend une fois la fin de ce repos et on redemande. Les petites tâches n'attendent jamais.",
+  "garde": "llm.demander : courts[ident] noté pour les repos ≤ ATTENTE_COURTE_S, une seule attente par appel (_attente_faite) ; test test_repos_court_attendu.",
+  "etape": "ecriture",
+  "motif": "laissé au repos (9[0-9]|1[0-4][0-9]) s",
+  "depuis": "2026-12-12 21:53",
+  "statut": "reglee"
  }
 }

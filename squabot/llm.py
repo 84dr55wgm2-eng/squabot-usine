@@ -186,6 +186,8 @@ FORTS = ("tpu", "gemini", "geminipro", "github", "sambanova", "groq", "openroute
 ECART = {"tpu": 0, "gemini/gemini-4-hydrogen": 7, "gemini/gemini-3.8-flash": 7, "gemini/gemini-3.7-flash": 7, "gemini/gemini-3.6-flash": 7, "gemini/gemini-3.5-flash": 7, "gemini": 3, "ovh": 31, "groq": 2, "kilo": 4}
 DERNIER = {}         # modèle → heure du dernier appel
 PAUSE = {}           # modèle → heure jusqu'à laquelle on ne l'appelle plus
+ATTENTE_COURTE_S = 150   # repos assez court pour être attendu une fois plutôt que d'abandonner une écriture
+JETONS_LONGS = 12000     # place donnée à une réponse coupée par la limite de jetons (modèles qui réfléchissent)
 REFUS_SUITE = {}     # modèle → nombre de refus d'affilée (la pause s'allonge à chaque fois)
 CACHE = {}           # empreinte de la demande → (texte, modèle)
 LEGERS = ("gemini/gemini-3.5-flash-lite", "gemini/gemini-3.1-flash-lite", "gemini/gemma-4-31b-it", "gemini/gemma-4-26b-a4b-it", "groq", "ovh/gpt-oss-120b", "kilo/nvidia/nemotron-3-ultra")
@@ -222,15 +224,20 @@ def messages_ont_image(messages):
     return any(isinstance(m.get("content"), list) and any((b or {}).get("type") == "image_url" for b in m["content"]) for m in messages)
 
 
+def _json_lisible(texte):
+    try: extraire_json(texte); return True
+    except Exception: return False
+
+
 def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vision=False, forts_seulement=True, leger=False,
-             gros=False, seulement=None, sans=None, _locale_essayee=False):
+             gros=False, seulement=None, sans=None, _locale_essayee=False, _attente_faite=False):
     """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué.
     leger=True : petite tâche (mots-clés, tri) → petits modèles d'abord, les gros restent libres pour l'écriture."""
     import hashlib
     cle_cache = hashlib.sha1(json.dumps([messages, json_attendu, temperature, vision, leger, sans], sort_keys=True,
                                         ensure_ascii=False).encode()).hexdigest()
     if cle_cache in CACHE: return CACHE[cle_cache]
-    erreurs = []
+    erreurs, courts = [], {}
     voient = fournisseurs(vision=True) if vision else []
     liste = (voient + [f for f in fournisseurs(False) if f not in voient]) if vision else fournisseurs(False)
     if vision and messages_ont_image(messages):
@@ -245,7 +252,10 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         if seulement and not ident.startswith(seulement): continue     # 09/12 : audit réservé à GitHub Models
         if sans and ident.startswith(tuple(sans)): continue            # 10/12 : clé Google réservée à Story2fou
         if forts_seulement and not leger and not ident.startswith(FORTS) and not (vision and (nom, url, cle, modele) in voient): continue      # un texte médiocre vaut moins que pas de texte ; en vision, tout modèle vérifié compte
-        if time.time() < PAUSE.get(ident, 0) or time.time() - ECHECS.get(ident, 0) < 600: continue
+        if time.time() < PAUSE.get(ident, 0):
+            if PAUSE[ident] - time.time() <= ATTENTE_COURTE_S: courts[ident] = PAUSE[ident]
+            continue
+        if time.time() - ECHECS.get(ident, 0) < 600: continue
         if nom == "geminipro":                # 07/12 : plafonnée aux crédits mensuels de l'abonnement Google
             from . import budget
             if not budget.autorise(cle, vital=True): continue
@@ -262,7 +272,7 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
         req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST", headers=entetes)
         t0 = time.time()
         try:
-            with urllib.request.urlopen(req, timeout=900 if nom == "local" else 90 if leger else 180) as r:
+            with urllib.request.urlopen(req, timeout=900 if nom == "local" else 90 if leger else 420 if max_tokens > 6000 else 180) as r:
                 brut = r.read().decode("utf-8", "replace")
             try: d = json.loads(brut)
             except json.JSONDecodeError: raise RuntimeError(f"réponse illisible ({len(brut)} car.) : {brut[:200]!r}")
@@ -270,6 +280,7 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
                 from . import budget
                 budget.noter(modele, d.get("usage"))
             msg = (d.get("choices") or [{}])[0].get("message") or {}
+            fin = (d.get("choices") or [{}])[0].get("finish_reason")
             texte = msg.get("content") or ""
             if isinstance(texte, list): texte = " ".join(str(x.get("text") or "") for x in texte if isinstance(x, dict))
             if "<think>" in texte: texte = re.sub(r"<think>.*?</think>", "", texte, flags=re.S).strip()
@@ -278,6 +289,14 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
                 # « réponse vide » : ces modèles réfléchissent, et leur réponse arrive dans le champ de réflexion quand les
                 # jetons manquent. La sonde le lisait, pas l'appel réel → le bot retombait sur son petit œil local.
                 texte = str(msg.get("reasoning_content") or msg.get("reasoning") or "")
+            # 12/12 (leçon reponse-tronquee) : le rédacteur demandait 3 500 jetons ; les modèles qui réfléchissent (Nemotron)
+            # les épuisaient avant d'écrire → « None » 0 mots ou « JSON illisible (12 460 car.) », et le créneau partait au
+            # relais. Une réponse coupée par la limite est redemandée UNE fois au même modèle avec la place d'écrire.
+            if fin == "length" and json_attendu and max_tokens < JETONS_LONGS and not _json_lisible(texte):
+                print(f"  {ident} : réponse coupée à {max_tokens} jetons → redemandée avec {JETONS_LONGS}", flush=True)
+                try: return demander(messages, json_attendu, temperature, JETONS_LONGS, vision, forts_seulement, leger, gros,
+                                     seulement=ident, sans=sans, _locale_essayee=True, _attente_faite=True)
+                except RuntimeError as e2: raise RuntimeError(f"coupée à {max_tokens} jetons, puis : {str(e2)[:150]}")
             if not texte.strip(): raise RuntimeError("réponse vide")
             if json_attendu:
                 try: extraire_json(texte)
@@ -294,11 +313,22 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
                 from .conso import noter; noter("ia:" + ident, refus=True, jour=_pause_refus(ident, e.code, msg) >= 3600)
                 PAUSE[ident] = time.time() + pause_qui_s_allonge(ident, _pause_refus(ident, e.code, msg), time.time() - t0)
                 print(f"  {ident} saturé (HTTP {e.code}) : laissé au repos {PAUSE[ident] - time.time():.0f} s", flush=True)
+                if PAUSE[ident] - time.time() <= ATTENTE_COURTE_S: courts[ident] = PAUSE[ident]
                 continue
         except Exception as e:
             erreurs.append(f"{ident} : {str(e)[:200]}")
         ECHECS[ident] = time.time()
         print("  IA indisponible :", erreurs[-1], flush=True)
+    # 12/12 (leçon repos-court-attendu) : Qwen (OVH) avait écrit un vrai script, la correction a pris un 429 « repos 90 s »
+    # et le bot a abandonné le créneau au relais au lieu d'attendre 90 s. Pour une écriture (JSON, ni légère ni image),
+    # si un modèle fort n'est au repos que pour quelques minutes, on attend UNE fois sa fin et on redemande.
+    if courts and json_attendu and not leger and not vision and not _attente_faite:
+        attente = max(0.0, min(courts.values()) - time.time()) + 2
+        print(f"  toutes les IA ont échoué ; {min(courts, key=courts.get)} revient dans {attente:.0f} s : j'attends", flush=True)
+        time.sleep(attente)
+        for i in courts: PAUSE.pop(i, None)
+        return demander(messages, json_attendu, temperature, max_tokens, vision, forts_seulement, leger, gros,
+                        seulement=seulement, sans=sans, _locale_essayee=_locale_essayee, _attente_faite=True)
     if vision and not _locale_essayee and messages_ont_image(messages):
         from . import yeux as _v
         loc = _v.demarrer_locale()
