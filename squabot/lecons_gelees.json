@@ -3691,5 +3691,15 @@
   "motif": "n.a que [0-2]/[34] vidéo",
   "depuis": "2026-12-12 21:20",
   "statut": "reglee"
+ },
+ "variete-meme-chaine": {
+  "id": "variete-meme-chaine",
+  "symptome": "Le script Ninho écrit par le relais pour Frigo Drama (13/12 12 h 30) a été jeté pour « 3e vidéo de suite en forme actu » : la passerelle comparait avec les dernières vidéos des 4 chaînes, jetées et d'essai comprises. Les vidéos d'ESSAI de LE BALLON (dossiers essai-…, rangés en dernier) bloquaient aussi tout script « actu » du rédacteur sur cette chaîne.",
+  "regle": "La redite (forme, titre, texte) se juge sur ce que voit le public de la chaîne : ses vidéos seules, sans vidéos jetées, périmées, remplacées ni d'essai, quel que soit l'appelant (rédacteur, passerelle, vérification du relais).",
+  "garde": "variete.comparer filtre lui-même la chaîne et les statuts rejete, perimee, remplacee et essai ; test test_variete_meme_chaine.",
+  "etape": "ecriture",
+  "motif": "3e vidéo de suite en forme",
+  "depuis": "2026-12-12 21:45",
+  "statut": "reglee"
  }
 }

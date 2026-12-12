@@ -108,7 +108,12 @@ def comparer(v, autres):
     """Une nouvelle vidéo contre les 10 dernières de la chaîne : (bloquants, conseils)."""
     bloq, cons = [], []
     # 05/12 : les anciennes versions d'une vidéo refaite (même histoire, même clip) ne comptent pas comme doublon
-    autres = [o for o in autres if not (o.get("remplacee_par") or o.get("statut") == "remplacee"
+    # 12/12 (leçon variete-meme-chaine) : la passerelle passait TOUTES les vidéos (les 4 chaînes, jetées comprises) et le
+    # script Ninho de Frigo Drama a été jeté pour « 3e vidéo de suite en forme actu » à cause de vidéos d'autres chaînes.
+    # La redite se juge sur ce que le public de LA chaîne voit : sa chaîne seule, sans les vidéos jetées ou périmées,
+    # ni les vidéos d'ESSAI du Drive (dossiers « essai-… » rangés après les autres : elles bloquaient tout script « actu »).
+    autres = [o for o in autres if not (o.get("remplacee_par") or o.get("statut") in ("remplacee", "rejete", "perimee", "essai")
+                                        or (v.get("compte") and o.get("compte") and o["compte"] != v["compte"])
                                         or (v.get("remplace") and o.get("youtube_id") == v["remplace"]))][-10:]
     if not autres: return bloq, cons
     p = profil(v); A = [profil(o) for o in autres]
