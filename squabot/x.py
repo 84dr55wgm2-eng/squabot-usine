@@ -560,7 +560,8 @@ def essai_sans_compte(n=2):
     for f in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-3:]:
         try: posts += [p for p in json.loads(f.read_text()) if not p.get("reseau")]
         except Exception: pass
-    videos = [p for p in posts if any(m.get("type") == "video" and 4 <= (m.get("duree") or 0) <= 60 for m in p.get("medias") or [])]
+    videos = list({p["id"]: p for p in posts if any(m.get("type") == "video" and 4 <= (m.get("duree") or 0) <= 60
+                                                for m in p.get("medias") or [])}.values())
     videos.sort(key=lambda p: -(p.get("likes") or 0))
     bilan = {"le": datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "direct": [], "integration": []}
     for k, p in enumerate(videos[:n], 1):
@@ -581,10 +582,9 @@ def essai_sans_compte(n=2):
     try:                                                 # la recherche gratuite de Monid (une seule, journal : nombres)
         from . import monid
         r = monid.x_chercher("football", apres=(datetime.date.today() - datetime.timedelta(days=2)).isoformat(), n=10)
-        bilan["recherche_monid"] = {"videos": len(r), "avec_date": sum(1 for p in r if p.get("date"))}
-        if r:                                            # et un clip trouvé ainsi, téléchargé sans compte
-            f = sans_compte(r[0]["url"], Path(tempfile.mkdtemp()))
-            bilan["recherche_monid"]["telecharge"] = bool(f)
+        bilan["recherche_monid"] = {"gardes": len(r), "avec_date": sum(1 for p in r if p.get("date")), "telecharges": 0}
+        for p in r[:3]:                                  # et les clips trouvés ainsi, téléchargés sans compte
+            if sans_compte(p["url"], Path(tempfile.mkdtemp())): bilan["recherche_monid"]["telecharges"] += 1
     except Exception as e:
         bilan["recherche_monid"] = {"erreur": type(e).__name__}
     bilan["ok"] = any(l["ok"] for l in bilan["direct"] + bilan["integration"])

@@ -242,11 +242,20 @@ def x_chercher(q, apres=None, n=10, envoyer=None):
     requete = " ".join(str(q).split())[:250] + (f" after:{apres}" if apres else "")
     code, rep = _lancer("x_recherche", acces, {"query": requete, "limit": max(1, min(10, int(n)))}, envoyer)
     trouves = []; _posts_x(rep, trouves)
-    out = []
+    try:                                         # la réponse brute, dans le dépôt PRIVÉ seulement (le journal est public)
+        d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
+        (d / "dernier_x_recherche.json").write_text(json.dumps({"requete": requete, "code": code, "posts": trouves},
+                                                               ensure_ascii=False, indent=1)[:40000])
+    except Exception: pass
+    out, sortes = [], {"video": 0, "photo": 0, "inconnu": 0}
     for v in trouves:
         url = str(v.get("url")).split("?")[0]
         vignette = str(v.get("thumbnailUrl") or v.get("thumbnail") or "")
-        if not re.search(r"video_thumb|amplify_video|ext_tw_video", vignette): continue       # pas une vidéo
+        # 12/12 : vignette de vidéo → vidéo ; vignette de photo → écarté ; pas de vignette → on laisse le téléchargement
+        # sans compte trancher (gratuit, ne coûte aucun lancement Monid)
+        sorte = "video" if re.search(r"video_thumb|amplify_video|ext_tw_video", vignette) else ("photo" if vignette else "inconnu")
+        sortes[sorte] += 1
+        if sorte == "photo": continue
         nb = lambda k: v.get(k) if isinstance(v.get(k), (int, float)) else 0
         auteur = v.get("author")
         out.append({"id": url.rstrip("/").split("/")[-1], "compte": (auteur.get("handle") or auteur.get("username") or auteur.get("name"))
@@ -254,7 +263,7 @@ def x_chercher(q, apres=None, n=10, envoyer=None):
                     "date": str(v.get("postedAt") or "")[:19].replace("T", " "), "texte": str(v.get("text") or ""), "langue": "",
                     "likes": nb("likes"), "reposts": nb("reposts"), "reponses": nb("comments"), "vues": nb("views"),
                     "medias": [{"type": "video", "url": None, "duree": None}], "par": "monid"})
-    print(f"  recherche 𝕏 gratuite : code {code}, {len(trouves)} post(s), {len(out)} vidéo(s)", flush=True)
+    print(f"  recherche 𝕏 gratuite : code {code}, {len(trouves)} post(s), vignettes {sortes}", flush=True)
     return out
 
 

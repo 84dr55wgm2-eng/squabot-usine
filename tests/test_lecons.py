@@ -6528,10 +6528,11 @@ def test_panne_x_sans_clips_x(tmp_path, monkeypatch):
         return 200, {"data": {"items": [
             {"id": "11", "url": "https://x.com/m/status/11", "author": {"handle": "m"}, "text": "but", "likes": 50,
              "postedAt": "2026-12-12T08:00:00Z", "thumbnailUrl": "https://pbs.twimg.com/amplify_video_thumb/1/img/a.jpg"},
-            {"id": "12", "url": "https://x.com/m/status/12", "text": "photo", "thumbnailUrl": "https://pbs.twimg.com/media/b.jpg"}]}}
+            {"id": "12", "url": "https://x.com/m/status/12", "text": "photo", "thumbnailUrl": "https://pbs.twimg.com/media/b.jpg"},
+            {"id": "13", "url": "https://x.com/m/status/13", "text": "sans vignette : le téléchargement tranche"}]}}
     monkeypatch.setattr(monid, "CHAMP", {}); monkeypatch.setattr(monid, "reste", lambda g="sft": (150, 40))
     r = monid.x_chercher("but", apres="2026-12-11", envoyer=envoyer)
-    assert [p["id"] for p in r] == ["11"] and r[0]["compte"] == "m" and r[0]["date"].startswith("2026-12-12 08:00")
+    assert [p["id"] for p in r] == ["11", "13"] and r[0]["compte"] == "m" and r[0]["date"].startswith("2026-12-12 08:00")
     monkeypatch.setattr(monid, "reste", lambda g="sft": (60, 40))
     assert monid.x_chercher("but", envoyer=envoyer) == []
     assert "monid.x_chercher(" in src and "x.sans_compte_prouve()" in src
