@@ -17,7 +17,7 @@ jobs:
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: bash outils/installer.sh ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp==2026.11.23 gallery-dl==1.32.21
+      - run: bash outils/installer.sh ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp==2026.12.6 gallery-dl==1.32.21
       - run: python -m squabot reseaux essai
       - if: always()
         run: |

@@ -39,7 +39,7 @@ jobs:
         with: {python-version: "3.13", cache: pip}
       - name: Outils
         run: |
-          pip install PyYAML==6.0.3 yt-dlp==2026.10.26
+          pip install PyYAML==6.0.3 yt-dlp==2026.12.6
       - run: python -m squabot tendances || echo "tendances indisponibles"
       - run: python -m squabot veille
       - run: python -m squabot calendrier || echo "calendrier indisponible"
