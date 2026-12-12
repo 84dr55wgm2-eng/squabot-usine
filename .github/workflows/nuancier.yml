@@ -10,6 +10,7 @@ jobs:
     env:
       SQUABOT_DONNEES: donnees
       GOOGLE_PONT_JSON: ${{ secrets.GOOGLE_PONT_JSON }}
+      FORMULAIRE_GEMINI: ${{ secrets.FORMULAIRE_GEMINI }}   # 12/12 : formulaire qui réveille Gemini (Studio)
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       SQUABOT_CLE: ${{ secrets.SQUABOT_CLE }}

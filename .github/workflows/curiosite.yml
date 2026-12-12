@@ -12,6 +12,7 @@ jobs:
       GH_TOKEN: "${{ github.token }}"
       GITHUB_TOKEN: "${{ github.token }}"
       GOOGLE_PONT_JSON: "${{ secrets.GOOGLE_PONT_JSON }}"
+      FORMULAIRE_GEMINI: "${{ secrets.FORMULAIRE_GEMINI }}"   # 12/12 : formulaire qui réveille Gemini (Studio)
       GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
       GROQ_API_KEY: "${{ secrets.GROQ_API_KEY }}"
       MISTRAL_API_KEY: "${{ secrets.MISTRAL_API_KEY }}"

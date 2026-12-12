@@ -226,14 +226,28 @@ CARTE_VUE = (97, 289)                    # ce que la carte occupe vraiment dans 
 CARTE_Y = (1152, 1010, 1300, 860, 620)   # hauteurs possibles du calque, de la préférée (sous l'action) à la dernière
 
 
-def hauteur_carte(plans, a, b, marge=75):
+DEMI_SOUS = 60                           # demi-hauteur d'un sous-titre d'une ligne quand sa vraie boîte n'est pas connue
+
+
+def hauteur_carte(plans, a, b, marge=75, sous=None, zones=None):
     """11/12 (image regardée en grand : la carte « J'aime » posée SUR le sous-titre « NEUF CENT ») : la carte prend la
-    première hauteur dont la partie visible reste à plus de `marge` px du centre de tout sous-titre affiché pendant
-    qu'elle est là (hauteur du plan : `_y`, 960 par défaut). → y du calque."""
-    ys = [q.get("_y") or 960 for q in plans or [] if q.get("_debut") is not None and q.get("_fin") is not None
-          and q["_debut"] < b and q["_fin"] > a and q.get("type") not in ("titre", "fiche")]
-    def libre(y): return all(c < y + CARTE_VUE[0] - marge or c > y + CARTE_VUE[1] + marge for c in ys)
-    return next((y for y in CARTE_Y if libre(y)), CARTE_Y[0])
+    première hauteur dont la partie visible reste à plus de `marge` px de tout sous-titre affiché pendant qu'elle est là.
+    12/12 (Lloris, Antonelli, Bakole : carte encore posée sur les sous-titres) : la hauteur du plan (`_y`) n'est pas
+    toujours celle du sous-titre : pendant un plan 3D, sous un score ou à côté de notre fiche, l'habillage le déplace.
+    `sous` = les VRAIES boîtes posées par l'habillage [(début, fin, centre y, demi-hauteur)] ; `zones` = nos propres
+    éléments [(début, fin, y haut, y bas)] (fiche, compteur, titre), que la carte ne couvre pas non plus.
+    Rien de libre : la hauteur la plus éloignée de tout. → y du calque."""
+    if sous: boites = [(y - d, y + d) for s, e, y, d in sous if s < b and e > a]
+    else: boites = [((q.get("_y") or 960) - DEMI_SOUS, (q.get("_y") or 960) + DEMI_SOUS) for q in plans or []
+                    if q.get("_debut") is not None and q.get("_fin") is not None
+                    and q["_debut"] < b and q["_fin"] > a and q.get("type") not in ("titre", "fiche")]
+    nos = [(h, bb) for d, f, h, bb in zones or [] if d < b and f > a]
+    def ecart(y, bs):                    # px entre la partie visible de la carte et la boîte la plus proche (< 0 : dessus)
+        haut, bas = y + CARTE_VUE[0], y + CARTE_VUE[1]
+        return min((max(h - bas, haut - bb) for h, bb in bs), default=10 ** 6)
+    libre = next((y for y in CARTE_Y if ecart(y, boites) >= marge and ecart(y, nos) >= 20), None)
+    if libre is not None: return libre
+    return max(CARTE_Y, key=lambda y: (min(ecart(y, boites) - marge, ecart(y, nos) - 20), -CARTE_Y.index(y)))
 
 
 def ajouter(mp4, v=None, mots=None):
@@ -266,7 +280,15 @@ def ajouter(mp4, v=None, mots=None):
         clic = Path(__file__).resolve().parent.parent / "sons" / "sfx" / "click.mp3"
         ms = int((a + T_APPUI) * 1000)
         # la carte se pose SOUS l'action, au-dessus des sous-titres (avant : en plein milieu de l'image, sur l'action)
-        y = hauteur_carte((v or {}).get("_plans"), a, b) if carte else int(H * 0.66) - CH // 2
+        zones = None
+        try:
+            from .habillage_html import zones_prises
+            zones = zones_prises((v or {}).get("_plans") or [])
+        except Exception: pass
+        y = hauteur_carte((v or {}).get("_plans"), a, b, sous=(v or {}).get("_sous"), zones=zones) if carte else int(H * 0.66) - CH // 2
+        if v is not None and carte:      # gardé dans la fiche : le contrôle vérifie la carte sans réouvrir la vidéo
+            v["appel_pose"] = {"debut": round(a, 2), "fin": round(b, 2), "haut": y + CARTE_VUE[0], "bas": y + CARTE_VUE[1],
+                               "sous": [list(s) for s in (v.get("_sous") or []) if s[0] < b and s[1] > a]}
         filtre = (f"[1:v]setpts=PTS+{a:.3f}/TB[b];[0:v][b]overlay=x=({W}-{cw})/2:y={y}:eof_action=pass:"
                   f"enable='between(t,{a:.3f},{b:.3f})'[v]")
         entrees = ["-i", str(mp4), "-i", str(mov)]

@@ -186,11 +186,72 @@ def reponses_relais():
     except Exception: return ""
 
 
+_FORMULAIRE = {}
+
+
+def _formulaire():
+    """12/12 (créateur, Workspace Studio) : le formulaire Google « Squabot » du créateur réveille Gemini tout de suite
+    (flux Studio : réponse au formulaire → « Demander à Gemini » → texte ajouté au Doc « Passerelle »). Son lien est un
+    secret (FORMULAIRE_GEMINI) : il n'est JAMAIS écrit dans les journaux (dépôt public). → (adresse d'envoi, champ) ou None."""
+    if "f" in _FORMULAIRE: return _FORMULAIRE["f"]
+    _FORMULAIRE["f"] = None
+    lien = os.environ.get("FORMULAIRE_GEMINI", "").strip()
+    if not lien: return None
+    import requests
+    if "forms.gle/" in lien:                 # lien court (bouton « Envoyer » du téléphone) : on suit la redirection
+        try: lien = requests.get(lien, timeout=30).url
+        except Exception as e:
+            print("  formulaire Gemini injoignable :", type(e).__name__, flush=True); return None
+    m = re.search(r"/forms/d/e/([\w-]+)", lien)
+    if not m:
+        print("  formulaire Gemini : le secret n'est pas un lien de formulaire « /forms/d/e/… » (à revoir)", flush=True); return None
+    base = f"https://docs.google.com/forms/d/e/{m.group(1)}"
+    try: r = requests.get(base + "/viewform", timeout=30)
+    except Exception as e:
+        print("  formulaire Gemini injoignable :", type(e).__name__, flush=True); return None
+    if r.status_code != 200 or "accounts.google.com" in r.url:
+        print(f"  formulaire Gemini : refusé ({r.status_code}) ; s'il exige une connexion, désactiver « Limiter à 1 réponse »", flush=True)
+        return None
+    champ = champ_formulaire(r.text)
+    if not champ: print("  formulaire Gemini : question introuvable dans la page", flush=True); return None
+    _FORMULAIRE["f"] = (base + "/formResponse", champ)
+    return _FORMULAIRE["f"]
+
+
+def champ_formulaire(page):
+    """Nom du champ (« entry.N ») de la première question d'une page de formulaire Google, ou None."""
+    d = re.search(r"FB_PUBLIC_LOAD_DATA_\s*=\s*(.*?);\s*</script>", page, re.S)
+    if d:
+        try:
+            for q in json.loads(d.group(1))[1][1] or []:
+                if q and len(q) > 4 and q[4]: return f"entry.{q[4][0][0]}"
+        except Exception: pass
+    m = re.search(r'name="(entry\.\d+)"', page)
+    return m.group(1) if m else None
+
+
+def reveiller_gemini(texte):
+    """Envoie la demande ENTIÈRE au formulaire : Studio lance Gemini aussitôt (plus d'attente du prochain passage
+    programmé). Jamais bloquant ; aucun lien imprimé. → True si le formulaire a pris la demande."""
+    f = _formulaire()
+    if not f: return False
+    import requests
+    try:
+        r = requests.post(f[0], data={f[1]: texte, "fvv": "1", "pageHistory": "0"}, timeout=60)
+        ok = r.status_code == 200 and "accounts.google.com" not in r.url
+        print(f"  Gemini réveillé par le formulaire : {'oui' if ok else f'non ({r.status_code})'}", flush=True)
+        return ok
+    except Exception as e:
+        print("  formulaire Gemini :", type(e).__name__, flush=True); return False
+
+
 def ecrire(texte, s=None, complet=None, doc=True):
     if texte.startswith("QUESTION") and deja_posee(texte):
         print("  question déjà posée (réponse en mémoire), pas renvoyée", flush=True); return
     dans_boite = en_boite(texte, complet)
-    if os.environ.get("SQUABOT_SANS_DOC") == "1" or not doc: return    # relais seul : rien n'est écrit dans le Doc
+    if os.environ.get("SQUABOT_SANS_DOC") == "1": return    # relais seul : rien n'est écrit dans le Doc
+    reveiller_gemini(complet or texte)       # 12/12 : Gemini réveillé tout de suite par le formulaire (flux Studio)
+    if not doc: return
     # 12/12 (leçon gemini-chat-ecrit-aussi, créateur : « si t'as besoin de Gemini parle avec lui via sa passerelle ») :
     # pendant le relais, les demandes de script n'allaient plus du tout au chat Gemini (quota gardé « pour regarder les
     # vidéos ») alors que son forfait était à 0 %. Elles vont désormais aux DEUX : le premier qui répond écrit le créneau,

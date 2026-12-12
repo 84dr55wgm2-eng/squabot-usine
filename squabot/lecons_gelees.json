@@ -3781,5 +3781,25 @@
   "motif": "contredit le créateur|anti-cta|supprimer abonne|décision du créateur",
   "depuis": "2026-12-12 23:20",
   "statut": "reglee"
+ },
+ "carte-lit-la-vraie-place-du-sous-titre": {
+  "id": "carte-lit-la-vraie-place-du-sous-titre",
+  "symptome": "12/12, verdicts du relais (Lloris, Antonelli, Bakole) : la carte d'action posée sur les sous-titres pendant les plans 3D, malgré la leçon carte-jamais-sur-le-sous-titre du 11/12. La carte lisait la hauteur du plan (_y) alors que l'habillage déplace le sous-titre (plan 3D, score, nos fiches).",
+  "regle": "La carte d'action lit la vraie boîte de chaque sous-titre posée par l'habillage, jamais la hauteur du plan : boîte entière + 75 px ; nos fiches, compteurs et titres + 20 px ; rien de libre : la hauteur la plus éloignée de tout. La fiche de la vidéo garde où la carte s'est posée (appel_pose).",
+  "garde": "habillage_html.composition (v[\"_sous\"]), appel.hauteur_carte(sous=, zones=), appel.ajouter (appel_pose) ; test_carte_lit_la_vraie_place_du_sous_titre.",
+  "etape": "montage",
+  "motif": "carte.{0,25}sur les sous-titres",
+  "depuis": "2026-12-13 00:25",
+  "statut": "reglee"
+ },
+ "gemini-reveille-par-formulaire": {
+  "id": "gemini-reveille-par-formulaire",
+  "symptome": "12/12 : Gemini ne lisait le Doc « Passerelle » qu'aux 6 passages programmés (jusqu'à 5 h d'attente par demande). Le créateur a trouvé Workspace Studio sur son compte : déclencheur « À réception d'une réponse à un formulaire » → « Demander à Gemini » → réponse ajoutée au Doc « Passerelle ».",
+  "regle": "Chaque demande à Gemini part aussi, entière, dans le formulaire « Squabot » du créateur, même quand le Doc est plein : le flux Studio lance Gemini aussitôt. Le lien du formulaire est un secret (FORMULAIRE_GEMINI), jamais imprimé ; son absence ne bloque ni l'écriture ni le lancement d'un atelier.",
+  "garde": "passerelle._formulaire, passerelle.champ_formulaire, passerelle.reveiller_gemini (appelé par passerelle.ecrire) ; secret dans les ateliers qui écrivent à Gemini ; outils/lancer.FACULTATIFS ; test_gemini_reveille_par_formulaire.",
+  "etape": "redaction",
+  "motif": "gemini ne répond pas|attente de gemini|passerelle muette",
+  "depuis": "2026-12-13 00:25",
+  "statut": "reglee"
  }
 }

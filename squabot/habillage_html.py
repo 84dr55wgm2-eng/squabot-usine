@@ -539,6 +539,11 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             "des", "à", "au", "en", "il", "elle", "on", "ce", "cette", "son", "sa", "ses", "avec", "pour", "par"}
     serif_avant = False
     base = _base(v)
+    # 12/12 (carte « abonne-toi » encore posée sur les sous-titres) : on garde la VRAIE boîte de chaque sous-titre
+    # (début, fin, centre y, demi-hauteur) pour que la carte d'action et le contrôle lisent la même place que l'image
+    sous = []
+    m_bas = re.search(r"\.sous\{[^}]*?bottom:(\d+)px", st.get("css", ""))
+    bas_css = int(m_bas.group(1)) if m_bas else None
     for g, idx in enumerate(groupes):
         fort = next((i for i in idx if _est_cle(mots[i]["w"], cles)), None) if st.get("mot_fort") else None   # un seul mot fort par segment
         spans = "".join(f'<span class="{"cle" if (i == fort if st.get("mot_fort") else _n(mots[i]["w"]) in cles) else ""}" id="w{i}">{_e(mots[i]["w"].strip(".,!?;:…«»"))}</span>' for i in idx)
@@ -567,11 +572,18 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             corps.append(f'<div class="sous {classe}" id="g{g}"{pos}><span class="boite"{coul}>{spans}</span></div>')
             b = min(b, b - 0.066) if g + 1 < len(groupes) else b       # le suivant arrive 2 images en avance : jamais 2 boîtes à la fois
             js.append(f'tl.set("#g{g}",{{opacity:1}},{max(0, a - 0.066):.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')   # changement sec, 2 images en avance
+            lignes = 1 + len(" ".join(mots[i]["w"] for i in idx)) // 20
+            sous.append((round(max(0, a - 0.066), 2), round(b, 2), int(y), int((lignes * 84 * (float(k) if k else 1.0) + 24) / 2)))
             continue
+        if bas_css is not None:                      # styles « mot à mot » : boîte collée en bas (bottom en CSS)
+            lignes = 1 + len(" ".join(mots[i]["w"] for i in idx)) // 20
+            demi = int((lignes * 78 + 20) / 2)
+            sous.append((round(a, 2), round(b, 2), 1920 - bas_css - demi, demi))
         corps.append(f'<div class="sous" id="g{g}">{spans}</div>')
         js.append(f'tl.set("#g{g}",{{opacity:1}},{a:.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')
         for i in idx:
             js.append(f'tl.fromTo("#w{i}",{{scale:.6,opacity:0}},{{scale:1,opacity:1,duration:.12,ease:"back.out(3)"}},{mots[i]["s"]:.2f});')
+    if isinstance(v, dict): v["_sous"] = sous
     js.append('window.__timelines=window.__timelines||{};window.__timelines["root"]=tl;')
     return ("<!doctype html><html><head><meta charset=\"utf-8\"><style>"
             "@font-face{font-family:Noir;src:url(Noir.otf)}@font-face{font-family:Mono;src:url(Mono.ttf)}"

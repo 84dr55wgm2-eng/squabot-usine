@@ -8,6 +8,7 @@ jobs:
     timeout-minutes: 15
     env:
       GOOGLE_PONT_JSON: ${{ secrets.GOOGLE_PONT_JSON }}
+      FORMULAIRE_GEMINI: ${{ secrets.FORMULAIRE_GEMINI }}   # 12/12 : formulaire qui réveille Gemini (Studio)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

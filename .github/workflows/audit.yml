@@ -10,6 +10,7 @@ jobs:
     timeout-minutes: 30
     env:
       GOOGLE_PONT_JSON: ${{ secrets.GOOGLE_PONT_JSON }}
+      FORMULAIRE_GEMINI: ${{ secrets.FORMULAIRE_GEMINI }}   # 12/12 : formulaire qui réveille Gemini (Studio)
       SQUABOT_DONNEES: donnees
       GITHUB_TOKEN: ${{ github.token }}
       SQUABOT_TOKEN: ${{ secrets.SQUABOT_TOKEN }}

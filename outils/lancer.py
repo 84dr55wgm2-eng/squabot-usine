@@ -50,9 +50,13 @@ def verifier(atelier, entrees=None, racine=USINE):
     return pb
 
 
+# 12/12 : secrets dont l'absence ne casse pas l'atelier (le code s'en passe) : jamais un motif de refus du lancement
+FACULTATIFS = {"FORMULAIRE_GEMINI"}
+
+
 def secrets_utilises(atelier, racine=USINE):
     txt = (Path(racine) / ".github" / "workflows" / atelier).read_text()
-    return sorted(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", txt)) - {"GITHUB_TOKEN"})
+    return sorted(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", txt)) - {"GITHUB_TOKEN"} - FACULTATIFS)
 
 
 def _sh(*cmd, cwd=None):
