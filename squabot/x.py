@@ -497,11 +497,17 @@ def telecharger(url, dossier):
         if any(f.endswith(".mp4") for f in repris):
             print(f"  clip repris de la réserve : {len(repris)} fichier(s), rien demandé à 𝕏", flush=True)
             return sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
-    conf = _conf()
+    # 12/12 (veille TikTok / Instagram sans compte) : hors 𝕏, ni session ni cookie : la page publique seulement
+    if est_x(url): conf = _conf()
+    else:
+        _f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); json.dump({}, _f); _f.close(); conf = _f.name
+    reseau = bool(re.search(r"//(www\.|m\.|vm\.)?(tiktok|instagram)\.com/", url))
     bloque = False
     try:    # 05/12 : un gallery-dl bloqué (TimeoutExpired) faisait planter toute la fabrication ; yt-dlp prend le relais
-        g = subprocess.run(["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
-                           capture_output=True, text=True, timeout=600)
+        # TikTok / Instagram : yt-dlp seul (gallery-dl y ajoute couvertures et avatars, que le bot prendrait pour des photos du post)
+        g = subprocess.CompletedProcess([], 0, "", "") if reseau else subprocess.run(
+            ["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
+            capture_output=True, text=True, timeout=600)
         if g.returncode and not any(dossier.iterdir()): print("  gallery-dl :", (g.stderr or "")[-160:], flush=True)
         if est_x(url) and REFUS_COMPTE.search(g.stderr or ""): noter_compte(False, REFUS_COMPTE.search(g.stderr).group(0) + " (téléchargement d'un clip)")
     except subprocess.TimeoutExpired:
@@ -513,17 +519,18 @@ def telecharger(url, dossier):
     # 11/12 : sur 𝕏, une vidéo déjà en 720p ou plus n'est pas redemandée une deuxième fois par yt-dlp (deux appels par clip)
     assez = est_x(url) and videos and not bloque and all(min(_dimensions(f)) >= 720 for f in videos)
     if assez: print("  gallery-dl a déjà la bonne qualité : pas de deuxième téléchargement", flush=True)
-    if not assez and (videos or "/video/" in url or "tiktok.com" in url or bloque or (reddit and not any(dossier.iterdir()))):
+    if not assez and (videos or "/video/" in url or reseau or bloque or (reddit and not any(dossier.iterdir()))):
         tmp = Path(tempfile.mkdtemp())
         try:
-            r = subprocess.run(["yt-dlp", "--cookies", _cookies_netscape(), "-f", "bv*+ba/b", "--merge-output-format", "mp4",
-                                "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--no-playlist" if ("/video/" in url or "tiktok.com" in url or reddit) else "--yes-playlist",
+            r = subprocess.run(["yt-dlp", *(["--cookies", _cookies_netscape()] if est_x(url) else []), "-f", "bv*+ba/b", "--merge-output-format", "mp4",
+                                "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--no-playlist" if ("/video/" in url or reseau or reddit) else "--yes-playlist",
                                 "--quiet", "--no-warnings", url], capture_output=True, text=True, timeout=600)
         except subprocess.TimeoutExpired:
             r = subprocess.CompletedProcess([], 1, "", "yt-dlp : délai dépassé")
         meilleures = sorted(tmp.glob("*.mp4"))
         for k, f in enumerate(meilleures):
-            cible = videos[k] if k < len(videos) else dossier / f"{url.rstrip('/').split('/status/')[-1].split('/')[0].split('?')[0]}_{k + 1}.mp4"
+            nom = url.rstrip('/').split('/status/')[-1].split('/')[0].split('?')[0] if est_x(url) else re.sub(r"[^\w-]", "", url.split("?")[0].rstrip("/").split("/")[-1])[:40] or "clip"
+            cible = videos[k] if k < len(videos) else dossier / f"{nom}_{k + 1}.mp4"
             if not cible.exists() or _qualite(f) > _qualite(cible):
                 shutil.move(str(f), cible)
                 print(f"  yt-dlp : meilleure version gardée ({_qualite(cible)[0]}p)", flush=True)
@@ -803,7 +810,8 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True):
     deja = set()
     for f in (config.RACINE / "data" / "videos").glob("*/video.json"):
         v = json.loads(f.read_text())
-        deja |= {s.rstrip("/").split("/")[-1] for s in (v.get("sources") or []) if "x.com/" in str(s)}
+        deja |= {s.split("?")[0].rstrip("/").split("/")[-1] for s in (v.get("sources") or [])
+                 if re.search(r"(x|tiktok|instagram)\.com/", str(s))}
     limite = datetime.datetime.utcnow() - datetime.timedelta(hours=heures)
     choix = {}
     for cid, c in config.comptes().items():
@@ -818,6 +826,11 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True):
             acceptes = {c.get("theme")} | set(th.get("categories_x") or [])   # thème large : plusieurs catégories de veille
             if p.get("chaine") not in (None, cid) or (p.get("theme") not in acceptes and p.get("chaine") != cid): continue
             txt = p.get("texte") or ""   # 07/12 (leçon sujet-du-theme) : le sujet de la chaîne est vérifié par le code
+            if c.get("sport_seul"):                                 # 12/12 : un média poste tous les sports (L'Équipe) :
+                from . import redacteur as _r                       # le foot à la chaîne foot, le reste à la chaîne multisport
+                foot = bool(_r.FOOT.search(txt) or _r.FOOT_SIGLES.search(txt))
+                if c["sport_seul"] == "hors-foot" and foot: continue
+                if c["sport_seul"] == "foot" and not foot and _r.AUTRE_SPORT.search(txt): continue
             if th.get("sujet_interdit") and re.search(th["sujet_interdit"], txt, re.I): continue
             if th.get("mots_requis_x") and not re.search(th["mots_requis_x"], txt, re.I): continue
             exclus = th.get("exclure") or []

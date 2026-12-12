@@ -3181,5 +3181,15 @@
   "motif": "decision non appliquee",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "veille-sans-compte": {
+  "id": "veille-sans-compte",
+  "symptome": "Compte 𝕏 du bot suspendu le 11/12 : la veille ne rendait plus aucun clip, le rédacteur n'avait plus de matière.",
+  "regle": "Une source de clips ne dépend jamais d'un seul compte. Les médias publient les mêmes clips sur TikTok et Instagram : le bot les lit par les accès GRATUITS de Monid (jamais un accès payant), prend la vidéo sur la page publique sans session ni cookie, et une panne 𝕏 n'écarte que les clips 𝕏.",
+  "garde": "reseaux.suivre (sources/reseaux.yaml, 6 h entre deux lectures, réserve sous la limite gratuite, pseudo introuvable abandonné) ; x.telecharger sans session hors 𝕏 ; redacteur.clips_disponibles ; test_veille_sans_compte",
+  "etape": "veille",
+  "motif": "source 𝕏 en panne",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

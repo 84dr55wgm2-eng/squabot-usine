@@ -1,0 +1,28 @@
+name: Essai veille réseaux
+# 12/12 : preuve que la veille TikTok / Instagram (Monid gratuit) rend des posts ET que le fichier vidéo se télécharge
+# depuis la page publique, sans compte. À la demande seulement. Le journal ne montre ni lien ni texte de post.
+on:
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SQUABOT_DONNEES: donnees
+      MONID_API_KEY: "${{ secrets.MONID_API_KEY }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: bash outils/installer.sh ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp==2026.11.23 gallery-dl==1.32.21
+      - run: python -m squabot reseaux essai
+      - if: always()
+        run: |
+          cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/monid data/x 2>/dev/null; git diff --cached --quiet && exit 0
+          git commit -qm "Essai veille réseaux [skip ci]"
+          for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q && exit 0; sleep $((i * 5)); done
+          exit 1

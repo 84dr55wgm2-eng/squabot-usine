@@ -275,6 +275,10 @@ def main(a):
     elif cmd == "ia-sonde":                         # 11/12 : qui répond vraiment parmi les IA de texte
         from .llm import sonde
         sonde()
+    elif cmd == "reseaux":                          # 12/12 : veille TikTok / Instagram sans compte (Monid gratuit)
+        from . import reseaux
+        if a[1:2] == ["essai"]: reseaux.suivre(); reseaux.essai()
+        else: reseaux.suivre()
     elif cmd == "monid-essai":                      # 11/12 : premier contact avec Monid (lectures publiques gratuites)
         from .monid import inventaire
         inventaire()

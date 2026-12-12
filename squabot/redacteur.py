@@ -82,8 +82,8 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     panne = _x.compte_ko()              # 10/12 : compte 𝕏 refusé → ses clips ne se téléchargent plus : on n'écrit pas dessus
     if panne: print(f"  source 𝕏 en panne depuis {panne.get('depuis')} UTC ({panne.get('motif', '')[:60]}) : clips 𝕏 laissés de côté", flush=True)
     for f in reversed(cand[-3:]):
-        if panne: break
         for p in json.loads(f.read_text()).get(cid, []):
+            if panne and _x.est_x(p["url"]): continue       # 12/12 : la panne 𝕏 n'écarte que les clips 𝕏 (TikTok, Instagram restent)
             if p["id"] in vus_ids or _cle(p["url"]) in utilises: continue
             vu, d = _vu(p["url"])
             if not vu or not any(m.get("type") == "video" for m in vu.get("medias", [])): continue
