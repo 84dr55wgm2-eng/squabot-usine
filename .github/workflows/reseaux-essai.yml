@@ -3,6 +3,8 @@ name: Essai veille réseaux
 # depuis la page publique, sans compte. À la demande seulement. Le journal ne montre ni lien ni texte de post.
 on:
   workflow_dispatch:
+    inputs:
+      quoi: {description: "essai (TikTok, Instagram) ou essai-x (𝕏 sans compte)", default: essai}
 permissions: {contents: read}
 jobs:
   essai:
@@ -18,7 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: bash outils/installer.sh ffmpeg && pip install -q PyYAML==6.0.3 yt-dlp==2026.12.6 gallery-dl==1.32.21
-      - run: python -m squabot reseaux essai
+      - env: {QUOI: "${{ inputs.quoi || 'essai' }}"}
+        run: python -m squabot reseaux "$QUOI"
       - if: always()
         run: |
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com

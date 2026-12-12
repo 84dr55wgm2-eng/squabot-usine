@@ -3251,5 +3251,15 @@
   "motif": "moins de 3 vidéos prévues dans la journée",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "panne-x-sans-clips-x": {
+  "id": "panne-x-sans-clips-x",
+  "symptome": "12/12 : 𝕏 coupé depuis le 11/12 (compte suspendu), mais les 60 clips candidats du jour étaient tous sur 𝕏 (vieux posts très aimés) : les 369 clips TikTok / Instagram de la veille ne devenaient jamais candidats. Le rédacteur cherchait encore sur 𝕏 pour l'actu et écrivait des scripts sur des clips qu'on ne peut plus télécharger (WTF Club 17 h 30, Frigo Drama, Glitch2fou) : 1 à 2 vidéos par jour au lieu de 3.",
+  "regle": "Pendant une panne 𝕏, un clip 𝕏 ne sert que s'il est déjà dans la réserve ; il ne prend jamais la place d'un clip TikTok / Instagram ; aucune recherche 𝕏 ; un script pas encore fabriqué dont tous les clips sont perdus est jeté et son créneau réécrit tout de suite.",
+  "garde": "x.clip_perdu (𝕏 + panne + absent de la réserve) ; x.candidats, redacteur.clips_disponibles et redacteur.clips_actu l'écartent ; clips_actu ne lance plus x.chercher en panne ; redacteur.jeter_clips_perdus passe avant de compter les créneaux ; test_panne_x_sans_clips_x.",
+  "etape": "ecriture",
+  "motif": "clip 𝕏 intéléchargeable",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

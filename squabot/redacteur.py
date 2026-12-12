@@ -83,7 +83,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     if panne: print(f"  source 𝕏 en panne depuis {panne.get('depuis')} UTC ({panne.get('motif', '')[:60]}) : clips 𝕏 laissés de côté", flush=True)
     for f in reversed(cand[-3:]):
         for p in json.loads(f.read_text()).get(cid, []):
-            if panne and _x.est_x(p["url"]): continue       # 12/12 : la panne 𝕏 n'écarte que les clips 𝕏 (TikTok, Instagram restent)
+            if panne and _x.clip_perdu(p["url"], panne): continue   # 12/12 : la panne 𝕏 n'écarte que les clips 𝕏 hors réserve
             if p["id"] in vus_ids or _cle(p["url"]) in utilises: continue
             vu, d = _vu(p["url"])
             if not vu or not any(m.get("type") == "video" for m in vu.get("medias", [])): continue
@@ -233,12 +233,15 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
     quand = quand or dt.datetime.utcnow()
     limite = quand - dt.timedelta(days=5)     # « since: » : sinon 𝕏 renvoie surtout de vieux posts populaires
     trouves = {}
+    panne = x.compte_ko()                     # 12/12 (leçon panne-x-sans-clips-x) : clips 𝕏 intéléchargeables → ni veille 𝕏 ni recherche 𝕏
+    if panne: print(f"  source 𝕏 en panne depuis {panne.get('depuis')} UTC : clips de l'événement cherchés dans TikTok / Instagram", flush=True)
     # 1) la veille 𝕏 du bot (médias suivis : RMC, L'Équipe, beIN, Cerfia…) : les meilleurs clips y sont déjà
     _norm = _norm_slug
     mots, noms = mots_du_sujet(requetes, sujet, [a["titre"] for a in arts[:3]])
     for fx in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-8:]:
         for p in json.loads(fx.read_text()):
             if not any(m["type"] == "video" for m in p.get("medias", [])) or _cle(p["url"]) in utilises: continue
+            if panne and x.clip_perdu(p.get("url"), panne): continue
             try:
                 if not (limite <= dt.datetime.fromisoformat(str(p["date"])[:19]) <= quand + dt.timedelta(days=1)): continue
             except ValueError: continue
@@ -247,8 +250,14 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
             if len(communs) >= 2 and (p.get("likes") or 0) >= 20:
                 tele = 3 if re.search(r"r[ée]sum[ée]|highlights|temps forts|extended|the try|l'essai|le but|goal", p.get("texte") or "", re.I) else 1
                 trouves[p["id"]] = {**p, "likes": (p.get("likes") or 0) * len(communs) * tele}
-    print(f"  veille 𝕏 : {len(trouves)} clip(s) du sujet (mots : {sorted(mots)[:12]})", flush=True)
-    for q in requetes:
+    print(f"  veille ({"TikTok, Instagram" if panne else "𝕏, TikTok, Instagram"}) : {len(trouves)} clip(s) du sujet (mots : {sorted(mots)[:12]})", flush=True)
+    if panne and x.sans_compte_prouve():      # 12/12 (créateur) : 𝕏 sans compte → la recherche gratuite de Monid repère les clips
+        from . import monid
+        for q in requetes[:2]:
+            for p in monid.x_chercher(q, apres=f"{limite:%Y-%m-%d}"):
+                if _cle(p["url"]) in utilises or p["id"] in trouves: continue
+                trouves[p["id"]] = {**p, "likes": max(p.get("likes") or 0, 10)}
+    for q in ([] if panne else requetes):
         try: posts = x.chercher(q, 30, depuis=f"{limite:%Y-%m-%d}")
         except SystemExit as e: print(" ", e, flush=True); return []
         except Exception as e: print(f"  recherche « {q} » : {str(e)[:120]}", flush=True); continue
@@ -1143,6 +1152,30 @@ def jeter_hors_theme(vids):
     return jetes
 
 
+CLIP_SOURCE = re.compile(r"//(www\.|mobile\.|m\.|vm\.)?(x|twitter|tiktok|instagram|reddit)\.com/|//v\.redd\.it/")
+
+
+def jeter_clips_perdus(vids):
+    """12/12 (leçon panne-x-sans-clips-x) : compte 𝕏 suspendu → un script pas encore fabriqué dont TOUS les clips sont
+    sur 𝕏 et absents de la réserve ne pourra jamais être monté (la fabrique perdrait 20 min pour une vidéo sans images).
+    Il est jeté avant de compter les créneaux et le créneau se réécrit tout de suite (règle 2)."""
+    from . import x as _x
+    panne = _x.compte_ko()
+    if not panne: return []
+    jetes = []
+    for v in vids:
+        if v.get("statut") != "a_fabriquer" or v.get("youtube_id") or v.get("statut_force"): continue
+        clips = [u for u in v.get("sources") or [] if CLIP_SOURCE.search(str(u))]
+        perdus = [u for u in clips if _x.clip_perdu(u, panne)]
+        if not perdus or len(perdus) < len(clips): continue
+        v.update(statut="rejete", rejet=f"clip(s) 𝕏 intéléchargeable(s) : compte suspendu depuis {panne.get('depuis')} UTC et "
+                                        f"{len(perdus)} clip(s) absent(s) de la réserve (avant de compter les créneaux)")
+        f = config.RACINE / "data" / "videos" / str(v.get("id")) / "video.json"
+        if f.exists(): f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+        jetes.append(v.get("id")); print(f"  {v.get('id')} jetée : {v['rejet'][:150]}", flush=True)
+    return jetes
+
+
 def rediger(jours=3, max_par_chaine=3):
     try:                                  # le bot apprend de ses rejets avant d'écrire (leçons, régressions)
         from . import lecons
@@ -1151,6 +1184,7 @@ def rediger(jours=3, max_par_chaine=3):
     except Exception as e: print("leçons :", e, flush=True)
     vids = videos()
     jeter_hors_theme(vids)
+    jeter_clips_perdus(vids)
     utilises = deja_utilises(vids)
     refusee = {"clips": set(), "sujets": set()}
     try:                                  # 10/12 : ce qu'un conseiller a refusé d'écrire n'est pas reproposé (7 jours)

@@ -2,7 +2,7 @@
 transcription). 11/12, créateur : « ils proposent bien plus encore ». On n'appelle que leur API officielle, avec notre clé
 (secret MONID_API_KEY) ; on n'installe pas leur outil. Le gratuit a une limite (50 appels/heure, 200/jour) : le bot
 s'arrête AVANT, il ne paie jamais."""
-import datetime as dt, json, os, urllib.error, urllib.request
+import datetime as dt, re, json, os, urllib.error, urllib.request
 from . import config
 
 BASE = "https://api.monid.ai/v1"
@@ -211,6 +211,51 @@ def recherche(q, n=5, envoyer=None):
     for r in out:
         if r["lien"] not in vus: vus.add(r["lien"]); uniques.append(r)
     return uniques[:n]
+
+
+X_RESERVE_VEILLE = 60    # 12/12 : la recherche 𝕏 laisse toujours 60 lancements du jour à la veille TikTok / Instagram
+
+
+def _posts_x(x, out):
+    """Les posts 𝕏 d'une réponse de /free/x/search (id, url, author, text, likes…), où qu'ils soient rangés."""
+    if isinstance(x, dict):
+        url = str(x.get("url") or "")
+        if re.search(r"//(www\.)?(x|twitter)\.com/[^/]+/status/\d+", url) and (x.get("text") is not None or x.get("id")):
+            out.append(x)
+        else:
+            for v in x.values(): _posts_x(v, out)
+    elif isinstance(x, list):
+        for v in x: _posts_x(v, out)
+
+
+def x_chercher(q, apres=None, n=10, envoyer=None):
+    """12/12 (compte 𝕏 suspendu ; créateur : « utilise Monid intelligemment pour repérer les clips ») : recherche GRATUITE
+    de posts 𝕏 publics (sft /free/x/search, par Google : 10 posts au plus, pas forcément les plus récents). → posts au
+    format de la veille (x.lire_compte) ; seuls ceux dont la vignette est celle d'une vidéo sont rendus. Ne lance rien
+    s'il ne reste pas X_RESERVE_VEILLE lancements gratuits du jour pour la veille TikTok / Instagram."""
+    j, h = reste("sft")
+    if j <= X_RESERVE_VEILLE or h <= 5:
+        print(f"  recherche 𝕏 gratuite : quota gardé pour la veille (reste {j} aujourd'hui, {h} cette heure)", flush=True)
+        return []
+    acces = {"provider": "sft", "endpoint": "/free/x/search"}
+    if _notice("x_recherche", acces, envoyer) is None: return []
+    requete = " ".join(str(q).split())[:250] + (f" after:{apres}" if apres else "")
+    code, rep = _lancer("x_recherche", acces, {"query": requete, "limit": max(1, min(10, int(n)))}, envoyer)
+    trouves = []; _posts_x(rep, trouves)
+    out = []
+    for v in trouves:
+        url = str(v.get("url")).split("?")[0]
+        vignette = str(v.get("thumbnailUrl") or v.get("thumbnail") or "")
+        if not re.search(r"video_thumb|amplify_video|ext_tw_video", vignette): continue       # pas une vidéo
+        nb = lambda k: v.get(k) if isinstance(v.get(k), (int, float)) else 0
+        auteur = v.get("author")
+        out.append({"id": url.rstrip("/").split("/")[-1], "compte": (auteur.get("handle") or auteur.get("username") or auteur.get("name"))
+                    if isinstance(auteur, dict) else str(auteur or ""), "url": url,
+                    "date": str(v.get("postedAt") or "")[:19].replace("T", " "), "texte": str(v.get("text") or ""), "langue": "",
+                    "likes": nb("likes"), "reposts": nb("reposts"), "reponses": nb("comments"), "vues": nb("views"),
+                    "medias": [{"type": "video", "url": None, "duree": None}], "par": "monid"})
+    print(f"  recherche 𝕏 gratuite : code {code}, {len(trouves)} post(s), {len(out)} vidéo(s)", flush=True)
+    return out
 
 
 def lire(liens, envoyer=None):

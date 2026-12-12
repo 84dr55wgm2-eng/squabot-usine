@@ -222,6 +222,17 @@ def est_x(url):
     return bool(re.search(r"//(www\.|mobile\.)?(x|twitter)\.com/", str(url or "")))
 
 
+def clip_perdu(url, panne=None):
+    """12/12 (leçon panne-x-sans-clips-x) : pendant la panne 𝕏, un clip 𝕏 ne se télécharge plus ; il reste utilisable
+    seulement s'il est déjà dans la réserve (rangé avant la suspension). True = ne pas l'utiliser."""
+    if not est_x(url): return False
+    if panne is None: panne = compte_ko()
+    if not panne: return False
+    if sans_compte_prouve(): return False          # 12/12 : le fichier public se télécharge sans compte (prouvé sur un atelier)
+    from . import reserve
+    return not reserve.contient(url)
+
+
 def lire_compte(pseudo, n=25, conf=None):
     """Derniers posts d'un compte : texte, date, stats, médias."""
     conf = conf or _conf()
@@ -479,6 +490,110 @@ def trop_faible(mp4):
     return min(w, h) < MIN_COTE
 
 
+_INDEX_MEDIAS = [None]
+
+
+def lien_direct(url, fichiers=12):
+    """12/12 (𝕏 sans compte) : adresse publique du fichier vidéo d'un post 𝕏 (serveur video.twimg.com), relevée par la
+    veille avant la suspension (data/x/<jour>.json) → [adresses] ; [] si inconnue."""
+    tid = str(url or "").rstrip("/").split("/")[-1].split("?")[0]
+    if _INDEX_MEDIAS[0] is None:
+        idx = {}
+        for f in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-fichiers:]:
+            try: posts = json.loads(f.read_text())
+            except Exception: continue
+            for p in posts:
+                if p.get("reseau"): continue
+                v = [m["url"] for m in p.get("medias") or [] if m.get("type") == "video" and "video.twimg.com" in str(m.get("url"))]
+                if v: idx[str(p.get("id"))] = v
+        _INDEX_MEDIAS[0] = idx
+    return list(_INDEX_MEDIAS[0].get(tid, []))
+
+
+def sans_compte(url, dossier):
+    """12/12 (créateur : « trouve un moyen de les télécharger ») : compte 𝕏 suspendu → le fichier vidéo d'un post PUBLIC
+    sans aucun compte ni cookie : 1) l'adresse directe déjà relevée par la veille (serveur public video.twimg.com) ;
+    2) yt-dlp par le service public d'intégration des posts (celui des tweets affichés sur les sites : api=syndication).
+    Le journal (public) ne dit que le nombre de fichiers. → [fichiers mp4]."""
+    import urllib.request
+    dossier = Path(dossier); dossier.mkdir(parents=True, exist_ok=True)
+    tid = re.sub(r"\D", "", str(url).rstrip("/").split("/status/")[-1].split("/")[0].split("?")[0]) or "clip"
+    sortie = []
+    for k, lien in enumerate(lien_direct(url), 1):
+        cible = dossier / f"{tid}_{k}.mp4"
+        try:
+            req = urllib.request.Request(lien, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=120) as r, open(cible, "wb") as out: shutil.copyfileobj(r, out)
+            if cible.stat().st_size > 50_000: sortie.append(cible)
+            else: cible.unlink()
+        except Exception as e:
+            print(f"  adresse directe refusée ({type(e).__name__})", flush=True)
+            cible.unlink(missing_ok=True)
+    if sortie:
+        print(f"  𝕏 sans compte : {len(sortie)} vidéo(s) prise(s) à l'adresse publique", flush=True)
+        return [str(f) for f in sortie]
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        r = subprocess.run(["yt-dlp", "--extractor-args", "twitter:api=syndication", "-f", "bv*+ba/b", "--merge-output-format", "mp4",
+                            "-o", str(tmp / "%(autonumber)s.%(ext)s"), "--yes-playlist", "--quiet", "--no-warnings", url],
+                           capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        r = subprocess.CompletedProcess([], 1, "", "délai dépassé")
+    for k, f in enumerate(sorted(tmp.glob("*.mp4")), 1):
+        cible = dossier / f"{tid}_{k}.mp4"; shutil.move(str(f), cible); sortie.append(cible)
+    print(f"  𝕏 sans compte (intégration publique) : {len(sortie)} vidéo(s)"
+          + ("" if sortie else f", yt-dlp : {(r.stderr or '').strip().splitlines()[-1][-120:] if (r.stderr or '').strip() else 'rien'}"), flush=True)
+    return [str(f) for f in sortie]
+
+
+def sans_compte_prouve():
+    """L'essai sur un atelier (essai_sans_compte) a-t-il réellement téléchargé un clip 𝕏 sans compte ? Tant que non, un
+    clip 𝕏 hors réserve reste « perdu » pendant la panne (on n'écrit pas sur une promesse)."""
+    try: return bool(json.loads((config.RACINE / "data" / "analyse" / "monid" / "x_sans_compte.json").read_text()).get("ok"))
+    except Exception: return False
+
+
+def essai_sans_compte(n=2):
+    """Preuve sur un atelier GitHub : n clips 𝕏 de la veille téléchargés sans compte (adresse directe, puis intégration
+    publique seule). Journal : nombres seulement ; bilan dans data/analyse/monid/x_sans_compte.json (dépôt privé)."""
+    posts = []
+    for f in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-3:]:
+        try: posts += [p for p in json.loads(f.read_text()) if not p.get("reseau")]
+        except Exception: pass
+    videos = [p for p in posts if any(m.get("type") == "video" and 4 <= (m.get("duree") or 0) <= 60 for m in p.get("medias") or [])]
+    videos.sort(key=lambda p: -(p.get("likes") or 0))
+    bilan = {"le": datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "direct": [], "integration": []}
+    for k, p in enumerate(videos[:n], 1):
+        d = Path(tempfile.mkdtemp())
+        f = sans_compte(p["url"], d)
+        ligne = {"id": p["id"], "ok": bool(f)}
+        if f: ligne["hauteur"] = _dimensions(f[0])[1]; ligne["octets"] = Path(f[0]).stat().st_size
+        bilan["direct"].append(ligne)
+        print(f"  adresse directe n° {k} : " + (f"{ligne['hauteur']}p, {ligne['octets'] // 1000} ko" if f else "rien"), flush=True)
+    for k, p in enumerate(videos[n:2 * n], 1):            # l'intégration publique seule (sans l'adresse relevée)
+        d = Path(tempfile.mkdtemp())
+        _INDEX_MEDIAS[0] = {**(_INDEX_MEDIAS[0] or {}), str(p["id"]): []}
+        f = sans_compte(p["url"], d)
+        ligne = {"id": p["id"], "ok": bool(f)}
+        if f: ligne["hauteur"] = _dimensions(f[0])[1]; ligne["octets"] = Path(f[0]).stat().st_size
+        bilan["integration"].append(ligne)
+        print(f"  intégration publique n° {k} : " + (f"{ligne['hauteur']}p, {ligne['octets'] // 1000} ko" if f else "rien"), flush=True)
+    try:                                                 # la recherche gratuite de Monid (une seule, journal : nombres)
+        from . import monid
+        r = monid.x_chercher("football", apres=(datetime.date.today() - datetime.timedelta(days=2)).isoformat(), n=10)
+        bilan["recherche_monid"] = {"videos": len(r), "avec_date": sum(1 for p in r if p.get("date"))}
+        if r:                                            # et un clip trouvé ainsi, téléchargé sans compte
+            f = sans_compte(r[0]["url"], Path(tempfile.mkdtemp()))
+            bilan["recherche_monid"]["telecharge"] = bool(f)
+    except Exception as e:
+        bilan["recherche_monid"] = {"erreur": type(e).__name__}
+    bilan["ok"] = any(l["ok"] for l in bilan["direct"] + bilan["integration"])
+    f = config.RACINE / "data" / "analyse" / "monid" / "x_sans_compte.json"
+    f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(bilan, ensure_ascii=False, indent=1))
+    print(f"  𝕏 sans compte : {'prouvé' if bilan['ok'] else 'pas prouvé'}", flush=True)
+    return bilan
+
+
 def telecharger(url, dossier):
     """Médias d'un post dans <dossier> (vidéos mp4 et photos), vidéos dans la MEILLEURE qualité disponible :
     gallery-dl, puis yt-dlp (« bv*+ba/b », la variante au plus fort débit) ; on garde la meilleure des deux."""
@@ -497,15 +612,19 @@ def telecharger(url, dossier):
         if any(f.endswith(".mp4") for f in repris):
             print(f"  clip repris de la réserve : {len(repris)} fichier(s), rien demandé à 𝕏", flush=True)
             return sorted(str(f) for f in dossier.iterdir() if f.suffix.lower() in (".mp4", ".jpg", ".jpeg", ".png", ".webp"))
+    # 12/12 (compte 𝕏 suspendu) : ni gallery-dl ni cookies (refusés) ; le fichier public, sans compte
+    panne_x = est_x(url) and bool(compte_ko())
+    if panne_x: sans_compte(url, dossier)
     # 12/12 (veille TikTok / Instagram sans compte) : hors 𝕏, ni session ni cookie : la page publique seulement
-    if est_x(url): conf = _conf()
+    if panne_x: conf = None
+    elif est_x(url): conf = _conf()
     else:
         _f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); json.dump({}, _f); _f.close(); conf = _f.name
     reseau = bool(re.search(r"//(www\.|m\.|vm\.)?(tiktok|instagram)\.com/", url))
     bloque = False
     try:    # 05/12 : un gallery-dl bloqué (TimeoutExpired) faisait planter toute la fabrication ; yt-dlp prend le relais
         # TikTok / Instagram : yt-dlp seul (gallery-dl y ajoute couvertures et avatars, que le bot prendrait pour des photos du post)
-        g = subprocess.CompletedProcess([], 0, "", "") if reseau else subprocess.run(
+        g = subprocess.CompletedProcess([], 0, "", "") if (reseau or panne_x) else subprocess.run(
             ["gallery-dl", "--config", conf, "-D", str(dossier), "-f", "{tweet_id}_{num}.{extension}", url],
             capture_output=True, text=True, timeout=600)
         if g.returncode and not any(dossier.iterdir()): print("  gallery-dl :", (g.stderr or "")[-160:], flush=True)
@@ -519,7 +638,7 @@ def telecharger(url, dossier):
     # 11/12 : sur 𝕏, une vidéo déjà en 720p ou plus n'est pas redemandée une deuxième fois par yt-dlp (deux appels par clip)
     assez = est_x(url) and videos and not bloque and all(min(_dimensions(f)) >= 720 for f in videos)
     if assez: print("  gallery-dl a déjà la bonne qualité : pas de deuxième téléchargement", flush=True)
-    if not assez and (videos or "/video/" in url or reseau or bloque or (reddit and not any(dossier.iterdir()))):
+    if not panne_x and not assez and (videos or "/video/" in url or reseau or bloque or (reddit and not any(dossier.iterdir()))):
         tmp = Path(tempfile.mkdtemp())
         try:
             r = subprocess.run(["yt-dlp", *(["--cookies", _cookies_netscape()] if est_x(url) else []), "-f", "bv*+ba/b", "--merge-output-format", "mp4",
@@ -816,11 +935,16 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True, r
     choix, themes = {}, config.themes()             # 12/12 : lus une fois (relus pour chaque post : 2 min de perdues)
     from . import droits                            # 12/12 (monétisation) : un compte qui fait réclamer nos vidéos est écarté
     eviter = droits.a_eviter()
+    # 12/12 (leçon panne-x-sans-clips-x) : compte 𝕏 suspendu → ses clips ne se téléchargent plus ; sinon les vieux posts 𝕏
+    # très aimés prennent les 15 places et les clips TikTok / Instagram du jour ne deviennent jamais candidats
+    panne = compte_ko()
+    if panne: print(f"candidats : source 𝕏 en panne depuis {panne.get('depuis')} UTC, clips 𝕏 seulement s'ils sont en réserve", flush=True)
     for cid, c in config.comptes().items():
         if not c.get("actif", True): continue
         bons = []
         for p in posts.values():
             if p["id"] in deja or not any(m["type"] == "video" for m in p["medias"]): continue
+            if panne and clip_perdu(p.get("url"), panne): continue
             if eviter and (droits.compte_source(p.get("url")) in eviter
                            or f"{p.get('reseau') or 'x'}:{str(p.get('compte') or '').lower()}" in eviter): continue
             # 07/12 (leçon clip-pas-compilation : Frigo Drama jetée, le « clip » était une compilation de 59 min de sketchs
