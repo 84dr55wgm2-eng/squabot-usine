@@ -1100,6 +1100,7 @@ def preparer_images(v, theme, dossier):
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
     DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear(); RECALES.clear()
+    from . import passages
     passages.RENFORT[0] = bool(v.get("effacement_renforce"))   # 12/12 : 2e montage, bandes de sous-titres effacées en entier
     ETALONNAGE[0] = style.get("etalonnage")
     CADRE_AUTO[0] = bool(style.get("cadre_auto"))   # jamais sport ni jeu : leurs plans larges deviendraient minuscules
@@ -1724,6 +1725,7 @@ def fabriquer(dossier, planche_seule=False):
     # (fractions de la hauteur), et ce qu'elle disait : le contrôle vérifie qu'aucun de ces textes ne reste lisible
     v["effacements"] = [[round(p.get("_debut", 0), 2), round(p.get("_fin", 0), 2), round(p["_y_efface"] / H, 3), round(p["_h_efface"] / H, 3)]
                         for p in v["_plans"] if p.get("_y_efface") and p.get("_h_efface")]
+    from . import passages
     v["textes_source"] = sorted({t for f, _ in ORIGINE.values() for t in passages.TEXTES_EFFACES.get(str(f), [])})[:80]
     for k in ("effacements", "textes_source"):
         if not v[k]: v.pop(k)

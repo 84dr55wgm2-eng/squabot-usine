@@ -3311,5 +3311,15 @@
   "motif": "étiquettes en anglais du clip visibles",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "aucun-nom-non-defini": {
+  "id": "aucun-nom-non-defini",
+  "symptome": "Le 12/12 vers 12 h 30 UTC, toutes les fabrications ont échoué (NameError : name 'passages' is not defined dans preparer_images puis fabriquer) : un ajout appelait le module des passages sans l'importer dans la fonction. Les tests passaient car aucun ne fabrique une vidéo de bout en bout.",
+  "regle": "Aucun nom non défini dans le code de l'usine : chaque module utilisé dans une fonction y est importé. Un oubli d'import ne doit jamais atteindre une fabrication.",
+  "garde": "test_aucun_nom_non_defini : pyflakes relit squabot/*.py et outils/*.py et refuse tout « undefined name » ; pyflakes est installé par l'atelier des tests et la suite locale de lancer.py le lance avant chaque atelier.",
+  "etape": "code",
+  "motif": "NameError|undefined name|is not defined",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
