@@ -3221,5 +3221,15 @@
   "motif": "journal illisible : HTTP Error 401",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "stock-au-theme-du-jour": {
+  "id": "stock-au-theme-du-jour",
+  "symptome": "WTF Club passée au multisport : un script d'animal écrit après le changement occupait le créneau du lendemain ; il n'aurait été refusé qu'au moment de publier, trop tard pour le remplacer (jour vide).",
+  "regle": "Avant de compter ses créneaux, le rédacteur rejoue les règles de sujet de la chaîne (mot du thème, sujet d'une autre chaîne, titre interdit) sur tout le stock pas encore envoyé ; ce qui rate est jeté et le créneau se réécrit dans le même passage.",
+  "garde": "redacteur.jeter_hors_theme (appelé au début de rediger) + qualite.hors_theme ; test_stock_au_theme_du_jour.",
+  "etape": "redaction",
+  "motif": "hors sujet pour cette chaîne",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

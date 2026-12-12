@@ -1123,6 +1123,26 @@ def trier_avant_ecriture(cid, theme, vids, sujets, clips):
     return s2, c2
 
 
+def jeter_hors_theme(vids):
+    """12/12 (WTF Club passée au multisport : un script d'animal écrit après le changement occupait le créneau du
+    lendemain et n'aurait été refusé qu'au moment de publier → jour vide). Avant de compter les créneaux, le stock pas
+    encore envoyé repasse les règles de sujet de sa chaîne ; ce qui rate est jeté et le créneau se réécrit tout de suite
+    (règle 2, leçon stock-au-theme-du-jour)."""
+    from . import qualite
+    jetes = []
+    for v in vids:
+        if v.get("statut") not in ("a_fabriquer", "prete", "a_valider") or v.get("youtube_id") or v.get("statut_force"): continue
+        try: motifs = qualite.hors_theme(v)
+        except Exception as e:
+            print(f"  {v.get('id')} : règles de sujet illisibles ({str(e)[:80]})", flush=True); continue
+        if not motifs: continue
+        v.update(statut="rejete", rejet="règles de sujet d'aujourd'hui (avant de compter les créneaux) : " + " ; ".join(motifs)[:400])
+        f = config.RACINE / "data" / "videos" / str(v.get("id")) / "video.json"
+        if f.exists(): f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+        jetes.append(v.get("id")); print(f"  {v.get('id')} jetée : {v['rejet'][:150]}", flush=True)
+    return jetes
+
+
 def rediger(jours=3, max_par_chaine=3):
     try:                                  # le bot apprend de ses rejets avant d'écrire (leçons, régressions)
         from . import lecons
@@ -1130,6 +1150,7 @@ def rediger(jours=3, max_par_chaine=3):
         if e["regressions"] or e["nouvelles"]: print("leçons :", e, flush=True)
     except Exception as e: print("leçons :", e, flush=True)
     vids = videos()
+    jeter_hors_theme(vids)
     utilises = deja_utilises(vids)
     refusee = {"clips": set(), "sujets": set()}
     try:                                  # 10/12 : ce qu'un conseiller a refusé d'écrire n'est pas reproposé (7 jours)

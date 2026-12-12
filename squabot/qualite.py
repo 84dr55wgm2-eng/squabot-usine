@@ -71,6 +71,27 @@ def titre_casse(t):
     return not t or len(t) < 8 or bool(TITRE_CASSE.search(t))
 
 
+def hors_theme(v):
+    """Les règles de SUJET de la chaîne, vérifiables sans fabrication : titre interdit, mot du thème obligatoire, sujet
+    d'une autre chaîne. 12/12 : sert aussi au rédacteur, qui les rejoue sur son stock avant de compter ses créneaux."""
+    c = config.comptes().get(v.get("compte"), {})
+    th = config.themes().get(c.get("theme"), {}) or {}
+    script = (v.get("script") or "").strip()
+    out, texte = [], f"{v.get('titre', '')} {script[:300]}"
+    if th.get("titre_interdit") and re.search(th["titre_interdit"], v.get("titre", ""), re.I):
+        out.append(f"titre refusé sur cette chaîne (comparatif / fiche d'info qui floppe) : « {v.get('titre')} » — un humain et un enjeu")
+    # 07/12 (leçon sujet-du-theme : un clip GTA écrit pour Frigo Drama, chaîne de bouffe) : le sujet de la chaîne est
+    # vérifié par le code — un mot du thème obligatoire, les sujets des autres chaînes interdits.
+    if th.get("mots_requis") and not re.search(th["mots_requis"], texte, re.I):
+        out.append(f"hors sujet pour cette chaîne ({th.get('nom', c.get('theme'))}) : aucun mot du thème dans le titre ni le début du script")
+    # 07/12 (leçon source-lue-par-le-controle : NickEh30 « GTA 6'da hapishaneye… » publié sur Glitch2fou, zéro GTA ; le
+    # script ne disait pas « GTA ») : le texte des tweets sources est lu avec le titre et le script.
+    texte = f"{texte} {textes_sources(v)}"
+    if th.get("sujet_interdit") and re.search(th["sujet_interdit"], texte, re.I):
+        out.append(f"sujet d'une autre chaîne : « {re.search(th['sujet_interdit'], texte, re.I).group(0)} » interdit sur {th.get('nom', c.get('theme'))}")
+    return out
+
+
 def controler(v, autres=()):
     """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
     if v.get("type") == "compilation": return controler_compilation(v)
@@ -92,18 +113,8 @@ def controler(v, autres=()):
     # 05/12 (leçon limites-du-theme, Glitch2fou : 6 vidéos GTA de suite alors que la consigne disait « au plus 1 sur 5 »,
     # et des comparatifs « X humilie Y » qui floppent) : les limites du thème sont appliquées par le code, pas par l'IA.
     th = config.themes().get(c.get("theme"), {}) or {}
-    texte = f"{v.get('titre', '')} {script[:300]}"
-    if th.get("titre_interdit") and re.search(th["titre_interdit"], v.get("titre", ""), re.I):
-        bloq.append(f"titre refusé sur cette chaîne (comparatif / fiche d'info qui floppe) : « {v.get('titre')} » — un humain et un enjeu")
-    # 07/12 (leçon sujet-du-theme : un clip GTA écrit pour Frigo Drama, chaîne de bouffe) : le sujet de la chaîne est
-    # vérifié par le code — un mot du thème obligatoire, les sujets des autres chaînes interdits.
-    if th.get("mots_requis") and not re.search(th["mots_requis"], texte, re.I):
-        bloq.append(f"hors sujet pour cette chaîne ({th.get('nom', c.get('theme'))}) : aucun mot du thème dans le titre ni le début du script")
-    # 07/12 (leçon source-lue-par-le-controle : NickEh30 « GTA 6'da hapishaneye… » publié sur Glitch2fou, zéro GTA ; le
-    # script ne disait pas « GTA ») : le texte des tweets sources est lu avec le titre et le script.
-    texte = f"{texte} {textes_sources(v)}"
-    if th.get("sujet_interdit") and re.search(th["sujet_interdit"], texte, re.I):
-        bloq.append(f"sujet d'une autre chaîne : « {re.search(th['sujet_interdit'], texte, re.I).group(0)} » interdit sur {th.get('nom', c.get('theme'))}")
+    bloq += hors_theme(v)
+    texte = f"{v.get('titre', '')} {script[:300]} {textes_sources(v)}"
     for lim in th.get("limites") or []:
         if not re.search(lim["motif"], texte, re.I): continue
         sur, mx = int(lim.get("sur", 5)), int(lim.get("max", 1))
