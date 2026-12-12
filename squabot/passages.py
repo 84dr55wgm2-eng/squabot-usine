@@ -27,6 +27,84 @@ def sous_titre(x):
     return bool(pos and (len(mots) >= 2 or cjk >= 3) and 0.25 <= pos[0] <= 0.75 and 0.4 <= pos[1] <= 0.96)
 
 
+SOUS_AVANT, SOUS_APRES = 0.5, 2.0   # un sous-titre lu à t est à l'écran de t − 0,5 s à t + 2 s (veille : lecture toutes les 2 s)
+GLISSE_SOUS = 3.0   # s : un plan propre mais sous-titré glisse au plus de 3 s vers un passage sans texte (même moment montré)
+_SOUS = {}          # clip → instants des sous-titres de la source repérés à la fabrication
+
+
+VEILLE_AVANT, VEILLE_APRES = 1.5, 3.5   # sans relevé complet : un texte n'est noté qu'à sa 1re lecture (toutes les 2 s)
+BANDE_Y = 0.04      # écart de hauteur (part de l'image) : un mot seul à la hauteur des sous-titres en est un (« Apple. »)
+PLAFOND_VEILLE = 80  # la veille garde au plus 80 textes : au-delà, la suite du clip est inconnue
+
+
+def _phrase(x):
+    txt = str(x.get("texte", ""))
+    return sous_titre(x) or (len(txt.split()) >= 4 and len(ANGLAIS.findall(txt)) >= 2)
+
+
+def _dans_bande_y(p, bandes):
+    return 0.15 <= float(p[0]) <= 0.85 and any(abs(float(p[1]) - y) <= BANDE_Y for y in bandes)
+
+
+def _sous_et_bandes(textes, ratio=9 / 16):
+    """(lignes de sous-titres de la source, hauteurs de leur bande), textes fixes (logo, panneau, score) exclus."""
+    li = lignes(list(textes or ()), ratio); fixes = textes_fixes(li)
+    subs = [x for x in li if not _fixe(x, fixes) and _phrase(x)]
+    bandes = sorted({round(float(x["pos"][1]), 2) for x in subs if x.get("pos")})
+    # un mot seul posé dans la bande des sous-titres en fait partie (Family Guy : « Orange? / Apple. » toutes les 2 s)
+    pris = {id(x) for x in subs}
+    subs += [x for x in li if id(x) not in pris and not _fixe(x, fixes) and x.get("pos") and _dans_bande_y(x["pos"], bandes)]
+    return subs, bandes
+
+
+def instants_sous_titres(textes, ratio=9 / 16):
+    """12/12 (leçon sous-titres-plage-par-plage) : instants où un sous-titre de la source est lu (toutes langues)."""
+    return sorted({round(float(x.get("t", x.get("de", 0)) or 0), 2) for x in _sous_et_bandes(textes, ratio)[0]})
+
+
+def plages_sans_texte(textes, duree, mini=0.0, ratio=9 / 16, lectures=None):
+    """12/12 (leçon sous-titres-plage-par-plage : 304 clips jetés en 10 passages du rédacteur pour quelques secondes de
+    sous-titres) : passages du clip SANS sous-titre de la source → [[de, à], …] d'au moins `mini` secondes.
+    `lectures` = relevé de la veille [[t, [[x, y], …]], …] à CHAQUE instant lu (vides compris) : on sait alors où il n'y
+    a rien. Sans relevé (clips regardés avant), on compte large : chaque texte n'y est noté qu'à sa première lecture."""
+    duree = float(duree or 0)
+    if duree <= 0: return []
+    subs, bandes = _sous_et_bandes(textes, ratio)
+    if not subs: out = [[0.0, round(duree, 1)]]
+    elif lectures:
+        # un texte relu au même endroit ≥ 4 fois sur ≥ 5 s (logo, filigrane, score) n'est pas un sous-titre
+        vus = {}
+        for t, pts in lectures:
+            for p in pts or []:
+                if len(p) > 2: vus.setdefault((p[2], round(float(p[0]) / 0.05), round(float(p[1]) / 0.05)), set()).add(float(t))
+        fixes_l = {k for k, ts in vus.items() if len(ts) >= FIXE[0] and max(ts) - min(ts) >= FIXE[1]}
+        def lu(p): return _dans_bande_y(p, bandes) and not (len(p) > 2 and (p[2], round(float(p[0]) / 0.05), round(float(p[1]) / 0.05)) in fixes_l)
+        pris = sorted((float(t), any(lu(p) for p in (pts or []))) for t, pts in lectures if float(t) < duree)
+        out, i = [], 0
+        while i < len(pris):
+            if pris[i][1]: i += 1; continue
+            j = i
+            while j + 1 < len(pris) and not pris[j + 1][1]: j += 1
+            a = 0.0 if i == 0 else max(pris[i - 1][0], pris[i][0] - 0.5)       # entre deux lectures : on reste prudent
+            b = duree if j == len(pris) - 1 else min(pris[j + 1][0], pris[j][0] + 0.5)
+            out.append([round(a, 1), round(b, 1)]); i = j + 1
+    else:
+        ons = sorted({float(x.get("t", x.get("de", 0)) or 0) for x in subs})
+        occ = [(min(duree, max(0.0, t - VEILLE_AVANT)), min(duree, t + VEILLE_APRES)) for t in ons]   # borné au clip
+        if len(textes or ()) >= PLAFOND_VEILLE: occ.append((ons[-1], duree))
+        out, a = [], 0.0
+        for d, f in sorted(occ):
+            if d > a: out.append([round(a, 1), round(d, 1)])
+            a = max(a, f)
+        if a < duree: out.append([round(a, 1), round(duree, 1)])
+    return [p for p in out if p[1] - p[0] >= mini - 1e-6]
+
+
+def sur_sous_titres(mp4, debut, duree):
+    """Le passage [debut ; debut + duree] montre-t-il un sous-titre de la source repéré à la fabrication ?"""
+    return any(debut - SOUS_APRES < a < debut + duree + SOUS_AVANT for a in _SOUS.get(str(mp4), ()))
+
+
 FIXE = (4, 5.0)     # vu au moins 4 fois, sur au moins 5 secondes : un texte qui ne change pas n'est pas un dialogue
 LEGENDE_LARGE = 0.3  # 12/12 : une ligne aussi large, dans la zone des sous-titres, est une légende, jamais un logo
 
@@ -558,8 +636,8 @@ def profil(mp4, textes=()):
     ang, sous = _reperer(mp4, list(textes or ()) + textes_bas(mp4, total), ratio)
     def marque(t):
         if mp4 in BANDES: return None
-        if any(a - 0.5 <= t <= a + 2.0 for a in ang): return "sous-titres anglais"
-        if any(a - 0.5 <= t <= a + 2.0 for a in sous): return "sous-titres incrustés"
+        if any(a - SOUS_AVANT <= t <= a + SOUS_APRES for a in ang): return "sous-titres anglais"
+        if any(a - SOUS_AVANT <= t <= a + SOUS_APRES for a in sous): return "sous-titres incrustés"
     if sous or ang: out = [(t, d or marque(t)) for t, d in out]
     _PROFILS[mp4] = out
     return out
@@ -594,6 +672,7 @@ def _reperer(mp4, textes, ratio):
     else: LEGENDES.pop(mp4, None)
     eff = sorted({str(x.get("texte", "")) for x in st + leg if len(str(x.get("texte", ""))) >= 4})
     if eff: TEXTES_EFFACES[mp4] = eff
+    _SOUS[str(mp4)] = sorted(set(ang) | set(sous) | {float(x["t"]) for x in st})   # 12/12 : pour glisser hors des sous-titres
     return ang, sous
 
 
@@ -637,9 +716,18 @@ def corriger(mp4, debut, duree, deja=(), textes=(), explicite=False):
     except Exception:
         return debut, None
     if explicite: prof = [(t, None if d == "flou" else d) for t, d in prof]
-    if not prof or valide(prof, debut, duree): return debut, None
+    if not prof: return debut, None
     fin_clip = prof[-1][0] + PAS
     deja_vu = lambda d: any(d < b and d + duree > a for a, b in deja)
+    if valide(prof, debut, duree):
+        # 12/12 (leçon sous-titres-plage-par-plage) : un passage propre mais sous-titré glisse vers le passage SANS texte le
+        # plus proche (≤ 3 s : c'est toujours le même moment) ; sinon il reste où il est et ses sous-titres sont effacés.
+        if sur_sous_titres(mp4, debut, duree):
+            lim = GLISSE_SOUS if explicite else 2 * GLISSE_SOUS          # début choisi par le rédacteur : on bouge moins
+            for _, t in sorted((abs(t - debut), t) for t, _ in prof if 0 < abs(t - debut) <= lim
+                               and t + duree <= fin_clip + 0.3 and not deja_vu(t)):
+                if valide(prof, t, duree) and not sur_sous_titres(mp4, t, duree): return t, "sous-titres de la source"
+        return debut, None
     candidats = sorted((abs(t - debut), t) for t, _ in prof if t + duree <= fin_clip + 0.3 and not deja_vu(t)
                        and (not explicite or abs(t - debut) <= 3.0))
     for _, t in candidats:

@@ -158,6 +158,15 @@ def resume_clip(o, n=1):
         te = [f"{t.get('t', t.get('de', ''))}s « {t.get('texte', '')} »" + (f" (SCORE, centre {t['pos']})" if t.get("score") and t.get("pos") else "")
               for t in (m.get("textes_ecran") or [])[:14]]
         if te: lignes.append("Textes à l'écran : " + " ; ".join(te))
+        try:                                          # 12/12 (leçon sous-titres-plage-par-plage)
+            from .passages import instants_sous_titres
+            if instants_sous_titres(m.get("textes_ecran") or []):
+                pl = plages_propres(m)
+                lignes.append("SOUS-TITRES D'ORIGINE incrustés sur une partie du clip. PASSAGES PROPRES (sans ces sous-titres, "
+                              "ni noir ni flou) : " + (" ; ".join(f"{a:g}-{b:g} s" for a, b in pl) or "aucun")
+                              + ". Chaque plan de ce clip commence ET finit dans un de ces passages (ailleurs, les sous-titres "
+                                "doivent être effacés et l'image en sort moins belle).")
+        except Exception as e: print("  passages sans texte :", str(e)[:80], flush=True)
         pa = [f"{p.get('de')}-{p.get('a')}s « {p.get('texte')} »" for p in (m.get("paroles") or []) if p.get("texte")]
         if pa: lignes.append("Paroles : " + " ".join(pa)[:900])
         if m.get("comprendre"):
@@ -1083,6 +1092,31 @@ def sous_titres_incrustes(o, mini=4):
     return len(lus) if cjk >= mini or differents >= 12 else 0
 
 
+# 12/12 (leçon sous-titres-plage-par-plage ; créateur : « il y a plein d'outils qui manquent de réflexion propre ») :
+# un clip sous-titré n'est plus jeté en entier. Il reste utilisable s'il garde un passage assez long SANS texte de la
+# source (nos plans durent 2 à 3 s) ; le rédacteur reçoit ces passages et n'y pose que ses plans.
+PLAGE_SANS_TEXTE = 5.0      # s d'affilée sans sous-titre
+TOTAL_SANS_TEXTE = 8.0      # ou, en tout, dans des passages d'au moins 3 s
+
+
+def plages_propres(m):
+    """Passages d'une vidéo du clip sans sous-titre de la source et montrables (ni noir ni flou), d'au moins 3 s."""
+    from . import passages
+    pl = passages.plages_sans_texte(m.get("textes_ecran") or [], m.get("duree"), mini=3.0, lectures=m.get("lectures"))
+    pr = (m.get("montrable") or {}).get("propres")
+    if pr: pl = [[max(a, c), min(b, d)] for a, b in pl for c, d in pr if min(b, d) - max(a, c) >= 3.0]
+    return pl
+
+
+def sous_titres_bloquants(o, mini=4):
+    """Nombre de sous-titres lus quand le clip en est couvert au point de ne plus rien offrir de propre, sinon 0."""
+    n = sous_titres_incrustes(o, mini)
+    if not n: return 0
+    pl = [p for m in (o.get("vu") or {}).get("medias") or [] if m.get("type", "video") == "video" for p in plages_propres(m)]
+    if any(b - a >= PLAGE_SANS_TEXTE for a, b in pl) or sum(b - a for a, b in pl) >= TOTAL_SANS_TEXTE: return 0
+    return n
+
+
 # 10/12 (relais : le seul clip proposé à WTF Club était « Je ne parle pas aux chiens de Bolloré… » d'un député sur une chaîne
 # d'info) : la règle « jamais de politique » vaut pour toutes les chaînes ; un clip dont la légende ou l'auteur est politique
 # n'arrive plus jamais devant un rédacteur.
@@ -1119,9 +1153,9 @@ def sans_compilation(clips):
     garde = []
     for o in clips or []:
         d = max([m.get("duree") or 0 for m in (o.get("vu") or {}).get("medias") or [] if m.get("type", "video") == "video"] or [0])
-        st = sous_titres_incrustes(o)
+        st = sous_titres_bloquants(o)
         if d > DUREE_MAX_CLIP: print(f"  clip écarté : vidéo de {d / 60:.0f} min (compilation) — {o.get('url', '')}", flush=True)
-        elif st: print(f"  clip écarté : sous-titres incrustés ({st} lus) — {o.get('url', '')}", flush=True)
+        elif st: print(f"  clip écarté : sous-titres incrustés partout ({st} lus, aucun passage de {PLAGE_SANS_TEXTE:g} s sans texte) — {o.get('url', '')}", flush=True)
         else: garde.append(o)
     try:                                     # 11/12 : le même extrait reposté sous un autre lien n'est pas un nouveau clip
         from . import reprise
@@ -1320,8 +1354,8 @@ def trier_clip(o, mots, quand, sujet=""):
     """12/12 (leçon trier-avant-comprendre) : le tri bon marché d'un clip, au moment où l'analyse le permet.
     quand="textes" (textes de l'image lus) : sous-titres incrustés. quand="avant" (paroles et réponses lues, avant la
     compréhension) : sans rapport avec le sujet. → raison d'écarter le clip, ou None."""
-    st = sous_titres_incrustes(o)
-    if st: return f"sous-titres incrustés ({st} lus)"
+    st = sous_titres_bloquants(o)
+    if st: return f"sous-titres incrustés partout ({st} lus, aucun passage de {PLAGE_SANS_TEXTE:g} s sans texte)"
     if quand != "textes" and not rapport(mots, o): return f"sans rapport avec « {str(sujet)[:50]} »"
     return None
 

@@ -1075,14 +1075,17 @@ def regarder(url, gros_oeil=None, tri=None):
                 duree = vraie
             t_etape = time.time()
         pas = 0.5 if duree <= 40 else (1.0 if duree <= 90 else 2.0)        # plus d'images quand le clip est court
-        coupes, textes = coupes_et_textes(f, duree)
+        lu = coupes_et_textes(f, duree)
+        coupes, textes = lu[0], lu[1]
+        lectures = lu[2] if len(lu) > 2 else []          # 12/12 : relevé de chaque instant lu (leçon sous-titres-plage-par-plage)
         raison = tri({"url": url, "medias": vu["medias"] + [{"n": k, "type": "video", "duree": round(duree, 1),
-                                                             "textes_ecran": textes}]}, "textes") if tri else None
+                                                             "textes_ecran": textes, "lectures": lectures}]}, "textes") if tri else None
         if raison:                                # leçon trier-avant-comprendre : rien de plus sur un clip qu'on jettera
             cap.release()
             print(f"  clip écarté dès la lecture de l'image : {raison} (ni transcription, ni compréhension)", flush=True)
             vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "ecarte": raison, "pas": pas,
-                                 "instants": [], "paroles": [], "coupes": coupes, "textes_ecran": textes, "planche": "", **entree})
+                                 "instants": [], "paroles": [], "coupes": coupes, "textes_ecran": textes, "lectures": lectures,
+                                 "planche": "", **entree})
             _chrono("planche et coupes", t_etape)
             continue
         video_1 = video_1 or f
@@ -1121,7 +1124,7 @@ def regarder(url, gros_oeil=None, tri=None):
         except Exception as e:
             interet = {"erreur": str(e)[:120]}; print("  intérêt :", e, flush=True)
         vu["medias"].append({"n": k, "type": "video", "duree": round(duree, 1), "pas": pas, "instants": instants,
-                             "planche": f"planche_{k}.jpg", "paroles": dit, "coupes": coupes, "textes_ecran": textes,
+                             "planche": f"planche_{k}.jpg", "paroles": dit, "coupes": coupes, "textes_ecran": textes, "lectures": lectures,
                              "interet": interet, "montrable": montrable(f, textes),
                              # 07/12 (créateur, Højbjerg : « pourquoi la vidéo est de mauvaise qualité ? ») : qualité réelle
                              "qualite": dict(zip(("hauteur", "debit"), _qualite(f))), **entree})
@@ -1280,8 +1283,8 @@ def montrable(mp4, textes=()):
 
 def coupes_et_textes(mp4, duree):
     """Coupes du clip (changements de plan, PySceneDetect) et texte affiché à l'écran (OCR RapidOCR) : le cerveau sait
-    quelle action commence où, et ce qui est écrit sur l'image à quelle seconde."""
-    coupes, textes = [], []
+    quelle action commence où, et ce qui est écrit sur l'image à quelle seconde. → (coupes, textes, lectures)."""
+    coupes, textes, lectures = [], [], []
     try:
         from scenedetect import detect, ContentDetector
         coupes = [round(a.get_seconds(), 2) for a, _ in detect(mp4, ContentDetector(threshold=27))]
@@ -1298,6 +1301,14 @@ def coupes_et_textes(mp4, duree):
             if not ok: continue
             res = ocr(fr); hh, ww = fr.shape[:2]
             boites = list(res.boxes) if getattr(res, "boxes", None) is not None else [None] * len(res.txts or [])
+            # 12/12 (leçon sous-titres-plage-par-plage) : relevé de CHAQUE instant lu, vides et textes répétés compris
+            # (« textes » ne note un texte qu'à sa 1re lecture) : le rédacteur sait où le clip n'a aucun sous-titre
+            pts = []
+            for txt, conf, b in zip(res.txts or [], res.scores or [], boites):
+                if conf > 0.75 and len(txt.strip()) > 1 and b is not None:
+                    pts.append([round(float(sum(p[0] for p in b)) / 4 / ww, 2), round(float(sum(p[1] for p in b)) / 4 / hh, 2),
+                                re.sub(r"[^a-z0-9À-￿]", "", txt.lower())[:8]])
+            lectures.append([t, pts])
             for txt, conf, b in zip(res.txts or [], res.scores or [], boites):
                 txt = txt.strip()
                 if conf > 0.75 and len(txt) > 1 and txt.lower() not in vus:
@@ -1309,7 +1320,7 @@ def coupes_et_textes(mp4, duree):
         cap.release()
     except Exception as e:
         print("  texte à l'écran :", str(e)[:100], flush=True)
-    return coupes, textes[:80]
+    return coupes, textes[:80], lectures
 
 
 def _cherche(obj, mots):

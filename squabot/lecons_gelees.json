@@ -3741,5 +3741,15 @@
   "motif": "URGENTE? hors du Doc",
   "depuis": "2026-12-12 22:15",
   "statut": "reglee"
+ },
+ "sous-titres-plage-par-plage": {
+  "id": "sous-titres-plage-par-plage",
+  "symptome": "12/12 : 304 clips écartés en 10 passages du rédacteur pour quelques secondes de sous-titres incrustés (RMC Sport, France TV Sport, IGN…), alors que beaucoup gardaient de longs passages sans texte ; les chaînes sport manquaient de clips. Et la veille ne notait un texte qu'à sa première lecture : un sous-titre d'un seul mot (« Apple. ») passait pour du vide.",
+  "regle": "Un clip sous-titré n'est écarté que s'il ne garde aucun passage propre d'au moins 5 s (ou 8 s en tout) ; le rédacteur reçoit ces passages et y pose ses plans ; la fabrique glisse un plan sous-titré de 3 s au plus vers un passage sans texte, sinon elle efface les sous-titres. La veille note chaque instant lu (vides compris). Toutes les chaînes.",
+  "garde": "redacteur.sous_titres_bloquants et resume_clip, passages.plages_sans_texte et corriger, x.coupes_et_textes (lectures) ; tests/test_lecons.py::test_sous_titres_plage_par_plage",
+  "etape": "ecriture",
+  "motif": "sous-titres incrustés partout",
+  "depuis": "2026-12-12 22:40",
+  "statut": "reglee"
  }
 }
