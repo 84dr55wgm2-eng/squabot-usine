@@ -3341,5 +3341,15 @@
   "motif": "No module named|non rangé \\(demande gardée\\)",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "blocs-de-legende-effaces": {
+  "id": "blocs-de-legende-effaces",
+  "symptome": "Frigo Drama, viande à la bière (12/12) : l'étiquette « COOK / FOR 1 HOUR » du clip d'origine, sur deux lignes ; « FOR 1 HOUR » était effacé, « COOK » (mot seul, au-dessus) restait lisible 1,2 s. L'écriture imprimée de la plaque de cuisson, à côté de la légende et à la même hauteur, était floutée comme un sous-titre, puis la relecture la prenait pour un sous-titre resté lisible (fausse alerte, remontage). Le remontage renforcé floutait toutes les bandes du clip pendant tout l'extrait, même vides : un rectangle flou au milieu de l'image dans des plans où l'étiquette n'était pas.",
+  "regle": "Une ligne collée au-dessus ou au-dessous d'une ligne effacée, lue au même instant, alignée avec elle et de taille voisine fait partie du même bloc : elle est effacée avec elle. Une lecture n'appartient à une bande de sous-titres que si elle tombe sous les sous-titres lus, pas à côté. Le remontage renforcé n'efface une bande que si elle est lue pendant l'extrait (de 1 s avant sa 1re lecture à 1 s après la dernière) ou avant ET après lui (toute la durée). La relecture reconnaît aussi les mots de 4 lettres de la source (« COOK », « BEER »), au mot exact.",
+  "garde": "passages.blocs_empiles (appelé par _reperer, rangé dans LEGENDES) ; passages.Bande.x + dans_bande (COTE) ; passages.zones_effacees (RENFORT borné aux bandes de l'extrait) ; regard.sous_titres_lisibles (mots de 4 lettres)",
+  "etape": "fabrication",
+  "motif": "sous-titre du clip encore lisible|sous-titres-source",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

@@ -138,11 +138,14 @@ def sous_titres_lisibles(f, script="", incrustes=(), effacements=(), textes_sour
     def a_nous(txt):
         c = _compact(txt); tr = _trigrammes(c)
         return len(c) < 4 or c in notre or (bool(tr) and len(tr & tri) / len(tr) >= 0.7)
-    sources = [(c, _trigrammes(c)) for c in {_compact(t) for t in textes_source or ()} if len(c) >= 5]
+    sources = [(c, _trigrammes(c)) for c in {_compact(t) for t in textes_source or ()} if len(c) >= 4]
+    courts = {s_ for s_, _ in sources if len(s_) == 4}
     def de_la_source(txt):
         c = _compact(txt); tr = _trigrammes(c)
-        return len(c) >= 5 and any(c in s_ or (len(s_) >= 5 and s_ in c) or (bool(tr) and len(tr & ts) / len(tr) >= 0.6)
-                                   for s_, ts in sources)
+        # 12/12 (leçon blocs-de-legende-effaces) : « COOK » (4 lettres) n'était jamais comparé ; le mot exact suffit
+        if len(c) == 4: return c in courts
+        return len(c) >= 5 and any(c in s_ or s_ in c or (bool(tr) and len(tr & ts) / len(tr) >= 0.6)
+                                   for s_, ts in sources if len(s_) >= 5)
     out = []
     for s in f["secondes"]:
         t = float(s["t"])

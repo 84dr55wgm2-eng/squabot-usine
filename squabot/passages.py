@@ -80,27 +80,76 @@ def lignes(textes, ratio=9 / 16):
     return out
 
 
+class Bande(tuple):
+    """(haut, bas) d'une bande de sous-titres ; `x` = (gauche, droite) des sous-titres qui la forment."""
+    def __new__(cls, y0, y1, x=None):
+        b = super().__new__(cls, (y0, y1)); b.x = x
+        return b
+
+
+COTE = 0.05     # 12/12 : débord toléré (part de la largeur) à gauche et à droite des sous-titres d'une bande
+
+
 def bandes_recurrentes(lus, mini=3):
-    """12/12 : les sous-titres d'un clip reviennent toujours à la même hauteur. → [(haut, bas)] des bandes où au moins
-    `mini` sous-titres ont été lus à des instants différents. Dans une telle bande, toute lecture centrée est un
-    sous-titre, même un mot seul ou un mot mal lu (« LUEGOE », « ESPOLVOREELOS »)."""
+    """12/12 : les sous-titres d'un clip reviennent toujours à la même hauteur. → [Bande(haut, bas)] des bandes où au
+    moins `mini` sous-titres ont été lus à des instants différents. Dans une telle bande, toute lecture centrée est un
+    sous-titre, même un mot seul ou un mot mal lu (« LUEGOE », « ESPOLVOREELOS »), si elle est SOUS les sous-titres et
+    non à côté (`Bande.x`, leçon blocs-de-legende-effaces)."""
     bandes = []
     for x in sorted(lus, key=lambda x: float(x.get("t", 0))):
         b = x.get("boite")
         if not b: continue
         for g in bandes:
             if min(g[1], float(b[3])) - max(g[0], float(b[1])) > 0.5 * min(g[1] - g[0], float(b[3]) - float(b[1])):
-                g[0], g[1] = min(g[0], float(b[1])), max(g[1], float(b[3])); g[2].add(round(float(x.get("t", 0)), 2)); break
+                g[0], g[1] = min(g[0], float(b[1])), max(g[1], float(b[3])); g[2].add(round(float(x.get("t", 0)), 2))
+                g[3], g[4] = min(g[3], float(b[0])), max(g[4], float(b[2])); break
         else:
-            bandes.append([float(b[1]), float(b[3]), {round(float(x.get("t", 0)), 2)}])
-    return [(g[0], g[1]) for g in bandes if len(g[2]) >= mini]
+            bandes.append([float(b[1]), float(b[3]), {round(float(x.get("t", 0)), 2)}, float(b[0]), float(b[2])])
+    return [Bande(g[0], g[1], (g[3], g[4])) for g in bandes if len(g[2]) >= mini]
 
 
 def dans_bande(x, bandes):
+    """12/12 (créateur, viande à la bière : l'écriture de la plaque de cuisson, À CÔTÉ de la légende et à la même
+    hauteur, était floutée, puis prise pour un sous-titre resté lisible par la relecture) : une lecture est dans la bande
+    si elle en partage la hauteur ET si elle tombe sous les sous-titres lus (à `COTE` près), pas à côté."""
     b = x.get("boite")
     if not b or not 0.12 <= (float(b[0]) + float(b[2])) / 2 <= 0.88: return False
-    h = float(b[3]) - float(b[1])
-    return any(min(y1, float(b[3])) - max(y0, float(b[1])) > 0.5 * h for y0, y1 in bandes)
+    h, w = float(b[3]) - float(b[1]), float(b[2]) - float(b[0])
+    for bd in bandes:
+        y0, y1 = bd
+        if min(y1, float(b[3])) - max(y0, float(b[1])) <= 0.5 * h: continue
+        e = getattr(bd, "x", None)
+        if e is None or min(float(b[2]), e[1] + COTE) - max(float(b[0]), e[0] - COTE) >= 0.5 * w: return True
+    return False
+
+
+def blocs_empiles(candidats, effaces):
+    """12/12 (créateur, Frigo Drama viande à la bière : « COOK » resté lisible au-dessus de « FOR 1 HOUR », effacé) :
+    une étiquette tient souvent sur deux lignes, un mot seul en gros au-dessus d'une phrase. La ligne collée au-dessus
+    ou au-dessous d'une ligne effacée, lue au même instant, alignée avec elle (recouvrement, même centre ou même bord
+    gauche) et de taille voisine, fait partie du même bloc : elle est effacée avec elle, de proche en proche (bloc de
+    trois lignes). Jamais un texte qui touche le bord de l'image (écriture du décor). → lectures à effacer en plus"""
+    par_t = {}
+    for e in effaces:
+        if e.get("boite"): par_t.setdefault(round(float(e.get("t", 0)), 2), []).append([float(v) for v in e["boite"]])
+    out, reste = [], [c for c in candidats if c.get("boite")]
+    for _ in range(3):
+        neufs = []
+        for c in reste:
+            b = [float(v) for v in c["boite"]]; t = round(float(c.get("t", 0)), 2)
+            if b[0] <= 0.01 or b[2] >= 0.99: continue
+            hc, wc = b[3] - b[1], b[2] - b[0]
+            for e in par_t.get(t, ()):
+                he, we = e[3] - e[1], e[2] - e[0]
+                if not 0.4 <= hc / max(he, 1e-6) <= 3.0: continue
+                if not -0.3 * min(hc, he) <= max(b[1] - e[3], e[1] - b[3]) <= 0.8 * max(hc, he): continue
+                if min(b[2], e[2]) - max(b[0], e[0]) >= 0.5 * min(wc, we) or abs(b[0] + b[2] - e[0] - e[2]) / 2 <= 0.08 \
+                        or abs(b[0] - e[0]) <= ANCRE:
+                    neufs.append(c); break
+        if not neufs: break
+        for c in neufs: par_t.setdefault(round(float(c.get("t", 0)), 2), []).append([float(v) for v in c["boite"]])
+        out += neufs; ids = {id(c) for c in neufs}; reste = [c for c in reste if id(c) not in ids]
+    return out
 
 
 DECOR = 15.0     # s : un texte présent sans interruption aussi longtemps est un décor, un score ou un filigrane
@@ -425,12 +474,21 @@ def zones_effacees(mp4, debut=0.0, marge=0.008, fenetre=120.0, maxi=MAX_FLOUS):
         # sous-titres reviennent est effacée pendant TOUT l'extrait, sur toute la largeur où ils ont été lus
         lus = [{"t": t, "boite": bb} for t, bb in bt]
         for y0b, y1b in bandes_recurrentes(lus, mini=2):
-            dedans = [bb for t, bb in bt if min(y1b, float(bb[3])) - max(y0b, float(bb[1])) > 0.5 * (float(bb[3]) - float(bb[1]))]
-            if not dedans: continue
+            dedans = [(t, bb) for t, bb in bt if min(y1b, float(bb[3])) - max(y0b, float(bb[1])) > 0.5 * (float(bb[3]) - float(bb[1]))]
+            # 12/12 (leçon blocs-de-legende-effaces) : seulement une bande lue pendant CET extrait, ou avant ET après lui (elle
+            # continue entre les deux). Avant : toutes les bandes du clip, floutées tout l'extrait même vides — l'étiquette du
+            # milieu de l'image (« COOK ») floutait le milieu de plans où elle n'était pas.
+            ici = [(t, bb) for t, bb in dedans if debut - 1.5 <= t <= debut + fenetre + 1.5]
+            avant, apres = any(t < debut for t, _ in dedans), any(t > debut + fenetre for t, _ in dedans)
+            if not ici and not (avant and apres): continue
+            # une bande lue seulement dans l'extrait est effacée de 1 s avant sa 1re lecture à 1 s après sa dernière
+            de = 0.0 if avant or not ici else max(0.0, min(t for t, _ in ici) - debut - 1.0)
+            a_ = fenetre if apres or not ici else min(fenetre, max(t for t, _ in ici) - debut + 1.0)
+            dedans = [bb for _, bb in ici] or [bb for _, bb in dedans]
             th = y1b - y0b; my, mx = max(marge, 0.25 * th), max(marge, 0.45 * th * hs / ws)
             x0 = max(0.0, min(float(bb[0]) for bb in dedans) - mx); x1 = min(1.0, max(float(bb[2]) for bb in dedans) + mx)
             y0 = max(0.0, y0b - my); y1 = min(1.0, y1b + my)
-            morceaux.append((0.0, fenetre, x0, y0, x1 - x0, y1 - y0))
+            morceaux.append((de, a_, x0, y0, x1 - x0, y1 - y0))
     if not morceaux: return []
     return regrouper_flous(morceaux, maxi, trou=TROU)
 
@@ -526,6 +584,9 @@ def _reperer(mp4, textes, ratio):
     # 12/12 (leçon textes-source-partout-effaces) : les étiquettes du créateur d'origine, même à gauche et tenues
     # plusieurs secondes (« MEAT 1kg / 35oz »), sont effacées ; elles ne servent pas à placer nos sous-titres
     pris = {id(x) for x in st}; leg = [x for x in legendes_changeantes(tous) if id(x) not in pris]
+    # 12/12 (leçon blocs-de-legende-effaces) : la ligne empilée sur une ligne effacée (« COOK » sur « FOR 1 HOUR ») part avec
+    pris |= {id(x) for x in leg}
+    leg += blocs_empiles([x for x in textes if id(x) not in pris], st + leg)
     bt = [(x["t"], x["boite"]) for x in st]
     if bt: BANDES[mp4] = bt
     else: BANDES.pop(mp4, None)
