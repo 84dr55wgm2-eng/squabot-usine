@@ -119,3 +119,12 @@ def test_titre_en_volume_essai_seulement(monkeypatch, tmp_path):
     assert motion3d.lignes_titre("Les pingouins font la queue", "queue", False)[0] == ["Les pingouins", "font la", "queue"]
     assert set(motion3d.STYLE_TITRE.values()) == set(motion3d.TITRES) and all((habillage_html.ICI / "polices" / v[0]).exists() for v in motion3d.TITRES.values())
     assert 'p.get("_titre3d")' in open(habillage_html.__file__).read()
+
+
+def test_sous_titres_jamais_minuscules():
+    """12/12 (essai n° 1 vu sur image) : avec les styles d'identité, un sous-titre n'est jamais réduit sous 92 %."""
+    from squabot import habillage_html as h
+    mots = [{"w": "Enrique", "s": 0.1, "e": 0.4}, {"w": "au", "s": 0.4, "e": 0.5}, {"w": "PSG", "s": 0.5, "e": 0.9}]
+    html = h.composition({"mots_cles": []}, mots, [{"_debut": 0, "_fin": 2, "_echelle": 0.7}], 2, style="ballon")
+    assert "scale(0.92)" in html and "scale(0.7)" not in html
+    assert "scale(0.7)" in h.composition({"mots_cles": []}, mots, [{"_debut": 0, "_fin": 2, "_echelle": 0.7}], 2, style="net")

@@ -1661,7 +1661,7 @@ def fabriquer(dossier, planche_seule=False):
         titres3d = []
         try:
             from . import motion3d
-            if not anime: titres3d = motion3d.preparer_titres(v, v["_plans"], dossier)        # 12/12 (essai) : titres en volume
+            if not anime: titres3d = motion3d.preparer_titres(v, v["_plans"], dossier, fond=sortie)        # 12/12 (essai) : titres en volume
         except Exception as e: print("  titres en volume :", e, flush=True)
         sortie = habillage_html.rendre(v, mots, v["_plans"], sortie, dossier, style_h,
                                        (c or {}).get("nom", v["compte"]), srcs, th["style_visuel"].get("polices"))

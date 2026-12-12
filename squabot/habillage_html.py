@@ -554,6 +554,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
                 y = max(y, 1250)                     # 05/12 (Yamal) : sous le tableau de score, jamais dedans (texte-sur-texte)
             y = y_3d(plans, a) or y                 # 10/12 : pendant un plan 3D, la hauteur libre de ce modèle
             k = next((q.get("_echelle") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None)
+            if k and st.get("mot_fort"): k = max(float(k), 0.92)      # 12/12 (essai n° 1 regardé) : contour fin + réduction à 70 % = sous-titres illisibles
             pos = ";".join(x for x in (f"top:{y}px" if y != 960 else "", f"transform:translateY(-50%) scale({k})" if k else "") if x)
             pos = f' style="{pos}"' if pos else ""
             coul = ""

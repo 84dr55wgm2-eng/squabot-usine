@@ -401,10 +401,32 @@ def incruster(clip, titres, sortie):
         print("  titre 3D non incrusté :", (r.stderr or "")[-200:], flush=True); return None
     return Path(sortie)
 
+def hauteur_libre(fond, debut, duree, bloc=0.26):
+    """Carte de l'image : où poser le titre (fraction `haut`, 0.3 = tiers haut) pour ne couvrir ni visage ni action.
+    Trois images du plan sont regardées ; la bande la moins occupée gagne, le haut à égalité. None si rien n'est mesurable."""
+    try:
+        import cv2
+        from . import placement
+        cap = cv2.VideoCapture(str(fond)); fps = cap.get(cv2.CAP_PROP_FPS) or 30; boites, tetes = [], []
+        for t in (debut + 0.1, debut + duree / 2, debut + duree - 0.2):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(max(0, t) * fps)); ok, fr = cap.read()
+            if not ok: continue
+            b = placement.sujets(fr); boites += b; tetes += [(x1, y1, x2, y1 + (y2 - y1) * 0.35) for (x1, y1, x2, y2) in b]
+        cap.release()
+        if not boites: return None
+        choix = []
+        for haut in (0.3, -0.2):                                       # tiers haut, ou tiers bas (au-dessus des boutons de YouTube, hors des sous-titres du milieu)
+            c = 0.5 - haut; a, b = c - bloc / 2, c + bloc / 2
+            choix.append((placement.couverture(boites, a, b) + 1.5 * placement.couverture(tetes, a, b), haut))
+        mini = min(c for c, _ in choix)
+        return next(h for c, h in choix if c <= mini + 0.04)
+    except Exception:
+        return None
+
 STYLE_TITRE = {"story2fou": "ballon", "glitch2fou": "glitch", "wtfclub": "wtf", "frigodrama": "frigo"}
 MAX_TITRES = 3                                                         # ~50 s de calcul par titre
 
-def preparer_titres(v, plans, dossier):
+def preparer_titres(v, plans, dossier, fond=None):
     """Essai (SQUABOT_ESSAI_STYLE) : rend en volume l'accroche et jusqu'à 2 autres titres ; le plan reçoit `_titre3d` et
     l'habillage ne pose plus son titre plat. Sans effet hors essai ou si le rendu échoue."""
     import os
@@ -419,6 +441,7 @@ def preparer_titres(v, plans, dossier):
         cles = [str(c) for c in (v.get("mots_cles") or [])]
         fort = next((w.strip(".,!?…:;«»") for w in str(txt).split() if any(c.lower() == w.strip(".,!?…:;«»").lower().split("'")[-1] for c in cles)), "") or max(str(txt).split(), key=len).strip(".,!?…:;«»")
         yt = p.get("_y_titre"); haut = (960 - (float(yt) + 260)) / 1920 if yt else None
+        if haut is None and fond: haut = hauteur_libre(fond, debut, duree)
         mov = titre(style, txt, duree, Path(dossier) / f"titre3d_{i}", fort=fort, haut=haut, deja=debut < 0.1)
         if mov: p["_titre3d"] = str(mov); faits.append((mov, debut))
     if faits: print(f"  titres en volume : {len(faits)} rendu(s)", flush=True)
