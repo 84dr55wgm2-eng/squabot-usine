@@ -4,7 +4,7 @@ Chaque clip source est profilé une fois (2 images/s) : image noire, blanche ou 
 titre), image floue par rapport au reste du clip. Une fenêtre (début, durée) n'est valide que si sa 1re seconde est
 propre et qu'au plus 10 % de ses images sont mauvaises. Sinon on prend la fenêtre valide la plus proche.
 """
-import re
+import json, re
 import cv2, numpy as np
 from pathlib import Path
 
@@ -70,6 +70,7 @@ def lignes(textes, ratio=9 / 16):
                 if min(gb[3], b[3]) - max(gb[1], b[1]) > 0.5 * min(gh, h) and (b[0] - gb[2]) * ratio < 1.5 * max(gh, h):
                     g["texte"] = f'{g["texte"]} {str(x.get("texte", "")).strip()}'.strip()
                     g["boite"] = [min(gb[0], b[0]), min(gb[1], b[1]), max(gb[2], b[2]), max(gb[3], b[3])]
+                    if "conf" in g or "conf" in x: g["conf"] = min(float(g.get("conf", 1.0)), float(x.get("conf", 1.0)))
                     break
             else:
                 groupes.append(dict(x, texte=str(x.get("texte", "")).strip(), boite=b))
@@ -102,6 +103,75 @@ def dans_bande(x, bandes):
     return any(min(y1, float(b[3])) - max(y0, float(b[1])) > 0.5 * h for y0, y1 in bandes)
 
 
+DECOR = 15.0     # s : un texte présent sans interruption aussi longtemps est un décor, un score ou un filigrane
+ANCRE = 0.035    # écart toléré (part de la largeur) entre les bords gauches, les centres ou les bords droits d'une légende
+NETTE = 0.9      # confiance minimale de l'OCR : une légende incrustée est nette, un texte du décor est mal lu
+HAUTE = 0.02     # hauteur minimale d'une légende (part de la hauteur de l'image) : les écritures du décor sont petites
+
+
+def _tri(s):
+    import unicodedata
+    c = re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode().lower())
+    return {c[i:i + 3] for i in range(len(c) - 2)}
+
+
+def _proches(a, b, seuil=0.5):
+    return bool(a and b) and len(a & b) / min(len(a), len(b)) >= seuil
+
+
+def _decor(ts, trou=6.0):
+    """Le texte reste-t-il au moins DECOR secondes sans interruption (trous de plus de `trou` s exceptés) ?"""
+    ts = sorted(set(ts))
+    if not ts: return False
+    debut = ts[0]
+    for a, b in zip(ts, ts[1:]):
+        if b - a > trou: debut = b
+        if b - debut >= DECOR: return True
+    return False
+
+
+def legendes_changeantes(textes):
+    """12/12 (Frigo Drama, viande à la bière : « MEAT 1kg / 35oz », « GARLIC 7 cloves », « TOMATO » restés lisibles en
+    bas à gauche) : les étiquettes et légendes du créateur d'origine ne sont pas toujours centrées comme des sous-titres.
+    Leur signe : au MÊME endroit (même bord gauche, même centre ou même bord droit, même hauteur), au moins 3 textes
+    DIFFÉRENTS se succèdent, lus nettement (confiance ≥ 0,9), assez grands, sans toucher les bords de l'image. Un décor,
+    un tableau de score ou un filigrane reste au moins 15 s sans changer : il est gardé (les filigranes des clips 𝕏
+    restent visibles), comme l'écriture d'une plaque de cuisson, petite, mal lue et coupée par le bord. → lectures à effacer."""
+    cands = []
+    for x in textes or ():
+        b = x.get("boite"); txt = str(x.get("texte", ""))
+        if not b or "conf" not in x or float(x["conf"]) < NETTE: continue
+        b = [float(v) for v in b]
+        if b[3] - b[1] < HAUTE or b[0] <= 0.01 or b[2] >= 0.99: continue
+        lettres = sum(ch.isalpha() for ch in txt)
+        if lettres < 2 or sum(ch.isdigit() for ch in txt) > lettres: continue      # un score, une horloge : jamais
+        cands.append(x)
+    groupes = []
+    for x in sorted(cands, key=lambda x: float(x.get("t", 0))):
+        b = [float(v) for v in x["boite"]]; h = b[3] - b[1]; cy = (b[1] + b[3]) / 2; cx = (b[0] + b[2]) / 2
+        for g in groupes:
+            a = g["ancre"]
+            if abs(cy - a[3]) <= 1.5 * max(h, a[4]) and (abs(b[0] - a[0]) <= ANCRE or abs(cx - a[1]) <= ANCRE
+                                                          or abs(b[2] - a[2]) <= ANCRE):
+                g["l"].append(x); break
+        else:
+            groupes.append({"ancre": (b[0], cx, b[2], cy, h), "l": [x]})
+    out = []
+    for g in groupes:
+        familles = []
+        for x in g["l"]:
+            tg = _tri(x.get("texte", ""))
+            for f in familles:
+                if _proches(tg, f["tri"]): f["l"].append(x); break
+            else:
+                familles.append({"tri": tg, "l": [x]})
+        decors = [f for f in familles if _decor([float(x.get("t", 0)) for x in f["l"]])]
+        vraies = [f for f in familles if f not in decors and f["tri"] and not any(_proches(f["tri"], d["tri"], 0.3) for d in decors)]
+        if len(vraies) >= 3 and len({round(float(x.get("t", 0)), 2) for f in vraies for x in f["l"]}) >= 3:
+            out += [x for f in vraies for x in f["l"]]
+    return out
+
+
 def _fixe(x, fixes):
     return re.sub(r"[^a-z0-9\u00c0-\uffff]", "", str(x.get("texte", "")).lower()) in fixes
 
@@ -128,7 +198,64 @@ def images_aux_instants(mp4, instants):
 
 HAUT_BAS = 0.4      # 12/12 : la relecture commence à 40 % de la hauteur (avant 55 % : les sous-titres centrés des
                     # vidéos TikTok, vers 45-55 %, n'étaient vus que par la veille, toutes les 2 s)
-VERSION_BAS = 2
+VERSION_BAS = 3     # 12/12 : lectures rangées par instant, avec la confiance de l'OCR
+LONG = 150.0        # s : au-delà, le clip est survolé (≤ 60 lectures), puis relu chaque seconde là où on le montre
+_LUS = {}           # clip → {instant: [lectures du bas]}
+_VEILLE = {}        # clip → textes lus par la veille, gardés pour refaire le repérage après une relecture fine
+_DUREES = {}
+_OCR = []
+
+
+def _ocr():
+    if not _OCR:
+        try:
+            from rapidocr import RapidOCR
+            _OCR.append(RapidOCR())
+        except Exception:
+            _OCR.append(None)
+    return _OCR[0]
+
+
+def _duree(mp4):
+    k = str(mp4)
+    if k not in _DUREES:
+        try:
+            cap = cv2.VideoCapture(k); n, fps = cap.get(cv2.CAP_PROP_FRAME_COUNT), cap.get(cv2.CAP_PROP_FPS); cap.release()
+            _DUREES[k] = float(n) / float(fps) if n > 0 and fps > 0 else 0.0
+        except Exception:
+            _DUREES[k] = 0.0
+    return _DUREES[k]
+
+
+def _lire(mp4, total, instants):
+    """Lit (OCR du bas de l'image) les instants pas encore lus et garde tout à côté du clip : une vidéo remontée ou
+    corrigée ne relit rien. → {instant: [lectures]}, ou None sans OCR."""
+    k = str(mp4); garde = Path(k + ".textes_bas.json")
+    if k not in _LUS:
+        _LUS[k] = {}
+        try:
+            g = json.loads(garde.read_text())
+            if g.get("taille") == Path(k).stat().st_size and g.get("total") == round(total, 1) and g.get("version") == VERSION_BAS:
+                _LUS[k] = {float(t): l for t, l in g["lus"].items()}
+        except Exception:
+            pass
+    d = _LUS[k]
+    neufs = sorted({round(float(t), 2) for t in instants if 0 <= float(t) < total} - set(d))
+    if not neufs: return d
+    ocr = _ocr()
+    if ocr is None: return d or None
+    for t, fr in images_aux_instants(k, neufs):
+        d[round(t, 2)] = _lire_bas(ocr, fr, t)[0]
+    for t in neufs: d.setdefault(t, [])         # instant au-delà de la dernière image : noté lu, vide
+    try: garde.write_text(json.dumps({"taille": Path(k).stat().st_size, "total": round(total, 1), "version": VERSION_BAS,
+                                      "lus": {str(t): l for t, l in d.items()}}, ensure_ascii=False, default=float))
+    except Exception: pass
+    return d
+
+
+def _tout(mp4):
+    d = _LUS.get(str(mp4)) or {}
+    return [x for t in sorted(d) for x in d[t]]
 
 
 def _lire_bas(ocr, fr, t):
@@ -139,7 +266,7 @@ def _lire_bas(ocr, fr, t):
     boites = list(res.boxes) if res is not None and getattr(res, "boxes", None) is not None else []
     for txt, conf, b in zip((res.txts or []) if res is not None else [], (res.scores or []) if res is not None else [], boites):
         if conf > 0.6 and len(txt.strip()) > 1:
-            out.append({"t": round(t, 2), "texte": txt.strip(),
+            out.append({"t": round(t, 2), "texte": txt.strip(), "conf": round(float(conf), 3),
                         "pos": [round(float(sum(p[0] for p in b)) / 4 / ww, 2), round((y0 + float(sum(p[1] for p in b)) / 4) / hh, 2)],
                         # 07/12 (créateur : « le flou couvre juste les pixels du sous-titre, pas plus, pas moins ») : cadre exact
                         "boite": [round(float(min(p[0] for p in b)) / ww, 3), round((y0 + float(min(p[1] for p in b))) / hh, 3),
@@ -167,44 +294,26 @@ def bords_des_passages(lus, bandes, pas=1.0):
 
 def textes_bas(mp4, total):
     """07/12 (leçon sous-titres-cjk) : la fabrique relit elle-même la bande où vont les sous-titres, chaque seconde.
-    L'OCR de la veille ne passait que toutes les 2 s et ratait les sous-titres courts. → [{"t", "texte", "pos", "boite"}]
+    L'OCR de la veille ne passait que toutes les 2 s et ratait les sous-titres courts. → [{"t", "texte", "pos", "boite", "conf"}]
     12/12 (leçon sous-titres-source-effaces) : relue dès 40 % de la hauteur, puis une 2e passe à mi-chemin au début, à
-    la fin et dans les trous de chaque suite de sous-titres, pour connaître leurs bords à 0,5 s près."""
-    if total > 150: return []
-    # 11/12 (vitesse) : la lecture d'un clip (≈ 1 s par seconde de clip) est gardée à côté de lui : une vidéo remontée
-    # ou corrigée ne la refait pas
-    import json
-    garde = Path(str(mp4) + ".textes_bas.json")
-    try:
-        g = json.loads(garde.read_text())
-        if g.get("taille") == Path(mp4).stat().st_size and g.get("total") == round(total, 1) and g.get("version") == VERSION_BAS:
-            return g["textes"]
-    except Exception:
-        pass
-    try:
-        from rapidocr import RapidOCR
-        ocr = RapidOCR()
-    except Exception:
-        return []
-    out, instants, t, ratio = [], [], 0.5, 9 / 16
-    while t < total: instants.append(t); t += 1.0
-    for t, fr in images_aux_instants(mp4, instants):
-        lus, ratio = _lire_bas(ocr, fr, t); out += lus
-    li = lignes(out, ratio)
-    st = [x for x in li if sous_titre(x)]
-    extra = [t for t in bords_des_passages(li, bandes_recurrentes(st, mini=2)) if t < total]
-    for t, fr in images_aux_instants(mp4, extra):
-        out += _lire_bas(ocr, fr, t)[0]
-    try: garde.write_text(json.dumps({"taille": Path(mp4).stat().st_size, "total": round(total, 1), "version": VERSION_BAS,
-                                      "textes": out}, ensure_ascii=False, default=float))
-    except Exception: pass
-    return out
+    la fin et dans les trous de chaque suite de sous-titres, pour connaître leurs bords à 0,5 s près.
+    12/12 (leçon textes-source-partout-effaces, recette de 180 s) : un clip de plus de 150 s n'était PAS relu du tout,
+    ses étiquettes restaient lisibles. Il est survolé (au plus 60 lectures) ; l'extrait montré est relu chaque seconde
+    juste avant d'être effacé (`_assurer`)."""
+    pas = 1.0 if total <= LONG else total / 60
+    if _lire(mp4, total, [0.5 + i * pas for i in range(int(max(0.0, total - 0.5) / pas) + 1)]) is None: return []
+    if total <= LONG:
+        ws, hs = _taille(mp4); li = lignes(_tout(mp4), ws / hs)
+        st = [x for x in li if sous_titre(x)]
+        _lire(mp4, total, bords_des_passages(li, bandes_recurrentes(st, mini=2)))
+    return _tout(mp4)
 
 
 PAS = 0.5
 _PROFILS = {}
 BANDES = {}     # clip → (haut, bas) en fraction de hauteur : bande des sous-titres de la source, à flouter
 TEXTES_EFFACES = {}   # 12/12 : clip → textes des sous-titres effacés (le contrôle vérifie qu'aucun ne reste lisible)
+LEGENDES = {}         # 12/12 : clip → [(t, cadre)] des étiquettes du clip d'origine, effacées comme ses sous-titres
 RENFORT = [False]     # 12/12 : 2e montage d'une vidéo où un sous-titre restait lisible → bande effacée pendant tout l'extrait
 
 
@@ -264,6 +373,7 @@ def regrouper_flous(morceaux, maxi=MAX_FLOUS, trou=0.3):
 def bande_active(mp4, debut, duree):
     """(haut, bas) en fraction de la hauteur de la SOURCE : la ligne de sous-titre de la source effacée pendant cet
     extrait (la plus fréquente), ou None. Sert à poser NOTRE sous-titre au même endroit (créateur, 11/12)."""
+    _assurer(mp4, debut, duree)
     bt = BANDES.get(str(mp4))
     if not bt: return None
     l = [(y0, y1) for t, (x0, y0, x1, y1) in bt if debut - 0.6 <= t <= debut + duree + 0.6 and x1 - x0 > 0.2]
@@ -292,7 +402,8 @@ def bande_en_sortie(mp4, debut, duree, haut_sortie, zoom=1.0, cy=0.5, bords=None
 def zones_effacees(mp4, debut=0.0, marge=0.008, fenetre=120.0, maxi=MAX_FLOUS):
     """[(de, à, x0, y0, l, h)] : ce qui est effacé dans l'extrait qui commence à `debut` (secondes de l'extrait,
     fractions de l'image source). Sert au filtre ET à la vérification (leçon sous-titres-source-effaces)."""
-    bt = BANDES.get(str(mp4))
+    _assurer(mp4, debut, fenetre)
+    bt = list(BANDES.get(str(mp4)) or []) + list(LEGENDES.get(str(mp4)) or [])
     if not bt: return []
     morceaux, n = [], 0
     ws, hs = _taille(mp4)
@@ -385,21 +496,8 @@ def profil(mp4, textes=()):
         elif ref and n < 0.35 * ref: d = "flou"
         else: d = None
         out.append((t, d))
-    textes = lignes(list(textes or ()) + textes_bas(mp4, total), ratio)      # 12/12 : une ligne coupée en mots = une ligne
-    ang = [x["t"] for x in textes or () if len(str(x.get("texte", "")).split()) >= 4
-           and len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2]
-    fixes = textes_fixes(textes); textes = [x for x in textes or () if not _fixe(x, fixes)]
-    sous = [x["t"] for x in textes or () if sous_titre(x)]
-    # 07/12 (créateur : « un flou par-dessus les sous-titres, et nos sous-titres par-dessus ») : les sous-titres de la
-    # source ne font plus jeter le passage ; la fabrique floute leur bande (leçon flou-sous-titres-source).
-    # 07/12 (créateur : « pas plus, pas moins ») : seulement le cadre exact de chaque sous-titre, au moment où il est à l'écran
-    st = [x for x in textes or () if x.get("boite") and (sous_titre(x) or len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2)]
-    # 12/12 (leçon sous-titres-source-effaces) : dans la bande où les sous-titres du clip reviennent, TOUT texte centré
-    # est effacé, même un mot seul ou mal lu (avant : « AVELLANAS » + « HOSTADAS », deux mots seuls, restaient lisibles)
-    bandes = bandes_recurrentes(st); pris = {id(x) for x in st}
-    st += [x for x in textes or () if x.get("boite") and id(x) not in pris and dans_bande(x, bandes)]
-    bt = [(x["t"], x["boite"]) for x in st]
-    if bt: BANDES[mp4] = bt; TEXTES_EFFACES[mp4] = sorted({str(x.get("texte", "")) for x in st if len(str(x.get("texte", ""))) >= 4})
+    _VEILLE[mp4] = list(textes or ())
+    ang, sous = _reperer(mp4, list(textes or ()) + textes_bas(mp4, total), ratio)
     def marque(t):
         if mp4 in BANDES: return None
         if any(a - 0.5 <= t <= a + 2.0 for a in ang): return "sous-titres anglais"
@@ -407,6 +505,48 @@ def profil(mp4, textes=()):
     if sous or ang: out = [(t, d or marque(t)) for t, d in out]
     _PROFILS[mp4] = out
     return out
+
+
+def _reperer(mp4, textes, ratio):
+    """Ce qu'il faut effacer dans le clip : sous-titres, tout texte de la bande où ils reviennent, légendes qui changent
+    au même endroit → BANDES, LEGENDES, TEXTES_EFFACES. Rend (instants de phrases anglaises, instants de sous-titres)."""
+    textes = lignes(textes, ratio)      # 12/12 : une ligne coupée en mots = une ligne
+    ang = [x["t"] for x in textes if len(str(x.get("texte", "")).split()) >= 4
+           and len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2]
+    fixes = textes_fixes(textes); tous = textes; textes = [x for x in textes if not _fixe(x, fixes)]
+    sous = [x["t"] for x in textes if sous_titre(x)]
+    # 07/12 (créateur : « un flou par-dessus les sous-titres, et nos sous-titres par-dessus ») : les sous-titres de la
+    # source ne font plus jeter le passage ; la fabrique floute leur bande (leçon flou-sous-titres-source).
+    # 07/12 (créateur : « pas plus, pas moins ») : seulement le cadre exact de chaque sous-titre, au moment où il est à l'écran
+    st = [x for x in textes if x.get("boite") and (sous_titre(x) or len(ANGLAIS.findall(str(x.get("texte", "")))) >= 2)]
+    # 12/12 (leçon sous-titres-source-effaces) : dans la bande où les sous-titres du clip reviennent, TOUT texte centré
+    # est effacé, même un mot seul ou mal lu (avant : « AVELLANAS » + « HOSTADAS », deux mots seuls, restaient lisibles)
+    bandes = bandes_recurrentes(st); pris = {id(x) for x in st}
+    st += [x for x in textes if x.get("boite") and id(x) not in pris and dans_bande(x, bandes)]
+    # 12/12 (leçon textes-source-partout-effaces) : les étiquettes du créateur d'origine, même à gauche et tenues
+    # plusieurs secondes (« MEAT 1kg / 35oz »), sont effacées ; elles ne servent pas à placer nos sous-titres
+    pris = {id(x) for x in st}; leg = [x for x in legendes_changeantes(tous) if id(x) not in pris]
+    bt = [(x["t"], x["boite"]) for x in st]
+    if bt: BANDES[mp4] = bt
+    else: BANDES.pop(mp4, None)
+    if leg: LEGENDES[mp4] = [(x["t"], x["boite"]) for x in leg]
+    else: LEGENDES.pop(mp4, None)
+    eff = sorted({str(x.get("texte", "")) for x in st + leg if len(str(x.get("texte", ""))) >= 4})
+    if eff: TEXTES_EFFACES[mp4] = eff
+    return ang, sous
+
+
+def _assurer(mp4, debut, duree):
+    """12/12 (leçon textes-source-partout-effaces) : un clip long n'est que survolé ; avant d'en effacer un extrait,
+    celui-ci est relu chaque seconde (et à mi-chemin aux bords de chaque suite de lectures), puis le repérage est refait."""
+    k = str(mp4); total = _duree(k)
+    if total <= LONG or k not in _VEILLE: return
+    a, b = max(0.0, float(debut) - 1.0), min(total, float(debut) + min(float(duree), 12.0) + 1.0)
+    if _lire(k, total, [a + i for i in range(int(b - a) + 1)]) is None: return
+    ws, hs = _taille(k); li = lignes(_tout(k), ws / hs)
+    st = [x for x in li if sous_titre(x)] + legendes_changeantes(li)
+    _lire(k, total, [t for t in bords_des_passages(li, bandes_recurrentes(st, mini=2)) if a - 1.0 <= t <= b + 1.0])
+    _reperer(k, _VEILLE[k] + _tout(k), ws / hs)
 
 
 def valide(prof, debut, duree):

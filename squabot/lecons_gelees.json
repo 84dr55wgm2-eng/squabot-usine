@@ -3301,5 +3301,15 @@
   "motif": "sous-titres d'origine visibles",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "textes-source-partout-effaces": {
+  "id": "textes-source-partout-effaces",
+  "symptome": "Frigo Drama, viande à la bière : les étiquettes anglaises de la recette (« MEAT 1kg / 35oz », « GARLIC 7 cloves », « TOMATO ») restaient lisibles en bas à gauche. Le clip faisait 180 s : au-delà de 150 s, le bas de l'image n'était pas relu du tout, et une étiquette non centrée n'était pas reconnue comme un sous-titre.",
+  "regle": "Tout texte du créateur d'origine est effacé, centré ou non, sur un clip court comme sur un clip long. Un clip long est survolé (au plus 60 lectures) puis relu chaque seconde là où on le montre. Une étiquette se reconnaît à des textes différents qui se succèdent au même endroit, lus nettement et assez grands ; le décor, les filigranes et les scores restent.",
+  "garde": "passages.textes_bas (survol des clips longs), passages._assurer (relecture fine avant effacement), passages.legendes_changeantes, LEGENDES dans zones_effacees, controle.SOUS_TITRES_SOURCE (étiquettes en langue étrangère) ; test test_textes_source_partout_effaces",
+  "etape": "fabrication",
+  "motif": "étiquettes en anglais du clip visibles",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

@@ -263,7 +263,11 @@ def controler(v, mp4, ia=False):
 
 # 12/12 : ce que l'IA écrit quand un sous-titre de la source reste lisible (« sous-titres espagnols d'origine visibles »)
 SOUS_TITRES_SOURCE = re.compile(r"sous-titres?\b[^.]{0,40}?\b(?:d'origine|originaux|de la source|du clip|incrust[ée]s? sur les images|"
-                                r"anglais|espagnols?|chinois|japonais|cor[ée]ens?|arabes?|portugais|italiens?|allemands?|russes?)", re.I)
+                                r"anglais|espagnols?|chinois|japonais|cor[ée]ens?|arabes?|portugais|italiens?|allemands?|russes?)"
+                                # 12/12 (leçon textes-source-partout-effaces) : « étiquettes en anglais du clip », « texte en
+                                # portugais » : le texte d'origine qui n'est pas un sous-titre est effacé de la même façon
+                                r"|(?:[ée]tiquettes?|l[ée]gendes?|inscriptions?|textes?)\s+(?:incrust[ée]e?s?\s+)?en\s+(?:anglais|"
+                                r"espagnol|chinois|japonais|cor[ée]en|arabe|portugais|italien|allemand|russe)", re.I)
 
 SEUIL_GTA = 0.35
 _GTA = ["a screenshot of the video game Grand Theft Auto", "a screenshot of GTA 6 in Vice City, Miami, Florida",
