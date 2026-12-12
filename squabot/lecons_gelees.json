@@ -3241,5 +3241,15 @@
   "motif": "conflit de fusion dans la feuille de route",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "trois-videos-par-jour-minimum": {
+  "id": "trois-videos-par-jour-minimum",
+  "symptome": "La règle du créateur « 3 vidéos par jour minimum » s'était perdue : les fiches revenaient à 1 ou 2 vidéos par jour, le calcul automatique des créneaux recopiait ce nombre et écrasait l'heure de 9 h demandée pour LE BALLON (12/12, créateur : « 1 vidéo par jour c'est pas le minimum… on a dit minimum 3 »).",
+  "regle": "Au moins 3 créneaux par jour sur chaque chaîne active ; plus sur les chaînes sport (LE BALLON, WTF Club : 4, et plus en période de compétition) ; l'heure imposée par le créateur (creneau_fixe) n'est jamais remplacée ; une heure jugée sur une seule vidéo ne passe pas devant une heure mesurée sur plusieurs.",
+  "garde": "creneaux.MINIMUM_JOUR = 3, creneaux.nombre (au moins 3, plus si videos_par_jour le demande), creneaux.appliquer complète toute chaîne active et remet le creneau_fixe ; choisir tire la médiane vers 1 quand il y a peu de vidéos ; test_trois_videos_par_jour_minimum (fiches réelles comprises).",
+  "etape": "publication",
+  "motif": "moins de 3 vidéos prévues dans la journée",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }

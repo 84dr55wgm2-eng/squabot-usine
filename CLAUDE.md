@@ -17,7 +17,9 @@ on peut s'en inspirer ou copier leur code, jamais les modifier depuis ici.
 
 ## Règles fixes de publication (créateur, 03/12/2026 — ne plus les rediscuter, Claude les fait respecter seul)
 
-1. **1 vidéo par jour minimum sur chaque chaîne active**, à son créneau. Un jour vide est une panne, à corriger sans attendre.
+1. **3 vidéos par jour minimum sur chaque chaîne active** (créateur, 12/12 ; avant : 1), à ses créneaux ; les chaînes sport
+   (LE BALLON, WTF Club) en font plus (4, et davantage en période de compétition). Un jour vide est une panne, à corriger sans
+   attendre ; un jour sous 3 se rattrape (leçon `trois-videos-par-jour-minimum`). Cadence et formats affinés avec Chat (demande 19).
 2. **Ce qui rate le contrôle est jeté et remplacé tout de suite**, qu'il rate au script ou après fabrication :
    on ne termine pas, on ne demande pas, on réécrit le créneau (rédacteur toutes les 2 h, refus → rédacteur relancé).
    **Ajusté le 09/12 (créateur : « on gaspille plus qu'on produit »)** : seul un défaut GRAVE (droits d'auteur, nudité, haine,

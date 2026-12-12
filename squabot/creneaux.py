@@ -12,9 +12,30 @@ from zoneinfo import ZoneInfo
 from . import config
 
 PARIS, OTTAWA = ZoneInfo("Europe/Paris"), ZoneInfo("America/Toronto")
-# Heure de Paris (celle du bot) = Ottawa 01 h, 04 h, 06 h 30, 09 h, 11 h 30 : pas après 13 h Ottawa (créateur, 05/12)
-CANDIDATS = ["07:00", "10:00", "12:30", "15:00", "17:30"]
+# Heure de Paris (celle du bot) = Ottawa 01 h, 03 h, 04 h, 06 h 30, 09 h, 11 h 30 : pas après 13 h Ottawa (créateur, 05/12).
+# 12/12 : 09:00 ajoutée (créateur, 11/12 : « la première vers 9 h en France » sur LE BALLON ; elle était écrasée par 10:00).
+CANDIDATS = ["07:00", "09:00", "10:00", "12:30", "15:00", "17:30"]
 MINI, JOURS = 3, 30
+# 12/12 (créateur : « 3 par jour minimum » ; « les chaînes sport sont souples avec un minimum de 3, je veux plus de 3,
+# surtout en période de compétition ») : jamais moins de MINIMUM_JOUR créneaux sur une chaîne active.
+MINIMUM_JOUR = 3
+
+
+def nombre(rythme):
+    """Nombre de créneaux du jour : au moins MINIMUM_JOUR, plus si la fiche en demande plus (rythme.videos_par_jour)."""
+    r = rythme or {}
+    try: voulu = int(r.get("videos_par_jour") or 0)
+    except (TypeError, ValueError): voulu = 0
+    return min(len(CANDIDATS), max(MINIMUM_JOUR, voulu, len(r.get("creneaux") or [])))
+
+
+def completer(creneaux, n):
+    """Complète une liste d'heures jusqu'à n créneaux distincts avec les heures candidates les plus proches de midi."""
+    out = list(dict.fromkeys(creneaux or []))
+    for c in sorted(CANDIDATS, key=lambda c: abs(_m(c) - _m("12:30"))):
+        if len(out) >= n: break
+        if all(abs(_m(c) - _m(h)) >= 60 for h in out): out.append(c)
+    return sorted(out)
 
 
 def _m(h):
@@ -46,7 +67,10 @@ def mesurer(lignes):
 def choisir(mesure, n, jour, actuels=(), fixe=None):
     """n créneaux : les meilleurs mesurés + (tant que tout n'est pas mesuré) 1 heure à tester, qui tourne chaque jour.
     Toujours n créneaux distincts (jamais moins de vidéos par jour) ; faute de mesure, les heures actuelles complètent."""
-    med = {c: statistics.median(v) for c, v in mesure.items() if v}
+    # 12/12 : une heure jugée sur UNE vidéo (×8 par hasard) passait devant une heure mesurée sur 9 vidéos (×6,5) :
+    # la médiane est tirée vers 1 (la médiane de la chaîne) tant qu'il y a peu de vidéos (K vidéos fictives à ×1).
+    K = 2
+    med = {c: (len(v) * statistics.median(v) + K) / (len(v) + K) for c, v in mesure.items() if v}
     rang = sorted(med, key=lambda c: -med[c])
     if fixe:                                                # heure imposée par le créateur : toujours gardée
         rang = [fixe] + [c for c in rang if c != fixe]
@@ -73,7 +97,7 @@ def calculer(par, maintenant=None):
         if not c.get("actif") or len(actuels) < 2 or r.get("creneaux_auto") is False: continue
         mesure = mesurer(par.get(cid) or [])
         fixe = proche(r["creneau_fixe"]) if r.get("creneau_fixe") else None
-        cr, essai = choisir(mesure, min(len(actuels), len(CANDIDATS)), maintenant.date(), actuels, fixe)
+        cr, essai = choisir(mesure, nombre(r), maintenant.date(), actuels, fixe)
         sortie[cid] = {"creneaux": cr, "essai": essai, "mesure": {h: [len(v), round(statistics.median(v), 2) if v else None]
                                                                   for h, v in mesure.items()}}
         md.append(f"- **{cid}** : {', '.join(ottawa(h) for h in cr)} Ottawa"
@@ -87,11 +111,22 @@ def calculer(par, maintenant=None):
 
 
 def appliquer(comptes):
-    """Remplace rythme.creneaux par le choix du jour (creneaux.json) pour les chaînes concernées."""
+    """Remplace rythme.creneaux par le choix du jour (creneaux.json) pour les chaînes concernées, puis garantit à toute
+    chaîne active au moins MINIMUM_JOUR créneaux (12/12, créateur : « 3 par jour minimum »), même sans creneaux.json."""
     try: d = json.loads((config.RACINE / "data" / "analyse" / "creneaux.json").read_text()).get("comptes") or {}
-    except Exception: return comptes
+    except Exception: d = {}
     for cid, x in d.items():
         c = comptes.get(cid)
         if not c or (c.get("rythme") or {}).get("creneaux_auto") is False or not x.get("creneaux"): continue
-        c["rythme"] = {**(c.get("rythme") or {}), "creneaux": list(x["creneaux"]), "creneaux_yaml": (c.get("rythme") or {}).get("creneaux")}
+        cr = list(x["creneaux"])
+        fixe = proche((c.get("rythme") or {}).get("creneau_fixe") or "") if (c.get("rythme") or {}).get("creneau_fixe") else None
+        if fixe and fixe not in cr:                     # heure imposée par le créateur : jamais perdue (creneaux.json ancien)
+            cr = sorted([h for h in cr if h != x.get("essai")] + [fixe]) if x.get("essai") in cr else sorted(cr + [fixe])
+        c["rythme"] = {**(c.get("rythme") or {}), "creneaux": cr, "creneaux_yaml": (c.get("rythme") or {}).get("creneaux")}
+    for cid, c in comptes.items():
+        if not isinstance(c, dict) or c.get("actif") is False: continue
+        r = c.get("rythme") or {}
+        n = nombre({**r, "creneaux": []})
+        if len(r.get("creneaux") or []) < n:
+            c["rythme"] = {**r, "creneaux": completer(r.get("creneaux") or [], n)}
     return comptes
