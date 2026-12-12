@@ -3411,5 +3411,15 @@
   "motif": "sans rapport avec|écarté avant la compréhension",
   "depuis": "2026-12-12",
   "statut": "reglee"
+ },
+ "mot-anglais-dans-la-niche": {
+  "id": "mot-anglais-dans-la-niche",
+  "symptome": "12/12 (relais) : une demande Glitch2fou sur le DLC gratuit du jeu 007 First Light, alors que la chaîne parle désormais des streamers et influenceurs. Le sujet avait passé le filtre de la niche grâce au mot anglais « Live » du titre « You Only Live Once ».",
+  "regle": "Un mot du filtre d'une niche ne compte que dans le sens de la niche : « live » seulement en français (« en live », « son live », « livestream »), jamais dans un titre anglais. Un sujet d'actualité de jeu (DLC, season pass) est un sujet d'une autre chaîne pour Glitch2fou.",
+  "garde": "themes/streamers-influenceurs.yaml (mots_requis, sujet_interdit), appliqués par sujets_actu avant l'écriture et par le contrôle ; test_mot_anglais_dans_la_niche",
+  "etape": "redaction",
+  "motif": "hors niche|DLC|You Only Live Once",
+  "depuis": "2026-12-12",
+  "statut": "reglee"
  }
 }
