@@ -133,6 +133,24 @@ function anneau(f) {
     <b>${esc(f.nom)}</b><span class="sous">${pct == null ? "utilisations aujourd'hui" : "de la limite du jour"}</span>
     <span class="phrase" style="color:${f.etat === "ok" ? "var(--doux)" : coul}">${esc(f.phrase)}</span></div>`;
 }
+function feuille() {   // 12/12 : la feuille de route commune (Claude, Chat-Feuille, Chat-Passerelle), vue toutes les 30 min
+  const F = E.feuille; if (!F || !F.nombres) return "";
+  const n = F.nombres, etats = {"en-cours": "en cours", "a-faire": "à faire", "attente-createur": "pour toi", "idee": "idée", "fait": "fait", "abandonnee": "écartée"};
+  const qui = q => ({claude: "Claude", chat: "Chat", "chat-feuille": "Chat-Feuille", "chat-passerelle": "Chat-Passerelle", createur: "toi", bot: "le bot", gemini: "Gemini"}[String(q || "").split("+")[0].trim()] || String(q || ""));
+  const prio = t => `<b style="color:var(--${t.priorite === "P0" ? "rose" : t.priorite === "P1" ? "orange" : "doux"})">${esc(t.priorite || "")}</b> `;
+  const quand = q => { const m = String(q || "").match(/^\d{4}-(\d\d)-(\d\d)(?:T(\d\d:\d\d))?/); return m ? `${m[2]}/${m[1]}${m[3] ? " " + m[3] : ""}` : ""; };
+  const ligne = (t, droite) => `<div class="ligne"><span>${prio(t)}${esc(t.titre)}</span><em class="sous">${esc(droite)}</em></div>`;
+  const ligne2 = (t, meta) => `<div style="padding:5px 0"><div>${prio(t)}${esc(t.titre)}</div><div class="sous" style="font-size:12px;margin-top:1px">${esc(meta)}</div></div>`;
+  const puces = [["En cours", n["en-cours"], "cyan"], ["À faire", n["a-faire"], "violet"], ["Idées", n.idee, "jaune"], ["Pour toi", n["attente-createur"], "orange"], ["Fait 14 j", F.fait_14j, "vert"]];
+  return `<h2>Feuille de route</h2><div class="usine">${puces.map(([t, v, c]) => `<div class="puce"><b style="color:var(--${c})">${v || 0}</b><small>${t}</small></div>`).join("")}</div>
+    <div class="carte" style="margin-top:8px">
+      ${(F.evolutions || []).length ? `<div class="sous" style="margin-bottom:2px">Dernières évolutions</div>${F.evolutions.slice(0, 5).map(t => ligne2(t, `${etats[t.etat] || t.etat} · ${qui(t.par || t.qui)} · ${quand(t.quand)}`)).join("")}` : ""}
+      ${(F.en_cours || []).length ? `<div class="sous" style="margin:8px 0 2px">En cours</div>${F.en_cours.slice(0, 5).map(t => ligne(t, qui(t.qui))).join("")}` : ""}
+      ${(F.suite || []).filter(t => t.etat === "a-faire").length ? `<div class="sous" style="margin:8px 0 2px">Ensuite</div>${F.suite.filter(t => t.etat === "a-faire").slice(0, 3).map(t => ligne(t, qui(t.qui))).join("")}` : ""}
+      ${(F.idees || []).length ? `<div class="sous" style="margin:8px 0 2px">Idées à trier</div>${F.idees.slice(0, 3).map(t => ligne(t, qui(t.qui))).join("")}` : ""}
+    </div>`;
+}
+
 function capacite() {
   const c = E.capacite, fs = (c && c.familles) || [];
   if (!fs.length) return `<h2>Capacité</h2><div class="carte sous">Mesure en cours : les premiers chiffres arrivent avec les prochaines vidéos.</div>`;
@@ -172,6 +190,7 @@ const VUES = {
       <h2>L'usine</h2><div class="usine">${puces.map(([t, n, o, c]) => `<button class="puce" data-onglet="${o}"><b style="color:${c}">${n || 0}</b><small>${t}</small></button>`).join("")}</div>
       ${p ? `<h2>Prochaine publication · ${esc(dans(p.quand))}</h2>${video(p)}` : ""}
       ${(E.alertes || []).length ? `<h2>À surveiller</h2><div class="carte">${E.alertes.map(a => `<div class="alerte">• ${esc(ch(a.compte)?.nom || a.compte)} : ${esc(a.texte)}</div>`).join("")}<div class="sous" style="margin-top:6px">Le bot jette et remplace tout seul ; rien à faire sauf avis contraire.</div></div>` : ""}
+      ${feuille()}
       ${capacite()}
       <h2>Par chaîne · 30 jours</h2><div class="carte">${(E.chaines || []).filter(c => c.actif !== false).map(c => `<div class="ligne">${av(c)}<span>${esc(c.nom)}</span><em style="color:var(--cyan)">${nb(c.vues_30j)} vues</em></div>`).join("")}</div>`;
   },

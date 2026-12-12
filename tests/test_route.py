@@ -31,3 +31,26 @@ def test_feuille_de_route_commune(tmp_path):
     (tmp_path / "casse.yaml").write_text("- id: [")
     assert route.lire(tmp_path / "casse.yaml")[1][0].startswith("YAML illisible")   # jamais d'exception : l'usine continue
     assert "route.resume(" in inspect.getsource(etat.ecrire).replace("feuille.resume(", "route.resume(")
+
+
+def test_feuille_visible_et_vivante(tmp_path):
+    """12/12 (créateur : « je veux voir la feuille de route déjà en évolution ») : le résumé de l'appli montre ce qui est
+    en cours, les idées à trier et les dernières évolutions (qui, quand) ; la page en direct l'affiche ; les vues sont
+    refaites à chaque tour de la passerelle (~5 min)."""
+    import pathlib
+    from squabot import route
+    base = {"titre": "x", "priorite": "P1", "qui": "claude", "source": "t", "depuis": "2026-12-10"}
+    f = tmp_path / "feuille"
+    route.ecrire_tache(dict(base, id="vieille", etat="a-faire"), f)
+    route.ecrire_tache(dict(base, id="idee-de-chat", etat="idee", qui="chat"), f, par="chat-feuille")
+    route.ecrire_tache(dict(base, id="en-route", etat="en-cours"), f, par="claude")
+    r = route.resume(route.lire(f)[0])
+    assert r["evolutions"][0]["id"] in ("idee-de-chat", "en-route") and r["evolutions"][-1]["id"] == "vieille"
+    assert any(e["par"] == "chat-feuille" and "T" in e["quand"] for e in r["evolutions"])
+    assert [t["id"] for t in r["idees"]] == ["idee-de-chat"] and [t["id"] for t in r["en_cours"]] == ["en-route"]
+    import json; json.dumps(r)                                                   # va tel quel dans data/etat.json
+    racine = pathlib.Path(__file__).resolve().parents[1]
+    page = (racine / "cloudflare" / "page.html").read_text()
+    assert "function feuille()" in page and "${feuille()}" in page and "Dernières évolutions" in page
+    atelier = (racine / ".github" / "workflows" / "passerelle.yml").read_text()
+    assert "python -m squabot route" in atelier and "feuille-de-route passerelle-chat/file.md" in atelier

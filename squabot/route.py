@@ -25,7 +25,8 @@ def dossier():
 # fichier, une réponse par fichier), les vues (TABLEAU.md, passerelle-chat/file.md) sont refaites depuis les fichiers
 # et personne ne les écrit à la main, les journaux en ajout seul sont fusionnés par union : plus rien à fusionner à la main.
 ATTRIBUTS = ("passerelle-chat/APPRIS.md merge=union", "passerelle-chat/demandes-de-chat.md merge=union",
-             "data/analyse/passerelle_reponses.md merge=union", "data/analyse/lancements.jsonl merge=union")
+             "data/analyse/passerelle_reponses.md merge=union", "data/analyse/lancements.jsonl merge=union",
+             "feuille-de-route/journal-chat-feuille.md merge=union")
 
 
 def _brut(f):
@@ -75,14 +76,23 @@ def lire(chemin=None):
     return taches, erreurs
 
 
-def ecrire_tache(t, base=None):
-    """Écrit UNE tâche dans son propre fichier (taches/<id>.yaml), sans toucher aux autres."""
+def maintenant():
+    """Heure d'Ottawa, à la minute (champ « maj » des tâches)."""
+    from zoneinfo import ZoneInfo
+    return dt.datetime.now(ZoneInfo("America/Toronto")).strftime("%Y-%m-%dT%H:%M")
+
+
+def ecrire_tache(t, base=None, par=None):
+    """Écrit UNE tâche dans son propre fichier (taches/<id>.yaml), sans toucher aux autres. `par` (claude, chat-feuille,
+    chat-passerelle, createur, bot) et l'heure (maj) disent qui l'a fait évoluer et quand : l'appli montre ces évolutions."""
     import yaml
     from pathlib import Path
+    t = dict(t)
+    if par: t["par"], t["maj"] = par, maintenant()
     d = Path(base or dossier()) / "taches"
     d.mkdir(parents=True, exist_ok=True)
     f = d / f"{t['id']}.yaml"
-    f.write_text(yaml.safe_dump(dict(t), allow_unicode=True, sort_keys=False, width=1000))
+    f.write_text(yaml.safe_dump(t, allow_unicode=True, sort_keys=False, width=1000))
     return f
 
 
@@ -211,11 +221,24 @@ def tableau(taches, erreurs=(), aujourd_hui=None):
     return "\n".join(out)
 
 
-def resume(taches):
-    """Pour l'appli (data/etat.json) : nombres par état et les 5 prochaines tâches."""
+def resume(taches, aujourd_hui=None):
+    """Pour l'appli (data/etat.json) : nombres par état, ce qui est en cours, les 5 prochaines, les idées à trier et les
+    dernières évolutions (champ maj, sinon fait_le ou depuis), avec qui les a faites (12/12, créateur : « je veux voir
+    la feuille de route déjà en évolution »)."""
     n = {e: sum(1 for t in taches if t.get("etat") == e) for e in ETATS}
+    court = lambda t: {k: t.get(k) for k in ("id", "titre", "priorite", "etat", "qui")}
+    quand = lambda t: str(t.get("maj") or t.get("fait_le") or t.get("depuis") or "")
     suite = sorted((t for t in taches if t.get("etat") in ("en-cours", "a-faire")), key=_cle)[:5]
-    return {"nombres": n, "suite": [{k: t.get(k) for k in ("titre", "priorite", "etat", "qui")} for t in suite]}
+    j = aujourd_hui or dt.date.today()
+    limite = (j - dt.timedelta(days=14)).isoformat()
+    return {"nombres": n,
+            "fait_14j": sum(1 for t in taches if t.get("etat") == "fait" and str(t.get("fait_le") or "") >= limite),
+            "suite": [court(t) for t in suite],
+            "en_cours": [court(t) for t in sorted((t for t in taches if t.get("etat") == "en-cours"), key=_cle)][:8],
+            "idees": [dict(court(t), source=str(t.get("source") or "")) for t in
+                      sorted((t for t in taches if t.get("etat") == "idee"), key=quand, reverse=True)[:4]],
+            "evolutions": [dict(court(t), quand=quand(t), par=str(t.get("par") or "")) for t in
+                           sorted(taches, key=quand, reverse=True)[:6]]}
 
 
 def rendre():

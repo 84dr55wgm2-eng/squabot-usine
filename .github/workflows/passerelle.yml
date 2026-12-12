@@ -41,11 +41,15 @@ jobs:
         run: |
           if [ "$RAPPORT" = "oui" ]; then SQUABOT_RAPPORT_FORCE=1 python -m squabot passerelle rapport;
           elif [ "$(date -u +%H)" = "21" ]; then python -m squabot passerelle rapport; fi
+      # 12/12 (créateur : « je veux voir la feuille de route déjà en évolution ») : les vues de la feuille de route et de la
+      # file des demandes à Chat sont refaites à chaque tour (~5 min), quoi qu'écrivent Claude, Chat-Feuille et Chat-Passerelle.
+      - name: "Feuille de route : vues refaites (TABLEAU.md, passerelle-chat/file.md)"
+        run: python -m squabot route || true
       - name: Enregistrer
         working-directory: donnees
         run: |
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          for p in data/analyse/gemini_passerelle.md data/analyse/gemini_idees.jsonl data/analyse/gemini_effets.jsonl data/analyse/passerelle_attente data/analyse/passerelle_boite data/analyse/passerelle_etat.json data/analyse/matiere_refusee.json data/analyse/montage_viral data/videos; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
+          for p in data/analyse/gemini_passerelle.md data/analyse/gemini_idees.jsonl data/analyse/gemini_effets.jsonl data/analyse/passerelle_attente data/analyse/passerelle_boite data/analyse/passerelle_etat.json data/analyse/matiere_refusee.json data/analyse/montage_viral data/videos feuille-de-route passerelle-chat/file.md .gitattributes; do [ -e "$p" ] && git add -A "$p"; done; git diff --cached --quiet && exit 0; git commit -qm "Passerelle : réponses de Gemini [skip ci]" || exit 0
           for i in 1 2 3 4; do git push -q && break; git pull -q --no-rebase -X ours --no-edit; done
       # 09/12 : les horaires « schedule » de GitHub ne partent pas sur ce dépôt (leçon horaires-github) : la passerelle se
       # relance elle-même à la fin de chaque tour (boucle continue) ; le cœur la relance aussi toutes les 30 min en secours.
