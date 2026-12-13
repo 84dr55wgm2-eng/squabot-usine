@@ -390,6 +390,18 @@ def dementis(v, vus, mp4=None):
     d, out = dossier_video(v, mp4), []
     for x in vus:
         if x.get("gravite") == GRAVE and accuse_fait(x):
+            if preuves.atomique_strict(v):
+                from . import preuves_atomiques as p
+                corpus, exploitable = p.charger(d)
+                if exploitable:
+                    decision = p.verdict_accusation(x.get("quoi"), v.get("script"), corpus)
+                    if decision == p.CONTREDIT:
+                        x = dict(x, quoi="fait faux : affirmation ciblée contredite par une citation exacte")
+                    else:
+                        libelle = "affirmation sourcée" if decision == p.ETABLI else "preuve insuffisante : à vérifier"
+                        x = dict(x, gravite=MOYEN, nature="a-verifier", quoi=libelle)
+                    out.append(x)
+                    continue
             t = preuves.dementi(x.get("quoi"), v, d)
             if t:
                 print(f"  « fait inventé » démenti par les sources : {', '.join(t)[:120]}", flush=True)
