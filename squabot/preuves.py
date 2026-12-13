@@ -1,0 +1,163 @@
+"""Preuves (13/12, créateur : « le problème des choses inventées… ça fait trop » ; demande 36, réponse de Chat :
+« aucune assertion factuelle sans preuve vérifiable ; preuve absente = réparer ou attendre, pas déclarer faux »).
+
+Premier garde-fou, mesuré sur 10 vrais scripts et leurs vraies sources (42 affirmations, dont 4 détails ajoutés hors
+sources : « 19 ans », « sur RMC », « 35 mètres », « à la pause ») : chaque NOMBRE et chaque NOM PROPRE dit par le script
+doit se trouver dans ce que le bot a vraiment lu (articles, légende et paroles des clips, textes à l'écran) ; un nombre
+suivi d'une unité doit y avoir la même sorte d'unité (« 35 mètres » alors que la source dit « 35 ans »).
+Les juges NLI proposés par Chat (DistilCamemBERT et mDeBERTa, licence MIT) ont été mesurés sur les mêmes phrases :
+11 à 17 fausses alertes sur 38 phrases justes. Ils ne décident donc rien ici.
+Le dossier de contexte n'est PAS une preuve : il est écrit par une IA à partir des sources (Chat : un article sur Espart a
+contaminé une phrase sur Cubarsí). Les réactions du public non plus (le ton, jamais des faits)."""
+import json
+import re
+import unicodedata
+
+from .voix import NOMBRES, dit
+
+GROUPES = re.compile(r"(?<!\d)(\d{1,3})((?:[   .]\d{3})+)(?!\d)")
+SANS = {"un", "une", "et", "zero"}          # « un partout », « zéro solution » : façons de parler, pas des chiffres sourcés
+# Sortes d'unités : un nombre dit avec une unité doit exister dans les sources avec une unité de la même sorte.
+UNITES = [{"metre", "metres", "m", "km", "kilometre", "kilometres", "centimetres", "cm"},
+          {"an", "ans", "annee", "annees", "age"}, {"mois"}, {"semaine", "semaines"}, {"jour", "jours"},
+          {"heure", "heures", "h"}, {"minute", "minutes", "min", "eme", "minute"}, {"seconde", "secondes", "s"},
+          {"but", "buts", "goal", "goals", "gol", "goles"}, {"point", "points", "pts"},
+          {"match", "matchs", "selection", "selections", "cape", "capes", "rencontre", "rencontres", "caps", "apparitions"},
+          {"euro", "euros", "eur"}, {"dollar", "dollars", "usd"},
+          {"vue", "vues", "views", "abonne", "abonnes", "followers", "likes", "fans"},
+          {"titre", "titres", "trophee", "trophees", "sacre", "sacres", "coupes"}, {"kilo", "kilos", "kg"}]
+DE = {"de", "d", "des", "du"}
+# Mots qui prennent une majuscule en tête de réplique ou de citation sans être des noms propres.
+STOP_MAJ = set("le la les l un une des de du d et ou mais donc or ni car ce cet cette ces c ca il elle ils elles on je tu nous vous "
+               "sa son ses leur leurs mon ma mes ton ta tes qui que quoi quand comment pourquoi ou oui non si sauf "
+               "dis abonne partage lache regarde merci bravo bon bah ah oh eh wow ok xxl mdr lol wtf goat top".split())
+
+
+def colle(t):
+    """« 32 891 874 » → « 32891874 » (les milliers séparés par une espace forment un seul nombre)."""
+    return GROUPES.sub(lambda m: m.group(1) + re.sub(r"[   .]", "", m.group(2)), str(t))
+
+
+def _ascii(t):
+    return unicodedata.normalize("NFKD", str(t)).encode("ascii", "ignore").decode().lower()
+
+
+def plat(t):
+    """Texte comparable : chiffres en lettres comme la voix les dit, sans accents ni ponctuation, entouré d'espaces."""
+    return " " + " ".join(re.findall(r"[a-z0-9]+", _ascii(dit(colle(t))))) + " "
+
+
+def _clip_textes(c):
+    vu = (c.get("vu") or {}) if isinstance(c, dict) else {}
+    out = [str((vu.get("post") or {}).get("texte") or c.get("texte") or "") if isinstance(c, dict) else ""]
+    for m in vu.get("medias") or []:
+        out += [p.get("texte", "") for p in m.get("paroles") or [] if isinstance(p, dict)]
+        out += [p.get("texte", "") for p in m.get("textes_ecran") or [] if isinstance(p, dict)]
+        comp = m.get("comprendre")
+        if isinstance(comp, dict):        # ce que l'œil a vu (noms reconnus, résumé) : lu, mais pas une source écrite
+            out += [str(comp.get(k) or "") for k in ("resume", "titre", "contexte")]
+            out += [str(p.get("nom") or "") for p in comp.get("personnages") or [] if isinstance(p, dict)]
+    return out
+
+
+def texte_sources(matiere):
+    """Tout ce que le bot a lu pour écrire ce script (jamais le dossier, jamais les réactions du public)."""
+    m = matiere or {}
+    out = [str(m.get("sujet") or "")]
+    for a in m.get("articles") or []:
+        if isinstance(a, dict): out += [str(a.get("titre") or ""), str(a.get("texte") or "")]
+    for c in m.get("clips") or []: out += _clip_textes(c)
+    for k in ("texte", "legende", "post"):
+        if isinstance(m.get(k), str): out.append(m[k])
+    return "\n".join(x for x in out if x and x.strip())
+
+
+def _sorte(mot):
+    return next((i for i, g in enumerate(UNITES) if mot in g), None)
+
+
+def _unite_apres(jetons, i):
+    """Sorte d'unité qui suit le nombre finissant au jeton i (« 35 mètres », « 145 sélections », « 4 mois de prison »)."""
+    for j in range(i + 1, min(i + 4, len(jetons))):
+        if jetons[j] in DE: continue
+        return _sorte(jetons[j])
+    return None
+
+
+NB = r"(?:" + "|".join(sorted(NOMBRES - {"et"}, key=len, reverse=True)) + r")"
+SUITE_NB = re.compile(r"\b" + NB + r"(?:\s+(?:et\s+)?" + NB + r")*\b|\b(?:1[0-9]|20)\d\d\b")
+
+
+def nombres_absents(phrase, src_plat):
+    """Nombres du script absents des sources, ou présents seulement avec une autre sorte d'unité."""
+    p = plat(phrase).strip()
+    jet = p.split(); s_jet = src_plat.split(); out = []
+    for m in SUITE_NB.finditer(p):
+        n = m.group(0).strip()
+        if n in SANS or not n: continue
+        if f" {n} " not in src_plat:
+            out.append(n); continue
+        fin = len(p[:m.end()].split()) - 1
+        u = _unite_apres(jet, fin)
+        vals = [w for w in n.split() if w not in ("et",)]
+        if u is None or not any(w not in ("un", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf") for w in vals):
+            continue                       # petit nombre (« deux buts » contre « 2-0 ») : l'unité ne se vérifie pas
+        k = len(n.split()); sortes = set()
+        for i in range(len(s_jet) - k + 1):
+            if s_jet[i:i + k] == n.split():
+                s = _unite_apres(s_jet, i + k - 1)
+                if s is not None: sortes.add(s)
+        if sortes and u not in sortes:
+            out.append(f"{n} {jet[fin + 1] if fin + 1 < len(jet) else ''}".strip())
+    return out
+
+
+def noms_absents(phrase, src_plat):
+    """Noms propres du script (majuscule hors début de phrase ou de citation) absents des sources."""
+    out = []
+    for bout in re.split(r"[.!?…:;«»\"“”()\n]+", str(phrase)):
+        mots = re.findall(r"[A-Za-zÀ-ÿ][\w'’-]*", bout)
+        for i, w in enumerate(mots):
+            if i == 0 or not w[0].isupper(): continue
+            for u in w.replace("’", "'").split("-"):
+                u = u.split("'")[-1]
+                b = _ascii(u)
+                if len(b) < 3 or b in STOP_MAJ or not u[:1].isupper(): continue
+                if f" {b[:max(4, len(b) - 2)]}" not in src_plat and f" {b} " not in src_plat:
+                    out.append(u)
+    return list(dict.fromkeys(out))
+
+
+def verifier(script, matiere):
+    """→ [(phrase, [détails absents des sources])] pour chaque phrase du script qui en contient."""
+    src = plat(texte_sources(matiere))
+    if len(src) < 40: return []           # rien de lu (récit de fiction, essai) : rien à comparer
+    out = []
+    for ph in [x.strip() for x in re.split(r"\n+", str(script or "")) if x.strip()]:
+        a = nombres_absents(ph, src) + noms_absents(ph, src)
+        if a: out.append((ph, a))
+    return out
+
+
+def a_l_ecriture(v, matiere):
+    """Reproches bloquants pour le rédacteur (il réécrit la phrase) : un détail que rien de ce qu'il a lu ne dit."""
+    out = []
+    for ph, a in verifier(v.get("script"), matiere):
+        out.append("détail absent des sources : " + ", ".join(f"« {x} »" for x in a) + f" dans « {ph[:90]} » — retire-le "
+                   "ou remplace-le par ce que disent les articles et le clip (jamais de chiffre, de nom ou de lieu de mémoire)")
+    return out
+
+
+def garder(v, matiere, dossier):
+    """Range les sources lues à côté de la vidéo (data/videos/<id>/sources.json) : le contrôle peut les relire plus tard
+    (règle 9 : un garde-fou corrige aussi le stock)."""
+    try:
+        (dossier / "sources.json").write_text(json.dumps({"texte": texte_sources(matiere)[:60000]}, ensure_ascii=False))
+    except Exception as e: print("  sources non gardées :", str(e)[:80], flush=True)
+
+
+def relire(v, dossier):
+    """Pour le contrôle : détails absents des sources gardées (liste vide si la vidéo n'a pas de sources gardées)."""
+    try: t = json.loads((dossier / "sources.json").read_text()).get("texte") or ""
+    except Exception: return []
+    return verifier(v.get("script"), {"texte": t})

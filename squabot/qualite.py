@@ -279,6 +279,14 @@ def controler(v, autres=()):
             from . import drama
             bloq += drama.redite_video(v)
         except Exception as e: cons.append(f"contrôle de redite impossible : {e}")
+    try:                                     # 13/12 (leçon details-dans-les-sources) : rejoué sur le stock non sorti
+        from . import preuves
+        d = config.RACINE / "data" / "videos" / str(v.get("id") or "")
+        try: meme = json.loads((d / "video.json").read_text()).get("script") == v.get("script")
+        except Exception: meme = False                  # vidéo pas encore rangée (ou même nom, autre script) : rien à relire
+        for ph, a in (preuves.relire(v, d) if meme else []):
+            bloq.append("détail absent des sources : " + ", ".join(f"« {x} »" for x in a) + f" dans « {ph[:80]} »")
+    except Exception as e: print("  preuves non relues :", str(e)[:80], flush=True)
     return bloq, cons
 
 

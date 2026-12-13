@@ -1447,14 +1447,15 @@ def _ranger(v, a, vids, du_relais, r, config, qualite):
         v.pop("id", None); auteur = v.pop("auteur", None)
         v = r.completer(v, a["cid"], theme, a["mode"], a["matiere"], a["creneau"])
         bloq, _ = qualite.controler(v, vids)
-        from . import variete_image
-        bloq = list(bloq) + variete_image.a_l_ecriture(v)
+        from . import preuves, variete_image
+        bloq = list(bloq) + variete_image.a_l_ecriture(v) + preuves.a_l_ecriture(v, a["matiere"])
         if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); return None
         v["redige_par"] = "claude (relais)" if du_relais and auteur != "gemini" else "gemini-chat (passerelle)"
         v["ecrite_le"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes")
         v["passages_exacts"] = True       # 10/12 : écrit seconde par seconde sur le découpage : le monteur ne déplace pas ces passages
         d = config.RACINE / "data" / "videos" / v["id"]
         d.mkdir(parents=True, exist_ok=True); (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+        preuves.garder(v, a["matiere"], d)
         return v
 
 
@@ -1981,8 +1982,8 @@ def verifier_relais(rid, fichier):
     v = r.completer(v, a["cid"], config.themes().get(a["theme"], {}), a["mode"], a["matiere"], a["creneau"])
     bloq, cons = qualite.controler(v, r.videos())
     print(f"« {v.get('titre')} » {len(str(v.get('script', '')).split())} mots, {len(v.get('plans') or [])} plans")
-    from . import variete_image
-    bloq = list(bloq) + recouvrements(v) + variete_image.a_l_ecriture(v)
+    from . import preuves, variete_image
+    bloq = list(bloq) + recouvrements(v) + variete_image.a_l_ecriture(v) + preuves.a_l_ecriture(v, a["matiere"])
     for b in bloq: print("  BLOQUANT :", b)
     for c in cons[:8]: print("  conseil :", c)
     if not bloq: print("  OK : prêt à envoyer")

@@ -3991,5 +3991,25 @@
   "motif": "lenteur",
   "depuis": "2026-12-13 05:40",
   "statut": "reglee"
+ },
+ "details-dans-les-sources": {
+  "id": "details-dans-les-sources",
+  "symptome": "Des détails inventés passaient dans les scripts (créateur, 13/12 : « le problème des choses inventées… ça fait trop »). Mesuré sur 10 vrais scripts et leurs vraies sources : « 19 ans » (Cubarsí), « 35 mètres » alors que la source dit « 35 ans » (Matic), « à la pause » ; le dossier de contexte, écrit par une IA, mélangeait un article sur Espart à Cubarsí.",
+  "regle": "Chaque nombre et chaque nom propre du script doit se trouver dans ce que le bot a vraiment lu (articles, légende, paroles et textes à l'écran des clips) ; un nombre avec une unité doit y avoir la même sorte d'unité. Le dossier et les réactions du public ne sont pas des preuves. Détail absent = le rédacteur réécrit la phrase (jamais un chiffre, un nom ou un lieu de mémoire).",
+  "garde": "squabot/preuves.py (a_l_ecriture dans le rédacteur, la passerelle et la vérification du relais ; sources gardées dans data/videos/<id>/sources.json et relues par qualite.controler sur le stock) ; test_details_dans_les_sources. Mesure : 2 détails sur 3 repérés, 0 fausse alerte sur 39 phrases justes ; les juges NLI de Chat (MIT) donnent 11 à 17 fausses alertes sur 38 : second avis seulement.",
+  "etape": "redaction",
+  "motif": "fait-invente",
+  "depuis": "2026-12-13 07:20",
+  "statut": "reglee"
+ },
+ "article-lu-dans-son-encodage": {
+  "id": "article-lu-dans-son-encodage",
+  "symptome": "Un article sur l'OM lu par le rédacteur avait perdu ses accents (« conna�tre », « H�jbjerg ») : toutes les pages étaient lues en UTF-8, et une page en Latin-1 devenait illisible ; les noms propres ne se retrouvaient plus dans les sources.",
+  "regle": "Une page se lit dans l'encodage qu'elle annonce (en-tête, puis balise meta), UTF-8 strict sinon, Windows-1252 en dernier recours ; jamais de décodage qui remplace les caractères en silence.",
+  "garde": "redacteur._decoder dans _texte_page ; test_article_lu_dans_son_encodage.",
+  "etape": "redaction",
+  "motif": "source-illisible",
+  "depuis": "2026-12-13 07:20",
+  "statut": "reglee"
  }
 }

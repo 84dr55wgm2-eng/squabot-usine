@@ -573,13 +573,28 @@ def planche_b64(o):
         return None
 
 
+def _decoder(brut, annonce=None):
+    """13/12 (leçon article-lu-dans-son-encodage : « conna�tre », « H�jbjerg » dans un article de l'OM) : toutes les pages
+    étaient lues en UTF-8 ; un site en Latin-1 perdait ses accents, et les noms propres devenaient introuvables. On suit
+    l'encodage annoncé (en-tête, puis <meta charset>), UTF-8 strict sinon, et Windows-1252 en dernier recours."""
+    m = re.search(rb"""<meta[^>]+charset=["']?([\w-]+)""", brut[:6000], re.I)
+    for c in (annonce, m.group(1).decode("ascii", "ignore") if m else None, "utf-8"):
+        if not c: continue
+        try: return brut.decode(c)
+        except (LookupError, UnicodeDecodeError): continue
+    return brut.decode("cp1252", "replace")
+
+
 def _texte_page(url, n=3500):
     """Le texte de l'ARTICLE, pas la page. 10/12 : l'ancienne lecture prenait tous les <p> → menus, bandeaux de cookies,
     listes de paris sportifs et même du code de mise en page partaient dans les consignes d'écriture (vu dans la passerelle).
     trafilatura (Apache-2.0) isole le corps de l'article ; sinon repli : paragraphes de vraies phrases, hors menus et scripts."""
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
-            h = r.read(800_000).decode("utf-8", "replace")
+            brut = r.read(800_000)
+            try: annonce = r.headers.get_content_charset()
+            except Exception: annonce = None   # réponse sans en-têtes (copie locale, essai) : la page dit elle-même son encodage
+            h = _decoder(brut, annonce)
     except Exception:
         return ""
     t = ""
@@ -1132,8 +1147,9 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         if exp: v["experience"] = exp
         if cons_v: v["consigne_version"] = cons_v
         bloq, cons = qualite.controler(v, autres)
-        from . import variete_image                  # 11/12 : même plateau d'un bout à l'autre → réécrit avant de fabriquer
+        from . import preuves, variete_image         # 11/12 : même plateau d'un bout à l'autre → réécrit avant de fabriquer
         bloq = list(bloq) + variete_image.a_l_ecriture(v)
+        bloq += preuves.a_l_ecriture(v, matiere)     # 13/12 : chiffre, nom ou lieu absent de tout ce qu'il a lu → réécrit
         print(f"  {qui} : « {v.get('titre')} » {len(v['script'].split())} mots, {len(v['plans'])} plans"
               + (f" — à corriger : {bloq}" if bloq else " — OK"), flush=True)
         if not bloq:
@@ -1785,6 +1801,8 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
             d.mkdir(parents=True, exist_ok=True)
             v.setdefault("ecrite_le", dt.datetime.now(PARIS).isoformat(timespec="minutes"))
             (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
+            from . import preuves
+            preuves.garder(v, matiere, d)        # 13/12 : ce qu'il a lu reste à côté de la vidéo (le contrôle le relit)
             vids.append(v); utilises |= {_cle(s) for s in v.get("sources", [])}
             ecrites.append(v["id"]); e["n"] += 1
             print(f"  écrite : {v['id']} pour {creneau}", flush=True)
