@@ -25,7 +25,7 @@ journaux=(data/analyse/lancements.jsonl data/analyse/monteur.jsonl
 git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1 && git merge --abort >/dev/null 2>&1
 
 rejouer() (   # $1 = base commune, $2 = notre travail, $3 = dernière version de main → affiche le commit à pousser
-  local base=$1 moi=$2 cible=$3 idx etat f b_moi b_base b_cible mode tmp arbre politique j n=0 fusions=0
+  local base=$1 moi=$2 cible=$3 idx etat f b_moi b_base b_cible mode tmp arbre politique partage j n=0 fusions=0
   tmp=$(mktemp -d) || return 1
   trap 'rm -rf -- "$tmp"' EXIT
   idx="$tmp/index"
@@ -38,6 +38,27 @@ rejouer() (   # $1 = base commune, $2 = notre travail, $3 = dernière version de
     b_moi=$(git rev-parse -q --verify "$moi:$f" 2>/dev/null || true)
     b_cible=$(git rev-parse -q --verify "$cible:$f" 2>/dev/null || true)
     b_base=$(git rev-parse -q --verify "$base:$f" 2>/dev/null || true)
+    partage=""
+    case "$f" in
+      data/etat.json) partage=etat ;;
+      data/videos/*.json) partage=fiche ;;
+      data/videos/*) partage=binaire ;;
+    esac
+    if [ -n "$partage" ] && [ "$b_cible" != "$b_base" ] && [ "$b_moi" != "$b_cible" ]; then
+      # Les push fast-forward sérialisent les commits. En cas de course, on relit
+      # la nouvelle tête et on conserve les champs compatibles des deux écritures.
+      [ -n "$b_cible" ] && [ -n "$b_moi" ] && [ "$partage" != binaire ] || return 2
+      : > "$tmp/base"
+      [ -z "$b_base" ] || git cat-file blob "$b_base" > "$tmp/base" || return 2
+      git cat-file blob "$b_cible" > "$tmp/main" && git cat-file blob "$b_moi" > "$tmp/nous" || return 2
+      python3 "$ici/fusion_ecriture.py" "$partage" "$tmp/base" "$tmp/main" "$tmp/nous" "$tmp/fusion" || return 2
+      mode=$(git ls-tree "$cible" -- "$f" | cut -d' ' -f1)
+      case "$mode" in 100644|100755) ;; *) return 2;; esac
+      b_moi=$(git hash-object -w "$tmp/fusion") || return 2
+      GIT_INDEX_FILE=$idx git update-index --add --cacheinfo "$mode,$b_moi,$f" || return 2
+      fusions=$((fusions + 1))
+      continue
+    fi
     if [ -n "$politique" ]; then
       local revision
       for revision in "$base" "$cible" "$moi"; do
@@ -93,7 +114,7 @@ for i in $(seq 1 "$essais"); do
     else
       code=$?
       if [ "$code" = 2 ]; then
-        echo "::warning::registre protégé : rien de cet enregistrement n’a été poussé ; commit local conservé"
+        echo "::warning::écriture protégée : rien de cet enregistrement n’a été poussé ; commit local conservé"
         exit 1
       fi
       nouveau=""
