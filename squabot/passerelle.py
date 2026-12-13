@@ -77,6 +77,27 @@ def _ligne_avec_id(v, rid):
     return "[GEMINI-SCRIPT] " + json.dumps({"id": rid, **{k: x for k, x in v.items() if k != "id"}}, ensure_ascii=False)
 
 
+# 13/12 (flux Studio : Gemini a écrit « [GEMINI-SCRIPT] id=wtfclub-2026-12-14-1000 {json} », l'identifiant AVANT le JSON
+# et pas dedans : le lecteur n'y voyait aucun id, sautait la ligne, puis le ménage du Doc privé l'effaçait ; 4 scripts prêts
+# (Perrot, Cubarsí, Genesio, Justice) ne sont jamais arrivés au stock). Toute ligne « [GEMINI…] id=X {json} » (aussi
+# « id: X : », « (id=X) », « pour X », ou l'identifiant seul) est remise dans la forme connue avant tout le reste.
+ID_AVANT = re.compile(r"^(\[GEMINI(?:-SCRIPT)?\])\s*[(\[]?\s*(?:(?:id|pour|cr[ée]neau)\s*[=:]?\s*([\w.-]+)"
+                      r"|([a-z0-9]+-\d{4}-\d{2}-\d{2}-\d{4}))\s*[)\]]?\s*[:\-–—]?\s*(\{.*\})\s*$", re.I)
+
+
+def normaliser(l):
+    """→ la ligne « [GEMINI-SCRIPT] {"id": X, …} » (ou « [GEMINI] REFUS id=X : … ») si l'identifiant était écrit avant le
+    JSON, sans les clôtures ``` éventuelles ; toute autre ligne revient telle quelle (deux identifiants différents : on ne
+    devine pas)."""
+    t = re.sub(r"`{3}(?:json)?", " ", (l or "").strip()).strip()
+    m = ID_AVANT.match(t)
+    if not m: return l
+    rid = m.group(2) or m.group(3)
+    j = _json_rep(m.group(1) + " " + m.group(4))
+    if not j or (j[1].get("id") and str(j[1]["id"]) != rid): return l
+    return _ligne_avec_id(j[1], rid)
+
+
 def _quand(x):
     try: return datetime.datetime.fromisoformat(str(x))
     except Exception: return None
@@ -103,6 +124,9 @@ def attribuer(texte, maintenant=None):
     reste = []
     for l in a_voir:
         if l in _ATTRIB: continue
+        n = normaliser(l)
+        if n != l:
+            _ATTRIB[l] = n; print("  réponse du flux avec l'identifiant avant le JSON : remise en forme", flush=True); continue
         j = _json_rep(l)
         if not j: continue
         pre, v = j
@@ -133,11 +157,17 @@ def attribuer(texte, maintenant=None):
         elif l not in garde:
             garde[l] = maint.isoformat()
             print(f"  réponse du flux sans identifiant, pas encore rattachable ({len(libres)} demande(s) possible(s)) : gardée", flush=True)
-    garde = {l: q for l, q in garde.items() if l not in _ATTRIB}
+    # 13/12 : une réponse gardée de côté puis rattachée n'est plus dans aucun Doc ; si son rangement échouait dans ce passage,
+    # elle était perdue. Un script rattaché reste gardé tant que sa demande attend et qu'il n'a pas été rangé.
+    deja = consommes()
+    def attend(x):
+        m = re.search(r'"id"\s*:\s*"([\w.-]+)"', x)
+        return x.startswith("[GEMINI-SCRIPT]") and m and (ATTENTE() / f"{m.group(1)}.json").exists() and empreinte(x) not in deja
+    garde = {l: q for l, q in garde.items() if l not in _ATTRIB or attend(_ATTRIB[l])}
     try:
         if garde or SANS_ID().exists(): SANS_ID().write_text(json.dumps(garde, ensure_ascii=False, indent=0) + "\n")
     except Exception: pass
-    sortie = [_ATTRIB.get(l, l) for l in (texte or "").splitlines()]
+    sortie = [_ATTRIB.get(l.strip(), l) for l in (texte or "").splitlines()]
     sortie += [_ATTRIB[l] for l in a_voir if l in _ATTRIB and l not in lignes]       # gardées de côté, rattachées maintenant
     return "\n".join(sortie)
 
@@ -244,7 +274,7 @@ def alleger_studio(lu):
     att, deja = ATTENTE(), consommes()
     def garder(t):
         for l in t.splitlines():
-            l = _ATTRIB.get(l.strip(), l.strip()); sid = re.search(r'"id"\s*:\s*"([\w.-]+)"', l)
+            l = normaliser(_ATTRIB.get(l.strip(), l.strip())); sid = re.search(r'"id"\s*:\s*"([\w.-]+)"', l)
             if (l.startswith("[GEMINI-SCRIPT]") and sid and empreinte(l) not in deja and att.is_dir()
                     and (att / f"{sid.group(1)}.json").exists()): return True
         return False
@@ -807,7 +837,7 @@ def elaguer(s=None):
     for b in blocs:                 # 13/12 : réponses nommées restées sous une demande encore ouverte (déjà récoltées)
         if b["rep"]: continue
         for d, f, t in b["gem"]:
-            sid = re.search(r'"id"\s*:\s*"([\w.-]+)"', t)
+            t = normaliser(t); sid = re.search(r'"id"\s*:\s*"([\w.-]+)"', t)
             if t.startswith("[GEMINI-SCRIPT]") and sid and att.is_dir() and (att / f"{sid.group(1)}.json").exists(): continue
             plages.append((d, f))
     if not plages: return 0
@@ -1251,8 +1281,10 @@ def refus(lignes=None):
     try: anciens = set(x.strip() for x in (REFUSEE().parent / "gemini_passerelle.md").read_text().splitlines())
     except Exception: anciens = set()
     for l in lignes:
-        r = LIGNE_REFUS.match(l.strip())
-        if not r or l.strip() in anciens: continue
+        if l.strip() in anciens: continue
+        l = normaliser(l.strip())
+        r = LIGNE_REFUS.match(l)
+        if not r or l in anciens: continue
         rid, raison = r.group(1), r.group(2).strip()[:200]
         f = ATTENTE() / f"{rid}.json"
         if not f.exists(): continue
@@ -1286,9 +1318,10 @@ def scripts():
     deja, nouv = consommes(), False
     for l in (doc + "\n" + relais).splitlines():
         l = l.strip()
+        du_relais = bool(l) and l in relais
+        l = normaliser(l)
         if not l.startswith("[GEMINI-SCRIPT]"): continue
         if empreinte(l) in deja: continue
-        du_relais = l in relais
         try: v = r.extraire_json(l.split("]", 1)[1])
         except Exception as e: print("  script Gemini illisible :", _court(e, 100), flush=True); continue
         f = ATTENTE() / f"{v.get('id', '')}.json"

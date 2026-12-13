@@ -3921,5 +3921,15 @@
   "motif": "contenu-interdit",
   "depuis": "2026-12-13 02:55",
   "statut": "reglee"
+ },
+ "script-id-avant-json": {
+  "id": "script-id-avant-json",
+  "symptome": "Le 13/12 entre 02:30 et 03:15 UTC, Gemini (flux Studio) a écrit « [GEMINI-SCRIPT] id=wtfclub-2026-12-14-1000 {json} », l'identifiant avant le JSON et pas dedans : le lecteur n'y voyait aucun id, sautait la ligne, puis le ménage du Doc privé l'effaçait. 4 scripts prêts (Perrot, Cubarsí, Genesio-Højbjerg, Justice) ne sont jamais arrivés au stock.",
+  "regle": "Toute réponse « [GEMINI…] id=X {json} » (aussi « id: X : », « (id=X) », l'identifiant seul, clôtures ```) est remise dans la forme connue avant d'être lue, rangée, refusée ou effacée ; une réponse gardée de côté puis rattachée reste gardée tant que sa demande attend et qu'elle n'est pas rangée.",
+  "garde": "passerelle.normaliser (attribuer, scripts, refus, alleger_studio, ménage du Doc Passerelle) + garde de _sans_id.json ; test_script_id_avant_json",
+  "etape": "passerelle",
+  "motif": "reponse-perdue",
+  "depuis": "2026-12-13 03:30",
+  "statut": "reglee"
  }
 }
