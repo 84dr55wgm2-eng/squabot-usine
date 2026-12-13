@@ -1585,9 +1585,15 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                     i = next((k for k, t in enumerate(sujets) if AUTRE_SPORT.search(t)), None)
                     if i is not None:
                         sujets.insert(0, sujets.pop(i)); print(f"  créneau autre sport : « {sujets[0][:60]} »", flush=True)
-                while sujets and not matiere:
+                # 13/12 (Frigo Drama : 85 min, 16 sujets people sans un clip, 0 vidéo écrite ; LE BALLON 70 min) : quand un
+                # créneau a déjà épuisé son temps d'actu sans matière, l'actu de ce passage n'a pas d'images ; les créneaux
+                # suivants vont DIRECTEMENT au clip viral au lieu de rejouer 15 minutes de sujets sans clip chacun.
+                if e.get("actu_vide") and e["repli"]:
+                    print(f"  {creneau} : l'actu de ce passage n'a donné aucune matière, clip viral direct", flush=True)
+                while sujets and not matiere and not (e.get("actu_vide") and e["repli"]):
                     if e["repli"] and time.time() - t_creneau > BUDGET_CRENEAU_ACTU:
                         print(f"  {time.time() - t_creneau:.0f} s d'actu sans matière pour {creneau} : repli sur un clip viral", flush=True)
+                        e["actu_vide"] = True
                         break
                     s = sujets.pop(0)
                     if not _hors_repetes(s, trop): reportes.append(s); continue        # gardé pour un créneau suivant

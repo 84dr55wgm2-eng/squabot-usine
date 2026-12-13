@@ -3861,5 +3861,15 @@
   "motif": "formulaire",
   "depuis": "2026-12-13 01:45",
   "statut": "reglee"
+ },
+ "actu-vide-clip-viral-direct": {
+  "id": "actu-vide-clip-viral-direct",
+  "symptome": "Le 12-13/12, Frigo Drama a passé 85 min sans écrire une vidéo (16 sujets people sans un seul clip, puis la limite de 80 min) et LE BALLON 70 min : chaque créneau rejouait 15 min de sujets d'actu sans clip avant de se rabattre sur un clip viral.",
+  "regle": "Quand un créneau a épuisé son temps d'actu sans matière (BUDGET_CRENEAU_ACTU), les créneaux suivants du même passage vont directement au clip viral de la veille, sans rejouer les sujets d'actu.",
+  "garde": "redacteur.rediger (etat actu_vide) ; test_actu_vide_clip_viral_direct",
+  "etape": "ecriture",
+  "motif": "lenteur",
+  "depuis": "2026-12-13 02:05",
+  "statut": "reglee"
  }
 }
