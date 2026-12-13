@@ -2,7 +2,7 @@
 transcription). 11/12, créateur : « ils proposent bien plus encore ». On n'appelle que leur API officielle, avec notre clé
 (secret MONID_API_KEY) ; on n'installe pas leur outil. Le gratuit a une limite (50 appels/heure, 200/jour) : le bot
 s'arrête AVANT, il ne paie jamais."""
-import datetime as dt, re, json, os, urllib.error, urllib.request
+import datetime as dt, re, json, os, urllib.error, urllib.request, uuid
 from . import config
 
 BASE = "https://api.monid.ai/v1"
@@ -21,13 +21,60 @@ def _cles(groupe):
     return p + n.strftime("%Y-%m-%d"), p + n.strftime("%Y-%m-%dT%H")
 
 
+# 13/12 (leçon compteur-monid-par-passage) : l'ancien compteur commun (compteur.json) était réécrit par chaque atelier ;
+# à l'enregistrement, chacun gardait SA version et effaçait les appels des autres (125 comptés, plus de 200 faits :
+# Monid a coupé jusqu'à minuit UTC). Chaque passage écrit maintenant son propre fichier (appels/<jour>_<passage>.json),
+# jamais touché par un autre, et le reste du jour est la somme de tous. L'ancien fichier est encore lu, plus écrit.
+_MOI = f"{os.environ.get('GITHUB_RUN_ID', 'local')}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}-{uuid.uuid4().hex[:6]}"
+
+
+def _appels():
+    return config.RACINE / "data" / "analyse" / "monid" / "appels"
+
+
+def _bloque_f():
+    return config.RACINE / "data" / "analyse" / "monid" / "bloque.json"
+
+
+def _tous():
+    """Somme des compteurs de tous les passages (et de l'ancien fichier commun)."""
+    total = {}
+    d = _appels()
+    for f in [_compteur()] + (sorted(d.glob("*.json")) if d.is_dir() else []):
+        try: c = json.loads(f.read_text())
+        except Exception: continue
+        for k, v in (c.items() if isinstance(c, dict) else ()):
+            if isinstance(v, int): total[k] = total.get(k, 0) + v
+    return total
+
+
+def bloque(groupe="sft", maintenant=None):
+    """Heure (UTC) jusqu'à laquelle Monid a dit « limite atteinte » pour ce fournisseur, ou None."""
+    try: b = json.loads(_bloque_f().read_text()).get(groupe)
+    except Exception: return None
+    try: fin = dt.datetime.fromisoformat(b)
+    except (TypeError, ValueError): return None
+    return fin if (maintenant or dt.datetime.now(dt.timezone.utc)) < fin else None
+
+
+def _bloquer(groupe, rep, maintenant=None):
+    """Un 429 de Monid : plus aucun appel de ce fournisseur, dans AUCUN atelier, jusqu'à l'heure qu'il donne (1 h sans heure)."""
+    m = re.search(r"retry after (\d+)", json.dumps(rep, ensure_ascii=False) if not isinstance(rep, str) else rep, re.I)
+    fin = (maintenant or dt.datetime.now(dt.timezone.utc)) + dt.timedelta(seconds=max(60, int(m.group(1)) if m else 3600))
+    try: b = json.loads(_bloque_f().read_text())
+    except Exception: b = {}
+    b[groupe] = fin.isoformat(timespec="seconds")
+    _bloque_f().parent.mkdir(parents=True, exist_ok=True); _bloque_f().write_text(json.dumps(b) + "\n")
+    print(f"  monid : limite gratuite atteinte chez le fournisseur ({groupe}), plus d'appel avant {fin:%H:%M} UTC", flush=True)
+
+
 def reste(groupe="sft"):
     """(lancements restants aujourd'hui, cette heure) pour un fournisseur, en UTC. La limite gratuite la plus basse est
     celle des outils « sft » (réseaux sociaux) ; chaque autre fournisseur a la sienne. Seuls les lancements comptent :
-    chercher un accès ou lire sa notice ne consomme rien."""
+    chercher un accès ou lire sa notice ne consomme rien. Monid a dit « limite atteinte » : (0, 0) jusqu'à l'heure donnée."""
+    if bloque(groupe): return 0, 0
     j, h = _cles(groupe)
-    try: c = json.loads(_compteur().read_text())
-    except Exception: c = {}
+    c = _tous()
     pj, ph = (PAR_JOUR, PAR_HEURE) if groupe == "sft" else (AUTRES_JOUR, AUTRES_HEURE)
     return pj - (c.get(j) or 0), ph - (c.get(h) or 0)
 
@@ -35,11 +82,18 @@ def reste(groupe="sft"):
 def _noter(groupe="sft"):
     n = dt.datetime.now(dt.timezone.utc); jour, heure = n.strftime("%Y-%m-%d"), n.strftime("%Y-%m-%dT%H")
     j, h = _cles(groupe)
-    try: c = json.loads(_compteur().read_text())
+    d = _appels(); d.mkdir(parents=True, exist_ok=True)
+    hier = (n - dt.timedelta(days=1)).strftime("%Y-%m-%d")
+    for f in d.glob("*.json"):                      # les jours passés ne servent plus (avant-hier et plus vieux)
+        if f.name[:10] < hier:
+            try: f.unlink()
+            except OSError: pass
+    f = d / f"{jour}_{_MOI}.json"
+    try: c = json.loads(f.read_text())
     except Exception: c = {}
     c = {k: v for k, v in c.items() if k.split(":")[-1] in (jour, heure)}
     c[j] = (c.get(j) or 0) + 1; c[h] = (c.get(h) or 0) + 1
-    _compteur().parent.mkdir(parents=True, exist_ok=True); _compteur().write_text(json.dumps(c))
+    f.write_text(json.dumps(c))
 
 
 GRATUIT = {}
@@ -77,7 +131,13 @@ def appeler(action, corps, envoyer=None):
         j, h = reste(g)
         if j <= 0 or h <= 0: return 0, "limite gratuite atteinte"
         _noter(g)
-    if envoyer: return envoyer(action, corps)
+    if envoyer: code, rep = envoyer(action, corps)
+    else: code, rep = _http(action, corps, cle)
+    if action == "run" and code == 429: _bloquer(str(corps.get("provider") or "sft"), rep)
+    return code, rep
+
+
+def _http(action, corps, cle):
     r = urllib.request.Request(f"{BASE}/{action}", data=json.dumps(corps).encode(), method="POST",
                                headers={"Authorization": f"Bearer {cle}", "Content-Type": "application/json", "User-Agent": "squabot"})
     try:

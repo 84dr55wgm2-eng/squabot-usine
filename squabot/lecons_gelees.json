@@ -4211,5 +4211,15 @@
   "motif": "pas de clip|aucun clip|plus de matière",
   "depuis": "2026-12-13 11:03",
   "statut": "reglee"
+ },
+ "compteur-monid-par-passage": {
+  "id": "compteur-monid-par-passage",
+  "symptome": "Le 13/12, Monid a coupé ses accès gratuits jusqu'à minuit UTC alors que notre compteur ne voyait que 125 appels sur 180 : le compteur commun était réécrit par chaque atelier et, à l'enregistrement, chacun gardait sa version et effaçait les appels des autres.",
+  "regle": "Chaque passage compte ses appels dans son propre fichier (data/analyse/monid/appels/<jour>_<passage>.json) ; le reste du jour est la somme de tous. Un 429 de Monid (« Retry after ») arrête tous les ateliers jusqu'à l'heure donnée (data/analyse/monid/bloque.json).",
+  "garde": "monid._noter, monid._tous, monid._bloquer, monid.reste ; test test_compteur_monid_par_passage.",
+  "etape": "veille",
+  "motif": "limite gratuite|RATE_LIMITED|Retry after",
+  "depuis": "2026-12-13 11:18",
+  "statut": "reglee"
  }
 }
