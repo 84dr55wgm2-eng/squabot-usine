@@ -130,6 +130,8 @@ def test_plan_sans_type():
     sans_a = qualite.controler({"script": "x " * 60, "plans": [{"type": "titre", "texte": "A"}], "compte": "story2fou"})[0]
     assert any("sans « a »" in b for b in sans_a), sans_a
     assert "t = type_plan(p)" in inspect.getsource(fabrique.verifier)
+    # le stock déjà écrit avant la règle (« Irlande ») est jeté et réécrit à la fabrication, pas fabriqué en échec en boucle
+    assert '"script coupé", "plan(s) "' in inspect.getsource(fabrique.fabriquer)
 
 
 def test_longueur_meme_source(monkeypatch):
@@ -9892,3 +9894,24 @@ def test_decideur_unique():
     for mod, n in ((publier, 3), (fabrique, 2), (redacteur, 2), (drama, 1), (decision, 1), (passerelle, 1)):
         assert inspect.getsource(mod).count("verdict.jeter(") >= n, mod.__name__
 
+
+
+def test_atelier_des_branches(tmp_path, monkeypatch):
+    """13/12 (référentiel § 5, mission M1-13) : chaque nouvelle version d'une branche chat/* est lancée une fois dans
+    l'atelier privé, au plus 2 par tour, jamais deux fois la même version ; la passerelle appelle le lanceur à chaque tour."""
+    from squabot import atelier
+    sortie = ("a" * 40 + "\trefs/heads/chat/M0-04\n" + "b" * 40 + "\trefs/heads/chat/M1-07\n"
+              + "c" * 40 + "\trefs/heads/chat/M1-01\n" + "d" * 40 + "\trefs/heads/main\n")
+    br = atelier.branches(sortie)
+    assert br == {"chat/M0-04": "a" * 40, "chat/M1-07": "b" * 40, "chat/M1-01": "c" * 40}
+    monkeypatch.setattr(atelier, "LANCES", lambda: tmp_path / "lances.json")
+    monkeypatch.setattr(atelier, "branches", lambda sortie=None: br)
+    vus = []
+    assert atelier.lancer(lambda c: vus.append(c) or True) == ["chat/M0-04", "chat/M1-01"]          # 2 par tour
+    assert all("atelier-branches.yml" in c and "84dr55wgm2-eng/squabot" in c for c in vus)
+    assert atelier.lancer(lambda c: vus.append(c) or True) == ["chat/M1-07"]                       # puis la suivante
+    assert atelier.lancer(lambda c: True) == []                                                     # rien de neuf
+    br["chat/M0-04"] = "e" * 40
+    assert atelier.lancer(lambda c: False) == [] and atelier.lancer(lambda c: True) == ["chat/M0-04"]  # raté → réessayé
+    w = open(".github/workflows/passerelle.yml", encoding="utf-8").read()
+    assert "python -m squabot atelier" in w and "secrets.SQUABOT_TOKEN" in w.split("squabot atelier")[0].rsplit("- name", 1)[1]

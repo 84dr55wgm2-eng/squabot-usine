@@ -46,6 +46,9 @@ jobs:
       # file des demandes à Chat sont refaites à chaque tour (~5 min), quoi qu'écrivent Claude, Chat-Feuille et Chat-Passerelle.
       - name: "Feuille de route : vues refaites (TABLEAU.md, passerelle-chat/file.md)"
         run: python -m squabot route || true
+      - name: "Atelier des branches : chaque nouvelle version d'une branche chat/* testée dans le dépôt privé"
+        env: {GH_TOKEN: "${{ secrets.SQUABOT_TOKEN }}"}
+        run: python -m squabot atelier || true
       - name: Enregistrer
         working-directory: donnees
         run: |

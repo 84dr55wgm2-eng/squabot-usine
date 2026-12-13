@@ -385,6 +385,9 @@ def main(a):
     elif cmd == "dessin":
         from .dessin import lot
         lot(a[1], a[2])
+    elif cmd == "atelier":                          # 13/12 : livraisons chat/* testées dans le dépôt privé (M1-13)
+        from . import atelier
+        atelier.lancer()
     elif cmd == "route":                            # 12/12 : feuille de route commune Claude + Chat (dépôt privé)
         from . import route as feuille
         taches, erreurs = feuille.rendre()

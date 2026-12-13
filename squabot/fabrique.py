@@ -1497,7 +1497,8 @@ def fabriquer(dossier, planche_seule=False):
         from . import chrono as _chrono; _chrono.installer()
     except Exception: _chrono = None
     from . import qualite                     # 04/12 : un brouillon cassé est jeté et réécrit, jamais une panne en boucle
-    casse = [b for b in qualite.controler(v)[0] if b.startswith(("aucun plan", "script coupé"))]
+    # 13/12 (leçon plan-sans-type) : un plan sans type ni visuel ne se fabrique jamais : jeté et réécrit, pas d'échec en boucle
+    casse = [b for b in qualite.controler(v)[0] if b.startswith(("aucun plan", "script coupé", "plan(s) "))]
     if casse:
         from . import verdict                  # 13/12 : le décideur unique est le seul à jeter (leçon decideur-unique)
         verdict.jeter(v, "brouillon cassé : " + " ; ".join(casse), "fabrique"); v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
