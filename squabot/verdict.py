@@ -26,7 +26,11 @@ EXTRAS = [
     ("visuel-hors-sujet", re.compile(r"int[ée]gralit[ée] des images|(?:toute|l.ensemble de) la vid[ée]o montre|"
                                      r"(?:massive|majorit[ée]) d.images? (?:sans rapport|hors|[ée]trang)|"
                                      r"aucune image d[ue]s? (?:match|sujet|joueurs?|combat|course|plat|recette|personne)|"
-                                     r"ne montre jamais (?:le|la|les|l.)|au lieu de montrer (?:le|la|les) (?:vrai|match|sujet)", re.I)),
+                                     r"ne montre jamais (?:le|la|les|l.)|au lieu de montrer (?:le|la|les) (?:vrai|match|sujet)|"
+                                     # 13/12 (Caitlin Clark : « elle n'apparaît jamais à l'écran », gardée puis prête) : la
+                                     # personne du sujet absente de TOUTE la vidéo, dite autrement
+                                     r"n.appara[iî]t jamais (?:à|a) l.[ée]cran|n.appara[iî]t nulle part|le spectateur ne voit que|"
+                                     r"aucune image (?:de|d.) (?-i:[A-ZÉÈ])[\w'-]+ (?-i:[A-ZÉÈ])", re.I)),
 ]
 # Un défaut grave qu'une nouvelle fabrication peut faire disparaître : réparé UNE fois avant d'être jeté (réponse 29 de Chat :
 # « tout passage uni confirmé déclenche une réparation du plan puis un recontrôle, jamais une suppression automatique »).

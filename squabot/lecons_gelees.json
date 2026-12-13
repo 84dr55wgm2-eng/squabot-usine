@@ -4411,5 +4411,15 @@
   "motif": "boîte du relais remplie sans relais",
   "depuis": "2026-12-13 18:25",
   "statut": "reglee"
+ },
+ "sujet-absent-de-l-ecran-jette": {
+  "id": "sujet-absent-de-l-ecran-jette",
+  "symptome": "Caitlin Clark (16/12) : contrôle IA confirmé « elle n'apparaît jamais à l'écran », on ne voit que Harrison Barnes ; le décideur l'a classé « autre » et gardé, vidéo prête.",
+  "regle": "La personne du sujet absente de toute la vidéo est un hors sujet GRAVE, quelle que soit la formulation (« n'apparaît jamais à l'écran », « aucune image de Prénom Nom », « le spectateur ne voit que »).",
+  "garde": "verdict.EXTRAS visuel-hors-sujet ; test_sujet_absent_de_l_ecran_jette ; rejeu du décideur sur le stock non sorti.",
+  "etape": "controle",
+  "motif": "n.appara[iî]t jamais|aucune image de [A-Z]|le spectateur ne voit que",
+  "depuis": "2026-12-13 19:30",
+  "statut": "reglee"
  }
 }
