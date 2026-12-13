@@ -4421,5 +4421,15 @@
   "motif": "n.appara[iî]t jamais|aucune image de [A-Z]|le spectateur ne voit que",
   "depuis": "2026-12-13 19:30",
   "statut": "reglee"
+ },
+ "effaceur-carte-repli-borne": {
+  "id": "effaceur-carte-repli-borne",
+  "symptome": "Caitlin Clark (13/12) : la légende « YOU WERE MY IDOL » restée lisible ; la carte Modal de l'effaceur a échoué 2 fois sur 3 (INT8 incompatible, mesure à froid) et l'OCR lisait le cartouche comme un seul mot collé.",
+  "regle": "Un cartouche large, centré, en majuscules lu comme un seul mot collé est un sous-titre incrusté ; une carte indisponible bascule proprement sur le flou pour ce plan, sans fichier partiel.",
+  "garde": "passages._phrase_compacte dans sous_titre ; effaceur.ErreurCarte → repli flou ; carte Modal en FP32 préchauffée (mission M1-18, Dot).",
+  "etape": "fabrique",
+  "motif": "sous-titre incrusté|carte indisponible",
+  "depuis": "2026-12-13 20:10",
+  "statut": "reglee"
  }
 }
