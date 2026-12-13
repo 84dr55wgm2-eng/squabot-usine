@@ -30,4 +30,4 @@ jobs:
             python -c "import json,sys,yaml; g=json.load(open('squabot/lecons_gelees.json')); ids={l['id'] for l in yaml.safe_load(open('donnees/data/analyse/lecons.yaml'))['lecons']}; m=[k for k in g if k not in ids]; print('leçons pas encore dans le dépôt privé :', m[:5]); sys.exit(1 if m else 0)" && break
             sleep 20; git -C donnees pull -q --ff-only || true
           done
-      - run: python -m pytest -q tests/test_lecons.py
+      - run: python -m pytest -q tests/test_lecons.py tests/test_mission_m006.py

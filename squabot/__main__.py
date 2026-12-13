@@ -354,7 +354,22 @@ def main(a):
         refaire(a[1], a[2] if len(a) > 2 else "v2")
     elif cmd in ("fabriquer", "planche"):
         from .fabrique import fabriquer
-        fabriquer(a[1], planche_seule=cmd == "planche")
+        from .voix import VoixAttendue, QuotaVoix
+        try:
+            fabriquer(a[1], planche_seule=cmd == "planche")
+        except (VoixAttendue, QuotaVoix) as erreur:
+            quota = erreur if isinstance(erreur, QuotaVoix) else erreur.__cause__
+            if cmd != "fabriquer" or not isinstance(quota, QuotaVoix):
+                raise
+            from .fabrique import lire, ecrire
+            from .file_fabrication import prochaine_voix
+            dossier = Path(a[1])
+            v = lire(dossier)
+            if v.get("statut") != "a_fabriquer":
+                raise
+            v["voix_reessayer_apres"] = prochaine_voix(quota.quotidienne).isoformat()
+            ecrire(dossier, v)
+            print("Fabrication différée : quota de voix, voix de la chaîne inchangée.", flush=True)
     elif cmd == "a-fabriquer":
         for f in sorted(VIDEOS.glob("*/video.json")):
             if json.loads(f.read_text()).get("statut") == "a_fabriquer": print(f.parent)

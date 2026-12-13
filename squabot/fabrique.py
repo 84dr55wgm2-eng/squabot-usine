@@ -301,7 +301,7 @@ def energie_son(mp4, pas=0.1):
     if mp4 in _ENERGIES: return _ENERGIES[mp4]
     import numpy as np
     r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", mp4, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
-                       capture_output=True)
+                       capture_output=True, timeout=120)
     a = np.frombuffer(r.stdout, np.int16).astype(np.float32) / 32768 if r.returncode == 0 else np.zeros(0, np.float32)
     n = int(8000 * pas)
     e = [float(np.sqrt(np.mean(a[i:i + n] ** 2))) for i in range(0, len(a) - n + 1, n)]
@@ -743,7 +743,7 @@ def vertical(f, d, vis, duree):
         if b: lw, lh = b[2], b[3]
         else:
             lw, lh = (int(x) for x in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                      "stream=width,height", "-of", "csv=p=0:s=x", str(f)], capture_output=True, text=True).stdout.split()[0].split("x")[:2])
+                      "stream=width,height", "-of", "csv=p=0:s=x", str(f)], capture_output=True, text=True, timeout=30).stdout.split()[0].split("x")[:2])
         # cadre large automatique : on zoome jusqu'à la largeur de l'objet (marge comprise), pas de l'image entière
         zl = min(1.6, max(1.0, 1 / (mesure.get("etendue", 1) + 0.1))) if mesure else 1.0
         cxl = mesure.get("centre", .5) if mesure else .5
@@ -817,7 +817,7 @@ def vertical(f, d, vis, duree):
             if b: lw, lh = b[2], b[3]
             else:
                 lw, lh = (int(x) for x in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                          "stream=width,height", "-of", "csv=p=0:s=x", str(f)], capture_output=True, text=True).stdout.split()[0].split("x")[:2])
+                          "stream=width,height", "-of", "csv=p=0:s=x", str(f)], capture_output=True, text=True, timeout=30).stdout.split()[0].split("x")[:2])
             cw = min(lw, lh * W / H); gauche = min(max(0, lw * bx - cw / 2), lw - cw)
             SUIVI[str(sortie)] = round((lw * bx - gauche) / cw, 3)
             vis = {**vis, "rythme": False}          # pas de saut de zoom pendant le glissement
@@ -883,8 +883,8 @@ def renfort(mp4, z=1.0, b=None):
     halo ni déformation. Plus fort (1,2) ou CAS = halos et score en baisse : refusé."""
     try:
         h = int(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height",
-                                "-of", "csv=p=0", mp4], capture_output=True, text=True).stdout.split()[0])
-    except (ValueError, IndexError): return ""
+                                "-of", "csv=p=0", mp4], capture_output=True, text=True, timeout=30).stdout.split()[0])
+    except (ValueError, IndexError, subprocess.TimeoutExpired): return ""
     hs = (b[3] if b else h) / max(1.0, z)
     return ",unsharp=5:5:0.6:5:5:0" if H / max(1, hs) > 1.3 else ""
 
@@ -964,8 +964,8 @@ def debut_net(mp4, debut, duree):
 def duree_media(mp4):
     try:
         return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp4],
-                                    capture_output=True, text=True).stdout.strip())
-    except ValueError:
+                                    capture_output=True, text=True, timeout=30).stdout.strip())
+    except (ValueError, subprocess.TimeoutExpired):
         return 0.0
 
 
@@ -1439,7 +1439,7 @@ def planche_video(mp4, chemin, pas=1.0):
     from . import habillage_html
     rangs = max(1, -(-int(habillage_html._duree(mp4) / pas) // 8))
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-vf",
-                    f"fps={1 / pas},scale=216:384,tile=8x{rangs}", "-frames:v", "1", "-q:v", "3", str(chemin)], check=True)
+                    f"fps={1 / pas},scale=216:384,tile=8x{rangs}", "-frames:v", "1", "-q:v", "3", str(chemin)], check=True, timeout=180)
 
 
 def faire_miniature(v, dossier, fichiers, th, candidats=()):
@@ -1492,6 +1492,8 @@ def clips_x_absents(dossier, v):
 
 
 def fabriquer(dossier, planche_seule=False):
+    from .garde_fabrication import etape
+    etape("verification")
     dossier = Path(dossier); v = lire(dossier)
     try:                                         # 11/12 : chrono des étapes lourdes (chrono.py)
         from . import chrono as _chrono; _chrono.installer()
@@ -1521,13 +1523,14 @@ def fabriquer(dossier, planche_seule=False):
     empreinte = hashlib.md5(f"{script}{dit}{c['voix']}{v.get('voix_persos')}{'fixe2' if v.get('dialogue') else ''}".encode()).hexdigest()[:10]
     wav, calage_f = dossier / "voix.wav", dossier / "mots.json"
     sauve = dossier / "cache" / f"voix_{empreinte}.wav"           # la voix survit d'une fabrication à l'autre
+    etape("voix")
     if not wav.exists() and sauve.exists(): import shutil; shutil.copy(sauve, wav)
     # 07/12 (créateur : « le bot fait la voix une fois, la colle, puis fait les ajustements avec la voix déjà générée ») :
     # la voix est gardée compressée DANS le dossier de la vidéo (voix.ogg, enregistré dans le dépôt, le .wav ne l'est pas).
     # Refabrication, correctif de montage, essai : même texte + même voix = aucun nouvel appel payant.
     ogg = dossier / "voix.ogg"
     if not wav.exists() and ogg.exists() and calage_f.exists() and json.loads(calage_f.read_text()).get("empreinte") == empreinte:
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(ogg), "-ar", "48000", "-ac", "1", str(wav)], check=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(ogg), "-ar", "48000", "-ac", "1", str(wav)], check=True, timeout=120)
         print("Voix reprise (déjà faite pour ce texte, aucun nouvel appel)", flush=True)
     # 06/12 (leçon voix-cache-moteur) : une voix gardée n'est reprise que si son moteur est connu et accepté ; sinon une
     # vidéo « refaite avec la voix Gemini » ressortait avec l'ancienne voix de secours restée en cache.
@@ -1542,6 +1545,7 @@ def fabriquer(dossier, planche_seule=False):
         manques_nb, nb, lue = [], [], False     # 13/12 : nombres non entendus à chaque essai (voir voix.nombres_non_entendus)
         for essai in range(3):     # la voix peut dérailler sur une phrase : on la refait avec un autre tirage
             os.environ["SQUABOT_VOX_GRAINE"] = str(100 * essai)
+            etape("voix")
             print("Voix…" + (f" (essai {essai + 1})" if essai else ""), flush=True)
             if v.get("dialogue"):                # plusieurs personnages, une voix chacun (format drama)
                 _, utilisee = voix.synthese_dialogue(v["dialogue"], wav, v.get("voix_persos") or {}, v.get("consigne_jeu", ""))
@@ -1549,6 +1553,7 @@ def fabriquer(dossier, planche_seule=False):
                 _, utilisee = voix.synthese_auto(script, wav, c["voix"], c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"),
                                                  v.get("prononciation"))
             v["voix_utilisee"] = utilisee
+            etape("calage")
             print("Calage mot à mot…", flush=True)
             mots = voix.calage(wav, script, langue=c.get("langue", "fr"))
             fautes = [] if v.get("dialogue") else voix.fautes_orales(script)
@@ -1571,8 +1576,9 @@ def fabriquer(dossier, planche_seule=False):
                                + (f" (nombre non dit : « {nb[0]} »)" if nb else "") + " : à écouter avant de poster")
         calage_f.write_text(json.dumps({"empreinte": empreinte, "voix": v.get("voix_utilisee"), "mots": mots}, ensure_ascii=False))
         sauve.parent.mkdir(exist_ok=True); import shutil; shutil.copy(wav, sauve)
-        try: subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libopus", "-b:a", "64k", str(ogg)], check=True)
+        try: subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libopus", "-b:a", "64k", str(ogg)], check=True, timeout=120)
         except Exception as e: print("  voix non gardée :", str(e)[:120], flush=True)
+    v.pop("voix_reessayer_apres", None)
     mots = json.loads(calage_f.read_text())["mots"]
     if v.get("ultra_cut", True):
         wav, mots = serrer_silences(mots, wav, dossier, laisser=0.35 if v.get("dialogue") else 0.25)
@@ -1582,6 +1588,7 @@ def fabriquer(dossier, planche_seule=False):
     (dossier / "mots_montage.json").write_text(json.dumps({"mots": mots}, ensure_ascii=False))
     import soundfile as sf
     duree = round(sf.info(str(wav)).duration + 0.4, 2)
+    etape("realisation")
     try:                                         # 07/12 : bruitages et zooms posés par Gemini avant le montage (realisateur.py)
         from . import realisateur
         realisateur.realiser(v)
@@ -1615,6 +1622,7 @@ def fabriquer(dossier, planche_seule=False):
             p["visuels"] = [{"motion": vs[0]["motion"]}, suite_clip(dernier_clip, suite)]
             if suite is not None: suite = round(suite + (p["_fin"] - p["_debut"]) / 2, 1)
             print(f"  plan dessiné trop long ({p['_fin'] - p['_debut']:.1f} s) : le clip reprend après {MOTION_MAX} s", flush=True)
+    etape("medias")
     candidats = []
     anime = v.get("format_visuel") == "anime"           # histoire en dessin animé (anime.py)
     if anime:
@@ -1631,6 +1639,7 @@ def fabriquer(dossier, planche_seule=False):
         impacts = r.impacts
         if not html: r.planche(dossier / "planche.jpg")
     if planche_seule: return
+    etape("son")
     print("Son…", flush=True)
     dernier = v["_plans"][-1]["_debut"]
     recents = []                              # musiques des 12 dernières vidéos de la chaîne : on n'en reprend aucune
@@ -1661,6 +1670,7 @@ def fabriquer(dossier, planche_seule=False):
               coupes=[(p["_debut"], p.get("_transition")) for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])],
               gain_musique=float((v.get("mix") or {}).get("musique", 1.0)) * float(th.get("musique_gain", 1.0)))
     son_des_clips(v["_plans"], clips, dossier / "mix.wav", float((v.get("mix") or {}).get("ratio_clips", 4)), voix_seule=wav)
+    etape("rendu")
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")
     if anime:
@@ -1678,8 +1688,18 @@ def fabriquer(dossier, planche_seule=False):
     for i in range(n if p else 0):
         p.stdin.write(r.image(i / FPS).tobytes())
         if i % 300 == 0: print(f"  {i}/{n}", flush=True)
-    if p: p.stdin.close(); p.wait()
+    if p:
+        etape("encodage")
+        p.stdin.close()
+        try:
+            code = p.wait(timeout=120)
+        except subprocess.TimeoutExpired:
+            p.kill(); p.wait()
+            raise
+        if code != 0:
+            raise subprocess.CalledProcessError(code, "ffmpeg")
     if html:
+        etape("habillage")
         print("Habillage HTML (HyperFrames)…", flush=True)
         from . import habillage_html
         srcs = []                                # badges de source : qui a posté le clip à l'écran
@@ -1721,6 +1741,7 @@ def fabriquer(dossier, planche_seule=False):
         try: candidats = miniature.images_cles(dossier / "fond.mp4", v["_plans"], dossier)   # images SANS textes
         except Exception as e: print("  images de miniature :", e, flush=True)
         (dossier / "fond.mp4").unlink(missing_ok=True)    # fond sans habillage : lourd, plus utile
+    etape("miniature")
     if (config.compte(v["compte"]) or {}).get("appel_action", True):
         from . import appel                       # 04/12 : UN bouton tiré au hasard, au milieu ou à la fin
         appel.ajouter(sortie, v, mots)
@@ -1763,6 +1784,7 @@ def fabriquer(dossier, planche_seule=False):
     if nu:
         v["alerte"] = f"nudité possible à {', '.join(f'{t:.0f} s' for t, _, _ in nu[:5])} : à regarder avant de poster"
         print("  " + v["alerte"], flush=True)
+    etape("controle")
     try:                                         # contrôle comme le créateur la regarderait (controle.py)
         from . import controle
         c = controle.controler(v, sortie, ia=True)
@@ -1853,4 +1875,5 @@ def fabriquer(dossier, planche_seule=False):
         print("Chrono (s, les étapes se recouvrent) :", " ; ".join(f"{k} {t:g}" + (f" ×{n}" if n > 1 else "") for k, n, t in v["chrono"]), flush=True)
     except Exception as e: print("  chrono :", str(e)[:80], flush=True)
     ecrire(dossier, v)
+    etape("fin")
     print(f"Terminé en {time.time() - t0:.0f} s : {sortie}", flush=True)

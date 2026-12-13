@@ -43,8 +43,10 @@ jobs:
           import json, glob, os
           s = os.environ.get('SEUL')
           l = [{**json.load(open(f)), 'id': os.path.basename(os.path.dirname(f))} for f in sorted(glob.glob('donnees/data/videos/*/video.json'))]
-          import datetime, hashlib, sys; sys.path.insert(0, '.')
-          maintenant = datetime.datetime.utcnow() + datetime.timedelta(hours=1)        # ≈ heure de Paris
+          import datetime, sys; sys.path.insert(0, '.')
+          from zoneinfo import ZoneInfo
+          from squabot.file_fabrication import selection
+          maintenant = datetime.datetime.now(ZoneInfo('Europe/Paris')).replace(tzinfo=None)
           def presse(v):   # sortie dans moins de 10 h : on n'attend pas la voix de Kaggle
               try: return datetime.datetime.strptime(v.get('date_prevue', ''), '%Y-%m-%d %H:%M') - maintenant < datetime.timedelta(hours=10)
               except ValueError: return True
@@ -57,9 +59,8 @@ jobs:
           # 12/12 : source 𝕏 en panne → les vidéos qui attendent leurs clips ne relancent pas 10 machines toutes les 7 min
           from squabot import x as _x
           panne = bool(_x.compte_ko())
-          l = [v['id'] for v in l if v.get('statut') == 'a_fabriquer' and (not s or v['id'] == s)
-               and (s or presse(v) or voix_prete(v)) and (s or not (panne and v.get('attend')))]
-          print(json.dumps(l[:10]))")
+          print(json.dumps(selection(l, lambda v: bool(s) or ((presse(v) or voix_prete(v))
+                and not (panne and v.get('attend'))), seul=s or '')))")
           echo "ids=$ids" >> $GITHUB_OUTPUT; echo "À fabriquer : $ids"
   fabriquer:
     needs: liste
@@ -146,6 +147,7 @@ jobs:
           key: cache-${{ matrix.id }}-${{ github.run_id }}
           restore-keys: cache-${{ matrix.id }}-
       - name: Fabrication
+        timeout-minutes: 68
         env:
           GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
           GH_REPO: 84dr55wgm2-eng/squabot
@@ -173,7 +175,10 @@ jobs:
           st=$(python -c "import json;print(json.load(open('$dossier/video.json')).get('statut'))")
           [ "$st" != "a_fabriquer" ] && { echo "Déjà faite ($st)"; exit 0; }
           python -c "import json,hashlib;v=json.load(open('$dossier/video.json'));print(hashlib.sha1(json.dumps([v.get('script'),v.get('plans')],ensure_ascii=False).encode()).hexdigest())" > "$RUNNER_TEMP/empreinte_$ID"
-          python -m squabot fabriquer "$dossier"
+          python -u -m squabot.garde_fabrication "$RUNNER_TEMP/fabrication-public.json" python -u -m squabot fabriquer "$dossier"
+          if python -c 'import json,sys; from squabot.file_fabrication import voix_differee; sys.exit(not voix_differee(json.load(open(sys.argv[1]))))' "$dossier/video.json"; then
+            echo "Voix différée : reprise enregistrée dans le dépôt privé"; exit 0
+          fi
           python -c "from squabot import reserve; print('réserve : fichiers retirés =', reserve.menage())" || true
           # 12/12 : fabrication remise à plus tard (clips à télécharger, source en panne) : ce n'est pas un échec
           if [ ! -f "$dossier/video.mp4" ] && python -c "import json,sys;v=json.load(open('$dossier/video.json'));sys.exit(0 if v.get('statut')=='a_fabriquer' and v.get('attend') else 1)"; then echo "Remise à plus tard : en attente de ses clips"; exit 0; fi
@@ -184,6 +189,8 @@ jobs:
             "$dossier/video.mp4" "$dossier/miniature.jpg" 2>/dev/null \
             || gh release upload "$ID" "$dossier/video.mp4" "$dossier/miniature.jpg" --clobber
       - name: Enregistrer dans les données privées
+        id: enregistrer
+        timeout-minutes: 5
         env: {ID: "${{ matrix.id }}"}
         run: |
           cd donnees
@@ -205,19 +212,27 @@ jobs:
           # rejetée pendant la fabrication ? on ne l'écrase pas
           git show "origin/main:data/videos/$ID/video.json" 2>/dev/null | grep -q '"statut": "rejete"' && { echo "Rejetée entre-temps : non enregistrée"; exit 0; }
           git commit -m "Vidéo fabriquée : $ID [skip ci]"
-          bash "$GITHUB_WORKSPACE/outils/pousser.sh" && exit 0
-          exit 1
+          bash "$GITHUB_WORKSPACE/outils/pousser.sh"
+          if python -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("statut") != "prete")' "data/videos/$ID/video.json"; then
+            echo "prete=oui" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Conserver le diagnostic de fabrication sans données vidéo
+        if: always()
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostic-fabrication-${{ github.run_attempt }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/fabrication-public.json
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Signaler une vidéo prête sans attendre la matrice
+        if: steps.enregistrer.outputs.prete == 'oui' && github.ref_name == github.event.repository.default_branch
+        timeout-minutes: 4
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: bash "$GITHUB_WORKSPACE/outils/relancer.sh" publier.yml --repo "${{ github.repository }}" --ref "${{ github.event.repository.default_branch }}" || true
       - name: Rejetée par le contrôle auto ? Le rédacteur réécrit le créneau
         if: always()
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           [ -f refaire.flag ] || exit 0
           echo "Refusée par le contrôle : $(cat refaire.flag)"; bash "$GITHUB_WORKSPACE/outils/relancer.sh" redacteur.yml --repo ${{ github.repository }} -f max=1 || true
-  publier:
-    needs: fabriquer
-    if: always() && needs.fabriquer.result != 'skipped'
-    runs-on: ubuntu-latest
-    steps:
-      - env: {GH_TOKEN: "${{ github.token }}"}
-        # pas de copie de l'usine dans cette tâche : réessai en ligne (leçon relance-reessaie)
-        run: for i in 1 2 3 4 5; do gh workflow run publier.yml --repo ${{ github.repository }} && exit 0; sleep $((i * 10)); done; exit 1
