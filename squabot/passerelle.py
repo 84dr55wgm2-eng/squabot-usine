@@ -1332,7 +1332,9 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     # 10/12 : Gemini ne lit que les ~24 000 derniers caractères du Doc ; 13 demandes de 10 000 car. empilées => ses
     # réponses « prompt tronqué par le bot » (refus). Au plus 3 demandes en attente à la fois, 6 000 car. chacune.
     en_attente = [f for f in d.glob("*.json") if not f.name.startswith("_")]
-    if len(en_attente) >= (12 if relais_actif() else DOC_SCRIPTS_MAX):
+    # 13/12 (leçon relais-fantome) : le plafond de 3 protège le Doc du chat Gemini. Le formulaire répond en 1 à 2 min dans un
+    # Doc à part : avec lui (ou un relais vivant), 12 demandes peuvent attendre, les 4 chaînes écrivent en parallèle.
+    if len(en_attente) >= (12 if (relais_actif() or _formulaire()) else DOC_SCRIPTS_MAX):
         print("  demandes d'écriture déjà nombreuses chez Gemini : celle-ci attend", flush=True); return
     def _dans_doc(f):
         try: return json.loads(f.read_text()).get("doc", True)
@@ -1350,7 +1352,9 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     entier = "SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n" + "\n\n".join(parts[:-1])
     if relais_actif(): planches_boite(rid, matiere)                     # avant la demande : poussées avec elle
     ecrire(tete + consigne, complet=tete + entier, doc=vers_doc)
-    print(f"  demande d'écriture envoyée aux conseillers ({rid}{', chat Gemini + relais' if vers_doc else ', relais seul : Doc plein'})", flush=True)
+    autre = "relais" if relais_actif() else ("formulaire" if _formulaire() else "")
+    print(f"  demande d'écriture envoyée aux conseillers ({rid}, " + ("chat Gemini" + (f" + {autre}" if autre else "") if vers_doc
+          else (f"{autre} seul : Doc plein" if autre else "Doc plein, personne d'autre : elle attend")) + ")", flush=True)
 
 
 def script_direct(cid, mode, creneau, messages, minutes=35):

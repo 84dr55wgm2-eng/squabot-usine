@@ -10153,6 +10153,20 @@ def test_relais_fantome(tmp_path, monkeypatch):
     f.write_text(json.dumps({"qui": "claude", "jusqu_au": demain}))
     r = P.relais_vu(); assert r["qui"] == "claude" and r["jusqu_au"] == demain and P.relais_actif()      # le passage le rallume
     assert P.RELAIS_VIVANT_MIN <= 180
+    # sans relais, le formulaire (réponse en 1 à 2 min, Doc à part) garde le plafond de 12 demandes en attente
+    f.write_text(json.dumps({"qui": "claude", "jusqu_au": "2026-12-12"}))
+    vu = []
+    monkeypatch.setattr(P, "ecrire", lambda t, s=None, **k: vu.append(k.get("doc", True)))
+    monkeypatch.setattr(P, "ATTENTE", lambda: tmp_path / "attente")
+    monkeypatch.setattr(P, "_formulaire", lambda: ("https://exemple.invalid/f", "entry.1"))
+    msgs = [{"role": "system", "content": "consigne"}, {"role": "user", "content": "SUJET : A"}]
+    for i in range(8):
+        P.demander_script(f"c{i}", "t", "actu", {}, f"2026-12-2{i % 9} 1{i}:30", msgs)
+    assert len(vu) == 8 and vu.count(True) == P.DOC_SCRIPTS_MAX          # 3 dans le Doc, les autres par le formulaire seul
+    monkeypatch.setattr(P, "_formulaire", lambda: None)
+    for i in range(3):
+        P.demander_script(f"d{i}", "t", "actu", {}, f"2026-12-2{i} 08:30", msgs)
+    assert len(vu) == 8                                                   # ni relais ni formulaire : le Doc seul, plafond de 3
     # le vrai dépôt : aucune tâche de relais n'existe depuis la réorganisation, le relais doit être éteint
     import pathlib, os
     prive = pathlib.Path(os.environ.get("SQUABOT_DONNEES", "")) / "data" / "analyse" / "relais.json"
