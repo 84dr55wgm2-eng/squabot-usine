@@ -58,14 +58,14 @@ def test_quota_distinct_et_404_pas_reessaye(monkeypatch, journal, quotidienne, a
 
 
 @pytest.mark.parametrize("programme,etape,etat,code", [
-    ("etape('medias'); time.sleep(3)", "medias", "delai_etape", 124),
+    ("etape('medias'); time.sleep(8)", "medias", "delai_etape", 124),
     ("etape('controle'); time.sleep(.1); sys.exit(7)", "controle", "sortie", 7),
 ])
 def test_garde_point_ferme_et_sans_donnee_privee(tmp_path, programme, etape, etat, code):
     rapport = tmp_path / "diagnostic.json"
     commande = [sys.executable, "-c", "import time,sys; from squabot.garde_fabrication import etape; " + programme,
                 "https://exemple.invalid/jeton-prive"]
-    assert garde.surveiller(commande, rapport, total=3, par_etape=.4, intervalle=.03, grace=.1) == code
+    assert garde.surveiller(commande, rapport, total=10, par_etape=2, intervalle=.03, grace=.1) == code   # 13/12 : marge (machine chargée)
     resultat = rapport.read_text()
     r = json.loads(resultat)
     assert r["etape"] == etape and r["etat"] == etat

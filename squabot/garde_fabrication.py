@@ -14,7 +14,7 @@ ETAPES = frozenset({
 
 
 def _ecrire(chemin, contenu):
-    tmp = chemin.with_suffix(".tmp")
+    tmp = chemin.with_name(f"{chemin.name}.{os.getpid()}.tmp")   # 13/12 : le rapport et le point d'étape avaient le même fichier temporaire
     with tmp.open("w", encoding="utf-8") as f:
         json.dump(contenu, f)
         f.flush()
@@ -43,7 +43,7 @@ def _arreter(processus, grace):
     processus.wait()
 
 
-def surveiller(commande, rapport, *, total=3900, par_etape=1200, intervalle=1, grace=5):
+def surveiller(commande, rapport, *, total=3900, par_etape=2400, intervalle=1, grace=5):
     rapport = Path(rapport)
     rapport.parent.mkdir(parents=True, exist_ok=True)
     point = rapport.with_suffix(".etape")
@@ -59,6 +59,9 @@ def surveiller(commande, rapport, *, total=3900, par_etape=1200, intervalle=1, g
             **os.environ, "SQUABOT_ETAPE_FABRICATION": str(point),
         })
         while True:
+            # 13/12 : l'état du processus est lu AVANT son point d'étape : un processus qui écrit son étape puis s'arrête
+            # entre deux lectures laisse quand même sa dernière étape dans le rapport (sinon « demarrage », faux).
+            code = p.poll()
             maintenant = time.monotonic()
             try:
                 d = json.loads(point.read_text())
@@ -70,7 +73,6 @@ def surveiller(commande, rapport, *, total=3900, par_etape=1200, intervalle=1, g
             if (nom, depuis) != derniere:
                 derniere = (nom, depuis)
                 historique = (historique + [[nom, round(depuis - debut)]])[-32:]
-            code = p.poll()
             age = maintenant - debut
             immobile = maintenant - depuis
             motif = ("sortie" if code is not None else "delai_total" if age >= total else
