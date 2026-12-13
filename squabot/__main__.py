@@ -311,8 +311,13 @@ def main(a):
             x.essai_sans_compte()
         else: reseaux.suivre()
     elif cmd == "monid-essai":                      # 11/12 : premier contact avec Monid (lectures publiques gratuites)
-        from .monid import inventaire
-        inventaire()
+        from .monid import inventaire, tiktok_chercher
+        if len(a) > 1 and a[1].strip():             # 13/12 : essai réel de la recherche TikTok par mots (journal : forme seule)
+            r = tiktok_chercher(a[1])
+            for p in r[:10]:
+                print(f"  vidéo : {p.get('date', '')[:16]}, {p.get('likes')} j'aime, {p['medias'][0].get('duree')} s", flush=True)
+        else:
+            inventaire()
     elif cmd == "reference-drive":                  # 10/12 : planches d'une vidéo déposée par le créateur dans le Drive
         from .reference import depuis_drive
         depuis_drive()
