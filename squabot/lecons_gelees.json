@@ -4521,5 +4521,15 @@
   "motif": "images ne correspondent pas au sujet",
   "depuis": "2026-12-14 05:50",
   "statut": "reglee"
+ },
+ "bandes-moderees-corrigees": {
+  "id": "bandes-moderees-corrigees",
+  "symptome": "Vidéos jetées pour « grandes bandes noires » alors que l'image occupait 88 % de la hauteur (Inoxtag, 13/12) : un recadrage suffisait.",
+  "regle": "Bandes noires entre 80 et 90 % de hauteur = défaut moyen, corrigé par un zoom ; sous 80 % seulement, l'écran est cassé et la vidéo est jetée.",
+  "garde": "controle.py : moy >= 0.8 donne « bandes noires modérées » (MOYEN), que verdict.grave ne prend pas pour un écran cassé.",
+  "etape": "controle",
+  "motif": "grandes bandes noires",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }
