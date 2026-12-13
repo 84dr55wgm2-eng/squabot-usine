@@ -91,8 +91,19 @@ def invite(consigne, texte, modele):
     return f"{consigne} :\n\n{texte}"
 
 
-_SERVI, _PASSES = set(), set()     # (clé, modèle) qui ont déjà donné une voix / passés sans attendre
+_SERVI, _PASSES, _ABSENTS = set(), set(), set()     # (clé, modèle) qui ont déjà donné une voix / passés sans attendre
 _RYTHME = {"dernier": 0.0, "ecart": 0.0}   # 05/12 : 211 refus « par minute » en un jour → on s'espace après le 1er
+
+
+class QuotaVoix(RuntimeError):
+    """Refus explicite du fournisseur, sans réessai immédiat par la fabrique."""
+    def __init__(self, message, quotidienne):
+        super().__init__(message)
+        self.quotidienne = quotidienne
+
+
+def _quota_jour(corps):
+    return bool(re.search(r"per[_ -]?day|requests?[_ -]?per[_ -]?day|daily[_ -]?(?:requests?|quota)", corps, re.I))
 
 
 def _gemini_audio(corps, consigne=None, texte=None):
@@ -103,12 +114,17 @@ def _gemini_audio(corps, consigne=None, texte=None):
     paires = _paires()
     if not paires: raise RuntimeError("GEMINI_API_KEY absente")
     err = []
+    indisponibles, transitoires, autres = set(), set(), set()
     gabarit = corps
     # 11/12 (mesuré : 4 min d'une fabrication de 16 min à attendre 35 s, sept fois, un modèle qui refusait dès le premier
     # appel) : un modèle qui refuse d'entrée sans avoir jamais servi est passé SANS attendre ; on ne revient l'attendre
     # (patient) que si aucun autre n'a donné la voix.
     for cle, modele, patient in [(c, m, False) for c, m in paires] + [(c, m, True) for c, m in paires]:
-        if (cle, modele) in GEMINI_PLEINS or modele in GEMINI_PLEINS: err.append(f"{modele}: limite du jour"); continue
+        k = (cle, modele)
+        if k in GEMINI_PLEINS or modele in GEMINI_PLEINS: continue
+        if k in _ABSENTS:
+            indisponibles.add(k)
+            continue
         if patient and (cle, modele) not in _PASSES: continue
         corps = copy.deepcopy(gabarit)
         if texte is not None: corps["contents"] = [{"parts": [{"text": invite(consigne, texte, modele)}]}]
@@ -129,24 +145,43 @@ def _gemini_audio(corps, consigne=None, texte=None):
                 parts = (c.get("content") or {}).get("parts") or []
                 audio = next((p["inlineData"]["data"] for p in parts if p.get("inlineData")), None)
                 if audio: _SERVI.add((cle, modele)); return base64.b64decode(audio)
+                autres.add(k)
                 err.append(f"{modele}: pas d'audio ({c.get('finishReason')})")
                 if essai >= 1: break
             except urllib.error.HTTPError as e:
-                corps_err = e.read().decode(errors="ignore")[:600]
+                corps_err = e.read(16384).decode(errors="ignore")
+                jour = e.code == 429 and _quota_jour(corps_err)
                 err.append(f"{modele}: HTTP {e.code}")
                 if e.code == 429:
-                    from .conso import noter; noter("voix:gemini-tts", refus=True, jour="PerDay" in corps_err)
-                    if "PerDay" in corps_err: GEMINI_PLEINS.add((cle, modele))
+                    from .conso import noter; noter("voix:gemini-tts", refus=True, jour=jour)
+                    if jour:
+                        GEMINI_PLEINS.add(k)
+                        transitoires.discard(k)
+                        break
+                    transitoires.add(k)
+                elif e.code == 404:
+                    indisponibles.add(k)
+                    _ABSENTS.add(k)
+                else:
+                    autres.add(k)
                 if e.code in (402, 403) and "billing" in corps_err.lower(): GEMINI_PLEINS.add((cle, modele))   # crédits épuisés
-                if e.code == 429 and "PerDay" not in corps_err: _RYTHME["ecart"] = min(40.0, max(21.0, _RYTHME["ecart"] * 1.5))
-                if e.code == 429 and "PerDay" not in corps_err and essai == 0 and not patient and (cle, modele) not in _SERVI:
+                if e.code == 429 and not jour: _RYTHME["ecart"] = min(40.0, max(21.0, _RYTHME["ecart"] * 1.5))
+                if e.code == 429 and not jour and essai == 0 and not patient and (cle, modele) not in _SERVI:
                     _PASSES.add((cle, modele)); print(f"  Gemini {modele} : refuse d'entrée, modèle suivant sans attendre", flush=True); break
-                if e.code == 429 and "PerDay" not in corps_err and essai < 3:
+                if e.code == 429 and not jour and essai == 0:
                     print(f"  Gemini {modele} : limite par minute, attente 35 s", flush=True); time.sleep(35); continue
                 break
             except Exception as e:
+                autres.add(k)
                 err.append(f"{modele}: {e}"); break
-    raise RuntimeError("Gemini TTS : " + " | ".join(err)[:400])
+    message = "Gemini TTS : " + " | ".join(err)[:400]
+    pleins = {k for k in paires if k in GEMINI_PLEINS or k[1] in GEMINI_PLEINS}
+    valides = set(paires) - indisponibles
+    if valides and valides <= pleins and not (autres & valides):
+        raise QuotaVoix(message, quotidienne=True)
+    if transitoires and valides <= pleins | transitoires and not (autres & valides):
+        raise QuotaVoix(message, quotidienne=False)
+    raise RuntimeError(message)
 
 
 def synthese_gemini(texte, sortie, voix="Charon", consigne=""):
@@ -212,7 +247,7 @@ def _synthese(texte, sortie, reglage, langue="fr", registre="jeune"):
             # robotique ») : seule la voix Gemini est publiée. Sans elle, la fabrication échoue et réessaie (toutes les
             # 30 min) : la vidéo ATTEND sa voix. Le secours ne sert qu'aux essais (SQUABOT_VOIX_SECOURS=1).
             if os.environ.get("SQUABOT_VOIX_SECOURS") != "1":
-                raise VoixAttendue(f"voix Gemini indisponible ({str(e)[:160]}) : la vidéo attend sa voix")
+                raise VoixAttendue(f"voix Gemini indisponible ({str(e)[:160]}) : la vidéo attend sa voix") from e
             print("  voix Gemini indisponible, repli :", str(e)[:200], flush=True)
             # 04/12 (créateur) : UNE voix par chaîne — le secours clone la voix Gemini de la chaîne (référence enregistrée)
             clone = Path(__file__).resolve().parent.parent / "voix" / "references" / f"gemini-{reglage.get('voix_gemini', 'Charon')}.wav"
@@ -654,7 +689,7 @@ def synthese_dialogue(dialogue, sortie, voix_persos, consigne=""):
     except Exception as e:
         print("  dialogue Gemini indisponible :", str(e)[:200], flush=True)
         if os.environ.get("SQUABOT_VOIX_SECOURS") != "1":           # 06/12 : leçon voix-gemini-seule
-            raise VoixAttendue(f"dialogue Gemini indisponible ({str(e)[:160]}) : l'épisode attend ses voix")
+            raise VoixAttendue(f"dialogue Gemini indisponible ({str(e)[:160]}) : l'épisode attend ses voix") from e
         parts = _vox_repliques(dialogue, voix_persos, tmp)
         moteur = "voxcpm-multi" if parts else "edge-multi"
         if not parts: print("  VoxCPM2 indisponible : voix Edge (autre voix → vidéo bloquée au contrôle, voix refaite)", flush=True)
