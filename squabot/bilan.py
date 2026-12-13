@@ -4,7 +4,8 @@ import collections, datetime, json, re
 from . import config
 
 
-def bilan(jours=3):
+def compter(jours=3):
+    """(depuis, {chaîne: Counter(statut)}, Counter(motif)) sur les vidéos écrites depuis `jours` jours."""
     lim = (datetime.date.today() - datetime.timedelta(days=jours)).isoformat()
     par, motifs = collections.defaultdict(collections.Counter), collections.Counter()
     for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json")):
@@ -14,6 +15,11 @@ def bilan(jours=3):
         if s == "rejete":
             m = re.sub(r"^contrôle auto : (contrôle( IA)? : )?(\(IA\) )?", "", v.get("rejet") or "sans motif")
             motifs[re.split(r"[:,(]", m)[0].strip()[:60]] += 1
+    return lim, par, motifs
+
+
+def bilan(jours=3):
+    lim, par, motifs = compter(jours)
     lignes = [f"Bilan {jours} jours (depuis {lim})"]
     for c, n in sorted(par.items()):
         faites = n["envoyee"] + n["publiee"] + n["prete"]

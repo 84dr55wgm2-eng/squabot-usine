@@ -1039,6 +1039,46 @@ def ranger_releves(nouv):
     return n
 
 
+# 13/12 (référentiel § 7, mission M1-14) : une technique étudiée par Gemini devient une fiche de savoir-faire, lue par le
+# réalisateur. Ligne « [GEMINI-FICHE] effet visé | contexte | à éviter si | comment | combinaisons | exemple ».
+DOMAINES_FICHE = (("son", r"\bson\b|bruitage|musique|whoosh|impact sonore|mixage|j-cut|l-cut"),
+                  ("voix", r"\bvoix\b|diction|intonation|débit"),
+                  ("typographie", r"typo|police|lettrage|sous-titre|texte à l'écran"),
+                  ("motion", r"motion|animation|gsap|cinétique|compteur|flèche"),
+                  ("cadrage", r"cadr|recadr|zoom|plan serré|gros plan|plan large"),
+                  ("montage", r"coupe|montage|rythme|transition|raccord|ellipse"),
+                  ("ecriture", r"accroche|script|narration|récit|chute|question"),
+                  ("direction-artistique", r"couleur|étalonnage|direction artistique|ambiance|lumière"))
+
+
+def ranger_fiche(ligne, racine=None, quand=None):
+    """[GEMINI-FICHE] → savoir-faire/<domaine>/<id>.yaml (confiance « hypothese » : rien n'est prouvé avant un essai).
+    Renvoie le chemin écrit, ou None si la ligne est incomplète (moins de 4 champs)."""
+    import datetime as dt
+    from . import config
+    champs = [x.strip() for x in ligne.split("]", 1)[1].split("|")]
+    if len(champs) < 4 or not champs[0]: return None
+    champs += [""] * (6 - len(champs))
+    effet, contexte, eviter, comment, combis, exemple = champs[:6]
+    # le domaine se lit sur la technique (effet, contexte, comment), pas sur ses combinaisons (un whoosh n'en fait pas du son)
+    # d'abord le nom de la technique, puis son contexte et son mode d'emploi, enfin toute la ligne
+    domaine = next((d for t in (effet, " ".join((effet, contexte, comment)), " ".join(champs))
+                    for d, m in DOMAINES_FICHE if re.search(m, t.lower())), "a-classer")
+    ident = re.sub(r"[^a-z0-9]+", "-", _norm(effet))[:60].strip("-") or "fiche"
+    quand = quand or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
+    d = Path(racine or config.RACINE) / "savoir-faire" / domaine; d.mkdir(parents=True, exist_ok=True)
+    f, k = d / f"{ident}.yaml", 2
+    while f.exists(): f, k = d / f"{ident}-{k}.yaml", k + 1
+    fiche = {"id": f.stem, "domaine": domaine, "nom": effet[:120], "effet_recherche": effet, "contexte": contexte,
+             "eviter_si": eviter, "outils_techniques": [x.strip() for x in comment.split(";") if x.strip()],
+             "combinaisons": [x.strip() for x in combis.split(";") if x.strip()],
+             "exemples_reels": [{"ce_quon_voit": exemple, "liens": re.findall(r"https?://\S+", exemple)}] if exemple else [],
+             "essais": [], "limites_exceptions": "", "confiance": "hypothese", "par": "gemini", "maj": quand}
+    import yaml
+    f.write_text(yaml.safe_dump(fiche, allow_unicode=True, sort_keys=False, width=200))
+    return f
+
+
 def ranger_idees(nouv):
     """09/12 : les veilles de Gemini (sport, insolite, streamers, bouffe) écrivent « [GEMINI-IDÉE] chaîne | moment |
     date | sources | lien ». Rangées avec l'heure de récolte dans gemini_idees.jsonl, lues par l'actu express."""
@@ -1052,6 +1092,10 @@ def ranger_idees(nouv):
                 (config.RACINE / "data" / "analyse" / "gemini_effets.jsonl").open("a").write(json.dumps(
                     {"le": dt.datetime.now(dt.timezone.utc).isoformat(), "nom": nom.strip()[:80], "html": code.strip()},
                     ensure_ascii=False) + "\n")
+                continue
+            if l.startswith("[GEMINI-FICHE]"):
+                try: print("  fiche de savoir-faire rangée :", ranger_fiche(l), flush=True)
+                except Exception as e: print("  fiche illisible :", _court(e, 100), flush=True)
                 continue
             if not l.startswith("[GEMINI-ID"): continue
             parts = [x.strip() for x in l.split("]", 1)[1].split("|")]

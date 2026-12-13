@@ -385,6 +385,9 @@ def main(a):
     elif cmd == "dessin":
         from .dessin import lot
         lot(a[1], a[2])
+    elif cmd == "mesures":                          # 13/12 : organisation/MESURES.md rempli seul (M1-14)
+        from . import mesures
+        print(mesures.ecrire())
     elif cmd == "atelier":                          # 13/12 : livraisons chat/* testées dans le dépôt privé (M1-13)
         from . import atelier
         atelier.lancer()

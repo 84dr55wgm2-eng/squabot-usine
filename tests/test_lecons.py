@@ -9915,3 +9915,46 @@ def test_atelier_des_branches(tmp_path, monkeypatch):
     assert atelier.lancer(lambda c: False) == [] and atelier.lancer(lambda c: True) == ["chat/M0-04"]  # raté → réessayé
     w = open(".github/workflows/passerelle.yml", encoding="utf-8").read()
     assert "python -m squabot atelier" in w and "secrets.SQUABOT_TOKEN" in w.split("squabot atelier")[0].rsplit("- name", 1)[1]
+
+
+def test_fiche_gemini_rangee(tmp_path):
+    """13/12 (référentiel § 7, mission M1-14) : une ligne [GEMINI-FICHE] devient une fiche de savoir-faire au format du
+    modèle, rangée par domaine, en « hypothese » ; une fiche incomplète est ignorée ; deux fiches du même nom ne s'écrasent pas."""
+    import yaml
+    from squabot import passerelle
+    l = ("[GEMINI-FICHE] Coupe sur l'impact | Action sportive, frappe ou plaquage | Action illisible ou plan < 0,4 s | "
+         "couper 2 images avant le contact ; zoom 105 % sur 4 images | whoosh -2 images | MrBeast, seconde 12")
+    f = passerelle.ranger_fiche(l, racine=tmp_path, quand="2026-12-13 10:00")
+    d = yaml.safe_load(f.read_text())
+    assert f.parent.name == "montage" and d["confiance"] == "hypothese" and d["par"] == "gemini"
+    assert d["outils_techniques"] == ["couper 2 images avant le contact", "zoom 105 % sur 4 images"]
+    assert d["eviter_si"].startswith("Action illisible") and d["exemples_reels"][0]["ce_quon_voit"].startswith("MrBeast")
+    for k in ("id", "domaine", "nom", "effet_recherche", "contexte", "eviter_si", "outils_techniques", "combinaisons",
+              "exemples_reels", "essais", "limites_exceptions", "confiance", "par", "maj"):
+        assert k in d, k
+    assert passerelle.ranger_fiche(l, racine=tmp_path).name != f.name                      # pas d'écrasement
+    assert passerelle.ranger_fiche("[GEMINI-FICHE] seul | deux", racine=tmp_path) is None   # incomplète
+    w = open(".github/workflows/passerelle.yml", encoding="utf-8").read()
+    assert "savoir-faire" in w.split("- name: Enregistrer")[1].split("- name:")[0]
+
+
+def test_mesures_quotidiennes(tmp_path):
+    """13/12 (référentiel § 8, mission M1-14) : organisation/MESURES.md se remplit seul, une ligne par jour et par tableau,
+    remplacée (pas doublée) si on relance le même jour."""
+    import datetime
+    from squabot import mesures
+    (tmp_path / "organisation").mkdir(); (tmp_path / "savoir-faire" / "montage").mkdir(parents=True)
+    (tmp_path / "savoir-faire" / "montage" / "a.yaml").write_text("confiance: essayee\n")
+    t = ("# Mesures\n\n## Production (bilan)\n\n| Jour | A |\n|---|---|\n| 12/12 (09 → 12/12) | x |\n\n"
+         "## Compétences artistiques\n\n| Jour | h | e | p |\n|---|---|---|---|\n| 12/12 | 0 | 0 | 0 |\n")
+    (tmp_path / "organisation" / "MESURES.md").write_text(t)
+    j = datetime.date(2026, 12, 13)
+    t2 = mesures.poser(t, "Production", "| 13/12 (10 → 13/12) | y |")
+    assert t2.count("| 13/12") == 1 and t2.index("| 12/12 (09") < t2.index("| 13/12") < t2.index("## Compétences")
+    assert mesures.poser(t2, "Production", "| 13/12 (10 → 13/12) | z |").count("| 13/12") == 1      # remplacée
+    assert mesures.ligne_fiches(tmp_path, j) == "| 13/12 | 0 | 1 | 0 |"
+    t3 = mesures.poser(t, "Compétences", mesures.ligne_fiches(tmp_path, j))
+    assert "| 13/12 | 0 | 1 | 0 |" in t3.split("## Compétences")[1]
+    ordre = mesures.chaines("## Production\n\n| Jour | LE BALLON | WTF Club | Glitch2fou | Frigo Drama | Motifs |\n")
+    assert len(ordre) == 4 and len(set(ordre)) == 4
+    assert mesures.ligne_production(aujourd_hui=j, ordre=ordre).count("|") == 7      # jour + 4 chaînes + motifs
