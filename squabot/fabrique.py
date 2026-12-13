@@ -1539,6 +1539,7 @@ def fabriquer(dossier, planche_seule=False):
     elif ancien.get("empreinte") == empreinte: v["voix_utilisee"] = ancien["voix"]
     if not wav.exists() or not calage_f.exists() or json.loads(calage_f.read_text()).get("empreinte") != empreinte:
         voix.MODELE_PRO["nom"] = (c.get("voix") or {}).get("modele_gemini")    # 07/12 : modèle payant de la chaîne
+        manques_nb, nb, lue = [], [], False     # 13/12 : nombres non entendus à chaque essai (voir voix.nombres_non_entendus)
         for essai in range(3):     # la voix peut dérailler sur une phrase : on la refait avec un autre tirage
             os.environ["SQUABOT_VOX_GRAINE"] = str(100 * essai)
             print("Voix…" + (f" (essai {essai + 1})" if essai else ""), flush=True)
@@ -1551,12 +1552,23 @@ def fabriquer(dossier, planche_seule=False):
             print("Calage mot à mot…", flush=True)
             mots = voix.calage(wav, script, langue=c.get("langue", "fr"))
             fautes = [] if v.get("dialogue") else voix.fautes_orales(script)
-            if voix.consigne_lue(script, v.get("consigne_jeu") if v.get("dialogue") else (c.get("voix") or {}).get("consigne", "")):
+            lue = bool(voix.consigne_lue(script, v.get("consigne_jeu") if v.get("dialogue") else (c.get("voix") or {}).get("consigne", "")))
+            if lue:
                 print("  la voix a lu sa consigne à voix haute : voix refaite", flush=True); continue
-            if not voix.mal_dit(mots) and not fautes: break
-            print("  voix mal prononcée par endroits" + (f" : {fautes}" if fautes else ""), flush=True)
+            nb = [] if v.get("dialogue") else voix.nombres_non_entendus(script)
+            manques_nb.append(set(nb))
+            if not voix.mal_dit(mots) and not fautes and not nb: break
+            print("  voix mal prononcée par endroits" + (f" : {fautes}" if fautes else "") + (f" ; nombres non entendus : {nb}" if nb else ""), flush=True)
         else:
-            v["alerte"] = "voix mal prononcée par endroits" + (f" (« {fautes[0][0]} » dit « {fautes[0][1]} »)" if fautes else "") + " : à écouter avant de poster"
+            # 13/12 (leçon nombres-entendus-mot-a-mot) : un nombre faux est un fait faux. Mais si le MÊME nombre manque à
+            # chaque tirage, c'est la transcription qui l'entend mal (« quatre-vingt-quatorze » → « 84 dans ») : noté, pas jeté.
+            constant = set.intersection(*manques_nb) if manques_nb else set()
+            if not lue and not voix.mal_dit(mots) and not fautes and nb and set(nb) <= constant:
+                v["voix_nombres_douteux"] = sorted(constant)
+                print(f"  nombres jamais entendus sur 3 tirages (transcription) : {sorted(constant)} — gardé", flush=True)
+            else:
+                v["alerte"] = ("voix mal prononcée par endroits" + (f" (« {fautes[0][0]} » dit « {fautes[0][1]} »)" if fautes else "")
+                               + (f" (nombre non dit : « {nb[0]} »)" if nb else "") + " : à écouter avant de poster")
         calage_f.write_text(json.dumps({"empreinte": empreinte, "voix": v.get("voix_utilisee"), "mots": mots}, ensure_ascii=False))
         sauve.parent.mkdir(exist_ok=True); import shutil; shutil.copy(wav, sauve)
         try: subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libopus", "-b:a", "64k", str(ogg)], check=True)

@@ -3961,5 +3961,15 @@
   "motif": "hors-sujet",
   "depuis": "2026-12-13 04:15",
   "statut": "reglee"
+ },
+ "nombres-entendus-mot-a-mot": {
+  "id": "nombres-entendus-mot-a-mot",
+  "symptome": "Le contrôle de la voix ne pouvait vérifier aucun nombre : Whisper écrit « 5 » là où le script dit « cinq », donc la moitié des vidéos (163 sur 319) avaient des nombres « non entendus » ignorés, et un nombre faux dit par la voix passait (signalé par Chat, demande 13, 13/12).",
+  "regle": "La transcription est mise en lettres comme le script (chiffres, %, €, $, ordinaux ; années gardées), et chaque nombre du script doit être entendu MOT POUR MOT. Sinon la voix est refaite ; le même nombre manquant à chaque tirage = la transcription l'entend mal : noté, pas jeté.",
+  "garde": "voix.en_lettres + voix.dit + voix.nombres_non_entendus dans la boucle de voix de fabrique ; test_nombres_entendus_mot_a_mot. Mesuré sur 10 vraies voix : 40 nombres perdus avant, 0 après ; 4 faux nombres glissés, 4 repérés.",
+  "etape": "voix",
+  "motif": "fait-invente",
+  "depuis": "2026-12-13 05:10",
+  "statut": "reglee"
  }
 }

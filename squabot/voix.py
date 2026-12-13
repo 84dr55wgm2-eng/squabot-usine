@@ -290,9 +290,13 @@ def calage(wav, texte, modele="small", langue="fr"):
     segs, _ = m.transcribe(a, language=langue, word_timestamps=True)
     W = [{"w": w.word.strip(), "s": w.start, "e": w.end} for s in segs for w in s.words]
     ENTENDU[:] = [w["w"] for w in W]          # ce que la voix a VRAIMENT dit (sert à fautes_orales)
+    # 13/12 (leçon nombres-entendus-mot-a-mot) : Whisper écrit « 2 » là où le script dit « deux » ; sans cette mise en
+    # lettres, aucun nombre ne s'alignait (la moitié des vidéos) et un nombre faux passait sans être vu.
+    W = en_lettres(W)
+    ENTENDU_LETTRES[:] = [w["w"] for w in W]
     # alignement caractère par caractère entre le script et la transcription
     script = texte.split()
-    sc = "".join(_norm(w) for w in script)
+    sc = "".join(_norm(dit(w)) for w in script)          # un nombre écrit en chiffres s'aligne sur sa forme dite
     wc, ct = "", []
     for w in W:
         n = _norm(w["w"]); wc += n
@@ -302,7 +306,7 @@ def calage(wav, texte, modele="small", langue="fr"):
         for k in range(n): corr[x + k] = y + k
     out, pos = [], 0
     for w in script:
-        n = len(_norm(w)); idx = [corr[i] for i in range(pos, pos + n) if i in corr]
+        n = len(_norm(dit(w))); idx = [corr[i] for i in range(pos, pos + n) if i in corr]
         out.append({"w": w, "s": ct[idx[0]] if idx else None, "e": ct[idx[-1]] if idx else None, "x": not idx}); pos += n
     for i, o in enumerate(out):
         if o["s"] is None: o["s"] = out[i - 1]["e"] if i else 0.0
@@ -327,6 +331,52 @@ def _norm_garde_tiret(s):
 
 
 ENTENDU = []
+ENTENDU_LETTRES = []
+
+
+def en_lettres(W):
+    """Mots de la transcription → comme le script les écrit : chiffres en lettres (« 641 » + « 000 » réunis), « % »,
+    « € », « $ », « 3e ». Les années (4 chiffres, 1000 à 2099) restent en chiffres, comme oral.lisible les laisse."""
+    out, i = [], 0
+    while i < len(W):
+        w, t = dict(W[i]), str(W[i]["w"]).strip()
+        while re.fullmatch(r"\d{1,3}", t) and i + 1 < len(W) and re.fullmatch(r"\d{3}[.,!?]?", str(W[i + 1]["w"]).strip()):
+            t += str(W[i + 1]["w"]).strip(); w["e"] = W[i + 1]["e"]; i += 1
+        w["w"] = dit(t); out.append(w); i += 1
+    return out
+
+
+def dit(t):
+    """Un mot tel que la voix le prononce : chiffres en lettres (sauf années), « % », « € », « $ », « 3e »."""
+    if not re.search(r"\d", str(t)): return t
+    from .oral import nombre_fr
+    def nb(x):
+        n = int(x.group(0))
+        return x.group(0) if len(x.group(0)) == 4 and 1000 <= n <= 2099 else nombre_fr(n)
+    t = re.sub(r"(\d+)\s*%", r"\1 pour cent", str(t))
+    t = re.sub(r"\b(\d+)(?:e|ème)\b", lambda x: "premier" if x.group(1) == "1" else nombre_fr(int(x.group(1))).rstrip("e") + "ième", t)
+    return re.sub(r"\d+", nb, t).replace("€", " euros").replace("$", " dollars")
+
+
+def _jetons(t):
+    return [x for x in re.split(r"[^a-z0-9]+", unicodedata.normalize("NFD", str(t).lower()).encode("ascii", "ignore").decode()) if x]
+
+
+def nombres_non_entendus(texte, entendus=None):
+    """13/12 (Chat, demande 13 : « aucun nombre omis ou inventé ») : nombres du script (en lettres ou en chiffres) que
+    la voix n'a pas dits MOT POUR MOT. L'alignement lettre par lettre de calage() est trop indulgent pour un nombre
+    (« quatre » s'y retrouve dans « cinq à trois ») ; ici on compare des mots entiers. « un » / « une » sont presque
+    toujours des articles : fautes_orales s'en charge."""
+    s = [(i, j) for i, w in enumerate(texte.split()) for j in _jetons(dit(w))]      # « 8 848 » écrit en chiffres
+    e = [j for w in (ENTENDU_LETTRES if entendus is None else entendus) for j in _jetons(w)]
+    vus = set()
+    for b in difflib.SequenceMatcher(None, [j for _, j in s], e, autojunk=False).get_matching_blocks():
+        vus.update(range(b.a, b.a + b.size))
+    mots, out = texte.split(), []
+    for k, (i, j) in enumerate(s):
+        if k in vus or j in ("un", "une"): continue
+        if (j in NOMBRES or j.isdigit()) and j != "et" and mots[i] not in out: out.append(mots[i])
+    return out
 # 03/12 (créateur) : « une verre » au lieu de « un verre » est une faute qu'on entend. Ces mots changent le genre ou le
 # nombre : s'ils diffèrent entre le script et ce que dit la voix, c'est une faute (Whisper les entend bien).
 GENRE = [{"un", "une"}, {"le", "la", "les"}, {"il", "elle", "ils", "elles"}, {"mon", "ma", "mes"}, {"ton", "ta", "tes"},

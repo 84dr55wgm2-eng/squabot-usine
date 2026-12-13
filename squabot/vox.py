@@ -40,7 +40,8 @@ class Juge:
         return [x for x in re.findall(r"[a-z0-9]+", t) if len(x) > 1]
 
     def noter(self, w, sr, texte):
-        if self.m is None: return 1.0, []
+        # 13/12 (Chat, demande 13) : sans transcription, rien n'est vérifié — jamais « 100 % des mots entendus »
+        if self.m is None: return None, []
         import difflib, numpy as np
         if sr != 16000:
             n = int(len(w) * 16000 / sr); w = np.interp(np.linspace(0, len(w) - 1, n), np.arange(len(w)), w).astype(np.float32)
@@ -96,6 +97,8 @@ def generer(texte, sortie, profil, registre="jeune"):
                     w = m.generate(text=f"({desc}){bl}", reference_wav_path=ref, cfg_value=2.0, inference_timesteps=12)
                 w = np.asarray(w, dtype=np.float32)
                 note, manque = juge.noter(w, sr, bl)
+                if note is None:                        # pas de transcription : une prise, marquée non vérifiée
+                    meilleur = (0.0, w, manque); print(f"  bloc {i + 1} : non vérifié (transcription indisponible)", flush=True); break
                 if meilleur is None or note > meilleur[0]: meilleur = (note, w, manque)
                 print(f"  bloc {i + 1} essai {essai + 1} : {note:.0%} des mots entendus" + (f" (manque : {', '.join(manque[:5])})" if manque else ""), flush=True)
                 if note >= 0.9 and not juge.bords_manquants(manque, bl): break
@@ -185,9 +188,11 @@ def repliques(fichier_json, dossier):
                 w = m.generate(text=f"({style}){l['texte']}", reference_wav_path=ref, cfg_value=2.0, inference_timesteps=12)
             w = np.asarray(w, dtype=np.float32)
             note, manque = juge.noter(w, sr, l["texte"])
+            if note is None: meilleur = (None, w); break          # pas de transcription : non vérifié
             if meilleur is None or note > meilleur[0]: meilleur = (note, w)
             if note >= 0.9: break
-        print(f"  réplique {i + 1} : {meilleur[0]:.0%} des mots entendus", flush=True)
+        print(f"  réplique {i + 1} : " + ("non vérifiée (transcription indisponible)" if meilleur[0] is None
+                                          else f"{meilleur[0]:.0%} des mots entendus"), flush=True)
         sf.write(str(Path(dossier) / f"r{i}.wav"), meilleur[1], sr)
 
 
