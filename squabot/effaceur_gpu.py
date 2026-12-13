@@ -119,13 +119,14 @@ def essai(url, longueur=4.0):
     d = Path(tempfile.mkdtemp(prefix="eff_"))
     fichiers = [Path(f) for f in (x.telecharger(url, d / "src") or []) if str(f).endswith(".mp4")]
     if not fichiers: print("  essai : clip introuvable", flush=True); return None
-    mp4 = fichiers[0]
+    mp4 = str(fichiers[0])
+    passages.profil(mp4)                     # comme la fabrique : les textes du clip sont lus avant de chercher quoi effacer
     zones = passages.zones_effacees(mp4, 0.0, fenetre=30.0)
     if not zones: print("  essai : aucun sous-titre repéré", flush=True); return None
     debut = max(0.0, min(z[0] for z in zones))
     zones = passages.zones_effacees(mp4, debut, fenetre=longueur + 1)
     t = time.time()
-    propre = effaceur.nettoyer(str(mp4), debut, longueur, zones, d, fps=30)
+    propre = effaceur.nettoyer(mp4, debut, longueur, zones, d, fps=30)
     r = {"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": round(time.time() - t, 1),
          "zones": len(zones), "carte": getattr(_ETAT.get("distant"), "fournisseur", None),
          "journal": effaceur.JOURNAL[-1] if effaceur.JOURNAL else None}
@@ -136,7 +137,7 @@ def essai(url, longueur=4.0):
     if propre:
         lignes = []
         for k in (0.5, longueur / 2, longueur - 0.5):
-            av = next(effaceur.images(str(mp4), debut + k, 0.04, 25, effaceur.taille(str(mp4))), None)
+            av = next(effaceur.images(mp4, debut + k, 0.04, 25, effaceur.taille(mp4)), None)
             ap = next(effaceur.images(propre, k, 0.04, 25, effaceur.taille(propre)), None)
             if av is None or ap is None: continue
             h = 640; f = lambda im: cv2.resize(im, (int(im.shape[1] * h / im.shape[0]), h))
