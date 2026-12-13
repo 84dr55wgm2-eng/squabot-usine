@@ -241,6 +241,26 @@ def a_poster(videos):
     (config.RACINE / "data" / "A-POSTER.md").write_text("\n".join(lignes) + "\n")
 
 
+def avancer_actu(pretes, maintenant):
+    """13/12 (leçon actu-avancee-a-demain ; créateur : « toutes les vidéos sport doivent être d'actualité ») : une chaîne
+    `rythme.avance_jours` ne garde aucune vidéo programmée au-delà de cette avance. Le stock écrit avant la règle (UFC 335,
+    NBA Cup… prévus 3 jours plus tard) est ramené au dernier jour permis, même heure décalée de 20 min si elle est prise."""
+    comptes = config.comptes()
+    pris = {(v["compte"], v.get("date_prevue", "")[:16]) for _, v in pretes}
+    for d, v in pretes:
+        n = ((comptes.get(v.get("compte")) or {}).get("rythme") or {}).get("avance_jours")
+        quand = _date(v)
+        if not n or not quand or _longue(v): continue
+        limite = maintenant.date() + datetime.timedelta(days=int(n))
+        if quand.date() <= limite: continue
+        q = quand.replace(year=limite.year, month=limite.month, day=limite.day)
+        while (v["compte"], q.strftime("%Y-%m-%d %H:%M")) in pris: q += datetime.timedelta(minutes=20)
+        pris.discard((v["compte"], v.get("date_prevue", "")[:16]))
+        v["date_prevue"] = q.strftime("%Y-%m-%d %H:%M"); pris.add((v["compte"], v["date_prevue"]))
+        print(f"{v.get('id')} : actu ramenée au {v['date_prevue']} (avance {n} j)", flush=True)
+        (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+
+
 def replanifier(pretes, maintenant):
     """Vidéos en retard (accumulées avant l'audit) : étalées sur les prochains créneaux libres de leur chaîne,
     jamais envoyées d'un coup. Trop vieilles (> 10 jours) : écartées, le buzz est passé."""
@@ -751,6 +771,7 @@ def publier():
     longues = [x for x in pretes if _longue(x[1])]
     pretes = [x for x in pretes if not _longue(x[1])]
     if actu_sortie.mode() != "strict":
+        avancer_actu(pretes, maintenant)
         replanifier(pretes, maintenant)
         combler(pretes, maintenant)
         etaler(pretes, maintenant)

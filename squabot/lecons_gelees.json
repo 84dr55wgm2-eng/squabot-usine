@@ -4461,5 +4461,15 @@
   "motif": "hors sujet pour cette chaîne",
   "depuis": "2026-12-14 02:35",
   "statut": "reglee"
+ },
+ "actu-avancee-a-demain": {
+  "id": "actu-avancee-a-demain",
+  "symptome": "Le stock sport écrit avant la règle actu-ecrite-la-veille-au-plus était programmé 2 à 3 jours plus tard (UFC 335, NBA Cup, mercato, prévus les 15-16/12) : sujets périmés à la sortie. La règle d'écriture ne corrigeait pas l'existant.",
+  "regle": "Une chaîne rythme.avance_jours ne garde aucune vidéo programmée au-delà de cette avance : publier.avancer_actu la ramène au dernier jour permis, même heure (décalée de 20 min si prise).",
+  "garde": "test_actu_avancee_a_demain",
+  "etape": "publication",
+  "motif": "actu ramenée",
+  "depuis": "2026-12-14 03:00",
+  "statut": "reglee"
  }
 }
