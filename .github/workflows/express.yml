@@ -61,5 +61,5 @@ jobs:
           git add -A data/videos data/journal data/x/vus data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/creneaux.json data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes data/analyse/directives 2>/dev/null || git add -A data/videos data/journal data/x/vus data/etat.json
           git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
           git commit -m "Actu express [skip ci]"
-          bash "$GITHUB_WORKSPACE/outils/pousser.sh" || true
+          bash "$GITHUB_WORKSPACE/outils/pousser.sh" || exit 1
           cd .. && bash "$GITHUB_WORKSPACE/outils/relancer.sh" fabriquer.yml
