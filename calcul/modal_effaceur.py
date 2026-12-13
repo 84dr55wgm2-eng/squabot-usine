@@ -7,6 +7,7 @@ Même modèle que sur le processeur (opencv/inpainting_lama, Apache-2.0, emprein
 Appelé par squabot/effaceur_gpu.py dans une application éphémère (une par fabrication), jamais déployée en continu.
 """
 import os
+import sys
 import modal
 
 MODELE_URL = "https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx"
@@ -14,8 +15,11 @@ MODELE_SHA = "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2"
 CARTE = os.environ.get("SQUABOT_EFFACEUR_CARTE") or "T4"
 
 app = modal.App("squabot-effaceur")
-# même base CUDA 12 + cuDNN 9 que calcul/modal_job.py ; torch chargé d'abord fournit les bibliothèques CUDA à onnxruntime
-image = (modal.Image.from_registry("pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime")
+# 13/12 : la fonction est envoyée sérialisée (module chargé par importlib) : l'image doit avoir le même Python que les
+# ateliers GitHub (3.13), sinon « defined with Python 3.13, but its Image has 3.11 ». Base NVIDIA CUDA 12.4 + cuDNN 9
+# (bibliothèques système trouvées par onnxruntime-gpu 1.20, sans torch).
+PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"      # celui de l'atelier qui envoie la fonction
+image = (modal.Image.from_registry("nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04", add_python=PYTHON)
          .apt_install("libgl1", "libglib2.0-0", "curl")
          .pip_install("onnxruntime-gpu==1.20.2", "numpy<2.3", "opencv-python-headless")
          .run_commands(f"mkdir -p /modeles && curl -sSL -o /modeles/lama.onnx {MODELE_URL} "
@@ -26,7 +30,6 @@ image = (modal.Image.from_registry("pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtim
 class Remplisseur:
     @modal.enter()
     def charger(self):
-        import torch  # noqa: F401 — charge libcudnn / libcublas avant onnxruntime
         import onnxruntime as ort
         ort.set_default_logger_severity(3)
         self.s = ort.InferenceSession("/modeles/lama.onnx", providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
