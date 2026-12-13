@@ -1286,10 +1286,27 @@ def plages_propres(m):
     return pl
 
 
+_EFFACEUR = {}
+
+
+def _effaceur_pret():
+    """Une seule question par passage du rédacteur (la réponse ne change pas en cours de route)."""
+    if "pret" not in _EFFACEUR:
+        try:
+            from . import effaceur_gpu
+            _EFFACEUR["pret"] = effaceur_gpu.pret()
+        except Exception: _EFFACEUR["pret"] = False
+        if _EFFACEUR["pret"]: print("  effaceur sur carte prêt : les clips à sous-titres incrustés seront nettoyés, pas jetés", flush=True)
+    return _EFFACEUR["pret"]
+
+
 def sous_titres_bloquants(o, mini=4):
     """Nombre de sous-titres lus quand le clip en est couvert au point de ne plus rien offrir de propre, sinon 0."""
     n = sous_titres_incrustes(o, mini)
     if not n: return 0
+    # 13/12 (leçon sous-titres-effaces-pas-jetes) : la carte de l'effaceur marche (vrai décor ou LaMa, relecture propre) :
+    # un clip couvert de sous-titres est nettoyé à la fabrication, il n'est plus jeté à l'écriture.
+    if _effaceur_pret(): return 0
     pl = [p for m in (o.get("vu") or {}).get("medias") or [] if m.get("type", "video") == "video" for p in plages_propres(m)]
     if any(b - a >= PLAGE_SANS_TEXTE for a, b in pl) or sum(b - a for a, b in pl) >= TOTAL_SANS_TEXTE: return 0
     return n

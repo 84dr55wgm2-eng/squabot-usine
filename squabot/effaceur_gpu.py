@@ -40,6 +40,16 @@ def disponible():
     return oeil_gpu.consomme() < PLAFOND_MOIS_H * 3600 and consomme_jour() < PLAFOND_JOUR_S
 
 
+def pret():
+    """13/12 (leçon sous-titres-effaces-pas-jetes) : la carte est permise aujourd'hui ET son dernier passage a réussi
+    (essai du 13/12 : 0,35 s par remplissage, 120 images nettoyées en 46 s, relecture propre). → True/False."""
+    if not disponible(): return False
+    try: h = json.loads(oeil_gpu._journal().read_text())
+    except Exception: return False
+    miens = [x for x in h if x.get("modele") == NOM]
+    return bool(miens) and bool(miens[-1].get("ok"))
+
+
 def noter(secondes, ok, carte=None):
     """Ajoute la durée de carte au journal commun (même verrou que le gros œil)."""
     with oeil_gpu._VERROU:

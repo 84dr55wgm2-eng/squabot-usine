@@ -4351,5 +4351,15 @@
   "motif": "vidéo jetée à tort",
   "depuis": "2026-12-13 17:40",
   "statut": "reglee"
+ },
+ "sous-titres-effaces-pas-jetes": {
+  "id": "sous-titres-effaces-pas-jetes",
+  "symptome": "Le rédacteur jetait encore tout clip couvert de sous-titres incrustés (aucun passage propre de 5 s), alors que l'effaceur sur carte les nettoie maintenant (essai RMC du 13/12 : 0,35 s par remplissage, 120 images nettoyées en 46 s, relecture propre, vérifié sur la planche) : des clips du sujet perdus pour rien.",
+  "regle": "Quand la carte de l'effaceur est permise aujourd'hui et que son dernier passage a réussi, un clip sous-titré n'est plus écarté à l'écriture : la fabrique efface ses textes. Sans carte prête, il reste écarté comme avant.",
+  "garde": "effaceur_gpu.pret ; redacteur.sous_titres_bloquants (_effaceur_pret) ; test_sous_titres_effaces_pas_jetes.",
+  "etape": "redaction",
+  "motif": "clip jeté à tort",
+  "depuis": "2026-12-13 18:10",
+  "statut": "reglee"
  }
 }
