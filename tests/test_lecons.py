@@ -10661,3 +10661,17 @@ def test_actu_avancee_sans_inonder(tmp_path, monkeypatch):
         d = tmp_path / str(i); d.mkdir(); vs.append((d, {"id": str(i), "compte": "c", "date_prevue": f"2026-12-{15 + i // 3} 0{i % 3 + 7}:00"}))
     publier.avancer_actu(vs, m)
     assert sum(v["date_prevue"].startswith("2026-12-14") for _, v in vs) == 6
+
+
+def test_intemporel_garde_son_creneau(tmp_path, monkeypatch):
+    """13/12 : un moment viral intemporel n'est pas ramené à demain, l'actu vérifiée oui."""
+    import datetime
+    from squabot import publier, config
+    monkeypatch.setattr(config, "comptes", lambda: {"c": {"rythme": {"avance_jours": 1}}})
+    m = datetime.datetime(2026, 12, 13, 21, 0, tzinfo=publier.PARIS)
+    vs = []
+    for i, ver in enumerate(["virale-non-verifiee", "verifiee"]):
+        d = tmp_path / str(i); d.mkdir(); vs.append((d, {"id": str(i), "compte": "c", "verite": ver, "date_prevue": "2026-12-16 09:00"}))
+    publier.avancer_actu(vs, m)
+    assert vs[0][1]["date_prevue"] == "2026-12-16 09:00"
+    assert vs[1][1]["date_prevue"].startswith("2026-12-14")

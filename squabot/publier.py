@@ -250,7 +250,9 @@ def avancer_actu(pretes, maintenant):
     for d, v in pretes:
         n = ((comptes.get(v.get("compte")) or {}).get("rythme") or {}).get("avance_jours")
         quand = _date(v)
-        if not n or not quand or _longue(v): continue
+        # 13/12 (créateur : « on peut poster des vidéos pas forcément inscrites dans la temporalité ») : seule l'actu
+        # (vérifiée, tirée d'articles) court après sa fraîcheur ; un moment viral intemporel garde son créneau.
+        if not n or not quand or _longue(v) or v.get("verite") == "virale-non-verifiee": continue
         limite = maintenant.date() + datetime.timedelta(days=int(n))
         if quand.date() <= limite: continue
         r = (comptes.get(v.get("compte")) or {}).get("rythme") or {}
