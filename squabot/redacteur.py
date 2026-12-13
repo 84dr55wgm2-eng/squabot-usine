@@ -878,6 +878,12 @@ def sujet_rate(cid, s, raison, maintenant=None):
     f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
 
 
+# 13/12 : r/Twitch donnait « How to look at twitch vod page normally??? », « StreamElements Alerts Question » : des
+# demandes d'aide, jamais une actu (une douzaine de sujets « pas d'articles » à chaque passage de Glitch2fou).
+QUESTION_REDDIT = re.compile(r"\?\s*$|\?\?|^(how|what|where|why|which|is|are|can|could|does|do|should|any|anyone|help|psa)\b"
+                             r"|\b(question|help|advice|recommend|recommendation|tips?|issue|bug)\b", re.I)
+
+
 def sujets_actu(cid, theme, utilises, vids):
     """Sujets chauds de la veille du thème (Reddit, Google Actus, tendances), sans politique, pas déjà traités."""
     deja = set(re.findall(r"\w{4,}", _norm_slug(" ".join(v.get("titre") or "" for v in vids if v.get("compte") == cid))))
@@ -895,6 +901,7 @@ def sujets_actu(cid, theme, utilises, vids):
             # 13/12 (leçon sujet-actu-date : journal Frigo Drama, 65 min, 0 vidéo) : 424 sujets sur 910 étaient des titres
             # YouTube sans date (vieilles vidéos « MTV Cribs », « Sims 4 ») ; aucun n'a jamais donné de vidéo. Une actu est datée.
             if c.get("source") == "youtube" and not c.get("date"): continue
+            if str(c.get("source") or "").startswith("reddit") and QUESTION_REDDIT.search(t): continue    # une question n'est pas une actu
             if trop_vieux(c.get("date"), JOURS_ACTU): continue
             # 07/12 soir (créateur : Pattinson, Burna Boy, le loup d'Intermarché écrits pour Story2fou, chaîne SPORT) :
             # le sujet passe le même filtre de chaîne que le contrôle AVANT d'être écrit

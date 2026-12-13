@@ -4221,5 +4221,15 @@
   "motif": "limite gratuite|RATE_LIMITED|Retry after",
   "depuis": "2026-12-13 11:18",
   "statut": "reglee"
+ },
+ "question-reddit-pas-actu": {
+  "id": "question-reddit-pas-actu",
+  "symptome": "Le 13/12, Glitch2fou recevait de r/Twitch des demandes d'aide (« How to look at twitch vod page normally??? », « StreamElements Alerts Question ») comme sujets d'actu : une douzaine sautés « pas d'articles » à chaque passage.",
+  "regle": "Un post Reddit qui est une question ou une demande d'aide (point d'interrogation final, « how/what/where… », « question », « help ») n'est jamais un sujet d'actu, sur aucune chaîne.",
+  "garde": "redacteur.QUESTION_REDDIT appliqué dans redacteur.sujets_actu ; test test_question_reddit_pas_actu.",
+  "etape": "redaction",
+  "motif": "pas d.articles",
+  "depuis": "2026-12-13 11:47",
+  "statut": "reglee"
  }
 }
