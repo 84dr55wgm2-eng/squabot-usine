@@ -1146,8 +1146,9 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         v["appel"] = tirage
         if exp: v["experience"] = exp
         if cons_v: v["consigne_version"] = cons_v
-        bloq, cons = qualite.controler(v, autres)
         from . import preuves, variete_image         # 11/12 : même plateau d'un bout à l'autre → réécrit avant de fabriquer
+        for f_ in preuves.reparer_ecran(v, matiere): print("  écran réparé :", f_, flush=True)   # 13/12 : « 35 MÈTRES » affiché
+        bloq, cons = qualite.controler(v, autres)
         bloq = list(bloq) + variete_image.a_l_ecriture(v)
         bloq += preuves.a_l_ecriture(v, matiere)     # 13/12 : chiffre, nom ou lieu absent de tout ce qu'il a lu → réécrit
         print(f"  {qui} : « {v.get('titre')} » {len(v['script'].split())} mots, {len(v['plans'])} plans"

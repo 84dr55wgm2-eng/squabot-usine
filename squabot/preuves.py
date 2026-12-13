@@ -112,13 +112,15 @@ def nombres_absents(phrase, src_plat):
     return out
 
 
-def noms_absents(phrase, src_plat):
-    """Noms propres du script (majuscule hors début de phrase ou de citation) absents des sources."""
+def noms_absents(phrase, src_plat, capitales=True):
+    """Noms propres du script (majuscule hors début de phrase ou de citation) absents des sources.
+    capitales=False : les mots tout en capitales (étiquettes d'écran : MAN UTD, PSG) ne sont pas des noms à retrouver."""
     out = []
     for bout in re.split(r"[.!?…:;«»\"“”()\n]+", str(phrase)):
         mots = re.findall(r"[A-Za-zÀ-ÿ][\w'’-]*", bout)
         for i, w in enumerate(mots):
             if i == 0 or not w[0].isupper(): continue
+            if not capitales and len(w) > 1 and w.isupper(): continue
             for u in w.replace("’", "'").split("-"):
                 u = u.split("'")[-1]
                 b = _ascii(u)
@@ -139,12 +141,77 @@ def verifier(script, matiere):
     return out
 
 
+CLES_MOTION = ("texte", "titre", "legende", "sous_titre")
+
+
+def textes_ecran(v):
+    """[(où, texte)] : ce que la vidéo ÉCRIT (étiquettes et titres animés des plans, miniature, titres YouTube).
+    13/12 : « 35 MÈTRES » s'affichait sur Matic alors qu'aucune source ne le dit : l'écran se vérifie comme la voix."""
+    out = []
+    for i, p in enumerate(v.get("plans") or []):
+        if not isinstance(p, dict): continue
+        if isinstance(p.get("texte"), str): out.append((("plan", i), p["texte"]))
+        m = p.get("motion") if isinstance(p.get("motion"), dict) else {}
+        for k in CLES_MOTION:
+            if isinstance(m.get(k), str): out.append((("motion", i, k), m[k]))
+    mi = v.get("miniature") if isinstance(v.get("miniature"), dict) else {}
+    for k in ("titre", "tampon"):
+        if isinstance(mi.get(k), str): out.append((("miniature", k), mi[k]))
+    if isinstance(v.get("titre"), str): out.append((("titre",), v["titre"]))
+    for j, t in enumerate(v.get("titres_possibles") or []):
+        if isinstance(t, str): out.append((("titres_possibles", j), t))
+    return [(o, t.strip()) for o, t in out if t.strip()]
+
+
+def ecran_absents(v, src):
+    """[(où, texte, absents)] : textes écrits dont un nombre ou un nom manque aux sources (src = plat des sources)."""
+    out = []
+    for o, t in textes_ecran(v):
+        a = nombres_absents(t, src) + noms_absents(t, src, capitales=False)
+        if a: out.append((o, t, a))
+    return out
+
+
+def reparer_ecran(v, matiere):
+    """Répare l'écran au lieu de jeter le script (un script Gemini refusé est perdu) : une étiquette fautive se retire, un
+    titre animé fautif reprend la phrase dite à ce moment si elle est propre, un titre proposé fautif est écarté, le titre
+    cède la place à un titre proposé propre, la miniature perd le texte fautif.
+    → ce qui a été changé (court) ; ce qui reste fautif est reproché par a_l_ecriture."""
+    src = plat(texte_sources(matiere))
+    if len(src) < 40: return []
+    faits, ecartes = [], set()
+    for o, t, a in ecran_absents(v, src):
+        if o[0] == "plan":
+            v["plans"][o[1]].pop("texte", None); faits.append(f"étiquette « {t[:40]} » retirée ({', '.join(a)})")
+        elif o[0] == "motion":
+            p = v["plans"][o[1]]; m = p["motion"]; voix = str(p.get("a") or "").strip()
+            if o[2] == "texte" and voix and not (nombres_absents(voix, src) + noms_absents(voix, src)):
+                m["texte"] = voix.upper(); faits.append(f"titre animé « {t[:40]} » → « {m['texte'][:40]} »")
+            else:
+                m.pop(o[2], None); faits.append(f"« {t[:40]} » retiré de l'animation ({', '.join(a)})")
+        elif o[0] == "miniature":
+            v["miniature"].pop(o[1], None); faits.append(f"miniature : « {t[:40]} » retiré ({', '.join(a)})")
+        elif o[0] == "titres_possibles":
+            ecartes.add(o[1]); faits.append(f"titre proposé « {t[:40]} » écarté ({', '.join(a)})")
+    if ecartes:
+        v["titres_possibles"] = [t for j, t in enumerate(v.get("titres_possibles") or []) if j not in ecartes]
+    if any(o == ("titre",) for o, _, _ in ecran_absents(v, src)):
+        propre = next((x for x in v.get("titres_possibles") or [] if isinstance(x, str) and x.strip()), None)
+        if propre: faits.append(f"titre « {str(v.get('titre'))[:40]} » → « {propre[:40]} »"); v["titre"] = propre
+    return faits
+
+
 def a_l_ecriture(v, matiere):
     """Reproches bloquants pour le rédacteur (il réécrit la phrase) : un détail que rien de ce qu'il a lu ne dit."""
     out = []
     for ph, a in verifier(v.get("script"), matiere):
         out.append("détail absent des sources : " + ", ".join(f"« {x} »" for x in a) + f" dans « {ph[:90]} » — retire-le "
                    "ou remplace-le par ce que disent les articles et le clip (jamais de chiffre, de nom ou de lieu de mémoire)")
+    src = plat(texte_sources(matiere))
+    if len(src) >= 40:
+        for o, t, a in ecran_absents(v, src):
+            out.append("détail affiché absent des sources : " + ", ".join(f"« {x} »" for x in a) + f" dans « {t[:60]} » "
+                       f"({o[0]}) — écris à l'écran seulement ce que disent les sources")
     return out
 
 
@@ -160,4 +227,6 @@ def relire(v, dossier):
     """Pour le contrôle : détails absents des sources gardées (liste vide si la vidéo n'a pas de sources gardées)."""
     try: t = json.loads((dossier / "sources.json").read_text()).get("texte") or ""
     except Exception: return []
-    return verifier(v.get("script"), {"texte": t})
+    src = plat(texte_sources({"texte": t}))
+    ecran = [(f"à l'écran : {x}", a) for _, x, a in ecran_absents(v, src)] if len(src) >= 40 else []
+    return verifier(v.get("script"), {"texte": t}) + ecran

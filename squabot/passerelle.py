@@ -1446,8 +1446,9 @@ def _ranger(v, a, vids, du_relais, r, config, qualite):
         theme = config.themes().get(a["theme"], {})
         v.pop("id", None); auteur = v.pop("auteur", None)
         v = r.completer(v, a["cid"], theme, a["mode"], a["matiere"], a["creneau"])
-        bloq, _ = qualite.controler(v, vids)
         from . import preuves, variete_image
+        for f_ in preuves.reparer_ecran(v, a["matiere"]): print("  écran réparé :", f_, flush=True)
+        bloq, _ = qualite.controler(v, vids)
         bloq = list(bloq) + variete_image.a_l_ecriture(v) + preuves.a_l_ecriture(v, a["matiere"])
         if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); return None
         v["redige_par"] = "claude (relais)" if du_relais and auteur != "gemini" else "gemini-chat (passerelle)"
@@ -1980,9 +1981,10 @@ def verifier_relais(rid, fichier):
     if not f.exists(): print("demande inconnue ou déjà traitée :", rid); return -1
     a = json.loads(f.read_text()); v = json.loads(Path(fichier).read_text()); v.pop("id", None)
     v = r.completer(v, a["cid"], config.themes().get(a["theme"], {}), a["mode"], a["matiere"], a["creneau"])
+    from . import preuves, variete_image
+    for f_ in preuves.reparer_ecran(v, a["matiere"]): print("  écran réparé :", f_)
     bloq, cons = qualite.controler(v, r.videos())
     print(f"« {v.get('titre')} » {len(str(v.get('script', '')).split())} mots, {len(v.get('plans') or [])} plans")
-    from . import preuves, variete_image
     bloq = list(bloq) + recouvrements(v) + variete_image.a_l_ecriture(v) + preuves.a_l_ecriture(v, a["matiere"])
     for b in bloq: print("  BLOQUANT :", b)
     for c in cons[:8]: print("  conseil :", c)

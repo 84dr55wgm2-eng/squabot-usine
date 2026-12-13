@@ -4011,5 +4011,15 @@
   "motif": "source-illisible",
   "depuis": "2026-12-13 07:20",
   "statut": "reglee"
+ },
+ "ecran-dans-les-sources": {
+  "id": "ecran-dans-les-sources",
+  "symptome": "13/12 : sur Matic, la voix corrigée ne disait plus « 35 mètres » mais l'écran affichait encore « 35 MÈTRES » (titre animé) ; un titre YouTube ou une miniature peuvent porter de la même façon un chiffre ou un nom inventé.",
+  "regle": "Tout ce que la vidéo écrit (étiquettes et titres animés des plans, miniature, titres YouTube) se vérifie contre les sources comme la voix. Un texte fautif se répare avant le contrôle au lieu de jeter le script : étiquette retirée, titre animé remplacé par la phrase dite à ce moment, titre remplacé par un titre proposé propre, miniature sans le texte fautif.",
+  "garde": "preuves.reparer_ecran (rédacteur, passerelle, relais) avant qualite.controler ; preuves.a_l_ecriture et preuves.relire vérifient textes_ecran ; test_ecran_dans_les_sources.",
+  "etape": "redaction",
+  "motif": "fait-invente",
+  "depuis": "2026-12-13 05:02",
+  "statut": "reglee"
  }
 }

@@ -869,7 +869,7 @@ LECONS_MINIMUM = [
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
     "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure", "planche-du-relais-gardee", "recidive-vers-chat",
     "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois", "enregistrement-sans-conflit", "gemini-non-grave-lu-grave", "decor-selon-le-sport", "cartes-animees-pas-images-fixes", "ia-recopie-les-consignes", "ia-recoit-toutes-les-lecons", "jour-couvert-au-minimum", "variete-meme-chaine", "reponse-tronquee", "repos-court-attendu", "gemini-chat-ecrit-aussi", "chat-urgent-d-abord", "sous-titres-plage-par-plage", "relance-seulement-montage", "reponses-en-bas-du-doc", "decision-createur-prime", "carte-lit-la-vraie-place-du-sous-titre", "gemini-reveille-par-formulaire", "flux-studio-reponses-nommees", "journal-public-sans-doc", "studio-doc-prive-sans-accord", "etat-passerelle-sans-ecrasement", "lanceur-sans-tests-rejoues", "formulaire-relance-scripts-en-attente", "actu-vide-clip-viral-direct",
-    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json", "reponse-gemini-jamais-perdue", "fait-invente-se-lit-dans-le-texte", "sources-parlent-la-langue-du-theme", "nombres-entendus-mot-a-mot", "sujet-actu-date", "sujet-rate-pas-retente", "details-dans-les-sources", "article-lu-dans-son-encodage",
+    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json", "reponse-gemini-jamais-perdue", "fait-invente-se-lit-dans-le-texte", "sources-parlent-la-langue-du-theme", "nombres-entendus-mot-a-mot", "sujet-actu-date", "sujet-rate-pas-retente", "details-dans-les-sources", "article-lu-dans-son-encodage", "ecran-dans-les-sources",
 ]
 
 
@@ -9518,4 +9518,48 @@ def test_article_lu_dans_son_encodage():
     assert _decoder(t.encode("utf-8")) == t
     src = (Path(__file__).parent.parent / "squabot" / "redacteur.py").read_text()
     assert 'decode("utf-8", "replace")' not in src.split("def _texte_page", 1)[1].split("\ndef ", 1)[0]
+
+
+def test_ecran_dans_les_sources(tmp_path, monkeypatch):
+    """13/12 (Matic) : la voix était corrigée mais « 35 MÈTRES » restait affiché à l'écran. Ce que la vidéo écrit
+    (étiquettes, titres animés, miniature, titres YouTube) se vérifie comme la voix, et se RÉPARE au lieu de jeter le
+    script : étiquette retirée, titre animé qui reprend la phrase dite, titre fautif remplacé par un titre proposé propre."""
+    from squabot import preuves, qualite
+    m = {"articles": [{"titre": "Le missile de Matic", "texte": "Nemanja Matic offre la victoire à Manchester United "
+                       "contre Crystal Palace (3-2) au bout d'un match fou, après avoir été mené deux à zéro."}]}
+    v = {"script": "Zéro solution, et pourtant il frappe.\nManchester United revient de nulle part.",
+         "titre": "Matic marque de 40 mètres",
+         "titres_possibles": ["Matic marque de 40 mètres", "Le missile de Matic", "Le retour de Zidane"],
+         "miniature": {"titre": "La frappe de Matic", "tampon": "35 M"},
+         "plans": [{"a": "Zéro solution", "type": "motion", "motion": {"modele": "caption-neon-glow", "texte": "35 MÈTRES"},
+                    "texte": "LA FRAPPE DE MATIC"},
+                   {"a": "Manchester United", "texte": "MAN UTD"},
+                   {"a": "revient", "texte": "19 ANS"},
+                   {"a": "nulle part", "texte": "Le retour de Zidane"},
+                   {"a": "frappe", "type": "motion", "motion": {"modele": "score3d", "gauche": "MAN UTD", "droite": "PALACE",
+                                                                  "score_gauche": 0, "score_droite": 2, "titre": "PREMIER LEAGUE"}}]}
+    src = preuves.plat(preuves.texte_sources(m))
+    assert {t for _, t, _ in preuves.ecran_absents(v, src)} == {"Matic marque de 40 mètres", "Le retour de Zidane", "35 M",
+                                                                "35 MÈTRES", "19 ANS"}
+    assert any("détail affiché" in b for b in preuves.a_l_ecriture(v, m))
+    faits = preuves.reparer_ecran(v, m)
+    assert len(faits) >= 6
+    assert v["plans"][0]["motion"]["texte"] == "ZÉRO SOLUTION" and v["plans"][0]["texte"] == "LA FRAPPE DE MATIC"
+    assert v["plans"][1]["texte"] == "MAN UTD"                       # étiquette en capitales : pas un nom à retrouver
+    assert "texte" not in v["plans"][2] and "texte" not in v["plans"][3]
+    assert v["titre"] == "Le missile de Matic" and v["titres_possibles"] == ["Le missile de Matic"]
+    assert v["miniature"] == {"titre": "La frappe de Matic"}
+    assert preuves.a_l_ecriture(v, m) == [] and preuves.reparer_ecran(v, m) == []
+    # réparé avant tout contrôle, partout où un script entre dans le stock
+    racine = Path(__file__).parent.parent / "squabot"
+    red, pas = (racine / "redacteur.py").read_text(), (racine / "passerelle.py").read_text()
+    assert "preuves.reparer_ecran(v, matiere)" in red and pas.count('preuves.reparer_ecran(v, a["matiere"])') == 2
+    for t in (red.split("preuves.reparer_ecran(v, matiere)", 1)[1], *pas.split('preuves.reparer_ecran(v, a["matiere"])')[1:]):
+        assert "qualite.controler(" in t[:400]                        # la réparation passe AVANT le contrôle
+    # rejoué sur le stock : un texte affiché sans source est un défaut grave
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    w = {"id": "essai-ecran", "compte": "story2fou", "script": "Matic frappe.", "plans": [{"a": "Matic", "texte": "35 MÈTRES"}]}
+    d = tmp_path / "data" / "videos" / "essai-ecran"; d.mkdir(parents=True)
+    (d / "video.json").write_text(json.dumps(w)); preuves.garder(w, m, d)
+    assert any("à l'écran : 35 MÈTRES" in b for b in qualite.controler(w)[0])
 
