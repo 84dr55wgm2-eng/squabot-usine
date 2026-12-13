@@ -1328,6 +1328,41 @@ def matiere_refusee(jours=7):
     return {k: {x for x, v in (m.get(k) or {}).items() if str(v.get("le", "")) >= lim} for k in ("clips", "sujets")}
 
 
+EVENEMENT = re.compile(r"\b(ufc|bellator|pfl|wwe|aew|ksw|cage warriors)\s*(?:fight night\s*)?(\d{2,4})\b", re.I)
+PERIME = re.compile(r"périm|a eu lieu|déjà passé|plus une actu|dépassé|trop ancien", re.I)
+MOTS_VIDES = set("les des une pour avec dans sur est pas plus que qui son ses aux par the and for with from more vs contre "
+                 "cette ces tout tous date heure heures direct live".split())
+
+
+def raisons_refus(jours=7):
+    """{sujet refusé en minuscules: raison} de ces derniers jours (même mémoire que matiere_refusee)."""
+    try: m = json.loads(REFUSEE().read_text())
+    except Exception: m = {}
+    lim = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=jours)).isoformat()
+    return {x: str(v.get("raison", "")) for x, v in (m.get("sujets") or {}).items() if str(v.get("le", "")) >= lim}
+
+
+def _mots_sujet(t):
+    return {m for m in re.findall(r"[a-zà-ÿ0-9]{3,}", str(t).lower()) if m not in MOTS_VIDES}
+
+
+def sujet_deja_refuse(t, raisons):
+    """13/12 (leçon refus-meme-evenement : « UFC 335 » refusé deux fois comme périmé, puis repris par Gemini sous le titre
+    « Oliveira vs Holloway 2 : combat gratuit | UFC 335 » et écrit en vidéo trompeuse pour le 14/12) : le filtre ne comparait
+    que le titre exact. Un sujet est déjà refusé s'il a le même titre, s'il reprend un gala numéroté refusé comme périmé
+    (un gala passé le reste), ou s'il redit le même sujet autrement (≥ 3 mots forts et 60 % en commun).
+    Un autre angle du même gala refusé pour une autre raison (clips sans rapport…) reste libre. → (sujet, raison) ou None."""
+    t = str(t).strip().lower()
+    if t in raisons: return t, raisons[t]
+    ev = {(a.lower(), n) for a, n in EVENEMENT.findall(t)}
+    mt = _mots_sujet(t)
+    for s, r in raisons.items():
+        if ev and PERIME.search(r) and ev & {(a.lower(), n) for a, n in EVENEMENT.findall(s)}: return s, r
+        ms = _mots_sujet(s); com = mt & ms
+        if len(com) >= 3 and len(com) / max(1, len(mt | ms)) >= 0.6: return s, r
+    return None
+
+
 def refus(lignes=None):
     """10/12 (relais) : un refus motivé du conseiller (« [GEMINI] REFUS id=X : clip politique », « clips sans rapport avec
     le sujet ») n'était lu par personne : la demande expirait, puis repartait avec la MÊME matière, en boucle. Désormais la

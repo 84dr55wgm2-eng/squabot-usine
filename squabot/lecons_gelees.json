@@ -4071,5 +4071,15 @@
   "motif": "hors-sujet",
   "depuis": "2026-12-13 06:00",
   "statut": "reglee"
+ },
+ "refus-meme-evenement": {
+  "id": "refus-meme-evenement",
+  "symptome": "Le gala « UFC 335 » refusé deux fois comme périmé (12 et 13/12) est revenu sous le titre « Oliveira vs Holloway 2 : combat gratuit | UFC 335 » ; Gemini en a tiré une vidéo trompeuse pour le 14/12 (« l'UFC a balancé ce combat sous un faux titre »), jetée.",
+  "regle": "Un sujet refusé reste refusé 7 jours même reformulé : même titre, même gala numéroté refusé comme périmé, ou le même sujet redit autrement (au moins 3 mots forts et 60 % en commun). Un autre angle du même gala refusé pour une autre raison reste libre.",
+  "garde": "passerelle.sujet_deja_refuse + redacteur._deja_refuse dans le choix des sujets d'actu (test_refus_meme_evenement)",
+  "etape": "redaction",
+  "motif": "sujet-refuse-revient",
+  "depuis": "2026-12-13 06:40",
+  "statut": "reglee"
  }
 }

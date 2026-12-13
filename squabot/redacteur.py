@@ -1595,6 +1595,17 @@ def jeter_clips_perdus(vids):
     return jetes
 
 
+def _deja_refuse(t, refusee):
+    """Leçon refus-meme-evenement : même sujet refusé sous un autre titre, ou gala numéroté refusé comme périmé."""
+    try:
+        from . import passerelle
+        r = passerelle.sujet_deja_refuse(t, refusee.get("raisons") or {})
+    except Exception as e:
+        print("  sujets refusés illisibles :", str(e)[:100], flush=True); return False
+    if r: print(f"  sujet écarté (déjà refusé : {r[1][:90]}) : {str(t)[:70]}", flush=True)
+    return bool(r)
+
+
 def a_ecrire(cid, compte):
     """Chaîne écrite par le rédacteur automatique (active, hors séries drama écrites par drama.py)."""
     return compte.get("actif", True) and compte.get("theme") != "drama-objets"
@@ -1677,6 +1688,7 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
         from . import passerelle
         if not seules: passerelle.refus()
         refusee = passerelle.matiere_refusee()
+        refusee["raisons"] = passerelle.raisons_refus()       # leçon refus-meme-evenement
         utilises |= refusee["clips"]
     except Exception as e: print("  matière refusée non lue :", str(e)[:100], flush=True)
     ecrites, etat = [], {}
@@ -1700,7 +1712,8 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
         if not libres: continue
         mode = mode_de(cid, theme)
         sujets = [t for t in (sujets_actu(cid, theme, utilises, vids) if mode == "actu" else [])
-                  if str(t).strip().lower() not in refusee["sujets"] and not POLITIQUE.search(str(t))]
+                  if str(t).strip().lower() not in refusee["sujets"] and not _deja_refuse(t, refusee)
+                  and not POLITIQUE.search(str(t))]
         if sujets:
             try:
                 from .palmares import palmares, favoris_en_tete
