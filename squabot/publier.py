@@ -41,14 +41,28 @@ def _decalage(v):
     return datetime.timedelta(minutes=3 + zlib.crc32(str(v.get("id", "")).encode()) % 17)
 
 
+def heure_youtube(v, quand, maintenant):
+    if quand and quand.minute % 5 == 0: quand += _decalage(v)
+    return max(quand or maintenant, maintenant + datetime.timedelta(minutes=12))
+
+
 def envoyer_youtube(v, fichier, quand):
     """Envoi « resumable » de l'API YouTube Data v3. Renvoie l'identifiant de la vidéo."""
-    jeton = _jeton(v["compte"])
+    from . import actu_sortie
     maintenant = datetime.datetime.now(PARIS)
     # Toujours « privée + passage en public programmé » : un envoi direct en public depuis un projet non audité
     # est verrouillé en privé par YouTube, une programmation passe (essai du 29/11/2026 : vidéo publique).
-    if quand and quand.minute % 5 == 0: quand = quand + _decalage(v)
-    quand = max(quand or maintenant, maintenant + datetime.timedelta(minutes=12))
+    quand = heure_youtube(v, quand, maintenant)
+    mode_actu = actu_sortie.mode()
+    if mode_actu in {"observer", "strict"} and not _longue(v):
+        data, stock = actu_sortie.finaliser(config.RACINE, VIDEOS, v, maintenant)
+        avis = actu_sortie.decision(v, quand, maintenant, data, stock)
+        print(f"actu-sortie {avis}", flush=True)
+        if mode_actu == "strict" and (quand - maintenant > datetime.timedelta(minutes=20) or avis not in {"monte", "pic"}):
+            raise actu_sortie.AttenteActu(avis if avis not in {"monte", "pic"} else "sortie_trop_lointaine")
+    jeton = _jeton(v["compte"])
+    if mode_actu in {"observer", "strict"} and not _longue(v):
+        v["sortie_youtube"] = quand.isoformat()
     statut = {"privacyStatus": "private", "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}
     meta = {"snippet": {"title": v["titre"][:100], "description": (v.get("description", "") + ("\n\nÉmojis : Twemoji (CC-BY 4.0)" if any("Twemoji" in c for c in v.get("credits_images") or []) else ""))[:4900],
@@ -418,6 +432,8 @@ def rationner(pretes, maintenant):
         if v.get("statut") == "envoyee" and v.get("youtube_id"): connus.setdefault(v["id"], (f, v))
     for f, v in connus.values():
         if _longue(v) or v.get("express") or v.get("tel_quel"): continue
+        from . import actu_sortie
+        if actu_sortie.mode() == "strict": continue  # stock non décalé au-delà de la fraîcheur prouvée
         q = _date(v)
         if not q or q <= depart: continue
         stock.setdefault(v["compte"], []).append((f, v))
@@ -670,6 +686,7 @@ def rejet_perime(v):
 
 
 def publier():
+    from . import actu_sortie
     mode = reglages()["mode"]
     maintenant = datetime.datetime.now(PARIS)
     revoir_programmees(maintenant)
@@ -733,15 +750,25 @@ def publier():
     # de créneau de Short, ne comble pas un jour vide et n'est pas tassée.
     longues = [x for x in pretes if _longue(x[1])]
     pretes = [x for x in pretes if not _longue(x[1])]
-    replanifier(pretes, maintenant)
-    combler(pretes, maintenant)
-    etaler(pretes, maintenant)
-    try: rationner(pretes, maintenant)
-    except Exception as e: print("étalement du stock :", e, flush=True)
+    if actu_sortie.mode() != "strict":
+        replanifier(pretes, maintenant)
+        combler(pretes, maintenant)
+        etaler(pretes, maintenant)
+        try: rationner(pretes, maintenant)
+        except Exception as e: print("étalement du stock :", e, flush=True)
     pretes += longues
     pretes.sort(key=lambda x: x[1].get("date_prevue", ""))
-    for d, v in pretes:
-        quand = _date(v)
+    mode_actu = actu_sortie.mode()
+    def ajuster(v, q):
+        return heure_youtube(v, q.astimezone(PARIS) if q else None, maintenant)
+    slots = (actu_sortie.trier_sorties(pretes, actu_sortie.catalogue(config.RACINE), maintenant, ajuster, _longue)
+             if mode_actu == "strict" else [_date(v) for _, v in pretes])
+    for (d, v), quand in sorted(zip(pretes, slots), key=lambda p: p[1] or maintenant):
+        if quand: quand = quand.astimezone(PARIS)
+        if mode_actu == "strict" and not _longue(v):
+            q = ajuster(v, quand)
+            if quand and quand < maintenant - datetime.timedelta(minutes=35): continue
+            if q > maintenant + datetime.timedelta(minutes=20): continue
         if quand and quand > maintenant + datetime.timedelta(hours=24): continue      # trop tôt
         if "youtube" not in branches.get(v["compte"], []): print(f"{v['id']} : chaîne non reliée", flush=True); continue
         nom = "video_h3.mp4" if v.get("video_h3_url") else "video.mp4"     # drama : la version en vrais clips
@@ -778,9 +805,13 @@ def publier():
             else:
                 vid = envoyer_youtube(v, fichier, quand)
                 from .conso import noter; noter("youtube:envoi")
+        except actu_sortie.AttenteActu:
+            continue
         except Exception as e:
             from .conso import noter; noter("youtube:envoi", refus=True, jour="quota" in (str(e) + str(getattr(e, 'reason', ''))).lower() or getattr(e, 'code', 0) == 403)
             print(f"{v['id']} : envoi refusé : {e}", flush=True); continue
+        if quand and mode_actu == "strict" and not _longue(v):
+            v["date_prevue"] = quand.strftime("%Y-%m-%d %H:%M")
         v.update(statut="envoyee", youtube_id=vid, envoyee_le=maintenant.strftime("%Y-%m-%d %H:%M"))
         if v.get("remplace"):                      # ancienne version : supprimée (demande du créateur, pas de doublon en privé)
             try:

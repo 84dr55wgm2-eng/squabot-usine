@@ -70,7 +70,20 @@ def lancer():
         if not clips: print("  aucun clip lisible du moment", flush=True); continue
         peu = r.matiere_suffisante(theme, clips)
         if peu: print(f"  matière insuffisante : {peu}", flush=True); continue
-        creneau = (maintenant + dt.timedelta(minutes=50)).strftime("%Y-%m-%d %H:%M")
+        cible = maintenant + dt.timedelta(minutes=50)
+        from . import actu_sortie
+        if actu_sortie.mode() in {"observer", "strict"}:
+            from .radar_actu import creneau_post_match
+            data = actu_sortie.catalogue(config.RACINE)
+            evt = actu_sortie.trouver(data, cid, sujet, asof=maintenant)
+            match = evt.get("competition")
+            rapide = creneau_post_match(match, maintenant, delai=35) if isinstance(match, dict) else None
+            if rapide and de_jour(compte, rapide) and actu_sortie.mode() == "strict":
+                cible = rapide
+            if actu_sortie.mode() == "strict" and (actu_sortie.tranche(evt, cible, maintenant) != "frais"
+                    or actu_sortie.deja({**evt, "compte": cid}, cible, vids)):
+                continue
+        creneau = cible.strftime("%Y-%m-%d %H:%M")
         v = r.ecrire(cid, compte, theme, "actu", {"sujet": sujet, "articles": arts, "clips": clips}, creneau, vids,
                      passerelle_dabord=False)       # express : pas le temps d'attendre le chat
         if not v: continue
