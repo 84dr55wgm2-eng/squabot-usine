@@ -3971,5 +3971,25 @@
   "motif": "fait-invente",
   "depuis": "2026-12-13 05:10",
   "statut": "reglee"
+ },
+ "sujet-actu-date": {
+  "id": "sujet-actu-date",
+  "symptome": "Le rédacteur de Frigo Drama a tourné 65 minutes pour 0 vidéo (13/12) : 424 sujets de veille sur 910 étaient des titres YouTube sans date (vieilles vidéos de chaînes suivies), jamais devenus une vidéo, et des actus de plus de 5 jours passaient encore pour de l'actu.",
+  "regle": "Un sujet d'actualité est daté et récent : un titre YouTube sans date n'est pas un sujet d'actu, une actu de plus de 5 jours non plus (Reddit, sans date, reste lu).",
+  "garde": "redacteur.trop_vieux + JOURS_ACTU dans sujets_actu ; test_sujet_actu_date. Simulé sur la veille réelle : Frigo Drama 233 candidats → 52 vrais sujets.",
+  "etape": "redaction",
+  "motif": "lenteur",
+  "depuis": "2026-12-13 05:40",
+  "statut": "reglee"
+ },
+ "sujet-rate-pas-retente": {
+  "id": "sujet-rate-pas-retente",
+  "symptome": "Chaque passage horaire du rédacteur reprenait les mêmes sujets ratés : 28 sujets « articles illisibles » (12 s chacun) et 11 « aucun clip » (110 s chacun) refaits à chaque heure, soit plus de 25 minutes perdues par passage et par chaîne.",
+  "regle": "Un sujet raté n'est pas retenté tout de suite : 12 h sans articles lisibles, 6 h sans clip en rapport ; la mémoire est par chaîne (rédacteurs en parallèle) et enregistrée par l'atelier.",
+  "garde": "redacteur.deja_rate / sujet_rate (data/analyse/sujets_rates/<chaîne>.json, purgé après 24 h), enregistré par outils/enregistrer_redaction.sh ; test_sujet_rate_pas_retente.",
+  "etape": "redaction",
+  "motif": "lenteur",
+  "depuis": "2026-12-13 05:40",
+  "statut": "reglee"
  }
 }

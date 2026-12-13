@@ -55,6 +55,7 @@ MEMOIRES = {
     "data/series/<cid>.json": ("neutre", "bible des séries drama (chaînes au thème drama seulement)", None),
     "data/series/<cid>/": ("neutre", "fiches des personnages des séries drama (chaînes au thème drama seulement)", None),
     "data/connexions/*-<cid>.chiffre": ("neutre", "jetons chiffrés des réseaux de la chaîne", None),
+    "data/analyse/sujets_rates/<cid>.json": ("neutre", "sujets sans articles ou sans clip il y a moins de 24 h : un constat sur la source, pas sur la niche (purgé après 24 h)", None),
 }
 # Modules qui lisent une mémoire « niche » sans filtre, et pourquoi c'est juste.
 LECTEURS_NEUTRES = {

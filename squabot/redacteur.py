@@ -799,6 +799,54 @@ def sujets_chauds_x(cid, theme, utilises, deja=(), heures=48, mini=3000, n=6, ma
     return out
 
 
+JOURS_ACTU = 5                  # une actu de la veille plus vieille que ça n'est plus une actu
+
+
+def trop_vieux(date, jours):
+    """Date de la veille (RFC 822 de Google Actus, ou ISO) plus vieille que `jours` ? Date absente ou illisible : non."""
+    if not date: return False
+    try:
+        from email.utils import parsedate_to_datetime
+        d = parsedate_to_datetime(str(date))
+    except Exception:
+        try: d = dt.datetime.fromisoformat(str(date).replace("Z", "+00:00"))
+        except Exception: return False
+    if d.tzinfo is None: d = d.replace(tzinfo=dt.timezone.utc)
+    return dt.datetime.now(dt.timezone.utc) - d > dt.timedelta(days=jours)
+
+
+# 13/12 (leçon sujet-rate-pas-retente : le même sujet sans articles ni clip retenté à chaque passage, 12 s à 2 min chacun) :
+# un sujet qui vient d'échouer attend avant d'être retenté. Un fichier par chaîne (les rédacteurs tournent en parallèle).
+RATES_H = {"articles": 12, "clip": 6}
+
+
+def _rates_f(cid):
+    return config.RACINE / "data" / "analyse" / "sujets_rates" / f"{cid}.json"
+
+
+def _rate_cle(s):
+    return _norm_slug(str(s))[:80]
+
+
+def deja_rate(cid, s, maintenant=None):
+    """Raison de l'échec récent de ce sujet sur cette chaîne (« articles », « clip »), ou None."""
+    try: r = json.loads(_rates_f(cid).read_text()).get(_rate_cle(s))
+    except Exception: return None
+    if not r: return None
+    try: age = ((maintenant or dt.datetime.now(dt.timezone.utc)) - dt.datetime.fromisoformat(r["le"])).total_seconds() / 3600
+    except Exception: return None
+    return r.get("raison") if age < RATES_H.get(r.get("raison"), 6) else None
+
+
+def sujet_rate(cid, s, raison, maintenant=None):
+    f, now = _rates_f(cid), maintenant or dt.datetime.now(dt.timezone.utc)
+    try: d = json.loads(f.read_text())
+    except Exception: d = {}
+    d = {k: v for k, v in d.items() if (now - dt.datetime.fromisoformat(v["le"])).total_seconds() < 24 * 3600}
+    d[_rate_cle(s)] = {"raison": raison, "le": now.isoformat(timespec="seconds"), "sujet": str(s)[:100]}
+    f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
+
+
 def sujets_actu(cid, theme, utilises, vids):
     """Sujets chauds de la veille du thème (Reddit, Google Actus, tendances), sans politique, pas déjà traités."""
     deja = set(re.findall(r"\w{4,}", _norm_slug(" ".join(v.get("titre") or "" for v in vids if v.get("compte") == cid))))
@@ -813,6 +861,10 @@ def sujets_actu(cid, theme, utilises, vids):
         for c in sorted(json.loads(veille[-1].read_text()).get("candidats", []), key=lambda c: -(c.get("score") or 0)):
             t = (c.get("titre") or "").split(" - ")[0].strip()
             if not t or (rx and rx.search(t)) or _cle(c.get("lien", "")) in utilises: continue
+            # 13/12 (leçon sujet-actu-date : journal Frigo Drama, 65 min, 0 vidéo) : 424 sujets sur 910 étaient des titres
+            # YouTube sans date (vieilles vidéos « MTV Cribs », « Sims 4 ») ; aucun n'a jamais donné de vidéo. Une actu est datée.
+            if c.get("source") == "youtube" and not c.get("date"): continue
+            if trop_vieux(c.get("date"), JOURS_ACTU): continue
             # 07/12 soir (créateur : Pattinson, Burna Boy, le loup d'Intermarché écrits pour Story2fou, chaîne SPORT) :
             # le sujet passe le même filtre de chaîne que le contrôle AVANT d'être écrit
             if theme.get("mots_requis") and not re.search(theme["mots_requis"], t): continue
@@ -1685,12 +1737,14 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                     # 11/12 (créateur) : WTF Club devient multisport, le foot reste à LE BALLON.
                     if compte.get("sport_seul") == "hors-foot" and (FOOT.search(s) or FOOT_SIGLES.search(s)):
                         print(f"  « {s[:60]} » écarté : du foot, c'est pour LE BALLON", flush=True); continue
+                    r = deja_rate(cid, s)
+                    if r: print(f"  « {s[:60]} » : déjà raté il y a peu ({'pas d’articles' if r == 'articles' else 'pas de clip'}), sauté", flush=True); continue
                     d = dementi(s)
                     if d: print(f"  « {s[:60]} » écarté : démenti par les fact-checkeurs — {d}", flush=True); continue
                     arts = articles(s)
                     if len(arts) < 2:
                         print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True)
-                        rates.extend(getattr(s, "posts", ()) or ()); continue
+                        sujet_rate(cid, s, "articles"); rates.extend(getattr(s, "posts", ()) or ()); continue
                     if compte.get("sport_seul") == "foot" and not parle_de_foot(s, arts):
                         print(f"  « {s[:60]} » écarté : ne parle pas de foot, pas pour cette chaîne", flush=True); continue
                     if compte.get("sport_seul") == "hors-foot" and not hors_foot(s, arts):
@@ -1702,9 +1756,9 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                                                                     json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]]))]
                         if len(cl) < avant: print(f"  {avant - len(cl)} clip(s) écarté(s) : rien du foot dedans", flush=True)
                     # une actu se MONTRE : sans une seule image du sujet, on passe au sujet suivant
-                    if not cl: print(f"  « {s[:60]} » : aucun clip en rapport, sujet suivant", flush=True); continue
+                    if not cl: print(f"  « {s[:60]} » : aucun clip en rapport, sujet suivant", flush=True); sujet_rate(cid, s, "clip"); continue
                     peu = matiere_suffisante(theme, cl)
-                    if peu: print(f"  « {s[:60]} » : {peu}, sujet suivant", flush=True); continue
+                    if peu: print(f"  « {s[:60]} » : {peu}, sujet suivant", flush=True); sujet_rate(cid, s, "clip"); continue
                     matiere = {"sujet": s, "articles": arts, "clips": cl}
                 sujets[:0] = reportes
                 if not matiere and e["repli"]:
