@@ -4161,5 +4161,15 @@
   "motif": "script trop court",
   "depuis": "2026-12-13 09:45",
   "statut": "reglee"
+ },
+ "plan-sans-type": {
+  "id": "plan-sans-type",
+  "symptome": "Un script de Gemini (« L'Irlande affronte les USA », LE BALLON, 13/12 15:00) avait 4 plans sans « type » ni « visuels » ; le contrôle l'a accepté et la fabrique s'arrêtait à chaque passage sur « Plan 1 : type « None » inconnu » : créneau perdu.",
+  "regle": "Le contrôle lit le type d'un plan exactement comme la fabrique (qualite.type_plan, une seule règle) : un plan sans type connu ni visuel, ou sans « a », bloque le script dès l'écriture et retourne à son auteur avec le reproche précis.",
+  "garde": "qualite.controler : « plan(s) [...] sans type connu ni visuel » et « sans « a » » ; fabrique.verifier utilise qualite.type_plan.",
+  "etape": "ecriture",
+  "motif": "sans type connu ni visuel",
+  "depuis": "2026-12-13 10:30",
+  "statut": "reglee"
  }
 }

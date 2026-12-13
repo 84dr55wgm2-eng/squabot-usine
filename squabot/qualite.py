@@ -109,6 +109,21 @@ def hors_theme(v):
     return out
 
 
+# 13/12 (leçon plan-sans-type) : un script de Gemini avait 4 plans sans « type » ni « visuels » (« Irlande », LE BALLON) ;
+# le contrôle l'avait accepté et la fabrique s'arrêtait à chaque passage sur « Plan 1 : type « None » inconnu ».
+# Même lecture du type ici et dans la fabrique : ce que le contrôle accepte, la fabrique sait le montrer.
+TYPES_PLAN = ("titre", "photo", "illustration", "fiche", "compteur", "score", "video")
+
+
+def type_plan(p):
+    """Type d'un plan tel que la fabrique le lit : nettoyé ; un plan qui porte des visuels, une scène ou un motion design
+    est une illustration."""
+    t = str((p or {}).get("type") or "").strip().lower()
+    if t not in TYPES_PLAN and ((p or {}).get("visuels") or (p or {}).get("scene") or isinstance((p or {}).get("motion"), dict)):
+        t = "illustration"
+    return t
+
+
 def controler(v, autres=()):
     """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
     if v.get("type") == "compilation": return controler_compilation(v)
@@ -126,6 +141,12 @@ def controler(v, autres=()):
         if n > hi + 25: bloq.append(f"script trop long : {n} mots (maximum {hi})")
         elif n > hi: cons.append(f"script un peu long : {n} mots (cible {lo}-{hi})")
     plans = v.get("plans") or []
+    sans_type = [i + 1 for i, p in enumerate(plans) if type_plan(p) not in TYPES_PLAN]
+    if sans_type:
+        bloq.append(f"plan(s) {sans_type} sans type connu ni visuel : la fabrique ne peut rien y montrer ; donne à chacun "
+                    f"un « type » ({', '.join(TYPES_PLAN)}) et ses « visuels »")
+    sans_a = [i + 1 for i, p in enumerate(plans) if "a" not in (p or {})]   # comme la fabrique
+    if sans_a: bloq.append(f"plan(s) {sans_a} sans « a » (les mots du script où le plan commence)")
     # 05/12 (leçon limites-du-theme, Glitch2fou : 6 vidéos GTA de suite alors que la consigne disait « au plus 1 sur 5 »,
     # et des comparatifs « X humilie Y » qui floppent) : les limites du thème sont appliquées par le code, pas par l'IA.
     th = config.themes().get(theme_de(v), {}) or {}

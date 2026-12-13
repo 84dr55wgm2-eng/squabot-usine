@@ -23,7 +23,7 @@ def ecrire(dossier, v):
     (Path(dossier) / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
 
 
-TYPES_PLAN = ("titre", "photo", "illustration", "fiche", "compteur", "score", "video")
+from .qualite import TYPES_PLAN, type_plan   # 13/12 (leçon plan-sans-type) : une seule lecture du type
 
 
 def verifier(v):
@@ -41,11 +41,9 @@ def verifier(v):
     for i, p in enumerate(v["plans"]):
         # 05/12 : « Plan 4 : type «  illustration » inconnu » (espace en trop venu du rédacteur) bloquait toute la
         # fabrication. Le type est nettoyé ; un plan avec des visuels ou une scène reste une illustration.
-        t = str(p.get("type") or "").strip().lower()
-        # 10/12 : « Plan 4 : type « motion » inconnu » — le rédacteur écrit des plans motion design depuis le 09/12 et la
-        # fabrique s'arrêtait dessus (aucun plan motion n'est donc jamais sorti). Un plan qui porte « motion » est une
-        # illustration dont le visuel est la scène de motion design (voir visuels()).
-        if t not in TYPES_PLAN and (p.get("visuels") or p.get("scene") or isinstance(p.get("motion"), dict)): t = "illustration"
+        # 10/12 : « Plan 4 : type « motion » inconnu » — un plan qui porte « motion » est une illustration dont le visuel
+        # est la scène de motion design (voir visuels()). La règle vit dans qualite.type_plan, lue aussi par le contrôle.
+        t = type_plan(p)
         if t: p["type"] = t
         if p.get("type") not in TYPES_PLAN:
             raise SystemExit(f"Plan {i + 1} : type « {p.get('type')} » inconnu.")
