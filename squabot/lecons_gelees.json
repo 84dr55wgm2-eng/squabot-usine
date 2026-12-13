@@ -3931,5 +3931,15 @@
   "motif": "reponse-perdue",
   "depuis": "2026-12-13 03:30",
   "statut": "reglee"
+ },
+ "reponse-gemini-jamais-perdue": {
+  "id": "reponse-gemini-jamais-perdue",
+  "symptome": "Le 13/12 entre 02:20 et 03:20 UTC, 8 scripts écrits par Gemini ne sont jamais arrivés au stock : la passerelle jugeait un créneau « pris » dès qu'une vidéo y existait (même bloquée en fabrication) alors que le rédacteur, lui, écrivait un remplaçant ; la purge effaçait donc la demande du remplaçant et le script arrivait sans demande. Autre cas : la réponse du formulaire arrivait avant que le rédacteur ait poussé sa demande, la ligne était sautée puis effacée du Doc privé.",
+  "regle": "Une seule règle du créneau pris pour tout le bot (redacteur.creneau_pris). Une demande retirée (créneau passé, pourvu, délai) est gardée 24 h dans passerelle_attente/_orphelines et un script qui arrive pour elle est rangé au créneau libre suivant ; une réponse nommée pas encore rangée est mise de côté (_sans_id.json, 6 h) avant tout ménage du Doc ; un créneau rempli entre-temps fait reloger le script, jamais le jeter.",
+  "garde": "redacteur.creneaux_pris/creneau_pris (+ ecrite_le), passerelle.retirer/demande/garder_de_cote, purger_boite, _ranger (relogement), attribuer (orphelines) ; test_reponse_gemini_jamais_perdue",
+  "etape": "passerelle",
+  "motif": "reponse-perdue",
+  "depuis": "2026-12-13 03:45",
+  "statut": "reglee"
  }
 }

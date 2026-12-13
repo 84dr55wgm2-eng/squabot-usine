@@ -49,6 +49,52 @@ def lire(s=None):
 # Une réponse qu'on ne peut pas encore rattacher est gardée de côté (6 h) et réessayée quand les autres réponses arrivent.
 SANS_ID = lambda: ATTENTE() / "_sans_id.json"
 _ATTRIB = {}
+# 13/12 (8 scripts de Gemini perdus entre 02 h 20 et 03 h 20 UTC) : une demande retirée (créneau passé, pourvu entre-temps,
+# délai dépassé) était effacée ; la réponse de Gemini arrivait ensuite pour une demande disparue et partait à la poubelle.
+# Elle est désormais rangée 24 h dans _orphelines ; son script est alors rangé au prochain créneau libre de la chaîne.
+ORPHELINES = lambda: ATTENTE() / "_orphelines"
+
+
+def retirer(f, raison):
+    """Retire une demande en attente sans la perdre (voir ORPHELINES)."""
+    try:
+        a = json.loads(f.read_text())
+        a["retiree"] = {"le": datetime.datetime.now(datetime.timezone.utc).isoformat(), "raison": raison}
+        o = ORPHELINES(); o.mkdir(parents=True, exist_ok=True)
+        (o / f.name).write_text(json.dumps(a, ensure_ascii=False, default=str))
+    except Exception: pass
+    try: f.unlink()
+    except FileNotFoundError: pass
+
+
+def demande(rid):
+    """→ (fichier, orpheline) de la demande `rid` : en attente, sinon retirée depuis moins de 24 h, sinon (None, False)."""
+    if not rid: return None, False
+    f = ATTENTE() / f"{rid}.json"
+    if f.exists(): return f, False
+    o = ORPHELINES() / f"{rid}.json"
+    return (o, True) if o.exists() else (None, False)
+
+
+def garder_de_cote(lignes, maintenant=None):
+    """13/12 : Gemini répond par le formulaire en 1 à 2 min, souvent AVANT que le rédacteur ait poussé sa demande dans le
+    dépôt ; la passerelle ne trouvait pas la demande, sautait le script, puis l'effaçait du Doc au ménage. Toute réponse
+    nommée de script qui quitte un Doc sans avoir été rangée est gardée 6 h de côté (_sans_id.json), relue à chaque passage
+    (attribuer) jusqu'à ce que sa demande arrive. → nombre de lignes mises de côté."""
+    try: garde = json.loads(SANS_ID().read_text())
+    except Exception: garde = {}
+    deja, n = consommes(), 0
+    q = (maintenant or datetime.datetime.now(datetime.timezone.utc)).isoformat()
+    for l in lignes:
+        l = (l or "").strip(); x = normaliser(l)
+        m = re.search(r'"id"\s*:\s*"([\w.-]+)"', x)
+        if not (x.startswith("[GEMINI-SCRIPT]") and m) or empreinte(x) in deja or l in garde: continue
+        garde[l] = q; n += 1
+    if n:
+        SANS_ID().parent.mkdir(parents=True, exist_ok=True)
+        SANS_ID().write_text(json.dumps(garde, ensure_ascii=False, indent=0) + "\n")
+        print(f"  {n} script(s) nommé(s) pas encore rangé(s) : gardé(s) de côté avant le ménage du Doc", flush=True)
+    return n
 URL_REP = re.compile(r"https?://[^\s\"'<>)\]]+")
 
 
@@ -113,8 +159,9 @@ def attribuer(texte, maintenant=None):
     lignes = [l.strip() for l in (texte or "").splitlines()]
     a_voir = list(dict.fromkeys([l for l in lignes if l] + list(garde)))
     dem = {}
-    for f in (ATTENTE().glob("*.json") if ATTENTE().is_dir() else []):
-        if f.name.startswith("_"): continue
+    for f in ((list(ATTENTE().glob("*.json")) if ATTENTE().is_dir() else [])          # 13/12 : puis les demandes retirées
+              + (list(ORPHELINES().glob("*.json")) if ORPHELINES().is_dir() else [])):  # (leur réponse est relogée)
+        if f.name.startswith("_") or f.stem in dem: continue
         try: dem[f.stem] = json.loads(f.read_text())
         except Exception: pass
     pris = set(re.findall(r'"id"\s*:\s*"([\w.-]+)"', "\n".join(a_voir))) | set(re.findall(r"\bid=([\w.-]+)", "\n".join(a_voir)))
@@ -159,16 +206,20 @@ def attribuer(texte, maintenant=None):
             print(f"  réponse du flux sans identifiant, pas encore rattachable ({len(libres)} demande(s) possible(s)) : gardée", flush=True)
     # 13/12 : une réponse gardée de côté puis rattachée n'est plus dans aucun Doc ; si son rangement échouait dans ce passage,
     # elle était perdue. Un script rattaché reste gardé tant que sa demande attend et qu'il n'a pas été rangé.
+    # (garder_de_cote) une réponse nommée qui attend sa demande y reste aussi : gardée jusqu'à son rangement (6 h au plus).
     deja = consommes()
-    def attend(x):
+    def encore(l):
+        x = _ATTRIB.get(l) or normaliser(l)
         m = re.search(r'"id"\s*:\s*"([\w.-]+)"', x)
-        return x.startswith("[GEMINI-SCRIPT]") and m and (ATTENTE() / f"{m.group(1)}.json").exists() and empreinte(x) not in deja
-    garde = {l: q for l, q in garde.items() if l not in _ATTRIB or attend(_ATTRIB[l])}
+        if l not in _ATTRIB and not m: return True                    # pas encore rattachable
+        return bool(m) and x.startswith("[GEMINI-SCRIPT]") and empreinte(x) not in deja
+    garde = {l: q for l, q in garde.items() if encore(l)}
     try:
         if garde or SANS_ID().exists(): SANS_ID().write_text(json.dumps(garde, ensure_ascii=False, indent=0) + "\n")
     except Exception: pass
     sortie = [_ATTRIB.get(l.strip(), l) for l in (texte or "").splitlines()]
-    sortie += [_ATTRIB[l] for l in a_voir if l in _ATTRIB and l not in lignes]       # gardées de côté, rattachées maintenant
+    sortie += [_ATTRIB.get(l) or normaliser(l) for l in a_voir if l not in lignes       # gardées de côté : rattachées
+               and (l in _ATTRIB or re.search(r'"id"\s*:\s*"', normaliser(l)))]            # maintenant, ou déjà nommées
     return "\n".join(sortie)
 
 
@@ -286,12 +337,14 @@ def alleger_studio(lu):
         vieux, n = [t for _, _, t in lu["paras"]], 0
         while n < len(vieux) and n < len(frais["paras"]) and frais["paras"][n][2] == vieux[n]: n += 1
         fin = frais["paras"][-1][1] if frais["paras"] else 0
-        reqs = []
+        reqs, partis = [], []
         for d, f, t in reversed(frais["paras"][:n]):
             if garder(t): continue
+            partis.append(t)
             f = f - 1 if f >= fin else f                          # la dernière fin de paragraphe ne se supprime pas
             if f > d: reqs.append({"deleteContentRange": {"range": {"startIndex": d, "endIndex": f}}})
         if not reqs: return 0
+        garder_de_cote(partis)
         r = requests.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", headers=a, timeout=30,
                           json={"requests": reqs, "writeControl": {"requiredRevisionId": frais["rev"]}})
         if r.status_code == 400:
@@ -301,6 +354,7 @@ def alleger_studio(lu):
     suite = frais["txt"][len(lu["txt"]):].strip("\n")
     reste = "\n".join([l for l in lu["txt"].splitlines() if garder(l)] + ([suite] if suite.strip() else []))
     if reste.strip() == lu["txt"].strip(): return 0
+    garder_de_cote([l for l in lu["txt"].splitlines() if not garder(l)])
     v = requests.get(f"https://www.googleapis.com/drive/v3/files/{i}", params={"fields": "version"}, headers=a, timeout=30)
     if not v.ok or v.json().get("version") != frais.get("version"): return 0
     r = requests.patch(f"https://www.googleapis.com/upload/drive/v3/files/{i}?uploadType=media", timeout=60,
@@ -408,13 +462,22 @@ def purger_boite(vids=None, garder=None):
         if vids is None:
             from . import redacteur
             vids = redacteur.videos()
-        return any(w.get("compte") == cid and str(w.get("date_prevue", ""))[:16] == creneau
-                   and w.get("statut") not in ("rejete", "perimee", "essai") for w in vids)
+        from .redacteur import creneau_pris                               # 13/12 : la règle du rédacteur, partout
+        return creneau_pris(cid, creneau, vids)
     for f in (att.glob("*.json") if att.exists() else []):                 # demande en attente d'un créneau passé ou déjà pourvu
         c = CRENEAU_ID.match(f.stem)
         if not c: continue
         creneau = f"{c.group(2)} {c.group(3)}:{c.group(4)}"
-        if minutes_avant(creneau) < 0 or pourvu(c.group(1), creneau): f.unlink(); n += 1
+        if minutes_avant(creneau) < 0: retirer(f, "créneau passé"); n += 1
+        elif pourvu(c.group(1), creneau):
+            try: partie = json.loads(f.read_text()).get("formulaire")
+            except Exception: partie = None
+            if not partie: retirer(f, "créneau pourvu"); n += 1           # partie chez Gemini : sa réponse sera relogée
+    maint = datetime.datetime.now(datetime.timezone.utc)
+    for o in (ORPHELINES().glob("*.json") if ORPHELINES().exists() else []):
+        try: q = _quand((json.loads(o.read_text()).get("retiree") or {}).get("le"))
+        except Exception: q = None
+        if not q or maint - q > datetime.timedelta(hours=24): o.unlink(); n += 1
     par = {}
     for f in sorted(d.glob("*.md")):
         m = ID_DEMANDE.match(f.stem)
@@ -841,6 +904,8 @@ def elaguer(s=None):
             if t.startswith("[GEMINI-SCRIPT]") and sid and att.is_dir() and (att / f"{sid.group(1)}.json").exists(): continue
             plages.append((d, f))
     if not plages: return 0
+    try: garder_de_cote([t for b in blocs for d, f, t in b["gem"] if b["rep"] or (d, f) in plages])
+    except Exception as ex: print("  réponses à garder de côté :", _court(ex, 100), flush=True)
     fin_doc = paras[-1][1] if paras else 0
     reqs = []
     for d, f in sorted(plages, reverse=True):
@@ -1101,7 +1166,7 @@ def attente_ecriture(cid, creneau):
     relais = relais_actif()                       # le relais passe une fois par heure : on lui laisse 100 min, sauf créneau tout proche
     delai = min(100, max(PASSERELLE_DELAI, minutes_avant(creneau) - 45)) if relais else PASSERELLE_DELAI
     if datetime.datetime.now(datetime.timezone.utc) - le < datetime.timedelta(minutes=delai): return "attend"
-    f.unlink()
+    retirer(f, "délai dépassé")
     if relais: return "expiree"
     # 09/12 (créateur : « il peut se donner à fond sur l'API et revenir par la passerelle plus tard ») : une demande sans
     # réponse = le chat Gemini est sans doute au bout de son forfait ; on le note pour passer par la clé API 3 h.
@@ -1324,8 +1389,8 @@ def scripts():
         if empreinte(l) in deja: continue
         try: v = r.extraire_json(l.split("]", 1)[1])
         except Exception as e: print("  script Gemini illisible :", _court(e, 100), flush=True); continue
-        f = ATTENTE() / f"{v.get('id', '')}.json"
-        if not f.exists(): continue
+        f, _orph = demande(v.get("id", ""))
+        if not f: continue
         if v.get("titre") and any(w.get("titre") == v.get("titre") and w.get("statut") not in ("rejete", "perimee") for w in vids):
             print(f"  script déjà rangé une première fois (« {v.get('titre')} ») : ignoré pour {v.get('id')}", flush=True)
             deja.add(empreinte(l)); nouv = True; continue
@@ -1336,7 +1401,9 @@ def scripts():
         except Exception as e:
             print(f"  script reçu pour {a.get('cid')} {a.get('creneau')} non rangé (demande gardée) : {_court(e, 150)}", flush=True); continue
         f.unlink(); deja.add(empreinte(l)); nouv = True
-        if v: faits.append(v["id"]); print(f"  écrite par le conseiller Gemini : {v['id']} pour {a['creneau']}", flush=True)
+        if v:                                       # 13/12 : comptée tout de suite (deux scripts relogés au même créneau)
+            vids.append(v); faits.append(v["id"])
+            print(f"  écrite par le conseiller Gemini : {v['id']} pour {v.get('date_prevue') or a['creneau']}", flush=True)
     if nouv: sauver_consommes(deja)
     return faits
 
@@ -1363,17 +1430,28 @@ def sauver_consommes(deja):
 def _ranger(v, a, vids, du_relais, r, config, qualite):
     """Complète, contrôle et range un script reçu. → la vidéo, ou None s'il est refusé (créneau déjà pris, reproche bloquant)."""
     if True:
-        if any(w.get("compte") == a["cid"] and str(w.get("date_prevue", ""))[:16] == a["creneau"][:16]
-               and w.get("statut") not in ("rejete", "perimee") for w in vids):
-            print(f"  {a['cid']} {a['creneau']} : créneau déjà rempli entre-temps", flush=True); return None
+        # 13/12 : même règle que le rédacteur (redacteur.creneau_pris). Un créneau pris, passé ou trop proche ne jette plus
+        # un script reçu : il va au prochain créneau libre de la chaîne (2 jours au plus), jamais à celui d'une autre
+        # demande en attente.
+        a = dict(a)
+        if minutes_avant(a["creneau"]) < 90 or r.creneau_pris(a["cid"], a["creneau"], vids):
+            en_att = {x.stem for x in ATTENTE().glob("*.json")}
+            libres = [k for k in r.creneaux_libres(a["cid"], config.comptes().get(a["cid"]) or {}, vids, jours=2)
+                      if f"{a['cid']}-{k.replace(' ', '-').replace(':', '')}" not in en_att]
+            if not libres:
+                print(f"  {a['cid']} {a['creneau']} : créneau déjà rempli entre-temps, aucun autre libre sous 2 jours", flush=True)
+                return None
+            print(f"  {a['cid']} {a['creneau']} : créneau pris ou trop proche, script rangé au créneau libre {libres[0]}", flush=True)
+            a["creneau"] = libres[0]
         theme = config.themes().get(a["theme"], {})
-        v.pop("id", None)
+        v.pop("id", None); auteur = v.pop("auteur", None)
         v = r.completer(v, a["cid"], theme, a["mode"], a["matiere"], a["creneau"])
         bloq, _ = qualite.controler(v, vids)
         from . import variete_image
         bloq = list(bloq) + variete_image.a_l_ecriture(v)
         if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); return None
-        v["redige_par"] = "claude (relais)" if du_relais else "gemini-chat (passerelle)"
+        v["redige_par"] = "claude (relais)" if du_relais and auteur != "gemini" else "gemini-chat (passerelle)"
+        v["ecrite_le"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes")
         v["passages_exacts"] = True       # 10/12 : écrit seconde par seconde sur le découpage : le monteur ne déplace pas ces passages
         d = config.RACINE / "data" / "videos" / v["id"]
         d.mkdir(parents=True, exist_ok=True); (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))

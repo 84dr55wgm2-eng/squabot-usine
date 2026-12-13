@@ -869,7 +869,7 @@ LECONS_MINIMUM = [
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
     "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure", "planche-du-relais-gardee", "recidive-vers-chat",
     "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois", "enregistrement-sans-conflit", "gemini-non-grave-lu-grave", "decor-selon-le-sport", "cartes-animees-pas-images-fixes", "ia-recopie-les-consignes", "ia-recoit-toutes-les-lecons", "jour-couvert-au-minimum", "variete-meme-chaine", "reponse-tronquee", "repos-court-attendu", "gemini-chat-ecrit-aussi", "chat-urgent-d-abord", "sous-titres-plage-par-plage", "relance-seulement-montage", "reponses-en-bas-du-doc", "decision-createur-prime", "carte-lit-la-vraie-place-du-sous-titre", "gemini-reveille-par-formulaire", "flux-studio-reponses-nommees", "journal-public-sans-doc", "studio-doc-prive-sans-accord", "etat-passerelle-sans-ecrasement", "lanceur-sans-tests-rejoues", "formulaire-relance-scripts-en-attente", "actu-vide-clip-viral-direct",
-    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json",
+    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json", "reponse-gemini-jamais-perdue",
 ]
 
 
@@ -4500,7 +4500,9 @@ def test_boite_du_relais_sans_doublons(tmp_path, monkeypatch):
     assert reste == ["bot-curiosite-du-jour.md", f"frigodrama-{demain}-1230-clip1.jpg", f"frigodrama-{demain}-1230.md",
                      f"wtfclub-{demain}-1730-clip1.jpg", f"wtfclub-{demain}-1730.md"], reste
     assert len(list(b.glob(f"*-wtfclub-{demain}-1730.md"))) == 1 and list(b.glob(f"{t(1)[:9]}*-wtfclub-*"))     # la plus récente
-    assert sorted(f.name for f in a.iterdir()) == [f"frigodrama-{demain}-1230.json", f"wtfclub-{demain}-1730.json"] and n >= 9
+    assert sorted(f.name for f in a.glob("*.json")) == [f"frigodrama-{demain}-1230.json", f"wtfclub-{demain}-1730.json"] and n >= 9
+    # 13/12 (leçon reponse-gemini-jamais-perdue) : une demande retirée est gardée 24 h à part, pour ranger un script tardif
+    assert sorted(f.name for f in (a / "_orphelines").glob("*.json")) == [f"glitch2fou-{demain}-1500.json", f"story2fou-{hier}-1000.json"]
     # une nouvelle demande du même identifiant remplace l'ancienne
     monkeypatch.setattr(P, "purger_boite", lambda vids=None, garder=None: 0)
     P.en_boite(f"SCRIPT À ÉCRIRE id=wtfclub-{demain}-1730\nsujet")
@@ -9308,4 +9310,62 @@ def test_script_id_avant_json(monkeypatch, tmp_path):
     # tous les lecteurs passent par la remise en forme
     for f in (p.scripts, p.refus, p.alleger_studio, p.attribuer):
         assert "normaliser(" in inspect.getsource(f), f.__name__
+
+
+def test_reponse_gemini_jamais_perdue(monkeypatch, tmp_path):
+    """13/12 : 8 scripts de Gemini perdus en deux heures, pour deux raisons. 1) La passerelle jugeait un créneau « pourvu »
+    dès qu'une vidéo non jetée y était, alors que le rédacteur écrit exprès une remplaçante quand cette vidéo est bloquée à
+    moins de 8 h : elle effaçait la demande, puis jetait le script (« créneau déjà rempli »). 2) Gemini répond par le
+    formulaire en 1 à 2 min, avant que le rédacteur ait poussé sa demande : la ligne était sautée, puis effacée du Doc.
+    Une seule règle du créneau pris (redacteur.creneau_pris) ; une demande retirée est gardée 24 h (_orphelines) ; une
+    réponse nommée qui quitte un Doc sans être rangée est gardée 6 h ; un script dont le créneau est pris va au créneau
+    libre suivant de sa chaîne."""
+    import json, datetime, inspect
+    from squabot import config, passerelle as p, redacteur as r, qualite, variete_image
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    att = p.ATTENTE(); att.mkdir(parents=True); p.BOITE().mkdir(parents=True); p._ATTRIB.clear()
+    now = datetime.datetime.now(r.PARIS)
+    t3 = (now + datetime.timedelta(hours=3)).strftime("%Y-%m-%d %H:00")
+    t30 = (now + datetime.timedelta(hours=30)).strftime("%Y-%m-%d %H:00")
+    # 1) une seule règle : bloquée à moins de 8 h = libre ; prête = prise ; tout juste écrite = prise ; essai = libre
+    bloquee = {"compte": "a", "statut": "a_fabriquer", "date_prevue": t3}
+    assert not r.creneau_pris("a", t3, [bloquee])
+    assert r.creneau_pris("a", t3, [dict(bloquee, statut="prete")])
+    assert r.creneau_pris("a", t3, [dict(bloquee, ecrite_le=now.isoformat())])
+    assert r.creneau_pris("a", t30, [{"compte": "a", "statut": "a_fabriquer", "date_prevue": t30}])
+    assert not r.creneau_pris("a", t30, [{"compte": "a", "statut": "essai", "date_prevue": t30}])
+    # 2) purge : la demande d'une remplaçante reste ; une demande déjà partie chez Gemini reste même si son créneau est pris ;
+    #    les autres sont retirées dans _orphelines, jamais effacées
+    rid = lambda cid, t: f"{cid}-{t.replace(' ', '-').replace(':', '')}"
+    def dem(cid, t, **k):
+        (att / f"{rid(cid, t)}.json").write_text(json.dumps({"cid": cid, "theme": "t", "mode": "actu", "matiere": {}, "creneau": t, **k}))
+    dem("a", t3); dem("a", t30, formulaire=now.isoformat()); dem("b", t30)
+    vids = [bloquee, {"compte": "a", "statut": "prete", "date_prevue": t30}, {"compte": "b", "statut": "prete", "date_prevue": t30}]
+    p.purger_boite(vids)
+    assert (att / f"{rid('a', t3)}.json").exists() and (att / f"{rid('a', t30)}.json").exists()
+    assert not (att / f"{rid('b', t30)}.json").exists() and (p.ORPHELINES() / f"{rid('b', t30)}.json").exists()
+    # 3) le script de la demande retirée arrive quand même : rangé au créneau libre suivant de la chaîne, au nom de Gemini
+    compte = {"rythme": {"creneaux": ["06:00", "12:00", "18:00"]}}
+    monkeypatch.setattr(config, "comptes", lambda: {"b": compte})
+    monkeypatch.setattr(config, "themes", lambda: {})
+    monkeypatch.setattr(r, "videos", lambda: list(vids))
+    monkeypatch.setattr(r, "completer", lambda v, cid, th, mode, mat, cr: dict(v, id="vid-" + v["titre"], compte=cid, date_prevue=cr))
+    monkeypatch.setattr(qualite, "controler", lambda v, vids: ([], []))
+    monkeypatch.setattr(variete_image, "a_l_ecriture", lambda v: [])
+    monkeypatch.setattr(p, "lire", lambda: "")
+    ligne = '[GEMINI-SCRIPT] {"id": "%s", "titre": "Remplaçante", "script": "x", "plans": [], "auteur": "gemini"}' % rid("b", t30)
+    monkeypatch.setattr(p, "reponses_relais", lambda: ligne)
+    attendu = r.creneaux_libres("b", compte, vids, jours=2)[0]
+    assert p.scripts() == ["vid-Remplaçante"]
+    v = json.loads((tmp_path / "data" / "videos" / "vid-Remplaçante" / "video.json").read_text())
+    assert v["date_prevue"] == attendu != t30 and v["redige_par"] == "gemini-chat (passerelle)" and v.get("ecrite_le")
+    assert not (p.ORPHELINES() / f"{rid('b', t30)}.json").exists()
+    # 4) réponse nommée arrivée avant sa demande : gardée de côté au ménage du Doc, relue à chaque passage
+    p._ATTRIB.clear()
+    tot = '[GEMINI-SCRIPT] {"id": "a-2026-12-31-1000", "titre": "Trop tôt", "script": "y", "plans": []}'
+    assert p.garder_de_cote([tot]) == 1 and tot in json.loads(p.SANS_ID().read_text())
+    assert "Trop tôt" in p.attribuer("") and p.garder_de_cote([tot]) == 0
+    for f, mot in ((p.alleger_studio, "garder_de_cote("), (p.elaguer, "garder_de_cote("), (p.purger_boite, "retirer("),
+                   (p.attente_ecriture, "retirer("), (p.scripts, "demande("), (p._ranger, "creneau_pris(")):
+        assert mot in inspect.getsource(f), f.__name__
 

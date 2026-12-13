@@ -27,16 +27,41 @@ def videos():
     return out
 
 
+FRAIS_H = 3        # 13/12 : une vidéo écrite il y a moins de 3 h (en route vers la fabrique) tient son créneau
+
+
+def _ecrite_recemment(v, maintenant):
+    try:
+        t = dt.datetime.fromisoformat(str(v.get("ecrite_le") or "").replace("Z", "+00:00"))
+        if t.tzinfo is None: t = t.replace(tzinfo=PARIS)
+        return maintenant - t < dt.timedelta(hours=FRAIS_H)
+    except Exception: return False
+
+
+def creneaux_pris(cid, vids, maintenant=None):
+    """Créneaux « AAAA-MM-JJ HH:MM » tenus par une vidéo de la chaîne. 04/12 (créateur : « on ne s'arrête jamais sur un
+    blocage ») : un créneau n'est pris que par une vidéo prête/envoyée, ou par une vidéo encore en route s'il reste plus de
+    8 h ; sinon (bloquée « à fabriquer », « à vérifier »…) on écrit une remplaçante (publier.etaler sépare ensuite les deux).
+    13/12 : c'est LA règle de tout le bot. La passerelle en avait une autre (toute vidéo non jetée « pourvoit » le créneau) :
+    elle effaçait la demande de la remplaçante, puis jetait le script de Gemini (8 scripts perdus en deux heures). Une
+    remplaçante tout juste écrite tient son créneau FRAIS_H heures (sinon on en redemandait une à chaque passage) ; une
+    vidéo d'essai n'en tient aucun."""
+    maintenant = maintenant or dt.datetime.now(PARIS)
+    proche = (maintenant + dt.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
+    return {str(v.get("date_prevue"))[:16] for v in vids if v.get("compte") == cid and v.get("date_prevue") and (
+            v.get("statut") in ("prete", "envoyee", "publie", "a_valider")
+            or (v.get("statut") not in ("rejete", "perimee", "essai")
+                and (str(v.get("date_prevue", "")) > proche or _ecrite_recemment(v, maintenant))))}
+
+
+def creneau_pris(cid, creneau, vids, maintenant=None):
+    return str(creneau)[:16] in creneaux_pris(cid, vids, maintenant)
+
+
 def creneaux_libres(cid, compte, vids, jours=3, delai_h=1.5):
     """Créneaux (heure de Paris) sans vidéo dans les `jours` prochains jours ; les plus proches d'abord."""
     maintenant = dt.datetime.now(PARIS)
-    # 04/12 (créateur : « on ne s'arrête jamais sur un blocage ») : un créneau n'est pris que par une vidéo prête/envoyée,
-    # ou par une vidéo encore en route s'il reste plus de 8 h ; sinon (bloquée « à fabriquer », « à vérifier »…) on écrit
-    # une remplaçante.
-    proche = (maintenant + dt.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
-    pris = {v.get("date_prevue") for v in vids if v.get("compte") == cid and (
-            v.get("statut") in ("prete", "envoyee", "publie", "a_valider")
-            or (v.get("statut") not in ("rejete", "perimee") and str(v.get("date_prevue", "")) > proche))}
+    pris = creneaux_pris(cid, vids, maintenant)
     out = []
     for j in range(jours + 1):
         jour = (maintenant + dt.timedelta(days=j)).date()
@@ -1704,6 +1729,7 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
             d = config.RACINE / "data" / "videos" / v["id"]
             if d.exists(): v["id"] += "-" + creneau[11:13]; d = config.RACINE / "data" / "videos" / v["id"]
             d.mkdir(parents=True, exist_ok=True)
+            v.setdefault("ecrite_le", dt.datetime.now(PARIS).isoformat(timespec="minutes"))
             (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1))
             vids.append(v); utilises |= {_cle(s) for s in v.get("sources", [])}
             ecrites.append(v["id"]); e["n"] += 1
