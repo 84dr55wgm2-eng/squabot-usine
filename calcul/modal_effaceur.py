@@ -36,7 +36,15 @@ class Remplisseur:
     def charger(self):
         import onnxruntime as ort
         ort.set_default_logger_severity(3)
-        self.s = ort.InferenceSession("/modeles/lama.onnx", providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
+        # 13/12 : 1er remplissage mesuré à 2,8 s (comme le processeur) = démarrage à froid (choix des algorithmes cuDNN,
+        # mémoire de la carte). Recherche « heuristique » + un remplissage à vide au chargement : la mesure suivante est la vraie.
+        cuda = ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"})
+        self.s = ort.InferenceSession("/modeles/lama.onnx", providers=[cuda, "CPUExecutionProvider"])
+        import numpy as np
+        noms = [i.name for i in self.s.get_inputs()]
+        self.nm = next((n for n in noms if "mask" in n.lower()), noms[-1]); self.ni = next(n for n in noms if n != self.nm)
+        for _ in range(2):
+            self.s.run(None, {self.ni: np.zeros((1, 3, 512, 512), np.float32), self.nm: np.zeros((1, 1, 512, 512), np.float32)})
 
     @modal.method()
     def fournisseur(self) -> str:
@@ -51,9 +59,7 @@ class Remplisseur:
         rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         im = (rgb.astype(np.float32) / 255.0).transpose(2, 0, 1)[None]
         m = (trou > 127).astype(np.float32)[None, None]
-        noms = [i.name for i in self.s.get_inputs()]
-        nm = next((n for n in noms if "mask" in n.lower()), noms[-1]); ni = next(n for n in noms if n != nm)
-        o = self.s.run(None, {ni: im, nm: m})[0][0].transpose(1, 2, 0)
+        o = self.s.run(None, {self.ni: im, self.nm: m})[0][0].transpose(1, 2, 0)
         if float(o.max()) <= 1.5: o = o * 255.0            # selon l'export, sortie 0–1 ou 0–255
         out = cv2.cvtColor(np.clip(o, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
         return cv2.imencode(".png", out)[1].tobytes()

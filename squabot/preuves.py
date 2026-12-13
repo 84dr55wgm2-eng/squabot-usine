@@ -238,3 +238,29 @@ def relire(v, dossier):
     src = plat(texte_sources({"texte": t}))
     ecran = [(f"à l'écran : {x}", a) for _, x, a in ecran_absents(v, src)] if len(src) >= 40 else []
     return verifier(v.get("script"), {"texte": t}) + ecran
+
+
+def _nom_dans(b, src_plat):
+    return f" {b[:max(4, len(b) - 2)]}" in src_plat or f" {b} " in src_plat
+
+
+def dementi(quoi, v, dossier):
+    """13/12 (Harry Potter : « le casting de Dominic McLaughlin est totalement inventé », vidéo jetée, alors que les articles
+    lus par le bot le disent mot pour mot) : l'IA juge un fait « inventé » de MÉMOIRE, et sa mémoire a une date. Réponse de
+    Chat (demande 36) : preuve absente = réparer ou attendre, jamais déclarer faux sans preuve. Ici, l'inverse : si chaque nom
+    propre et chaque nombre que l'accusation met en cause ET que la vidéo dit (voix ou écran) se trouve dans les sources gardées,
+    l'accusation est démentie par les sources. → termes retrouvés ; liste vide = rien à démentir (pas de sources gardées, rien
+    de vérifiable, ou un terme absent des sources)."""
+    try: t = json.loads((dossier / "sources.json").read_text()).get("texte") or ""
+    except Exception: return []
+    src = plat(texte_sources({"texte": t}))
+    if len(src) < 40: return []
+    q = re.sub(r"\[[^\]]*\]|\((?:IA|vision)[^)]*\)", " ", str(quoi))
+    dit_ = plat(" \n".join([str(v.get("script") or "")] + [x for _, x in textes_ecran(v)]))
+    noms = noms_absents(q, " ")                       # tous les noms propres de l'accusation
+    petits = {"deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"}
+    nbs = [m.group(0).strip() for m in SUITE_NB.finditer(plat(q))]
+    nbs = [n for n in dict.fromkeys(nbs) if n and n not in SANS and not set(n.split()) <= petits]
+    if any(not _nom_dans(_ascii(u), src) for u in noms) or any(f" {n} " not in src for n in nbs): return []
+    termes = [u for u in noms if _nom_dans(_ascii(u), dit_)] + [n for n in nbs if f" {n} " in dit_]
+    return termes                                     # vide : l'accusation ne vise rien que la vidéo dise

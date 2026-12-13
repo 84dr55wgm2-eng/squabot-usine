@@ -206,6 +206,7 @@ def controler(v, mp4, ia=False):
         # des « images fixes ». La mesure réelle fait foi : peu de photos et rien de figé → l'avis IA ne peut pas être grave.
         # 12/12 : même chose pour nos cartes animées prises pour des « gabarits » ; une consigne recopiée n'est pas un défaut.
         vus = fausses_alertes(dict(v, duree=duree), vus, part_fixe, total_fige)      # leçon ia-hors-de-la-video
+        vus = dementis(v, vus, mp4)        # leçon fait-dementi-par-les-sources : la mémoire de l'IA ne juge pas un fait sourcé
         vus = contre_verifier(v, mp4, vus)
         # 12/12 (ballon en chocolat : « Sous-titres espagnols d'origine visibles », nature « autre », jamais corrigé) :
         # ce défaut a désormais sa correction automatique (remontage, bandes effacées en entier)
@@ -358,6 +359,40 @@ DOUTE = re.compile(r"\brisque d|peut[- ]?[êe]tre|possiblement|probablement|pour
 FOND = re.compile(r"invent|faux fait|fausse info|hors[- ]sujet|sans rapport|autre sujet", re.I)
 
 
+# 13/12 (Harry Potter, leçon fait-dementi-par-les-sources) : l'IA déclare « inventé » de mémoire un fait que les articles lus
+# par le bot disent mot pour mot. L'accusation est confrontée aux sources gardées (preuves.dementi) avant de jeter la vidéo.
+ACCUSE_FAUX = re.compile(r"invent|n.existe pas|n.a jamais eu lieu|\bfaux\b|fausses?\b|erron|inexact|fictif|fictive", re.I)
+
+
+def accuse_fait(x):
+    """Ce défaut accuse-t-il la vidéo de dire un fait faux ?"""
+    if not isinstance(x, dict): return False
+    n = str(x.get("nature") or "").lower()
+    return n == "fait-invente" or (n in ("", "autre", "a-verifier") and bool(ACCUSE_FAUX.search(str(x.get("quoi", "")))))
+
+
+def dossier_video(v, mp4=None):
+    d = config.RACINE / "data" / "videos" / str(v.get("id") or "")
+    if (d / "sources.json").exists() or mp4 is None: return d
+    return Path(mp4).parent
+
+
+def dementis(v, vus, mp4=None):
+    """Un « fait inventé » grave dont chaque nom et nombre visé est dans les sources lues → moyen (rien à jeter) ; la note
+    garde les termes retrouvés. Sans sources gardées, rien ne change (le doute reste au contrôle d'avant)."""
+    from . import preuves
+    d, out = dossier_video(v, mp4), []
+    for x in vus:
+        if x.get("gravite") == GRAVE and accuse_fait(x):
+            t = preuves.dementi(x.get("quoi"), v, d)
+            if t:
+                print(f"  « fait inventé » démenti par les sources : {', '.join(t)[:120]}", flush=True)
+                x = dict(x, gravite=MOYEN, nature="a-verifier", dementi=t,
+                         quoi=str(x.get("quoi")) + " [démenti par les sources lues : " + ", ".join(t)[:100] + "]")
+        out.append(x)
+    return out
+
+
 def nature_lue(quoi, nature=None):
     """La nature donnée par l'IA, sauf un « fait inventé » que son texte ne montre pas (défaut d'image, doute) : à vérifier."""
     n = str(nature or "").strip().lower()
@@ -386,6 +421,7 @@ def encore_grave(p, v=None):
     if p.get("gravite") != GRAVE: return False
     if q.startswith("(IA)"):
         if recopie(q): return False
+        if v is not None and accuse_fait(p) and not dementis(v, [p])[0].get("gravite") == GRAVE: return False
         if v is not None:
             m = (v.get("controle") or {}).get("mesures") or {}
             r = fausses_alertes(v, [p], parts(v)[0], float(m.get("fige_s") or 0))

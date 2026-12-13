@@ -4271,5 +4271,15 @@
   "motif": "nudité possible",
   "depuis": "2026-12-13 14:45",
   "statut": "reglee"
+ },
+ "fait-dementi-par-les-sources": {
+  "id": "fait-dementi-par-les-sources",
+  "symptome": "Vidéos jetées pour « fait inventé » alors que le fait est vrai et sourcé : casting de Dominic McLaughlin en Harry Potter (dans les articles lus), match des Spurs « le 11 décembre 2026 » déclaré date future (13/12). L'IA juge de mémoire, et sa mémoire a une date ; la contre-vérification de près regarde des images, qui ne prouvent pas un fait.",
+  "regle": "Une accusation de fait faux venue d'une IA est confrontée aux sources gardées avec la vidéo (sources.json). Si chaque nom propre et chaque nombre qu'elle vise est dans ce que le bot a lu, elle est démentie : défaut moyen, rien à jeter. Sans sources gardées, ou avec un nom absent des sources, elle reste grave.",
+  "garde": "controle.dementis avant contre_verifier, preuves.dementi ; encore_grave l'applique au stock jeté (repêchage) ; test_fait_dementi_par_les_sources.",
+  "etape": "controle",
+  "motif": "invent|date future|n'existe pas",
+  "depuis": "2026-12-13 15:05",
+  "statut": "reglee"
  }
 }

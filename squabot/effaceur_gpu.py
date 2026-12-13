@@ -99,7 +99,10 @@ def remplisseur():
         t = time.time()
         try:
             d = Distant()
-            ta = time.time(); d(np.zeros((512, 512, 3), np.uint8), np.zeros((512, 512), np.uint8)); lat = time.time() - ta
+            ta, lats = time.time(), []
+            for _ in range(3):                  # 13/12 : la 1re mesure comptait le démarrage à froid ; la meilleure des 3 fait foi
+                tb = time.time(); d(np.zeros((512, 512, 3), np.uint8), np.zeros((512, 512), np.uint8)); lats.append(time.time() - tb)
+            lat = min(lats); d.latences = _ETAT["latences"] = [round(x, 2) for x in lats]
             if lat > LATENCE_MAX:
                 d.fermer(ok=False); print(f"  effaceur sur carte : {lat:.1f} s par remplissage, trop lent → processeur", flush=True)
                 return None
@@ -155,7 +158,7 @@ def essai(url, longueur=4.0):
     t = time.time()
     propre = effaceur.nettoyer(mp4, debut, longueur, zones, d, fps=30)
     r = {"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": round(time.time() - t, 1),
-         "zones": len(zones), "carte": getattr(_ETAT.get("distant"), "fournisseur", None),
+         "zones": len(zones), "carte": getattr(_ETAT.get("distant"), "fournisseur", None), "latences_carte": _ETAT.get("latences"),
          "journal": effaceur.JOURNAL[-1] if effaceur.JOURNAL else None, "erreur_carte": _ETAT.get("erreur"),
          "journal_image": _ETAT.get("journal_image")}
     print(f"  essai : {r['zones']} zones, {r['secondes']} s, issue {(r['journal'] or {}).get('issue')}, "
