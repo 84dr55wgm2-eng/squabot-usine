@@ -928,10 +928,13 @@ def recolter():
     try: doc_reponses()
     except Exception as ex: print("  Doc privé des réponses Studio :", _court(ex, 120), flush=True)
     lu_studio = lire_studio_frais()            # 13/12 : ce qui est lu ici est retiré du Doc privé en fin de récolte
-    try: scripts()
-    except Exception as e: print("  scripts Gemini :", _court(e, 200), flush=True)
+    # 13/12 (leçon refus-avant-script : refus du relais pour LE BALLON 10 h poussé à 05:52, script de Gemini pour le même
+    # créneau rangé à 05:55 ; les scripts étaient lus AVANT les refus, la demande était close et le refus ignoré → fan edit
+    # sans fait rangé). Un refus motivé ferme la demande avant qu'un script de la même demande soit rangé.
     try: refus()
     except Exception as e: print("  refus des conseillers :", _court(e, 200), flush=True)
+    try: scripts()
+    except Exception as e: print("  scripts Gemini :", _court(e, 200), flush=True)
     try: doc = lire()
     except Exception as ex: print("  Doc illisible, réponses du relais seules :", _court(ex, 100), flush=True); doc = ""
     du_doc = [l.strip() for l in doc.splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]

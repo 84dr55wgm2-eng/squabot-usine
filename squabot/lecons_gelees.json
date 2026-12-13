@@ -4081,5 +4081,15 @@
   "motif": "sujet-refuse-revient",
   "depuis": "2026-12-13 06:40",
   "statut": "reglee"
+ },
+ "refus-avant-script": {
+  "id": "refus-avant-script",
+  "symptome": "Refus du relais pour LE BALLON 13/12 10 h (fan edit de jongles de Nico Paz, aucun fait) poussé à 05:52 ; le script de Gemini pour le même créneau a quand même été rangé à 05:55 et la vidéo allait être fabriquée.",
+  "regle": "Un refus motivé ferme la demande avant qu'un script de la même demande soit rangé : à chaque passage, la passerelle lit les refus AVANT les scripts.",
+  "garde": "passerelle.recolter appelle refus() avant scripts() (test_refus_avant_script)",
+  "etape": "redaction",
+  "motif": "refus-ignore",
+  "depuis": "2026-12-13 06:20",
+  "statut": "reglee"
  }
 }
