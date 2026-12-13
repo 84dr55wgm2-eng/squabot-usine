@@ -545,7 +545,7 @@ def refaire_audites():
     une leçon réglée qui cite des vidéos (`videos:`) fait refaire CES vidéos avec le moteur corrigé : prête → refabriquée ;
     déjà envoyée ou en ligne → nouvelle version qui la remplace. Une fois par leçon et par vidéo."""
     from . import lecons
-    for l in lecons.charger():
+    for l in lecons.charger(restaurer_sur_disque=False):
         if l.get("statut") != "reglee": continue
         for vid in l.get("videos") or []:
             f = VIDEOS / vid / "video.json"
