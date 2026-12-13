@@ -234,7 +234,7 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
     """Renvoie (texte, "fournisseur/modèle"). Lève RuntimeError si tous ont échoué.
     leger=True : petite tâche (mots-clés, tri) → petits modèles d'abord, les gros restent libres pour l'écriture."""
     import hashlib
-    cle_cache = hashlib.sha1(json.dumps([messages, json_attendu, temperature, vision, leger, sans], sort_keys=True,
+    cle_cache = hashlib.sha1(json.dumps([messages, json_attendu, temperature, vision, leger, sans, seulement, gros, forts_seulement, max_tokens], sort_keys=True, default=str,
                                         ensure_ascii=False).encode()).hexdigest()
     if cle_cache in CACHE: return CACHE[cle_cache]
     erreurs, courts = [], {}

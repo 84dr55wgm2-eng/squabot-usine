@@ -4441,5 +4441,15 @@
   "motif": "actu périmée",
   "depuis": "2026-12-13 20:30",
   "statut": "reglee"
+ },
+ "cache-ia-par-fournisseur": {
+  "id": "cache-ia-par-fournisseur",
+  "symptome": "La clé du cache des réponses IA (llm.demander) ignorait seulement, gros, forts_seulement et max_tokens : une demande réservée à Gemini pouvait recevoir la réponse en cache d'un autre fournisseur et fausser un duel ou un contrôle (audit de Chat, 13/12).",
+  "regle": "Tout paramètre qui change le fournisseur ou la réponse entre dans la clé du cache.",
+  "garde": "test_cache_ia_par_fournisseur : la clé contient seulement, gros, forts_seulement et max_tokens.",
+  "etape": "ecriture",
+  "motif": "cache.*fournisseur",
+  "depuis": "2026-12-14 02:15",
+  "statut": "reglee"
  }
 }
