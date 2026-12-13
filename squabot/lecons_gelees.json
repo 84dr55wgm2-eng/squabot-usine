@@ -3841,5 +3841,15 @@
   "motif": "gemini_vu|état (de la passerelle )?écrasé",
   "depuis": "2026-12-13 00:47",
   "statut": "reglee"
+ },
+ "lanceur-sans-tests-rejoues": {
+  "id": "lanceur-sans-tests-rejoues",
+  "symptome": "Créer un Doc ou envoyer une question à Gemini prenait 5 à 10 minutes ; mesuré le 13/12 : GitHub 25 s (écriture dans le Doc : 8 s), le lanceur 4 min, parce qu'il rejouait les 461 tests avant chaque lancement, même juste après.",
+  "regle": "Le lanceur ne rejoue la suite que si le moteur ou les règles du dépôt de données (comptes, thèmes, recettes, sources, leçons…) ont changé depuis la dernière suite verte, ou si elle date de plus de 6 h. Les enregistrements automatiques du bot ne comptent pas. Une mesure par étape précède toute conclusion sur une lenteur.",
+  "garde": "outils/lancer.py (tests_verts, _version_code, REGLES_DONNEES, VERTS_HEURES, option --tests) ; test_lanceur_sans_tests_rejoues",
+  "etape": "systeme",
+  "motif": "lent|10 minutes|prend du temps|lanceur",
+  "depuis": "2026-12-13 01:20",
+  "statut": "reglee"
  }
 }

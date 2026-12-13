@@ -392,8 +392,12 @@ def signer(texte, h):
     demande : un script ou un contrôle de montage porte déjà son id (JSON, ligne VERDICT) ; les autres messages finissent
     par une ligne « TRAITÉ » à recopier, avec la minute et le premier mot de l'en-tête que le bot écrit dans le Doc."""
     if texte.startswith(("SCRIPT À ÉCRIRE", "MONTAGE AVANT PUBLICATION", "AUDIT À VÉRIFIER")): return texte
+    # 13/12 (test officiel de 20 h 03 bloqué à l'étape 2 : « Un risque de sécurité a été identifié et bloqué. Une variable
+    # ou un contenu source comportait du contenu dangereux ») : Studio filtre un texte de formulaire qui donne des ordres à
+    # Gemini (« réponds seulement… », « Dernière ligne de ta réponse, exactement… »). Les ordres fixes vivent dans le texte
+    # de l'étape 2, écrit par le créateur ; le bot n'envoie que sa demande, précédée d'une étiquette à recopier.
     quand, mot = _cle_message(f"[BOT {h}] {texte}")
-    return f"{texte}\n\nDernière ligne de ta réponse, exactement : [GEMINI] TRAITÉ id=BOT {quand} {mot}"
+    return f"Étiquette : BOT {quand} {mot}\n\n{texte}"
 
 
 def ecrire(texte, s=None, complet=None, doc=True):

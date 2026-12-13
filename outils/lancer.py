@@ -84,11 +84,53 @@ def verifier_reseau(atelier):
         local, distant = (_sh("git", "rev-parse", r, cwd=d).stdout.strip() for r in ("HEAD", "origin/main"))
         if local != distant and _sh("git", "merge-base", "--is-ancestor", "HEAD", "origin/main", cwd=d).returncode != 0:
             pb.append(f"{nom} : commits non poussés (l'atelier tournerait sur l'ancienne version)")
-    t = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "tests"], cwd=USINE, capture_output=True, text=True,
-                       env={**os.environ, "SQUABOT_DONNEES": str(DONNEES)})
-    if t.returncode != 0:
-        pb.append("tests des leçons en échec : " + " | ".join(t.stdout.strip().splitlines()[-3:]))
+    if not pb:
+        rate = tests_verts()
+        if rate: pb.append("tests des leçons en échec : " + rate)
     return pb
+
+
+# 13/12 (créateur : « 10 minutes pour créer un Doc, ce n'est pas normal ») : mesuré sur le test officiel du flux Studio,
+# GitHub a pris 25 s (écriture : 8 s) et le lanceur 4 min, parce qu'il rejouait les 461 tests avant CHAQUE lancement,
+# même quand ce code venait de les passer. Les tests sont rejoués seulement si le code (usine + données) a changé depuis
+# la dernière suite verte. Rien de non poussé ne passe : la vérification git au-dessus a lieu avant.
+TESTS_VERTS = Path.home() / ".cache" / "squabot" / "tests_verts.json"
+
+
+# Le dépôt de données reçoit un enregistrement du bot toutes les quelques minutes (états, journaux, vidéos) : seules les
+# règles que les tests lisent comptent dans la version (leur empreinte git), sinon les tests repartiraient à chaque fois.
+REGLES_DONNEES = ("comptes", "themes", "recettes", "sources", "voix", "feuille-de-route", "plateformes.yaml", "cerveau.yaml",
+                  "musiques.yaml", "data/analyse/lecons.yaml", "squabot")
+VERTS_HEURES = 6                                # au-delà, la suite repart quand même (données qui ont pu bouger)
+
+
+def _version_code():
+    v = {}
+    if (USINE / ".git").exists(): v["usine"] = _sh("git", "rev-parse", "HEAD", cwd=USINE).stdout.strip()
+    if (DONNEES / ".git").exists():
+        v["donnees"] = {r: _sh("git", "rev-parse", f"HEAD:{r}", cwd=DONNEES).stdout.strip() for r in REGLES_DONNEES}
+    return v
+
+
+def tests_verts(forcer=False):
+    """Suite complète des tests, sauf si ce même code l'a déjà passée. → None si verte, sinon les dernières lignes."""
+    v = _version_code()
+    try: deja = json.loads(TESTS_VERTS.read_text())
+    except Exception: deja = {}
+    recent = False
+    try: recent = (datetime.now(timezone.utc) - datetime.fromisoformat(deja["le"])).total_seconds() < VERTS_HEURES * 3600
+    except Exception: pass
+    if not forcer and v and recent and deja.get("version") == v:
+        print(f"tests déjà verts pour ce code ({deja.get('resultat', '')}, {deja.get('le', '')[:16]}) : pas rejoués", flush=True)
+        return None
+    t = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:logging", "tests"], cwd=USINE,
+                       capture_output=True, text=True, env={**os.environ, "SQUABOT_DONNEES": str(DONNEES)})
+    fin = t.stdout.strip().splitlines()[-3:]
+    if t.returncode != 0: return " | ".join(fin)
+    TESTS_VERTS.parent.mkdir(parents=True, exist_ok=True)
+    TESTS_VERTS.write_text(json.dumps({"version": v, "le": datetime.now(timezone.utc).isoformat(),
+                                       "resultat": (fin[-1] if fin else "")[:80]}))
+    return None
 
 
 def cause(run_id):
@@ -144,6 +186,8 @@ def lancer(atelier, entrees, attendre=True, forcer=False):
 
 
 if __name__ == "__main__":
+    if "--tests" in sys.argv:                 # suite complète seule (verte → les lancements suivants ne la rejouent pas)
+        r = tests_verts(forcer=True); print(r or "tests verts"); sys.exit(1 if r else 0)
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
     if not a: print(__doc__); sys.exit(2)
     sys.exit(lancer(a[0], dict(x.split("=", 1) for x in a[1:]), "--sans-attendre" not in sys.argv, "--forcer" in sys.argv))
