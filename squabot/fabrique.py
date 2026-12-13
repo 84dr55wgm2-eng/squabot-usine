@@ -1930,7 +1930,10 @@ def fabriquer(dossier, planche_seule=False):
         graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave" and not p["quoi"].startswith("(IA)")]
         if graves and not v.get("alerte"):
             v["alerte"] = "contrôle : " + " ; ".join(graves)
-        ia_graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave" and p["quoi"].startswith("(IA)")]
+        # 13/12 (Kane : « hors-sujet » grave confirmé, gardé puis programmé) : la nature donnée par le contrôle suit le motif,
+        # le décideur la lit même quand la phrase de l'IA ne contient pas les mots attendus
+        ia_graves = [p["quoi"] + (f" [nature : {p['nature']}]" if p.get("nature") and p["nature"] != "autre" else "")
+                     for p in c["problemes"] if p["gravite"] == "grave" and p["quoi"].startswith("(IA)")]
         if ia_graves and not v.get("alerte") and not v.get("statut_force"):
             v["alerte"] = "contrôle IA : " + " ; ".join(ia_graves)[:400]
     except Exception as e:

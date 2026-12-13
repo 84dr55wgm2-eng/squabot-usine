@@ -540,6 +540,13 @@ def revoir_programmees(maintenant):
             # jetée ; le rédacteur réécrit le créneau (règle 2). Un rejet déjà levé à la main n'est pas rejoué.
             try: bloq, _ = qualite.controler(v)
             except Exception as e: print(f"{v['id']} : recontrôle impossible ({e})", flush=True); continue
+            # 13/12 (Kane illustré par Bellingham : « hors-sujet » grave confirmé à la fabrication, gardé puis programmé) :
+            # les défauts graves du contrôle de la vidéo finie sont relus par le décideur d'aujourd'hui
+            from . import verdict as _vd
+            for p in (v.get("controle") or {}).get("problemes") or []:
+                if p.get("gravite") != "grave": continue
+                q = str(p.get("quoi") or "") + (f" [nature : {p['nature']}]" if p.get("nature") and p["nature"] != "autre" else "")
+                if _vd.grave(q): bloq.append("contrôle de la vidéo finie : " + q[:300])
             leve = str(v.get("rejet_leve") or "")
             bloq = [b for b in bloq if b[:40] not in leve]
             if not bloq: continue

@@ -209,7 +209,7 @@ def controler(v, autres=()):
     if v.get("verite") == "verifiee" and any("x.com/" in str(s) for s in v.get("sources") or []) and plans:
         # 02/12 (créateur) : une actu avec des clips de l'événement se MONTRE, elle ne défile pas en photos
         n_clip = sum(1 for p in plans if any((w or {}).get("x") for w in p.get("visuels") or []))
-        if n_clip < max(3, len(plans) // 3):
+        if n_clip < max(1, -(-len(plans) // 3)):     # 13/12 (M0-04) : un tiers arrondi au-dessus, au moins 1 (avant : 3 exigés)
             bloq.append(f"seulement {n_clip} plan(s) sur {len(plans)} montrent les clips fournis : au moins un tiers")
         # 13/12 (leçon carte-3d-pas-image-fixe) : nos cartes animées (motion du plan ou d'un visuel : titre 3D, podium,
         # compteur) sont du motion design, pas une image fixe ; les compter jetait des vidéos finies (Orelsan, Ninho, Kameto)

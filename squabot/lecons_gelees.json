@@ -4501,5 +4501,25 @@
   "motif": "veille réseaux : réserve gratuite atteinte",
   "depuis": "2026-12-14 05:20",
   "statut": "reglee"
+ },
+ "tiers-des-plans-en-clips": {
+  "id": "tiers-des-plans-en-clips",
+  "symptome": "Le contrôle disait « au moins un tiers des plans montrent les clips » mais exigeait toujours 3 plans : 2 plans sur 2 en clip étaient refusés (M0-04).",
+  "regle": "Au moins un tiers des plans, arrondi au-dessus, et au moins 1.",
+  "garde": "qualite.controler : n_clip < max(1, ceil(plans / 3)) ; test test_tiers_des_plans_en_clips.",
+  "etape": "controle",
+  "motif": "montrent les clips fournis : au moins un tiers",
+  "depuis": "2026-12-14 05:50",
+  "statut": "reglee"
+ },
+ "grave-du-controle-relu": {
+  "id": "grave-du-controle-relu",
+  "symptome": "Vidéo Kane illustrée par des clips de Bellingham : « hors-sujet » grave confirmé par le contrôle, mais gardée (le décideur ne reconnaissait pas « les images ne correspondent pas au sujet ») puis programmée sur YouTube.",
+  "regle": "La nature donnée par le contrôle (hors-sujet…) accompagne le motif jusqu'au décideur ; une vidéo programmée repasse ses défauts graves au décideur du jour et est retirée de YouTube si l'un d'eux jette.",
+  "garde": "fabrique ajoute [nature : …] au motif ; verdict lit « ne correspondent pas au sujet », « utilisation massive de clips » et [nature : hors-sujet] ; publier relit le contrôle de la vidéo finie ; test test_grave_du_controle_relu.",
+  "etape": "controle",
+  "motif": "images ne correspondent pas au sujet",
+  "depuis": "2026-12-14 05:50",
+  "statut": "reglee"
  }
 }
