@@ -4451,5 +4451,15 @@
   "motif": "cache.*fournisseur",
   "depuis": "2026-12-14 02:15",
   "statut": "reglee"
+ },
+ "repli-dans-le-theme": {
+  "id": "repli-dans-le-theme",
+  "symptome": "Le repli sur un clip viral (redacteur.repli_clip) écrivait des sujets hors de la chaîne : manchots et musaraignes pour WTF Club multisport, jetés ensuite au contrôle « hors sujet pour cette chaîne » (13-14/12). Créneau perdu et calcul gaspillé.",
+  "regle": "Le clip de repli passe la règle de sujet du thème (mots_requis) sur son texte et ce que la veille en a vu, avant toute écriture.",
+  "garde": "test_repli_dans_le_theme : un clip sans mot du thème n'est jamais choisi ; s'il n'y a que lui, pas de repli.",
+  "etape": "ecriture",
+  "motif": "hors sujet pour cette chaîne",
+  "depuis": "2026-12-14 02:35",
+  "statut": "reglee"
  }
 }

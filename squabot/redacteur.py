@@ -1798,6 +1798,10 @@ def repli_clip(e, cid, compte, theme, utilises, trop=(), rates=()):
         if compte.get("sport_seul") == "foot" and not parle_de_foot(
                 txt + " " + json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]): continue
         if compte.get("sport_seul") == "hors-foot" and (FOOT.search(txt) or FOOT_SIGLES.search(txt)): continue
+        # 13/12 (leçon repli-dans-le-theme : manchots et musaraignes écrits pour WTF Club multisport, jetés ensuite « hors
+        # sujet ») : le clip de repli passe la même règle de sujet que le contrôle (mots_requis du thème) avant l'écriture.
+        if theme.get("mots_requis") and not re.search(theme["mots_requis"], txt + " " + json.dumps(
+                o.get("vu") or {}, ensure_ascii=False)[:60000], re.I): continue
         if matiere_suffisante({}, [o], 8.0) or trier_clip(o, set(), "textes"): continue
         print(f"  repli sur un clip viral de la veille : {o['url']} — « {txt[:70]} »", flush=True)
         return {"clips": [clips.pop(i)]}
