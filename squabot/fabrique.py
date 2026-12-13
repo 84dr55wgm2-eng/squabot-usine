@@ -434,6 +434,7 @@ def sans_personnes(requete):
 
 DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
 RECALES = []      # (post 𝕏, début écrit par le rédacteur, début monté) quand le moteur a déplacé un passage d'au moins 1 s
+TEMPS_SOURCE = {}  # extraits dont la relation pts source / image montée reste linéaire
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
 SUIVI = {}        # clip vertical qui glisse vers la cible de la flèche → abscisse (0-1) de la cible dans le cadre final
 LARGE = {}        # clip vertical en cadre large → part de la hauteur 9:16 occupée par l'image entière (pour placer la flèche)
@@ -876,6 +877,9 @@ def vertical(f, d, vis, duree):
             leger = re.sub(r",minterpolate=[^,]*", "", leger)
             _rendre(leger, 420)
     ORIGINE[str(sortie)] = (str(f), debut)
+    if os.environ.get("SQUABOT_REGIE_SON") == "1" and vit == 1 and lent_repli == 1 and tf is None and not vis.get("arret"):
+        if duree_media(src) - deb >= duree + 0.305:
+            TEMPS_SOURCE[str(sortie)] = {"source": str(f), "debut": debut, "lineaire": True}
     return str(sortie)
 
 
@@ -1112,7 +1116,7 @@ def preparer_images(v, theme, dossier):
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
-    DEJA_VU.clear(); ORIGINE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear(); RECALES.clear()
+    DEJA_VU.clear(); ORIGINE.clear(); TEMPS_SOURCE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear(); RECALES.clear()
     from . import passages
     passages.RENFORT[0] = bool(v.get("effacement_renforce"))   # 12/12 : 2e montage, bandes de sous-titres effacées en entier
     ETALONNAGE[0] = style.get("etalonnage")
@@ -1382,10 +1386,11 @@ def gain_clip(voix_db, clip_db, vol):
     return round(min(6.0, (voix_db - ecart) - clip_db), 1)
 
 
-def son_des_clips(plans, clips, mix, ratio=8, voix_seule=None):
+def son_des_clips(plans, clips, mix, ratio=8, voix_seule=None, raccords=()):
     """Le son d'origine d'un clip (une chanson, un cri, une réplique) joué sous la voix pendant son passage,
     quand le plan le demande (`"son": true` ou un volume 0-1). Sinon les clips restent muets sous la voix."""
-    pistes = []
+    from . import regie_son
+    pistes, bilan = [], []
     for p in plans:
         for sp in p.get("_sous", []):
             cle = sp.get("cle")
@@ -1393,8 +1398,14 @@ def son_des_clips(plans, clips, mix, ratio=8, voix_seule=None):
             src, deb = ORIGINE.get(clips[cle][0], (None, 0))
             if src and not a_du_son(src):           # 07/12 : un clip sans piste son faisait échouer tout le mixage
                 print(f"  clip muet (aucune piste son) : {Path(src).name}", flush=True); continue
-            if src: pistes.append((src, deb + sp.get("decalage", 0), sp["debut"], sp["fin"] - sp["debut"], SONS[cle], cle in VOIX_SEULES))
-    if not pistes: return
+            if src:
+                continu = bool(raccords and clips[cle][0] in TEMPS_SOURCE)
+                pistes.append(regie_son.Piste(src, deb + sp.get("decalage", 0), sp["debut"], sp["fin"] - sp["debut"],
+                                              SONS[cle], cle in VOIX_SEULES, cle, continu,
+                                              regie_son.duree_audio(src) if continu else 0.0))
+    if not pistes: return []
+    if raccords:
+        pistes, bilan = regie_son.raccorder(pistes, raccords)
     entrees, filtres = ["-i", str(mix)], []
     # 07/12 (créateur, machette : « on n'entend pas le son de l'arme ») : la clé de compression est la VOIX seule. Avant,
     # c'était le mix entier (voix + musique continue) : le son des clips restait écrasé du début à la fin.
@@ -1403,14 +1414,17 @@ def son_des_clips(plans, clips, mix, ratio=8, voix_seule=None):
     else: pistes_cle, cle_voix = [], 0
     from .surete import voix_seules
     voix_db = niveau_db(voix_seule if cle_voix else mix)
-    for k, (src, deb, t0, d, vol, seules) in enumerate(pistes, 1):
+    for k, piste in enumerate(pistes, 1):
+        src, deb, t0, d = piste.source, piste.source_debut, piste.debut, piste.duree
+        vol, seules = piste.volume, piste.voix_seules
         # son d'origine entier (bruitages, moteur, cris : c'est ce qui rend le clip vivant) ; Demucs seulement si demandé
         propre = voix_seules(src, deb, d, Path(str(mix)).parent / "cache" / "sons") if seules else None
         if propre: entrees += ["-t", f"{d:.2f}", "-i", str(propre)]
         else: entrees += ["-ss", f"{deb:.2f}", "-t", f"{d:.2f}", "-i", src]
         g = gain_clip(voix_db, niveau_db(propre or src, None if propre else deb, d), vol)
         print(f"  son du clip {k} : {g:+.1f} dB (calé sous la voix)", flush=True)
-        filtres.append(f"[{k}:a]volume={g}dB,afade=t=in:d=0.3,afade=t=out:st={max(0, d - 0.4):.2f}:d=0.4,"
+        filtres.append(f"[{k}:a]volume={g}dB,afade=t=in:d={piste.fondu_in:g}:curve={piste.courbe_in},"
+                       f"afade=t=out:st={max(0,d-piste.fondu_out):.3f}:d={piste.fondu_out:g}:curve={piste.courbe_out},"
                        f"adelay={int(t0 * 1000)}|{int(t0 * 1000)}[s{k}]")
     # le son des clips passe SOUS la voix : compressé dès que la voix parle (sidechain), puis mêlé au mix
     filtres.append("".join(f"[s{k}]" for k in range(1, len(pistes) + 1)) +
@@ -1419,10 +1433,18 @@ def son_des_clips(plans, clips, mix, ratio=8, voix_seule=None):
                    f"[clips][v2]sidechaincompress=threshold=0.03:ratio={ratio:g}:attack=15:release=120[cd];"
                    "[v1][cd]amix=inputs=2:normalize=0:duration=first[m]")
     sortie = Path(str(mix) + ".son.wav")
-    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *entrees, *pistes_cle, "-filter_complex", ";".join(filtres),
-                        "-map", "[m]", str(sortie)], capture_output=True, text=True)
-    if r.returncode == 0: sortie.replace(mix); print(f"  son d'origine gardé sur {len(pistes)} passage(s)", flush=True)
-    else: print("  son d'origine non mixé :", r.stderr[-200:], flush=True)
+    try:
+        r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *entrees, *pistes_cle,
+                            "-filter_complex", ";".join(filtres), "-map", "[m]", str(sortie)],
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode == 0:
+            sortie.replace(mix); print(f"  son d'origine gardé sur {len(pistes)} passage(s)", flush=True)
+            return bilan
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    sortie.unlink(missing_ok=True)
+    print("  son d'origine non mixé : piste indisponible", flush=True)
+    return []
 
 
 def agrandir(mp4, hauteur=2560):
@@ -1669,10 +1691,22 @@ def fabriquer(dossier, planche_seule=False):
                 if c not in (v.get("credits_images") or []): v.setdefault("credits_images", []).append(c)
             v["portraits"] = [{"nom": n, "t": t, "sorte": s_} for n, t, s_ in poses]
         except Exception as e: print("  portraits :", str(e)[:120], flush=True)
+    regie = {}
+    v.pop("regie_son", None)
+    if os.environ.get("SQUABOT_REGIE_SON") == "1" and not anime:
+        from . import regie_son
+        regie = regie_son.lire(dossier)
+        cales = regie_son.caler(v["_plans"], clips, TEMPS_SOURCE, regie.get("contacts") or (), FPS,
+                               son.kit, regie_son.attaque_source, set(SONS) - VOIX_SEULES)
+        if cales:
+            v["regie_son"] = {"contacts": cales}
     son.mixer(wav, dossier / "mix.wav", duree, impacts, "nappe-sombre", dernier, fichier_musique,
               coupes=[(p["_debut"], p.get("_transition")) for p in v["_plans"][1:]], bruits=[x for p in v["_plans"] for x in p.get("_bruits", [])],
               gain_musique=float((v.get("mix") or {}).get("musique", 1.0)) * float(th.get("musique_gain", 1.0)))
-    son_des_clips(v["_plans"], clips, dossier / "mix.wav", float((v.get("mix") or {}).get("ratio_clips", 4)), voix_seule=wav)
+    raccords = son_des_clips(v["_plans"], clips, dossier / "mix.wav",
+                            float((v.get("mix") or {}).get("ratio_clips", 4)), voix_seule=wav, raccords=regie.get("raccords") or ())
+    if raccords:
+        v.setdefault("regie_son", {})["raccords"] = raccords
     etape("rendu")
     print("Rendu…", flush=True)
     sortie = dossier / ("fond.mp4" if html else "video.mp4")

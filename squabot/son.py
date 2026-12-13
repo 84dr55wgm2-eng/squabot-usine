@@ -83,6 +83,12 @@ def poser(piste, son, debut_s, sr, gain):
     return L > 0
 
 
+def poser_bruit(piste, t, nom, gain, sr):
+    k = kit(nom) or {}
+    g = gain * (10 ** ((k.get("sous_voix_db") or 0) / 20)) if k else gain
+    return poser(piste, sfx(nom, sr), t - float(k.get("sync_at", 0.03)), sr, g)
+
+
 def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=None, fichier_musique=None, coupes=(), bruits=(),
           gain_musique=1.0):
     v, sr = sf.read(voix_wav)
@@ -154,9 +160,7 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
         coups[i:i + L] += bruit * np.sin(np.pi * k) ** 2 * 0.6     # ≈ -11 dB sous la voix
     # bruitage d'action calé sur son mot (CC0, sons/sfx) : la pièce sur « paie », la porte de cellule sur « Alcatraz »…
     for t, nom, gain in bruits:
-        k = kit(nom) or {}            # son du kit : son point de synchro tombe pile sur le mot, baissé sous la voix
-        g = gain * (10 ** ((k.get("sous_voix_db") or 0) / 20)) if k else gain
-        if not poser(coups, sfx(nom, sr), t - (k.get("sync_at") or 0.03), sr, g): print(f"  bruitage « {nom} » absent", flush=True)
+        if not poser_bruit(coups, t, nom, gain, sr): print(f"  bruitage « {nom} » absent", flush=True)
     vv = np.pad(v, (0, max(0, n - len(v))))[:n]
     enveloppe = np.convolve(np.abs(vv), np.ones(2400) / 2400, "same")
     parle = np.clip(enveloppe / 0.04, 0, 1)                          # 1 quand la voix parle
