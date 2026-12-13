@@ -146,6 +146,7 @@ def sous_titres_lisibles(f, script="", incrustes=(), effacements=(), textes_sour
         if len(c) == 4: return c in courts
         return len(c) >= 5 and any(c in s_ or s_ in c or (bool(tr) and len(tr & ts) / len(tr) >= 0.6)
                                    for s_, ts in sources if len(s_) >= 5)
+    if isinstance(appel, dict): appel = [appel.get("debut", 0), appel.get("fin", 0)]
     out = []
     for s in f["secondes"]:
         t = float(s["t"])
@@ -164,6 +165,19 @@ def sous_titres_lisibles(f, script="", incrustes=(), effacements=(), textes_sour
              "quoi": f"sous-titre du clip encore lisible ({x['cas']}) : « {x['texte'][:40]} » ({n} s à l'écran)",
              "ou": f"{x['t']:g} s, zone x {x['boite'][0]:.0%}-{x['boite'][2]:.0%}, y {x['boite'][1]:.0%}-{x['boite'][3]:.0%}",
              "action": "remonter la vidéo en effaçant toute la bande des sous-titres du clip"}]
+
+
+def carte_sur_sous_titres(appel, marge=10):
+    """13/12 (#113, Lloris, Antonelli, Bakole) : la carte d'action posée (haut, bas en px) touche-t-elle un sous-titre
+    affiché pendant qu'elle est là ? Lit la position enregistrée par appel.ajouter, sans rouvrir la vidéo."""
+    if not isinstance(appel, dict) or "haut" not in appel: return []
+    for s, e, y, d in appel.get("sous") or []:
+        ecart = max((y - d) - appel["bas"], appel["haut"] - (y + d))
+        if ecart < marge:
+            return [{"gravite": "conseil", "quoi": f"carte d'action posée sur un sous-titre ({-ecart:.0f} px de chevauchement)",
+                     "ou": f"{max(s, appel['debut']):g}-{min(e, appel['fin']):g} s, carte y {appel['haut']}-{appel['bas']}, sous-titre y {y - d}-{y + d}",
+                     "action": "monter ou descendre la carte hors de la boîte du sous-titre (appel.hauteur_carte)"}]
+    return []
 
 
 def constats(f, script="", incrustes=(), effacements=(), textes_source=(), appel=None):
@@ -227,6 +241,7 @@ def constats(f, script="", incrustes=(), effacements=(), textes_source=(), appel
             out.append({"gravite": "conseil", "quoi": f"le sujet (personne) est coupé par le bord pendant {sj['touche_bord']:.0%} du plan",
                         "ou": f"plan {p['n']}, {p['debut']:g}-{p['fin']:g} s, centre du sujet à x = {sj['centre_x']:.0%}", "action": f"recentrer le cadre sur x = {sj['centre_x']:.0%} ou passer en cadre large"})
     out += sous_titres_lisibles(f, script, incrustes, effacements, textes_source, appel)
+    out += carte_sur_sous_titres(appel)
     vus_, uniques = set(), []
     for c in out:                                                      # un même constat n'est dit qu'une fois
         cle = (c["quoi"][:50], str(c["ou"])[:14])

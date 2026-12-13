@@ -4471,5 +4471,15 @@
   "motif": "actu ramenée",
   "depuis": "2026-12-14 03:00",
   "statut": "reglee"
+ },
+ "carte-position-gardee": {
+  "id": "carte-position-gardee",
+  "symptome": "Carte d'action posée sur les sous-titres (Lloris, Antonelli, Bakole du 12/12) et jamais signalée : la position calculée (haut, bas, sous-titres croisés) était écrasée par [de, à] à la fin de appel.ajouter.",
+  "regle": "La fiche garde la position complète de la carte ; le contrôle visuel compare la carte aux vraies boîtes des sous-titres et le signale avec les pixels de chevauchement.",
+  "garde": "appel.ajouter n'écrase plus un appel_pose complet ; regard.carte_sur_sous_titres dans regard.constats ; test test_carte_position_gardee.",
+  "etape": "controle",
+  "motif": "carte d'action posée sur un sous-titre",
+  "depuis": "2026-12-14 03:30",
+  "statut": "reglee"
  }
 }

@@ -306,7 +306,8 @@ def ajouter(mp4, v=None, mots=None):
             print("  appel à l'action non posé :", r.stderr[-300:], flush=True); return mp4
         sortie.replace(mp4)
     print(f"  appel : {t['action']} ({'dit' if t['dit'] else 'affiché'}, animé) de {a:.1f} à {b:.1f} s", flush=True)
-    if v is not None: v["appel_pose"] = [round(a, 2), round(b, 2)]   # 12/12 : le contrôle sait que ce texte-là est le nôtre
+    # 13/12 (#113) : la position calculée plus haut (haut, bas, sous-titres croisés) n'est plus écrasée par [de, à]
+    if v is not None and not isinstance(v.get("appel_pose"), dict): v["appel_pose"] = [round(a, 2), round(b, 2)]
     return mp4
 
 
