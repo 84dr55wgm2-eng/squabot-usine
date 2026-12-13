@@ -584,6 +584,12 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
         for i in idx:
             js.append(f'tl.fromTo("#w{i}",{{scale:.6,opacity:0}},{{scale:1,opacity:1,duration:.12,ease:"back.out(3)"}},{mots[i]["s"]:.2f});')
     if isinstance(v, dict): v["_sous"] = sous
+    if isinstance(v, dict) and v.get("format_nom"):      # 13/12 : format « rendez-vous » (formats_rdv.py), 3 s en haut
+        corps.append(f'<div id="rdv" style="position:absolute;top:70px;left:0;right:0;margin:0 auto;width:fit-content;padding:12px 34px;'
+                     f'background:rgba(0,0,0,.78);border:3px solid rgba(255,255,255,.9);border-radius:16px;font:58px Anton,Mont,sans-serif;letter-spacing:.06em;'
+                     f'color:#fff;white-space:nowrap;opacity:0">{_e(etiquette)}</div>')
+        js.append('tl.fromTo("#rdv",{y:-40,opacity:0},{y:0,opacity:1,duration:.3,ease:"back.out(2)"},.15);'
+                  'tl.to("#rdv",{opacity:0,duration:.3},3.2);')
     js.append('window.__timelines=window.__timelines||{};window.__timelines["root"]=tl;')
     return ("<!doctype html><html><head><meta charset=\"utf-8\"><style>"
             "@font-face{font-family:Noir;src:url(Noir.otf)}@font-face{font-family:Mono;src:url(Mono.ttf)}"
@@ -660,7 +666,7 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
     for f, _ in (STYLES[style].get("polices") or {}).values():      # polices d'identité de la chaîne
         shutil.copy(ICI / "polices" / f, projet / f)
     duree = _duree(fond_mp4)
-    (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, sources=sources))
+    (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, etiquette=str(v.get("format_nom") or "CLIPS X · LIVE").upper()[:28], sources=sources))
     sortie = dossier / "video.mp4"
     # Kinetograph (MIT, sans navigateur, ~1,6× plus rapide ici), sinon HyperFrames en secours
     kino = outils / "node_modules/.bin/kinetograph"
