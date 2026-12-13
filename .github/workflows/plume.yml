@@ -3,7 +3,7 @@ name: Étudier la plume des créateurs
 # et en tire une fiche de mécaniques que le rédacteur adapte. Chaque jour après la remise à zéro de Gemini gratuit (rattrapage), ou à la demande.
 on:
   schedule:
-    - cron: "23 9 * * *"
+    - cron: "28 9 * * *"
   workflow_dispatch:
     inputs:
       compte: {description: "Chaîne (vide = toutes)", required: false, default: ""}

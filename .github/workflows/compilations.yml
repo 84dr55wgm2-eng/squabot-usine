@@ -3,7 +3,7 @@ name: Compilations longues
 on:
   workflow_dispatch:
   schedule:
-    - cron: "23 9 * * 0"
+    - cron: "53 9 * * 0"
 permissions:
   contents: write
   actions: write

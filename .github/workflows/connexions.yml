@@ -3,7 +3,7 @@ name: État des connexions
 on:
   workflow_dispatch:
   schedule:
-    - cron: "11 */3 * * *"
+    - cron: "33 */6 * * *"
 permissions:
   contents: write
   actions: write

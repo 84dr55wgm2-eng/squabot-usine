@@ -4,7 +4,7 @@
 # data/analyse/vision_etat.json. Les journaux n'affichent que des noms de modèles et des notes.
 name: Yeux du bot (IA de vision)
 on:
-  schedule: [{cron: "43 3 * * *"}]
+  schedule: [{cron: "58 3 * * *"}]
   workflow_dispatch:
     inputs:
       locale: {description: "Essayer aussi les modèles locaux (oui/non)", required: false, default: "oui"}

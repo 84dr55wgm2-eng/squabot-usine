@@ -11,7 +11,7 @@ on:
       refaire: {description: "Id d'une vidéo à réécrire en essai (sinon : rédaction normale)", default: ""}
       comptes: {description: "Chaînes à écrire, séparées par des virgules (vide : toutes celles qui ont un créneau libre)", default: ""}
   schedule:
-    - cron: "13 * * * *"
+    - cron: "23 * * * *"
 permissions:
   contents: write
   actions: write

@@ -6,7 +6,7 @@ on:
     inputs:
       message: {description: "Texte à écrire (vide = récolter les réponses)", default: ""}
       rapport: {description: "« oui » = renvoyer maintenant le rapport STATS + MONTAGE (vidéos déposées dans le Drive)", default: ""}
-  schedule: [{cron: "*/5 * * * *"}]   # 08/12 : 12 tâches Gemini (~toutes les 5 min)
+  schedule: [{cron: "4,14,24,34,44,54 * * * *"}]   # 08/12 : 12 tâches Gemini (~toutes les 5 min)
 permissions: {contents: read, actions: write}
 # 11/12 : un renvoi de rapport lancé à la main attendait derrière la boucle et se faisait annuler par le passage suivant
 # (GitHub ne garde qu'un lancement en attente par groupe) : il a sa propre file, sans veille ni relance.

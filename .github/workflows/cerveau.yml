@@ -4,7 +4,7 @@ name: Cerveau (tournée de nuit)
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 2 * * *"     # nuit
+    - cron: "28 2 * * *"     # nuit
     - cron: "47 11 * * *"    # midi
 permissions:
   contents: write

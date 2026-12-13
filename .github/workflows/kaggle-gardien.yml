@@ -3,7 +3,7 @@ name: kaggle-gardien
 # en file d'attente depuis plus de 45 min est annulée par l'API officielle (plus jamais d'annulation à la main).
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "21 */3 * * *"
   workflow_dispatch:
     inputs:
       mode: {description: "menage, etat, essai (envoie une tâche test puis l'annule) ou variantes, variantes2", required: false, default: "menage"}

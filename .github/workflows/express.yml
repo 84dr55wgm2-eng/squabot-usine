@@ -4,7 +4,7 @@ name: Actu express
 on:
   workflow_dispatch:
   schedule:
-    - cron: "9,39 * * * *"
+    - cron: "16,46 * * * *"
 permissions:
   contents: write
   actions: write

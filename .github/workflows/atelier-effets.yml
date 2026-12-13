@@ -2,7 +2,7 @@
 # HyperFrames en gabarits verticaux, les rend, vérifie l'image et garde ceux qui marchent (habillage/effets/).
 name: Atelier d'effets (autonome)
 on:
-  schedule: [{cron: "17 */4 * * *"}]
+  schedule: [{cron: "48 */4 * * *"}]
   workflow_dispatch:
     inputs:
       n: {description: "Nombre d'effets à essayer", required: false, default: "12"}

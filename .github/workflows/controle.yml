@@ -3,7 +3,7 @@
 name: Contrôle des vidéos publiées
 on:
   workflow_dispatch:
-  schedule: [{cron: "17 11 * * *"}]      # chaque jour 6 h 17 à Ottawa
+  schedule: [{cron: "52 11 * * *"}]      # chaque jour 6 h 17 à Ottawa
 permissions:
   contents: read
 jobs:
