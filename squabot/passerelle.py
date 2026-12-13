@@ -1236,7 +1236,11 @@ def attente_ecriture(cid, creneau):
     if relais: return "expiree"
     # 09/12 (créateur : « il peut se donner à fond sur l'API et revenir par la passerelle plus tard ») : une demande sans
     # réponse = le chat Gemini est sans doute au bout de son forfait ; on le note pour passer par la clé API 3 h.
-    noter_sature("chat")
+    # 13/12 : avec le formulaire, Gemini est relancé à chaque demande ; une absence ne vaut plus 3 à 4 h de coupure mais
+    # 30 min, puis une nouvelle demande sert de sonde (s'il répond, il reprend la main).
+    if _formulaire():
+        noter_sature("chat", (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=30)).isoformat())
+    else: noter_sature("chat")
     return "expiree"
 
 
@@ -1294,7 +1298,9 @@ def chat_disponible(cid="", creneau=""):
     # 09/12 (créateur : les tâches Gemini ne peuvent ni tourner plus d'une fois par jour ni écrire dans le Doc) : le chat ne
     # répond plus tout seul. Il n'est consulté que si Gemini a répondu dans le Doc depuis moins de 3 h (le créateur est
     # en train de lui parler) ; sinon les IA gratuites et la clé API écrivent tout de suite, sans attendre 10 minutes pour rien.
-    if not gemini_recent(3): return False
+    # 13/12 : avec le formulaire, Gemini est réveillé par chaque demande ; attendre qu'il ait écrit récemment bloquait tout
+    # (pas de demande → pas de réponse → jamais « récent »).
+    if not gemini_recent(3) and not _formulaire(): return False
     if sature("api"): return True          # clé saturée : tout passe par le chat
     # 09/12 (créateur : « 40 min c'est trop long ») : une autre demande sans réponse depuis plus de 8 min = le chat ne
     # suit pas en ce moment → clé API tout de suite, sans attendre l'expiration de cette demande-ci.
@@ -1303,6 +1309,10 @@ def chat_disponible(cid="", creneau=""):
         if a.name.startswith("_"): continue
         try: le = datetime.datetime.fromisoformat(json.loads(a.read_text()).get("le"))
         except Exception: continue
+        # 13/12 (leçon gemini-coupe-par-une-vieille-demande) : une demande de 3 h 55 restée sans réponse a coupé Gemini pour
+        # TOUS les créneaux pendant 6 h (formulaire muet de 6 h 34 à 10 h 05, scripts écrits par les IA de secours). Une
+        # demande plus vieille que 30 min n'est plus « le chat ne suit pas en ce moment » : elle est retirée (gardée en orpheline).
+        if maintenant - le > datetime.timedelta(minutes=30): retirer(a, "trop vieille (30 min)"); continue
         if maintenant - le > datetime.timedelta(minutes=8): return False
     return zlib.crc32(f"{cid}{creneau}".encode()) % 3 != 0
 

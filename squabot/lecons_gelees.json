@@ -4381,5 +4381,15 @@
   "motif": "fabrication figée",
   "depuis": "2026-12-13 15:55",
   "statut": "reglee"
+ },
+ "gemini-coupe-par-une-vieille-demande": {
+  "id": "gemini-coupe-par-une-vieille-demande",
+  "symptome": "Le 13/12, le formulaire n'a rien envoyé à Gemini de 6 h 34 à 10 h 05 (Ottawa ; activité Workspace Studio vide) et les scripts ont été écrits par les IA de secours. Une demande de 3 h 55 restée sans réponse faisait répondre « non » à chat_disponible pour tous les créneaux, puis une absence de réponse a coupé Gemini 230 min.",
+  "regle": "Avec le formulaire, une demande sans réponse depuis plus de 30 min est retirée (gardée en orpheline) et ne bloque plus les autres ; une absence ne coupe Gemini que 30 min, la demande suivante sert de sonde ; Gemini n'a pas besoin d'avoir écrit récemment pour être sollicité.",
+  "garde": "passerelle.chat_disponible ; passerelle.attente_ecriture ; test_gemini_coupe_par_une_vieille_demande.",
+  "etape": "redaction",
+  "motif": "IA de secours au lieu de Gemini",
+  "depuis": "2026-12-13 16:20",
+  "statut": "reglee"
  }
 }
