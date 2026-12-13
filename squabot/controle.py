@@ -348,9 +348,32 @@ HORS_SUJET = re.compile(r"au lieu de montrer|[àa] la place (du|de la|des) vra|(
                         r"absence totale de clips? (de|du|des) (match|l.[ée]v[ée]nement|buts?)|ne sont pas pr[ée]sents? [àa] l.image", re.I)
 
 
+# 13/12 (Regragui, MrBeast, Declan Rice, Ninho) : l'IA de la planche classait « fait inventé » (grave, vidéo jetée) des défauts
+# d'image (« les 2 premières secondes sont une image figée ») ou un simple doute (« risque d'image sans rapport ou de fait
+# inventé »). Le classement doit se lire dans le texte : un fait faux nommé, sans doute. Sinon, défaut à corriger, pas à jeter.
+FAIT_FAUX = re.compile(r"invent|\bfaux\b|fausses?\b|inexact|erron|incorrect|contredit (l.actualit|les faits|la source|le script)|"
+                       r"n.existe pas|n.a jamais eu lieu|mauvais(?:e)? (?:score|nom|joueur|chiffre|date|club|ann[ée]e)|"
+                       r"alors que (?:l.image|le clip|la vid[ée]o|les images?) (?:montre|affiche)", re.I)
+DOUTE = re.compile(r"\brisque d|peut[- ]?[êe]tre|possiblement|probablement|pourrai[te]|[àa] v[ée]rifier|incertain", re.I)
+FOND = re.compile(r"invent|faux fait|fausse info|hors[- ]sujet|sans rapport|autre sujet", re.I)
+
+
+def nature_lue(quoi, nature=None):
+    """La nature donnée par l'IA, sauf un « fait inventé » que son texte ne montre pas (défaut d'image, doute) : à vérifier."""
+    n = str(nature or "").strip().lower()
+    if n == "fait-invente" and (not FAIT_FAUX.search(str(quoi)) or DOUTE.search(str(quoi))): return "a-verifier"
+    return n
+
+
 def grave_reel(quoi, nature=None):
     """Un défaut « grave » annoncé par une IA l'est-il selon la liste du créateur ? `nature` = le classement donné par l'IA."""
-    return str(nature or "").strip().lower() in NATURES_GRAVES or bool(VRAI_GRAVE.search(str(quoi)) or HORS_SUJET.search(str(quoi)))
+    q = str(quoi)
+    if nature_lue(q, nature) in NATURES_GRAVES: return True
+    if HORS_SUJET.search(q): return True
+    vus = [m.group(0) for m in VRAI_GRAVE.finditer(q)]
+    # un doute sur le fond (« risque d'image sans rapport ou de fait inventé ») n'est pas un défaut vu : à corriger, pas à jeter
+    if vus and DOUTE.search(q) and all(FOND.fullmatch(x) or FOND.match(x) for x in vus): return False
+    return bool(vus)
 
 
 DECLASSES = re.compile(r"^début flou")      # défauts de mesure qui jetaient et ne jettent plus (règle du 09/12) : voir publier.repecher

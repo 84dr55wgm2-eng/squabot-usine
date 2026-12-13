@@ -3941,5 +3941,15 @@
   "motif": "reponse-perdue",
   "depuis": "2026-12-13 03:45",
   "statut": "reglee"
+ },
+ "fait-invente-se-lit-dans-le-texte": {
+  "id": "fait-invente-se-lit-dans-le-texte",
+  "symptome": "Le 12 et le 13/12, l'IA qui regarde la planche classait « fait inventé » (défaut grave, vidéo jetée) des défauts qui n'en étaient pas : « les 2 premières secondes sont une image figée » (Regragui, MrBeast, Declan Rice) ou un simple doute (« risque d'image sans rapport ou de fait inventé », Ninho, où « avril 2028 » était la date du concert).",
+  "regle": "Le classement d'une IA se lit dans son texte : « fait inventé » n'est grave que si le texte nomme un fait faux (inventé, faux, erroné, contredit, la voix dit X alors que l'image montre Y) sans exprimer de doute (« risque de », « peut-être », « probablement »). Sinon le défaut est à corriger, pas à jeter. Les autres natures graves ne changent pas.",
+  "garde": "controle.nature_lue + grave_reel (FAIT_FAUX, DOUTE, FOND), rejoué par encore_grave et publier.repecher ; test_fait_invente_se_lit_dans_le_texte",
+  "etape": "controle",
+  "motif": "fausse-alerte",
+  "depuis": "2026-12-13 04:00",
+  "statut": "reglee"
  }
 }
