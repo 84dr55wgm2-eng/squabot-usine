@@ -253,6 +253,9 @@ def avancer_actu(pretes, maintenant):
         if not n or not quand or _longue(v): continue
         limite = maintenant.date() + datetime.timedelta(days=int(n))
         if quand.date() <= limite: continue
+        r = (comptes.get(v.get("compte")) or {}).get("rythme") or {}
+        plafond = max(6, 2 * int(r.get("videos_par_jour") or 3))      # ne jamais inonder demain (Glitch2fou : 10 en stock)
+        if sum(1 for c, k in pris if c == v["compte"] and k[:10] == str(limite)) >= plafond: continue
         q = quand.replace(year=limite.year, month=limite.month, day=limite.day)
         while (v["compte"], q.strftime("%Y-%m-%d %H:%M")) in pris: q += datetime.timedelta(minutes=20)
         pris.discard((v["compte"], v.get("date_prevue", "")[:16]))

@@ -10648,3 +10648,16 @@ def test_actu_avancee_a_demain(tmp_path, monkeypatch):
     assert vs[0][1]["date_prevue"] == "2026-12-14 09:20"      # 09:00 déjà pris demain
     assert vs[1][1]["date_prevue"] == "2026-12-14 09:00"
     assert vs[2][1]["date_prevue"] == "2026-12-16 09:00"      # chaîne sans avance : inchangée
+
+
+def test_actu_avancee_sans_inonder(tmp_path, monkeypatch):
+    """13/12 : la remontée de l'actu ne met jamais plus de max(6, 2 × videos_par_jour) vidéos le même jour."""
+    import datetime
+    from squabot import publier, config
+    monkeypatch.setattr(config, "comptes", lambda: {"c": {"rythme": {"avance_jours": 1, "videos_par_jour": 3}}})
+    m = datetime.datetime(2026, 12, 13, 21, 0, tzinfo=publier.PARIS)
+    vs = []
+    for i in range(10):
+        d = tmp_path / str(i); d.mkdir(); vs.append((d, {"id": str(i), "compte": "c", "date_prevue": f"2026-12-{15 + i // 3} 0{i % 3 + 7}:00"}))
+    publier.avancer_actu(vs, m)
+    assert sum(v["date_prevue"].startswith("2026-12-14") for _, v in vs) == 6
