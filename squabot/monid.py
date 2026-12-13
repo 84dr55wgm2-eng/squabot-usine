@@ -130,11 +130,19 @@ def appeler(action, corps, envoyer=None):
         g = str(corps.get("provider") or "sft")
         j, h = reste(g)
         if j <= 0 or h <= 0: return 0, "limite gratuite atteinte"
+        if bloque(_acces(corps)): return 0, "limite gratuite atteinte pour cet accès"
         _noter(g)
     if envoyer: code, rep = envoyer(action, corps)
     else: code, rep = _http(action, corps, cle)
-    if action == "run" and code == 429: _bloquer(str(corps.get("provider") or "sft"), rep)
+    # 13/12 : la limite de Monid est PAR ACCÈS (recherche TikTok : « retry after 49418 s », recherche 𝕏 : 57731 s) ;
+    # un refus de la recherche ne bloque plus la lecture des comptes (veille muette 19 h le 13/12)
+    if action == "run" and code == 429: _bloquer(_acces(corps), rep)
     return code, rep
+
+
+def _acces(corps):
+    """Clé de blocage d'un accès Monid : fournisseur + adresse (« sft/free/tiktok/search »)."""
+    return str(corps.get("provider") or "sft") + str(corps.get("endpoint") or "")
 
 
 def _http(action, corps, cle):

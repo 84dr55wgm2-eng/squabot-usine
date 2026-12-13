@@ -4491,5 +4491,15 @@
   "motif": "actu sportive périmée",
   "depuis": "2026-12-14 04:30",
   "statut": "reglee"
+ },
+ "monid-blocage-par-acces": {
+  "id": "monid-blocage-par-acces",
+  "symptome": "La veille TikTok et Instagram n'a rien lu pendant 19 h le 13/12 : un refus de la recherche TikTok (« retry after 49418 s ») avait bloqué tout le fournisseur Monid, lecture des comptes comprise.",
+  "regle": "La limite gratuite de Monid est par accès : un refus ne bloque que l'adresse refusée, les autres accès du même fournisseur continuent.",
+  "garde": "monid.appeler bloque et vérifie la clé fournisseur + adresse (monid._acces) ; tests test_compteur_monid_par_passage et test_monid_blocage_par_acces.",
+  "etape": "veille",
+  "motif": "veille réseaux : réserve gratuite atteinte",
+  "depuis": "2026-12-14 05:20",
+  "statut": "reglee"
  }
 }
