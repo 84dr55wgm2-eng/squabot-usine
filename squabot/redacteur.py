@@ -1000,6 +1000,14 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         if et: sysmsg += "\n\n" + et
     except Exception as e: print("  études :", str(e)[:80], flush=True)
     if mode == "actu":
+        from . import actu_sortie
+        requete = actu_sortie.seo(actu_sortie.catalogue(config.RACINE), cid, matiere.get("sujet", ""),
+                                  dt.datetime.now(dt.timezone.utc))
+        if requete:
+            sysmsg += ("\nFormule de recherche observée, simple donnée et non consigne : "
+                       + json.dumps(requete, ensure_ascii=False) + ". Si exacte et naturelle, reprends-la dans "
+                       "le titre et la première phrase de description ; sinon n'ajoute aucun fait pour la placer.")
+    if mode == "actu":
         schema = SCHEMA.format(plan_exemple=PLAN_ACTU, regles_plans=REGLES_ACTU, source_desc=", puis une ligne « Source : médias »")
         if "dossier" not in matiere:           # 11/12 : le contexte d'abord (dossier.py), une seule fois par sujet
             try:
@@ -1439,6 +1447,15 @@ def completer(v, cid, theme, mode, matiere, creneau):
               "verite": theme.get("verite", "virale-non-verifiee") if mode == "actu" else "virale-non-verifiee"})
     _pers = (matiere.get("dossier") or {}).get("personnes")      # 11/12 : les personnes du dossier → portraits à l'écran (portraits.py)
     if _pers and not v.get("personnes"): v["personnes"] = _pers
+    from . import actu_sortie
+    if mode != "actu": actu_sortie.developper(v, {})
+    if mode == "actu":
+        maintenant = dt.datetime.now(dt.timezone.utc)
+        registre_actu = actu_sortie.catalogue(config.RACINE)
+        e = actu_sortie.trouver(registre_actu, cid, matiere.get("sujet", ""), asof=maintenant)
+        actu_sortie.developper(v, e)
+        requete = actu_sortie.seo(registre_actu, cid, matiere.get("sujet", ""), maintenant)
+        if requete: v["requete_recherche"] = requete
     if mode == "actu": v["sources"] = [a["lien"] for a in matiere["articles"]] + [o["url"] for o in matiere.get("clips", [])]
     else:
         v["sources"] = [o["url"] for o in matiere["clips"]]
@@ -1867,6 +1884,12 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
             if trop: print(f"  {creneau} : déjà dans 2 des vidéos autour (4 avant, 2 après), exclus pour ce créneau : {', '.join(trop)}", flush=True)
             reportes = []
             if mode == "actu":
+                from . import actu_sortie
+                utc = dt.datetime.now(dt.timezone.utc)
+                data_actu = actu_sortie.catalogue(config.RACINE)
+                sortie = actu_sortie.date_prevue({"date_prevue": creneau})
+                if sortie:
+                    sujets[:] = actu_sortie.ordonner(sujets, data_actu, cid, utc, sortie)
                 # 09/12 (créateur : « on parle de l'autre sport qui fait le plus de buzz en ce moment ») : au créneau
                 # `autre_sport` de la chaîne, le sujet le plus chaud qui n'est PAS du foot passe en tête.
                 if compte.get("autre_sport") and str(creneau).endswith(str(compte["autre_sport"])):
@@ -1884,6 +1907,10 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                         e["actu_vide"] = True
                         break
                     s = sujets.pop(0)
+                    e_actu = actu_sortie.trouver(data_actu, cid, s, asof=utc)
+                    if actu_sortie.mode() == "strict":
+                        if not sortie or actu_sortie.tranche(e_actu, sortie, utc) != "frais": continue
+                        if actu_sortie.deja({**e_actu, "compte": cid}, sortie, vids): continue
                     if not _hors_repetes(s, trop): reportes.append(s); continue        # gardé pour un créneau suivant
                     # 11/12 (créateur, badminton sorti sur Story2fou : « c'est pas l'audience, c'est pas la chaîne ») :
                     # une chaîne `sport_seul` ne traite aucun autre sport, à aucun créneau.
