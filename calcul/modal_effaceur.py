@@ -10,8 +10,12 @@ import os
 import sys
 import modal
 
-MODELE_URL = "https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx"
-MODELE_SHA = "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2"
+# 13/12 : le LaMa d'OpenCV utilisé sur le processeur (inpainting_lama_2025jan.onnx, empreinte 7df918ac…fdf2) est
+# quantifié en int8 ; sur la carte, onnxruntime-gpu refuse ses nœuds DequantizeLinear (« Unsupported quantization type »).
+# La carte prend donc le même big-lama exporté en fp32 (Carve/LaMa-ONNX, Apache-2.0, 512×512, opset 17).
+MODELE_URL = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx"
+MODELE_SHA = "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6"
+MODELE_PROCESSEUR_SHA = "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2"   # squabot/effaceur.py
 CARTE = os.environ.get("SQUABOT_EFFACEUR_CARTE") or "T4"
 
 app = modal.App("squabot-effaceur")
@@ -47,6 +51,9 @@ class Remplisseur:
         rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         im = (rgb.astype(np.float32) / 255.0).transpose(2, 0, 1)[None]
         m = (trou > 127).astype(np.float32)[None, None]
-        o = self.s.run(None, {"image": im, "mask": m})[0][0].transpose(1, 2, 0)
+        noms = [i.name for i in self.s.get_inputs()]
+        nm = next((n for n in noms if "mask" in n.lower()), noms[-1]); ni = next(n for n in noms if n != nm)
+        o = self.s.run(None, {ni: im, nm: m})[0][0].transpose(1, 2, 0)
+        if float(o.max()) <= 1.5: o = o * 255.0            # selon l'export, sortie 0–1 ou 0–255
         out = cv2.cvtColor(np.clip(o, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
         return cv2.imencode(".png", out)[1].tobytes()

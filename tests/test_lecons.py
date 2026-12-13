@@ -10227,7 +10227,9 @@ def test_effaceur_sur_carte(tmp_path, monkeypatch):
     assert effaceur.modele() is None
     # même modèle des deux côtés, et la fabrication a Modal et ses clés
     moteur = pathlib.Path(effaceur.__file__).resolve().parents[1]
-    assert effaceur.MODELE_SHA in (moteur / "calcul" / "modal_effaceur.py").read_text()
+    carte = (moteur / "calcul" / "modal_effaceur.py").read_text()
+    assert effaceur.MODELE_SHA in carte                     # le modèle du processeur est nommé (même big-lama)
+    assert "lama_fp32.onnx" in carte and "1faef5301d78db7d" in carte   # 13/12 : la carte refuse le modèle quantifié int8
     w = (moteur / ".github" / "workflows" / "fabriquer.yml").read_text()
     assert "modal==" in w and "MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}" in w
     yaml.safe_load(w)
