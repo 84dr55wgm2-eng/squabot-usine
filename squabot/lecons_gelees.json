@@ -4051,5 +4051,25 @@
   "motif": "fait-invente",
   "depuis": "2026-12-13 05:40",
   "statut": "reglee"
+ },
+ "plan-a-ponctuation": {
+  "id": "plan-a-ponctuation",
+  "symptome": "Relais du 13/12 (biathlon, WTF Club) : deux plans dont les premiers mots contenaient « : » ou « ? » isolés (typographie française : « Verdict : resté entre ») étaient retirés en silence à la préparation ; le plan d'avant durait 11 s et chevauchait un autre passage du même clip : script refusé.",
+  "regle": "Les premiers mots d'un plan se comparent au script sans la ponctuation, des deux côtés : un signe isolé (« : », « ? », « ! ») n'est pas un mot.",
+  "garde": "redacteur.completer, controle.parts et qualite (plans retrouvés) ne gardent que les mots non vides avant de comparer.",
+  "etape": "ecriture",
+  "motif": "plan-introuvable",
+  "depuis": "2026-12-13 06:00",
+  "statut": "reglee"
+ },
+ "multisport-tous-les-sports": {
+  "id": "multisport-tous-les-sports",
+  "symptome": "Relais du 13/12 : un script sur le biathlon (Perrot déclassé au Grand-Bornand) était refusé « hors sujet » pour WTF Club, chaîne multisport : « biathlon » manquait aux mots du thème. Le sujet était passé par « sprint », le script tombait.",
+  "regle": "WTF Club reconnaît tout sport grand public hors foot : sports d'hiver (biathlon, ski de fond, patinage, luge…), de combat, de raquette, olympiques. Un sport choisi par le rédacteur ne peut pas être jugé hors sujet par le contrôle.",
+  "garde": "themes/multisport.yaml (mots_requis) + test qui passe en revue les sports grand public.",
+  "etape": "ecriture",
+  "motif": "hors-sujet",
+  "depuis": "2026-12-13 06:00",
+  "statut": "reglee"
  }
 }

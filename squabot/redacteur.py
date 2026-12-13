@@ -1304,7 +1304,9 @@ def completer(v, cid, theme, mode, matiere, creneau):
     from .voix import _norm
     script = "\n".join(l.strip() for l in str(v.get("script") or "").split("\n") if l.strip())
     v["script"] = script
-    mots = [_norm(m) for m in script.split()]
+    # 13/12 (leçon plan-a-ponctuation) : « Verdict : resté » — le « : » isolé n'est pas un mot ; le garder dans la liste
+    # faisait rater « a » et le plan était retiré en silence (plan voisin de 11 s, chevauchement bloquant).
+    mots = [x for x in (_norm(m) for m in script.split()) if x]
     plans, pos = [], 0
     durees = {o["url"]: (o["vu"].get("medias") or [{}])[0].get("duree") or 60 for o in matiere.get("clips", [])}
     for k, p in enumerate(v.get("plans") or []):

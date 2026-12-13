@@ -445,7 +445,7 @@ def parts(v):
     """(part du script dite sur une image fixe, part dite sur nos cartes animées). 12/12 : une carte animée (plan « motion »)
     n'est pas une photo zoomée ; avant, elle comptait comme image fixe (Olise : 35 % « d'images fixes » pour 3 cartes)."""
     from .voix import _norm
-    mots = [_norm(m) for m in (v.get("script") or "").split()]
+    mots = [x for x in (_norm(m) for m in (v.get("script") or "").split()) if x]   # leçon plan-a-ponctuation
     pos = []
     for p in v.get("plans") or []:
         c = [_norm(x) for x in str(p.get("a", "")).split() if _norm(x)][:3]

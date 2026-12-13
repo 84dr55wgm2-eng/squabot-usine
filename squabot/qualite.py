@@ -190,7 +190,7 @@ def controler(v, autres=()):
     if lignes and len(lignes[0].split()) > 10: cons.append(f"accroche trop longue : {len(lignes[0].split())} mots (10 max)")
     if script and v.get("plans"):            # chaque plan et chaque tampon doivent se retrouver dans le script
         from .voix import _norm
-        mots_s = [_norm(m) for m in script.split()]
+        mots_s = [x for x in (_norm(m) for m in script.split()) if x]   # leçon plan-a-ponctuation
         def present(frag, depuis=0):
             cible = [_norm(x) for x in frag.split() if _norm(x)]
             if not cible: return depuis
