@@ -1,0 +1,148 @@
+"""L'effaceur de sous-titres sur une carte Modal (13/12, leçon effaceur-sur-carte).
+
+En fabrication, l'effaceur retombait presque toujours sur le flou : 3,5 s de remplissage LaMa par image sur les 4 cœurs
+du serveur GitHub (« calcul trop long (234 s) → flou »). Ici le remplissage passe sur une carte T4 Modal
+(calcul/modal_effaceur.py), dans une application éphémère ouverte au premier besoin et fermée à la fin de la fabrication.
+
+Gratuit tant qu'on reste dans le crédit offert : la carte est comptée dans data/analyse/gpu.json (comme le gros œil),
+avec un plafond à part par jour, et le gros œil garde la priorité sur le mois. Sans clé, sans crédit, ou si la carte ne
+répond pas : None, et l'effaceur reste sur le processeur (puis le flou) exactement comme avant. Rien n'est imprimé
+d'autre que des durées et des noms d'erreur (journaux publics).
+"""
+import atexit, datetime as dt, importlib.util, json, os, threading, time
+
+import numpy as np
+import cv2
+
+from . import config, oeil_gpu
+
+PLAFOND_JOUR_S = int(os.environ.get("SQUABOT_EFFACEUR_JOUR_S") or 1500)   # 25 min de carte par jour pour l'effaceur
+PLAFOND_MOIS_H = 20                 # au-delà (tout compris), la carte reste au gros œil (plafond général : oeil_gpu.PLAFOND_H)
+LATENCE_MAX = 2.0                   # s par remplissage : plus lent que ça, la carte n'apporte rien
+NOM = "effaceur"
+_ETAT = {"tente": False, "distant": None}
+_VERROU = threading.Lock()
+
+
+def consomme_jour(jour=None):
+    """Secondes de carte de l'effaceur ce jour-là (UTC)."""
+    jour = jour or dt.datetime.utcnow().strftime("%Y-%m-%d")
+    try: h = json.loads(oeil_gpu._journal().read_text())
+    except Exception: h = []
+    return sum(x.get("secondes", 0) for x in h if x.get("modele") == NOM and str(x.get("quand", "")).startswith(jour))
+
+
+def disponible():
+    if os.environ.get("SQUABOT_EFFACEUR_GPU", "1") == "0": return False
+    if not (os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET")): return False
+    try: import modal  # noqa: F401
+    except Exception: return False
+    return oeil_gpu.consomme() < PLAFOND_MOIS_H * 3600 and consomme_jour() < PLAFOND_JOUR_S
+
+
+def noter(secondes, ok, carte=None):
+    """Ajoute la durée de carte au journal commun (même verrou que le gros œil)."""
+    with oeil_gpu._VERROU:
+        f = oeil_gpu._journal()
+        try: h = json.loads(f.read_text())
+        except Exception: h = []
+        h.append({"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": round(secondes),
+                  "carte": carte or os.environ.get("SQUABOT_EFFACEUR_CARTE") or "T4", "modele": NOM, "ok": bool(ok)})
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(h[-2000:], ensure_ascii=False, indent=0))
+
+
+def _module():
+    f = oeil_gpu.MOTEUR / "calcul" / "modal_effaceur.py"
+    spec = importlib.util.spec_from_file_location("modal_effaceur", f)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+class Distant:
+    """Remplisseur LaMa sur la carte : même appel que effaceur.Lama (image 512×512 BGR, trou 512×512) → image BGR."""
+    def __init__(self, module=None):
+        m = module or _module()
+        self.ctx = m.app.run(); self.ctx.__enter__()
+        self.t0 = time.time(); self.appels = 0; self.ferme = False
+        try:
+            self.r = m.Remplisseur()
+            self.fournisseur = str(self.r.fournisseur.remote())
+            if "CUDA" not in self.fournisseur: raise RuntimeError(f"carte sans CUDA ({self.fournisseur})")
+        except Exception:
+            self.fermer(ok=False); raise
+        atexit.register(self.fermer)
+
+    def __call__(self, img_bgr, trou):
+        a = cv2.imencode(".png", img_bgr)[1].tobytes(); b = cv2.imencode(".png", trou)[1].tobytes()
+        o = self.r.remplir.remote(a, b); self.appels += 1
+        return cv2.imdecode(np.frombuffer(o, np.uint8), cv2.IMREAD_COLOR)
+
+    def fermer(self, ok=True):
+        if self.ferme: return
+        self.ferme = True
+        try: self.ctx.__exit__(None, None, None)
+        except Exception: pass
+        # la carte reste allumée ~60 s après le dernier appel (scaledown_window) : comptée aussi
+        secondes = time.time() - self.t0 + 60
+        try: noter(secondes, ok and self.appels > 0)
+        except Exception: pass
+        print(f"  effaceur sur carte : {self.appels} remplissages, ~{secondes:.0f} s de carte comptées", flush=True)
+
+
+def remplisseur():
+    """Le remplisseur sur carte (ouvert une seule fois par fabrication), ou None : l'effaceur reste alors sur le processeur."""
+    with _VERROU:
+        if _ETAT["tente"]: return _ETAT["distant"]
+        _ETAT["tente"] = True
+        if not disponible(): return None
+        t = time.time()
+        try:
+            d = Distant()
+            ta = time.time(); d(np.zeros((512, 512, 3), np.uint8), np.zeros((512, 512), np.uint8)); lat = time.time() - ta
+            if lat > LATENCE_MAX:
+                d.fermer(ok=False); print(f"  effaceur sur carte : {lat:.1f} s par remplissage, trop lent → processeur", flush=True)
+                return None
+            print(f"  effaceur sur carte : prête en {ta - t:.0f} s, {lat:.2f} s par remplissage", flush=True)
+            d.latence = lat; _ETAT["distant"] = d
+        except Exception as e:
+            print(f"  effaceur sur carte : indisponible ({type(e).__name__}) → processeur", flush=True)
+        return _ETAT["distant"]
+
+
+def essai(url, longueur=4.0):
+    """Banc réel (atelier « Effaceur sur carte (essai) ») : un clip public sous-titré, effacé sur la carte ; planche
+    avant/après et chiffres rangés dans le dépôt privé (data/analyse/essais/effaceur/). Journal public : chiffres seuls."""
+    import hashlib, tempfile
+    from pathlib import Path
+    from . import effaceur, passages, x
+    d = Path(tempfile.mkdtemp(prefix="eff_"))
+    fichiers = [Path(f) for f in (x.telecharger(url, d / "src") or []) if str(f).endswith(".mp4")]
+    if not fichiers: print("  essai : clip introuvable", flush=True); return None
+    mp4 = fichiers[0]
+    zones = passages.zones_effacees(mp4, 0.0, fenetre=30.0)
+    if not zones: print("  essai : aucun sous-titre repéré", flush=True); return None
+    debut = max(0.0, min(z[0] for z in zones))
+    zones = passages.zones_effacees(mp4, debut, fenetre=longueur + 1)
+    t = time.time()
+    propre = effaceur.nettoyer(str(mp4), debut, longueur, zones, d, fps=30)
+    r = {"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": round(time.time() - t, 1),
+         "zones": len(zones), "carte": getattr(_ETAT.get("distant"), "fournisseur", None),
+         "journal": effaceur.JOURNAL[-1] if effaceur.JOURNAL else None}
+    print(f"  essai : {r['zones']} zones, {r['secondes']} s, issue {(r['journal'] or {}).get('issue')}, "
+          f"carte {'oui' if r['carte'] else 'non'}", flush=True)
+    sortie = config.RACINE / "data" / "analyse" / "essais" / "effaceur"; sortie.mkdir(parents=True, exist_ok=True)
+    nom = hashlib.sha1(url.encode()).hexdigest()[:8]
+    if propre:
+        lignes = []
+        for k in (0.5, longueur / 2, longueur - 0.5):
+            av = next(effaceur.images(str(mp4), debut + k, 0.04, 25, effaceur.taille(str(mp4))), None)
+            ap = next(effaceur.images(propre, k, 0.04, 25, effaceur.taille(propre)), None)
+            if av is None or ap is None: continue
+            h = 640; f = lambda im: cv2.resize(im, (int(im.shape[1] * h / im.shape[0]), h))
+            lignes.append(np.hstack([f(av), np.full((h, 8, 3), 255, np.uint8), f(ap)]))
+        if lignes: cv2.imwrite(str(sortie / f"planche-{nom}.jpg"), np.vstack(lignes), [cv2.IMWRITE_JPEG_QUALITY, 88])
+    (sortie / f"essai-{nom}.json").write_text(json.dumps({**r, "url": url}, ensure_ascii=False, default=str))
+    d_ = _ETAT.get("distant")
+    if d_: d_.fermer()
+    return r

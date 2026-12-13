@@ -95,6 +95,8 @@ jobs:
         run: |
           bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg espeak-ng
           pip install -r requirements.txt
+          # 13/12 (leçon effaceur-sur-carte) : l'effaceur de sous-titres remplit sur une carte Modal (squabot/effaceur_gpu.py)
+          pip install -q modal==1.6.4
           # 11/12 : la miniature est composée par un navigateur (polices modernes) ; on se sert du Chrome de la machine
           pip install -q playwright==1.65.3
           echo "SQUABOT_CHROMIUM=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
@@ -154,6 +156,8 @@ jobs:
           X_CT0: ${{ secrets.X_CT0 }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}

@@ -4241,5 +4241,15 @@
   "motif": "relais fantôme",
   "depuis": "2026-12-13 12:35",
   "statut": "reglee"
+ },
+ "effaceur-sur-carte": {
+  "id": "effaceur-sur-carte",
+  "symptome": "En fabrication, l'effaceur de sous-titres retombait presque toujours sur le flou : 3,5 s de remplissage LaMa par image sur les 4 cœurs du serveur GitHub (« calcul trop long (234 s) → flou », fabrication du 13/12). Les sous-titres d'autres médias restaient donc floutés, l'aspect amateur que le créateur avait refusé.",
+  "regle": "Le remplissage de l'effaceur passe sur une carte Modal (T4, application éphémère ouverte au premier sous-titre à effacer et fermée en fin de fabrication). La lecture du texte, le masque, la plaque propre et la relecture restent sur le serveur. Sans clé, sans crédit ou si la carte est lente : le processeur, puis le flou, comme avant.",
+  "garde": "effaceur.modele() essaie effaceur_gpu.remplisseur() d'abord et cale APPEL sur la vraie durée mesurée ; carte comptée dans gpu.json (modele « effaceur ») avec un plafond par jour (25 min) et le mois laissé d'abord au gros œil (20 h) ; carte sans CUDA ou plus lente que 2 s par remplissage refusée ; fabriquer.yml reçoit modal et ses clés ; même modèle LaMa (empreinte) des deux côtés.",
+  "etape": "fabrication",
+  "motif": "sous-titres floutés au lieu d'effacés",
+  "depuis": "2026-12-13 13:35",
+  "statut": "reglee"
  }
 }

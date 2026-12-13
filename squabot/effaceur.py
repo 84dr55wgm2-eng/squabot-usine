@@ -72,6 +72,13 @@ class Lama:
 
 def modele():
     if not _MODELE:
+        # 13/12 (leçon effaceur-sur-carte) : la carte Modal d'abord (~0,05 s par remplissage au lieu de 3,5 s), sinon le processeur
+        try:
+            from . import effaceur_gpu
+            d = effaceur_gpu.remplisseur()
+        except Exception: d = None
+        if d is not None:
+            APPEL[0] = max(0.05, float(getattr(d, "latence", 0.3))); _MODELE.append(d); return d
         f = chemin_modele()
         try: _MODELE.append(Lama(f) if f else None)
         except Exception as e:
