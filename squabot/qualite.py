@@ -78,6 +78,16 @@ def theme_de(v):
     return v.get("theme") or config.comptes().get(v.get("compte"), {}).get("theme")
 
 
+def fourchette_mots(v, fmt=None):
+    """13/12 (leçon longueur-meme-source) : la fourchette de mots d'un Short, lue à la même source que la consigne
+    d'écriture du rédacteur : réglage de la chaîne, puis du thème, puis de la stratégie. Avant, le contrôle ignorait le
+    réglage de la chaîne : LE BALLON écrit 55 à 95 mots (11/12) et le contrôle en exigeait 65, scripts refusés à tort."""
+    fmt = fmt or STRATEGIE["durees"]["short"]
+    c = config.comptes().get(v.get("compte"), {}) or {}
+    th = config.themes().get(theme_de(v), {}) or {}
+    return tuple(c.get("mots") or th.get("mots") or fmt["mots"])
+
+
 def hors_theme(v):
     """Les règles de SUJET de la chaîne, vérifiables sans fabrication : titre interdit, mot du thème obligatoire, sujet
     d'une autre chaîne. 12/12 : sert aussi au rédacteur, qui les rejoue sur son stock avant de compter ses créneaux."""
@@ -108,7 +118,7 @@ def controler(v, autres=()):
     n = len(script.split())
     fmt = STRATEGIE["durees"]["short"]
     if v.get("format", "short") == "short":
-        lo, hi = (config.themes().get(theme_de(v), {}) or {}).get("mots") or fmt["mots"]   # 03/12 : 25-35 s par thème
+        lo, hi = fourchette_mots(v, fmt)   # 13/12 (leçon longueur-meme-source) : comme la consigne d'écriture
         if any(p.get("pause") for p in v.get("plans") or []) or any((w or {}).get("x") for p in v.get("plans") or [] for w in p.get("visuels") or []):
             lo = min(lo, 45)                                    # vidéo de clips : la durée vient des clips et des pauses
         if v.get("court") or v.get("experience") == {"variable": "duree", "valeur": "court"}: lo = min(lo, 40)                    # clip source court : vidéo courte plutôt que des images figées

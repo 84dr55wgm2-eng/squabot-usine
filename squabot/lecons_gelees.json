@@ -4151,5 +4151,15 @@
   "motif": "rejet hors du décideur unique",
   "depuis": "2026-12-13 13:10",
   "statut": "reglee"
+ },
+ "longueur-meme-source": {
+  "id": "longueur-meme-source",
+  "symptome": "Le rédacteur demandait à Gemini « Script de 55 à 95 mots » pour LE BALLON (réglage de la chaîne, 11/12), mais le contrôle ne lisait que le thème puis la stratégie et exigeait 65 mots : des scripts de 55 à 64 mots étaient refusés « trop court (minimum 65) » (Kane, Diogo Jota, 13/12).",
+  "regle": "Le contrôle lit la fourchette de mots à la même source que la consigne d'écriture : réglage de la chaîne, puis du thème, puis de la stratégie. Une consigne et son contrôle ne lisent jamais deux réglages différents.",
+  "garde": "qualite.fourchette_mots (chaîne → thème → stratégie), appelée par qualite.controler ; tests/test_lecons.py::test_longueur_meme_source vérifie l'ordre, un script de 58 mots accepté et un de 50 refusé « minimum 55 », et que le rédacteur lit la même source.",
+  "etape": "controle",
+  "motif": "script trop court",
+  "depuis": "2026-12-13 09:45",
+  "statut": "reglee"
  }
 }
