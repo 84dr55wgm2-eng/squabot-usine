@@ -733,7 +733,10 @@ def vertical(f, d, vis, duree):
         if not large:
             large, m2 = plusieurs_au_premier_plan(str(f), float(debut), duree)
             if large: mesure = m2; print(f"  cadre large : {m2['combien']} personnes de premier plan ne tiennent pas dans le vertical ({m2})", flush=True)
-    sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large2' if large else ''}_s3{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if passages.BANDES.get(str(f)) else ''}.mp4"
+    sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large2' if large else ''}_s3{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if zones_txt else ''}.mp4"
+    if zones_txt:
+        signature = hashlib.sha1(repr(zones_txt).encode()).hexdigest()[:10]
+        sortie = sortie.with_name(sortie.stem + "_" + signature + sortie.suffix)
     if src != str(f): sortie = sortie.with_name(sortie.stem + "_ef" + sortie.suffix)
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix

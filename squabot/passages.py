@@ -13,12 +13,35 @@ ANGLAIS = re.compile(r"\b(the|you|and|to|is|it|that|what|this|of|my|your|are|was
 
 
 
+def _phrase_compacte(x):
+    """L'OCR peut coller tous les mots d'un sous-titre latin très large."""
+    txt = str(x.get("texte", "")).strip()
+    b = x.get("boite")
+    if not b or len(txt.split()) != 1 or any(c in txt for c in "@#:/"):
+        return False
+    x0, y0, x1, y1 = map(float, b)
+    if not (x1 - x0 >= 0.40 and 0.42 <= (x0 + x1) / 2 <= 0.58
+            and 0.40 <= (y0 + y1) / 2 <= 0.93 and 0.018 <= y1 - y0 <= 0.12
+            and 0.02 <= x0 < x1 <= 0.98 and float(x.get("conf") or 0) >= 0.8):
+        return False
+    lettres = re.sub(r"[^A-Za-z]", "", txt)
+    if len(lettres) < 11 or sum(c.isupper() for c in lettres) < 0.8 * len(lettres):
+        return False
+    phrase = lettres.upper()
+    # Une ponctuation de fin ou deux ancres de langue visibles, pas un nom/logo en majuscules.
+    ponctue = any(c in txt[-3:] for c in ".!?…")
+    entete = re.match(r"(I?YOU|IWE|THIS|THAT|THEY|WE|TU|VOUS|ELLE|THE)", phrase)
+    ancres = bool(entete and re.search(r"WERE|ARE|WAS|HAVE|WILL|MY|YOUR|EST|ETAIS|SONT", phrase[entete.end():]))
+    return ponctue or ancres
+
+
 def sous_titre(x):
     """Texte lu à l'écran qui est un sous-titre incrusté de la source, quelle que soit sa langue (05/12 : extrait Brut
     sous-titré en français mêlé à nos sous-titres, Pedro Pascal) : phrase anglaise, ou ≥ 2 mots centrés dans la
     moitié basse / le milieu de l'image (là où vont nos sous-titres)."""
     txt = str(x.get("texte", "")); mots = txt.split()
     if len(mots) >= 4 and len(ANGLAIS.findall(txt)) >= 2: return True
+    if _phrase_compacte(x): return True
     pos = x.get("pos")
     # 07/12 (leçon sous-titres-cjk : chinois sous le pick-up GTA, le pamplemousse, le bœuf siphonné) : une phrase en
     # chinois, japonais ou coréen n'a pas d'espaces — on compte ses caractères, pas ses mots ; et les sous-titres d'une
@@ -672,6 +695,7 @@ def _reperer(mp4, textes, ratio):
     else: LEGENDES.pop(mp4, None)
     eff = sorted({str(x.get("texte", "")) for x in st + leg if len(str(x.get("texte", ""))) >= 4})
     if eff: TEXTES_EFFACES[mp4] = eff
+    else: TEXTES_EFFACES.pop(mp4, None)
     _SOUS[str(mp4)] = sorted(set(ang) | set(sous) | {float(x["t"]) for x in st})   # 12/12 : pour glisser hors des sous-titres
     return ang, sous
 

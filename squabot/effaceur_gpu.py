@@ -18,6 +18,8 @@ from . import config, oeil_gpu
 
 PLAFOND_JOUR_S = int(os.environ.get("SQUABOT_EFFACEUR_JOUR_S") or 1500)   # 25 min de carte par jour pour l'effaceur
 PLAFOND_MOIS_H = 20                 # au-delà (tout compris), la carte reste au gros œil (plafond général : oeil_gpu.PLAFOND_H)
+DELAI_DEMARRAGE = 60
+DELAI_IMAGE = 8
 LATENCE_MAX = 2.0                   # s par remplissage : plus lent que ça, la carte n'apporte rien
 NOM = "effaceur"
 _ETAT = {"tente": False, "distant": None}
@@ -46,18 +48,18 @@ def pret():
     if not disponible(): return False
     try: h = json.loads(oeil_gpu._journal().read_text())
     except Exception: return False
-    miens = [x for x in h if x.get("modele") == NOM]
+    miens = [x for x in h if x.get("modele") == NOM and x.get("motif") != "sans_rendu"]
     return bool(miens) and bool(miens[-1].get("ok"))
 
 
-def noter(secondes, ok, carte=None):
+def noter(secondes, ok, carte=None, motif=None):
     """Ajoute la durée de carte au journal commun (même verrou que le gros œil)."""
     with oeil_gpu._VERROU:
         f = oeil_gpu._journal()
         try: h = json.loads(f.read_text())
         except Exception: h = []
         h.append({"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": round(secondes),
-                  "carte": carte or os.environ.get("SQUABOT_EFFACEUR_CARTE") or "T4", "modele": NOM, "ok": bool(ok)})
+                  "carte": carte or os.environ.get("SQUABOT_EFFACEUR_CARTE") or "T4", "modele": NOM, "ok": bool(ok), **({"motif": motif} if motif else {})})
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(h[-2000:], ensure_ascii=False, indent=0))
 
@@ -69,56 +71,125 @@ def _module():
     return m
 
 
+class ErreurCarte(RuntimeError):
+    """Échec borné de l'effaceur distant ; le rendu peut continuer sans carte."""
+
+    def __init__(self, motif):
+        super().__init__(motif)
+        self.motif = motif
+
+
+def _appel(methode, *args, delai, simulation=False):
+    """Attend la réponse avec une échéance côté client, puis annule la requête si nécessaire."""
+    if simulation and not hasattr(methode, "spawn"):
+        return methode.remote(*args)
+    appel = methode.spawn(*args)
+    try:
+        return appel.get(timeout=delai)
+    except Exception:
+        try:
+            appel.cancel()
+        except Exception:
+            pass
+        raise
+
+
+def _motif(erreur, etape):
+    if isinstance(erreur, ErreurCarte):
+        return erreur.motif
+    if "timeout" in type(erreur).__name__.lower():
+        return etape + "_delai"
+    if "unsupported quantization type" in str(erreur).lower():
+        return "quantification_incompatible"
+    if "sans cuda" in str(erreur).lower():
+        return "sans_cuda"
+    return etape + "_erreur"
+
+
 class Distant:
-    """Remplisseur LaMa sur la carte : même appel que effaceur.Lama (image 512×512 BGR, trou 512×512) → image BGR."""
+    """Image 512×512 BGR et masque 512×512 → image BGR ou erreur explicite."""
+
     def __init__(self, module=None):
+        self.simulation = module is not None
         m = module or _module()
-        self.ctx = m.app.run(); self.ctx.__enter__()
-        self.t0 = time.time(); self.appels = 0; self.ferme = False
+        self.ctx = m.app.run()
+        self.t0 = time.monotonic()
+        self.appels = 0
+        self.ferme = False
+        self.ctx.__enter__()
         try:
             self.r = m.Remplisseur()
-            self.fournisseur = str(self.r.fournisseur.remote())
-            if "CUDA" not in self.fournisseur: raise RuntimeError(f"carte sans CUDA ({self.fournisseur})")
-        except Exception:
-            self.fermer(ok=False); raise
+            self.fournisseur = str(_appel(self.r.fournisseur, delai=DELAI_DEMARRAGE, simulation=self.simulation))
+            if "CUDA" not in self.fournisseur:
+                raise ErreurCarte("sans_cuda")
+        except Exception as e:
+            self.fermer(ok=False, motif=_motif(e, "demarrage"))
+            raise
         atexit.register(self.fermer)
 
-    def __call__(self, img_bgr, trou):
-        a = cv2.imencode(".png", img_bgr)[1].tobytes(); b = cv2.imencode(".png", trou)[1].tobytes()
-        o = self.r.remplir.remote(a, b); self.appels += 1
-        return cv2.imdecode(np.frombuffer(o, np.uint8), cv2.IMREAD_COLOR)
+    def __call__(self, img_bgr, trou, *, test=False):
+        if self.ferme:
+            raise ErreurCarte("carte_fermee")
+        try:
+            if img_bgr.shape != (512, 512, 3) or trou.shape != (512, 512) or img_bgr.dtype != np.uint8 or trou.dtype != np.uint8:
+                raise ErreurCarte("entree_invalide")
+            oa, a = cv2.imencode(".png", img_bgr)
+            ob, b = cv2.imencode(".png", trou)
+            if not (oa and ob):
+                raise ErreurCarte("encodage_invalide")
+            o = _appel(self.r.remplir, a.tobytes(), b.tobytes(), delai=DELAI_IMAGE, simulation=self.simulation)
+            rendu = cv2.imdecode(np.frombuffer(o, np.uint8), cv2.IMREAD_COLOR) if o else None
+            if rendu is None or rendu.shape != img_bgr.shape:
+                raise ErreurCarte("sortie_invalide")
+            if not test:
+                self.appels += 1
+            return rendu
+        except Exception as e:
+            motif = _motif(e, "image")
+            self.fermer(ok=False, motif=motif)
+            raise ErreurCarte(motif) from e
 
-    def fermer(self, ok=True):
-        if self.ferme: return
+    def fermer(self, ok=True, motif=None):
+        if self.ferme:
+            return
         self.ferme = True
-        try: self.ctx.__exit__(None, None, None)
-        except Exception: pass
-        # la carte reste allumée ~60 s après le dernier appel (scaledown_window) : comptée aussi
-        secondes = time.time() - self.t0 + 60
-        try: noter(secondes, ok and self.appels > 0)
-        except Exception: pass
+        try:
+            self.ctx.__exit__(None, None, None)
+        except Exception:
+            pass
+        # Même calcul conservateur que précédemment pour ne pas élargir le budget permis.
+        secondes = time.monotonic() - self.t0 + 60
+        try:
+            noter(secondes, ok and self.appels > 0, motif=motif or (None if self.appels else "sans_rendu"))
+        except Exception:
+            pass
         print(f"  effaceur sur carte : {self.appels} remplissages, ~{secondes:.0f} s de carte comptées", flush=True)
-
 
 def remplisseur():
     """Le remplisseur sur carte (ouvert une seule fois par fabrication), ou None : l'effaceur reste alors sur le processeur."""
     with _VERROU:
-        if _ETAT["tente"]: return _ETAT["distant"]
+        if _ETAT["tente"]:
+            d = _ETAT["distant"]
+            return d if d is not None and not d.ferme else None
         _ETAT["tente"] = True
         if not disponible(): return None
-        t = time.time()
+        t, d = time.monotonic(), None
         try:
             d = Distant()
-            ta, lats = time.time(), []
+            ta, lats = time.monotonic(), []
             for _ in range(3):                  # 13/12 : la 1re mesure comptait le démarrage à froid ; la meilleure des 3 fait foi
-                tb = time.time(); d(np.zeros((512, 512, 3), np.uint8), np.zeros((512, 512), np.uint8)); lats.append(time.time() - tb)
+                tb = time.monotonic()
+                d(np.zeros((512, 512, 3), np.uint8), np.zeros((512, 512), np.uint8), test=True)
+                lats.append(time.monotonic() - tb)
             lat = min(lats); d.latences = _ETAT["latences"] = [round(x, 2) for x in lats]
             if lat > LATENCE_MAX:
-                d.fermer(ok=False); print(f"  effaceur sur carte : {lat:.1f} s par remplissage, trop lent → processeur", flush=True)
+                d.fermer(ok=False, motif="latence_chaude"); print(f"  effaceur sur carte : {lat:.1f} s par remplissage, trop lent → processeur", flush=True)
                 return None
             print(f"  effaceur sur carte : prête en {ta - t:.0f} s, {lat:.2f} s par remplissage", flush=True)
             d.latence = lat; _ETAT["distant"] = d
         except Exception as e:
+            if d is not None:
+                d.fermer(ok=False, motif=_motif(e, "sonde"))
             _ETAT["erreur"] = f"{type(e).__name__}: {str(e)[-3000:]}"     # rangé dans le dépôt privé par l'essai, jamais imprimé
             print(f"  effaceur sur carte : indisponible ({type(e).__name__}) → processeur", flush=True)
         return _ETAT["distant"]

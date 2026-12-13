@@ -71,6 +71,9 @@ class Lama:
 
 
 def modele():
+    if _MODELE and getattr(_MODELE[0], "ferme", False):
+        _MODELE.clear()
+        APPEL[0] = 3.5
     if not _MODELE:
         # 13/12 (leçon effaceur-sur-carte) : la carte Modal d'abord (~0,05 s par remplissage au lieu de 3,5 s), sinon le processeur
         try:
@@ -386,8 +389,15 @@ def nettoyer(src, debut, longueur, zones, dossier, fps=30, remplir=None):
         BUDGET[0] -= time.time() - t0
         print(f"  effaceur : {avec} images à effacer, ~{estime:.0f} s de calcul estimées > {reste:.0f} s → flou", flush=True)
         return fin("trop long", estime=round(estime), images_texte=avec)
+    from .effaceur_gpu import ErreurCarte
     try:
         st = effacer(src, debut, longueur, ps, dst, fps, wh, remplir, max(10.0, reste - (time.time() - t0)))
+    except ErreurCarte as e:
+        # Aucun fichier partiel n'est éligible. Repli flou sur ce plan, processeur sur les suivants.
+        BUDGET[0] -= time.time() - t0
+        dst.unlink(missing_ok=True)
+        print(f"  effaceur : carte indisponible ({e.motif}) → flou", flush=True)
+        return fin("carte indisponible", motif=e.motif)
     except Depasse as e:
         BUDGET[0] -= time.time() - t0; dst.unlink(missing_ok=True)
         print(f"  effaceur : calcul trop long ({e}) → flou", flush=True)

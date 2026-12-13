@@ -40,6 +40,8 @@ class Remplisseur:
         # mémoire de la carte). Recherche « heuristique » + un remplissage à vide au chargement : la mesure suivante est la vraie.
         cuda = ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"})
         self.s = ort.InferenceSession("/modeles/lama.onnx", providers=[cuda, "CPUExecutionProvider"])
+        if self.s.get_providers()[0] != "CUDAExecutionProvider":
+            raise RuntimeError("carte sans CUDA")
         import numpy as np
         noms = [i.name for i in self.s.get_inputs()]
         self.nm = next((n for n in noms if "mask" in n.lower()), noms[-1]); self.ni = next(n for n in noms if n != self.nm)
@@ -56,10 +58,14 @@ class Remplisseur:
         import cv2, numpy as np
         img = cv2.imdecode(np.frombuffer(img_png, np.uint8), cv2.IMREAD_COLOR)
         trou = cv2.imdecode(np.frombuffer(trou_png, np.uint8), cv2.IMREAD_GRAYSCALE)
+        if img is None or trou is None or img.shape != (512, 512, 3) or trou.shape != (512, 512):
+            raise ValueError("images d'effacement invalides")
         rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         im = (rgb.astype(np.float32) / 255.0).transpose(2, 0, 1)[None]
         m = (trou > 127).astype(np.float32)[None, None]
         o = self.s.run(None, {self.ni: im, self.nm: m})[0][0].transpose(1, 2, 0)
+        if o.shape != (512, 512, 3) or not np.isfinite(o).all():
+            raise ValueError("prédiction d'effacement invalide")
         if float(o.max()) <= 1.5: o = o * 255.0            # selon l'export, sortie 0–1 ou 0–255
         out = cv2.cvtColor(np.clip(o, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
         return cv2.imencode(".png", out)[1].tobytes()
