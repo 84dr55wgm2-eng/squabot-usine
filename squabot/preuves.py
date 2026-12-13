@@ -42,9 +42,17 @@ def _ascii(t):
     return unicodedata.normalize("NFKD", str(t)).encode("ascii", "ignore").decode().lower()
 
 
+ANNEE = re.compile(r"(?<!\d)(1\d{3}|20\d{2})(?!\d)")
+
+
 def plat(t):
-    """Texte comparable : chiffres en lettres comme la voix les dit, sans accents ni ponctuation, entouré d'espaces."""
-    return " " + " ".join(re.findall(r"[a-z0-9]+", _ascii(dit(colle(t))))) + " "
+    """Texte comparable : chiffres en lettres comme la voix les dit, sans accents ni ponctuation, entouré d'espaces.
+    13/12 (Arsenal–PSG, fausse alerte « deux mille vingt-neuf » alors que la source dit « juin 2029 ») : la voix garde les
+    années en chiffres (le moteur de voix les lit), mais un script les écrit souvent en lettres ; ici, les deux deviennent
+    des lettres (leçon annees-en-lettres)."""
+    from .oral import nombre_fr
+    t = ANNEE.sub(lambda m: nombre_fr(int(m.group(0))), dit(colle(t)))
+    return " " + " ".join(re.findall(r"[a-z0-9]+", _ascii(t))) + " "
 
 
 def _clip_textes(c):

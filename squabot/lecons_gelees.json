@@ -4041,5 +4041,15 @@
   "motif": "reponse-perdue",
   "depuis": "2026-12-13 05:40",
   "statut": "reglee"
+ },
+ "annees-en-lettres": {
+  "id": "annees-en-lettres",
+  "symptome": "Arsenal–PSG (13/12) : le contrôle des faits signale « deux mille vingt-neuf » comme inventé alors que les sources disent « juin 2029 » : la voix écrit les années en lettres, les sources en chiffres, et la comparaison ne les rapprochait pas.",
+  "regle": "Une année dite en lettres par la voix (« deux mille vingt-neuf ») est la même que l'année écrite en chiffres dans les sources (« 2029 ») : le contrôle compare les deux sous la même forme, et seule une année absente des sources reste signalée.",
+  "garde": "preuves.plat : les années 1000 à 2099 (motif ANNEE) sont mises en lettres avant la comparaison, des deux côtés (voix, écran, sources).",
+  "etape": "ecriture",
+  "motif": "fait-invente",
+  "depuis": "2026-12-13 05:40",
+  "statut": "reglee"
  }
 }
