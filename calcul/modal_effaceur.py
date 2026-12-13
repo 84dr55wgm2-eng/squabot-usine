@@ -17,7 +17,7 @@ app = modal.App("squabot-effaceur")
 # même base CUDA 12 + cuDNN 9 que calcul/modal_job.py ; torch chargé d'abord fournit les bibliothèques CUDA à onnxruntime
 image = (modal.Image.from_registry("pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime")
          .apt_install("libgl1", "libglib2.0-0", "curl")
-         .pip_install("onnxruntime-gpu==1.20.1", "numpy<2.3", "opencv-python-headless")
+         .pip_install("onnxruntime-gpu==1.20.2", "numpy<2.3", "opencv-python-headless")
          .run_commands(f"mkdir -p /modeles && curl -sSL -o /modeles/lama.onnx {MODELE_URL} "
                        f"&& echo '{MODELE_SHA}  /modeles/lama.onnx' | sha256sum -c -"))
 
