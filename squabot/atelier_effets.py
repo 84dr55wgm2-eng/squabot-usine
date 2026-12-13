@@ -66,9 +66,23 @@ def lire(rep):
     return json.loads(rep[rep.find("{"):rep.rfind("}") + 1])
 
 
-def remplir(html, params, duree, couleur):
+def textes(gabarit):
+    """Paramètres de TEXTE d'un effet appris (ni couleur, ni nombre, ni durée) : ce que le rédacteur doit écrire lui-même.
+    13/12 (Inoxtag : « focus-rack-vertical » reçu avec sa seule durée, rendu en deux cartes blanches vides) : un effet
+    à qui il manque un de ses textes n'est jamais rendu (motion.manque), le plan garde son clip."""
+    out = []
+    for k, v in ((gabarit or {}).get("parametres") or {}).items():
+        x = str(v).strip()
+        if k in ("duree", "couleur") or x.startswith("#") or re.fullmatch(r"-?\d+(?:[.,]\d+)?", x): continue
+        out.append(k)
+    return out
+
+
+def remplir(html, params, duree, couleur, defauts=None):
     import html as h
-    vals = {**{k: h.escape(str(v)) for k, v in (params or {}).items()}, "duree": f"{duree:.2f}", "couleur": couleur}
+    # les réglages non textuels gardent leur valeur par défaut (couleur d'accent…) ; un texte n'en a jamais (pas d'« Avant »)
+    base = {k: v for k, v in (defauts or {}).items() if k not in textes({"parametres": defauts or {}})}
+    vals = {**{k: h.escape(str(v)) for k, v in {**base, **(params or {})}.items()}, "duree": f"{duree:.2f}", "couleur": couleur}
     return re.sub(r"\{\{(\w+)\}\}", lambda m: vals.get(m.group(1), ""), html)
 
 
@@ -82,7 +96,7 @@ def rendre(gabarit, params, duree, sortie, couleur="#ffd60a"):
     shutil.copy(nm / "gsap/dist/gsap.min.js", projet / "gsap.min.js")
     if (nm / "d3/dist/d3.min.js").exists(): shutil.copy(nm / "d3/dist/d3.min.js", projet / "d3.min.js")
     shutil.copy(POL / "polices" / "InterDisplay-Black.otf", projet / "police.otf")
-    (projet / "index.html").write_text(remplir(gabarit["html"], params or gabarit.get("parametres"), duree, couleur))
+    (projet / "index.html").write_text(remplir(gabarit["html"], params, duree, couleur, gabarit.get("parametres")))
     r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
                        capture_output=True, text=True, cwd=outils, timeout=600)
     if r.returncode != 0 or not Path(sortie).exists():
@@ -181,7 +195,10 @@ def effets_pour_redacteur(n=40):
     if not EFFETS.exists(): return ""
     l = []
     for f in sorted(EFFETS.glob("*.json"))[:n]:
-        try: g = json.loads(f.read_text()); l.append(f"- {f.stem} : {g.get('description', '')} — paramètres {json.dumps(g.get('parametres', {}), ensure_ascii=False)}")
+        try:
+            g = json.loads(f.read_text()); t = textes(g)
+            l.append(f"- {f.stem} : {g.get('description', '')} — paramètres {json.dumps(g.get('parametres', {}), ensure_ascii=False)}"
+                     + (f" — À ÉCRIRE soi-même (sinon l'effet n'est pas monté) : {', '.join(t)}" if t else ""))
         except Exception: continue
     return ("EFFETS APPRIS (visuel {\"motion\": {\"modele\": \"<nom>\", …paramètres}}) :\n" + "\n".join(l)) if l else ""
 

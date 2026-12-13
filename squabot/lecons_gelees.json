@@ -4281,5 +4281,35 @@
   "motif": "invent|date future|n'existe pas",
   "depuis": "2026-12-13 15:05",
   "statut": "reglee"
+ },
+ "bandes-des-deux-cotes": {
+  "id": "bandes-des-deux-cotes",
+  "symptome": "Inoxtag (Glitch2fou) jeté pour « grandes bandes noires : 88 % de la hauteur » : il n'y avait aucune bande, seulement son t-shirt noir en bas de l'image (13/12). Les vraies alertes du même motif (termites, Soulcalibur, Regragui) étaient des écrans noirs à texte, sombres en haut ET en bas.",
+  "regle": "Une bande noire assombrit les deux bords (haut et bas) : nos plans sont centrés. Une zone sombre d'un seul côté (vêtement, sol, plafond) n'est jamais une bande.",
+  "garde": "controle.images : utile = 1 si un seul bord est sombre ; test_bandes_des_deux_cotes.",
+  "etape": "controle",
+  "motif": "grandes bandes noires",
+  "depuis": "2026-12-13 15:40",
+  "statut": "reglee"
+ },
+ "effet-sans-texte-pas-monte": {
+  "id": "effet-sans-texte-pas-monte",
+  "symptome": "Carte animée « focus-rack-vertical » montée vide sur Inoxtag (deux cadres blancs sans texte, 2 s) : le rédacteur n'avait donné que la durée, et le rendu remplaçait les textes manquants par du vide (13/12). L'IA l'avait vu (« gabarit vide ») mais la règle « carte animée voulue » l'avait déclassé.",
+  "regle": "Un effet appris n'est monté que si chacun de ses textes est écrit ; sinon le plan garde son clip. Les réglages non textuels (couleur, nombre) gardent leur valeur par défaut, un texte n'en a jamais. Le rédacteur voit pour chaque effet les textes à écrire.",
+  "garde": "atelier_effets.textes, motion.manque, atelier_effets.remplir(defauts), effets_pour_redacteur ; test_effet_sans_texte_pas_monte.",
+  "etape": "fabrique",
+  "motif": "gabarit vide|cartes? vides?",
+  "depuis": "2026-12-13 15:40",
+  "statut": "reglee"
+ },
+ "hors-sujet-majoritaire": {
+  "id": "hors-sujet-majoritaire",
+  "symptome": "WTF Club, Evenepoel (5 Monuments du cyclisme) « prête » pour le 15/12 alors que 3 phrases sur 5 étaient illustrées par un jeu vidéo et un anime : chaque alerte « la voix dit … mais l'image montre … » était jugée seule (un plan mal choisi = réparable), la vidéo était gardée (13/12).",
+  "regle": "Quand la majorité des phrases (2 au moins) d'un récit du monde réel montre, vue par deux yeux, une image d'une autre nature (jeu vidéo, anime), la vidéo entière est hors sujet : grave. Une personne non reconnue par l'œil local (célébrité prise pour un inconnu) ne compte pas.",
+  "garde": "controle.hors_sujet_majoritaire, ajouté au contrôle de fabrication et rejoué par qualite.controler sur le stock ; test_hors_sujet_majoritaire.",
+  "etape": "controle",
+  "motif": "majorité d.images sans rapport",
+  "depuis": "2026-12-13 15:40",
+  "statut": "reglee"
  }
 }

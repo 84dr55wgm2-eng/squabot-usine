@@ -116,6 +116,13 @@ def manque(m):
     if nom == "globe": return "" if str(m.get("pays") or "").strip() else "globe sans « pays »"
     from . import motion3d
     if nom in motion3d.MODELES: return motion3d.manque(m)
+    if nom and nom not in MODELES:          # effet appris (habillage/effets/<nom>.json) : chacun de ses textes est écrit
+        from . import atelier_effets as ae
+        f = ae.EFFETS / f"{nom}.json"
+        try: g = json.loads(f.read_text()) if f.exists() else None
+        except Exception: g = None
+        vides = [k for k in ae.textes(g) if not str(m.get(k) or "").strip()] if g else []
+        if vides: return f"effet « {nom} » sans " + ", ".join(f"« {k} »" for k in vides)
     return ""
 
 

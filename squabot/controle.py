@@ -50,6 +50,10 @@ def images(mp4, duree):
         lignes = (g.mean(axis=1) > 18) | (g.std(axis=1) > 8)
         y0, y1 = (np.argmax(lignes), len(lignes) - np.argmax(lignes[::-1])) if lignes.any() else (0, 0)
         utile = (y1 - y0) / len(lignes)
+        # 13/12 (Inoxtag jeté pour « bandes noires » : t-shirt noir en bas, haut de l'image plein) : une bande d'un seul côté
+        # est une scène sombre (vêtement, sol, plafond), jamais une bande ; nos plans sont centrés, une vraie bande (ou un
+        # écran noir à texte) assombrit le haut ET le bas.
+        if lignes.any() and (y0 < 0.02 * len(lignes) or len(lignes) - y1 < 0.02 * len(lignes)): utile = 1.0
         # netteté au centre (hors titres et sous-titres) : 90e centile du laplacien, peu sensible au texte posé dessus
         zone = g[int(g.shape[0] * .32):int(g.shape[0] * .6), g.shape[1] // 6: -g.shape[1] // 6]
         net = float(np.percentile(np.abs(cv2.Laplacian(zone, cv2.CV_64F)), 90)) if zone.size and zone.mean() > 18 else 99.0
@@ -222,6 +226,8 @@ def controler(v, mp4, ia=False):
             pb += vision.regarder(v, mp4)
         except Exception as e:
             print("  regard local impossible :", str(e)[:120], flush=True)
+        hs = hors_sujet_majoritaire(v, pb)          # leçon hors-sujet-majoritaire : la somme des plans faux fait la vidéo
+        if hs: pb.append({"gravite": GRAVE, "nature": "hors-sujet", "quoi": hs, "ou": "toute la vidéo"})
     # 07/12 (NickEh30, Léon Marchand : GTA 6 à l'image sur Glitch2fou, chaîne zéro GTA) : CLIP (local, gratuit) reconnaît GTA
     # à l'image, même quand ni le titre, ni le script, ni la source ne le disent.
     th = config.themes().get((config.comptes().get(v.get("compte")) or {}).get("theme"), {}) or {}
@@ -391,6 +397,34 @@ def dementis(v, vus, mp4=None):
                          quoi=str(x.get("quoi")) + " [démenti par les sources lues : " + ", ".join(t)[:100] + "]")
         out.append(x)
     return out
+
+
+VISION_VU = re.compile(r"\(vision, vu deux fois\) la voix dit « (.{8,90}?)(?: »|$)")
+# Une image d'une AUTRE NATURE que le récit (jeu vidéo, anime) se voit sans connaître personne ; « un inconnu, pas Robert
+# Downey Jr » (l'œil local ne reconnaît pas les célébrités : Kai Cenat et le casting d'Avengers, vrai live) ne compte pas.
+AUTRE_NATURE = re.compile(r"jeu vid[ée]o|\banime\b|type anime|d.anime|dessin anim|s[ée]quence d.animation|personnages? anim[ée]s?|"
+                          r"manga|cartoon|cin[ée]matique|images? de synth[èe]se", re.I)
+RECIT_JEU = re.compile(r"\bjeux?\b|gaming|gamer|\banime\b|manga|dessin anim|console|playstation|xbox|nintendo|fortnite|gta|"
+                       r"minecraft|pok[ée]mon|zelda|mario|stream|twitch|e-?sport|speedrun", re.I)
+
+
+def hors_sujet_majoritaire(v, problemes=None):
+    """13/12 (WTF Club, Evenepoel « prête » : 3 phrases sur 5 sur du cyclisme illustrées par un jeu vidéo et un anime) :
+    chaque alerte « la voix dit … mais l'image montre … » était jugée seule (un plan mal choisi = réparable) et la vidéo était
+    gardée. Quand la MAJORITÉ des phrases (2 au moins) d'un récit du monde réel a, vue par deux yeux, une image d'une autre
+    nature (jeu vidéo, anime), la vidéo entière est hors sujet : grave. → motif (texte lu par le décideur) ou ''."""
+    pbs = problemes if problemes is not None else ((v.get("controle") or {}).get("problemes") or [])
+    if RECIT_JEU.search(str(v.get("script") or "") + " " + str(v.get("titre") or "")): return ""
+    vues = set()
+    for p in pbs:
+        if not isinstance(p, dict) or p.get("gravite") != GRAVE: continue
+        q = str(p.get("quoi", "")); m = VISION_VU.match(q)
+        if m and AUTRE_NATURE.search(q.split("l'image montre", 1)[-1]): vues.add(m.group(1)[:20].lower())
+    phrases = [x for x in re.split(r"(?<=[.!?…])\s+|\n+", str(v.get("script") or "")) if len(x.split()) >= 3]
+    if len(vues) >= 2 and phrases and len(vues) >= 0.5 * len(phrases):
+        return (f"majorité d'images sans rapport avec le récit : {len(vues)} phrases sur {len(phrases)} montrent autre chose "
+                "(vision, vu deux fois)")
+    return ""
 
 
 def nature_lue(quoi, nature=None):

@@ -314,6 +314,11 @@ def controler(v, autres=()):
             from . import drama
             bloq += drama.redite_video(v)
         except Exception as e: cons.append(f"contrôle de redite impossible : {e}")
+    try:                                     # 13/12 (leçon hors-sujet-majoritaire) : rejoué sur le stock non sorti
+        from . import controle as _ctl
+        hs = _ctl.hors_sujet_majoritaire(v)
+        if hs: bloq.append(hs)
+    except Exception as e: print("  hors-sujet non relu :", str(e)[:80], flush=True)
     try:                                     # 13/12 (leçon details-dans-les-sources) : rejoué sur le stock non sorti
         from . import preuves
         d = config.RACINE / "data" / "videos" / str(v.get("id") or "")
