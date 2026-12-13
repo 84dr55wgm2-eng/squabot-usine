@@ -4261,5 +4261,15 @@
   "motif": "modifications non commitées|passe seul|écrit dans le dépôt privé",
   "depuis": "2026-12-13 14:25",
   "statut": "reglee"
+ },
+ "torse-d-homme-pas-nudite": {
+  "id": "torse-d-homme-pas-nudite",
+  "symptome": "Le 13/12, WTF Club « Le nouveau roi du BMF » (UFC, Diego Lopes torse nu avec son chapeau de cowboy) jeté pour « nudité possible à 12 s ». NudeNet lisait le torse du combattant comme FEMALE_BREAST_EXPOSED 0,81 et son visage moustachu comme FACE_FEMALE 0,66 : son avis sur le genre ne vaut rien.",
+  "regle": "Un torse nu d'homme (sportif, combattant, nageur) n'est pas de la nudité (règle 5 du créateur). Une détection « sein féminin » sous 0,92 est écartée quand CLIP voit nettement un homme torse nu sur l'image (≥ 0,85) ; sans second avis possible, l'alerte reste.",
+  "garde": "surete.torse_d_homme (CLIP : homme torse nu contre femme dénudée, étalonné sur le combattant 0,93-0,99 et Miss France 0,07-0,18), appelé par surete.nudite ; publier.repecher rejoue le filtre sur le fichier, donc le stock jeté pour ça revient.",
+  "etape": "controle",
+  "motif": "nudité possible",
+  "depuis": "2026-12-13 14:45",
+  "statut": "reglee"
  }
 }

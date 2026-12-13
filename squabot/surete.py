@@ -18,7 +18,7 @@ def nudite(mp4, pas=1.0, seuil=0.75):
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(mp4), "-vf", f"fps={1 / pas},scale=640:-2",
                         f"{tmp}/i_%04d.jpg"], check=False)
-        trouve, ecartes = [], 0
+        trouve, ecartes, hommes = [], 0, 0
         for f in sorted(Path(tmp).glob("i_*.jpg")):
             t = (int(f.stem[2:]) - 1) * pas
             vus = d.detect(str(f))
@@ -26,12 +26,40 @@ def nudite(mp4, pas=1.0, seuil=0.75):
                 if r.get("class") in EXPOSE and r.get("score", 0) >= seuil:
                     if r["score"] < SUR and not plausible(str(f), r, vus):
                         ecartes += 1; continue
+                    if r["class"] == "FEMALE_BREAST_EXPOSED" and r["score"] < SUR and torse_d_homme(str(f)):
+                        hommes += 1; continue
                     trouve.append((round(t, 1), r["class"], round(r["score"], 2)))
     if ecartes: print(f"  contrôle nudité : {ecartes} détection(s) écartée(s) (objet rond ou coloré, aucun corps autour)", flush=True)
+    if hommes: print(f"  contrôle nudité : {hommes} détection(s) écartée(s) (torse nu d'homme, second avis CLIP)", flush=True)
     return trouve
 
 
 SUR = 0.92        # au-dessus, l'alerte reste toujours
+
+
+# 13/12 (WTF Club, « Le nouveau roi du BMF » jeté pour « nudité possible à 12 s ») : NudeNet lisait le torse nu d'un
+# combattant moustachu comme FEMALE_BREAST_EXPOSED 0,81 (et son visage comme FACE_FEMALE 0,66) : son avis sur le genre
+# ne vaut rien. Second avis CLIP (déjà utilisé pour GTA) sur l'image entière : homme torse nu contre femme dénudée.
+# Étalonné le 13/12 : combattant 0,93 à 0,99 « homme » ; Miss France 0,07 à 0,18 ; chanteur et footballeurs 0,65 à 0,99.
+HOMME = ["a photo of a shirtless man", "a shirtless male athlete", "a bare-chested male fighter", "a man without a shirt"]
+FEMME = ["a photo of a topless woman", "a naked woman", "a woman showing her bare breasts", "a nude woman"]
+SEUIL_HOMME = 0.85
+_AVIS = {}
+
+
+def torse_d_homme(image):
+    """Vrai si CLIP voit nettement un homme torse nu (≥ SEUIL_HOMME) : la détection « sein féminin » est alors un torse
+    d'homme (règle 5 du créateur : un torse de sportif n'est pas de la nudité). Faux si CLIP manque ou hésite."""
+    if image in _AVIS: return _AVIS[image]
+    try:
+        import numpy as np
+        from . import pertinence
+        s = pertinence.scores([image], HOMME + FEMME) * 100
+        pr = np.exp(s - s.max(1, keepdims=True)); pr /= pr.sum(1, keepdims=True)
+        _AVIS[image] = bool(pr[0, :len(HOMME)].sum() >= SEUIL_HOMME)
+    except Exception:
+        _AVIS[image] = False                         # pas de second avis : l'alerte reste
+    return _AVIS[image]
 
 
 def couleur_de_peau(bgr):
