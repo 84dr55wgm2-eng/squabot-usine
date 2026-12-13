@@ -310,6 +310,9 @@ def main(a):
             from . import x
             x.essai_sans_compte()
         else: reseaux.suivre()
+    elif cmd == "relais-vu":                        # 13/12 : un relais vivant signale son passage (leçon relais-fantome)
+        from . import passerelle
+        print(passerelle.relais_vu())
     elif cmd == "monid-essai":                      # 11/12 : premier contact avec Monid (lectures publiques gratuites)
         from .monid import inventaire, tiktok_chercher
         if len(a) > 1 and a[1].strip():             # 13/12 : essai réel de la recherche TikTok par mots (journal : forme seule)

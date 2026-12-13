@@ -393,14 +393,33 @@ BOITE = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data
 REPONSES = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_reponses.md"
 
 
+RELAIS_VIVANT_MIN = 180   # un relais qui n'est pas passé depuis 3 h n'existe plus (leçon relais-fantome)
+
+
 def relais_actif():
-    """Un conseiller remplace Gemini dans la boucle (fichier data/analyse/relais.json du dépôt privé : {"qui", "jusqu_au"}).
-    Passé la date, tout redevient comme avant, sans rien toucher."""
+    """Un conseiller remplace Gemini dans la boucle (fichier data/analyse/relais.json du dépôt privé : {"qui", "jusqu_au", "vu"}).
+    Passé la date, tout redevient comme avant, sans rien toucher. Il faut aussi que le relais soit VIVANT : « vu » (heure UTC
+    de son dernier passage, écrite par `python -m squabot relais-vu`) date de moins de 3 h. Sans ça, une tâche de relais
+    arrêtée laissait le bot ranger ses demandes dans une boîte que personne ne lisait et attendre 100 min pour rien."""
     try:
         from . import config
         r = json.loads((config.RACINE / "data" / "analyse" / "relais.json").read_text())
-        return datetime.date.today().isoformat() <= str(r.get("jusqu_au", ""))[:10]
+        if datetime.date.today().isoformat() > str(r.get("jusqu_au", ""))[:10]: return False
+        vu = datetime.datetime.fromisoformat(str(r.get("vu", "")).replace("Z", "+00:00"))
+        if vu.tzinfo is None: vu = vu.replace(tzinfo=datetime.timezone.utc)
+        return (datetime.datetime.now(datetime.timezone.utc) - vu).total_seconds() / 60 <= RELAIS_VIVANT_MIN
     except Exception: return False
+
+
+def relais_vu():
+    """Le relais signale son passage (à lancer à chaque passage du relais, s'il y en a un)."""
+    from . import config
+    f = config.RACINE / "data" / "analyse" / "relais.json"
+    try: r = json.loads(f.read_text())
+    except Exception: r = {}
+    r["vu"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes")
+    f.write_text(json.dumps(r, ensure_ascii=False) + "\n")
+    return r
 
 
 def minutes_avant(creneau):

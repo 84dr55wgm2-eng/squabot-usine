@@ -4231,5 +4231,15 @@
   "motif": "pas d.articles",
   "depuis": "2026-12-13 11:47",
   "statut": "reglee"
+ },
+ "relais-fantome": {
+  "id": "relais-fantome",
+  "symptome": "La tâche du relais Claude a été arrêtée à la réorganisation du 13/12, mais relais.json disait encore « relais actif jusqu'au 10/01 » : le rédacteur rangeait ses demandes d'écriture dans une boîte que plus personne ne lisait et attendait jusqu'à 100 min avant d'écrire autrement.",
+  "regle": "Un relais n'est actif que s'il vit : relais.json doit porter « vu », l'heure de son dernier passage, de moins de 3 h. Un relais qui ne passe plus s'éteint tout seul et la boucle normale (Gemini par le formulaire, puis les IA gratuites) reprend.",
+  "garde": "passerelle.relais_actif exige jusqu_au non dépassé ET vu à moins de RELAIS_VIVANT_MIN (180 min) ; python -m squabot relais-vu à chaque passage d'un relais ; le test vérifie aussi que relais.json n'allume pas un relais dont la tâche est marquée désactivée dans organisation/AUTOMATISATIONS.md.",
+  "etape": "redaction",
+  "motif": "relais fantôme",
+  "depuis": "2026-12-13 12:35",
+  "statut": "reglee"
  }
 }
