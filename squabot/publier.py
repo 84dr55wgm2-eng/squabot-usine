@@ -604,14 +604,19 @@ def repecher(maintenant):
         return sum(1 for _, v in tous if v.get("compte") == cid and v.get("statut") in ("prete", "envoyee", "publie") and not _longue(v)
                    and str(v.get("date_prevue", "")).startswith(jour)) >= minimum_jour(cid)
     for f, v in sorted(tous, key=lambda x: str(x[1].get("date_prevue", ""))):
-        if v.get("statut") != "rejete" or v.get("repechee") or v.get("youtube_id") or not v.get("video_url"): continue
+        retiree = bool(v.get("youtube_id")) and v.get("supprimee_youtube") == v.get("youtube_id")   # retirée de YouTube par nous
+        if v.get("statut") != "rejete" or v.get("repechee") or (v.get("youtube_id") and not retiree) or not v.get("video_url"): continue
+        if retiree and v.get("retiree_par") == "createur": continue
         if _longue(v) or v.get("compte") in chaines: continue
         r_ancien = str(v.get("rejet", ""))
         pbs = (v.get("controle") or {}).get("problemes") or []
         # 13/12 (leçon repechage-recontrole) : une vidéo finie jetée au recontrôle d'avant publication par une règle que le
         # décideur unique classe aujourd'hui « non grave » (carte 3D prise pour une image fixe, script un peu long…) revient
         # aussi, sauf si sa planche montre un écran cassé (blanc, noir, uni), qu'il faut réparer et non publier.
-        recontrole = r_ancien.startswith("recontrôle avant publication")
+        # 13/12 (leçon programmee-jetee-a-tort : Simpsons Hit & Run, drone sur l'Everest, notes 8,5 et 5,5, retirées de YouTube
+        # le 12/12 pour « 1 clip différent » avant le décideur unique) : un rejet de vidéo programmée suit la même règle.
+        recontrole = r_ancien.startswith(("recontrôle avant publication", "règles d'aujourd'hui (vidéo programmée)"))
+        if v.get("serie") and r_ancien.startswith("règles d'aujourd'hui"): continue
         if recontrole:
             from . import verdict
             if verdict.decider(v, r_ancien, "recontrole") == "rejete": continue
@@ -633,15 +638,18 @@ def repecher(maintenant):
         # lendemain manquait de vidéos) : le premier jour non couvert d'ici 2 jours, à partir de son jour d'origine ou
         # d'aujourd'hui ; etaler la pose ensuite au premier créneau libre.
         jour0 = max(prevue.date(), maintenant.date())
+        # 13/12 (leçon repechage-jour-lointain : BMF, prévue le 16/12, nudité levée le 13/12, restait jetée car son jour
+        # était à plus de 2 jours d'aujourd'hui) : son propre jour, même lointain, puis les 2 suivants
         jour = next((str(jour0 + datetime.timedelta(days=k)) for k in range(3)
-                     if (jour0 + datetime.timedelta(days=k) - maintenant.date()).days <= 2
-                     and not couvert(v.get("compte"), str(jour0 + datetime.timedelta(days=k)))), None)
+                     if not couvert(v.get("compte"), str(jour0 + datetime.timedelta(days=k)))), None)
         if not jour: continue
         if jour != str(v["date_prevue"])[:10]:
             v["repechee_de"] = str(v["date_prevue"])[:16]; v["date_prevue"] = f"{jour} {str(v['date_prevue'])[11:16] or '12:00'}"
         if nudite and not sans_nudite(v): continue      # 11/12 : l'alerte de nudité n'est levée que par le filtre rejoué sur le fichier
         for p in pbs:                            # le contrôle gardé dit la gravité d'aujourd'hui
             if p.get("gravite") == "grave": p["gravite"] = "moyen"; p["declasse"] = True
+        if retiree:                              # retirée de YouTube : elle sera renvoyée comme une vidéo neuve
+            for k in ("youtube_id", "envoyee_le", "tags_retires"): v.pop(k, None)
         v.update(statut="prete", repechee=maintenant.strftime("%Y-%m-%d %H:%M"), rejet_ancien=v.pop("rejet", ""))
         for k in ("alerte", "statut_force", "lecon"): v.pop(k, None)
         f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")

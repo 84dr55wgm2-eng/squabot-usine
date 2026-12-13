@@ -909,7 +909,7 @@ LECONS_MINIMUM = [
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
     "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure", "planche-du-relais-gardee", "recidive-vers-chat",
     "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois", "enregistrement-sans-conflit", "gemini-non-grave-lu-grave", "decor-selon-le-sport", "cartes-animees-pas-images-fixes", "ia-recopie-les-consignes", "ia-recoit-toutes-les-lecons", "jour-couvert-au-minimum", "variete-meme-chaine", "reponse-tronquee", "repos-court-attendu", "gemini-chat-ecrit-aussi", "chat-urgent-d-abord", "sous-titres-plage-par-plage", "relance-seulement-montage", "reponses-en-bas-du-doc", "decision-createur-prime", "carte-lit-la-vraie-place-du-sous-titre", "gemini-reveille-par-formulaire", "flux-studio-reponses-nommees", "journal-public-sans-doc", "studio-doc-prive-sans-accord", "etat-passerelle-sans-ecrasement", "lanceur-sans-tests-rejoues", "formulaire-relance-scripts-en-attente", "actu-vide-clip-viral-direct",
-    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json", "reponse-gemini-jamais-perdue", "fait-invente-se-lit-dans-le-texte", "sources-parlent-la-langue-du-theme", "nombres-entendus-mot-a-mot", "sujet-actu-date", "sujet-rate-pas-retente", "details-dans-les-sources", "article-lu-dans-son-encodage", "ecran-dans-les-sources", "script-gemini-corrige-pas-jete", "chat-urgent-prend-la-place", "annees-en-lettres", "plan-a-ponctuation", "multisport-tous-les-sports", "refus-meme-evenement", "refus-avant-script", "motion-jamais-sur-noir", "appel-a-la-fin", "ia-hors-de-la-video", "cinq-lettres-pas-un-nom", "audit-sans-memoire", "decideur-unique", "longueur-meme-source", "plan-sans-type", "carte-3d-pas-image-fixe", "repechage-recontrole", "jetee-sans-video-enregistree", "recherche-tiktok-actu", "compteur-monid-par-passage", "question-reddit-pas-actu", "relais-fantome", "effaceur-sur-carte", "tests-isoles-du-depot-prive", "torse-d-homme-pas-nudite", "fait-dementi-par-les-sources", "bandes-des-deux-cotes", "effet-sans-texte-pas-monte", "hors-sujet-majoritaire", "titre-anglais-pas-des-noms", "lecons-poussees-dans-l-ordre",
+    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json", "reponse-gemini-jamais-perdue", "fait-invente-se-lit-dans-le-texte", "sources-parlent-la-langue-du-theme", "nombres-entendus-mot-a-mot", "sujet-actu-date", "sujet-rate-pas-retente", "details-dans-les-sources", "article-lu-dans-son-encodage", "ecran-dans-les-sources", "script-gemini-corrige-pas-jete", "chat-urgent-prend-la-place", "annees-en-lettres", "plan-a-ponctuation", "multisport-tous-les-sports", "refus-meme-evenement", "refus-avant-script", "motion-jamais-sur-noir", "appel-a-la-fin", "ia-hors-de-la-video", "cinq-lettres-pas-un-nom", "audit-sans-memoire", "decideur-unique", "longueur-meme-source", "plan-sans-type", "carte-3d-pas-image-fixe", "repechage-recontrole", "jetee-sans-video-enregistree", "recherche-tiktok-actu", "compteur-monid-par-passage", "question-reddit-pas-actu", "relais-fantome", "effaceur-sur-carte", "tests-isoles-du-depot-prive", "torse-d-homme-pas-nudite", "fait-dementi-par-les-sources", "bandes-des-deux-cotes", "effet-sans-texte-pas-monte", "hors-sujet-majoritaire", "titre-anglais-pas-des-noms", "lecons-poussees-dans-l-ordre", "programmee-jetee-a-tort", "repechage-jour-lointain",
 ]
 
 
@@ -3912,7 +3912,8 @@ def test_rejet_a_tort_repeche(tmp_path, monkeypatch):
     for k in range(publier.minimum_jour("glitch2fou")):      # 12/12 : « couvert » = le minimum de la chaîne (3), plus une vidéo
         video(f"prete{k}", [flou], prevue=f"2026-12-13 1{k}:00")
         w = lire(f"prete{k}"); w.update(statut="prete"); w.pop("rejet"); (tmp_path / f"prete{k}" / "video.json").write_text(json.dumps(w))
-    assert publier.repecher(mnt) == []
+    # 13/12 (leçon repechage-jour-lointain) : son jour (dans 3 jours) est couvert → le premier jour libre après lui
+    assert publier.repecher(mnt) == ["autre"] and lire("autre")["date_prevue"].startswith("2026-12-14")
 
 
 def test_controle_va_au_bout(tmp_path):
@@ -10405,4 +10406,59 @@ def test_lecons_poussees_dans_l_ordre():
     assert i < max(k for k, e in enumerate(etapes) if "pytest" in str(e.get("run", "")))
     run = etapes[i]["run"]
     assert "lecons_gelees.json" in run and "git -C donnees pull" in run and "sleep" in run
+
+
+def test_programmee_jetee_a_tort(tmp_path, monkeypatch):
+    """13/12 (Simpsons Hit & Run, note 8,5 ; drone sur l'Everest) : jetées et retirées de YouTube le 12/12 pour « 1 clip
+    différent », un défaut que le décideur unique classe aujourd'hui non grave. Le repêchage ignorait les rejets de vidéos
+    programmées et toute vidéo qui avait un identifiant YouTube. Elle revient « prête », sans son ancien identifiant (elle
+    sera renvoyée) ; un défaut grave, une vidéo retirée par le créateur ou un épisode de série restent jetés."""
+    import datetime
+    from squabot import publier, config
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(config, "compte", lambda c: {"validation": "auto", "actif": True})
+    mnt = datetime.datetime(2026, 12, 13, 11, 0, tzinfo=publier.PARIS)
+    def video(vid, rejet, compte, **extra):
+        (tmp_path / vid).mkdir()
+        v = {"id": vid, "compte": compte, "statut": "rejete", "date_prevue": "2026-12-13 10:00", "format": "short",
+             "rejet": "règles d'aujourd'hui (vidéo programmée) : " + rejet, "video_url": "https://exemple/video.mp4",
+             "youtube_id": "yt-" + vid, "supprimee_youtube": "yt-" + vid, "envoyee_le": "2026-12-12 14:00",
+             "controle": {"problemes": [{"gravite": "conseil", "quoi": "texte du clip coupé par le bord", "ou": "6.5 s"}]}, **extra}
+        (tmp_path / vid / "video.json").write_text(json.dumps(v))
+    lire = lambda vid: json.loads((tmp_path / vid / "video.json").read_text())
+    un_clip = "seulement 1 clip(s) différent(s) : ce thème en demande au moins 2"
+    video("simpsons", un_clip, "glitch2fou")
+    video("droits", "musique protégée par des droits d'auteur", "wtfclub")
+    video("createur", un_clip, "story2fou", retiree_par="createur")
+    video("episode", un_clip, "frigodrama", serie="immeuble")
+    assert publier.repecher(mnt) == ["simpsons"]
+    v = lire("simpsons")
+    assert v["statut"] == "prete" and "youtube_id" not in v and "envoyee_le" not in v and v["supprimee_youtube"] == "yt-simpsons"
+    assert all(lire(k)["statut"] == "rejete" for k in ("droits", "createur", "episode"))
+    # encore en ligne (pas retirée par nous) : on n'y touche pas
+    video("en-ligne", un_clip, "frigodrama"); w = lire("en-ligne"); w.pop("supprimee_youtube")
+    (tmp_path / "en-ligne" / "video.json").write_text(json.dumps(w))
+    assert publier.repecher(mnt) == []
+
+
+
+
+def test_repechage_jour_lointain(tmp_path, monkeypatch):
+    """13/12 (BMF, WTF Club) : prévue le 16/12, jetée le 13/12 pour une nudité que le filtre corrigé ne voit plus ; le
+    repêchage ne cherchait un jour que d'ici 2 jours à partir d'aujourd'hui : son propre jour (dans 3 jours) était exclu
+    et la vidéo restait jetée. Son jour, même lointain, et les 2 suivants sont permis."""
+    import datetime
+    from squabot import publier, config
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(config, "compte", lambda c: {"validation": "auto", "actif": True})
+    monkeypatch.setattr(publier, "sans_nudite", lambda v: True)
+    mnt = datetime.datetime(2026, 12, 13, 11, 0, tzinfo=publier.PARIS)
+    (tmp_path / "bmf").mkdir()
+    v = {"id": "bmf", "compte": "wtfclub", "statut": "rejete", "date_prevue": "2026-12-16 17:30", "format": "short",
+         "rejet": "contrôle auto : nudité possible à 12 s : à regarder avant de poster", "rejet_auto": "2026-12-13 10:54",
+         "video_url": "https://exemple/video.mp4", "controle": {"problemes": [{"gravite": "moyen", "quoi": "musique déjà entendue"}]}}
+    (tmp_path / "bmf" / "video.json").write_text(json.dumps(v))
+    assert publier.repecher(mnt) == ["bmf"]
+    w = json.loads((tmp_path / "bmf" / "video.json").read_text())
+    assert w["statut"] == "prete" and w["date_prevue"].startswith("2026-12-16")
 

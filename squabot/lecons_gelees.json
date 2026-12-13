@@ -4331,5 +4331,25 @@
   "motif": "tests rouges à tort",
   "depuis": "2026-12-13 17:05",
   "statut": "reglee"
+ },
+ "programmee-jetee-a-tort": {
+  "id": "programmee-jetee-a-tort",
+  "symptome": "Glitch2fou : 5 vidéos programmées (Simpsons Hit & Run note 8,5, drone sur l'Everest, Sonic 4, Injustice 3, robot qui copie Speed) retirées de YouTube et jetées le 12/12 pour « 1 clip différent », avant le décideur unique ; le repêchage ignorait les rejets de vidéos programmées et toute vidéo qui avait eu un identifiant YouTube : elles restaient perdues.",
+  "regle": "Un rejet de vidéo programmée suit la règle du recontrôle : si le décideur unique la garde aujourd'hui et que rien n'est encore grave, elle revient « prête » sans son ancien identifiant YouTube (retirée par nous, elle est renvoyée comme une vidéo neuve) et repasse le recontrôle d'avant publication. Une vidéo retirée par le créateur, un épisode de série ou un défaut grave restent jetés.",
+  "garde": "publier.repecher (rejets « règles d'aujourd'hui (vidéo programmée) », youtube_id retiré si supprimee_youtube) ; test_programmee_jetee_a_tort.",
+  "etape": "publication",
+  "motif": "vidéo jetée à tort",
+  "depuis": "2026-12-13 17:25",
+  "statut": "reglee"
+ },
+ "repechage-jour-lointain": {
+  "id": "repechage-jour-lointain",
+  "symptome": "BMF (WTF Club), prévue le 16/12, jetée le 13/12 pour une nudité que le filtre corrigé ne voit plus : le repêchage ne cherchait un jour que d'ici 2 jours à partir d'aujourd'hui ; son propre jour, dans 3 jours, était exclu et la bonne vidéo restait jetée.",
+  "regle": "Une vidéo repêchée prend son propre jour, même lointain, ou l'un des 2 suivants s'il est couvert ; combler l'avance ensuite si un jour plus proche manque de vidéos.",
+  "garde": "publier.repecher (plus d'horizon de 2 jours) ; test_repechage_jour_lointain et test_rejet_a_tort_repeche.",
+  "etape": "publication",
+  "motif": "vidéo jetée à tort",
+  "depuis": "2026-12-13 17:40",
+  "statut": "reglee"
  }
 }
