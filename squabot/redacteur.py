@@ -714,7 +714,7 @@ def _gdelt_lire(mots, sujet, n, deja, lectures, tous, out, lus):
             lus += 1
             t = _texte_page(lien)
             if len(t) > 600 and pertinent((a.get("title") or "") + " " + t, sujet, tous):
-                out.append({"lien": lien, "titre": a.get("title"), "texte": t})
+                out.append({"lien": lien, "titre": a.get("title"), "texte": t, "origine_preuve": "page_lue"})
             if len(out) >= n: return out
         time.sleep(5)                          # GDELT : une requête toutes les 5 s au plus
     return out
@@ -734,7 +734,7 @@ def _articles_bing(sujet, n=3, tous=False):
         m = re.search(r"[?&]url=([^&]+)", lien)
         if m: lien = urllib.parse.unquote(m.group(1))
         t = _texte_page(lien)
-        if len(t) > 600 and pertinent((it.findtext("title") or "") + " " + t, sujet, tous): out.append({"lien": lien, "titre": it.findtext("title"), "texte": t})
+        if len(t) > 600 and pertinent((it.findtext("title") or "") + " " + t, sujet, tous): out.append({"lien": lien, "titre": it.findtext("title"), "texte": t, "origine_preuve": "page_lue"})
         if len(out) >= n: break
     return out
 

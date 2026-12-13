@@ -10,6 +10,7 @@ Les juges NLI proposés par Chat (DistilCamemBERT et mDeBERTa, licence MIT) ont 
 Le dossier de contexte n'est PAS une preuve : il est écrit par une IA à partir des sources (Chat : un article sur Espart a
 contaminé une phrase sur Cubarsí). Les réactions du public non plus (le ton, jamais des faits)."""
 import json
+import os
 import re
 import unicodedata
 
@@ -209,10 +210,26 @@ def reparer_ecran(v, matiere):
     return faits
 
 
+def atomique_strict(v):
+    return os.environ.get("SQUABOT_PREUVES_ATOMIQUES") == "strict" and v.get("verite") == "verifiee"
+
+
+def reproches_atomiques(v, matiere):
+    """La porte stricte est opt-in tant que le banc réel n'a pas validé le seuil."""
+    if not atomique_strict(v):
+        return []
+    from . import preuves_atomiques as p
+    audit = p.evaluer(v.get("script"), p.sources_lues(matiere))
+    return [f"affirmation {i} ({x['debut']}–{x['fin']}) : "
+            + ("contredite" if x["statut"] == p.CONTREDIT else "non établie")
+            + " ; vérifie la source puis ne corrige que cette plage, ou retire-la"
+            for i, x in enumerate(audit, 1) if x["statut"] in (p.CONTREDIT, p.INCONNU)]
+
+
 def a_l_ecriture(v, matiere):
     """Reproches bloquants pour le rédacteur (il réécrit la phrase) : un détail que rien de ce qu'il a lu ne dit."""
-    out = []
-    for ph, a in verifier(v.get("script"), matiere):
+    out = reproches_atomiques(v, matiere)
+    for ph, a in (verifier(v.get("script"), matiere) if not atomique_strict(v) else []):
         out.append("détail absent des sources : " + ", ".join(f"« {x} »" for x in a) + f" dans « {ph[:90]} » — retire-le "
                    "ou remplace-le par ce que disent les articles et le clip (jamais de chiffre, de nom ou de lieu de mémoire)")
     src = plat(texte_sources(matiere))
@@ -227,8 +244,15 @@ def garder(v, matiere, dossier):
     """Range les sources lues à côté de la vidéo (data/videos/<id>/sources.json) : le contrôle peut les relire plus tard
     (règle 9 : un garde-fou corrige aussi le stock)."""
     try:
-        (dossier / "sources.json").write_text(json.dumps({"texte": texte_sources(matiere)[:60000]}, ensure_ascii=False))
-    except Exception as e: print("  sources non gardées :", str(e)[:80], flush=True)
+        from dataclasses import asdict
+        from . import preuves_atomiques as p
+        corpus = p.sources_lues(matiere)
+        doc = {"texte": texte_sources(matiere)[:60000], "version_preuves": 2,
+               "preuves_atomiques": [asdict(s) for s in corpus]}
+        if v.get("verite") == "verifiee":
+            doc["audit_atomique"] = p.evaluer(v.get("script"), corpus)
+        (dossier / "sources.json").write_text(json.dumps(doc, ensure_ascii=False))
+    except Exception as e: print("  sources non gardées :", type(e).__name__, flush=True)
 
 
 def relire(v, dossier):
