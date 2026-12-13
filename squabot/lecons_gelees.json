@@ -3851,5 +3851,15 @@
   "motif": "lent|10 minutes|prend du temps|lanceur",
   "depuis": "2026-12-13 01:20",
   "statut": "reglee"
+ },
+ "formulaire-relance-scripts-en-attente": {
+  "id": "formulaire-relance-scripts-en-attente",
+  "symptome": "Le 13/12, 12 demandes de script attendaient le relais depuis des heures (créneaux du jour), alors que le formulaire fait répondre Gemini en 1 min 30 : elles étaient parties avant que le rédacteur ait le secret du formulaire (passage de 00 h 02 UTC). Et les contrôles de montage partaient au formulaire, dont le Gemini ne voit ni la vidéo ni la planche (il aurait jugé à l'aveugle).",
+  "regle": "Chaque demande de script encore en attente part UNE fois au formulaire, texte entier tiré de la boîte, au plus 4 par passage de la passerelle, de la plus ancienne à la plus récente ; l'envoi est noté dans la demande en attente. Le texte part sans l'ordre « Réponds sur UNE SEULE ligne » (déjà dans l'étape 2, et Studio filtre les ordres). Trop long et refusé : il repart coupé à 40 000 caractères. Contrôles de montage et audits ne partent jamais au formulaire.",
+  "garde": "passerelle.relancer_formulaire (étape du tour), _noter_formulaire, reveiller_gemini (repli coupé), signer (None pour MONTAGE et AUDIT) ; test_formulaire_relance_scripts_en_attente",
+  "etape": "systeme",
+  "motif": "formulaire",
+  "depuis": "2026-12-13 01:45",
+  "statut": "reglee"
  }
 }

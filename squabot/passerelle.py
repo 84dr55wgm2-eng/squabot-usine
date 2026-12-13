@@ -381,17 +381,68 @@ def reveiller_gemini(texte):
     try:
         r = requests.post(f[0], data={f[1]: texte, "fvv": "1", "pageHistory": "0"}, timeout=60)
         ok = r.status_code == 200 and "accounts.google.com" not in r.url
+        if not ok and r.status_code in (400, 413) and len(texte) > FORMULAIRE_MAX:
+            # 13/12 : une demande de script fait 60 000 à 90 000 caractères (articles compris) ; si le formulaire la
+            # refuse, elle repart coupée par la fin (la consigne générale), le sujet et la matière d'abord
+            r = requests.post(f[0], data={f[1]: texte[:FORMULAIRE_MAX] + "\n(coupé par le bot)", "fvv": "1", "pageHistory": "0"},
+                              timeout=60)
+            ok = r.status_code == 200 and "accounts.google.com" not in r.url
         print(f"  Gemini réveillé par le formulaire : {'oui' if ok else f'non ({r.status_code})'}", flush=True)
+        if ok: _noter_formulaire(texte)
         return ok
     except Exception as e:
         print("  formulaire Gemini :", type(e).__name__, flush=True); return False
+
+
+FORMULAIRE_MAX = 40000
+
+
+def _noter_formulaire(texte):
+    """13/12 : une demande de script partie au formulaire le note dans sa demande en attente (« formulaire ») : elle ne
+    repart pas au passage suivant (relancer_formulaire). Jamais bloquant."""
+    m = re.match(r"SCRIPT À ÉCRIRE id=([\w.-]+)", texte or "")
+    if not m: return
+    f = ATTENTE() / f"{m.group(1)}.json"
+    try:
+        d = json.loads(f.read_text()); d["formulaire"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        f.write_text(json.dumps(d, ensure_ascii=False, default=str))
+    except Exception: pass
+
+
+def relancer_formulaire(n_max=4):
+    """13/12 : 12 demandes de script parties avant le formulaire (le rédacteur n'avait pas encore son secret à 00 h 02
+    UTC) attendaient le relais des heures, alors que Gemini répond en 1 min 30 par le formulaire. Chaque demande de
+    script encore en attente et jamais partie au formulaire y part UNE fois, son texte entier tiré de la boîte ; au plus
+    n_max par passage, de la plus ancienne à la plus récente. → nombre envoyé."""
+    if not BOITE().exists() or not _formulaire(): return 0
+    n = 0
+    for f in sorted(BOITE().glob("*.md")):
+        m = ID_DEMANDE.match(f.stem)
+        a = ATTENTE() / f"{m.group(1)}.json" if m else None
+        if not a or not a.exists(): continue
+        try:
+            if json.loads(a.read_text()).get("formulaire"): continue
+        except Exception: continue
+        texte = re.sub(r"\A\[BOT [^\]]*\] (\[GROS\] )?", "", f.read_text())
+        if not texte.startswith("SCRIPT À ÉCRIRE"): continue
+        if n >= n_max: break
+        if not reveiller_gemini(signer(texte, "")): break            # formulaire en panne : au passage suivant
+        n += 1
+    if n: print(f"  formulaire : {n} demande(s) de script en attente envoyée(s) à Gemini", flush=True)
+    return n
 
 
 def signer(texte, h):
     """13/12 (flux Studio) : la réponse du flux arrive TOUJOURS en bas du Doc, loin de sa question. Elle doit donc nommer sa
     demande : un script ou un contrôle de montage porte déjà son id (JSON, ligne VERDICT) ; les autres messages finissent
     par une ligne « TRAITÉ » à recopier, avec la minute et le premier mot de l'en-tête que le bot écrit dans le Doc."""
-    if texte.startswith(("SCRIPT À ÉCRIRE", "MONTAGE AVANT PUBLICATION", "AUDIT À VÉRIFIER")): return texte
+    # 13/12 : le Gemini du formulaire ne voit ni la vidéo ni la planche (liens Drive dans le texte) : il jugerait un
+    # montage à l'aveugle. Contrôles de montage et audits restent aux tâches Gemini du chat (qui ouvrent le Drive) et au
+    # relais. → None : rien ne part au formulaire.
+    if texte.startswith(("MONTAGE AVANT PUBLICATION", "AUDIT À VÉRIFIER")): return None
+    # script : l'ordre « Réponds sur UNE SEULE ligne… » est déjà dans l'étape 2 (filtre de Studio contre les ordres)
+    if texte.startswith("SCRIPT À ÉCRIRE"):
+        return re.sub(r"\A(SCRIPT À ÉCRIRE id=[^\n]*)\nRéponds sur UNE SEULE ligne[^\n]*\n", r"\1\n", texte, count=1)
     # 13/12 (test officiel de 20 h 03 bloqué à l'étape 2 : « Un risque de sécurité a été identifié et bloqué. Une variable
     # ou un contenu source comportait du contenu dangereux ») : Studio filtre un texte de formulaire qui donne des ordres à
     # Gemini (« réponds seulement… », « Dernière ligne de ta réponse, exactement… »). Les ordres fixes vivent dans le texte
@@ -406,7 +457,8 @@ def ecrire(texte, s=None, complet=None, doc=True):
     dans_boite = en_boite(texte, complet)
     if os.environ.get("SQUABOT_SANS_DOC") == "1": return    # relais seul : rien n'est écrit dans le Doc
     h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
-    reveiller_gemini(signer(complet or texte, h))   # 12/12 : Gemini réveillé tout de suite par le formulaire (flux Studio)
+    pour_formulaire = signer(complet or texte, h)
+    if pour_formulaire: reveiller_gemini(pour_formulaire)   # 12/12 : Gemini réveillé tout de suite par le formulaire (flux Studio)
     if not doc: return
     # 12/12 (leçon gemini-chat-ecrit-aussi, créateur : « si t'as besoin de Gemini parle avec lui via sa passerelle ») :
     # pendant le relais, les demandes de script n'allaient plus du tout au chat Gemini (quota gardé « pour regarder les
@@ -1273,7 +1325,7 @@ def agenda(e):
 def tour():
     """Appelé toutes les 5 min : récolte, blocages → questions, agenda. Jamais d'arrêt : chaque étape est isolée."""
     e = _etat(); debut = json.loads(json.dumps(e))
-    for etape in (recolter, lambda: blocages(e), lambda: avant_publication(e), lambda: agenda(e)):
+    for etape in (recolter, lambda: blocages(e), lambda: avant_publication(e), lambda: agenda(e), relancer_formulaire):
         try: etape()
         except Exception as x: print("  passerelle :", _court(x, 200), flush=True)
     # 13/12 : récolte, règles complètes, Doc privé… relisent et sauvent l'état elles-mêmes ; le réécrire tel qu'il était au
