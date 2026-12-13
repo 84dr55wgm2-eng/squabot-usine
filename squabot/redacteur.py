@@ -308,16 +308,18 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
                 trouves[p["id"]] = {**p, "likes": max(p.get("likes") or 0, 10)}
     if len(trouves) < 3:                      # 13/12 (leçon recherche-tiktok-actu) : peu de clips → TikTok par mots (gratuit, plafonné)
         from . import monid
+        ecart = {}
         for q in requetes[:2]:
             for p in monid.tiktok_chercher(q):
-                if _cle(p["url"]) in utilises or p["id"] in trouves: continue
+                if _cle(p["url"]) in utilises or p["id"] in trouves: ecart["déjà"] = ecart.get("déjà", 0) + 1; continue
                 try:
-                    if dt.datetime.fromisoformat(str(p["date"])[:19]) < limite: continue
+                    if dt.datetime.fromisoformat(str(p["date"])[:19]) < limite: ecart["trop vieux"] = ecart.get("trop vieux", 0) + 1; continue
                 except ValueError: pass
                 communs = mots & {m[:5] for m in re.findall(r"\w{4,}", _norm(p.get("texte") or ""))}
-                if noms and not communs & noms: continue          # aucun NOM du sujet dans la légende : un autre événement
+                if noms and not communs & noms: ecart["sans nom du sujet"] = ecart.get("sans nom du sujet", 0) + 1; continue
                 trouves[p["id"]] = {**p, "likes": max(p.get("likes") or 0, 10) * max(len(communs), 1)}
             if len(trouves) >= 3: break
+        if ecart: print(f"    TikTok écartés : {ecart}", flush=True)
     for q in ([] if panne else requetes):
         try: posts = x.chercher(q, 30, depuis=f"{limite:%Y-%m-%d}")
         except SystemExit as e: print(" ", e, flush=True); return []
