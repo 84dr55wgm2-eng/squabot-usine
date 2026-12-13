@@ -252,7 +252,10 @@ def garder(v, matiere, dossier):
         if v.get("verite") == "verifiee":
             doc["audit_atomique"] = p.evaluer(v.get("script"), corpus)
         (dossier / "sources.json").write_text(json.dumps(doc, ensure_ascii=False))
-    except Exception as e: print("  sources non gardées :", type(e).__name__, flush=True)
+    except Exception as e:
+        print("  preuves v2 non gardées :", type(e).__name__, flush=True)
+        try: (dossier / "sources.json").write_text(json.dumps({"texte": texte_sources(matiere)[:60000]}, ensure_ascii=False))
+        except Exception as e2: print("  sources non gardées :", type(e2).__name__, flush=True)
 
 
 def relire(v, dossier):
