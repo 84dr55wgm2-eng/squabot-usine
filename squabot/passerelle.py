@@ -1397,10 +1397,14 @@ def scripts():
         # 10/12 : la demande était effacée AVANT d'être traitée ; l'atelier plantait ensuite (module manquant) et le script
         # du relais était perdu sans trace. Elle n'est retirée qu'une fois la vidéo rangée ou le script vraiment refusé.
         a = json.loads(f.read_text())
-        try: v = _ranger(v, a, vids, du_relais, r, config, qualite)
+        brut, refus = dict(v), []
+        try: v = _ranger(v, a, vids, du_relais, r, config, qualite, refus)
         except Exception as e:
             print(f"  script reçu pour {a.get('cid')} {a.get('creneau')} non rangé (demande gardée) : {_court(e, 150)}", flush=True); continue
-        f.unlink(); deja.add(empreinte(l)); nouv = True
+        deja.add(empreinte(l)); nouv = True
+        if not v and refus and not _orph and corriger_script(f.stem, a, brut, refus):
+            continue                                 # demande gardée : Gemini corrige ses défauts (une fois)
+        f.unlink()
         if v:                                       # 13/12 : comptée tout de suite (deux scripts relogés au même créneau)
             vids.append(v); faits.append(v["id"])
             print(f"  écrite par le conseiller Gemini : {v['id']} pour {v.get('date_prevue') or a['creneau']}", flush=True)
@@ -1427,8 +1431,37 @@ def sauver_consommes(deja):
     CONSOMMES().write_text(json.dumps(sorted(deja), indent=0) + "\n")
 
 
-def _ranger(v, a, vids, du_relais, r, config, qualite):
-    """Complète, contrôle et range un script reçu. → la vidéo, ou None s'il est refusé (créneau déjà pris, reproche bloquant)."""
+REPARATIONS_MAX = 1     # un script Gemini refusé repart une fois avec ses reproches ; au second refus le rédacteur reprend
+
+
+def corriger_script(rid, a, brut, bloq):
+    """13/12 : un script Gemini refusé pour un seul défaut (chiffre absent des sources, même plateau répété…) était perdu :
+    demande effacée, créneau rendu au rédacteur (20 min de recherche refaites, une demande Gemini gâchée). Il repart
+    UNE fois chez Gemini (et au relais) avec les reproches exacts, demande gardée et délai d'attente remis à zéro.
+    → True si la correction est partie ; False = jeter comme avant (déjà corrigé une fois, créneau trop proche, panne)."""
+    try:
+        if int(a.get("reparations") or 0) >= REPARATIONS_MAX or minutes_avant(a["creneau"]) < 150: return False
+        a = dict(a, reparations=int(a.get("reparations") or 0) + 1,
+                 le=datetime.datetime.now(datetime.timezone.utc).isoformat(), reproches=[str(b)[:300] for b in bloq][:8])   # privés : demande et Doc, jamais le journal
+        (ATTENTE() / f"{rid}.json").write_text(json.dumps(a, ensure_ascii=False, default=str))
+        js = json.dumps({k: x for k, x in brut.items() if k not in ("id", "auteur")}, ensure_ascii=False, default=str)
+        tete = (f"SCRIPT À CORRIGER id={rid}\nTon script pour ce créneau a été refusé par le contrôle. Reproches exacts :\n"
+                + "\n".join(f"- {x}" for x in a["reproches"])
+                + "\nCorrige seulement ces points et garde tout le reste. Un chiffre, un nom ou un lieu absent des sources se "
+                "retire ou se remplace par ce que disent les sources : ne l'invente jamais.\nRéponds sur UNE SEULE ligne : "
+                f"[GEMINI-SCRIPT] puis le JSON complet corrigé, avec la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON."
+                "\n\nTON SCRIPT REFUSÉ :\n")
+        ecrire(tete + js[:max(1000, 6000 - len(tete))], complet=tete + js, doc=a.get("doc", True))
+        print(f"  script Gemini refusé pour {rid} : renvoyé à corriger ({len(a['reproches'])} reproche(s))", flush=True)
+        return True
+    except Exception as e:
+        print(f"  correction du script {rid} impossible ({_court(e, 100)}) : créneau rendu au rédacteur", flush=True)
+        return False
+
+
+def _ranger(v, a, vids, du_relais, r, config, qualite, refus=None):
+    """Complète, contrôle et range un script reçu. → la vidéo, ou None s'il est refusé (créneau déjà pris, reproche bloquant).
+    `refus` reçoit les reproches bloquants (la passerelle renvoie alors le script à corriger)."""
     if True:
         # 13/12 : même règle que le rédacteur (redacteur.creneau_pris). Un créneau pris, passé ou trop proche ne jette plus
         # un script reçu : il va au prochain créneau libre de la chaîne (2 jours au plus), jamais à celui d'une autre
@@ -1450,7 +1483,10 @@ def _ranger(v, a, vids, du_relais, r, config, qualite):
         for f_ in preuves.reparer_ecran(v, a["matiere"]): print("  écran réparé :", f_, flush=True)
         bloq, _ = qualite.controler(v, vids)
         bloq = list(bloq) + variete_image.a_l_ecriture(v) + preuves.a_l_ecriture(v, a["matiere"])
-        if bloq: print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True); return None
+        if bloq:
+            print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True)
+            if refus is not None: refus.extend(bloq)
+            return None
         v["redige_par"] = "claude (relais)" if du_relais and auteur != "gemini" else "gemini-chat (passerelle)"
         v["ecrite_le"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes")
         v["passages_exacts"] = True       # 10/12 : écrit seconde par seconde sur le découpage : le monteur ne déplace pas ces passages

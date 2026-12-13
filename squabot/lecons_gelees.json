@@ -4021,5 +4021,15 @@
   "motif": "fait-invente",
   "depuis": "2026-12-13 05:02",
   "statut": "reglee"
+ },
+ "script-gemini-corrige-pas-jete": {
+  "id": "script-gemini-corrige-pas-jete",
+  "symptome": "13/12 : un script Gemini refusé par le contrôle pour un seul défaut (chiffre absent des sources, même plateau répété…) était perdu : demande effacée, créneau rendu au rédacteur (20 min de recherche refaites et une demande Gemini gâchée).",
+  "regle": "Un script Gemini refusé repart UNE fois chez Gemini et au relais (« SCRIPT À CORRIGER ») avec les reproches exacts ; la demande est gardée et son délai remis à zéro. Refusé une deuxième fois, ou créneau à moins de 2 h 30, il est jeté et le rédacteur reprend.",
+  "garde": "passerelle.corriger_script, appelé par passerelle.scripts avant d'effacer la demande (reproches reçus de _ranger) ; test_script_gemini_corrige_pas_jete.",
+  "etape": "redaction",
+  "motif": "reponse-perdue",
+  "depuis": "2026-12-13 05:09",
+  "statut": "reglee"
  }
 }
