@@ -3801,5 +3801,15 @@
   "motif": "gemini ne répond pas|attente de gemini|passerelle muette",
   "depuis": "2026-12-13 00:25",
   "statut": "reglee"
+ },
+ "flux-studio-reponses-nommees": {
+  "id": "flux-studio-reponses-nommees",
+  "symptome": "Le flux Studio du créateur (réponse au formulaire, puis Gemini, puis « Ajouter à un document ») écrit sa réponse TOUJOURS en bas du Doc Passerelle. Le bot rangeait une réponse sous la demande placée juste au-dessus : la dernière demande, encore sans réponse, aurait été retirée, et la vraie demande serait restée. En plus, le Doc gardait 8 demandes du 12/12, dont 4 contrôles de montage déjà réglés par le relais, jusqu'à leur péremption (10 à 12 h) : Gemini les aurait refaits (créateur, 13/12 : « pourquoi le Doc passerelle il est encore long comme ça ? »).",
+  "regle": "Une réponse qui se nomme (TRAITÉ id=BOT jj/mm hh:mm MOT, VERDICT id=<vidéo>, script JSON avec son id) est rangée par son nom, jamais par sa place ; seules des lignes sans nom collées sous une question la ferment. Le texte envoyé au formulaire finit par la ligne TRAITÉ à recopier (minute et premier mot de l'en-tête). Ce que le relais a réglé (TRAITÉ avec la minute, VERDICT d'un contrôle de montage) sort du Doc au passage suivant, et les lignes nommées déjà récoltées partent aussi. Le relais recopie toujours la minute de l'en-tête dans ses lignes TRAITÉ.",
+  "garde": "passerelle.signer, passerelle.elaguer (REP_NOMMEE, ids_juges, réponses du relais), passerelle._formulaire (lien d'édition accepté), docs/relais-claude.md",
+  "etape": "redaction",
+  "motif": "réponse rangée sous la mauvaise demande|doc passerelle (encore )?long|demande déjà réglée refaite",
+  "depuis": "2026-12-13 00:12",
+  "statut": "reglee"
  }
 }

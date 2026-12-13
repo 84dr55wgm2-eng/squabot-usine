@@ -202,6 +202,16 @@ def _formulaire():
         try: lien = requests.get(lien, timeout=30).url
         except Exception as e:
             print("  formulaire Gemini injoignable :", type(e).__name__, flush=True); return None
+    # 13/12 : le lien d'édition « /forms/d/<id>/edit » (celui du Drive) redirige les visiteurs vers le lien public « /e/ »
+    if "/forms/d/e/" not in lien and re.search(r"/forms/d/[\w-]{20,}", lien):
+        try:
+            r0 = requests.get("https://docs.google.com/forms/d/" + re.search(r"/forms/d/([\w-]{20,})", lien).group(1)
+                              + "/viewform", timeout=30)
+            lien = r0.url
+            m0 = re.search(r"/forms/d/e/([\w-]+)/formResponse", r0.text or "")     # page servie sans redirection
+            if "/forms/d/e/" not in lien and m0: lien = f"https://docs.google.com/forms/d/e/{m0.group(1)}/viewform"
+        except Exception as e:
+            print("  formulaire Gemini injoignable :", type(e).__name__, flush=True); return None
     m = re.search(r"/forms/d/e/([\w-]+)", lien)
     if not m:
         print("  formulaire Gemini : le secret n'est pas un lien de formulaire « /forms/d/e/… » (à revoir)", flush=True); return None
@@ -245,12 +255,22 @@ def reveiller_gemini(texte):
         print("  formulaire Gemini :", type(e).__name__, flush=True); return False
 
 
+def signer(texte, h):
+    """13/12 (flux Studio) : la réponse du flux arrive TOUJOURS en bas du Doc, loin de sa question. Elle doit donc nommer sa
+    demande : un script ou un contrôle de montage porte déjà son id (JSON, ligne VERDICT) ; les autres messages finissent
+    par une ligne « TRAITÉ » à recopier, avec la minute et le premier mot de l'en-tête que le bot écrit dans le Doc."""
+    if texte.startswith(("SCRIPT À ÉCRIRE", "MONTAGE AVANT PUBLICATION", "AUDIT À VÉRIFIER")): return texte
+    quand, mot = _cle_message(f"[BOT {h}] {texte}")
+    return f"{texte}\n\nDernière ligne de ta réponse, exactement : [GEMINI] TRAITÉ id=BOT {quand} {mot}"
+
+
 def ecrire(texte, s=None, complet=None, doc=True):
     if texte.startswith("QUESTION") and deja_posee(texte):
         print("  question déjà posée (réponse en mémoire), pas renvoyée", flush=True); return
     dans_boite = en_boite(texte, complet)
     if os.environ.get("SQUABOT_SANS_DOC") == "1": return    # relais seul : rien n'est écrit dans le Doc
-    reveiller_gemini(complet or texte)       # 12/12 : Gemini réveillé tout de suite par le formulaire (flux Studio)
+    h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
+    reveiller_gemini(signer(complet or texte, h))   # 12/12 : Gemini réveillé tout de suite par le formulaire (flux Studio)
     if not doc: return
     # 12/12 (leçon gemini-chat-ecrit-aussi, créateur : « si t'as besoin de Gemini parle avec lui via sa passerelle ») :
     # pendant le relais, les demandes de script n'allaient plus du tout au chat Gemini (quota gardé « pour regarder les
@@ -260,7 +280,6 @@ def ecrire(texte, s=None, complet=None, doc=True):
         s = s or _session(); i = doc_id(s)
         if len(texte) > 7000: texte = texte[:7000] + "\n(coupé par le bot : 7 000 caractères au maximum par message)"
         fin = s.get(f"https://docs.googleapis.com/v1/documents/{i}").json()["body"]["content"][-1]["endIndex"] - 1
-        h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
         r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": [
             {"insertText": {"location": {"index": max(1, fin)}, "text": f"\n[BOT {h}] {_gros(texte)}\n"}}]})
         r.raise_for_status()
@@ -367,6 +386,18 @@ def traites(lignes):
     return cles, ids
 
 
+REP_NOMMEE = re.compile(r"\[GEMINI[^\]]*\]\s*(?:TRAITÉ|VERDICT)\s*id\s*=|\[GEMINI-SCRIPT\]")
+
+
+def ids_juges(lignes):
+    """Vidéos qui ont reçu un verdict (« [GEMINI] VERDICT id=<vidéo> : … »), où que soit la ligne."""
+    out = set()
+    for l in lignes:
+        m = re.match(r"\[GEMINI\]\s*VERDICT\s*id\s*=\s*([\w.-]+)", (l or "").strip())
+        if m: out.add(m.group(1))
+    return out
+
+
 def elaguer(s=None):
     """09/12 (créateur : « le bot supprime tout ce qu'il a déjà lu ») : après la récolte, chaque échange terminé — un
     message [BOT]/[CLAUDE]/[CRÉATEUR] suivi d'au moins une ligne [GEMINI…] — est retiré du Doc (déjà rangé dans
@@ -381,18 +412,38 @@ def elaguer(s=None):
     blocs, cour = [], None
     for d, f, t in paras[k:]:
         if t.startswith(("[BOT", "[CLAUDE", "[CRÉATEUR")):
-            cour = {"d": d, "f": f, "rep": False, "t": t}; blocs.append(cour)
+            cour = {"d": d, "f": f, "rep": False, "t": t, "tout": t, "gem": []}; blocs.append(cour)
         elif cour is None:
-            cour = {"d": d, "f": f, "rep": t.startswith("[GEMINI") or not t}; blocs.append(cour)
+            cour = {"d": d, "f": f, "rep": t.startswith("[GEMINI") or not t, "tout": "", "gem": []}; blocs.append(cour)
         else:
             cour["f"] = f
-            if t.startswith("[GEMINI"): cour["rep"] = True
+            if t.startswith("[GEMINI"): cour["gem"].append((d, f, t))
+            elif not cour["gem"]: cour["tout"] += "\n" + t
+    # 13/12 (flux Studio du créateur : formulaire → Gemini → « Ajouter à un document ») : la réponse arrive TOUJOURS en bas
+    # du Doc, sous la DERNIÈRE demande, pas sous la sienne. Des réponses qui se nomment (TRAITÉ id=, VERDICT id=, script
+    # JSON) sont donc rangées par leur nom, jamais par leur place : sinon la dernière demande serait retirée sans réponse.
+    # Seules des lignes sans nom, collées sous un message, le ferment (ancienne façon du chat Gemini).
+    for b in blocs:
+        if b["gem"] and not any(REP_NOMMEE.match(t) for _, _, t in b["gem"]): b["rep"] = True
+    # 13/12 (créateur : « pourquoi le Doc est encore long ? ») : ce que le relais a déjà réglé (passerelle_reponses.md)
+    # restait dans le Doc jusqu'à sa péremption (10 à 12 h), et Gemini l'aurait refait. Ses lignes comptent comme celles
+    # du Doc : TRAITÉ avec la minute de l'en-tête, ou VERDICT pour un contrôle de montage (demandé une seule fois par vidéo).
+    relais = reponses_relais().splitlines()
+    du_doc = [p[2] for p in paras[k:]]
+    att = ATTENTE()
     # 12/12 (passage Gemini de 17 h 51) : son outil n'écrit qu'à la FIN du Doc. Il a répondu aux 4 messages d'un coup,
     # tout en bas, avec une ligne « [GEMINI] TRAITÉ id=BOT 12/12 13:09 CURIOSITÉ… » par message : sans ligne [GEMINI]
     # collée dessous, 3 messages restaient « ouverts » et le passage suivant y aurait répondu une 2e fois. Un message
     # nommé par une ligne TRAITÉ, où qu'elle soit, est fini. Une demande de script ne sort que sur son identifiant, et
     # une clé partagée par deux messages (même minute, même mot) n'en retire aucun : rien d'ouvert ne se perd.
-    cles, ids = traites(p[2] for p in paras[k:])
+    cles, ids = traites(du_doc + relais)
+    verdicts_doc, verdicts_tous = ids_juges(du_doc), ids_juges(du_doc + relais)
+    for b in blocs:
+        if b["rep"] or not b.get("t"): continue
+        nommes = set(re.findall(r"(?<![\w-])id=([\w.-]+)", b["tout"]))
+        if not nommes: continue
+        if "MONTAGE AVANT PUBLICATION" in b["t"]: b["rep"] = nommes <= verdicts_tous
+        elif "SCRIPT À ÉCRIRE" not in b["t"]: b["rep"] = nommes <= verdicts_doc
     if cles or ids:
         vus = [(b, _cle_message(b["t"])) for b in blocs if not b["rep"] and b.get("t")]
         n_cle = {}; n_min = {}
@@ -407,7 +458,6 @@ def elaguer(s=None):
     # [GROS] périmé après 3 h partait avant le passage suivant (jusqu'à 10 h d'écart la nuit) et n'était jamais traité.
     # Il reste GROS_HEURES h ; une demande de script déjà traitée ailleurs (relais, refus : plus de fichier d'attente)
     # sort tout de suite, pour que Gemini ne réécrive pas un créneau déjà rempli.
-    att = ATTENTE()
     for b in blocs:
         if b["rep"]: continue
         t = b.get("t", "")
@@ -421,13 +471,19 @@ def elaguer(s=None):
     for b in reste:
         if taille <= 16000: break
         b["rep"] = True; taille -= b["f"] - b["d"]
-    a_retirer = [b for b in blocs if b["rep"]]
-    if not a_retirer: return 0
-    reqs = [{"deleteContentRange": {"range": {"startIndex": b["d"], "endIndex": b["f"]}}} for b in reversed(a_retirer)]
+    plages = [(b["d"], b["f"]) for b in blocs if b["rep"]]
+    for b in blocs:                 # 13/12 : réponses nommées restées sous une demande encore ouverte (déjà récoltées)
+        if b["rep"]: continue
+        for d, f, t in b["gem"]:
+            sid = re.search(r'"id"\s*:\s*"([\w.-]+)"', t)
+            if t.startswith("[GEMINI-SCRIPT]") and sid and att.is_dir() and (att / f"{sid.group(1)}.json").exists(): continue
+            plages.append((d, f))
+    if not plages: return 0
     fin_doc = paras[-1][1] if paras else 0
-    if reqs and a_retirer[-1]["f"] >= fin_doc:                  # la dernière fin de paragraphe du Doc ne se supprime pas
-        r0 = reqs[0]["deleteContentRange"]["range"]; r0["endIndex"] -= 1
-        if r0["endIndex"] <= r0["startIndex"]: reqs.pop(0)
+    reqs = []
+    for d, f in sorted(plages, reverse=True):
+        if f >= fin_doc: f -= 1                                  # la dernière fin de paragraphe du Doc ne se supprime pas
+        if f > d: reqs.append({"deleteContentRange": {"range": {"startIndex": d, "endIndex": f}}})
     if not reqs: return 0
     r = s.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", json={"requests": reqs})
     r.raise_for_status(); print(f"  Doc allégé : {len(reqs)} échange(s) terminé(s) retiré(s)", flush=True)
