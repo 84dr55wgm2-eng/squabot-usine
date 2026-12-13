@@ -119,11 +119,38 @@ def manque(m):
     return ""
 
 
+def presque_noir(mp4, seuil=0.9):
+    """Même mesure que le contrôle (pixels gris < 22) sur 3 images : vrai si l'une d'elles est noire à plus de `seuil`."""
+    import numpy as np
+    try: d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
+                                  capture_output=True, text=True).stdout.strip() or 0)
+    except Exception: d = 0
+    for t in (0.3, max(0.3, d / 2), max(0.3, d - 0.3)):
+        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", str(mp4), "-frames:v", "1", "-vf", "scale=108:192",
+                            "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
+        if len(r.stdout) == 108 * 192 and float((np.frombuffer(r.stdout, np.uint8) < 22).mean()) > seuil: return True
+    return False
+
+
+def _pas_noir(mo, nom):
+    """13/12 (leçon motion-jamais-sur-noir : LE BALLON « missile de Matić » jeté pour « écran noir » — titre néon de Gemini
+    rendu seul sur fond #050505 pendant 3,5 s d'accroche) : un plan animé presque noir n'est jamais monté ; le plan retombe
+    sur son clip."""
+    if mo and presque_noir(mo):
+        print(f"  plan motion « {nom} » presque noir : non monté, le plan garde son clip", flush=True)
+        Path(mo).unlink(missing_ok=True); return None
+    return mo
+
+
 def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, sujet="", theme="", sport_defaut=""):
     """Rend le plan motion en mp4 vertical. → chemin, ou None si l'outil manque (le plan retombe sur son clip/image)."""
+    nom = (m or {}).get("modele")
+    if str(nom or "").startswith("caption-"):
+        # leçon motion-jamais-sur-noir : un effet « caption-* » est un style de sous-titre ; rendu seul il fait un écran noir
+        # et répète en double les mots que nos sous-titres affichent déjà (texte sur texte) → le plan garde son clip
+        print(f"  effet de sous-titre « {nom} » : pas de plan à part, le plan garde son clip", flush=True); return None
     from .habillage_html import outil, ICI
     outils = outil()
-    nom = (m or {}).get("modele")
     if outils is None: return None
     if manque(m):
         print("  plan motion incomplet, non rendu :", manque(m), flush=True); return None
@@ -131,8 +158,8 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, suje
     from . import motion3d
     m3 = motion3d.vers_3d(m, Path(sortie).stem)
     if m3 and not motion3d.manque(m3):
-        mo = motion3d.rendre(m3, duree, sortie, couleur, fond if fond != "#0b1020" else "#0b0b10", image, sujet=sujet, theme=theme,
-                             sport_defaut=sport_defaut)
+        mo = _pas_noir(motion3d.rendre(m3, duree, sortie, couleur, fond if fond != "#0b1020" else "#0b0b10", image, sujet=sujet,
+                                       theme=theme, sport_defaut=sport_defaut), m3.get("modele"))
         if mo: return mo
         if nom in motion3d.MODELES: return None
     if nom not in MODELES:                  # effet appris par l'atelier (habillage/effets/<nom>.json)
@@ -140,7 +167,7 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, suje
         f = ae.EFFETS / f"{nom}.json"
         if not f.exists(): return None
         params = {k: v for k, v in m.items() if k != "modele"}
-        return ae.rendre(json.loads(f.read_text()), params, duree, sortie, couleur)
+        return _pas_noir(ae.rendre(json.loads(f.read_text()), params, duree, sortie, couleur), nom)
     projet = Path(sortie).resolve().parent / f"motion_{Path(sortie).stem}"; shutil.rmtree(projet, ignore_errors=True); projet.mkdir(parents=True)
     corps, script, libs = globals()[nom](m, duree, couleur)
     nm = outils / "node_modules"
@@ -155,4 +182,4 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, suje
                        capture_output=True, text=True, cwd=outils)
     if r.returncode != 0 or not Path(sortie).exists():
         print("  motion non rendu :", ((r.stdout or "") + (r.stderr or ""))[-300:], flush=True); return None
-    return Path(sortie)
+    return _pas_noir(Path(sortie), nom)

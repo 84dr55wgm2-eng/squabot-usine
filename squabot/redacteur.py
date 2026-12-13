@@ -1299,11 +1299,44 @@ def sans_compilation(clips):
     return sans_politique(garde)
 
 
+def _est_appel(l):
+    """Une phrase d'appel à l'action (« commente » seul compte seulement en tête de phrase ou « en commentaire »)."""
+    from .qualite import APPELS
+    m = [x.group(0).lower() for x in APPELS.finditer(l)]
+    if not m: return False
+    if all(x == "commente" for x in m): return bool(re.match(r"\s*commente\b", l, re.I) or re.search(r"en commentaire", l, re.I))
+    return True
+
+
+def appel_a_la_fin(v):
+    """13/12 (leçon appel-a-la-fin : « missile de Matić », Gemini écrit « Abonne-toi pour ne rien rater » en 3e phrase sur 6
+    PUIS « Abonne-toi ! » à la fin ; la vidéo UFC le plaçait en 4e phrase sur 5) : un appel au milieu fait partir le
+    spectateur avant la fin. Une phrase d'appel qui n'est pas la dernière est retirée s'il en reste une à la fin, sinon
+    elle passe en dernière phrase avec son plan. → nombre de phrases déplacées ou retirées."""
+    from .voix import _norm
+    lignes = [l for l in str(v.get("script") or "").split("\n") if l.strip()]
+    if len(lignes) < 3: return 0
+    milieu = [i for i, l in enumerate(lignes[:-1]) if _est_appel(l)]
+    if not milieu: return 0
+    garde = [l for i, l in enumerate(lignes) if i not in milieu]
+    if not _est_appel(lignes[-1]):
+        dep = lignes[milieu[-1]]; garde.append(dep)
+        debut = [x for x in (_norm(m) for m in dep.split()) if x]
+        plans = v.get("plans") or []
+        siens = [p for p in plans if isinstance(p, dict) and (lambda c: c and debut[:len(c)] == c)(
+                 [x for x in (_norm(m) for m in str(p.get("a", "")).split()) if x][:4])]
+        if siens: v["plans"] = [p for p in plans if p not in siens] + siens
+    v["script"] = "\n".join(garde)
+    print(f"  appel à l'action déplacé ou retiré du milieu du script ({len(milieu)} phrase(s))", flush=True)
+    return len(milieu)
+
+
 def completer(v, cid, theme, mode, matiere, creneau):
     """Champs fixes, nettoyage des plans (mots « a » retrouvés dans le script, débuts des clips dans la durée)."""
     from .voix import _norm
     script = "\n".join(l.strip() for l in str(v.get("script") or "").split("\n") if l.strip())
     v["script"] = script
+    if appel_a_la_fin(v): script = v["script"]     # leçon appel-a-la-fin
     # 13/12 (leçon plan-a-ponctuation) : « Verdict : resté » — le « : » isolé n'est pas un mot ; le garder dans la liste
     # faisait rater « a » et le plan était retiré en silence (plan voisin de 11 s, chevauchement bloquant).
     mots = [x for x in (_norm(m) for m in script.split()) if x]

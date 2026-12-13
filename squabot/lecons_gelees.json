@@ -4091,5 +4091,25 @@
   "motif": "refus-ignore",
   "depuis": "2026-12-13 06:20",
   "statut": "reglee"
+ },
+ "motion-jamais-sur-noir": {
+  "id": "motion-jamais-sur-noir",
+  "symptome": "LE BALLON « Le missile de Matić » (14/12) jeté pour « écran noir » : le titre néon écrit par Gemini (effet appris caption-neon-glow) était rendu seul sur fond #050505 pendant les 3,5 s d'accroche, et répétait en double les mots des sous-titres.",
+  "regle": "Un effet « caption-* » est un style de sous-titre : jamais un plan à part. Tout plan animé presque noir (même mesure que le contrôle) n'est pas monté : le plan garde son clip. Réparer la vidéo plutôt que la jeter.",
+  "garde": "motion.rendre + motion.presque_noir / _pas_noir (test_motion_jamais_sur_noir)",
+  "etape": "fabrication",
+  "motif": "écran noir|passage uni|caption-",
+  "depuis": "2026-12-13 06:50",
+  "statut": "reglee"
+ },
+ "appel-a-la-fin": {
+  "id": "appel-a-la-fin",
+  "symptome": "Gemini écrit « Abonne-toi » au milieu du script (Matić : 3e phrase sur 6 puis encore à la fin ; UFC : 4e sur 5 ; ImDontai et Mbappé dans le stock) : le spectateur part avant la fin.",
+  "regle": "Une phrase d'appel qui n'est pas la dernière est retirée s'il en reste une à la fin, sinon elle passe en dernière phrase avec son plan. Une phrase qui dit juste « commente » n'est pas un appel.",
+  "garde": "redacteur.appel_a_la_fin dans completer (test_appel_a_la_fin) ; stock corrigé le 13/12 (3 vidéos à fabriquer)",
+  "etape": "redaction",
+  "motif": "appel au milieu|abonne-toi",
+  "depuis": "2026-12-13 06:55",
+  "statut": "reglee"
  }
 }
