@@ -845,6 +845,9 @@ def trop_vieux(date, jours):
 # 13/12 (leçon sujet-rate-pas-retente : le même sujet sans articles ni clip retenté à chaque passage, 12 s à 2 min chacun) :
 # un sujet qui vient d'échouer attend avant d'être retenté. Un fichier par chaîne (les rédacteurs tournent en parallèle).
 RATES_H = {"articles": 12, "clip": 6}
+# 13/12 (leçon recherche-tiktok-actu) : un échec « pas de clip » noté AVANT une nouvelle source de clips ne vaut plus.
+# On monte RATES_CLIP_V à chaque nouvelle source : les sujets sautés faute de clip sont réessayés tout de suite.
+RATES_CLIP_V = 2          # 2 : recherche TikTok par mots (Monid, repli web)
 
 
 def _rates_f(cid):
@@ -862,6 +865,7 @@ def deja_rate(cid, s, maintenant=None):
     if not r: return None
     try: age = ((maintenant or dt.datetime.now(dt.timezone.utc)) - dt.datetime.fromisoformat(r["le"])).total_seconds() / 3600
     except Exception: return None
+    if r.get("raison") == "clip" and (r.get("v") or 1) < RATES_CLIP_V: return None
     return r.get("raison") if age < RATES_H.get(r.get("raison"), 6) else None
 
 
@@ -870,7 +874,7 @@ def sujet_rate(cid, s, raison, maintenant=None):
     try: d = json.loads(f.read_text())
     except Exception: d = {}
     d = {k: v for k, v in d.items() if (now - dt.datetime.fromisoformat(v["le"])).total_seconds() < 24 * 3600}
-    d[_rate_cle(s)] = {"raison": raison, "le": now.isoformat(timespec="seconds"), "sujet": str(s)[:100]}
+    d[_rate_cle(s)] = {"raison": raison, "le": now.isoformat(timespec="seconds"), "sujet": str(s)[:100], "v": RATES_CLIP_V}
     f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
 
 

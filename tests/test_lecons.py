@@ -10074,6 +10074,15 @@ def test_recherche_tiktok_actu(tmp_path, monkeypatch):
     assert "monid.tiktok_chercher(" in src and "len(trouves) < 3" in src
     from squabot import reseaux
     assert reseaux.RESERVE_JOUR - monid.TIKTOK_RESERVE >= 50          # la veille laisse de quoi chercher (≈ 55 par jour)
+    # les sujets sautés « faute de clip » AVANT cette source sont réessayés tout de suite ; un nouvel échec compte à nouveau
+    import datetime as dt, json
+    now = dt.datetime.now(dt.timezone.utc)
+    f = redacteur._rates_f("c"); f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({redacteur._rate_cle("Kameto KCX"): {"raison": "clip", "le": now.isoformat(), "sujet": "Kameto KCX"},
+                             redacteur._rate_cle("Sujet B"): {"raison": "articles", "le": now.isoformat(), "sujet": "Sujet B"}}))
+    assert redacteur.deja_rate("c", "Kameto KCX") is None and redacteur.deja_rate("c", "Sujet B") == "articles"
+    redacteur.sujet_rate("c", "Kameto KCX", "clip")
+    assert redacteur.deja_rate("c", "Kameto KCX") == "clip"
 
 
 def test_compteur_monid_par_passage(tmp_path, monkeypatch):
