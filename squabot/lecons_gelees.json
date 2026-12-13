@@ -4391,5 +4391,15 @@
   "motif": "IA de secours au lieu de Gemini",
   "depuis": "2026-12-13 16:20",
   "statut": "reglee"
+ },
+ "lecons-fusionnees-par-id": {
+  "id": "lecons-fusionnees-par-id",
+  "symptome": "Deux ateliers enregistrent en même temps : l'enregistrement de la publication (13/12 9 h 21) a effacé deux leçons ajoutées quelques minutes plus tôt.",
+  "regle": "Les registres partagés (leçons, journaux) se fusionnent par identifiant au moment de pousser : une leçon ou une ligne de journal présente d'un côté n'est jamais perdue.",
+  "garde": "outils/fusion_registre.py appelé par outils/pousser.sh ; en cas de conflit impossible à fusionner, rien n'est poussé et un avertissement est écrit (code 2).",
+  "etape": "enregistrement",
+  "motif": "leçon effacée par un enregistrement concurrent",
+  "depuis": "2026-12-13 17:20",
+  "statut": "reglee"
  }
 }
