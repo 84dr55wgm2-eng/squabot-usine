@@ -2,8 +2,7 @@
 
 GitHub Models (gratuit, voit les images) relit la planche-contact de chaque vidéo prête ou programmée contre les règles
 de Gemini ([GEMINI-RÈGLE] de la passerelle). Ses refus :
-- Gemini du chat saturé → appliqués tout de suite (vidéo jetée, créneau réécrit, règle 2) ;
-- Gemini disponible → un SEUL court message « AUDIT À VÉRIFIER » dans le Doc ; Gemini confirme par
+- toujours un SEUL court message « AUDIT À VÉRIFIER » (Doc de Gemini ou boîte du relais) ; on confirme par
   « [GEMINI] VERDICT id=… : À CORRIGER » (passerelle.verdicts jette) ou laisse passer.
 Chaque règle enfreinte est comptée dans data/analyse/audit_regles.json : les plus fréquentes deviennent des
 vérifications en code (Claude), pour qu'une règle ne reste pas que du texte."""
@@ -49,7 +48,9 @@ def juger(v, planche, rs):
                 "\n\nNe signale QUE ce que tu vois vraiment sur les images ou lis dans le texte. Réponds en JSON : "
                 '{"verdict": "PUBLIER" ou "JETER", "defauts": [{"regle": numéro, "ou": "x s", "preuve": "ce qu\'on voit"}]}. '
                 "JETER seulement pour un défaut grave et certain (image illisible, bandes noires, écran vide, hors sujet, "
-                "fait faux, texte coupé, mauvaise langue).")
+                "texte coupé, mauvaise langue). Ces vidéos parlent d'actualités plus récentes que ta formation : ne juge JAMAIS "
+                "un fait vrai ou faux avec ta mémoire (un match, un transfert ou un record que tu ne connais pas n'est pas "
+                "faux) ; « fait faux » seulement si le texte se contredit lui-même ou contredit ce que montrent les images.")
     t, qui = demander([{"role": "user", "content": [{"type": "text", "text": consigne},
                                                      {"type": "image_url", "image_url": {"url": img, "detail": "high"}}]}],
                       json_attendu=True, vision=True, seulement=("github/",), forts_seulement=False, temperature=0.1)
@@ -64,7 +65,6 @@ def tour(maxi=8):
     stats_f = config.RACINE / "data" / "analyse" / "audit_regles.json"
     stats = json.loads(stats_f.read_text()) if stats_f.exists() else {}
     a_verifier = []
-    chat = not passerelle.sature("chat")
     for n, (f, v, p) in enumerate(a_auditer()):
         if n >= maxi: break
         try: d = juger(v, p, rs)
@@ -78,9 +78,9 @@ def tour(maxi=8):
         resume = "; ".join(f"{x.get('ou')} {x.get('preuve')}" for x in defauts)[:300]
         print(f"  audit {v['id']} : {d.get('verdict')} ({d.get('par')}) {resume[:150]}", flush=True)
         if str(d.get("verdict")).upper() == "JETER":
-            if chat: a_verifier.append(f"id={v['id']} « {v.get('titre')} » : {resume}")
-            else:
-                v["statut"] = "rejete"; v["raison_rejet"] = "audit GitHub Models (Gemini indisponible) : " + resume
+            # 13/12 (leçon audit-sans-memoire, règle de Chat demande 43) : l'audit seul ne jette plus rien, même
+            # Gemini saturé ; son avis part à la vérification (Doc ou boîte du relais), qui juge sur les sources.
+            a_verifier.append(f"id={v['id']} « {v.get('titre')} » : {resume}")
         f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
     stats_f.write_text(json.dumps(dict(sorted(stats.items(), key=lambda x: -x[1])), ensure_ascii=False, indent=1))
     if a_verifier:

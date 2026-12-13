@@ -869,7 +869,7 @@ LECONS_MINIMUM = [
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
     "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure", "planche-du-relais-gardee", "recidive-vers-chat",
     "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois", "enregistrement-sans-conflit", "gemini-non-grave-lu-grave", "decor-selon-le-sport", "cartes-animees-pas-images-fixes", "ia-recopie-les-consignes", "ia-recoit-toutes-les-lecons", "jour-couvert-au-minimum", "variete-meme-chaine", "reponse-tronquee", "repos-court-attendu", "gemini-chat-ecrit-aussi", "chat-urgent-d-abord", "sous-titres-plage-par-plage", "relance-seulement-montage", "reponses-en-bas-du-doc", "decision-createur-prime", "carte-lit-la-vraie-place-du-sous-titre", "gemini-reveille-par-formulaire", "flux-studio-reponses-nommees", "journal-public-sans-doc", "studio-doc-prive-sans-accord", "etat-passerelle-sans-ecrasement", "lanceur-sans-tests-rejoues", "formulaire-relance-scripts-en-attente", "actu-vide-clip-viral-direct",
-    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json", "reponse-gemini-jamais-perdue", "fait-invente-se-lit-dans-le-texte", "sources-parlent-la-langue-du-theme", "nombres-entendus-mot-a-mot", "sujet-actu-date", "sujet-rate-pas-retente", "details-dans-les-sources", "article-lu-dans-son-encodage", "ecran-dans-les-sources", "script-gemini-corrige-pas-jete", "chat-urgent-prend-la-place", "annees-en-lettres", "plan-a-ponctuation", "multisport-tous-les-sports", "refus-meme-evenement", "refus-avant-script", "motion-jamais-sur-noir", "appel-a-la-fin",
+    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json", "reponse-gemini-jamais-perdue", "fait-invente-se-lit-dans-le-texte", "sources-parlent-la-langue-du-theme", "nombres-entendus-mot-a-mot", "sujet-actu-date", "sujet-rate-pas-retente", "details-dans-les-sources", "article-lu-dans-son-encodage", "ecran-dans-les-sources", "script-gemini-corrige-pas-jete", "chat-urgent-prend-la-place", "annees-en-lettres", "plan-a-ponctuation", "multisport-tous-les-sports", "refus-meme-evenement", "refus-avant-script", "motion-jamais-sur-noir", "appel-a-la-fin", "ia-hors-de-la-video", "cinq-lettres-pas-un-nom", "audit-sans-memoire",
 ]
 
 
@@ -9733,4 +9733,52 @@ def test_appel_a_la_fin():
     v = {"script": "Le consultant commente le but.\nB.\nC."}
     assert R.appel_a_la_fin(v) == 0 and v["script"].startswith("Le consultant")
     assert "appel_a_la_fin(v)" in inspect.getsource(R.completer)
+
+
+def test_ia_hors_de_la_video():
+    """13/12 : Robert Downey Jr jeté pour « la vidéo se termine par un écran noir » à 18 s dans une vidéo de 14,6 s (l'IA
+    voyait le noir du lecteur après la fin). Un défaut daté au-delà de la durée est ignoré ; dans la vidéo, il reste."""
+    import inspect
+    from squabot import controle as C
+    v = {"duree": 14.64, "script": "x", "titre": "x"}
+    fin = {"gravite": "grave", "quoi": "(IA) La vidéo se termine par un écran noir", "ou": "18 s"}
+    dedans = {"gravite": "grave", "quoi": "(IA) écran noir", "ou": "12 s"}
+    assert C.hors_video(fin, v) == 18 and C.hors_video(dedans, v) is None
+    assert C.hors_video(fin, {"script": "x"}) is None                                   # durée inconnue : on ne devine pas
+    r = C.fausses_alertes(v, [fin, dedans], 0.0, 0.0)
+    assert r == [dedans]
+    assert "fausses_alertes(dict(v, duree=duree)" in inspect.getsource(C.controler)
+
+
+def test_cinq_lettres_pas_un_nom():
+    """13/12 : une pub UFC « Experience Dune: Part Three » a été livrée à Frigo Drama pour la téléréalité « Fallout Shelter:
+    The Experiment » (« exper » = « exper »). Un nom du sujet n'est lu dans un clip que si le mot lu le prolonge ou partage
+    7 lettres avec lui."""
+    from squabot import redacteur as R
+    arts = [{"titre": "Fallout Shelter: The Experiment, la téléréalité qui montre que les Américains n'ont toujours rien compris"},
+            {"titre": "Fallout Shelter: The Experiment : date de sortie sur Prime Video"},
+            {"titre": "Le premier trailer de la téléréalité Fallout est là : 1 million de dollars attend le vainqueur"}]
+    m = R.mots_distinctifs("La téléréalité Fallout à un million de dollars", arts)
+    assert "exper" in m and "experiment" in m.entiers.get("exper", set())
+    assert not R.rapport(m, {"texte": "Experience Dune: Part Three only in theaters December 18", "auteur": "ufc", "vu": {}})
+    assert R.rapport(m, {"texte": "Fallout Shelter: The Experiment | Official Trailer | Prime Video", "auteur": "primevideo", "vu": {}})
+    E = {"exper": {"experiment"}, "japon": {"japon"}, "barce": {"barcelone"}}
+    assert not R.meme_mot("exper", E, {"experience"})          # 6 lettres communes, aucun ne prolonge l'autre
+    assert R.meme_mot("japon", E, {"japonais"})                 # l'un prolonge l'autre
+    assert R.meme_mot("barce", E, {"barcelona"})                # 7 lettres communes (autre langue)
+    assert R.meme_mot("exper", {}, {"experience"})              # mot entier inconnu : on garde l'ancienne lecture
+
+
+def test_audit_sans_memoire():
+    """13/12 : l'audit GitHub Models a déclaré « fait faux » la finale de NBA Cup Celtics–Spurs (Paul George), réelle mais
+    postérieure à sa formation ; et, Gemini saturé, il jetait seul la vidéo. Il ne juge plus un fait de mémoire et ne
+    jette plus rien : son avis part toujours à la vérification."""
+    import inspect
+    from squabot import audit
+    j = inspect.getsource(audit.juger)
+    assert "ne juge JAMAIS" in j and "avec ta mémoire" in j
+    assert "fait faux, texte coupé" not in j
+    t = inspect.getsource(audit.tour)
+    assert '"rejete"' not in t and "raison_rejet" not in t
+    assert "a_verifier.append" in t and "AUDIT À VÉRIFIER" in t
 

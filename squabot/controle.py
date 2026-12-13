@@ -205,7 +205,7 @@ def controler(v, mp4, ia=False):
         # 04/12 (fausse alerte Yamal, Iron Man, Laylow) : l'IA lit la planche (1 image/s) et prend un clip peu mobile pour
         # des « images fixes ». La mesure réelle fait foi : peu de photos et rien de figé → l'avis IA ne peut pas être grave.
         # 12/12 : même chose pour nos cartes animées prises pour des « gabarits » ; une consigne recopiée n'est pas un défaut.
-        vus = fausses_alertes(v, vus, part_fixe, total_fige)
+        vus = fausses_alertes(dict(v, duree=duree), vus, part_fixe, total_fige)      # leçon ia-hors-de-la-video
         vus = contre_verifier(v, mp4, vus)
         # 12/12 (ballon en chocolat : « Sous-titres espagnols d'origine visibles », nature « autre », jamais corrigé) :
         # ce défaut a désormais sa correction automatique (remontage, bandes effacées en entier)
@@ -513,6 +513,16 @@ def recopie(quoi, seuil=0.6):
     return len(g) >= 3 and len(g & reference()) >= seuil * len(g)
 
 
+def hors_video(x, v):
+    """13/12 (leçon ia-hors-de-la-video : Robert Downey Jr jeté pour « la vidéo se termine par un écran noir » à 18 s, dans une
+    vidéo de 14,6 s — l'IA voyait le noir du lecteur APRÈS la fin) : un défaut daté au-delà de la durée n'existe pas.
+    → l'instant signalé, ou None s'il est dans la vidéo (ou si la durée est inconnue)."""
+    try: d = float(v.get("duree") or (v.get("controle") or {}).get("duree") or 0)
+    except (TypeError, ValueError): d = 0
+    ts = [float(t.replace(",", ".")) for t in re.findall(r"(\d+(?:[.,]\d+)?)\s*s\b", str(x.get("ou", "")))]
+    return min(ts) if d and ts and min(ts) > d + 0.3 else None
+
+
 def fausses_alertes(v, vus, part_fixe, total_fige):
     """Corrige l'avis d'une IA avec ce que le bot sait déjà : consigne recopiée → retirée ; « images fixes » ou « gabarits »
     alors que la mesure dit peu de photos et rien de figé → moyen, sauf si l'IA nomme un autre sport que celui de la vidéo."""
@@ -521,6 +531,9 @@ def fausses_alertes(v, vus, part_fixe, total_fige):
         quoi = str(x.get("quoi", ""))
         if recopie(quoi):
             print(f"  avis IA ignoré (consigne recopiée, pas un défaut vu) : {quoi[:100]}", flush=True); continue
+        t = hors_video(x, v)
+        if t is not None:
+            print(f"  avis IA ignoré (instant {t:g} s hors de la vidéo) : {quoi[:100]}", flush=True); continue
         if x.get("gravite") == GRAVE and (FIXE_IA.search(quoi) or GABARIT_IA.search(quoi)) and part_fixe <= 0.3 and total_fige < 3:
             sp = sp if sp is not None else sport_de(v)
             if not (sports_nommes(quoi) - {sp}):

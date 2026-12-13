@@ -4111,5 +4111,35 @@
   "motif": "appel au milieu|abonne-toi",
   "depuis": "2026-12-13 06:55",
   "statut": "reglee"
+ },
+ "ia-hors-de-la-video": {
+  "id": "ia-hors-de-la-video",
+  "symptome": "Robert Downey Jr (Glitch2fou, 13/12) jeté pour « (IA) la vidéo se termine par un écran noir » à 18 s, alors que la vidéo dure 14,6 s : l'IA voyait le noir du lecteur après la fin.",
+  "regle": "Un défaut de l'IA daté au-delà de la durée de la vidéo n'existe pas : il est ignoré (le contrôle mesuré, lui, regarde chaque seconde de la vidéo).",
+  "garde": "controle.hors_video dans fausses_alertes, durée passée par controler (test_ia_hors_de_la_video) ; le stock est rejugé par publier.repecher (encore_grave)",
+  "etape": "controle",
+  "motif": "se termine par un écran noir|hors de la vidéo",
+  "depuis": "2026-12-13 07:05",
+  "statut": "reglee"
+ },
+ "cinq-lettres-pas-un-nom": {
+  "id": "cinq-lettres-pas-un-nom",
+  "symptome": "Frigo Drama « La téléréalité Fallout » (14/12) jetée après fabrication : le clip était une pub UFC « Experience Dune: Part Three », acceptée parce que « exper » (Experience) = « exper » (Experiment, du titre Fallout Shelter: The Experiment)",
+  "regle": "Un nom du sujet n'est lu dans un clip que si le mot lu le prolonge (Japon / japonais) ou partage au moins 7 lettres avec lui (Barcelone / Barcelona) ; deux mots qui ne partagent que leurs 5 premières lettres ne sont pas le même nom.",
+  "garde": "redacteur.meme_mot dans rapport, mots entiers gardés par mots_distinctifs (entiers) (test_cinq_lettres_pas_un_nom)",
+  "etape": "redaction",
+  "motif": "sans rapport|aucun rapport|hors sujet",
+  "depuis": "2026-12-13 07:35",
+  "statut": "reglee"
+ },
+ "audit-sans-memoire": {
+  "id": "audit-sans-memoire",
+  "symptome": "L'audit GitHub Models a déclaré « fait faux » la vidéo Paul George (finale de NBA Cup Celtics–Spurs du 11/12/2026, réelle) parce qu'il ne connaît pas les matchs postérieurs à sa formation ; et, Gemini saturé, il jetait seul une vidéo sur son avis",
+  "regle": "Une IA ne juge jamais un fait avec sa mémoire : un fait se vérifie contre les sources (registre de preuves, juge NLI, recherche). L'audit seul ne jette rien : son avis part toujours à la vérification (Doc de Gemini ou boîte du relais).",
+  "garde": "audit.juger (consigne sans mémoire) et audit.tour (plus de statut rejete) (test_audit_sans_memoire)",
+  "etape": "controle",
+  "motif": "fait faux|n'a pas eu lieu|aucune finale",
+  "depuis": "2026-12-13 07:35",
+  "statut": "reglee"
  }
 }

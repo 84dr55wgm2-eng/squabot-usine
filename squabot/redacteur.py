@@ -1413,7 +1413,22 @@ class NomsSujet(set):
     """Les noms d'un sujet (préfixes de 5 lettres), avec leurs groupes : des mots à majuscule qui se suivent forment UN
     nom (« Villa des Cœurs Brisés », « Lamine Yamal »). `du_sujet` : les groupes lus dans la ligne du sujet elle-même ;
     `nom_de_famille` : le dernier mot du groupe suffit à le reconnaître (jamais lu en minuscules : « Mbappé », « Diaz »)."""
-    groupes, du_sujet, nom_de_famille = (), frozenset(), frozenset()
+    groupes, du_sujet, nom_de_famille, entiers = (), frozenset(), frozenset(), {}
+
+
+def meme_mot(cle, entiers, lus_mots):
+    """13/12 (leçon cinq-lettres-pas-un-nom : la pub UFC « Experience Dune: Part Three » livrée à Frigo Drama pour la
+    téléréalité « Fallout Shelter: The Experiment » — « exper » = « exper ») : un nom du sujet est lu dans le clip si un
+    mot lu commence pareil ET que l'un prolonge l'autre (« Japon » / « japonais ») ou qu'ils partagent 7 lettres
+    (« Barcelone » / « Barcelona ») ; « Experiment » / « Experience » n'en partagent que 6."""
+    pleins = (entiers or {}).get(cle)
+    if not pleins: return any(w[:5] == cle for w in lus_mots)
+    for w in lus_mots:
+        if w[:5] != cle: continue
+        for p_ in pleins:
+            court, long_ = sorted((p_, w), key=len)
+            if long_.startswith(court) or len(os.path.commonprefix([p_, w])) >= 7: return True
+    return False
 
 
 LIANTS_NOM = {"de", "des", "du", "la", "le", "les", "of", "the", "et", "and", "del", "da", "di", "van", "von", "y", "el",
@@ -1432,7 +1447,7 @@ def mots_distinctifs(sujet, arts=()):
     « Kevin » — l'ex de Manon / Kevin Diaz — et « Villa » — Aston Villa) : on garde aussi les GROUPES de noms (un nom en
     plusieurs mots compte en entier, même fait de mots courants) et ceux du sujet lui-même ; voir rapport."""
     df, bas, n = _frequences()
-    noms, larges, groupes = set(), set(), []
+    noms, larges, groupes, entiers = set(), set(), [], {}
     for ti, t in enumerate([sujet] + [a.get("titre", "") for a in list(arts or ())[:3]]):
         for bout in re.split(r"[:|.!?–—«»]", str(t)):
             groupe, fin = [], None
@@ -1443,7 +1458,7 @@ def mots_distinctifs(sujet, arts=()):
                 if groupe and (not colle or not (w[:1].isupper() or liant)):
                     groupes.append((ti, groupe)); groupe = []
                 if len(w) < 3 or not w[0].isupper(): continue
-                if not liant: groupe.append(_nom(w)[:5])
+                if not liant: groupe.append(_nom(w)[:5]); entiers.setdefault(_nom(w)[:5], set()).add(_nom(w))
                 nu = _norm_slug(w)
                 if df.get(nu[:5], 0) > max(3, 0.05 * n): continue
                 if nu not in bas: noms.add(_nom(w)[:5])
@@ -1464,6 +1479,7 @@ def mots_distinctifs(sujet, arts=()):
             del vus[g]
     vus = {g: v for g, v in vus.items() if len(g) > 1 or g[0] in out}
     out.groupes = tuple(vus)
+    out.entiers = entiers                      # leçon cinq-lettres-pas-un-nom
     out.du_sujet = frozenset(i for i, g in enumerate(out.groupes) if vus[g])
     minuscules = _FREQ.get("minuscules", set())
     out.nom_de_famille = frozenset(i for i, g in enumerate(out.groupes) if len(g) > 1 and g[-1] not in minuscules)
@@ -1489,15 +1505,18 @@ def rapport(mots, o):
     l'image). Sans mot distinctif, tout clip est en rapport."""
     if not mots: return True
     t = " ".join([str(o.get("texte") or ""), str(o.get("auteur") or ""), json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]])
-    lus = {w[:5] for w in re.findall(r"\w{3,}", _nom(t))}
+    lus_mots = set(re.findall(r"\w{3,}", _nom(t)))
+    lus = {w[:5] for w in lus_mots}
     groupes = getattr(mots, "groupes", ())
     if not groupes: return bool(mots & lus)
+    ent = getattr(mots, "entiers", {})
     # 12/12 (leçon prenom-seul-pas-un-sujet) : un nom en plusieurs mots est vu par deux de ses mots, ou par son dernier
     # s'il ne s'écrit jamais en minuscules (« Mbappé » pour « Kylian Mbappé » ; « Villa » seul n'est pas « Villa des Cœurs
     # Brisés ») ; et il faut un nom du sujet lui-même, ou deux noms différents des articles (« Kevin » seul : n'importe
     # quel Kevin).
     trouves = {i for i, g in enumerate(groupes)
-               if (g[0] in lus if len(g) == 1 else len(set(g) & lus) >= 2 or (i in mots.nom_de_famille and g[-1] in lus))}
+               if (meme_mot(g[0], ent, lus_mots) if len(g) == 1
+                   else len(set(g) & lus) >= 2 or (i in mots.nom_de_famille and meme_mot(g[-1], ent, lus_mots)))}
     if trouves & mots.du_sujet: return True
     return len(trouves) >= (2 if mots.du_sujet else 1)
 
