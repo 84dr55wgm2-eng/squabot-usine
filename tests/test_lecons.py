@@ -10061,12 +10061,14 @@ def test_recherche_tiktok_actu(tmp_path, monkeypatch):
         if action == "inspect": return 200, {"input": {"body": {"properties": {"query": {"type": "string"}}}}}
         web.append(corps["input"]); assert corps["endpoint"] == "/free/search"
         return 200, {"output": {"results": [
-            {"title": "Kameto KCX", "url": "https://www.tiktok.com/@kcorp/video/7123?is_from_webapp=1", "snippet": "annonce"},
+            {"title": "Kameto KCX", "url": f"https://www.tiktok.com/@kcorp/video/{(1765656000 << 32) | 4242}?is_from_webapp=1", "snippet": "annonce"},
             {"title": "Profil", "url": "https://www.tiktok.com/@kcorp", "snippet": "pas une vidéo"}]}}
     monkeypatch.setattr(monid, "_TIKTOK_FAITES", [0]); monkeypatch.setattr(monid, "reste", lambda g="sft": (monid.TIKTOK_RESERVE, 40))
     r = monid.tiktok_chercher("Kameto KCX", 10, env_web)
     assert len(envois) == 3 and web == [{"query": "site:tiktok.com Kameto KCX"}]
-    assert [p["url"] for p in r] == ["https://www.tiktok.com/@kcorp/video/7123"] and r[0]["par"] == "web-tiktok"
+    assert [p["url"] for p in r] == [f"https://www.tiktok.com/@kcorp/video/{(1765656000 << 32) | 4242}"] and r[0]["par"] == "web-tiktok"
+    assert r[0]["date"] == "2025-12-13 20:00:00"              # la date, lue dans l'identifiant de la vidéo
+    assert monid.date_tiktok("7123") == "" and monid.date_tiktok("abc") == ""
     # branché dans la recherche de clips du rédacteur, quand il manque des clips
     src = inspect.getsource(redacteur.clips_actu)
     assert "monid.tiktok_chercher(" in src and "len(trouves) < 3" in src

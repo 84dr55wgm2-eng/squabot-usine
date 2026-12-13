@@ -364,6 +364,15 @@ def _videos_tiktok(x, out):
         for v in x: _videos_tiktok(v, out)
 
 
+def date_tiktok(vid):
+    """L'heure de mise en ligne d'une vidéo TikTok, lue dans son identifiant (ses 32 bits de poids fort sont l'heure Unix) :
+    le web ne la donne pas, et sans elle un vieux clip passerait pour l'actu du jour. « » si l'identifiant est illisible."""
+    try: t = int(str(vid)) >> 32
+    except ValueError: return ""
+    if not 1_400_000_000 < t < 2_200_000_000: return ""
+    return dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
 def _tiktok_par_web(q, n=10, envoyer=None):
     """13/12 : repli quand l'accès TikTok gratuit est coupé (limite du jour) : la recherche web gratuite (TinyFish, un
     autre quota) avec « site:tiktok.com » rend des liens de vidéos TikTok. Compteurs et date inconnus ; la vidéo est
@@ -373,7 +382,7 @@ def _tiktok_par_web(q, n=10, envoyer=None):
         m = re.search(r"https?://(?:www\.|m\.)?tiktok\.com/@([^/?#]+)/video/(\d+)", r["lien"])
         if not m or m.group(2) in {p["id"] for p in out}: continue
         url = f"https://www.tiktok.com/@{m.group(1)}/video/{m.group(2)}"
-        out.append({"id": m.group(2), "reseau": "tiktok", "compte": m.group(1), "url": url, "date": "",
+        out.append({"id": m.group(2), "reseau": "tiktok", "compte": m.group(1), "url": url, "date": date_tiktok(m.group(2)),
                     "texte": f"{r['titre']} {r['texte'][:300]}", "langue": "", "likes": 0, "reposts": 0, "reponses": 0,
                     "vues": 0, "medias": [{"type": "video", "url": url, "duree": None}], "par": "web-tiktok"})
     print(f"  recherche TikTok par le web : {len(out)} vidéo(s)", flush=True)
