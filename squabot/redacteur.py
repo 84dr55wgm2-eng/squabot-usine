@@ -61,6 +61,9 @@ def creneau_pris(cid, creneau, vids, maintenant=None):
 def creneaux_libres(cid, compte, vids, jours=3, delai_h=1.5):
     """Créneaux (heure de Paris) sans vidéo dans les `jours` prochains jours ; les plus proches d'abord."""
     maintenant = dt.datetime.now(PARIS)
+    # 13/12 (créateur : « toutes les vidéos sport doivent être d'actualité », Lloris écrit le 12 pour le 14) : une chaîne
+    # d'actu n'écrit qu'aujourd'hui et demain (rythme.avance_jours), le sujet garde sa fraîcheur jusqu'à la sortie.
+    jours = min(jours, int((compte.get("rythme") or {}).get("avance_jours") or jours))
     pris = creneaux_pris(cid, vids, maintenant)
     out = []
     for j in range(jours + 1):

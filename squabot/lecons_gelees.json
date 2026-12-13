@@ -4431,5 +4431,15 @@
   "motif": "sous-titre incrusté|carte indisponible",
   "depuis": "2026-12-13 20:10",
   "statut": "reglee"
+ },
+ "actu-ecrite-la-veille-au-plus": {
+  "id": "actu-ecrite-la-veille-au-plus",
+  "symptome": "Le 13/12, le créateur constate que les vidéos sport du jour floppent : le rédacteur écrivait 3 jours à l'avance (Lloris écrit le 12 pour le 14, deux vidéos Lloris le même jour), et le buzz était passé à la sortie.",
+  "regle": "Une chaîne d'actu n'écrit que pour aujourd'hui et demain : le sujet doit être encore chaud quand la vidéo sort.",
+  "garde": "redacteur.creneaux_libres borne l'avance à rythme.avance_jours (1 sur les 4 chaînes) ; garantie de publication sur 2 jours.",
+  "etape": "redaction",
+  "motif": "actu périmée",
+  "depuis": "2026-12-13 20:30",
+  "statut": "reglee"
  }
 }
