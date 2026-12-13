@@ -99,7 +99,9 @@ TESTS_VERTS = Path.home() / ".cache" / "squabot" / "tests_verts.json"
 
 # Le dépôt de données reçoit un enregistrement du bot toutes les quelques minutes (états, journaux, vidéos) : seules les
 # règles que les tests lisent comptent dans la version (leur empreinte git), sinon les tests repartiraient à chaque fois.
-REGLES_DONNEES = ("comptes", "themes", "recettes", "sources", "voix", "feuille-de-route", "plateformes.yaml", "cerveau.yaml",
+# 13/12 : pas la feuille de route, Chat-Feuille y écrit à toute heure et le bot refait ses vues toutes les 5 minutes (lancement
+# de 01 h 14 UTC : 4 min 42 au lieu de quelques secondes, parce que Chat-Feuille avait écrit pendant les tests).
+REGLES_DONNEES = ("comptes", "themes", "recettes", "sources", "voix", "plateformes.yaml", "cerveau.yaml",
                   "musiques.yaml", "data/analyse/lecons.yaml", "squabot")
 VERTS_HEURES = 6                                # au-delà, la suite repart quand même (données qui ont pu bouger)
 

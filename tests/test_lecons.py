@@ -9058,5 +9058,5 @@ def test_lanceur_sans_tests_rejoues(monkeypatch, tmp_path):
     version[0] = {"usine": "a2", "donnees": {"recettes": "r2"}}
     assert "1 failed" in m.tests_verts() and _json.loads((tmp_path / "verts.json").read_text())["version"]["usine"] == "a1"
     # les fichiers que le bot enregistre tout seul ne font pas partie de la version
-    assert not any(r.startswith(("data/videos", "data/x", "passerelle-chat", "tableau")) or r in ("data", "data/analyse")
-                   for r in m.REGLES_DONNEES)
+    assert not any(r.startswith(("data/videos", "data/x", "passerelle-chat", "tableau", "feuille-de-route")) or r in ("data", "data/analyse")
+                   for r in m.REGLES_DONNEES)          # 13/12 : Chat-Feuille écrit dans la feuille de route à toute heure
