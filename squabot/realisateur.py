@@ -110,7 +110,9 @@ def a_retoucher(v, maintenant=None, marge_h=3):
     import datetime
     from zoneinfo import ZoneInfo
     m = ((v.get("controle") or {}).get("monteur") or {})
-    if v.get("retouchee") or v.get("statut_force") or v.get("alerte") or not m.get("montage"): return False
+    # 13/12 (leçon une-seule-refabrication : vidéo Speed fabriquée 3 fois, 61 min de machine — recalage, puis retouches
+    # du monteur au passage suivant) : déjà remontée pour une autre raison → les retouches partent dans la même refabrication
+    if v.get("retouchee") or v.get("statut_force") not in (None, "a_fabriquer") or v.get("alerte") or not m.get("montage"): return False
     try: quand = datetime.datetime.strptime(str(v.get("date_prevue"))[:16], "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("Europe/Paris"))
     except ValueError: return False
     maintenant = maintenant or datetime.datetime.now(ZoneInfo("Europe/Paris"))

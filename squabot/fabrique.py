@@ -1825,8 +1825,10 @@ def fabriquer(dossier, planche_seule=False):
             v["statut_force"] = "a_fabriquer"
             print(f"  passages recalés à tort ({v['calee']}) : vidéo remontée une fois aux secondes exactes du rédacteur", flush=True)
     except Exception as e: print("  calage :", str(e)[:120], flush=True)
+    # 13/12 (leçon une-seule-refabrication) : recalage, effacement renforcé et retouches du monteur se cumulent dans UNE
+    # refabrication (avant : une par raison, jusqu'à 3 fabrications d'une même vidéo)
     try:                                         # 12/12 : un sous-titre du clip encore lisible → remontée UNE fois, bandes effacées en entier
-        if not est_essai(v) and not v.get("statut_force") and not v.get("effacement_renforce") and \
+        if not est_essai(v) and v.get("statut_force") in (None, "a_fabriquer") and not v.get("effacement_renforce") and \
                 any(p.get("nature") == "sous-titres-source" for p in (v.get("controle") or {}).get("problemes") or []):
             v["effacement_renforce"] = 1; v["statut_force"] = "a_fabriquer"
             print("  sous-titre du clip encore lisible : vidéo remontée une fois, bandes des sous-titres effacées en entier", flush=True)

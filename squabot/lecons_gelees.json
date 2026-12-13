@@ -4361,5 +4361,15 @@
   "motif": "clip jeté à tort",
   "depuis": "2026-12-13 18:10",
   "statut": "reglee"
+ },
+ "une-seule-refabrication": {
+  "id": "une-seule-refabrication",
+  "symptome": "Glitch2fou, « Speed panique à un mariage chinois » : fabriquée 3 fois en 45 min (61 min de machine). Le recalage des passages a demandé une refabrication ; les retouches du monteur, refusées à ce passage parce qu'une refabrication était déjà demandée, en ont demandé une deuxième au passage suivant.",
+  "regle": "Les raisons de remonter une vidéo (recalage, effacement renforcé des sous-titres, retouches du monteur, réparation du décideur) se cumulent dans UNE seule refabrication. Une vidéo jetée n'est jamais retouchée.",
+  "garde": "realisateur.a_retoucher accepte statut_force « a_fabriquer » ; fabrique (effacement renforcé idem) ; test_une_seule_refabrication.",
+  "etape": "fabrication",
+  "motif": "fabrication en double",
+  "depuis": "2026-12-13 18:25",
+  "statut": "reglee"
  }
 }
