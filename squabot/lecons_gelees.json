@@ -3951,5 +3951,15 @@
   "motif": "fausse-alerte",
   "depuis": "2026-12-13 04:00",
   "statut": "reglee"
+ },
+ "sources-parlent-la-langue-du-theme": {
+  "id": "sources-parlent-la-langue-du-theme",
+  "symptome": "WTF Club suit la WWE et la MotoGP (sources/reseaux.yaml), le rédacteur accepte leurs posts (catégorie « sport »), mais le contrôle jetait le script « hors sujet » : « catch », « WWE », « moto » n'étaient pas dans les mots du thème multisport (Bronson Reed, 13/12).",
+  "regle": "Chaque discipline suivie pour une chaîne a ses mots dans les mots obligatoires de son thème : ce que la veille apporte, le contrôle doit pouvoir l'accepter.",
+  "garde": "test_sources_parlent_la_langue_du_theme : chaque compte suivi par WTF Club (hors médias) a une phrase type qui passe les mots du thème ; un nouveau compte sans vocabulaire casse le test.",
+  "etape": "redaction",
+  "motif": "hors-sujet",
+  "depuis": "2026-12-13 04:15",
+  "statut": "reglee"
  }
 }
