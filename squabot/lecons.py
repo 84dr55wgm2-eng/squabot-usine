@@ -31,7 +31,7 @@ def gelees():
     except FileNotFoundError: return {}
 
 
-def charger():
+def charger(*, restaurer_sur_disque=True):
     try: ls = (yaml.safe_load(_f().read_text()) or {}).get("lecons") or []
     except FileNotFoundError: ls = []
     g = gelees()
@@ -42,7 +42,7 @@ def charger():
         if lid not in par: ls.append(dict(l)); restaurees.append(lid)
         elif par[lid].get("statut") != "reglee" or not par[lid].get("regle"):
             par[lid].update({k: l[k] for k in ("regle", "garde", "etape", "motif", "statut") if l.get(k)}); restaurees.append(lid)
-    if restaurees:
+    if restaurees and restaurer_sur_disque:
         print("leçons restaurées (gelées, impossibles à supprimer) :", ", ".join(restaurees), flush=True)
         try:
             d = yaml.safe_load(_f().read_text()) or {} if _f().exists() else {}

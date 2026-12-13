@@ -1104,7 +1104,7 @@ def test_audit_applique(tmp_path, monkeypatch):
     suivantes). Une leçon qui cite des vidéos les fait refaire."""
     from squabot import publier, lecons
     monkeypatch.setattr(publier, "VIDEOS", tmp_path)
-    monkeypatch.setattr(lecons, "charger", lambda: [{"id": "l", "statut": "reglee", "regle": "r", "videos": ["a", "b"]}])
+    monkeypatch.setattr(lecons, "charger", lambda *, restaurer_sur_disque: [{"id": "l", "statut": "reglee", "regle": "r", "videos": ["a", "b"]}] if not restaurer_sur_disque else [])
     for i, k in (("a", {"statut": "envoyee", "youtube_id": "Y"}), ("b", {"statut": "prete"})):
         (tmp_path / i).mkdir(); (tmp_path / i / "video.json").write_text(json.dumps({"id": i, "compte": "c", **k}))
     publier.refaire_audites(); publier.refaire_audites()

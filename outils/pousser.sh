@@ -5,7 +5,8 @@
 # Ici, plus de rebase ni de devinette de renommage : on repart de la dernière version de main et on y rejoue NOS
 # changements fichier par fichier :
 #   - fichier ajouté ou modifié par nous seulement → notre version ;
-#   - modifié des deux côtés → fusion ligne à ligne, notre version gagne sur les lignes en conflit (binaire : la nôtre) ;
+#   - registres protégés → fusion structurée, jamais de suppression automatique ;
+#   - autre fichier modifié des deux côtés → fusion ligne à ligne, notre version gagne en cas de conflit ;
 #   - retiré par nous → retiré ;
 #   - tout ce que nous n'avons pas touché → la version de main (le travail des autres ateliers est gardé).
 # Puis la copie locale est alignée sur ce qui est enregistré, sans perdre les changements non enregistrés.
@@ -13,38 +14,64 @@
 set -u
 essais=${1:-8}
 branche=${2:-main}
+ici=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
+lecons=data/analyse/lecons.yaml
+journaux=(data/analyse/lancements.jsonl data/analyse/monteur.jsonl
+          data/analyse/perception_exemples.jsonl data/analyse/gemini_idees.jsonl
+          data/analyse/gemini_effets.jsonl)
 
 # un rebase ou une fusion laissés en plan par une ancienne boucle
 [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ] && git rebase --abort >/dev/null 2>&1
 git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1 && git merge --abort >/dev/null 2>&1
 
-rejouer() {   # $1 = base commune, $2 = notre travail, $3 = dernière version de main → affiche le commit à pousser
-  local base=$1 moi=$2 cible=$3 idx etat f b_moi b_base b_cible mode tmp arbre n=0 fusions=0
-  idx=$(mktemp -u)
+rejouer() (   # $1 = base commune, $2 = notre travail, $3 = dernière version de main → affiche le commit à pousser
+  local base=$1 moi=$2 cible=$3 idx etat f b_moi b_base b_cible mode tmp arbre politique j n=0 fusions=0
+  tmp=$(mktemp -d) || return 1
+  trap 'rm -rf -- "$tmp"' EXIT
+  idx="$tmp/index"
   GIT_INDEX_FILE=$idx git read-tree "$cible" || return 1
   while IFS= read -r -d '' etat && IFS= read -r -d '' f; do
     n=$((n + 1))
-    if [ "$etat" = D ]; then GIT_INDEX_FILE=$idx git update-index --force-remove -- "$f" || return 1; continue; fi
-    b_moi=$(git rev-parse "$moi:$f") || return 1
-    mode=$(git ls-tree "$moi" -- "$f" | cut -d' ' -f1)
+    politique=""
+    if [ "$f" = "$lecons" ]; then politique=lecons; fi
+    for j in "${journaux[@]}"; do [ "$f" != "$j" ] || politique=journal; done
+    b_moi=$(git rev-parse -q --verify "$moi:$f" 2>/dev/null || true)
     b_cible=$(git rev-parse -q --verify "$cible:$f" 2>/dev/null || true)
     b_base=$(git rev-parse -q --verify "$base:$f" 2>/dev/null || true)
-    if [ -n "$b_cible" ] && [ -n "$b_base" ] && [ "$b_cible" != "$b_base" ] && [ "$b_cible" != "$b_moi" ]; then
-      tmp=$(mktemp -d)                                    # modifié des deux côtés : fusion ligne à ligne
-      git cat-file blob "$b_moi" > "$tmp/nous"; git cat-file blob "$b_base" > "$tmp/base"; git cat-file blob "$b_cible" > "$tmp/main"
-      if git merge-file -q -p --ours "$tmp/nous" "$tmp/base" "$tmp/main" > "$tmp/fusion" 2>/dev/null; then
-        b_moi=$(git hash-object -w "$tmp/fusion"); fusions=$((fusions + 1))
+    if [ -n "$politique" ]; then
+      local revision
+      for revision in "$base" "$cible" "$moi"; do
+        mode=$(git ls-tree "$revision" -- "$f" | cut -d' ' -f1)
+        case "$mode" in ""|100644|100755) ;; *) return 2;; esac
+      done
+      : > "$tmp/base"; : > "$tmp/main"; : > "$tmp/nous"
+      [ -z "$b_base" ] || git cat-file blob "$b_base" > "$tmp/base" || return 2
+      [ -z "$b_cible" ] || git cat-file blob "$b_cible" > "$tmp/main" || return 2
+      [ -z "$b_moi" ] || git cat-file blob "$b_moi" > "$tmp/nous" || return 2
+      python3 "$ici/fusion_registre.py" "$politique" "$tmp/base" "$tmp/main" "$tmp/nous" "$tmp/fusion" || return 2
+      b_moi=$(git hash-object -w "$tmp/fusion") || return 2
+      mode=$(git ls-tree "$cible" -- "$f" | cut -d' ' -f1)
+      mode=${mode:-100644}
+      fusions=$((fusions + 1))
+    else
+      if [ "$etat" = D ]; then GIT_INDEX_FILE=$idx git update-index --force-remove -- "$f" || return 1; continue; fi
+      [ -n "$b_moi" ] || return 1
+      mode=$(git ls-tree "$moi" -- "$f" | cut -d' ' -f1)
+      if [ -n "$b_cible" ] && [ -n "$b_base" ] && [ "$b_cible" != "$b_base" ] && [ "$b_cible" != "$b_moi" ]; then
+        git cat-file blob "$b_moi" > "$tmp/nous" && git cat-file blob "$b_base" > "$tmp/base" &&
+          git cat-file blob "$b_cible" > "$tmp/main" || return 1
+        if git merge-file -q -p --ours "$tmp/nous" "$tmp/base" "$tmp/main" > "$tmp/fusion" 2>/dev/null; then
+          b_moi=$(git hash-object -w "$tmp/fusion") || return 1; fusions=$((fusions + 1))
+        fi
       fi
-      rm -rf "$tmp"
     fi
     GIT_INDEX_FILE=$idx git update-index --add --cacheinfo "$mode,$b_moi,$f" || return 1
   done < <(git diff --name-status -z --no-renames "$base" "$moi")
   arbre=$(GIT_INDEX_FILE=$idx git write-tree) || return 1
-  rm -f "$idx"
-  echo "$n fichier(s) rejoué(s) sur la dernière version de $branche, dont $fusions fusionné(s) ligne à ligne" >&2
+  echo "$n fichier(s) rejoué(s) sur la dernière version de $branche, dont $fusions fusionné(s)" >&2
   if [ "$arbre" = "$(git rev-parse "$cible^{tree}")" ]; then echo "$cible"; return 0; fi
   git log -1 --format=%B "$moi" | git commit-tree "$arbre" -p "$cible"
-}
+)
 
 aligner() {   # la copie locale suit ce qui est enregistré ; les changements non enregistrés sont gardés
   local cache=0
@@ -59,8 +86,18 @@ for i in $(seq 1 "$essais"); do
     base=$(git merge-base "$moi" "$cible" 2>/dev/null) || base=""
     if [ -z "$base" ]; then echo "::warning::enregistrement impossible : aucun point commun avec $branche"; exit 1; fi
     if [ "$base" = "$moi" ]; then echo "rien à enregistrer : $branche contient déjà ce travail"; exit 0; fi
-    if [ "$base" = "$cible" ]; then nouveau=$moi                     # personne n'a écrit entre-temps
-    else nouveau=$(rejouer "$base" "$moi" "$cible") || nouveau=""; fi
+    if [ "$base" = "$cible" ] && git diff --quiet "$base" "$moi" -- "$lecons" "${journaux[@]}"; then
+      nouveau=$moi   # pas de concurrence, ni de registre à valider
+    elif nouveau=$(rejouer "$base" "$moi" "$cible"); then
+      :
+    else
+      code=$?
+      if [ "$code" = 2 ]; then
+        echo "::warning::registre protégé : rien de cet enregistrement n’a été poussé ; commit local conservé"
+        exit 1
+      fi
+      nouveau=""
+    fi
     if [ -n "$nouveau" ]; then
       if [ "$nouveau" = "$cible" ]; then aligner "$cible"; echo "rien de neuf : $branche contient déjà nos fichiers"; exit 0; fi
       if git push -q origin "$nouveau:refs/heads/$branche" 2>/dev/null; then
