@@ -106,6 +106,7 @@ def remplisseur():
             print(f"  effaceur sur carte : prête en {ta - t:.0f} s, {lat:.2f} s par remplissage", flush=True)
             d.latence = lat; _ETAT["distant"] = d
         except Exception as e:
+            _ETAT["erreur"] = f"{type(e).__name__}: {str(e)[-3000:]}"     # rangé dans le dépôt privé par l'essai, jamais imprimé
             print(f"  effaceur sur carte : indisponible ({type(e).__name__}) → processeur", flush=True)
         return _ETAT["distant"]
 
@@ -125,11 +126,12 @@ def essai(url, longueur=4.0):
     if not zones: print("  essai : aucun sous-titre repéré", flush=True); return None
     debut = max(0.0, min(z[0] for z in zones))
     zones = passages.zones_effacees(mp4, debut, fenetre=longueur + 1)
+    remplisseur()                            # la carte est ouverte d'abord, pour la mesurer (erreur rangée sinon)
     t = time.time()
     propre = effaceur.nettoyer(mp4, debut, longueur, zones, d, fps=30)
     r = {"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": round(time.time() - t, 1),
          "zones": len(zones), "carte": getattr(_ETAT.get("distant"), "fournisseur", None),
-         "journal": effaceur.JOURNAL[-1] if effaceur.JOURNAL else None}
+         "journal": effaceur.JOURNAL[-1] if effaceur.JOURNAL else None, "erreur_carte": _ETAT.get("erreur")}
     print(f"  essai : {r['zones']} zones, {r['secondes']} s, issue {(r['journal'] or {}).get('issue')}, "
           f"carte {'oui' if r['carte'] else 'non'}", flush=True)
     sortie = config.RACINE / "data" / "analyse" / "essais" / "effaceur"; sortie.mkdir(parents=True, exist_ok=True)
