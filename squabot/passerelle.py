@@ -1260,6 +1260,12 @@ def noter_sature(acces, jusqu_a=None):
     q = _quotas(); a = q.setdefault(acces, {"durees_min": []})
     maint = datetime.datetime.now(datetime.timezone.utc)
     if a.get("sature_depuis") and not jusqu_a: return
+    # Une rafale de demandes expirées ne doit pas repousser la prochaine sonde Studio.
+    # Après la fin de cette fenêtre, un nouvel échec peut ouvrir une nouvelle fenêtre.
+    if acces == "chat" and jusqu_a and a.get("jusqu_a"):
+        try:
+            if maint < datetime.datetime.fromisoformat(a["jusqu_a"]): return
+        except (TypeError, ValueError): pass
     d = a["durees_min"][-5:]; moy = sum(d) / len(d) if d else 180
     a["sature_depuis"] = maint.isoformat()
     a["jusqu_a"] = jusqu_a or (maint + datetime.timedelta(minutes=moy)).isoformat()
