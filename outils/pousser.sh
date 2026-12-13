@@ -114,7 +114,7 @@ for i in $(seq 1 "$essais"); do
     else
       code=$?
       if [ "$code" = 2 ]; then
-        echo "::warning::écriture protégée : rien de cet enregistrement n’a été poussé ; commit local conservé"
+        echo "::warning::registre protégé (écriture protégée) : rien de cet enregistrement n’a été poussé ; commit local conservé"
         exit 1
       fi
       nouveau=""
