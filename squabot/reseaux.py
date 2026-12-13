@@ -8,7 +8,9 @@ from . import config, monid
 
 ACCES = {"tiktok": ("/free/tiktok/videos", "videos"), "instagram": ("/free/instagram/reels", "reels")}
 DELAI_H = 6          # créateur, 11/12 : un clip posté le matin n'attend pas le soir → chaque compte relu toutes les 6 h
-RESERVE_JOUR = 40    # lancements gratuits laissés aux autres usages de Monid (recherche web, transcription)
+RESERVE_JOUR = 70    # lancements gratuits laissés aux autres usages de Monid (recherche web, transcription)
+# 13/12 (leçon recherche-tiktok-actu) : 40 → 70. La veille relit les mêmes 45 comptes ; la recherche TikTok par mots vise
+# directement le sujet d'actu sans clip (15 toujours gardés au bout : ~55 recherches par jour pour le rédacteur).
 RESERVE_HEURE = 8
 ABANDON = 3          # « introuvable » trois fois de suite : mauvais pseudo, on ne le relit plus (0 lancement gaspillé)
 PAUSE = 8            # s entre deux lectures (le fournisseur coupe au-delà de ~5 appels par minute)

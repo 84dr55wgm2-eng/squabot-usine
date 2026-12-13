@@ -10061,6 +10061,8 @@ def test_recherche_tiktok_actu(tmp_path, monkeypatch):
     # branché dans la recherche de clips du rédacteur, quand il manque des clips
     src = inspect.getsource(redacteur.clips_actu)
     assert "monid.tiktok_chercher(" in src and "len(trouves) < 3" in src
+    from squabot import reseaux
+    assert reseaux.RESERVE_JOUR - monid.TIKTOK_RESERVE >= 50          # la veille laisse de quoi chercher (≈ 55 par jour)
 
 
 def test_compteur_monid_par_passage(tmp_path, monkeypatch):
