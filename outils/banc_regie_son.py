@@ -87,7 +87,8 @@ def repere(signal, t_sec, motif, sync):
 
 
 def mesurer(plans, contacts):
-    motif = son.sfx(NOM, SR)
+    # L’attaque seule suffit et reste mesurable quand la réverbération dépasse la fin.
+    motif = son.sfx(NOM, SR)[:int(.18 * SR)]
     sync = son.kit(NOM)["sync_at"]
     dry = np.zeros(SR*len(contacts)*LONG)
     for p in plans:
