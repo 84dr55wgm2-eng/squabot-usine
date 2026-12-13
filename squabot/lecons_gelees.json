@@ -3811,5 +3811,35 @@
   "motif": "réponse rangée sous la mauvaise demande|doc passerelle (encore )?long|demande déjà réglée refaite",
   "depuis": "2026-12-13 00:12",
   "statut": "reglee"
+ },
+ "journal-public-sans-doc": {
+  "id": "journal-public-sans-doc",
+  "symptome": "Le dépôt squabot-usine est public, ses journaux d'atelier aussi. Après « python -m squabot passerelle ecrire » (test du formulaire du 13/12), le Doc Passerelle entier s'affichait dans le journal : consignes, titres, scripts et liens Drive des vidéos pas encore publiées. Pareil chaque soir à 21 h UTC avec « passerelle rapport ».",
+  "regle": "Aucun contenu du Doc, d'une recette ou d'une vidéo pas encore publiée ne s'écrit dans un journal d'atelier. La commande « passerelle » n'affiche le Doc que sur « lire », et seulement hors d'un atelier GitHub ; dans un atelier, elle donne seulement sa taille et le nombre de messages.",
+  "garde": "squabot/__main__.py (commande passerelle : lire seule, GITHUB_ACTIONS), test_journal_public_sans_doc",
+  "etape": "securite",
+  "motif": "doc (passerelle )?(affiché|imprimé) dans (le|un) journal|journal public",
+  "depuis": "2026-12-13 00:34",
+  "statut": "reglee"
+ },
+ "studio-doc-prive-sans-accord": {
+  "id": "studio-doc-prive-sans-accord",
+  "symptome": "Le flux Studio du créateur (formulaire → Gemini → « Ajouter à un document ») demandait son accord à chaque réponse, à l'étape 3, alors que « Mon approbation est requise » était éteint : le Doc « Passerelle » est partagé avec le robot pont, un compte extérieur, et Studio exige alors un accord pour chaque ajout.",
+  "regle": "Le flux écrit dans un Doc PRIVÉ, « Réponses Gemini », créé une seule fois par le bot dans le Drive du créateur (accès drive.file) et partagé avec personne. Le bot le lit à la suite du Doc « Passerelle » (lire, élagage) et en retire ce qu'il a lu, effacement gardé par la révision ; un script dont la demande attend encore reste.",
+  "garde": "passerelle.doc_reponses, lire_studio_frais, reponses_studio, alleger_studio ; lire() et elaguer() les comptent ; test_studio_doc_prive_sans_accord",
+  "etape": "passerelle",
+  "motif": "approbation|accord (du créateur )?(à chaque|demandé)|étape 3",
+  "depuis": "2026-12-13 00:47",
+  "statut": "reglee"
+ },
+ "etat-passerelle-sans-ecrasement": {
+  "id": "etat-passerelle-sans-ecrasement",
+  "symptome": "« gemini_vu » restait au 11/12 alors que Gemini répondait le 13/12 : le tour de la passerelle relisait son état au début et le réécrivait tel quel à la fin, effaçant ce que ses étapes (récolte, règles complètes) avaient sauvé.",
+  "regle": "Le tour n'applique que ce qu'il a changé lui-même, sur l'état relu à la fin ; les notes de ses étapes restent.",
+  "garde": "passerelle.tour (debut / frais) ; test_etat_passerelle_sans_ecrasement",
+  "etape": "passerelle",
+  "motif": "gemini_vu|état (de la passerelle )?écrasé",
+  "depuis": "2026-12-13 00:47",
+  "statut": "reglee"
  }
 }

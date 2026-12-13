@@ -1,3 +1,4 @@
+import os
 """Commandes :
   python -m squabot verifier                  vérifie comptes, thèmes et réseaux
   python -m squabot fabriquer <dossier>       fabrique la vidéo d'un dossier data/videos/<id>
@@ -188,7 +189,14 @@ def main(a):
         if a[1] == "fichiers": passerelle.fichiers()
         if a[1] == "diagnostic": passerelle.diagnostic()
         if a[1] == "purger": print("boîte du relais :", passerelle.purger_boite(), "fichier(s) retiré(s)")
-        elif a[1] not in ("tour", "veille", "fichiers", "diagnostic", "purger"): print(passerelle.lire())
+        # 13/12 (leçon journal-public-sans-doc) : ce dépôt est PUBLIC et ses journaux d'atelier aussi. Après « ecrire »,
+        # « rapport », « recolter » ou « verifier », le Doc entier (consignes, titres, scripts, liens Drive des vidéos pas
+        # encore publiées) partait dans le journal. Il ne s'affiche plus que sur demande (« lire »), hors d'un atelier.
+        elif a[1] == "lire":
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                t = passerelle.lire()
+                print(f"Doc Passerelle : {len(t)} caractères, {t.count('[BOT ')} message(s) du bot (contenu jamais affiché ici)")
+            else: print(passerelle.lire())
     elif cmd == "nuancier":                         # 12/12 : planches de titres déposées + question groupée à Gemini
         from . import nuancier
         nuancier.envoyer()

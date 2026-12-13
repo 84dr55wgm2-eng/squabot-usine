@@ -9,6 +9,12 @@ from zoneinfo import ZoneInfo
 PORTEES = ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/documents"]
 
 
+def _court(x, n=150):
+    """Message d'erreur pour un journal d'atelier PUBLIC : sans adresse (13/12 : une erreur de requête affichait l'adresse
+    du Doc, donc son identifiant ; un lien de Doc ou de fichier Drive n'y figure jamais)."""
+    return re.sub(r"https?://\S+", "[adresse]", str(x))[:n]
+
+
 def _session():
     from google.oauth2 import service_account
     from google.auth.transport.requests import AuthorizedSession
@@ -27,9 +33,135 @@ def doc_id(s=None):
 
 
 def lire(s=None):
+    """Texte du Doc « Passerelle », suivi du Doc privé « Réponses Gemini » où écrit le flux Studio (voir doc_reponses) :
+    pour le reste du bot rien ne change, les réponses du flux arrivaient déjà en bas du Doc."""
     s = s or _session(); d = s.get(f"https://docs.googleapis.com/v1/documents/{doc_id(s)}").json()
-    return "".join(e["textRun"]["content"] for b in d.get("body", {}).get("content", [])
-                   for e in (b.get("paragraph") or {}).get("elements", []) if "textRun" in e)
+    t = "".join(e["textRun"]["content"] for b in d.get("body", {}).get("content", [])
+                for e in (b.get("paragraph") or {}).get("elements", []) if "textRun" in e)
+    st = reponses_studio()
+    return t + ("\n" + st if st.strip() else "")
+
+
+# 13/12 (créateur : « Studio me demande mon approbation à chaque fois, alors que l'interrupteur est éteint ») : le Doc
+# « Passerelle » est partagé avec le robot pont, un compte extérieur ; Studio exige alors l'accord du créateur à chaque
+# ajout, quel que soit le réglage de l'étape. Le flux écrit donc dans un Doc PRIVÉ, « Réponses Gemini », créé par le bot
+# dans le Drive du créateur (accès drive.file : le bot ne voit que ses propres fichiers) et partagé avec personne.
+STUDIO_NOM = "Réponses Gemini"
+_STUDIO = {}
+
+
+def _jeton_createur():
+    import time
+    if time.time() < _STUDIO.get("jeton_fin", 0): return _STUDIO["jeton"]
+    _STUDIO["jeton"] = _jeton_drive(); _STUDIO["jeton_fin"] = time.time() + 40 * 60
+    return _STUDIO["jeton"]
+
+
+def doc_reponses(creer=True):
+    """→ identifiant du Doc privé « Réponses Gemini » (créé s'il manque, quand `creer` et le Drive du créateur est branché),
+    ou None. L'identifiant vit dans l'état privé de la passerelle, jamais dans un journal."""
+    i = _etat().get("reponses_id")
+    if i or not creer or not os.environ.get("GOOGLE_CLIENT_ID"): return i
+    import requests
+    r = requests.post("https://www.googleapis.com/drive/v3/files?fields=id",
+                      headers={"Authorization": f"Bearer {_jeton_createur()}"},
+                      json={"name": STUDIO_NOM, "mimeType": "application/vnd.google-apps.document"}, timeout=30)
+    r.raise_for_status()
+    e = _etat(); e["reponses_id"] = r.json()["id"]; e.pop("studio_absent", None); _sauver_etat(e)
+    print("Doc privé des réponses Studio créé dans le Drive du créateur (à choisir à l'étape 3 du flux)", flush=True)
+    return e["reponses_id"]
+
+
+def _lire_studio(i):
+    """Le Doc privé → {"txt", "paras": [(début, fin, texte)], "rev"} par l'API Docs ; si elle est fermée pour la connexion
+    du créateur, {"txt", "version"} par un export Drive. {"absent": True} s'il a été supprimé."""
+    import requests
+    a = {"Authorization": f"Bearer {_jeton_createur()}"}
+    r = requests.get(f"https://docs.googleapis.com/v1/documents/{i}", headers=a, timeout=30)
+    if r.status_code == 200:
+        paras = []
+        for b in r.json().get("body", {}).get("content", []):
+            if "paragraph" in b:
+                t = "".join(x["textRun"]["content"] for x in b["paragraph"].get("elements", []) if "textRun" in x)
+                paras.append((b["startIndex"], b["endIndex"], t))
+        return {"txt": "".join(t for _, _, t in paras), "paras": paras, "rev": r.json().get("revisionId")}
+    v = requests.get(f"https://www.googleapis.com/drive/v3/files/{i}", params={"fields": "version,trashed"}, headers=a,
+                     timeout=30)
+    if v.status_code == 404 or (v.ok and v.json().get("trashed")): return {"absent": True, "txt": ""}
+    v.raise_for_status()
+    x = requests.get(f"https://www.googleapis.com/drive/v3/files/{i}/export", params={"mimeType": "text/plain"},
+                     headers=a, timeout=30)
+    x.raise_for_status()
+    return {"txt": x.content.decode("utf-8-sig"), "version": v.json().get("version")}
+
+
+def lire_studio_frais():
+    """Relit le Doc privé maintenant → sa lecture, ou None (pas encore créé, Drive pas branché, illisible)."""
+    import time
+    i = doc_reponses(creer=False)
+    if not i or not os.environ.get("GOOGLE_CLIENT_ID"): return None
+    try: lu = _lire_studio(i)
+    except Exception as ex:
+        print("  réponses Studio illisibles :", _court(ex, 120), flush=True); return None
+    if lu.get("absent"):          # le créateur l'a supprimé : recréé au prochain passage, à rechoisir à l'étape 3
+        e = _etat(); e.pop("reponses_id", None); e["studio_absent"] = True; _sauver_etat(e)
+        print("  Doc privé des réponses Studio supprimé : recréé au prochain passage (à rechoisir à l'étape 3)", flush=True)
+        return None
+    _STUDIO.update(t=time.time(), lu=lu)
+    return lu
+
+
+def reponses_studio():
+    """Texte du Doc privé (vide s'il n'existe pas), relu au plus toutes les 50 s (la veille relit chaque minute)."""
+    import time
+    if time.time() - _STUDIO.get("t", 0) < 50: return (_STUDIO.get("lu") or {}).get("txt", "")
+    lu = lire_studio_frais()
+    return (lu or {}).get("txt", "")
+
+
+def alleger_studio(lu):
+    """Après la récolte : retire du Doc privé ce qui était lu au début du passage. Reste seulement un script dont la demande
+    attend encore (comme dans le Doc « Passerelle »). Studio n'écrit qu'à la fin : le début du Doc relu maintenant est le
+    même. L'effacement est gardé par la révision (API Docs) ou par la version (repli Drive) : si Studio écrit pendant ce
+    temps, rien n'est touché et le passage suivant recommence. → nombre de morceaux retirés."""
+    if not lu or not lu.get("txt", "").strip(): return 0
+    i = doc_reponses(creer=False)
+    if not i: return 0
+    att, deja = ATTENTE(), consommes()
+    def garder(t):
+        for l in t.splitlines():
+            l = l.strip(); sid = re.search(r'"id"\s*:\s*"([\w.-]+)"', l)
+            if (l.startswith("[GEMINI-SCRIPT]") and sid and empreinte(l) not in deja and att.is_dir()
+                    and (att / f"{sid.group(1)}.json").exists()): return True
+        return False
+    import requests
+    a = {"Authorization": f"Bearer {_jeton_createur()}"}
+    frais = _lire_studio(i)
+    if frais.get("absent"): return 0
+    if lu.get("paras") is not None and frais.get("paras") is not None:
+        vieux, n = [t for _, _, t in lu["paras"]], 0
+        while n < len(vieux) and n < len(frais["paras"]) and frais["paras"][n][2] == vieux[n]: n += 1
+        fin = frais["paras"][-1][1] if frais["paras"] else 0
+        reqs = []
+        for d, f, t in reversed(frais["paras"][:n]):
+            if garder(t): continue
+            f = f - 1 if f >= fin else f                          # la dernière fin de paragraphe ne se supprime pas
+            if f > d: reqs.append({"deleteContentRange": {"range": {"startIndex": d, "endIndex": f}}})
+        if not reqs: return 0
+        r = requests.post(f"https://docs.googleapis.com/v1/documents/{i}:batchUpdate", headers=a, timeout=30,
+                          json={"requests": reqs, "writeControl": {"requiredRevisionId": frais["rev"]}})
+        if r.status_code == 400:
+            print("  Doc privé des réponses Studio : effacement remis au passage suivant (il a bougé)", flush=True); return 0
+        r.raise_for_status(); _STUDIO.pop("t", None); return len(reqs)
+    if not frais.get("txt", "").startswith(lu["txt"]): return 0      # repli Drive : réécrit sans ce qui a été lu
+    suite = frais["txt"][len(lu["txt"]):].strip("\n")
+    reste = "\n".join([l for l in lu["txt"].splitlines() if garder(l)] + ([suite] if suite.strip() else []))
+    if reste.strip() == lu["txt"].strip(): return 0
+    v = requests.get(f"https://www.googleapis.com/drive/v3/files/{i}", params={"fields": "version"}, headers=a, timeout=30)
+    if not v.ok or v.json().get("version") != frais.get("version"): return 0
+    r = requests.patch(f"https://www.googleapis.com/upload/drive/v3/files/{i}?uploadType=media", timeout=60,
+                       headers={**a, "Content-Type": "text/plain; charset=utf-8"}, data=reste.encode())
+    r.raise_for_status(); _STUDIO.pop("t", None); return 1
 
 
 def _gros(texte):
@@ -99,7 +231,7 @@ def _pousser_boite(d):
                 # (34 min de travail perdues) ; on l'annule : la boîte partira avec l'enregistrement de fin (pousser.sh)
                 g("merge", "--abort"); return False
     except Exception as e:
-        print("  boîte du relais non poussée :", str(e)[:80], flush=True)
+        print("  boîte du relais non poussée :", _court(e, 80), flush=True)
     return False
 
 
@@ -169,7 +301,7 @@ def en_boite(texte, complet=None):
         if m0:                                                             # la nouvelle demande remplace l'ancienne du même identifiant
             for vieux in d.glob(f"*-{m0.group(1)}.md"): vieux.unlink()
         try: purger_boite(garder=m0.group(1) if m0 else None)
-        except Exception as e: print("  boîte du relais : purge impossible,", str(e)[:80], flush=True)
+        except Exception as e: print("  boîte du relais : purge impossible,", _court(e, 80), flush=True)
         h = datetime.datetime.now(ZoneInfo("America/Toronto"))
         m = re.search(r"id=([\w.-]+)", texte)
         nom = h.strftime("%m%d-%H%M%S-") + (m.group(1) if m else re.sub(r"[^a-z0-9]+", "-", texte[:30].lower()).strip("-")) + ".md"
@@ -177,7 +309,7 @@ def en_boite(texte, complet=None):
         _pousser_boite(d)
         return nom
     except Exception as e:
-        print("  boîte du relais :", str(e)[:100], flush=True); return None
+        print("  boîte du relais :", _court(e, 100), flush=True); return None
 
 
 def reponses_relais():
@@ -429,7 +561,7 @@ def elaguer(s=None):
     # restait dans le Doc jusqu'à sa péremption (10 à 12 h), et Gemini l'aurait refait. Ses lignes comptent comme celles
     # du Doc : TRAITÉ avec la minute de l'en-tête, ou VERDICT pour un contrôle de montage (demandé une seule fois par vidéo).
     relais = reponses_relais().splitlines()
-    du_doc = [p[2] for p in paras[k:]]
+    du_doc = [p[2] for p in paras[k:]] + [l.strip() for l in reponses_studio().splitlines() if l.strip()]   # 13/12 : Doc privé du flux
     att = ATTENTE()
     # 12/12 (passage Gemini de 17 h 51) : son outil n'écrit qu'à la FIN du Doc. Il a répondu aux 4 messages d'un coup,
     # tout en bas, avec une ligne « [GEMINI] TRAITÉ id=BOT 12/12 13:09 CURIOSITÉ… » par message : sans ligne [GEMINI]
@@ -497,18 +629,21 @@ def recolter():
     deja = f.read_text() if f.exists() else "# Réponses de Gemini (chat du créateur) via le Doc Passerelle\n"
     consignes()
     try: regles_completes()
-    except Exception as ex: print("  règles complètes :", str(ex)[:150], flush=True)
+    except Exception as ex: print("  règles complètes :", _court(ex, 150), flush=True)
+    try: doc_reponses()
+    except Exception as ex: print("  Doc privé des réponses Studio :", _court(ex, 120), flush=True)
+    lu_studio = lire_studio_frais()            # 13/12 : ce qui est lu ici est retiré du Doc privé en fin de récolte
     try: scripts()
-    except Exception as e: print("  scripts Gemini :", str(e)[:200], flush=True)
+    except Exception as e: print("  scripts Gemini :", _court(e, 200), flush=True)
     try: refus()
-    except Exception as e: print("  refus des conseillers :", str(e)[:200], flush=True)
+    except Exception as e: print("  refus des conseillers :", _court(e, 200), flush=True)
     try: doc = lire()
-    except Exception as ex: print("  Doc illisible, réponses du relais seules :", str(ex)[:100], flush=True); doc = ""
+    except Exception as ex: print("  Doc illisible, réponses du relais seules :", _court(ex, 100), flush=True); doc = ""
     du_doc = [l.strip() for l in doc.splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
     nouv = list(dict.fromkeys(du_doc + [l.strip() for l in reponses_relais().splitlines()
                                         if l.strip().startswith("[GEMINI") and l.strip() not in deja]))
     try: gemini_muet(doc, bool(du_doc))
-    except Exception as ex: print("  surveillance de Gemini :", str(ex)[:120], flush=True)
+    except Exception as ex: print("  surveillance de Gemini :", _court(ex, 120), flush=True)
     if nouv:
         try:                                        # 09/12 : « Gemini a répondu » est mémorisé (voir chat_disponible)
             e = _etat(); quand = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -521,22 +656,28 @@ def recolter():
         # 12/12 (leçon relance-seulement-montage) : la relance renvoyait à Gemini les réponses du RELAIS (refus de dépôts,
         # « rien à chiffrer »), puis la réponse à la relance, en boucle. Seules ses critiques de montage du Doc comptent.
         try: relancer_si_flou([l for l in du_doc if l in critiques_montage(doc)])
-        except Exception as e: print("  relance précision :", str(e)[:150], flush=True)
+        except Exception as e: print("  relance précision :", _court(e, 150), flush=True)
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(deja.rstrip("\n") + "\n" + "\n".join(nouv) + "\n")
-    try: elaguer()
-    except Exception as e: print("  élagage du Doc :", str(e)[:150], flush=True)
+    elague = False
+    try: elaguer(); elague = True
+    except Exception as e: print("  élagage du Doc :", _court(e, 150), flush=True)
     print(f"{len(nouv)} nouvelle(s) réponse(s) de Gemini", flush=True)
     try: verdicts(nouv)
-    except Exception as e: print("  verdicts :", str(e)[:200], flush=True)
+    except Exception as e: print("  verdicts :", _court(e, 200), flush=True)
     try:
         r = repecher_verdicts()
         if r: print(f"  repêchée(s) (jetée(s) à tort par la lecture « grave » de Gemini) : {', '.join(r)}", flush=True)
-    except Exception as e: print("  repêchage des verdicts :", str(e)[:200], flush=True)
+    except Exception as e: print("  repêchage des verdicts :", _court(e, 200), flush=True)
     try: print(f"  {ranger_releves(nouv)} relevé(s) de montage rangé(s)", flush=True)
-    except Exception as e: print("  relevés :", str(e)[:200], flush=True)
+    except Exception as e: print("  relevés :", _court(e, 200), flush=True)
     try: ranger_idees(nouv)
-    except Exception as e: print("  idées :", str(e)[:200], flush=True)
+    except Exception as e: print("  idées :", _court(e, 200), flush=True)
+    if lu_studio and elague:                   # élagage raté : ses lignes TRAITÉ servent encore au passage suivant
+        try:
+            n = alleger_studio(lu_studio)
+            if n: print(f"  Doc privé des réponses Studio : {n} morceau(x) lu(s) retiré(s)", flush=True)
+        except Exception as e: print("  Doc privé des réponses Studio :", _court(e, 150), flush=True)
     return nouv
 
 
@@ -596,7 +737,7 @@ def ranger_releves(nouv):
             pr = r.get("preuve")
             if not (isinstance(pr, list) and len([x for x in pr if isinstance(x, dict) and str(x.get("texte") or "").strip()]) >= 3): r["douteux"] = True
             d.mkdir(parents=True, exist_ok=True); (d / f"{yid}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1)); n += 1
-        except Exception as e: print("  relevé illisible :", str(e)[:100], flush=True)
+        except Exception as e: print("  relevé illisible :", _court(e, 100), flush=True)
     return n
 
 
@@ -666,7 +807,7 @@ def rapport():
                 v = json.loads((config.RACINE / "data" / "videos" / str(x.get("id")) / "video.json").read_text())
                 l2 = copie_legere(v, e)
                 if l2: lien = f" | À REGARDER ICI (fichier Drive, image + son) : {l2[0]} | planche : {l2[1]}"
-            except Exception as ex: print("  rapport, copie Drive :", str(ex)[:100], flush=True)
+            except Exception as ex: print("  rapport, copie Drive :", _court(ex, 100), flush=True)
             if not lien: continue                                 # sans fichier à ouvrir, Gemini répond « non ouverte » : inutile
             lignes.append(f"- {cid} | « {x.get('titre')} »{lien} | YouTube : https://youtube.com/shorts/{x['youtube_id']} | {x.get('vues')} vues en "
                           f"{x.get('age_h')} h ({x.get('verdict')}, ×{x.get('indice')} la médiane de la chaîne)"
@@ -818,7 +959,7 @@ def planches_boite(rid, matiere):
             if not c.get("dossier") or not f.exists(): continue
             im = Image.open(f).convert("RGB"); im.thumbnail((1536, 1536))
             im.save(d / f"{rid}-clip{i}.jpg", "JPEG", quality=70); n += 1
-    except Exception as e: print("  planches du relais :", str(e)[:100], flush=True)
+    except Exception as e: print("  planches du relais :", _court(e, 100), flush=True)
     return n
 
 
@@ -875,7 +1016,7 @@ def script_direct(cid, mode, creneau, messages, minutes=35):
                 try:
                     v = extraire_json(l.split("]", 1)[1]); v.pop("id", None)
                     print("  script reçu du conseiller Gemini", flush=True); return v
-                except Exception as e: print("  script du chat illisible :", str(e)[:120], flush=True)
+                except Exception as e: print("  script du chat illisible :", _court(e, 120), flush=True)
     print("  pas de réponse du chat à temps : clé API", flush=True); return None
 
 
@@ -949,7 +1090,7 @@ def scripts():
         if empreinte(l) in deja: continue
         du_relais = l in relais
         try: v = r.extraire_json(l.split("]", 1)[1])
-        except Exception as e: print("  script Gemini illisible :", str(e)[:100], flush=True); continue
+        except Exception as e: print("  script Gemini illisible :", _court(e, 100), flush=True); continue
         f = ATTENTE() / f"{v.get('id', '')}.json"
         if not f.exists(): continue
         if v.get("titre") and any(w.get("titre") == v.get("titre") and w.get("statut") not in ("rejete", "perimee") for w in vids):
@@ -960,7 +1101,7 @@ def scripts():
         a = json.loads(f.read_text())
         try: v = _ranger(v, a, vids, du_relais, r, config, qualite)
         except Exception as e:
-            print(f"  script reçu pour {a.get('cid')} {a.get('creneau')} non rangé (demande gardée) : {str(e)[:150]}", flush=True); continue
+            print(f"  script reçu pour {a.get('cid')} {a.get('creneau')} non rangé (demande gardée) : {_court(e, 150)}", flush=True); continue
         f.unlink(); deja.add(empreinte(l)); nouv = True
         if v: faits.append(v["id"]); print(f"  écrite par le conseiller Gemini : {v['id']} pour {a['creneau']}", flush=True)
     if nouv: sauver_consommes(deja)
@@ -1127,11 +1268,18 @@ def agenda(e):
 
 def tour():
     """Appelé toutes les 5 min : récolte, blocages → questions, agenda. Jamais d'arrêt : chaque étape est isolée."""
-    e = _etat()
+    e = _etat(); debut = json.loads(json.dumps(e))
     for etape in (recolter, lambda: blocages(e), lambda: avant_publication(e), lambda: agenda(e)):
         try: etape()
-        except Exception as x: print("  passerelle :", str(x)[:200], flush=True)
-    ETAT().parent.mkdir(parents=True, exist_ok=True); ETAT().write_text(json.dumps(e, ensure_ascii=False))
+        except Exception as x: print("  passerelle :", _court(x, 200), flush=True)
+    # 13/12 : récolte, règles complètes, Doc privé… relisent et sauvent l'état elles-mêmes ; le réécrire tel qu'il était au
+    # début du tour effaçait leurs notes (gemini_vu resté au 11/12 alors que Gemini répondait le 13/12). Seul ce que le tour
+    # a changé lui-même est appliqué sur l'état du moment.
+    frais = _etat()
+    for k in set(debut) | set(e):
+        if k not in e: frais.pop(k, None)
+        elif e[k] != debut.get(k): frais[k] = e[k]
+    _sauver_etat(frais)
 
 
 # 09/12 (créateur : Drive branché) : chaque vidéo fabriquée et pas encore publique est déposée dans le Drive du créateur
@@ -1199,7 +1347,7 @@ def copie_legere(v, e):
             lien_p = deposer(planche, f"{v['id']}-planche.jpg", e, "image/jpeg")
         return lien, lien_p
     except Exception as x:
-        print("  copie allégée :", v.get("id"), str(x)[:150], flush=True); return None
+        print("  copie allégée :", v.get("id"), _court(x, 150), flush=True); return None
 
 
 def nettoyer_drive(e, heures=36):
@@ -1261,7 +1409,7 @@ def avant_publication(e, n=2):
         print(f"  envoyée à Gemini avant publication : {v['id']}", flush=True)
     e["drive_vues2"] = sorted(vues)[-500:]
     try: nettoyer_drive(e)
-    except Exception as x: print("  nettoyage Drive :", str(x)[:150], flush=True)
+    except Exception as x: print("  nettoyage Drive :", _court(x, 150), flush=True)
 
 
 def _plans(v):
@@ -1274,13 +1422,42 @@ def _plans(v):
 
 
 def critiques_montage(doc):
-    """Lignes [GEMINI…] écrites sous une demande de critique de montage (MONTAGE AVANT PUBLICATION, STATS + MONTAGE),
-    jamais sous une relance : ce sont les seules qu'une relance de précision peut viser."""
-    out, tete = set(), ""
-    for l in (doc or "").splitlines():
-        l = l.strip()
-        if l.startswith(("[BOT", "[CLAUDE", "[CRÉATEUR")): tete = l[:200]
-        elif l.startswith("[GEMINI") and "MONTAGE" in tete and "RELANCE" not in tete: out.add(l)
+    """Lignes [GEMINI…] qui critiquent un montage (réponse à MONTAGE AVANT PUBLICATION ou STATS + MONTAGE), jamais celles
+    d'une relance : ce sont les seules qu'une relance de précision peut viser. 13/12 (flux Studio, relance de 19 h 16 qui
+    citait « TEST STUDIO OK » comme une critique floue) : les réponses arrivent en bas du Doc, sous la dernière demande ;
+    une réponse nommée est rattachée par son nom (VERDICT id= : contrôle de montage ; TRAITÉ id= : la demande de cette
+    minute), seule une réponse sans nom l'est par sa place."""
+    lignes = [l.strip() for l in (doc or "").splitlines()]
+    tetes = {}
+    for l in lignes:
+        if l.startswith(("[BOT", "[CLAUDE", "[CRÉATEUR")):
+            q, mot = _cle_message(l)
+            if q: tetes.setdefault((q, mot), l[:200])
+    montage = lambda t: "MONTAGE" in t and "RELANCE" not in t
+    out, groupe, tete = set(), [], [""]
+    def vider():
+        if not groupe: return
+        if not any(REP_NOMMEE.match(x) for x in groupe):           # ancienne façon : réponse collée sous sa question
+            if montage(tete[0]): out.update(groupe)
+        else:
+            seg, verdict = [], False
+            for x in groupe + [None]:
+                if x is not None and re.match(r"\[GEMINI\]\s*VERDICT\s*id\s*=", x):
+                    if verdict: out.update(seg)
+                    seg, verdict = [x], True; continue
+                if x is not None: seg.append(x)
+                m = re.match(r"\[GEMINI\]\s*TRAITÉ\s*id\s*=\s*(.+)", x) if x is not None else None
+                if m or x is None:
+                    cible = tetes.get(_cle_message(m.group(1)), "") if m else ""
+                    if verdict or montage(cible): out.update(y for y in seg if not re.match(r"\[GEMINI\]\s*TRAITÉ", y))
+                    seg, verdict = [], False
+        groupe.clear()
+    for l in lignes:
+        if not l: continue
+        if l.startswith("[GEMINI"): groupe.append(l); continue
+        vider()
+        if l.startswith(("[BOT", "[CLAUDE", "[CRÉATEUR")): tete[0] = l[:200]
+    vider()
     return out
 
 
@@ -1409,7 +1586,7 @@ def veille(minutes=4.0):
     while time.time() + 60 < fin:
         time.sleep(60)
         try: recolter()
-        except Exception as x: print("  veille :", str(x)[:200], flush=True)
+        except Exception as x: print("  veille :", _court(x, 200), flush=True)
 
 
 def fichiers(dest="depot_gemini"):
