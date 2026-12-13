@@ -4191,5 +4191,15 @@
   "motif": "recontrôle avant publication",
   "depuis": "2026-12-13 11:05",
   "statut": "reglee"
+ },
+ "jetee-sans-video-enregistree": {
+  "id": "jetee-sans-video-enregistree",
+  "symptome": "La vidéo « Irlande » (LE BALLON) était jetée par la fabrique (brouillon cassé), mais l'étape échouait en voulant envoyer un video.mp4 absent : « Enregistrer » était sauté, le rejet perdu, et la même vidéo repartait en boucle à chaque passage.",
+  "regle": "Une vidéo jetée par la fabrique sans fichier termine l'étape avec succès AVANT tout envoi, pour que son rejet soit enregistré et que le créneau soit réécrit.",
+  "garde": "fabriquer.yml, étape Fabrication : sortie 0 si statut « rejete » sans video.mp4, avant gh release (test_jetee_sans_video_enregistree).",
+  "etape": "fabrique",
+  "motif": "brouillon cassé",
+  "depuis": "2026-12-13 11:20",
+  "statut": "reglee"
  }
 }

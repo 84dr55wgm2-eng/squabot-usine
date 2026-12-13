@@ -173,6 +173,9 @@ jobs:
           python -c "from squabot import reserve; print('réserve : fichiers retirés =', reserve.menage())" || true
           # 12/12 : fabrication remise à plus tard (clips à télécharger, source en panne) : ce n'est pas un échec
           if [ ! -f "$dossier/video.mp4" ] && python -c "import json,sys;v=json.load(open('$dossier/video.json'));sys.exit(0 if v.get('statut')=='a_fabriquer' and v.get('attend') else 1)"; then echo "Remise à plus tard : en attente de ses clips"; exit 0; fi
+          # 13/12 (leçon jetee-sans-video-enregistree, « Irlande ») : jetée par la fabrique sans vidéo (brouillon cassé…) :
+          # pas d'envoi de fichier, l'étape réussit pour que le rejet soit enregistré (sinon la même vidéo repart en boucle)
+          if [ ! -f "$dossier/video.mp4" ] && python -c "import json,sys;v=json.load(open('$dossier/video.json'));sys.exit(0 if v.get('statut')=='rejete' else 1)"; then echo "Jetée par la fabrique : rejet enregistré, créneau réécrit"; exit 0; fi
           gh release create "$ID" --title "$ID" --notes "Vidéo fabriquée par squabot" --prerelease \
             "$dossier/video.mp4" "$dossier/miniature.jpg" 2>/dev/null \
             || gh release upload "$ID" "$dossier/video.mp4" "$dossier/miniature.jpg" --clobber
