@@ -80,7 +80,10 @@ def trouver(data, cid, texte="", video_id="", asof=None):
     cand = {}
     for e in data.get("evenements") or []:
         if not isinstance(e, dict) or cid not in (e.get("niches") or {}) or not verifie(e, asof): continue
-        if (video_id and video_id in (e.get("videos") or [])) or (t and t in map(normaliser, e.get("alias") or [])):
+        # 13/12 (M1-21b) : un match est aussi reconnu quand ses DEUX équipes sont nommées dans le sujet
+        eq = e.get("equipes") or []
+        deux = bool(t) and len(eq) == 2 and all(any(f" {n} " in f" {t} " for n in noms) for noms in eq)
+        if (video_id and video_id in (e.get("videos") or [])) or (t and t in map(normaliser, e.get("alias") or [])) or deux:
             cand[cle(e)] = e if cle(e) not in cand else None
     return (next(iter(cand.values())) or {}) if len(cand) == 1 else {}
 

@@ -43,6 +43,7 @@ jobs:
       - run: python -m squabot tendances || echo "tendances indisponibles"
       - run: python -m squabot veille
       - run: python -m squabot calendrier || echo "calendrier indisponible"
+      - run: timeout 300 python -m squabot registre-actu || echo "registre des événements indisponible"   # M1-21b
       - name: Enregistrer dans les données privées
         run: |
           cd donnees

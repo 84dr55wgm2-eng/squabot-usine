@@ -392,6 +392,9 @@ def main(a):
     elif cmd == "veille":
         from .veille import tout_veiller
         tout_veiller()
+    elif cmd == "registre-actu":                 # 13/12 (M1-21b) : dates réelles des matchs terminés → data/actu/registre.json
+        from . import registre_actu
+        print("registre des événements :", registre_actu.alimenter(config.RACINE), "événements", flush=True)
     elif cmd == "calendrier":                    # 11/12 : calendrier des matchs (rafraîchi 2 fois par jour au plus)
         from . import calendrier
         calendrier.rafraichir_si_vieux()

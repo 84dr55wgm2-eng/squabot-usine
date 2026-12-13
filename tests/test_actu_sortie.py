@@ -134,3 +134,38 @@ class Actu(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_registre_actu_dates_reelles(tmp_path):
+    """M1-21b (13/12) : seuls les matchs TERMINÉS entrent au registre, avec l'heure du coup d'envoi ; un sujet qui nomme
+    les deux équipes retrouve son match ; un sujet vieux de plus de 36 h est « périmé »."""
+    import datetime as dt
+    from squabot import actu_sortie, registre_actu
+    now = dt.datetime(2026, 12, 13, 22, 0, tzinfo=dt.timezone.utc)
+    def eq(n, c): return {"team": {"displayName": n, "shortDisplayName": c, "location": n}}
+    tableau = {"events": [
+        {"id": "701", "name": "Arsenal at Real Madrid", "date": "2026-12-13T20:00Z",
+         "status": {"type": {"state": "post", "completed": True}},
+         "competitions": [{"competitors": [eq("Real Madrid", "Madrid"), eq("Arsenal", "Arsenal")]}]},
+        {"id": "702", "name": "Lyon at Lens", "date": "2026-12-13T21:30Z",
+         "status": {"type": {"state": "in", "completed": False}},
+         "competitions": [{"competitors": [eq("Lens", "Lens"), eq("Lyon", "Lyon")]}]},
+        {"id": "703", "name": "Nice at Brest", "date": "2026-12-11T18:00Z",
+         "status": {"type": {"state": "post", "completed": True}},
+         "competitions": [{"competitors": [eq("Brest", "Brest"), eq("Nice", "Nice")]}]}]}
+    def lire(url):
+        if "soccer/uefa.champions" in url and "20261213" in url: return tableau
+        raise OSError("vide")
+    n = registre_actu.alimenter(tmp_path, maintenant=now, lire=lire)
+    data = actu_sortie.catalogue(tmp_path)
+    ids = {e["evenement_id"] for e in data["evenements"]}
+    assert n == 2 and ids == {"espn:uefa.champions:701", "espn:uefa.champions:703"}       # le match en cours n'entre pas
+    e = actu_sortie.trouver(data, "story2fou", "Le Real Madrid humilie Arsenal en Ligue des champions", asof=now)
+    assert e.get("evenement_id") == "espn:uefa.champions:701"
+    assert actu_sortie.trouver(data, "story2fou", "Arsenal signe un défenseur", asof=now) == {}   # une seule équipe : abstention
+    assert actu_sortie.tranche(e, now + dt.timedelta(hours=10), now) == "frais"
+    vieux = actu_sortie.trouver(data, "story2fou", "Brest bat Nice", asof=now)
+    assert actu_sortie.tranche(vieux, now + dt.timedelta(hours=1), now) == "perime"
+    # réseau coupé : le registre n'est pas effacé
+    assert registre_actu.alimenter(tmp_path, maintenant=now, lire=lambda u: (_ for _ in ()).throw(OSError())) == 2
+    assert len(actu_sortie.catalogue(tmp_path)["evenements"]) == 2

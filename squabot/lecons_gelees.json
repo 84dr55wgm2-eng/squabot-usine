@@ -4481,5 +4481,15 @@
   "motif": "carte d'action posée sur un sous-titre",
   "depuis": "2026-12-14 03:30",
   "statut": "reglee"
+ },
+ "registre-dates-matchs": {
+  "id": "registre-dates-matchs",
+  "symptome": "Des actus sport sortaient 2 à 3 jours après le match : le bot ne connaissait pas la vraie date des événements, le registre des dates (M1-21) restait vide.",
+  "regle": "La date d'un événement sportif est l'heure du coup d'envoi lue dans le tableau de scores officiel, et seulement pour un match terminé ; un sujet qui nomme les deux équipes retrouve son match ; au-delà de 36 h il est périmé.",
+  "garde": "squabot/registre_actu.py lancé par la veille toutes les 30 min (python -m squabot registre-actu) ; actu_sortie.trouver reconnaît les deux équipes ; tests test_registre_actu_dates_reelles et test_registre_dates_matchs.",
+  "etape": "redaction",
+  "motif": "actu sportive périmée",
+  "depuis": "2026-12-14 04:30",
+  "statut": "reglee"
  }
 }
