@@ -4401,5 +4401,15 @@
   "motif": "leçon effacée par un enregistrement concurrent",
   "depuis": "2026-12-13 17:20",
   "statut": "reglee"
+ },
+ "boite-seulement-si-relais": {
+  "id": "boite-seulement-si-relais",
+  "symptome": "Relais Claude éteint, chaque demande envoyée à Gemini était quand même copiée dans la boîte du relais : il fallait la vider à chaque passage horaire.",
+  "regle": "Une demande ne va dans la boîte du relais que si un relais est vivant (passé depuis moins de 3 h).",
+  "garde": "passerelle.ecrire : en_boite seulement si relais_actif().",
+  "etape": "passerelle",
+  "motif": "boîte du relais remplie sans relais",
+  "depuis": "2026-12-13 18:25",
+  "statut": "reglee"
  }
 }

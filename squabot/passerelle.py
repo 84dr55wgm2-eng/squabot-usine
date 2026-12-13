@@ -710,7 +710,8 @@ def signer(texte, h):
 def ecrire(texte, s=None, complet=None, doc=True):
     if texte.startswith("QUESTION") and deja_posee(texte):
         print("  question déjà posée (réponse en mémoire), pas renvoyée", flush=True); return
-    dans_boite = en_boite(texte, complet)
+    # 13/12 : relais éteint → plus de copie dans la boîte (elle s'emplissait de demandes déjà parties à Gemini)
+    dans_boite = en_boite(texte, complet) if relais_actif() else None
     if os.environ.get("SQUABOT_SANS_DOC") == "1": return    # relais seul : rien n'est écrit dans le Doc
     h = datetime.datetime.now(ZoneInfo("America/Toronto")).strftime("%d/%m %H:%M")
     pour_formulaire = signer(complet or texte, h)
