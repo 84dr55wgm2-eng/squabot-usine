@@ -49,6 +49,12 @@ def creneaux_libres(cid, compte, vids, jours=3, delai_h=1.5):
     return out
 
 
+def motif_exclus(exclus):
+    """Mots exclus d'un thème → motif qui les trouve aussi au pluriel. 13/12 : « viol » ne bloquait pas « Accusé de viols, un
+    candidat de téléréalité placé en détention », parti chez Gemini pour Frigo Drama (refusé par le relais)."""
+    return re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")(?:s|x)?\b", re.I)
+
+
 def deja_utilises(vids):
     u = set()
     for v in vids:
@@ -84,6 +90,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     for f in reversed(cand[-3:]):
         for p in json.loads(f.read_text()).get(cid, []):
             if panne and _x.clip_perdu(p["url"], panne): continue   # 12/12 : la panne 𝕏 n'écarte que les clips 𝕏 hors réserve
+            if not post_de_la_niche(p, cid, theme): continue       # 13/12 : réserve des jours d'avant, rangée sous l'ancienne niche
             if p["id"] in vus_ids or _cle(p["url"]) in utilises: continue
             vu, d = _vu(p["url"])
             if not vu or not any(m.get("type") == "video" for m in vu.get("medias", [])): continue
@@ -107,7 +114,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
                             "texte": c.get("titre") or "", "auteur": "reddit"})
     exclus = theme.get("exclure") or []
     if exclus:
-        rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I)
+        rx = motif_exclus(exclus)
         out = [o for o in out if not rx.search(o["texte"])]
     # 12/12 (leçon trier-avant-comprendre) : compilations, sous-titres et politique écartés AVANT les questions aux IA
     out = dans_univers(sans_ecran(sans_compilation(sorted(out, key=lambda o: -o["vues"]))), cid, theme)
@@ -397,7 +404,35 @@ def _univers_connu(o, cid):
     if not f or not f.exists(): return None
     try: v = json.loads(f.read_text())
     except Exception: return None
+    if v.get("ok") and "raison" in v and raison_vide(v["raison"]): return None   # 13/12 : « oui » bâclé gardé avant → rejugé
     return v if niche.valide(cid, None, v.get("theme")) else None
+
+
+RAISONS_VIDES = {"", "une phrase courte", "phrase courte", "une phrase", "raison", "...", "…", "ok", "oui", "non"}
+
+
+def raison_vide(r):
+    """Raison d'un juge qui ne dit rien (vide, ou l'exemple de la consigne recopié). Une raison courte mais réelle
+    (« robot », « jeu vidéo ») reste un verdict."""
+    t = " ".join(str(r or "").lower().strip(" .«»\"'").split())
+    return t in RAISONS_VIDES or t.startswith(("<", "le sujet principal du clip en",
+                                                             "ce que montre le clip, puis pourquoi"))
+
+
+def post_de_la_niche(p, cid, theme):
+    """13/12 (leçon reserve-suit-la-niche : Glitch2fou devenue la chaîne des streamers le 12/12 recevait encore les posts
+    rangés pour elle sous son ANCIENNE niche — clips GTA de GtaGameClips, SourceVI, gtasix_ « gaming-tech » —, et Frigo
+    Drama ses posts « cuisine-wtf » ; un clip GTA est parti chez Gemini deux fois, puis jeté par le contrôle « hors sujet ») :
+    un post de la veille (𝕏, TikTok, Instagram) n'est de la chaîne que si son thème est celui de sa niche ACTUELLE ou une
+    catégorie de veille que ce thème accepte ; un post sans thème doit contenir les mots obligatoires de la niche."""
+    th = theme if isinstance(theme, dict) else (config.themes().get(theme) or {})
+    actuel = (config.comptes().get(cid) or {}).get("theme")
+    acceptes = {actuel, *(th.get("categories_x") or [])} - {None, ""}
+    t = p.get("theme")
+    if t in acceptes: return True
+    if t not in (None, "", "divers"): return False
+    rq = th.get("mots_requis")
+    return not rq or bool(re.search(rq, str(p.get("texte") or "")))
 
 
 UNIVERS_JUGES = 8      # clips jugés par passage (une question courte à une IA gratuite, réponse gardée avec le clip)
@@ -426,6 +461,12 @@ def dans_l_univers(o, cid, theme):
         v = {"ok": bool(r.get("ok")), "raison": str(r.get("raison", ""))[:200], "par": qui, "theme": niche.theme(cid)}
     except Exception as ex:
         print("  univers de la chaîne ? question impossible :", str(ex)[:100], flush=True); return {"ok": True, "raison": "non jugé"}
+    # 13/12 (leçon juge-qui-recopie-l-exemple : le clip GTA « boxe dans une salle » jugé à sa place sur la chaîne des streamers
+    # par une IA gratuite dont la raison était « une phrase courte », l'exemple de la consigne) : une réponse qui ne dit pas
+    # ce qu'elle a vu n'est pas un verdict. Elle n'est pas gardée ; le clip a déjà passé le filtre de niche du code.
+    if v["ok"] and raison_vide(v["raison"]):                  # un « non » sans raison reste un non (prudent)
+        print(f"  univers de la chaîne : réponse sans raison de {qui} (« {v['raison'][:40]} »), clip non jugé", flush=True)
+        return {"ok": True, "raison": "non jugé"}
     if f:
         try: f.write_text(json.dumps(v, ensure_ascii=False))
         except Exception: pass
@@ -687,7 +728,7 @@ def sujets_chauds_x(cid, theme, utilises, deja=(), heures=48, mini=3000, n=6, ma
     images : les posts vidéo les plus aimés de la veille pour cette chaîne, regroupés par noms propres."""
     cats = set(theme.get("categories_x") or []); maintenant = maintenant or dt.datetime.utcnow()
     exclus = theme.get("exclure") or []
-    rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I) if exclus else None
+    rx = motif_exclus(exclus) if exclus else None
     retenus = {}
     for fx in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-3:]:
         try: posts = json.loads(fx.read_text())
@@ -738,7 +779,7 @@ def sujets_actu(cid, theme, utilises, vids):
     deja = set(re.findall(r"\w{4,}", _norm_slug(" ".join(v.get("titre") or "" for v in vids if v.get("compte") == cid))))
     deja -= {"plus", "dans", "avec", "pour", "sans", "apres", "avant", "comme", "tout", "cette", "their", "with", "from", "that", "this"}
     exclus = theme.get("exclure") or []
-    rx = re.compile(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", re.I) if exclus else None
+    rx = motif_exclus(exclus) if exclus else None
     try: out = sujets_chauds_x(cid, theme, utilises, {m[:6] for m in deja})    # d'abord là où sont les images
     except Exception as e: out = []; print("  sujets chauds 𝕏 :", str(e)[:100], flush=True)
     if out: print(f"  sujets chauds de la veille 𝕏 : {len(out)} (ex. « {out[0][:70]} »)", flush=True)
@@ -1531,6 +1572,10 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
     jeter_hors_theme(a_moi)
     jeter_clips_perdus(a_moi)
     utilises = deja_utilises(vids)        # les clips de TOUTES les chaînes restent pris
+    try:                                  # 13/12 : ceux des demandes parties chez Gemini aussi (même clip GTA demandé 2 fois)
+        from . import passerelle as _p
+        utilises |= _p.cles_en_attente()
+    except Exception as ex: print("  demandes en attente illisibles :", str(ex)[:100], flush=True)
     refusee = {"clips": set(), "sujets": set()}
     try:                                  # 10/12 : ce qu'un conseiller a refusé d'écrire n'est pas reproposé (7 jours)
         from . import passerelle
@@ -1544,6 +1589,17 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
         if not a_ecrire(cid, compte): continue                 # séries drama : écrites par drama.py (pilote, 04/12)
         theme = sujet_varie(cid, config.themes().get(compte.get("theme"), {}), vids)
         libres = creneaux_libres(cid, compte, vids, jours)
+        # 13/12 (leçon creneau-demande-pas-reprepare : journal du rédacteur, « réponse du conseiller Gemini attendue » trois fois
+        # pour LE BALLON APRÈS avoir cherché l'actu et regardé les clips de chacun de ces créneaux) : un créneau déjà demandé
+        # à Gemini, encore dans son délai, n'est pas préparé une deuxième fois.
+        try:
+            from . import passerelle as _p
+            attend = [k for k in libres if _p.attente_ecriture(cid, k) == "attend"]
+        except Exception as ex: attend = []; print("  demandes en attente illisibles :", str(ex)[:100], flush=True)
+        if attend:
+            print(f"  {cid} : {len(attend)} créneau(x) déjà demandé(s) à Gemini, pas repréparé(s) : "
+                  + ", ".join(k[5:] for k in attend), flush=True)
+            libres = [k for k in libres if k not in attend]
         print(f"{cid} : {len(libres)} créneau(x) libre(s) sur {jours} jours", flush=True)
         if not libres: continue
         mode = mode_de(cid, theme)
@@ -1642,7 +1698,9 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                 print(f"  {creneau} laissé libre : tout ce qui reste parle de {', '.join(trop)}", flush=True); continue
             if not matiere: print("  plus de matière pour", cid, flush=True); e["fini"] = True; continue
             v = ecrire(cid, compte, theme, mode_v, matiere, creneau, vids)
-            if not v: continue
+            if not v:                            # 13/12 : demandée à Gemini ou ratée : ses clips ne servent pas au créneau suivant
+                utilises |= {_cle(c["url"]) for c in (matiere.get("clips") or []) if isinstance(c, dict) and c.get("url")}
+                continue
             d = config.RACINE / "data" / "videos" / v["id"]
             if d.exists(): v["id"] += "-" + creneau[11:13]; d = config.RACINE / "data" / "videos" / v["id"]
             d.mkdir(parents=True, exist_ok=True)

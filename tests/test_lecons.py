@@ -869,6 +869,7 @@ LECONS_MINIMUM = [
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
     "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure", "planche-du-relais-gardee", "recidive-vers-chat",
     "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois", "enregistrement-sans-conflit", "gemini-non-grave-lu-grave", "decor-selon-le-sport", "cartes-animees-pas-images-fixes", "ia-recopie-les-consignes", "ia-recoit-toutes-les-lecons", "jour-couvert-au-minimum", "variete-meme-chaine", "reponse-tronquee", "repos-court-attendu", "gemini-chat-ecrit-aussi", "chat-urgent-d-abord", "sous-titres-plage-par-plage", "relance-seulement-montage", "reponses-en-bas-du-doc", "decision-createur-prime", "carte-lit-la-vraie-place-du-sous-titre", "gemini-reveille-par-formulaire", "flux-studio-reponses-nommees", "journal-public-sans-doc", "studio-doc-prive-sans-accord", "etat-passerelle-sans-ecrasement", "lanceur-sans-tests-rejoues", "formulaire-relance-scripts-en-attente", "actu-vide-clip-viral-direct",
+    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel",
 ]
 
 
@@ -9147,3 +9148,124 @@ def test_lanceur_sans_tests_rejoues(monkeypatch, tmp_path):
     # les fichiers que le bot enregistre tout seul ne font pas partie de la version
     assert not any(r.startswith(("data/videos", "data/x", "passerelle-chat", "tableau", "feuille-de-route")) or r in ("data", "data/analyse")
                    for r in m.REGLES_DONNEES)          # 13/12 : Chat-Feuille écrit dans la feuille de route à toute heure
+
+
+def test_reponse_studio_sans_id_rattachee(monkeypatch, tmp_path, capsys):
+    """13/12 : premier lot du flux Studio, 4 réponses en une minute dont 2 SANS « id » (un script GTA et un refus « faits
+    divers ») : personne ne savait les ranger, leurs créneaux restaient en attente jusqu'à expirer. Un script sans id est
+    rattaché par les liens de clips de SA demande (parties au formulaire d'abord : la même vidéo GTA était aussi dans une
+    demande pas encore envoyée) ; un refus sans lien, par élimination dans le même envoi ; un refus en JSON avec id devient
+    « [GEMINI] REFUS id=… » pour refus() (créneau libéré, matière écartée 7 jours). Ambigu → gardé, rattaché plus tard."""
+    import json, datetime
+    from squabot import config, passerelle as p
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    att = p.ATTENTE(); att.mkdir(parents=True)
+    p._ATTRIB.clear()
+    t0 = datetime.datetime(2026, 12, 13, 1, 54, 40, tzinfo=datetime.timezone.utc)
+    gta = "https://x.com/GtaGameClips/status/2130403890483089783"
+    def dem(i, clips, envoye=True):
+        d = {"cid": i.split("-")[0], "creneau": "2026-12-13 07:00", "matiere": {"clips": [{"url": u} for u in clips]}}
+        if envoye: d["formulaire"] = t0.isoformat()
+        (att / f"{i}.json").write_text(json.dumps(d))
+    dem("glitch2fou-2026-12-13-0700", [gta]); dem("story2fou-2026-12-13-1000", ["https://x.com/ActuFoot_/status/1"])
+    dem("frigodrama-2026-12-14-0900", ["https://x.com/konbini/status/2"])
+    dem("glitch2fou-2026-12-13-1500", [gta], envoye=False)                 # même clip, demande pas encore partie
+    texte = "\n".join([
+        '[GEMINI-SCRIPT] {"titre": "Il saccage la salle", "script": "x", "plans": [{"visuels": [{"x": "' + gta + '"}]}]}',
+        '[GEMINI] {"refus": "faits divers"}',
+        '[GEMINI-SCRIPT] {"id": "frigodrama-2026-12-14-0900", "refus": "streamer"}'])
+    out = p.attribuer(texte, maintenant=t0 + datetime.timedelta(minutes=1)).splitlines()
+    assert json.loads(out[0].split("]", 1)[1])["id"] == "glitch2fou-2026-12-13-0700"      # par le lien du clip
+    assert out[1].startswith("[GEMINI] REFUS id=story2fou-2026-12-13-1000 : faits divers")  # seul sans réponse de l'envoi
+    assert out[2] == "[GEMINI] REFUS id=frigodrama-2026-12-14-0900 : streamer"             # refus JSON → format de refus()
+    assert p.attribuer(texte).splitlines() == out                                           # stable dans le passage
+    # ambigu (deux demandes du même envoi sans réponse) : gardé de côté, rattaché quand l'autre réponse arrive
+    p._ATTRIB.clear()
+    for f in att.glob("*.json"): f.unlink()
+    dem("wtfclub-2026-12-13-1000", ["https://x.com/NBA/status/3"]); dem("wtfclub-2026-12-13-1500", ["https://x.com/ufc/status/4"])
+    seul = '[GEMINI] {"refus": "politique"}'
+    assert p.attribuer(seul, maintenant=t0 + datetime.timedelta(minutes=1)) == seul
+    assert seul in json.loads(p.SANS_ID().read_text())
+    suite = '[GEMINI-SCRIPT] {"titre": "Dunk", "script": "y", "plans": [{"visuels": [{"x": "https://x.com/NBA/status/3"}]}]}'
+    out = p.attribuer(suite, maintenant=t0 + datetime.timedelta(minutes=3)).splitlines()
+    assert json.loads(out[0].split("]", 1)[1])["id"] == "wtfclub-2026-12-13-1000"
+    assert out[1] == "[GEMINI] REFUS id=wtfclub-2026-12-13-1500 : politique"               # la gardée, rattachée maintenant
+    assert json.loads(p.SANS_ID().read_text()) == {}
+    # le texte du Doc privé passe par là pour tout le bot (scripts, refus, récolte)
+    import inspect
+    assert "attribuer(reponses_studio())" in inspect.getsource(p.lire)
+
+
+def test_reserve_suit_la_niche(monkeypatch):
+    """13/12 : Glitch2fou, chaîne des streamers depuis le 12/12, recevait encore les posts rangés pour elle sous son ancienne
+    niche (GtaGameClips, SourceVI « gaming-tech »), Frigo Drama ses posts « cuisine-wtf » : le clip GTA est parti deux fois
+    chez Gemini puis a été jeté « hors sujet ». Un post n'est de la chaîne que si son thème est celui de la niche actuelle
+    (ou une catégorie qu'elle accepte) ; sans thème, il doit contenir les mots obligatoires de la niche."""
+    import inspect
+    from squabot import config, redacteur as r, x
+    monkeypatch.setattr(config, "comptes", lambda: {"glitch2fou": {"theme": "streamers-influenceurs"}})
+    th = {"categories_x": ["streaming"], "mots_requis": r"(?i)\b(stream\w*|twitch)\b"}
+    assert r.post_de_la_niche({"theme": "streamers-influenceurs"}, "glitch2fou", th)
+    assert r.post_de_la_niche({"theme": "streaming"}, "glitch2fou", th)
+    assert not r.post_de_la_niche({"theme": "gaming-tech", "chaine": "glitch2fou", "texte": "GTA 6 boxing"}, "glitch2fou", th)
+    assert not r.post_de_la_niche({"theme": "jeux-video", "texte": "un streamer sur GTA"}, "glitch2fou", th)
+    assert r.post_de_la_niche({"theme": "divers", "texte": "Record de viewers sur Twitch"}, "glitch2fou", th)
+    assert not r.post_de_la_niche({"theme": None, "texte": "Never interrupt a man's boxing session"}, "glitch2fou", th)
+    assert "post_de_la_niche(p, cid, theme)" in inspect.getsource(r.clips_disponibles)     # réserve des jours d'avant
+    src = inspect.getsource(x.candidats)
+    assert "post_de_la_niche(p, cid, th)" in src                                          # réserve construite par la veille
+    assert 'p.get("chaine") != cid): continue' not in src                                 # « rangé pour elle » ne suffit plus
+
+
+def test_juge_qui_recopie_l_exemple(monkeypatch, tmp_path):
+    """13/12 : le clip GTA « boxe dans une salle » jugé à sa place sur la chaîne des streamers par une IA gratuite dont la
+    raison était « une phrase courte », l'exemple de la consigne. Une réponse qui ne dit pas ce qu'elle a vu n'est pas un
+    verdict : ni gardée, ni relue depuis la mémoire du clip."""
+    import json
+    from squabot import redacteur as r, niche
+    assert r.raison_vide("une phrase courte") and r.raison_vide("Une phrase courte.") and r.raison_vide("")
+    assert not r.raison_vide("un streamer connu pendant son live Twitch, c'est le cœur de la chaîne")
+    d = tmp_path / "clip"; d.mkdir()
+    (d / "univers_glitch2fou.json").write_text(json.dumps({"ok": True, "raison": "une phrase courte", "theme": "x"}))
+    monkeypatch.setattr(niche, "valide", lambda *a, **k: True)
+    assert r._univers_connu({"dossier": str(d)}, "glitch2fou") is None                    # verdict bâclé : à rejuger
+    (d / "univers_glitch2fou.json").unlink()
+    monkeypatch.setattr(r, "demander", lambda *a, **k: ('{"ok": true, "raison": "une phrase courte"}', "ovh/qwen"))
+    monkeypatch.setattr(r, "resume_clip", lambda o, n=1: "CLIP 1")
+    v = r.dans_l_univers({"dossier": str(d), "url": "u"}, "glitch2fou", {"nom": "Streamers", "description": "d"})
+    assert v == {"ok": True, "raison": "non jugé"} and not (d / "univers_glitch2fou.json").exists()
+
+
+def test_creneau_demande_pas_reprepare(monkeypatch, tmp_path):
+    """13/12 : journal du rédacteur, « réponse du conseiller Gemini attendue » trois fois pour LE BALLON, APRÈS avoir
+    cherché l'actu et regardé les clips de chacun de ces créneaux ; et le même clip GTA demandé pour 07:00 puis 15:00.
+    Un créneau déjà demandé à Gemini n'est pas repréparé ; les clips des demandes en attente sont déjà pris."""
+    import inspect, json
+    from squabot import config, passerelle as p, redacteur as r
+    src = inspect.getsource(r.rediger)
+    assert 'attente_ecriture(cid, k) == "attend"' in src and "cles_en_attente()" in src
+    assert src.index('attente_ecriture(cid, k) == "attend"') < src.index("sujets_actu(cid, theme, utilises, vids)")
+    assert "utilises |= {_cle(c[\"url\"])" in src                                          # demandé dans ce passage aussi
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    p.ATTENTE().mkdir(parents=True)
+    (p.ATTENTE() / "glitch2fou-2026-12-13-0700.json").write_text(json.dumps(
+        {"matiere": {"clips": [{"url": "https://x.com/GtaGameClips/status/2130403890483089783?s=20"}]}}))
+    (p.ATTENTE() / "_quotas.json").write_text("{}")
+    assert p.cles_en_attente() == {"2130403890483089783"}
+
+
+def test_exclusions_au_pluriel():
+    """13/12 : « viol » ne bloquait pas « Accusé de viols, un candidat de téléréalité placé en détention » (parti chez Gemini
+    pour Frigo Drama) et rien ne bloquait « six adolescents interpellés » (LE BALLON). Les mots exclus sont trouvés au
+    pluriel, sans attraper « partie » pour « parti » ; chaque chaîne active exclut les mineurs."""
+    import inspect
+    from squabot import config, redacteur as r, x
+    rx = r.motif_exclus(["viol", "mineur", "parti", "adolescent"])
+    assert rx.search("Accusé de viols") and rx.search("deux MINEURS") and rx.search("six adolescents interpellés")
+    assert not rx.search("une partie de Fortnite")
+    assert inspect.getsource(r).count("motif_exclus(exclus)") >= 3 and "_r_ex(exclus)" in inspect.getsource(x.candidats)
+    for cid, c in config.comptes().items():
+        if not c.get("actif", True) or c.get("theme") not in config.themes(): continue
+        ex = config.themes()[c["theme"]].get("exclure") or []
+        if c.get("theme") in ("actu-mainstream", "multisport", "people-stars", "streamers-influenceurs"):
+            assert {"mineur", "adolescent", "viol"} <= set(ex), (cid, c["theme"])

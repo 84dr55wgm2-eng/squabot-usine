@@ -1384,6 +1384,7 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True, r
     for cid, c in config.comptes().items():
         if not c.get("actif", True): continue
         bons = []
+        from .redacteur import motif_exclus as _r_ex
         for p in posts.values():
             if p["id"] in deja or not any(m["type"] == "video" for m in p["medias"]): continue
             if panne and clip_perdu(p.get("url"), panne): continue
@@ -1394,8 +1395,13 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True, r
             if all((m.get("duree") or 0) > DUREE_MAX_CLIP for m in p["medias"] if m["type"] == "video"): continue
             th = themes.get(c.get("theme"), {})
             acceptes = {c.get("theme")} | set(th.get("categories_x") or [])   # thème large : plusieurs catégories de veille
-            if p.get("chaine") not in (None, cid) or (p.get("theme") not in acceptes and p.get("chaine") != cid): continue
+            if p.get("chaine") not in (None, cid): continue
             txt = p.get("texte") or ""   # 07/12 (leçon sujet-du-theme) : le sujet de la chaîne est vérifié par le code
+            # 13/12 (leçon reserve-suit-la-niche) : un post rangé pour la chaîne SOUS SON ANCIENNE NICHE (Glitch2fou :
+            # « gaming-tech » de SourceVI, GtaGameClips ; Frigo Drama : « cuisine-wtf ») restait candidat, puisqu'il suffisait
+            # d'être rangé pour elle. Son thème doit être celui de la niche actuelle (ou une catégorie qu'elle accepte).
+            from .redacteur import post_de_la_niche
+            if not post_de_la_niche(p, cid, th): continue
             if c.get("sport_seul"):                                 # 12/12 : un média poste tous les sports (L'Équipe) :
                 from . import redacteur as _r                       # le foot à la chaîne foot, le reste à la chaîne multisport
                 foot = bool(_r.FOOT.search(txt) or _r.FOOT_SIGLES.search(txt))
@@ -1404,7 +1410,7 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True, r
             if th.get("sujet_interdit") and re.search(th["sujet_interdit"], txt, re.I): continue
             if th.get("mots_requis_x") and not re.search(th["mots_requis_x"], txt, re.I): continue
             exclus = th.get("exclure") or []
-            if exclus and re.search(r"\b(?:" + "|".join(map(re.escape, exclus)) + r")\b", (p.get("texte") or "").lower()): continue
+            if exclus and _r_ex(exclus).search(p.get("texte") or ""): continue     # 13/12 : pluriels compris
             try:
                 if datetime.datetime.fromisoformat(p["date"][:19]) < limite: continue
             except ValueError: pass

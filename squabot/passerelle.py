@@ -38,8 +38,122 @@ def lire(s=None):
     s = s or _session(); d = s.get(f"https://docs.googleapis.com/v1/documents/{doc_id(s)}").json()
     t = "".join(e["textRun"]["content"] for b in d.get("body", {}).get("content", [])
                 for e in (b.get("paragraph") or {}).get("elements", []) if "textRun" in e)
-    st = reponses_studio()
+    st = attribuer(reponses_studio())
     return t + ("\n" + st if st.strip() else "")
+
+
+# 13/12 (premier lot du flux Studio : 4 demandes de script, 4 réponses en une minute, dont 2 SANS la clé « id » — un
+# script et un refus — que personne ne savait ranger : leurs créneaux restaient « en attente » jusqu'à expirer). Une
+# réponse du flux sans identifiant est rattachée à SA demande : d'abord par les liens de clips qu'elle cite (ceux de la
+# matière envoyée), puis, pour un refus sans lien, par élimination parmi les demandes parties au formulaire juste avant.
+# Une réponse qu'on ne peut pas encore rattacher est gardée de côté (6 h) et réessayée quand les autres réponses arrivent.
+SANS_ID = lambda: ATTENTE() / "_sans_id.json"
+_ATTRIB = {}
+URL_REP = re.compile(r"https?://[^\s\"'<>)\]]+")
+
+
+def _cles_urls(texte):
+    from .redacteur import _cle
+    return {_cle(u) for u in URL_REP.findall(texte or "")}
+
+
+def _json_rep(l):
+    """→ (préfixe, dict) pour une ligne « [GEMINI…] {json} » de script ou de refus, sinon None."""
+    m = re.match(r"^(\[GEMINI(?:-SCRIPT)?\])\s*(\{.*\})\s*$", l.strip())
+    if not m: return None
+    try: v = json.loads(m.group(2))
+    except Exception:
+        try:
+            from .redacteur import extraire_json
+            v = extraire_json(m.group(2))
+        except Exception: return None
+    if not isinstance(v, dict) or not (v.get("refus") or v.get("script") or v.get("plans")): return None
+    return m.group(1), v
+
+
+def _ligne_avec_id(v, rid):
+    if v.get("refus") and not (v.get("script") or v.get("plans")):
+        return f"[GEMINI] REFUS id={rid} : {' '.join(str(v['refus']).split())[:200]}"
+    return "[GEMINI-SCRIPT] " + json.dumps({"id": rid, **{k: x for k, x in v.items() if k != "id"}}, ensure_ascii=False)
+
+
+def _quand(x):
+    try: return datetime.datetime.fromisoformat(str(x))
+    except Exception: return None
+
+
+def attribuer(texte, maintenant=None):
+    """Texte du Doc privé du flux Studio, avec chaque réponse sans identifiant rattachée à sa demande (voir plus haut),
+    et chaque refus en JSON (« {"id": X, "refus": …} ») réécrit « [GEMINI] REFUS id=X : … » pour refus()."""
+    maint = maintenant or datetime.datetime.now(datetime.timezone.utc)
+    try: garde = json.loads(SANS_ID().read_text())
+    except Exception: garde = {}
+    garde = {l: q for l, q in garde.items() if (_quand(q) or maint) > maint - datetime.timedelta(hours=6)}
+    lignes = [l.strip() for l in (texte or "").splitlines()]
+    a_voir = list(dict.fromkeys([l for l in lignes if l] + list(garde)))
+    dem = {}
+    for f in (ATTENTE().glob("*.json") if ATTENTE().is_dir() else []):
+        if f.name.startswith("_"): continue
+        try: dem[f.stem] = json.loads(f.read_text())
+        except Exception: pass
+    pris = set(re.findall(r'"id"\s*:\s*"([\w.-]+)"', "\n".join(a_voir))) | set(re.findall(r"\bid=([\w.-]+)", "\n".join(a_voir)))
+    for x in _ATTRIB.values():                 # déjà rattachées dans ce passage
+        m = re.search(r'id=([\w.-]+)|"id": "([\w.-]+)"', x)
+        if m: pris.add(m.group(1) or m.group(2))
+    reste = []
+    for l in a_voir:
+        if l in _ATTRIB: continue
+        j = _json_rep(l)
+        if not j: continue
+        pre, v = j
+        if v.get("id"):
+            if v.get("refus") and not (v.get("script") or v.get("plans")): _ATTRIB[l] = _ligne_avec_id(v, v["id"])
+            continue
+        cles = _cles_urls(json.dumps(v, ensure_ascii=False))
+        trouve = None
+        for groupe in ([k for k, a in dem.items() if a.get("formulaire")], list(dem)):     # parties au formulaire d'abord
+            sc = {k: len(cles & _cles_urls(json.dumps(dem[k].get("matiere"), ensure_ascii=False)))
+                  for k in groupe if k not in pris} if cles else {}
+            sc = {k: n for k, n in sc.items() if n}
+            if sc:
+                m = max(sc.values()); ks = [k for k, n in sc.items() if n == m]
+                if len(ks) == 1: trouve = ks[0]
+                break
+        if trouve:
+            _ATTRIB[l] = _ligne_avec_id(v, trouve); pris.add(trouve)
+            print(f"  réponse du flux sans identifiant rattachée à {trouve} (liens des clips)", flush=True)
+        else: reste.append((l, v))
+    for l, v in reste:                         # refus sans lien : une seule demande du même envoi reste sans réponse
+        vu = _quand(garde.get(l)) or maint
+        libres = [k for k, a in dem.items() if k not in pris and _quand(a.get("formulaire"))
+                  and vu - datetime.timedelta(minutes=15) <= _quand(a["formulaire"]) <= vu]
+        if len(libres) == 1 and not _cles_urls(json.dumps(v, ensure_ascii=False)):
+            _ATTRIB[l] = _ligne_avec_id(v, libres[0]); pris.add(libres[0])
+            print(f"  réponse du flux sans identifiant rattachée à {libres[0]} (seule demande du même envoi sans réponse)", flush=True)
+        elif l not in garde:
+            garde[l] = maint.isoformat()
+            print(f"  réponse du flux sans identifiant, pas encore rattachable ({len(libres)} demande(s) possible(s)) : gardée", flush=True)
+    garde = {l: q for l, q in garde.items() if l not in _ATTRIB}
+    try:
+        if garde or SANS_ID().exists(): SANS_ID().write_text(json.dumps(garde, ensure_ascii=False, indent=0) + "\n")
+    except Exception: pass
+    sortie = [_ATTRIB.get(l, l) for l in (texte or "").splitlines()]
+    sortie += [_ATTRIB[l] for l in a_voir if l in _ATTRIB and l not in lignes]       # gardées de côté, rattachées maintenant
+    return "\n".join(sortie)
+
+
+def cles_en_attente():
+    """13/12 : clés des clips des demandes d'écriture parties chez Gemini et pas encore rendues (le même clip GTA avait été
+    demandé pour 07:00 puis 15:00) : le rédacteur les compte comme déjà pris."""
+    from .redacteur import _cle
+    out = set()
+    for f in (ATTENTE().glob("*.json") if ATTENTE().is_dir() else []):
+        if f.name.startswith("_"): continue
+        try: a = json.loads(f.read_text())
+        except Exception: continue
+        m = a.get("matiere") if isinstance(a.get("matiere"), dict) else {}
+        out |= {_cle(c["url"]) for c in m.get("clips") or [] if isinstance(c, dict) and c.get("url")}
+    return out
 
 
 # 13/12 (créateur : « Studio me demande mon approbation à chaque fois, alors que l'interrupteur est éteint ») : le Doc
@@ -130,7 +244,7 @@ def alleger_studio(lu):
     att, deja = ATTENTE(), consommes()
     def garder(t):
         for l in t.splitlines():
-            l = l.strip(); sid = re.search(r'"id"\s*:\s*"([\w.-]+)"', l)
+            l = _ATTRIB.get(l.strip(), l.strip()); sid = re.search(r'"id"\s*:\s*"([\w.-]+)"', l)
             if (l.startswith("[GEMINI-SCRIPT]") and sid and empreinte(l) not in deja and att.is_dir()
                     and (att / f"{sid.group(1)}.json").exists()): return True
         return False

@@ -3871,5 +3871,55 @@
   "motif": "lenteur",
   "depuis": "2026-12-13 02:05",
   "statut": "reglee"
+ },
+ "reponse-studio-sans-id-rattachee": {
+  "id": "reponse-studio-sans-id-rattachee",
+  "symptome": "Le 13/12 à 01:55 UTC, premier lot du flux Studio : 4 demandes de script, 4 réponses en une minute, dont 2 sans la clé « id » (un script GTA et un refus « faits divers ») ; personne ne savait les ranger et leurs créneaux restaient « en attente » jusqu'à expirer.",
+  "regle": "Une réponse du flux Studio sans identifiant est rattachée à sa demande : par les liens des clips de la matière envoyée (demandes parties au formulaire d'abord), puis, pour un refus sans lien, par élimination dans le même envoi (15 min) ; ambiguë, elle est gardée 6 h et rattachée quand les autres réponses arrivent. Un refus en JSON devient « [GEMINI] REFUS id=… » (créneau libéré, matière écartée 7 jours).",
+  "garde": "passerelle.attribuer (appelé par passerelle.lire sur le Doc privé), mémoire _sans_id.json ; test_reponse_studio_sans_id_rattachee",
+  "etape": "passerelle",
+  "motif": "rangement",
+  "depuis": "2026-12-13 02:40",
+  "statut": "reglee"
+ },
+ "reserve-suit-la-niche": {
+  "id": "reserve-suit-la-niche",
+  "symptome": "Le 13/12, Glitch2fou (chaîne des streamers depuis le 12/12) n'avait aucune vidéo du jour : sa réserve de clips gardait 615 posts rangés pour elle sous son ancienne niche (GtaGameClips, SourceVI, gtasix_ « gaming-tech »), le même clip GTA est parti deux fois chez Gemini puis a été jeté « hors sujet ». Frigo Drama gardait ses posts « cuisine-wtf ».",
+  "regle": "Un post de la veille (𝕏, TikTok, Instagram) n'est de la chaîne que si son thème est celui de sa niche actuelle ou une catégorie de veille que ce thème accepte ; sans thème, il doit contenir les mots obligatoires de la niche. Les comptes 𝕏 d'une ancienne niche sont retirés de la liste de la chaîne.",
+  "garde": "redacteur.post_de_la_niche, appelé par x.candidats et redacteur.clips_disponibles ; test_reserve_suit_la_niche",
+  "etape": "veille",
+  "motif": "hors-sujet",
+  "depuis": "2026-12-13 02:40",
+  "statut": "reglee"
+ },
+ "juge-qui-recopie-l-exemple": {
+  "id": "juge-qui-recopie-l-exemple",
+  "symptome": "Le 13/12, le clip GTA « boxe dans une salle » a été jugé à sa place sur la chaîne des streamers par une IA gratuite dont la raison était « une phrase courte » : l'exemple de la consigne recopié, sans rien juger.",
+  "regle": "Une réponse de juge qui ne dit pas ce qu'elle a vu (raison vide, trop courte ou exemple recopié) n'est pas un verdict : elle n'est pas gardée avec le clip, et un tel verdict déjà gardé est rejugé.",
+  "garde": "redacteur.raison_vide dans dans_l_univers et _univers_connu ; test_juge_qui_recopie_l_exemple",
+  "etape": "redaction",
+  "motif": "hors-sujet",
+  "depuis": "2026-12-13 02:40",
+  "statut": "reglee"
+ },
+ "creneau-demande-pas-reprepare": {
+  "id": "creneau-demande-pas-reprepare",
+  "symptome": "Le 13/12, le rédacteur de LE BALLON a cherché l'actu et regardé les clips de trois créneaux déjà demandés à Gemini, pour finir par « réponse du conseiller Gemini attendue » trois fois ; et le même clip GTA a été demandé pour 07:00 puis 15:00.",
+  "regle": "Un créneau déjà demandé à Gemini, encore dans son délai, n'est pas repréparé ; les clips des demandes en attente comptent comme déjà pris, et ceux d'une demande partie dans le passage aussi.",
+  "garde": "redacteur.rediger (attente_ecriture avant la matière, passerelle.cles_en_attente) ; test_creneau_demande_pas_reprepare",
+  "etape": "ecriture",
+  "motif": "lenteur",
+  "depuis": "2026-12-13 02:40",
+  "statut": "reglee"
+ },
+ "exclusions-au-pluriel": {
+  "id": "exclusions-au-pluriel",
+  "symptome": "Le 12-13/12, « viol » ne bloquait pas « Accusé de viols, un candidat messin de téléréalité est placé en détention » (demande partie chez Gemini pour Frigo Drama) et rien ne bloquait « Projet d'enlèvement de Kylian Mbappé : six adolescents de 15 à 18 ans interpellés » (LE BALLON, refusé par Gemini « faits divers »).",
+  "regle": "Les mots exclus d'un thème sont cherchés aussi au pluriel (sans attraper « partie » pour « parti ») ; les quatre chaînes actives excluent les mineurs (mineur, adolescent, collégien, lycéen) et les viols.",
+  "garde": "redacteur.motif_exclus (veille, réserve, sujets d'actu) + listes exclure des thèmes ; test_exclusions_au_pluriel",
+  "etape": "veille",
+  "motif": "contenu-interdit",
+  "depuis": "2026-12-13 02:55",
+  "statut": "reglee"
  }
 }
