@@ -107,15 +107,30 @@ def remplisseur():
             d.latence = lat; _ETAT["distant"] = d
         except Exception as e:
             _ETAT["erreur"] = f"{type(e).__name__}: {str(e)[-3000:]}"     # rangé dans le dépôt privé par l'essai, jamais imprimé
-            m = re.search(r"\bim-[A-Za-z0-9]+", str(e))
-            if m:                                  # échec de construction : le journal de Modal dit quelle étape casse
-                try:
-                    r = subprocess.run(["modal", "image", "logs", m.group(0)], capture_output=True, text=True, timeout=90)
-                    _ETAT["journal_image"] = (r.stdout + r.stderr)[-6000:]          # dépôt privé seulement, jamais imprimé
-                except Exception as e2:
-                    _ETAT["journal_image"] = type(e2).__name__
             print(f"  effaceur sur carte : indisponible ({type(e).__name__}) → processeur", flush=True)
         return _ETAT["distant"]
+
+
+_DIAG = (
+    "import importlib.util, sys, modal\n"
+    "s = importlib.util.spec_from_file_location('m', sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+    "with modal.enable_output():\n"
+    "    with m.app.run():\n"
+    "        print('IMAGE_OK', m.Remplisseur().fournisseur.remote())\n")
+
+
+def diagnostic_image(timeout=1200):
+    """Reconstruit l'image de la carte de force dans un sous-processus dont toute la sortie est capturée (elle peut nommer
+    l'espace Modal : rangée dans le dépôt privé seulement, jamais imprimée). → (réussi, fin du journal sans couleurs)."""
+    import sys
+    f = oeil_gpu.MOTEUR / "calcul" / "modal_effaceur.py"
+    try:
+        r = subprocess.run([sys.executable, "-c", _DIAG, str(f)], capture_output=True, text=True, timeout=timeout,
+                           env={**os.environ, "MODAL_FORCE_BUILD": "1"})
+        txt = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", r.stdout + "\n" + r.stderr)
+        return "IMAGE_OK" in r.stdout, txt[-9000:]
+    except Exception as e:
+        return False, type(e).__name__
 
 
 def essai(url, longueur=4.0):
@@ -134,6 +149,9 @@ def essai(url, longueur=4.0):
     debut = max(0.0, min(z[0] for z in zones))
     zones = passages.zones_effacees(mp4, debut, fenetre=longueur + 1)
     remplisseur()                            # la carte est ouverte d'abord, pour la mesurer (erreur rangée sinon)
+    if _ETAT.get("distant") is None and "ImageBuildError" in str(_ETAT.get("erreur")):
+        ok, _ETAT["journal_image"] = diagnostic_image()
+        print(f"  essai : reconstruction forcée de l'image de la carte : {'réussie' if ok else 'en échec'}", flush=True)
     t = time.time()
     propre = effaceur.nettoyer(mp4, debut, longueur, zones, d, fps=30)
     r = {"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": round(time.time() - t, 1),
