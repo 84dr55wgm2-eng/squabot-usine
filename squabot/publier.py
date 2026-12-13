@@ -569,6 +569,7 @@ def refaire_audites():
 
 
 REPECHE_JOURS = 3
+ECRAN_CASSE = re.compile(r"image blanche|[ée]cran (?:noir|blanc)|passages? (?:noir|blanc|uni)|fond noir|noir uni", re.I)
 
 
 def sans_nudite(v):
@@ -604,18 +605,40 @@ def repecher(maintenant):
                    and str(v.get("date_prevue", "")).startswith(jour)) >= minimum_jour(cid)
     for f, v in sorted(tous, key=lambda x: str(x[1].get("date_prevue", ""))):
         if v.get("statut") != "rejete" or v.get("repechee") or v.get("youtube_id") or not v.get("video_url"): continue
-        if not str(v.get("rejet", "")).startswith("contrôle auto") or _longue(v) or v.get("compte") in chaines: continue
+        if _longue(v) or v.get("compte") in chaines: continue
+        r_ancien = str(v.get("rejet", ""))
         pbs = (v.get("controle") or {}).get("problemes") or []
+        # 13/12 (leçon repechage-recontrole) : une vidéo finie jetée au recontrôle d'avant publication par une règle que le
+        # décideur unique classe aujourd'hui « non grave » (carte 3D prise pour une image fixe, script un peu long…) revient
+        # aussi, sauf si sa planche montre un écran cassé (blanc, noir, uni), qu'il faut réparer et non publier.
+        recontrole = r_ancien.startswith("recontrôle avant publication")
+        if recontrole:
+            from . import verdict
+            if verdict.decider(v, r_ancien, "recontrole") == "rejete": continue
+            if any(ECRAN_CASSE.search(str(p.get("quoi", ""))) for p in pbs): continue
+        elif not r_ancien.startswith("contrôle auto"): continue
         nudite = "nudit" in str(v.get("rejet", "")).lower() or "nudit" in str(v.get("alerte", "")).lower()
-        if any(controle.encore_grave(p, v) for p in pbs) or (not pbs and not nudite): continue   # 12/12 : avec la vidéo (cartes animées, consignes recopiées)
+        if any(controle.encore_grave(p, v) for p in pbs) or (not pbs and not nudite and not recontrole): continue   # 12/12 : avec la vidéo (cartes animées, consignes recopiées)
         try:
-            quand = datetime.datetime.strptime(str(v.get("rejet_auto")), "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
-            prevue = datetime.datetime.strptime(str(v.get("date_prevue")), "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
+            prevue = datetime.datetime.strptime(str(v.get("date_prevue"))[:16], "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
+            quand = (datetime.datetime.strptime(str(v.get("rejet_auto")), "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
+                     if v.get("rejet_auto") else prevue)       # le recontrôle ne date pas son rejet : son créneau en tient lieu
         except Exception: continue
-        if maintenant - quand > datetime.timedelta(days=REPECHE_JOURS) or prevue < maintenant + datetime.timedelta(minutes=30): continue
+        if maintenant - quand > datetime.timedelta(days=REPECHE_JOURS): continue
+        # créneau passé : etaler la replace au prochain créneau libre ; seulement une actu d'un jour au plus
+        if prevue < maintenant + datetime.timedelta(minutes=30) and (not recontrole or maintenant - prevue > datetime.timedelta(days=1)): continue
         c = config.compte(v.get("compte")) or {}
         if c.get("actif") is False or str(c.get("validation", "auto")).startswith("manuel"): continue
-        if couvert(v.get("compte"), str(v["date_prevue"])[:10]): continue
+        # 13/12 (Ninho, Orelsan : bonnes vidéos restées jetées parce que leur jour d'origine était couvert, alors que le
+        # lendemain manquait de vidéos) : le premier jour non couvert d'ici 2 jours, à partir de son jour d'origine ou
+        # d'aujourd'hui ; etaler la pose ensuite au premier créneau libre.
+        jour0 = max(prevue.date(), maintenant.date())
+        jour = next((str(jour0 + datetime.timedelta(days=k)) for k in range(3)
+                     if (jour0 + datetime.timedelta(days=k) - maintenant.date()).days <= 2
+                     and not couvert(v.get("compte"), str(jour0 + datetime.timedelta(days=k)))), None)
+        if not jour: continue
+        if jour != str(v["date_prevue"])[:10]:
+            v["repechee_de"] = str(v["date_prevue"])[:16]; v["date_prevue"] = f"{jour} {str(v['date_prevue'])[11:16] or '12:00'}"
         if nudite and not sans_nudite(v): continue      # 11/12 : l'alerte de nudité n'est levée que par le filtre rejoué sur le fichier
         for p in pbs:                            # le contrôle gardé dit la gravité d'aujourd'hui
             if p.get("gravite") == "grave": p["gravite"] = "moyen"; p["declasse"] = True

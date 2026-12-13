@@ -211,8 +211,12 @@ def controler(v, autres=()):
         n_clip = sum(1 for p in plans if any((w or {}).get("x") for w in p.get("visuels") or []))
         if n_clip < max(3, len(plans) // 3):
             bloq.append(f"seulement {n_clip} plan(s) sur {len(plans)} montrent les clips fournis : au moins un tiers")
+        # 13/12 (leçon carte-3d-pas-image-fixe) : nos cartes animées (motion du plan ou d'un visuel : titre 3D, podium,
+        # compteur) sont du motion design, pas une image fixe ; les compter jetait des vidéos finies (Orelsan, Ninho, Kameto)
         fixes = [i + 1 for i, p in enumerate(plans) if p.get("type") in ("photo", "illustration")
-                 and not any((w or {}).get("x") or (w or {}).get("recherche") for w in p.get("visuels") or [])]
+                 and not isinstance(p.get("motion"), dict) and not p.get("scene")
+                 and not any((w or {}).get("x") or (w or {}).get("recherche") or isinstance((w or {}).get("motion"), dict)
+                             for w in p.get("visuels") or [])]
         if fixes: bloq.append(f"plans {fixes} : image sans clip ni personne nommée (interdit), mettre un clip ou un score")
     p0 = (v.get("plans") or [{}])[0]
     if p0.get("type") in ("titre", "fiche", "compteur"):     # 02/12 (créateur) : 1re seconde floue et figée → 1 vue

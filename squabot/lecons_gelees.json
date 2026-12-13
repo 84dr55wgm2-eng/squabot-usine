@@ -4171,5 +4171,25 @@
   "motif": "sans type connu ni visuel",
   "depuis": "2026-12-13 10:30",
   "statut": "reglee"
+ },
+ "carte-3d-pas-image-fixe": {
+  "id": "carte-3d-pas-image-fixe",
+  "symptome": "Des vidéos finies (Orelsan à Bercy, Ninho au Stade de France, Kameto) jetées au recontrôle pour « image sans clip ni personne nommée » alors que les plans visés étaient nos cartes animées (titre 3D, podium, compteur).",
+  "regle": "Une carte animée (« motion » du plan ou d'un visuel, ou une scène) est du motion design, jamais une image fixe : seule une image sans clip, sans recherche et sans motion est signalée.",
+  "garde": "qualite.controler : la liste « fixes » ignore les plans dont le motion, la scène ou un visuel motion existe (test_carte_3d_pas_image_fixe).",
+  "etape": "controle",
+  "motif": "image sans clip ni personne nommée",
+  "depuis": "2026-12-13 11:05",
+  "statut": "reglee"
+ },
+ "repechage-recontrole": {
+  "id": "repechage-recontrole",
+  "symptome": "Cinq vidéos finies jetées au recontrôle d'avant publication pour des défauts non graves restaient jetées : le repêchage ne lisait que les rejets « contrôle auto », et le décideur unique n'avait rien corrigé de l'existant.",
+  "regle": "Toute règle corrigée vaut pour ce qu'elle a jeté : une vidéo jetée au recontrôle revient si le décideur d'aujourd'hui la garde et si sa planche ne montre aucun écran cassé (blanc, noir, uni) ; un créneau passé depuis moins d'un jour est replacé par etaler.",
+  "garde": "publier.repecher : rejets « recontrôle avant publication » rejoués par verdict.decider, ECRAN_CASSE les retient (test_repechage_recontrole).",
+  "etape": "publication",
+  "motif": "recontrôle avant publication",
+  "depuis": "2026-12-13 11:05",
+  "statut": "reglee"
  }
 }
