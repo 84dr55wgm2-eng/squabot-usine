@@ -4311,5 +4311,15 @@
   "motif": "majorité d.images sans rapport",
   "depuis": "2026-12-13 15:40",
   "statut": "reglee"
+ },
+ "titre-anglais-pas-des-noms": {
+  "id": "titre-anglais-pas-des-noms",
+  "symptome": "WTF Club, Evenepoel (15/12) : le titre anglais « … expands Classics calendar … » met une majuscule à chaque mot ; « Classics » a été pris pour un nom du sujet, et un clip de Metal Gear (« Absolute classic ») et une bande-annonce d'anime (« SSS-Class ») sont entrés dans la matière du cyclisme, puis dans la vidéo.",
+  "regle": "Un mot à majuscule n'est un nom du sujet que s'il n'est pas un mot courant : lu en minuscules dans la veille (au singulier ou au pluriel, hors mots-dièses, pseudos et liens) dans au moins 3 posts. Si le sujet n'a que des mots courants (« Tour de France »), on les garde comme filtre plutôt que de laisser passer n'importe quel clip. La recherche 𝕏 de Monid passe par le même filtre de noms que la veille.",
+  "garde": "redacteur.mot_courant + _courants (mots_du_sujet, veille et Monid) ; mots_distinctifs (en_rapport) écarte aussi les pluriels de mots courants ; test_titre_anglais_pas_des_noms.",
+  "etape": "redaction",
+  "motif": "clip sans rapport",
+  "depuis": "2026-12-13 16:55",
+  "statut": "reglee"
  }
 }

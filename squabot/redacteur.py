@@ -239,6 +239,20 @@ PAS_UN_NOM = {"ligue", "coupe", "champ", "franc", "match", "video", "resum", "hi
               "voici", "regar", "europ", "mondi", "offic", "direc"}
 
 
+def _courants():
+    _frequences()
+    return _FREQ.get("courants", set())
+
+
+def mot_courant(nu, bas):
+    """13/12 (leçon titre-anglais-pas-des-noms : « … expands Classics calendar … » pour Evenepoel — chaque mot d'un titre
+    anglais prend une majuscule — et Metal Gear « Absolute classic » et l'anime « SSS-Class » sont entrés dans la matière
+    du cyclisme) : un mot lu en minuscules dans la veille, au singulier comme au pluriel, est un mot courant, pas un nom."""
+    nu = str(nu or "").lower()
+    return any(f in bas for f in (nu, nu[:-1] if nu.endswith("s") else "", nu[:-2] if nu.endswith("es") else "",
+                                    nu + "s") if f)
+
+
 def mots_du_sujet(requetes, sujet, titres):
     """11/12 (vidéo d'essai regardée en grand : le récit parlait de Monaco-Lyon, les images montraient un match
     d'Al-Nassr) : un clip de la veille était pris « du sujet » dès qu'il partageait 2 mots avec lui, y compris des mots
@@ -247,13 +261,15 @@ def mots_du_sujet(requetes, sujet, titres):
     (joueur, club, personne : mot à majuscule du titre ou des articles)."""
     textes = list(requetes) + [sujet] + list(titres)
     mots = {m[:5] for q in textes for m in re.findall(r"\w{4,}", _norm_slug(q))} - VIDES_SUJET
-    noms = set()
+    noms, courants = set(), set()
     for q in [sujet] + list(titres):
         for i, m in enumerate(re.findall(r"[^\W\d_][\w'’]{3,}", str(q))):
             n = _norm_slug(m)[:5]
             if m[0].isupper() and (i > 0 or n in {x[:5] for r in requetes for x in re.findall(r"\w{4,}", _norm_slug(r))}) \
-                    and n not in VIDES_SUJET and n not in PAS_UN_NOM: noms.add(n)
-    return mots, noms & mots
+                    and n not in VIDES_SUJET and n not in PAS_UN_NOM:
+                (courants if mot_courant(_norm_slug(m), _courants()) else noms).add(n)
+    # que des mots courants (« Tour de France ») : on les garde plutôt que de laisser passer n'importe quel clip
+    return mots, (noms & mots) or (courants & mots)
 
 
 def clips_actu(sujet, arts, utilises, n=5, quand=None):
@@ -305,6 +321,8 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
         for q in requetes[:2]:
             for p in monid.x_chercher(q, apres=f"{limite:%Y-%m-%d}"):
                 if _cle(p["url"]) in utilises or p["id"] in trouves: continue
+                communs = mots & {m[:5] for m in re.findall(r"\w{4,}", _norm(p.get("texte") or ""))}
+                if noms and not communs & noms: continue      # 13/12 : un post sans aucun nom du sujet parle d'autre chose
                 trouves[p["id"]] = {**p, "likes": max(p.get("likes") or 0, 10)}
     if len(trouves) < 3:                      # 13/12 (leçon recherche-tiktok-actu) : peu de clips → TikTok par mots (gratuit, plafonné)
         from . import monid
@@ -1420,7 +1438,7 @@ def _frequences():
     """Veille 𝕏 récente : dans combien de posts chaque mot apparaît (préfixes de 5 lettres, sans accents), et les mots
     déjà lus en minuscules (donc des mots courants, pas des noms)."""
     if "df" not in _FREQ:
-        df, bas, n, hors_dieses = {}, set(), 0, set()
+        df, bas, n, hors_dieses, entiers_bas = {}, set(), 0, set(), {}
         for fx in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-8:]:
             try: posts = json.loads(fx.read_text())
             except Exception: continue
@@ -1430,7 +1448,11 @@ def _frequences():
                 bas |= {_norm_slug(w) for w in re.findall(r"\b[a-zà-ÿ][\w'’-]{2,}", t)}
                 # hors mots-dièses et pseudos (« #mbappe » n'en fait pas un mot courant) : pour les noms de famille
                 hors_dieses |= {_nom(w)[:5] for w in re.findall(r"(?<![#@\w])[a-zà-ÿ][\w'’-]{2,}", t)}
+                # 13/12 (leçon titre-anglais-pas-des-noms) : mots entiers lus en minuscules hors liens, dièses et pseudos
+                for w in {_norm_slug(w) for w in re.findall(r"(?<![#@\w./-])[a-zà-ÿ][\w'’]{2,}", re.sub(r"https?://\S+", " ", t))}:
+                    entiers_bas[w] = entiers_bas.get(w, 0) + 1
         _FREQ["df"], _FREQ["bas"], _FREQ["n"], _FREQ["minuscules"] = df, bas, n, hors_dieses
+        _FREQ["courants"] = {w for w, k in entiers_bas.items() if k >= 3}   # lu en minuscules dans 3 posts ou plus
     return _FREQ["df"], _FREQ["bas"], _FREQ["n"]
 
 
@@ -1486,7 +1508,7 @@ def mots_distinctifs(sujet, arts=()):
                 if not liant: groupe.append(_nom(w)[:5]); entiers.setdefault(_nom(w)[:5], set()).add(_nom(w))
                 nu = _norm_slug(w)
                 if df.get(nu[:5], 0) > max(3, 0.05 * n): continue
-                if nu not in bas: noms.add(_nom(w)[:5])
+                if not mot_courant(nu, bas): noms.add(_nom(w)[:5])
                 # repli : sigle (« NBA », lu aussi en « #nba ») ou majuscule en cours de phrase (« la Cour des comptes »)
                 if w.isupper() or k > 0: larges.add(_nom(w)[:5])
             if groupe: groupes.append((ti, groupe))
