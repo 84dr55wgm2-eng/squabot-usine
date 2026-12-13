@@ -434,6 +434,7 @@ def sans_personnes(requete):
 
 DEJA_VU = {}      # source → passages déjà utilisés dans la vidéo en cours (aucune séquence montrée deux fois)
 RECALES = []      # (post 𝕏, début écrit par le rédacteur, début monté) quand le moteur a déplacé un passage d'au moins 1 s
+PLANS_REGIE = {}   # timeline observée des intermédiaires audités
 TEMPS_SOURCE = {}  # extraits dont la relation pts source / image montée reste linéaire
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
 SUIVI = {}        # clip vertical qui glisse vers la cible de la flèche → abscisse (0-1) de la cible dans le cadre final
@@ -641,7 +642,24 @@ def dans_le_clip(f, debut, duree, vit=1.0, lent=1.0, deja=(), textes=()):
 
 def vertical(f, d, vis, duree):
     """Met une vidéo au format 1080x1920 à partir de son moment fort (ou de `debut`)."""
+    from . import rythme_preuve as rp
+    registre = vis.get("_registre_rythme")
+    regie = isinstance(registre, dict)
     debut = vis.get("debut", "auto")
+    if regie:
+        try:
+            total, dim, sar = rp.video(f)
+            if debut != "auto":
+                if not rp.numero(debut): raise rp.MontageInvalide("départ écrit invalide")
+                tf0 = vis.get("temps_fort")
+                if tf0 is not None and (not rp.numero(tf0) or not 0 <= tf0 <= duree):
+                    raise rp.MontageInvalide("ancre de ralenti invalide")
+                voulu = rp.mapping(debut, max(1., min(4., float(vis.get("vitesse") or 1))),
+                                   max(1., min(5., float(vis.get("ralenti") or 1))),
+                                   None if vis.get("cadre") == "large" else tf0, vis.get("arret"), FPS)
+                rp.controle_intervalle(debut, rp.source_t(duree, voulu), total, FPS)
+        except rp.MontageInvalide as e:
+            raise PassageInvalide(str(e)) from e
     deja_clip = DEJA_VU.setdefault(str(f), [])
     # 05/12 (robot, leçon rappel-moteur) : un RAPPEL ("rappel": true, « l'ours, c'est un pote ») ou la FIN remontre
     # exprès un passage déjà vu : on ne le repousse pas après ce qui a déjà été montré
@@ -708,6 +726,15 @@ def vertical(f, d, vis, duree):
     # départ pouvait tomber à la fin du clip ou après : ffmpeg ne recevait aucune image → plan NOIR (34 vidéos jetées
     # pour 2 publiées le 10/12). Dernier filet : s'il ne reste pas assez de clip, replay ralenti ; sinon on recule.
     debut, lent_repli = dans_le_clip(str(f), float(debut), duree, vit, lent_repli, deja_clip, vis.get("_textes") or ())
+    if regie:
+        try:
+            sha = rp.empreinte(f)
+            evts = rp.evenements(registre, sha, total)
+            if rp.numero(vis.get("debut")) and vis.get("cale"):
+                voulu = rp.mapping(vis["debut"], vit, ral, None if vis.get("cadre") == "large" else vis.get("temps_fort"), vis.get("arret"), FPS)
+                rp.controle_intervalle(vis["debut"], rp.source_t(duree, voulu), total, FPS, evts)
+        except rp.MontageInvalide as e:
+            raise PassageInvalide(str(e)) from e
     if isinstance(vis.get("debut"), (int, float)) and vis.get("x") and abs(float(debut) - float(vis["debut"])) >= 1.0:
         RECALES.append((vis["x"], float(vis["debut"]), round(float(debut), 2)))
     if not accroche: deja_clip.append((debut, debut + duree * vit / (ral if vit == 1 else 1)))
@@ -716,6 +743,17 @@ def vertical(f, d, vis, duree):
     # de l'extrait ; le flou reste le repli quand l'effaceur renonce (budget, rien relu, texte encore lisible).
     src, deb = str(f), float(debut)
     zones_txt = passages.zones_effacees(f, debut, fenetre=duree * 6 + 1)
+    if regie:
+        try:
+            lent_avant = lent_repli
+            reste_avant = (duree_media(f) - debut) / vit
+            tf_avant = vis.get("temps_fort") if vis.get("cadre") != "large" else None
+            if vit == 1 and lent_repli == 1 and tf_avant is None and 0.5 < reste_avant < duree + 0.3:
+                lent_avant = float(f"{min(1.5, (duree + 0.3) / reste_avant):.3f}")
+            avant = rp.mapping(debut, vit, lent_avant, tf_avant, vis.get("arret"), FPS)
+            rp.controle_intervalle(debut, rp.source_t(duree, avant), total, FPS, evts)
+        except rp.MontageInvalide as e:
+            raise PassageInvalide(str(e)) from e
     if zones_txt:
         from . import effaceur
         propre = effaceur.nettoyer(str(f), float(debut), (duree + 0.6) * vit + 0.5, zones_txt, d, fps=FPS)
@@ -739,6 +777,28 @@ def vertical(f, d, vis, duree):
         signature = hashlib.sha1(repr(zones_txt).encode()).hexdigest()[:10]
         sortie = sortie.with_name(sortie.stem + "_" + signature + sortie.suffix)
     if src != str(f): sortie = sortie.with_name(sortie.stem + "_ef" + sortie.suffix)
+    preuve = None
+    if regie:
+        try:
+            total_rendu = rp.video(src)[0]
+            reste_image = (total_rendu - deb) / vit
+            tf_image = tf if vit == 1 and not large else None
+            if tf_image is not None and (not rp.numero(tf_image) or not 0 <= tf_image <= duree):
+                raise rp.MontageInvalide("ancre de ralenti invalide")
+            lent_image = lent_repli
+            reste_filtre = (duree_media(src) - deb) / vit
+            if vit == 1 and tf_image is None and lent_repli == 1 and 0.5 < reste_filtre < duree + 0.3:
+                lent_image = float(f"{min(1.5, (duree + 0.3) / reste_filtre):.3f}")
+            carte = rp.mapping(debut, vit, lent_image, tf_image, vis.get("arret"), FPS)
+            fin = rp.source_t(duree, carte)
+            rp.controle_intervalle(debut, fin, total, FPS, evts)
+            if fin-debut > reste_image*vit + 1e-6: raise rp.MontageInvalide("copie nettoyée trop courte")
+            preuve = dict(sha=sha, total=total, dim=dim, sar=sar, evenements=evts, mapping=carte,
+                          ecrit=vis.get("_debut_auteur", vis.get("debut")), utile=duree, zooms=[])
+            ident = rp.cache_id([rp.VERSION, sha, evts, carte, duree])
+            sortie = sortie.with_name(sortie.stem + "_rp" + ident + sortie.suffix)
+        except rp.MontageInvalide as e:
+            raise PassageInvalide(str(e)) from e
     if large:
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
@@ -787,7 +847,7 @@ def vertical(f, d, vis, duree):
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{deb:g}", "-i", src,
                         "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
                         "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True, timeout=600)   # 08/12 : leçon ffmpeg-fige
-    if not sortie.exists():
+    if not large and (regie or not sortie.exists()):
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
         ax = cx if isinstance(vis.get("centre"), list) else centre_action(str(f), debut, duree)
@@ -860,22 +920,52 @@ def vertical(f, d, vis, duree):
             filtre += (f",loop=loop={int(d0 * FPS)}:size=1:start={int(t0 * FPS)},setpts=N/{FPS}/TB"
                        f",eq=saturation=0.55:brightness=-0.04:enable='between(t,{t0:.2f},{t0 + d0:.2f})'")
         filtre += "," + restauration.lumiere(str(f), debut, duree) + restauration.finition(net) + ("," + ETALONNAGES[ETALONNAGE[0]] if ETALONNAGE[0] in ETALONNAGES else "")
-        if vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
+        if preuve is not None:
+            statique = (rp.numero(axe) and preuve["sar"] == "1:1" and src == str(f)
+                        and vit == 1 and tf is None and lent_image == 1 and not vis.get("arret")
+                        and cible is None and reste_image >= duree + .3)
+            if statique and vis.get("rythme", True):
+                cadre = rp.projection(preuve["dim"], b, z, axe, cy, W, H)
+                preuve["zooms"] = rp.planifier(duree, preuve["evenements"], debut, cadre, z, FPS)
+                filtre += rp.filtre(preuve["zooms"], FPS, W, H)
+            ancien = str(sortie)
+            sortie = sortie.with_name(sortie.stem + "_" + rp.cache_id([axe, cy, z, b, filtre]) + sortie.suffix)
+            if ancien in EFFACE: EFFACE[str(sortie)] = EFFACE.pop(ancien)
+            if ancien in SUIVI: SUIVI[str(sortie)] = SUIVI.pop(ancien)
+        elif vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         def _rendre(fl, delai):
-            subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{deb:g}", "-i", src,
-                            "-t", f"{duree + 0.6:.2f}", "-filter_complex", fl, "-an", "-c:v", "libx264", "-crf", "10",
-                            "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True, timeout=delai)   # 08/12 : leçon ffmpeg-fige   # intermédiaire quasi sans perte
-        try: _rendre(filtre, 420)
+            cible_rendu = sortie.with_suffix(".part.mp4") if regie else sortie
+            try:
+                subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{deb:g}", "-i", src,
+                                "-t", f"{duree + 0.6:.2f}", "-filter_complex", fl, "-an", "-c:v", "libx264", "-crf", "10",
+                                "-preset", "fast", "-pix_fmt", "yuv420p", str(cible_rendu)], check=True, timeout=delai)
+                if regie: cible_rendu.replace(sortie)
+            finally:
+                if regie: cible_rendu.unlink(missing_ok=True)   # 08/12 : leçon ffmpeg-fige   # intermédiaire quasi sans perte
+        try:
+            if not sortie.exists(): _rendre(filtre, 420)
         except subprocess.TimeoutExpired:
             # 10/12 (leçon flous-regroupes) : un plan trop lourd ne fait plus tomber toute la vidéo — on le refait
             # avec UN seul flou et sans images calculées (ralenti simple)
             print(f"  plan trop lent à rendre ({Path(f).name} à {debut:g} s) : refait en version légère", flush=True)
+            if regie:
+                sortie.unlink(missing_ok=True)
+                raise PassageInvalide("rendu lent : pas de repli qui désynchronise la preuve")
             lourd = passages.flou_bande(f, debut, fenetre=duree * 6 + 1)
             leger = filtre.replace(lourd, passages.flou_bande(f, debut, fenetre=duree * 6 + 1, maxi=1)) if lourd else filtre
             leger = re.sub(r",minterpolate=[^,]*", "", leger)
             _rendre(leger, 420)
+    if preuve is not None:
+        try:
+            r_duree, r_dim, _ = rp.video(sortie)
+            if r_dim != (W, H) or r_duree + .5/FPS < duree:
+                raise rp.MontageInvalide("intermédiaire incomplet ou dimensions inattendues")
+        except rp.MontageInvalide as e:
+            sortie.unlink(missing_ok=True)
+            raise PassageInvalide(str(e)) from e
+        PLANS_REGIE[str(sortie)] = {**preuve, "rendu": r_duree}
     ORIGINE[str(sortie)] = (str(f), debut)
     if os.environ.get("SQUABOT_REGIE_SON") == "1" and vit == 1 and lent_repli == 1 and tf is None and not vis.get("arret"):
         if duree_media(src) - deb >= duree + 0.305:
@@ -1116,7 +1206,10 @@ def preparer_images(v, theme, dossier):
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
-    DEJA_VU.clear(); ORIGINE.clear(); TEMPS_SOURCE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear(); RECALES.clear()
+    from . import rythme_preuve as rp
+    compte_regie = config.comptes().get(v.get("compte"), {})
+    registre_rythme = rp.lire(dossier) if compte_regie.get("rythme_preuve") is True else None
+    DEJA_VU.clear(); ORIGINE.clear(); TEMPS_SOURCE.clear(); PLANS_REGIE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear(); RECALES.clear()
     from . import passages
     passages.RENFORT[0] = bool(v.get("effacement_renforce"))   # 12/12 : 2e montage, bandes de sous-titres effacées en entier
     ETALONNAGE[0] = style.get("etalonnage")
@@ -1152,6 +1245,7 @@ def preparer_images(v, theme, dossier):
                     sources[cle] = "animation Squabot"; fichiers.setdefault(p["_id"], jpg)
                     continue
             if vis.get("x"):
+                if registre_rythme is not None: vis = {**vis, "_debut_auteur": vis.get("debut")}
                 auteur = vis["x"].split("x.com/")[-1].split("/")[0]
                 n_clips = sum(1 for w in visuels(p) if w.get("x")) or 1
                 if p.get("_tampon_t") is not None and n_clips == 1:
@@ -1183,7 +1277,8 @@ def preparer_images(v, theme, dossier):
                 if n_clips == 1 and p.get("_arret_t") is not None:
                     fl = p["fleche"]; d_arret = 1.0 if fl.get("arret") is True else min(1.1, max(0.6, float(fl["arret"])))
                     vis = {**vis, "arret": [round(max(0.0, p["_arret_t"] - p["_debut"]), 2), round(d_arret, 2)]}
-                r = preparer_clip(vis, cache, (p["_fin"] - p["_debut"]) / n_clips)
+                r = preparer_clip({**vis, "_registre_rythme": registre_rythme}, cache,
+                                  (p["_fin"] - p["_debut"]) / n_clips)
                 if r and r.get("clip") in EFFACE and "_y_efface" not in p:
                     # 11/12 (créateur) : notre sous-titre se pose là où celui de la source a été effacé, à sa taille
                     p["_y_efface"], p["_h_efface"] = EFFACE[r["clip"]]
@@ -1233,7 +1328,8 @@ def preparer_images(v, theme, dossier):
                 if mp4:
                     import numpy as np
                     pris_stock.add(info[0]); cle = f"{p['_id']}.{k}"
-                    try: clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True)}, p["_fin"] - p["_debut"])
+                    try: clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True), "_registre_rythme": registre_rythme},
+                                         p["_fin"] - p["_debut"])
                     except PassageInvalide as e: print("  vidéo libre écartée :", e, flush=True); clip = None
                 if mp4 and clip:
                     img, jpg = premiere_image(clip)
@@ -1659,6 +1755,10 @@ def fabriquer(dossier, planche_seule=False):
         print("Images…", flush=True)
         assets, sources, fichiers, clips = preparer_images(v, th, dossier)
         decouper(v["_plans"], th.get("densite", 2.2), clips)
+        if config.comptes().get(v.get("compte"), {}).get("rythme_preuve") is True:
+            from . import rythme_preuve as rp
+            rows = rp.verifier_montage(v["_plans"], clips, PLANS_REGIE, FPS)
+            (dossier / "rythme-observe.json").write_text(json.dumps({"version": 1, "plans": rows}, indent=2) + "\n")
         html = (th.get("style_visuel") or {}).get("habillage", "html") == "html"   # 04/12 : HTML (style viral) par défaut partout
         r = Rendu(v, mots, assets, th, duree, clips, nu=html)
         impacts = r.impacts
