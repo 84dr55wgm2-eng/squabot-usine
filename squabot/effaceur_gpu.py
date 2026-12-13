@@ -9,7 +9,7 @@ avec un plafond à part par jour, et le gros œil garde la priorité sur le mois
 répond pas : None, et l'effaceur reste sur le processeur (puis le flou) exactement comme avant. Rien n'est imprimé
 d'autre que des durées et des noms d'erreur (journaux publics).
 """
-import atexit, datetime as dt, importlib.util, json, os, threading, time
+import atexit, datetime as dt, importlib.util, json, os, re, subprocess, threading, time
 
 import numpy as np
 import cv2
@@ -107,6 +107,13 @@ def remplisseur():
             d.latence = lat; _ETAT["distant"] = d
         except Exception as e:
             _ETAT["erreur"] = f"{type(e).__name__}: {str(e)[-3000:]}"     # rangé dans le dépôt privé par l'essai, jamais imprimé
+            m = re.search(r"\bim-[A-Za-z0-9]+", str(e))
+            if m:                                  # échec de construction : le journal de Modal dit quelle étape casse
+                try:
+                    r = subprocess.run(["modal", "image", "logs", m.group(0)], capture_output=True, text=True, timeout=90)
+                    _ETAT["journal_image"] = (r.stdout + r.stderr)[-6000:]          # dépôt privé seulement, jamais imprimé
+                except Exception as e2:
+                    _ETAT["journal_image"] = type(e2).__name__
             print(f"  effaceur sur carte : indisponible ({type(e).__name__}) → processeur", flush=True)
         return _ETAT["distant"]
 
@@ -131,7 +138,8 @@ def essai(url, longueur=4.0):
     propre = effaceur.nettoyer(mp4, debut, longueur, zones, d, fps=30)
     r = {"quand": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "secondes": round(time.time() - t, 1),
          "zones": len(zones), "carte": getattr(_ETAT.get("distant"), "fournisseur", None),
-         "journal": effaceur.JOURNAL[-1] if effaceur.JOURNAL else None, "erreur_carte": _ETAT.get("erreur")}
+         "journal": effaceur.JOURNAL[-1] if effaceur.JOURNAL else None, "erreur_carte": _ETAT.get("erreur"),
+         "journal_image": _ETAT.get("journal_image")}
     print(f"  essai : {r['zones']} zones, {r['secondes']} s, issue {(r['journal'] or {}).get('issue')}, "
           f"carte {'oui' if r['carte'] else 'non'}", flush=True)
     sortie = config.RACINE / "data" / "analyse" / "essais" / "effaceur"; sortie.mkdir(parents=True, exist_ok=True)
