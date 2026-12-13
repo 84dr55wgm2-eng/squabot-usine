@@ -5849,15 +5849,30 @@ def test_formulaire_relance_scripts_en_attente(monkeypatch, tmp_path, capsys):
     (att / "frigodrama-2026-12-14-0900.json").write_text("{}")
     (boite / "1212-200000-frigodrama-2026-12-14-0900.md").write_text("[BOT 12/12 20:00] [GROS] SCRIPT À ÉCRIRE id=frigodrama-2026-12-14-0900\n")
     R.status_code = 500
-    assert p.relancer_formulaire() == 0 and not json.loads((att / "frigodrama-2026-12-14-0900.json").read_text()).get("formulaire")
-    # demande trop longue refusée (413) : elle repart une fois, coupée
+    assert p.relancer_formulaire() == 0
+    d = json.loads((att / "frigodrama-2026-12-14-0900.json").read_text())
+    assert not d.get("formulaire") and d.get("formulaire_refus")                # refusée : notée, elle attend 2 h
     R.status_code = 200; envoyes.clear()
-    codes = iter([413, 200])
+    assert p.relancer_formulaire() == 0 and envoyes == []                         # pas renvoyée dans les 2 h
+    # 13/12 (passage de 01 h 37 UTC : « non (413) », même coupée à 40 000) : trop longue → compactée, de plus en plus courte
+    codes = iter([413, 413, 200])
     def post(url, data=None, timeout=0):
         envoyes.append(data["entry.1"]); r = R(); r.status_code = next(codes); return r
     monkeypatch.setattr(requests, "post", post)
     assert p.reveiller_gemini("SCRIPT À ÉCRIRE id=frigodrama-2026-12-14-0900\n" + "x" * 90000)
-    assert len(envoyes) == 2 and len(envoyes[1]) < 41000 and json.loads((att / "frigodrama-2026-12-14-0900.json").read_text())["formulaire"]
+    assert [len(t) <= n for t, n in zip(envoyes[1:], p.FORMULAIRE_TAILLES)] == [True, True] and len(envoyes) == 3
+    assert json.loads((att / "frigodrama-2026-12-14-0900.json").read_text())["formulaire"]
+    # compacter : tête et consigne entières, chaque article et chaque clip coupés à la même longueur
+    tete = "SCRIPT À ÉCRIRE id=x\n\n"
+    matiere = ("SUJET ET MATIÈRE DU CRÉNEAU :\nSujet du moment : Mbappé\n\nARTICLES LUS :\n[1] " + "a" * 9000 + "\n\n[2] "
+               + "b" * 5000 + "\n\nCLIP 1 : " + "c" * 7000 + "\n\nCLIP 2 : court")
+    consigne = "\n\nCONSIGNE GÉNÉRALE :\n" + "règle " * 400
+    t = tete + matiere + consigne
+    c = p.compacter(t, 8000)
+    assert len(c) <= 8000 and c.startswith(tete) and c.endswith(consigne)
+    assert "Sujet du moment : Mbappé" in c and "[1] aaa" in c and "[2] bbb" in c and "CLIP 1 : ccc" in c and "CLIP 2 : court" in c
+    assert abs(c.count("a") - c.count("c")) < 20                               # coupés à parts égales
+    assert p.compacter("court", 8000) == "court"
     # ecrire() : un contrôle de montage ne part jamais au formulaire ; un script part sans l'ordre de format
     monkeypatch.setattr(p, "en_boite", lambda t, c=None: "x.md")             # la demande est au relais : le Doc peut manquer
     vus = []

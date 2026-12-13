@@ -2,7 +2,7 @@
 `pont` (compte de service Google Cloud, clé dans le secret GOOGLE_PONT_JSON). Le robot ne voit QUE ce que le créateur
 lui partage (le dossier Passerelle) ; jamais le compte Google du créateur. Gemini (chat du téléphone) lit le Doc,
 répond dedans, et le bot relit ses réponses."""
-import datetime, json, os, re
+import datetime, json, os, re, time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -381,12 +381,14 @@ def reveiller_gemini(texte):
     try:
         r = requests.post(f[0], data={f[1]: texte, "fvv": "1", "pageHistory": "0"}, timeout=60)
         ok = r.status_code == 200 and "accounts.google.com" not in r.url
-        if not ok and r.status_code in (400, 413) and len(texte) > FORMULAIRE_MAX:
-            # 13/12 : une demande de script fait 60 000 à 90 000 caractères (articles compris) ; si le formulaire la
-            # refuse, elle repart coupée par la fin (la consigne générale), le sujet et la matière d'abord
-            r = requests.post(f[0], data={f[1]: texte[:FORMULAIRE_MAX] + "\n(coupé par le bot)", "fvv": "1", "pageHistory": "0"},
-                              timeout=60)
+        # 13/12 : une demande de script fait 60 000 à 90 000 caractères (articles et clips en entier) ; le formulaire
+        # répond 413 (trop long), même à 40 000. Elle repart compactée, de plus en plus courte : chaque article et chaque
+        # clip raccourcis à parts égales, la tête et la consigne gardées entières (compacter).
+        for n in FORMULAIRE_TAILLES:
+            if ok or r.status_code not in (400, 413) or len(texte) <= n: continue
+            r = requests.post(f[0], data={f[1]: compacter(texte, n), "fvv": "1", "pageHistory": "0"}, timeout=60)
             ok = r.status_code == 200 and "accounts.google.com" not in r.url
+            if ok: print(f"  formulaire : demande compactée à {n} caractères", flush=True)
         print(f"  Gemini réveillé par le formulaire : {'oui' if ok else f'non ({r.status_code})'}", flush=True)
         if ok: _noter_formulaire(texte)
         return ok
@@ -394,7 +396,29 @@ def reveiller_gemini(texte):
         print("  formulaire Gemini :", type(e).__name__, flush=True); return False
 
 
-FORMULAIRE_MAX = 40000
+FORMULAIRE_TAILLES = (32000, 24000, 16000, 10000)
+
+
+def compacter(texte, n):
+    """Demande raccourcie à n caractères au plus SANS perdre de partie : la tête (jusqu'à la matière) et la consigne
+    générale restent entières ; chaque paragraphe de la matière (sujet, chaque article, chaque clip) est coupé à la même
+    longueur, la plus grande qui tienne. Sans repère de matière : chaque paragraphe du texte entier."""
+    i, j = texte.find("SUJET ET MATIÈRE DU CRÉNEAU"), texte.find("CONSIGNE GÉNÉRALE")
+    if i < 0 or j < i: i, j = 0, len(texte)
+    tete, matiere, fin = texte[:i], texte[i:j], texte[j:]
+    note = "\n(matière raccourcie par le bot : chaque article et chaque clip coupés au même nombre de caractères)\n\n"
+    place = n - len(tete) - len(fin) - len(note)
+    if place < 2000:                                      # consigne trop longue pour la place : elle est coupée aussi
+        fin = fin[:max(0, n - len(tete) - len(note) - 2000)]; place = 2000
+    blocs = matiere.split("\n\n")
+    if len(matiere) <= place: return tete + matiere + fin
+    bas, haut = 0, max(len(b) for b in blocs)
+    while bas < haut:                                     # la plus grande coupe c telle que tout tienne
+        c = (bas + haut + 1) // 2
+        if sum(min(len(b), c + 1) for b in blocs) + 2 * len(blocs) <= place: bas = c
+        else: haut = c - 1
+    court = "\n\n".join(b if len(b) <= bas else b[:bas].rstrip() + "…" for b in blocs)
+    return (tete + court + note + fin)[:n]
 
 
 def _noter_formulaire(texte):
@@ -415,19 +439,25 @@ def relancer_formulaire(n_max=4):
     script encore en attente et jamais partie au formulaire y part UNE fois, son texte entier tiré de la boîte ; au plus
     n_max par passage, de la plus ancienne à la plus récente. → nombre envoyé."""
     if not BOITE().exists() or not _formulaire(): return 0
-    n = 0
+    n = essais = 0
     for f in sorted(BOITE().glob("*.md")):
         m = ID_DEMANDE.match(f.stem)
         a = ATTENTE() / f"{m.group(1)}.json" if m else None
         if not a or not a.exists(): continue
         try:
-            if json.loads(a.read_text()).get("formulaire"): continue
+            d = json.loads(a.read_text())
+            if d.get("formulaire"): continue
+            if time.time() - float(d.get("formulaire_refus") or 0) < 7200: continue    # refusée il y a moins de 2 h
         except Exception: continue
         texte = re.sub(r"\A\[BOT [^\]]*\] (\[GROS\] )?", "", f.read_text())
         if not texte.startswith("SCRIPT À ÉCRIRE"): continue
-        if n >= n_max: break
-        if not reveiller_gemini(signer(texte, "")): break            # formulaire en panne : au passage suivant
-        n += 1
+        if n >= n_max or essais >= n_max: break
+        essais += 1
+        if reveiller_gemini(signer(texte, "")): n += 1
+        elif _formulaire() is None: break                            # plus de formulaire : au passage suivant
+        else:                                                        # refusée (trop longue, filtre) : elle attend 2 h
+            try: d["formulaire_refus"] = time.time(); a.write_text(json.dumps(d, ensure_ascii=False, default=str))
+            except Exception: pass
     if n: print(f"  formulaire : {n} demande(s) de script en attente envoyée(s) à Gemini", flush=True)
     return n
 
