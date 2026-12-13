@@ -4251,5 +4251,15 @@
   "motif": "sous-titres floutés au lieu d'effacés",
   "depuis": "2026-12-13 13:35",
   "statut": "reglee"
+ },
+ "tests-isoles-du-depot-prive": {
+  "id": "tests-isoles-du-depot-prive",
+  "symptome": "Le 13/12, deux lancements d'ateliers refusés en une heure : un test différent en échec à chaque fois (passait seul), puis « données : modifications non commitées (empreintes_clips.json) ». La suite écrivait dans le vrai dépôt privé (redacteur.sans_compilation → reprise.sans_reprise → retenir) et l'état laissé par un test changeait le résultat d'un autre.",
+  "regle": "Aucun test n'écrit dans le dépôt privé : chaque test a sa propre mémoire d'empreintes, vide, dans son dossier temporaire ; à la fin de la suite, tout fichier privé modifié est nommé et la suite échoue.",
+  "garde": "tests/conftest.py : fixture automatique _empreintes_isolees (reprise._fichier vers tmp_path, _MEM et _SIG remis à zéro) + pytest_sessionfinish qui compare git status du dépôt privé avant/après.",
+  "etape": "tests",
+  "motif": "modifications non commitées|passe seul|écrit dans le dépôt privé",
+  "depuis": "2026-12-13 14:25",
+  "statut": "reglee"
  }
 }
