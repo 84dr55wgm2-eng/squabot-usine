@@ -10055,9 +10055,18 @@ def test_recherche_tiktok_actu(tmp_path, monkeypatch):
     # plafond par passage
     monid.tiktok_chercher("a", 10, env); monid.tiktok_chercher("b", 10, env)
     assert monid.tiktok_chercher("c", 10, env) == [] and len(envois) == 3
-    # réserve du jour
+    # réserve du jour atteinte (ou Monid coupé) : repli par la recherche web gratuite (autre quota), « site:tiktok.com »
+    web = []
+    def env_web(action, corps):
+        if action == "inspect": return 200, {"input": {"body": {"properties": {"query": {"type": "string"}}}}}
+        web.append(corps["input"]); assert corps["endpoint"] == "/free/search"
+        return 200, {"output": {"results": [
+            {"title": "Kameto KCX", "url": "https://www.tiktok.com/@kcorp/video/7123?is_from_webapp=1", "snippet": "annonce"},
+            {"title": "Profil", "url": "https://www.tiktok.com/@kcorp", "snippet": "pas une vidéo"}]}}
     monkeypatch.setattr(monid, "_TIKTOK_FAITES", [0]); monkeypatch.setattr(monid, "reste", lambda g="sft": (monid.TIKTOK_RESERVE, 40))
-    assert monid.tiktok_chercher("d", 10, env) == [] and len(envois) == 3
+    r = monid.tiktok_chercher("Kameto KCX", 10, env_web)
+    assert len(envois) == 3 and web == [{"query": "site:tiktok.com Kameto KCX"}]
+    assert [p["url"] for p in r] == ["https://www.tiktok.com/@kcorp/video/7123"] and r[0]["par"] == "web-tiktok"
     # branché dans la recherche de clips du rédacteur, quand il manque des clips
     src = inspect.getsource(redacteur.clips_actu)
     assert "monid.tiktok_chercher(" in src and "len(trouves) < 3" in src

@@ -364,16 +364,34 @@ def _videos_tiktok(x, out):
         for v in x: _videos_tiktok(v, out)
 
 
+def _tiktok_par_web(q, n=10, envoyer=None):
+    """13/12 : repli quand l'accès TikTok gratuit est coupé (limite du jour) : la recherche web gratuite (TinyFish, un
+    autre quota) avec « site:tiktok.com » rend des liens de vidéos TikTok. Compteurs et date inconnus ; la vidéo est
+    téléchargée sans compte puis regardée comme les autres (un clip sans rapport est écarté plus loin)."""
+    out = []
+    for r in recherche(f"site:tiktok.com {' '.join(str(q).split())[:200]}", 10, envoyer):
+        m = re.search(r"https?://(?:www\.|m\.)?tiktok\.com/@([^/?#]+)/video/(\d+)", r["lien"])
+        if not m or m.group(2) in {p["id"] for p in out}: continue
+        url = f"https://www.tiktok.com/@{m.group(1)}/video/{m.group(2)}"
+        out.append({"id": m.group(2), "reseau": "tiktok", "compte": m.group(1), "url": url, "date": "",
+                    "texte": f"{r['titre']} {r['texte'][:300]}", "langue": "", "likes": 0, "reposts": 0, "reponses": 0,
+                    "vues": 0, "medias": [{"type": "video", "url": url, "duree": None}], "par": "web-tiktok"})
+    print(f"  recherche TikTok par le web : {len(out)} vidéo(s)", flush=True)
+    return out[:n]
+
+
 def tiktok_chercher(q, n=10, envoyer=None):
     """13/12 (leçon recherche-tiktok-actu ; Glitch2fou n'écrivait plus rien : 14 sujets d'actu sans clip, 𝕏 coupé) :
     recherche GRATUITE de vidéos TikTok publiques par mots (sft /free/tiktok/search). → posts au format de la veille,
     téléchargés ensuite sans compte comme ceux de la veille TikTok. Plafonnée : TIKTOK_PAR_PASSAGE recherches par
     passage, et rien quand il ne reste que TIKTOK_RESERVE lancements du jour."""
     j, h = reste("sft")
-    if j <= TIKTOK_RESERVE or h <= 3 or _TIKTOK_FAITES[0] >= TIKTOK_PAR_PASSAGE:
-        print(f"  recherche TikTok gratuite : quota gardé (reste {j} aujourd'hui, {h} cette heure, "
-              f"{_TIKTOK_FAITES[0]} recherche(s) ce passage)", flush=True)
-        return []
+    if _TIKTOK_FAITES[0] >= TIKTOK_PAR_PASSAGE:
+        print(f"  recherche TikTok : {_TIKTOK_FAITES[0]} recherche(s) déjà faites ce passage", flush=True); return []
+    if j <= TIKTOK_RESERVE or h <= 3:
+        print(f"  recherche TikTok gratuite : quota gardé (reste {j} aujourd'hui, {h} cette heure) : repli par le web", flush=True)
+        _TIKTOK_FAITES[0] += 1
+        return _tiktok_par_web(q, n, envoyer)
     acces = {"provider": "sft", "endpoint": "/free/tiktok/search"}
     ch = _notice("tiktok_recherche", acces, envoyer)
     if ch is None: return []
@@ -383,6 +401,7 @@ def tiktok_chercher(q, n=10, envoyer=None):
     if "limit" in ch: champs["limit"] = max(1, min(10, int(n)))
     _TIKTOK_FAITES[0] += 1
     code, rep = _lancer("tiktok_recherche", acces, champs, envoyer)
+    if code in (0, 429): return _tiktok_par_web(q, n, envoyer)        # coupé en cours de route : repli par le web
     trouves = []; _videos_tiktok(rep, trouves)
     from . import reseaux
     out = []
