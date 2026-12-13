@@ -4201,5 +4201,15 @@
   "motif": "brouillon cassé",
   "depuis": "2026-12-13 11:20",
   "statut": "reglee"
+ },
+ "recherche-tiktok-actu": {
+  "id": "recherche-tiktok-actu",
+  "symptome": "Glitch2fou n'écrivait plus rien le 13/12 : ses 14 sujets d'actu (streamers, influenceurs) étaient sautés faute de clip, 𝕏 étant coupé, alors que Monid offre une recherche TikTok gratuite par mots que le bot n'utilisait jamais.",
+  "regle": "Quand un sujet d'actu a moins de 3 clips (veille, 𝕏), le rédacteur cherche ses vidéos sur TikTok par mots-clés (Monid, accès gratuit /free/tiktok/search), garde celles dont la légende cite un nom du sujet et les télécharge sans compte comme la veille.",
+  "garde": "monid.tiktok_chercher (3 recherches au plus par passage, 15 lancements du jour toujours laissés) appelé par redacteur.clips_actu ; test test_recherche_tiktok_actu.",
+  "etape": "redaction",
+  "motif": "pas de clip|aucun clip|plus de matière",
+  "depuis": "2026-12-13 11:03",
+  "statut": "reglee"
  }
 }

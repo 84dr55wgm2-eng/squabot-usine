@@ -288,6 +288,60 @@ def x_chercher(q, apres=None, n=10, envoyer=None):
     return out
 
 
+TIKTOK_RESERVE = 15      # 13/12 : la recherche TikTok par mots laisse toujours 15 lancements du jour au reste
+TIKTOK_PAR_PASSAGE = 3   # au plus 3 recherches par passage (un passage du rédacteur = une chaîne)
+_TIKTOK_FAITES = [0]
+
+
+def _videos_tiktok(x, out):
+    """Les vidéos d'une réponse de /free/tiktok/search (url …/@compte/video/<id>), où qu'elles soient rangées."""
+    if isinstance(x, dict):
+        url = str(x.get("url") or x.get("webVideoUrl") or x.get("link") or "")
+        if re.search(r"tiktok\.com/@[^/]+/video/\d+", url): out.append({**x, "url": url})
+        else:
+            for v in x.values(): _videos_tiktok(v, out)
+    elif isinstance(x, list):
+        for v in x: _videos_tiktok(v, out)
+
+
+def tiktok_chercher(q, n=10, envoyer=None):
+    """13/12 (leçon recherche-tiktok-actu ; Glitch2fou n'écrivait plus rien : 14 sujets d'actu sans clip, 𝕏 coupé) :
+    recherche GRATUITE de vidéos TikTok publiques par mots (sft /free/tiktok/search). → posts au format de la veille,
+    téléchargés ensuite sans compte comme ceux de la veille TikTok. Plafonnée : TIKTOK_PAR_PASSAGE recherches par
+    passage, et rien quand il ne reste que TIKTOK_RESERVE lancements du jour."""
+    j, h = reste("sft")
+    if j <= TIKTOK_RESERVE or h <= 3 or _TIKTOK_FAITES[0] >= TIKTOK_PAR_PASSAGE:
+        print(f"  recherche TikTok gratuite : quota gardé (reste {j} aujourd'hui, {h} cette heure, "
+              f"{_TIKTOK_FAITES[0]} recherche(s) ce passage)", flush=True)
+        return []
+    acces = {"provider": "sft", "endpoint": "/free/tiktok/search"}
+    ch = _notice("tiktok_recherche", acces, envoyer)
+    if ch is None: return []
+    cle = next((k for k in ch if k.lower() in ("query", "q", "keyword", "keywords", "search", "term")), None) \
+        or next((k for k in ch if "quer" in k.lower() or "keyword" in k.lower()), "query")
+    champs = {cle: " ".join(str(q).split())[:200]}
+    if "limit" in ch: champs["limit"] = max(1, min(10, int(n)))
+    _TIKTOK_FAITES[0] += 1
+    code, rep = _lancer("tiktok_recherche", acces, champs, envoyer)
+    trouves = []; _videos_tiktok(rep, trouves)
+    from . import reseaux
+    out = []
+    for v in trouves:
+        a = v.get("author")
+        if not isinstance(a, dict): v = {**v, "author": {"handle": str(a or "")}}
+        pseudo = re.search(r"tiktok\.com/@([^/]+)/", v["url"]).group(1)
+        p = reseaux.en_post("tiktok", pseudo, v)
+        if p and p["id"] not in {o["id"] for o in out}: out.append({**p, "date": p["date"].replace("T", " "), "par": "monid-tiktok"})
+    try:                                         # la réponse brute, dans le dépôt PRIVÉ seulement (le journal est public)
+        d = config.RACINE / "data" / "analyse" / "monid"; d.mkdir(parents=True, exist_ok=True)
+        (d / "dernier_tiktok_recherche.json").write_text(json.dumps({"requete": champs, "code": code, "rep": rep},
+                                                                    ensure_ascii=False, indent=1)[:40000])
+    except Exception: pass
+    print(f"  recherche TikTok gratuite : code {code}, {len(out)} vidéo(s)"
+          + ("" if out or code != 200 else f", forme {json.dumps(forme(rep), ensure_ascii=False)[:300]}"), flush=True)
+    return out
+
+
 def lire(liens, envoyer=None):
     """Le texte propre de pages publiques (TinyFish, 10 adresses au plus) → {lien: texte}."""
     liens = [l for l in liens if isinstance(l, str) and l.startswith("http")][:10]
