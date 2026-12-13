@@ -678,6 +678,8 @@ def vertical(f, d, vis, duree):
     debut, evite = passages.corriger(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or (),
                                      explicite=vis.get("debut", "auto") != "auto")
     lent_repli = ral
+    if evite == "inconnu":          # 13/12 (réponse 29 de Chat) : profil illisible → la fenêtre est vérifiée image par image plus bas
+        print(f"  profil illisible : {Path(f).name} vérifié image par image avant montage", flush=True); evite = None
     if evite == "aucun":
         r = passages.repli(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or ())
         if r is None: raise PassageInvalide(f"{Path(f).name} : aucun passage propre de {duree * vit0:.1f} s")
@@ -709,6 +711,21 @@ def vertical(f, d, vis, duree):
     # départ pouvait tomber à la fin du clip ou après : ffmpeg ne recevait aucune image → plan NOIR (34 vidéos jetées
     # pour 2 publiées le 10/12). Dernier filet : s'il ne reste pas assez de clip, replay ralenti ; sinon on recule.
     debut, lent_repli = dans_le_clip(str(f), float(debut), duree, vit, lent_repli, deja_clip, vis.get("_textes") or ())
+    # 13/12 (réponse 29 de Chat, leçon fenetre-verifiee-image-par-image) : après TOUS les réglages, la fenêtre exacte qui va
+    # être montée est décodée image par image, avec ses vrais temps. Un noir, un blanc ou un uni qui tient (ou une lecture
+    # impossible) : le passage sain le plus proche (même moment, ±6 s, au besoin un peu ralenti), sinon le clip est écarté
+    # pour ce plan — jamais un plan noir (27 écrans noirs dans les 68 vidéos jetées du 10 au 13/12).
+    lu = duree * vit if vit > 1 else duree / max(1.0, lent_repli)     # secondes de source lues, comme au rendu plus bas
+    etat = passages.fenetre_saine(str(f), float(debut), lu)
+    if etat["statut"] != "valide":
+        alt = passages.passage_sain(str(f), float(debut), lu, [] if rappel else deja_clip, vis.get("_textes") or (),
+                                    ralentis=(1.0,) if vit > 1 else (1.0, 1.25, 1.6))
+        if alt is None:
+            raise PassageInvalide(f"{Path(f).name} : passage de {float(debut):g} s {etat['statut']} ({etat['raison']}), "
+                                  "aucun passage sain à ±6 s")
+        print(f"  passage vérifié image par image : {etat['raison'] or etat['statut']} à {float(debut):g} s → "
+              f"{alt[0]:g} s (×{alt[1]:g})", flush=True)
+        debut, lent_repli = alt[0], lent_repli * alt[1]
     if isinstance(vis.get("debut"), (int, float)) and vis.get("x") and abs(float(debut) - float(vis["debut"])) >= 1.0:
         RECALES.append((vis["x"], float(vis["debut"]), round(float(debut), 2)))
     if not accroche: deja_clip.append((debut, debut + duree * vit / (ral if vit == 1 else 1)))

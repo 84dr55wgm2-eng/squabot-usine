@@ -4,7 +4,7 @@ Chaque clip source est profilé une fois (2 images/s) : image noire, blanche ou 
 titre), image floue par rapport au reste du clip. Une fenêtre (début, durée) n'est valide que si sa 1re seconde est
 propre et qu'au plus 10 % de ses images sont mauvaises. Sinon on prend la fenêtre valide la plus proche.
 """
-import json, re
+import json, re, subprocess
 import cv2, numpy as np
 from pathlib import Path
 
@@ -689,11 +689,13 @@ def _assurer(mp4, debut, duree):
     _reperer(k, _VEILLE[k] + _tout(k), ws / hs)
 
 
-def valide(prof, debut, duree):
+def valide(prof, debut, duree, fin=None):
     # 07/12 (leçon fenetre-dans-le-clip : 37 passages noirs en 3 jours, ex. pick-up GTA, clip de 12,8 s lu de 7 à 15 s) :
     # une fenêtre qui DÉBORDE après la fin du clip n'est pas valide — avant, seules les images existantes étaient
     # vérifiées, et tout ce qui dépassait sortait en noir.
-    if not prof or debut < -1e-6 or debut + duree > prof[-1][0] + PAS + 0.15: return False
+    # 13/12 (réponse 29 de Chat) : `fin` = fin réelle du flux (PTS) ; sans elle, la dernière lecture + 0,65 s était tolérée.
+    limite = fin + 0.05 if fin else (prof[-1][0] + PAS + 0.15 if prof else 0)
+    if not prof or debut < -1e-6 or debut + duree > limite: return False
     f = [d for t, d in prof if debut - 1e-6 <= t < debut + duree]
     if not f: return False
     tete = [d for t, d in prof if debut - 1e-6 <= t < debut + 1.0]
@@ -714,27 +716,29 @@ def corriger(mp4, debut, duree, deja=(), textes=(), explicite=False):
     try:
         prof = profil(mp4, textes)
     except Exception:
-        return debut, None
+        return debut, "inconnu"         # 13/12 (réponse 29 de Chat) : inconnu ≠ valide ; la fabrique vérifie image par image
     if explicite: prof = [(t, None if d == "flou" else d) for t, d in prof]
-    if not prof: return debut, None
-    fin_clip = prof[-1][0] + PAS
+    if not prof: return debut, "inconnu"
+    fr = fin_reelle(mp4)
+    fin_clip = fr or prof[-1][0] + PAS
+    valide_ = lambda p, a, b: valide(p, a, b, fin=fr or None)
     deja_vu = lambda d: any(d < b and d + duree > a for a, b in deja)
-    if valide(prof, debut, duree):
+    if valide_(prof, debut, duree):
         # 12/12 (leçon sous-titres-plage-par-plage) : un passage propre mais sous-titré glisse vers le passage SANS texte le
         # plus proche (≤ 3 s : c'est toujours le même moment) ; sinon il reste où il est et ses sous-titres sont effacés.
         if sur_sous_titres(mp4, debut, duree):
             lim = GLISSE_SOUS if explicite else 2 * GLISSE_SOUS          # début choisi par le rédacteur : on bouge moins
             for _, t in sorted((abs(t - debut), t) for t, _ in prof if 0 < abs(t - debut) <= lim
                                and t + duree <= fin_clip + 0.3 and not deja_vu(t)):
-                if valide(prof, t, duree) and not sur_sous_titres(mp4, t, duree): return t, "sous-titres de la source"
+                if valide_(prof, t, duree) and not sur_sous_titres(mp4, t, duree): return t, "sous-titres de la source"
         return debut, None
     candidats = sorted((abs(t - debut), t) for t, _ in prof if t + duree <= fin_clip + 0.3 and not deja_vu(t)
                        and (not explicite or abs(t - debut) <= 3.0))
     for _, t in candidats:
-        if valide(prof, t, duree):
+        if valide_(prof, t, duree):
             evites = sorted({d for x, d in prof if debut <= x < debut + duree and d})
             return t, ", ".join(evites)
-    if explicite and not any(d for x, d in prof if debut <= x < debut + 1.0) \
+    if explicite and debut + duree <= fin_clip + 0.05 and not any(d for x, d in prof if debut <= x < debut + 1.0) \
             and not any(d in UNIS + ("vide",) for x, d in prof if debut <= x < debut + duree): return debut, None
     return debut, "aucun"
 
@@ -749,12 +753,124 @@ def repli(mp4, debut, duree, deja=(), textes=()):
     except Exception:
         return None
     if not prof: return None
-    fin_clip = prof[-1][0] + PAS
+    fr = fin_reelle(mp4)
+    fin_clip = fr or prof[-1][0] + PAS
     for lent in (1.0, 1.25, 1.6):
         d = duree / lent
         neufs = [t for t, _ in prof if t + d <= fin_clip + 0.3 and not any(t < b and t + d > a for a, b in deja)]
         tous = [t for t, _ in prof if t + d <= fin_clip + 0.3]
         for liste, mode in ((neufs, "ralenti"), (tous, "replay")):
             for t in sorted(liste, key=lambda x: abs(x - debut)):
-                if valide(prof, t, d): return t, lent, (mode if lent > 1 or mode == "replay" else "ralenti")
+                if valide(prof, t, d, fin=fr or None): return t, lent, (mode if lent > 1 or mode == "replay" else "ralenti")
     return None
+
+
+
+# 13/12 (réponse 29 de Chat, leçon fenetre-verifiee-image-par-image) : le profil ne lit qu'une image toutes les 0,5 s, avec
+# l'horloge des numéros d'image ; un fondu au noir de 0,3 s, ou la dernière image noire d'un clip tenue par tpad, passaient
+# entre deux lectures (27 écrans noirs dans les 68 vidéos jetées du 10 au 13/12, tous À L'INTÉRIEUR d'un plan de clip).
+# Avant de monter un plan, sa fenêtre EXACTE est décodée image par image avec ses vrais temps (PTS) : couverture complète,
+# aucun noir / blanc / uni qui tient, pas d'image noire tenue après la fin du clip. Une lecture impossible est « inconnu »,
+# jamais « valide ».
+_FINS = {}
+TENU = 0.25      # s : un noir, un blanc ou un uni qui dure au moins ça casse l'écran (le contrôle final juge à ±0,4 s)
+TROU_PTS = 0.5   # s : plus de temps que ça entre deux images décodées = trou dans la source
+
+
+def fin_reelle(mp4):
+    """Fin réelle du flux vidéo depuis son début (dernier paquet : PTS + durée), en cache ; 0.0 si illisible."""
+    k = str(mp4)
+    if k in _FINS: return _FINS[k]
+    fin, debut = 0.0, None
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,duration_time",
+                            "-of", "csv=p=0", k], capture_output=True, text=True, timeout=60)
+        for ligne in r.stdout.split():
+            p = ligne.split(",")
+            try: t = float(p[0])
+            except ValueError: continue
+            try: dur = float(p[1]) if len(p) > 1 else 0.0
+            except ValueError: dur = 0.0
+            fin = max(fin, t + dur); debut = t if debut is None else min(debut, t)
+    except Exception: fin = 0.0
+    _FINS[k] = round(max(0.0, fin - (debut or 0.0)), 3)
+    return _FINS[k]
+
+
+def classe_image(g):
+    """« noir », « blanc », « uni » ou None pour une image en gris (cadre sans les bords). Noir : la règle du contrôle
+    final (95 % des points sous 22, avec ou sans texte) ; une scène sombre où l'on voit le sujet n'est pas noire."""
+    if float((g < 22).mean()) > 0.95: return "noir"
+    m, e = float(g.mean()), float(g.std())
+    if m > 225 and e < 40: return "blanc"
+    if e < 8: return "uni"
+    return None
+
+
+def fenetre_saine(mp4, debut, duree):
+    """La fenêtre [debut, debut + duree] de la source, décodée image par image.
+    → {"statut": "valide" | "a_reparer" | "inconnu", "raison", "fin", "defauts": [(t0, t1, sorte)]}"""
+    k = str(mp4); fin = fin_reelle(k)
+    if fin <= 0: return {"statut": "inconnu", "raison": "durée du clip illisible", "fin": 0.0, "defauts": []}
+    debut, duree = max(0.0, float(debut)), max(0.1, float(duree))
+    if debut >= fin - 0.2: return {"statut": "a_reparer", "raison": "départ après la fin du clip", "fin": fin, "defauts": []}
+    b = min(debut + duree, fin)
+    try:
+        r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "info", "-ss", f"{debut:.3f}", "-i", k,
+                            "-t", f"{b - debut:.3f}", "-map", "0:v:0", "-vf", "crop=iw*0.8:ih*0.8,scale=160:-2,format=gray,showinfo",
+                            "-fps_mode", "passthrough", "-f", "rawvideo", "-"], capture_output=True, timeout=180)
+        pts = [float(x) for x in re.findall(rb"pts_time:\s*(-?[\d.]+)", r.stderr)]
+        taille = re.search(rb"\bs:(\d+)x(\d+)", r.stderr)
+        if r.returncode != 0 or not pts or not taille: raise ValueError("rien décodé")
+        w, h = int(taille.group(1)), int(taille.group(2))
+        n = min(len(pts), len(r.stdout) // (w * h))
+        if n < 1: raise ValueError("images manquantes")
+        ims = np.frombuffer(r.stdout[:n * w * h], np.uint8).reshape(n, h, w)
+    except Exception as e:
+        return {"statut": "inconnu", "raison": f"lecture impossible ({str(e)[:60]})", "fin": fin, "defauts": []}
+    pts = [p - pts[0] for p in pts[:n]]
+    pas = float(np.median(np.diff(pts))) if n > 1 else 1 / 30
+    pas = pas if 0 < pas < 0.5 else 1 / 30
+    defauts, run = [], None                      # run = [début, sorte] d'une suite d'images noires, blanches ou unies
+    for t, g in zip(pts, ims):
+        c = classe_image(g)
+        if run is not None and c != run[1]:
+            if t - run[0] >= TENU: defauts.append((round(debut + run[0], 2), round(debut + t, 2), run[1]))
+            run = None
+        if c and run is None: run = [t, c]
+    if run is not None and pts[-1] + pas - run[0] >= TENU:
+        defauts.append((round(debut + run[0], 2), round(debut + pts[-1] + pas, 2), run[1]))
+    trous = [(pts[i], pts[i + 1]) for i in range(n - 1) if pts[i + 1] - pts[i] > TROU_PTS]
+    couvert = pts[-1] + pas >= (b - debut) - 0.15
+    # au-delà de la fin du clip, tpad tient la DERNIÈRE image : si elle est noire, blanche ou unie, l'écran l'est aussi
+    if debut + duree > fin + 0.05 and classe_image(ims[-1]):
+        defauts.append((round(fin, 2), round(debut + duree, 2), f"dernière image {classe_image(ims[-1])} tenue"))
+    if defauts:
+        return {"statut": "a_reparer", "raison": ", ".join(f"{x[2]} {x[0]:g}-{x[1]:g} s" for x in defauts[:3]),
+                "fin": fin, "defauts": defauts}
+    if trous or not couvert:
+        return {"statut": "inconnu", "raison": "trou dans la source" if trous else "fenêtre lue en partie", "fin": fin,
+                "defauts": [(round(debut + a, 2), round(debut + b2, 2), "trou") for a, b2 in trous]}
+    return {"statut": "valide", "raison": "", "fin": fin, "defauts": []}
+
+
+def passage_sain(mp4, debut, duree, deja=(), textes=(), rayon=6.0, essais=8, ralentis=(1.0, 1.25, 1.6)):
+    """Le début le plus proche de `debut` (± rayon : le même moment du récit) dont la fenêtre est saine image par image,
+    hors passages déjà montrés ; au besoin un peu ralenti. → (début, ralenti) ou None (jamais un plan noir)."""
+    fin = fin_reelle(mp4)
+    if fin <= 0: return None
+    try: prof = profil(mp4, textes)
+    except Exception: prof = []
+    cands = sorted({round(t, 2) for t, _ in prof} | {round(debut + x, 2) for x in (-1.5, -1.0, -0.5, 0.5, 1.0, 1.5)},
+                   key=lambda t: abs(t - debut))
+    for lent in ralentis:            # un plan accéléré (vitesse > 1) ne se ralentit pas : seulement ×1
+        d = duree / lent; vus = 0
+        for t in cands:
+            if abs(t - debut) > rayon or t < 0 or t + d > fin - 0.05: continue
+            if any(t < b2 and t + d > a for a, b2 in deja): continue
+            if prof and not valide(prof, t, d, fin=fin): continue
+            vus += 1
+            if vus > essais: break
+            if fenetre_saine(mp4, t, d)["statut"] == "valide": return t, lent
+    return None
+

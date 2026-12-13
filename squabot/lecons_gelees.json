@@ -4151,5 +4151,15 @@
   "motif": "rejet hors du décideur unique",
   "depuis": "2026-12-13 13:10",
   "statut": "reglee"
+ },
+ "fenetre-verifiee-image-par-image": {
+  "id": "fenetre-verifiee-image-par-image",
+  "symptome": "27 écrans noirs dans les 68 vidéos jetées du 10 au 13/12, presque tous À L'INTÉRIEUR d'un plan de clip (3 à 4 s) : le profil ne lit qu'une image toutes les 0,5 s, un noir de 0,3 s passait entre deux lectures ; la dernière image noire d'un clip trop court était tenue par tpad après sa fin ; un profil illisible comptait comme un passage sain.",
+  "regle": "Juste avant le montage, la fenêtre exacte du plan (début, durée réellement lue, ralenti compris) est décodée image par image avec ses vrais temps (PTS, passages.fenetre_saine) : noir, blanc ou uni tenu 0,25 s, dernière image mauvaise tenue après la fin réelle, trou de lecture = fenêtre refusée. On prend alors le passage sain le plus proche (passages.passage_sain, ±6 s, même moment du récit), sinon le plan échoue (PassageInvalide) au lieu de sortir un écran noir. Une lecture impossible vaut « inconnu », jamais « valide » ; la fin réelle du clip (paquets ffprobe) remplace la tolérance d'une demi-seconde.",
+  "garde": "tests/test_lecons.py::test_fenetre_verifiee_image_par_image fabrique un clip avec un noir de 0,3 s entre deux lectures du profil et un fondu au noir final : la fenêtre qui le couvre est refusée, la dernière image noire tenue est refusée, une scène de nuit bruitée reste valide, un fichier absent est « inconnu », passage_sain évite le noir, corriger() rend « inconnu » sur un profil illisible et fabrique.vertical vérifie la fenêtre après dans_le_clip et avant le rendu.",
+  "etape": "fabrique",
+  "motif": "[ée]cran noir|passages? noirs?|fond noir|derni[èe]re image",
+  "depuis": "2026-12-13 07:58",
+  "statut": "reglee"
  }
 }
