@@ -4321,5 +4321,15 @@
   "motif": "clip sans rapport",
   "depuis": "2026-12-13 16:55",
   "statut": "reglee"
+ },
+ "lecons-poussees-dans-l-ordre": {
+  "id": "lecons-poussees-dans-l-ordre",
+  "symptome": "Tests GitHub du moteur au rouge (495 réussis, sortie 1) : la leçon gelée dans le moteur arrivait dans le dépôt privé quelques secondes après ; la suite la « restaurait » dans lecons.yaml et la garde du conftest signalait le dépôt privé modifié.",
+  "regle": "Avant de lancer la suite sur GitHub, attendre que toutes les leçons gelées soient dans le dépôt privé (jusqu'à 6 essais de 20 s, en retirant le dépôt privé) ; si elles manquent encore, la suite les signale normalement.",
+  "garde": "Étape « Données privées à jour (leçons gelées) » de .github/workflows/tests.yml ; test_lecons_poussees_dans_l_ordre.",
+  "etape": "tests",
+  "motif": "tests rouges à tort",
+  "depuis": "2026-12-13 17:05",
+  "statut": "reglee"
  }
 }

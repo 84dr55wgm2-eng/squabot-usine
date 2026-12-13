@@ -22,4 +22,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt pytest pyflakes
+      # 13/12 (leçon lecons-poussees-dans-l-ordre) : la leçon gelée ici arrive dans le dépôt privé quelques secondes après ;
+      # sans attendre, la suite la « restaure » et la garde du conftest voit lecons.yaml modifié → rouge à tort.
+      - name: Données privées à jour (leçons gelées)
+        run: |
+          for i in 1 2 3 4 5 6; do
+            python -c "import json,sys,yaml; g=json.load(open('squabot/lecons_gelees.json')); ids={l['id'] for l in yaml.safe_load(open('donnees/data/analyse/lecons.yaml'))['lecons']}; m=[k for k in g if k not in ids]; print('leçons pas encore dans le dépôt privé :', m[:5]); sys.exit(1 if m else 0)" && break
+            sleep 20; git -C donnees pull -q --ff-only || true
+          done
       - run: python -m pytest -q tests/test_lecons.py
