@@ -1616,9 +1616,12 @@ def jeter_hors_theme(vids):
         except Exception as e:
             print(f"  {v.get('id')} : règles de sujet illisibles ({str(e)[:80]})", flush=True); continue
         if not motifs: continue
-        v.update(statut="rejete", rejet="règles de sujet d'aujourd'hui (avant de compter les créneaux) : " + " ; ".join(motifs)[:400])
+        from . import verdict                      # 13/12 : le décideur unique tranche (leçon decideur-unique)
+        action = verdict.jeter(v, "règles de sujet d'aujourd'hui (avant de compter les créneaux) : " + " ; ".join(motifs),
+                               "redaction", script_seul=v.get("statut") == "a_fabriquer")
         f = config.RACINE / "data" / "videos" / str(v.get("id")) / "video.json"
         if f.exists(): f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+        if action != "rejete": continue
         jetes.append(v.get("id")); print(f"  {v.get('id')} jetée : {v['rejet'][:150]}", flush=True)
     return jetes
 
@@ -1639,8 +1642,9 @@ def jeter_clips_perdus(vids):
         clips = [u for u in v.get("sources") or [] if CLIP_SOURCE.search(str(u))]
         perdus = [u for u in clips if _x.clip_perdu(u, panne)]
         if not perdus or len(perdus) < len(clips): continue
-        v.update(statut="rejete", rejet=f"clip(s) 𝕏 intéléchargeable(s) : compte suspendu depuis {panne.get('depuis')} UTC et "
-                                        f"{len(perdus)} clip(s) absent(s) de la réserve (avant de compter les créneaux)")
+        from . import verdict                      # 13/12 : impossible à fabriquer → jetée par le décideur unique
+        verdict.jeter(v, f"clip(s) 𝕏 intéléchargeable(s) : compte suspendu depuis {panne.get('depuis')} UTC et "
+                         f"{len(perdus)} clip(s) absent(s) de la réserve (avant de compter les créneaux)", "redaction")
         f = config.RACINE / "data" / "videos" / str(v.get("id")) / "video.json"
         if f.exists(): f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
         jetes.append(v.get("id")); print(f"  {v.get('id')} jetée : {v['rejet'][:150]}", flush=True)

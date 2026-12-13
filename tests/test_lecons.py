@@ -869,7 +869,7 @@ LECONS_MINIMUM = [
     "essai-ne-meurt-plus-a-l-ecriture", "cadre-suit-le-sujet", "article-propre-et-du-sujet", "relais-par-fichier",
     "debut-net-a-l-oeil", "noir-bref-et-liste-grave", "controle-va-au-bout", "plan-motion-fabricable", "boite-du-relais-part-tout-de-suite", "chiffre-montre-chiffre-dit", "vision-ne-juge-pas-le-dessin", "script-recu-jamais-perdu", "aucune-chaine-oubliee", "relais-voit-les-clips", "plan-dessine-jamais-long", "installation-qui-reessaie", "essai-reste-essai", "plans-3d-tous-rendables", "passages-choisis-respectes", "sous-titre-hors-plan-3d", "cadre-resserre-sur-l-action", "clip-reprend-ou-il-en-etait", "chiffre-dit-n-est-pas-une-action", "meme-clip-continue-sans-transition", "oeil-distant-entendu", "assembleur-de-perception", "temps-mort-jamais-monte", "regard-dirige-par-les-mesures", "cadre-ignore-les-tribunes", "recalage-respecte-le-recit", "boite-du-relais-sans-doublons", "refus-du-relais-lu", "jamais-de-clip-politique", "clip-en-rapport-avec-le-sujet", "ouverture-ne-bouscule-pas-le-recit", "decoupage-dans-la-duree-du-clip", "eleve-apprend-du-gros-oeil", "matiere-suffisante-pour-la-chaine", "camera-anticipe-l-action", "titre-jamais-sur-un-texte-du-clip", "clip-dans-l-univers-de-la-chaine", "ballon-vu-de-loin", "passage-ecrit-sur-une-image-vue", "visage-cadre-en-gros-plan", "hors-sujet-reconnu", "rejet-a-tort-repeche", "source-x-en-panne", "stock-etale-en-panne", "rejet-perime-apres-refabrication", "mot-qui-n-existe-pas", "rythme-mesure", "son-du-clip-sous-la-voix", "pas-de-transition-dans-un-meme-clip", "cadre-large-pas-minuscule", "coupe-seche-par-defaut", "geste-dans-le-plan", "lumiere-corrigee", "signature-image-par-chaine", "fleche-a-cote-sujet-eclaire", "silhouette-suivie", "jury-de-detourage", "attente-n-est-pas-echec", "post-sans-compteur", "suivi-dense-sans-jumelle", "feuille-de-decisions", "nudite-second-avis", "cadre-tient-en-hauteur", "inspecteur-de-detourage", "memoire-d-objet", "flou-efface-et-fondu", "chaine-foot-reste-foot", "avance-sans-video-prete", "sous-titre-a-la-place-de-l-ancien", "figurant-pas-sujet", "bords-fins-sans-trou", "carte-jamais-sur-le-sous-titre", "premiere-image-qui-accroche", "logo-fixe-pas-floute", "estimation-ne-jette-pas-une-video-faite", "clip-cite-un-nom-du-sujet", "miniature-affiche-moderne", "calendrier-des-matchs", "titre-jamais-sur-un-visage", "ballon-ne-saute-pas", "essai-jamais-sur-un-autre-evenement", "miniature-nette-et-tete-libre", "refus-du-relais-garde-en-memoire", "zoom-du-realisateur-suit-le-sujet", "miniature-visage-d-abord", "vision-verifie-avant-de-confirmer", "sujet-inconnu-designe-par-l-oeil", "ecriture-du-decor-pas-une-legende", "ancien-refus-ne-ferme-pas-une-demande-neuve", "declaration-expliquee-au-novice", "oeil-local-reponse-courte", "petits-yeux-sur-et-vif", "cadre-adapte-au-nombre-de-personnes", "dossier-de-contexte-avant-d-ecrire", "portrait-de-la-personne-citee-absente", "sujet-la-ou-sont-les-images", "outils-reunis-au-tableau", "ia-saturee-pause-qui-s-allonge", "fabrication-sans-attente-inutile", "dossier-de-contexte-toutes-chaines", "meme-image-vue-avant-fabrication", "plume-ne-s-acharne-pas", "cle-payante-au-repos", "plume-par-transcription-gratuite", "monid-jamais-payant", "foot-en-toutes-lettres", "gemini-regarde-un-fichier-pas-un-lien", "gros-oeil-qwen4-puis-repli", "zai-seulement-le-modele-gratuit", "meme-extrait-autre-lien", "numero-lu-deux-fois", "reserve-jamais-servie", "sous-titre-sur-nos-elements", "plan-sans-photo-jamais-noir", "essai-sans-contamination", "decision-appliquee-pas-seulement-notee", "veille-sans-compte", "taille-titre-par-lignes", "sous-titre-ne-saute-pas", "journal-atelier-lisible", "stock-au-theme-du-jour", "ecritures-simultanees-sans-casse", "trois-videos-par-jour-minimum", "panne-x-sans-clips-x", "survol-avant-analyse", "outil-conteste-avant-branchement", "redaction-parallele", "sous-titres-source-effaces", "textes-source-partout-effaces", "aucun-nom-non-defini", "x-fils-publics-sans-compte", "passerelle-installe-le-controle", "blocs-de-legende-effaces", "trier-avant-comprendre", "politique-internationale", "nom-repete-autour-du-creneau", "theme-de-la-video", "prenom-seul-pas-un-sujet", "legende-d-un-autre-sujet", "mot-anglais-dans-la-niche", "articles-deux-sources", "repli-clip-viral-sport", "budget-sujet-sans-clip", "sujet-chaud-cherche-par-noms", "chat-reponse-sans-depot", "json-de-reflexion-lu", "chat-ecrit-sur-main", "sous-titres-effaces-sans-trace", "chat-par-doc", "doc-chat-leger", "doc-chat-sonnette", "drive-quota-avant-depot", "doc-chat-boucle-sure", "planche-du-relais-gardee", "recidive-vers-chat",
     "curiosite-dans-les-regles", "niche-change-tout", "mise-a-jour-sans-angle-mort", "doc-chat-heure-du-tour", "doc-chat-peu-a-la-fois", "enregistrement-sans-conflit", "gemini-non-grave-lu-grave", "decor-selon-le-sport", "cartes-animees-pas-images-fixes", "ia-recopie-les-consignes", "ia-recoit-toutes-les-lecons", "jour-couvert-au-minimum", "variete-meme-chaine", "reponse-tronquee", "repos-court-attendu", "gemini-chat-ecrit-aussi", "chat-urgent-d-abord", "sous-titres-plage-par-plage", "relance-seulement-montage", "reponses-en-bas-du-doc", "decision-createur-prime", "carte-lit-la-vraie-place-du-sous-titre", "gemini-reveille-par-formulaire", "flux-studio-reponses-nommees", "journal-public-sans-doc", "studio-doc-prive-sans-accord", "etat-passerelle-sans-ecrasement", "lanceur-sans-tests-rejoues", "formulaire-relance-scripts-en-attente", "actu-vide-clip-viral-direct",
-    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json", "reponse-gemini-jamais-perdue", "fait-invente-se-lit-dans-le-texte", "sources-parlent-la-langue-du-theme", "nombres-entendus-mot-a-mot", "sujet-actu-date", "sujet-rate-pas-retente", "details-dans-les-sources", "article-lu-dans-son-encodage", "ecran-dans-les-sources", "script-gemini-corrige-pas-jete", "chat-urgent-prend-la-place", "annees-en-lettres", "plan-a-ponctuation", "multisport-tous-les-sports", "refus-meme-evenement", "refus-avant-script", "motion-jamais-sur-noir", "appel-a-la-fin", "ia-hors-de-la-video", "cinq-lettres-pas-un-nom", "audit-sans-memoire",
+    "reponse-studio-sans-id-rattachee", "reserve-suit-la-niche", "juge-qui-recopie-l-exemple", "creneau-demande-pas-reprepare", "exclusions-au-pluriel", "script-id-avant-json", "reponse-gemini-jamais-perdue", "fait-invente-se-lit-dans-le-texte", "sources-parlent-la-langue-du-theme", "nombres-entendus-mot-a-mot", "sujet-actu-date", "sujet-rate-pas-retente", "details-dans-les-sources", "article-lu-dans-son-encodage", "ecran-dans-les-sources", "script-gemini-corrige-pas-jete", "chat-urgent-prend-la-place", "annees-en-lettres", "plan-a-ponctuation", "multisport-tous-les-sports", "refus-meme-evenement", "refus-avant-script", "motion-jamais-sur-noir", "appel-a-la-fin", "ia-hors-de-la-video", "cinq-lettres-pas-un-nom", "audit-sans-memoire", "decideur-unique",
 ]
 
 
@@ -9781,4 +9781,73 @@ def test_audit_sans_memoire():
     t = inspect.getsource(audit.tour)
     assert '"rejete"' not in t and "raison_rejet" not in t
     assert "a_verifier.append" in t and "AUDIT À VÉRIFIER" in t
+
+
+def test_decideur_unique():
+    """13/12 (demande 43 de Chat ; créateur 09/12 : « on gaspille plus qu'on produit ») : onze endroits du moteur jetaient
+    une vidéo chacun à sa façon (« script trop long » ou une carte sans clip jetaient une vidéo finie). Désormais seul
+    squabot/verdict.py écrit « rejete » : grave → jetée, réparable → refabriquée une fois, non grave → gardée et notée.
+    Chaque décision est inscrite dans la fiche (v["decisions"]) pour mesurer la fiabilité de chaque règle."""
+    import ast, pathlib
+    from squabot import verdict as V
+    # 1. aucun autre fichier du moteur n'écrit « rejete » dans statut / statut_force
+    cles = {"statut", "statut_force"}
+    fautes = []
+    for f in sorted(pathlib.Path(__file__).resolve().parent.parent.joinpath("squabot").glob("*.py")):
+        if f.name == "verdict.py": continue
+        for n in ast.walk(ast.parse(f.read_text())):
+            if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) and n.value.value == "rejete":
+                fautes += [f"{f.name}:{n.lineno}" for t in n.targets
+                           if isinstance(t, ast.Subscript) and isinstance(t.slice, ast.Constant) and t.slice.value in cles]
+            if isinstance(n, ast.Call):
+                fautes += [f"{f.name}:{n.lineno}" for k in n.keywords
+                           if k.arg in cles and isinstance(k.value, ast.Constant) and k.value.value == "rejete"]
+            if isinstance(n, ast.Dict):
+                fautes += [f"{f.name}:{n.lineno}" for k, val in zip(n.keys, n.values)
+                           if isinstance(k, ast.Constant) and k.value in cles and isinstance(val, ast.Constant) and val.value == "rejete"]
+    assert not fautes, f"« rejete » écrit hors du décideur unique : {fautes}"
+    # 2. aucun rejet sans motif
+    import pytest
+    with pytest.raises(ValueError): V.jeter({"statut": "prete"}, "   ", "recontrole")
+    # 3. non grave → gardée, défaut noté une seule fois, décision inscrite
+    v = {"statut": "prete"}
+    assert V.jeter(v, "recontrôle avant publication : script trop long : 129 mots (maximum 100)", "recontrole") == "garde"
+    assert v["statut"] == "prete" and "rejet" not in v and len(v["corrections"]) == 1
+    assert v["decisions"][-1]["action"] == "garde" and v["decisions"][-1]["regle"] == "script-long"
+    V.jeter(v, "recontrôle avant publication : script trop long : 129 mots (maximum 100)", "recontrole")
+    assert len(v["corrections"]) == 1 and len(v["decisions"]) == 1
+    for r in ("recontrôle avant publication : plans [2] : image sans clip ni personne nommée (interdit), mettre un clip ou un score",
+              "règles d'aujourd'hui (vidéo programmée) : seulement 1 clip(s) différent(s) : ce thème en demande au moins 2",
+              "contrôle IA : (IA) Le plan à 7s montre une photo fixe de Robben alors que le script parle du duo",
+              "contrôle : début flou : netteté 19 dans les 2 premières secondes contre 115 pour le reste",
+              "contrôle : aucun passage noir, rythme lent"):
+        assert V.decider({}, r, "recontrole") == "garde", r
+    # 4. grave → jetée, avec son motif ; décision du créateur toujours suivie
+    for r in ("contrôle IA : (IA) L'intégralité des images montre des combats de MMA alors que le script traite d'une recette",
+              "contrôle IA : (IA) Utilisation massive d'images sans rapport avec le sujet (paysages de montagne, bateaux)",
+              "contrôle : image figée 14 s au total (rien ne bouge)",
+              "recontrôle avant publication : hors sujet pour cette chaîne (Multisport)",
+              "contrôle : écran noir 3 s ; contenu réutilisé (fan edit)"):
+        w = {"statut_force": "prete"}
+        assert V.jeter(w, r, "fabrique", cle="statut_force") == "rejete", r
+        assert w["statut_force"] == "rejete" and w["rejet"] and w["decisions"][-1]["action"] == "rejete"
+    w = {"statut": "prete"}
+    assert V.jeter(w, "rejetée depuis l'appli", "appli", createur=True) == "rejete" and w["decisions"][-1]["regle"] == "createur"
+    # 5. réparable (passage noir, fond noir…) → refabriquée UNE fois, puis jetée si le défaut revient
+    for r in ("contrôle : écran noir (avec ou sans texte) : jamais de passage uni",
+              "contrôle IA : (IA) Passages noirs en fin de vidéo",
+              "contrôle IA : (IA) Les images passent brusquement sur un fond noir avec seulement des sous-titres"):
+        w = {"statut": "prete"}
+        assert V.jeter(w, r, "recontrole") == "a_fabriquer", r
+        assert w["statut"] == "a_fabriquer" and w["reparations"] == 1 and w["refaire"].startswith("réparation")
+        assert V.jeter(w, r, "recontrole") == "rejete" and w["statut"] == "rejete"
+    # une étape où rien ne se refabrique (rédaction) ne répare pas
+    assert V.decider({}, "contrôle : écran noir (avec ou sans texte) : jamais de passage uni", "redaction") == "rejete"
+    # un défaut réparable ET d'une autre famille grave ne se répare pas
+    assert V.decider({}, "contrôle : écran noir 3 s ; droits d'auteur (Content ID)", "fabrique") == "rejete"
+    # 6. les endroits qui jetaient passent bien par le décideur
+    import inspect
+    from squabot import publier, fabrique, redacteur, drama, decision, passerelle
+    for mod, n in ((publier, 3), (fabrique, 2), (redacteur, 2), (drama, 1), (decision, 1), (passerelle, 1)):
+        assert inspect.getsource(mod).count("verdict.jeter(") >= n, mod.__name__
 

@@ -430,12 +430,16 @@ def rejeter_episode(v, pourquoi):
     """Épisode jeté : vidéo « rejete » ET retiré de la bible (sinon les suivants s'y raccrochent et la numérotation
     compte un épisode qui n'existe pas)."""
     f = config.RACINE / "data" / "videos" / v["id"] / "video.json"
-    v = json.loads(f.read_text()); v.update(statut="rejete", rejet=pourquoi[:400]); f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+    from . import verdict                          # 13/12 : le décideur unique jette et note (leçon decideur-unique)
+    v = json.loads(f.read_text()); verdict.jeter(v, pourquoi, "drama", script_seul=v.get("statut") == "dessins")
+    f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+    if v.get("statut") != "rejete": return False             # défaut non grave : l'épisode est gardé, défaut noté
     b = bible(v["compte"])
     for e in b.get("episodes") or []:
         if e.get("id") == v["id"]: e.update(rejete="True", pourquoi_rejete=pourquoi[:200])
     renumeroter(b); sauver_bible(v["compte"], b)
     print(f"  {v['id']} : jeté ({pourquoi[:160]})", flush=True)
+    return True
 
 
 def renumeroter(b):
@@ -836,7 +840,8 @@ def tour(maintenant=None):
             # 06/12 (leçon correctif-retroactif) : un épisode écrit avant une règle repasse les règles avant d'être dessiné
             redit = redite_video(v) if v["statut"] == "dessins" else []
             if redit:
-                rejeter_episode(v, "règles d'aujourd'hui : " + " ; ".join(redit)); fait.append(f"jeté {v['id']}"); continue
+                if rejeter_episode(v, "règles d'aujourd'hui : " + " ; ".join(redit)): fait.append(f"jeté {v['id']}")
+                continue
             if v["statut"] == "dessins":
                 fait.append(f"dessins {v['id']} → {dessiner(v['id'])}")
                 from . import dessin

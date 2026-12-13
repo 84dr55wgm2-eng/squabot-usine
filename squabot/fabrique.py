@@ -1501,7 +1501,8 @@ def fabriquer(dossier, planche_seule=False):
     from . import qualite                     # 04/12 : un brouillon cassé est jeté et réécrit, jamais une panne en boucle
     casse = [b for b in qualite.controler(v)[0] if b.startswith(("aucun plan", "script coupé"))]
     if casse:
-        v["statut"] = "rejete"; v["rejet"] = "brouillon cassé : " + " ; ".join(casse); v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
+        from . import verdict                  # 13/12 : le décideur unique est le seul à jeter (leçon decideur-unique)
+        verdict.jeter(v, "brouillon cassé : " + " ; ".join(casse), "fabrique"); v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
         ecrire(dossier, v); (config.RACINE.parent / "refaire.flag").write_text(v["id"])
         print("  " + v["rejet"] + " → créneau réécrit", flush=True); return
     manque = clips_x_absents(dossier, v)
@@ -1799,18 +1800,27 @@ def fabriquer(dossier, planche_seule=False):
         # toute vidéo qui rate le contrôle est jetée ; au-delà de 8 refus du jour sur la chaîne on ne réécrit plus
         # (la ronde cherche la cause, publier.combler remplit le jour avec une vidéo prête)
         if not manuel:
-            v["statut_force"] = "rejete"; v["rejet"] = "contrôle auto : " + v.pop("alerte")
-            v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
-            try:
-                from . import lecons
-                v["lecon"] = lecons.classer(v["rejet"])
-            except Exception: pass
-            with (config.RACINE / "data" / "analyse" / "apprentissages.md").open("a") as fh:
-                fh.write(f"\n- {time.strftime('%d/%m/%Y')} · contrôle auto ({v.get('compte')}) : « {v.get('titre')} » refusée — "
-                         + v["rejet"][15:300] + ". Ne pas refaire ce montage.\n")
-            if deja < 8: (config.RACINE.parent / "refaire.flag").write_text(v["id"])
-            print(("  refusée, créneau réécrit : " if deja < 8 else "  refusée (8 refus aujourd'hui, pas de réécriture) : ")
-                  + v["rejet"][:200], flush=True)
+            # 13/12 (leçon decideur-unique, demande 43 de Chat) : le décideur unique tranche. Grave → jetée et créneau
+            # réécrit ; grave mais réparable (passage noir, voix…) → refabriquée UNE fois ; non grave → gardée, défaut noté.
+            from . import verdict
+            motif = "contrôle auto : " + v.pop("alerte")
+            action = verdict.jeter(v, motif, "fabrique", cle="statut_force")
+            if action == "a_fabriquer":
+                print(f"  {motif[:160]} → réparée une fois : refabriquée (décideur)", flush=True)
+            elif action == "garde":
+                print(f"  {motif[:160]} → défaut non grave : gardée, défaut noté (décideur)", flush=True)
+            else:
+                v["rejet_auto"] = time.strftime("%Y-%m-%d %H:%M")
+                try:
+                    from . import lecons
+                    v["lecon"] = lecons.classer(v["rejet"])
+                except Exception: pass
+                with (config.RACINE / "data" / "analyse" / "apprentissages.md").open("a") as fh:
+                    fh.write(f"\n- {time.strftime('%d/%m/%Y')} · contrôle auto ({v.get('compte')}) : « {v.get('titre')} » refusée — "
+                             + v["rejet"][15:300] + ". Ne pas refaire ce montage.\n")
+                if deja < 8: (config.RACINE.parent / "refaire.flag").write_text(v["id"])
+                print(("  refusée, créneau réécrit : " if deja < 8 else "  refusée (8 refus aujourd'hui, pas de réécriture) : ")
+                      + v["rejet"][:200], flush=True)
     try:                                         # 10/12 : la voix ne colle pas à l'image sur un passage que le moteur a déplacé
         if not est_essai(v) and caler_les_plans(v):
             v["statut_force"] = "a_fabriquer"

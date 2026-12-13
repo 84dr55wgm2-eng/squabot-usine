@@ -502,15 +502,27 @@ def revoir_programmees(maintenant):
             leve = str(v.get("rejet_leve") or "")
             bloq = [b for b in bloq if b[:40] not in leve]
             if not bloq: continue
+            # 13/12 (leçon decideur-unique) : seul un défaut grave retire de YouTube une vidéo programmée ; un défaut non
+            # grave est noté et la vidéo garde son créneau (règle 2 du créateur).
+            from . import verdict
+            pourquoi = "règles d'aujourd'hui (vidéo programmée) : " + " ; ".join(bloq)
+            if verdict.decider(v, pourquoi, "programmee") == "garde":
+                avant = json.dumps(v, ensure_ascii=False, sort_keys=True)
+                verdict.jeter(v, pourquoi, "programmee")
+                if json.dumps(v, ensure_ascii=False, sort_keys=True) != avant:
+                    f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+                    print(f"{v['id']} : programmée, défaut non grave noté, gardée ({pourquoi[:140]})", flush=True)
+                continue
             try: supprimer_youtube(v["compte"], yid)
             except Exception as e: print(f"{v['id']} : {yid} non supprimée de YouTube ({e}), on réessaiera", flush=True); continue
-            pourquoi = "règles d'aujourd'hui (vidéo programmée) : " + " ; ".join(bloq)
-            if v.get("serie"):
+            if v.get("serie") and verdict.decider(v, pourquoi, "programmee") == "rejete":
                 from . import drama
                 drama.rejeter_episode(v, pourquoi); v = json.loads(f.read_text())
-            v.update(statut="rejete", rejet=pourquoi[:400], supprimee_youtube=yid)
+            action = verdict.jeter(v, pourquoi, "programmee"); v["supprimee_youtube"] = yid
+            if action == "a_fabriquer": v.pop("youtube_id", None)          # réparée : refabriquée puis renvoyée
             f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
-            print(f"{v['id']} : programmée mais ratée aujourd'hui → retirée de YouTube et jetée ({pourquoi[:160]})", flush=True)
+            print(f"{v['id']} : programmée mais ratée aujourd'hui → retirée de YouTube, "
+                  + ("refabriquée une fois" if action == "a_fabriquer" else "jetée") + f" ({pourquoi[:160]})", flush=True)
             continue
         nid = v["id"] + "-v2"
         d = VIDEOS / nid
@@ -662,9 +674,18 @@ def publier():
                 f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
                 print(f"{v['id']} : voix de secours → refabriquée avec la voix de la chaîne", flush=True); continue
             if bloq:
-                v.update(statut="rejete", rejet="recontrôle avant publication : " + " ; ".join(bloq)[:400])
-                f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
-                print(f"{v['id']} : {v['rejet'][:160]}", flush=True); continue
+                # 13/12 (leçon decideur-unique) : grave → jetée ; réparable → refabriquée une fois ; non grave → publiée,
+                # défaut noté (avant, « script trop long » ou une carte sans clip jetaient une vidéo finie).
+                from . import verdict
+                motif = "recontrôle avant publication : " + " ; ".join(bloq)
+                avant = json.dumps(v, ensure_ascii=False, sort_keys=True)
+                action = verdict.jeter(v, motif, "recontrole")
+                if json.dumps(v, ensure_ascii=False, sort_keys=True) != avant:
+                    f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+                if action == "rejete":
+                    print(f"{v['id']} : {v['rejet'][:160]}", flush=True); continue
+                if action == "a_fabriquer":
+                    print(f"{v['id']} : {motif[:140]} → réparée une fois (refabriquée)", flush=True); continue
         if attend_h3(v, maintenant):                             # drama : on attend les vrais clips, sauf créneau proche
             print(f"{v['id']} : attend ses clips H3 (version plans fixes en secours 3 h avant)", flush=True); continue
         th = config.themes().get(v.get("theme") or c.get("theme"), {})      # leçon theme-de-la-video
@@ -713,9 +734,10 @@ def publier():
                     v["controle"] = c
                     graves = [p["quoi"] for p in c["problemes"] if p["gravite"] == "grave"]
                     if graves and not v.get("statut_force"):
-                        v.update(statut="rejete", rejet="monteur Gemini avant publication : " + " ; ".join(graves)[:400])
+                        from . import verdict              # 13/12 : le décideur unique tranche (leçon decideur-unique)
+                        verdict.jeter(v, "monteur Gemini avant publication : " + " ; ".join(graves), "monteur")
                     (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
-                    if v["statut"] == "rejete":
+                    if v["statut"] in ("rejete", "a_fabriquer"):
                         print(f"{v['id']} : {v['rejet'][:200]}", flush=True); continue
             except Exception as e:
                 print(f"{v['id']} : monteur impossible ({e}), vidéo déjà contrôlée à la fabrication", flush=True)

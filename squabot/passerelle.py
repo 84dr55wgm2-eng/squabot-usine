@@ -1954,7 +1954,8 @@ def verdicts(nouv):
         if str(v.get("date_prevue", "")) < maintenant or v.get("statut") in ("rejete", "publiee"): continue
         texte = m.group(3)
         if est_grave(texte):
-            v["statut"] = "rejete"; v["raison_rejet"] = "conseiller Gemini avant publication : " + texte[:400]
+            from . import verdict                  # 13/12 : le décideur unique jette et note (leçon decideur-unique)
+            verdict.jeter(v, "conseiller Gemini avant publication : " + texte, "conseiller"); v["raison_rejet"] = v.get("rejet", "")
             f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
             print(f"  jetée avant publication (Gemini, défaut grave) : {v['id']} — {texte[:120]}", flush=True)
             continue

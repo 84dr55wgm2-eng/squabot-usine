@@ -4141,5 +4141,15 @@
   "motif": "fait faux|n'a pas eu lieu|aucune finale",
   "depuis": "2026-12-13 07:35",
   "statut": "reglee"
+ },
+ "decideur-unique": {
+  "id": "decideur-unique",
+  "symptome": "Onze endroits du moteur jetaient une vidéo chacun à sa façon : « script trop long », une carte sans clip ou « un seul clip » jetaient des vidéos finies (68 vidéos fabriquées jetées du 10 au 13/12, dont 34 sans aucun défaut grave), sans trace de la règle qui avait décidé.",
+  "regle": "Seul squabot/verdict.py jette une vidéo. Grave (liste du créateur, images entièrement hors sujet, impossible à fabriquer, décision du créateur) → jetée ; écran noir, passage uni, fond noir, voix de secours → refabriquée UNE fois ; tout le reste → gardée, défaut noté. Chaque décision est inscrite dans la fiche (decisions : règle, action, étape, motif) ; un rejet sans motif est refusé.",
+  "garde": "tests/test_lecons.py::test_decideur_unique lit tout le moteur (AST) : aucun autre fichier n'écrit « rejete » dans statut ou statut_force ; cas types grave / réparable / non grave / nié vérifiés.",
+  "etape": "controle",
+  "motif": "rejet hors du décideur unique",
+  "depuis": "2026-12-13 13:10",
+  "statut": "reglee"
  }
 }

@@ -30,6 +30,7 @@ def decider(vid, action):
                 from .publier import retirer_youtube
                 retirer_youtube(v["compte"], yid)
             except Exception as e: print("  annulation YouTube ratée :", e, flush=True)
-        v["statut"] = "rejete"; v["rejet"] = "rejetée depuis l'appli"
+        from . import verdict                      # 13/12 : décision du créateur, notée par le décideur unique
+        verdict.jeter(v, "rejetée depuis l'appli", "appli", createur=True)
     f.write_text(json.dumps(v, ensure_ascii=False, indent=ind) + "\n")
     print(f"{vid} : {action}", flush=True)
