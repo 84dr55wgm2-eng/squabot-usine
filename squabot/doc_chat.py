@@ -357,6 +357,18 @@ def _place(nom, presentes):
     return sum(("-recidive-" in n) == rec for n in presentes) < (RECIDIVES_EN_PLUS if rec else MAX_EN_COURS)
 
 
+def _deja_postee(postes, nom, f, texte, maintenant):
+    """→ (clé de ce texte, True si ce même texte a été posté il y a moins de REPOSTER_APRES : retiré du Doc par quelqu'un,
+    on n'insiste pas tout de suite)."""
+    cle = f"{f}@{hashlib.sha1(texte.encode()).hexdigest()[:12]}"
+    # 12/12 : « deja », pas « quand » : ce nom écrasait l'heure du tour, et l'état gardait « synchro: null » (le
+    # diagnostic se taisait : quatre heures sans réponse de Chat sans alerte ; leçon doc-chat-heure-du-tour)
+    deja = (postes.get(nom) or {}).get(cle) if isinstance(postes.get(nom), dict) else None
+    try: recent = bool(deja) and maintenant - datetime.datetime.fromisoformat(deja) < REPOSTER_APRES
+    except (TypeError, ValueError): recent = False
+    return cle, recent
+
+
 def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
     """Un tour de la passerelle Chat par le Doc : 1. recopie les réponses de Chat (dans le Doc ou dans un Doc à part),
     2. allège le Doc en un seul envoi gardé : réponses recopiées, demandes qui n'attendent plus (répondues, traitées, tour
@@ -420,9 +432,18 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
         d = dossiers.get(nom)
         if not d or route.statut_demande(d) != tour: plages.append((a, b))
         else: attendent.append((nom, a, b))
+    # 13/12 (leçon chat-urgent-prend-la-place) : les places se choisissent parmi TOUTES les demandes qui attendent Chat,
+    # qu'elles soient dans le Doc ou non. Avant, seules celles déjà dans le Doc se départageaient : 26 et 27 (PRIORITAIRES,
+    # « vu » sans réponse depuis 12 h) gardaient leurs places et les URGENTES du créateur (37, 42, 43, 44) n'entraient jamais.
+    dans_doc, voulues = {n for n, _, _ in attendent}, set()
+    for d in sorted(dossiers.values(), key=rang):
+        f = A_POSTER.get(route.statut_demande(d))
+        if not f or not (d / f).exists(): continue
+        if d.name not in dans_doc and _deja_postee(postes, d.name, f, (d / f).read_text(), maintenant)[1]: continue
+        if _place(d.name, voulues): voulues.add(d.name)
     gardees = set()                                  # trop de demandes à la fois : les moins prioritaires sortent du Doc
     for nom, a, b in sorted(attendent, key=lambda x: rang(dossiers[x[0]])):
-        if nom not in gardees and _place(nom, gardees): gardees.add(nom); continue
+        if nom not in gardees and nom in voulues and _place(nom, gardees): gardees.add(nom); continue
         plages.append((a, b))
         if nom not in gardees: postes.pop(nom, None)  # elle revient dès qu'une place se libère (pas d'attente de 6 h)
     if passages:                                     # signe de vie : noté (heure où le bot l'a vu) puis effacé du Doc
@@ -442,12 +463,7 @@ def synchroniser(base=None, doc=None, maintenant=None, sonnette=None):
         f = A_POSTER.get(st)
         if not f or not (d / f).exists() or nom in en_cours: continue
         texte = (d / f).read_text()
-        cle = f"{f}@{hashlib.sha1(texte.encode()).hexdigest()[:12]}"
-        # 12/12 : « deja », pas « quand » : ce nom écrasait l'heure du tour, et l'état gardait « synchro: null » (le
-        # diagnostic se taisait : quatre heures sans réponse de Chat sans alerte ; leçon doc-chat-heure-du-tour)
-        deja = (postes.get(nom) or {}).get(cle) if isinstance(postes.get(nom), dict) else None
-        try: recent = deja and maintenant - datetime.datetime.fromisoformat(deja) < REPOSTER_APRES
-        except (TypeError, ValueError): recent = False
+        cle, recent = _deja_postee(postes, nom, f, texte, maintenant)
         if recent: continue                          # posté il y a peu et retiré par quelqu'un : on n'insiste pas tout de suite
         if not _place(nom, en_cours): continue        # places à part : une récidive ne bloque jamais une demande normale
         bloc = _bloc(d, f, st, texte)

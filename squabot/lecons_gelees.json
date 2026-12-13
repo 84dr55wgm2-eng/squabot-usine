@@ -4031,5 +4031,15 @@
   "motif": "reponse-perdue",
   "depuis": "2026-12-13 05:09",
   "statut": "reglee"
+ },
+ "chat-urgent-prend-la-place": {
+  "id": "chat-urgent-prend-la-place",
+  "symptome": "Le 13/12, le Doc « Passerelle Chat » gardait 26 et 27 (PRIORITAIRES, vues sans réponse depuis 12 h) ; les demandes URGENTES du créateur (37, 42, 43, 44) n'entraient jamais : seules les demandes déjà dans le Doc se départageaient.",
+  "regle": "Les places du Doc se choisissent parmi toutes les demandes qui attendent Chat, dans le Doc ou non : une URGENTE fait sortir une PRIORITAIRE au tour suivant ; la sortie revient dès qu'une place se libère, sans attendre 6 h.",
+  "garde": "doc_chat.synchroniser (ensemble « voulues » calculé sur toutes les demandes en attente, avant le tri des blocs du Doc)",
+  "etape": "passerelle",
+  "motif": "reponse-perdue",
+  "depuis": "2026-12-13 05:40",
+  "statut": "reglee"
  }
 }
