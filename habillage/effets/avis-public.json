@@ -1,0 +1,22 @@
+{
+ "nom": "avis-public",
+ "description": "Question brève et deux choix distincts, sans résultat fictif ni logo.",
+ "parametres": {
+  "question": "TU GARDES CE CHOIX ?",
+  "choix_a": "JE GARDE",
+  "choix_b": "JE CHANGE"
+ },
+ "reglages": {
+  "dy": 0,
+  "echelle": 0.62,
+  "fond": "#0b1020"
+ },
+ "calque": true,
+ "laboratoire": true,
+ "cadre_strict": {
+  "haut": 420,
+  "hauteur": 460,
+  "duree_min": 1.5
+ },
+ "html": "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><script src=\"gsap.min.js\"></script>\n<style>\n@font-face{font-family:T;src:url(police.otf)}\n*{box-sizing:border-box}\nbody{margin:0}\n#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:T,sans-serif;color:#fff;--a:{{couleur}};--fond:{{fond}}}\n.clip{position:absolute;inset:0}\n.card{position:absolute;left:40px;top:calc(420px + {{dy}}px);width:1000px;height:460px;transform:scale({{echelle}});transform-origin:50% 0;overflow:hidden;border:3px solid #fff4;border-radius:42px;padding:36px 54px;background:linear-gradient(#000d,#000b),var(--fond);isolation:isolate}\n.card::before{content:\"\";position:absolute;left:0;top:0;bottom:0;width:14px;background:var(--a)}\n.kicker{font-size:55px;line-height:1.12;letter-spacing:4px;margin:0 0 18px;white-space:nowrap}\n.kicker::before{content:\"\";display:inline-block;width:24px;height:24px;border-radius:8px;background:var(--a);margin-right:20px;vertical-align:.16em}\n.texte{display:block;width:100%;white-space:nowrap;line-height:1.10}\n.q{margin:8px 0 37px}.choix{display:grid;grid-template-columns:1fr 1fr;gap:16px}.opt{padding:23px 22px;background:#fff2;border-radius:16px;border-top:6px solid var(--a);min-width:0}.opt+.opt{border-top-color:#fff9}</style>\n<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n<div class=\"clip\" data-start=\"0\" data-track-index=\"0\" data-duration=\"{{duree}}\"><div class=\"card\"><div class=\"kicker\">À TOI DE JOUER</div><div class=\"q texte\" data-fit=\"100\">{{question}}</div><div class=\"choix\"><div class=\"opt\"><span class=\"texte\" data-fit=\"66\">{{choix_a}}</span></div><div class=\"opt\"><span class=\"texte\" data-fit=\"66\">{{choix_b}}</span></div></div></div></div></div>\n<script>\nconst tl=gsap.timeline({paused:true}), root=document.querySelector('.card');\nfunction fit(){\n for(const el of document.querySelectorAll('[data-fit]')){\n  el.style.fontSize=el.dataset.fit+'px';\n  for(let i=0;i<4 && el.scrollWidth>el.clientWidth;i++){\n   el.style.fontSize=(parseFloat(el.style.fontSize)*el.clientWidth/el.scrollWidth*.98)+'px';\n  }\n }\n}\nfit(); document.fonts.ready.then(fit);\ntl.from(root,{opacity:0,duration:.14},0)\n .from('.q',{y:12,opacity:0,ease:'power2.out',duration:.16},.04)\n .from('.opt',{y:13,opacity:0,stagger:.06,duration:.13,ease:'back.out(1.3)'},.10);\n\nwindow.__timelines=window.__timelines||{};window.__timelines.motion=tl;\n</script></html>"
+}

@@ -50,7 +50,7 @@ def saillance(gris):
 MODELE = Path(__file__).resolve().parent.parent / "modeles" / "yunet.onnx"   # YuNet (opencv_zoo, MIT), 230 Ko figé
 
 
-def visages(fr):
+def visages(fr, *, strict=False):
     """Rectangles (x, y, w, h) des visages ; liste vide si le détecteur manque (jamais d'exception)."""
     global _VISAGES
     try:
@@ -60,8 +60,10 @@ def visages(fr):
         _VISAGES.setInputSize((petit.shape[1], petit.shape[0]))
         _, f = _VISAGES.detect(petit)
         return [] if f is None else [tuple(int(v / k) for v in x[:4]) for x in f]
-    except Exception:
+    except Exception as exc:
         _VISAGES = False if _VISAGES is None else _VISAGES
+        if strict:
+            raise RuntimeError("analyse visage indisponible") from exc
         return []
 
 
