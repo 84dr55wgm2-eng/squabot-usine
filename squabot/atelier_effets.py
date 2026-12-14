@@ -86,6 +86,22 @@ def remplir(html, params, duree, couleur, defauts=None):
     return re.sub(r"\{\{(\w+)\}\}", lambda m: vals.get(m.group(1), ""), html)
 
 
+def place_hors_visages(visages, haut=420, hauteur=1040, H=1920, marge=60):
+    """Carte d'effet qui ne couvre aucun visage → (décalage vertical, échelle). Sans visage : (0, 1.0)."""
+    if not visages: return 0, 1.0
+    genes = sorted((y - 20, y + h * 1.15 + 20) for (x, y, w, h) in visages)
+    libres, debut = [], marge
+    for a, b in genes:
+        if a > debut: libres.append((debut, a))
+        debut = max(debut, b)
+    if H - marge > debut: libres.append((debut, H - marge))
+    if not libres: libres = [(marge, H - marge)]
+    a, b = max(libres, key=lambda z: z[1] - z[0])
+    k = max(0.45, min(1.0, (b - a) / hauteur))
+    top = a + max(0, (b - a - hauteur * k) / 2)
+    return int(round(top - haut)), round(k, 4)
+
+
 def manque_calque(nom, m):
     if nom == "loupe-de-preuve":
         if not all(re.fullmatch(r"0|[1-9][0-9]{0,3}", str(m.get(k))) and lo <= int(m[k]) <= hi
@@ -128,6 +144,13 @@ def rendre(gabarit, params, duree, sortie, couleur="#ffd60a", *, image=None, fon
         else:
             from PIL import Image
             Image.new("RGB", (1080, 1920), fond).save(cadre)
+    if calque and "{{dy}}" in gabarit["html"] and cadre.is_file():
+        # M1-10 : la carte ne couvre jamais un visage (on la déplace ou la réduit)
+        import cv2
+        from .placement import visages
+        fr = cv2.imread(str(cadre))
+        dy, k = place_hors_visages(visages(fr) if fr is not None else [])
+        params = {**params, "dy": dy, "echelle": k}
     shutil.copy(police, projet / "police.otf")
     (projet / "index.html").write_text(remplir(gabarit["html"], params, duree, couleur, gabarit.get("parametres")))
     r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(cible), "-f", "30", "--quiet",
