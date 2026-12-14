@@ -4678,5 +4678,14 @@
   "motif": "notre texte couvre le visage de la personne",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "mot-cle-pas-un-appel": {
+  "id": "mot-cle-pas-un-appel",
+  "symptome": "Mot-clé de plan « ABONNE-TOI » (13 fois du 13 au 17/12), « PARTAGE », « YOUTUBE », « FIN » : il double le bouton de fin et fait robot.",
+  "regle": "Un mot-clé de plan dit le sujet, jamais un appel à l'action ; l'appel est porté par la fin de la vidéo seulement.",
+  "garde": "habillage_html.APPEL : un mot-clé qui n'est qu'un appel n'est pas affiché ; test test_mot_cle_pas_un_appel.",
+  "motif": "mot-clé abonne-toi",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

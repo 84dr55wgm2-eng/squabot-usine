@@ -401,6 +401,15 @@ def _css_portraits():
     return portraits.CSS
 
 
+APPEL = re.compile(r"(abonne[- ]?toi|abonnez[- ]?vous|abonne|partage|partagez|like|likez|commente|commentez|youtube|fin|"
+                   r"suis[- ]?moi|follow|clique|lien en bio)")
+
+
+def _sans_accent(t):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(t)) if unicodedata.category(c) != "Mn")
+
+
 def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS X · LIVE", sources=None):
     """Le HTML de l'habillage. sources : [(début, fin, « @compte »)] pour les badges de source."""
     st = STYLES[style]
@@ -430,6 +439,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             pass                                     # 10/12 : le plan 3D porte déjà son texte, pas de titre posé dessus
         elif p.get("_titre3d"):
             pass                                     # 12/12 (essai) : ce titre est rendu en volume et incrusté après l'habillage
+        elif p.get("texte") and p.get("type") != "titre" and APPEL.fullmatch(_sans_accent(p["texte"]).strip(" !?.").lower()):
+            pass                                     # 14/12 (leçon mot-cle-pas-un-appel) : « ABONNE-TOI » double le bouton de fin
         elif p.get("texte") or p.get("type") == "titre":
             txt = p.get("texte") or p.get("grand") or ""
             petit = p.get("petit")
