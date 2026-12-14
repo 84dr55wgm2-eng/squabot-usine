@@ -1,0 +1,54 @@
+name: Banc privé du flou final
+on:
+  workflow_dispatch:
+    inputs:
+      code_sha:
+        description: SHA exact de la branche de laboratoire
+        type: string
+        required: true
+      phase:
+        description: Extraire les planches avant de noter
+        type: choice
+        options: [annoter, noter]
+        default: annoter
+permissions:
+  contents: read
+jobs:
+  banc:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - name: Vérifier le SHA fourni
+        env:
+          REF_CODE: ${{ inputs.code_sha }}
+        run: '[[ "$REF_CODE" =~ ^[0-9a-f]{40}$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot-usine
+          ref: ${{ inputs.code_sha }}
+          path: usine
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: donnees
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install --quiet opencv-python-headless==5.1.0.95 numpy==2.5.3 pillow==12.3.0
+      - name: Exécuter le banc, sans écrire sur le dépôt
+        working-directory: usine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHASE: ${{ inputs.phase }}
+        run: |
+          python -m outils.atelier_flou_prive --phase "$PHASE" --sortie ../sortie \
+            --jeu ../donnees/feuille-de-route/missions/preuves/M1-36/lot-prive.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flou-final-${{ inputs.phase }}-prive
+          path: sortie/
+          retention-days: 2
+          if-no-files-found: warn
