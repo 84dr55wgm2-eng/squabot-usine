@@ -89,10 +89,37 @@ def inspecter(images):
             deplacement=np.median(np.linalg.norm(q[ok]-p[ok],axis=1))
             if deplacement>=max(3.,min(W,H)*.011):
                 forts+=1
+        if forts>=2:
+            return forts
+        # Lucas–Kanade décroche sur les zooms/pans d'un événement sportif.
+        # Repli SIFT : correspondances distinctes, affine majoritaire et points répartis.
+        sift=cv2.SIFT_create(nfeatures=230)
+        des=[sift.detectAndCompute(x,masque) for x in ims]
+        bf=cv2.BFMatcher()
+        forts=0
+        for (ka,da),(kb,db) in zip(des[::2],des[1::2]):
+            if da is None or db is None or len(db)<2:
+                continue
+            ms=[r[0] for r in bf.knnMatch(da,db,k=2) if len(r)==2 and r[0].distance<.75*r[1].distance]
+            # Une répétition de sièges/panneaux ne doit pas voter plusieurs fois au même point.
+            uniques={}
+            for m in sorted(ms,key=lambda m:m.distance):
+                uniques.setdefault(m.trainIdx,m)
+            ms=list(uniques.values())
+            if len(ms)<14:
+                continue
+            p=np.float32([ka[m.queryIdx].pt for m in ms])
+            q=np.float32([kb[m.trainIdx].pt for m in ms])
+            M,inl=cv2.estimateAffinePartial2D(p,q,ransacReprojThreshold=2.2)
+            if M is None or inl is None:
+                continue
+            ok=inl.ravel()>0
+            if ok.sum()<12 or np.mean(ok)<.60 or np.ptp(p[ok,0])<W*.24 or np.ptp(p[ok,1])<H*.22:
+                continue
+            if np.median(np.linalg.norm(q[ok]-p[ok],axis=1))>=max(3.,min(W,H)*.011):
+                forts+=1
         return forts
 
-    if decor_bouge()<2:
-        return {"etat":"non_evaluable","zones":[],"images":len(ims)}
     zones=[]
     for x,y,w,h,n in sorted(stats[1:],key=lambda z:-z[4])[:24]:
         part=w*h/(W*H)
@@ -110,6 +137,8 @@ def inspecter(images):
         if forts>=2:
             zones.append({"zone":boite,"part":round(float(part),4),"persistance":round(persistance,3),
                           "comparaisons_decor":forts})
+    if not zones and decor_bouge()<2:
+        return {"etat":"non_evaluable","zones":[],"images":len(ims)}
     return {"etat":"observe","zones":zones,"images":len(ims)}
 
 
