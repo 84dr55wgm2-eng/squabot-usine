@@ -59,6 +59,7 @@ def regle(raison):
     r = str(raison or "")
     if re.search(r"depuis l.appli|cr[ée]ateur", r, re.I): return "createur"
     if IMPOSSIBLE.search(r): return "impossible"
+    if r == "contrôle auto : incrustation source persistante et corrigible": return "incrustation-source"
     for nom, motif in EXTRAS:
         if motif.search(r): return nom
     for nom, motif in (("nudite", r"nudit|sexuel"), ("haine", r"haine|racis"), ("droits", r"droits? d.auteur|copyright|content id"),
@@ -86,6 +87,11 @@ def decider(v, raison, etape="", createur=False, script_seul=False):
     r = " ".join(str(raison or "").split())
     if not r: raise ValueError("rejet sans motif refusé (leçon decideur-unique)")
     if createur or script_seul: return "rejete"
+    from . import incrustations
+    if r == "contrôle auto : " + incrustations.MOTIF:
+        if etape == "fabrique" and not v.get("youtube_id") and int(v.get("reparations") or 0) < REPARATIONS_MAX:
+            return "a_fabriquer"
+        return "garde"
     reparable = bool(REPARABLE.search(_lu(r))) and not IMPOSSIBLE.search(r)
     deja = int(v.get("reparations") or 0)
     if reparable and deja < REPARATIONS_MAX and etape in ("fabrique", "recontrole", "monteur", "programmee"):
