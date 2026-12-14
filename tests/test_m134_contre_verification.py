@@ -45,7 +45,6 @@ def test_reponse_stricte(faux_zoom, monkeypatch, reponse, etat, gravite):
 
 @pytest.mark.parametrize(("probleme", "etat"), [
     (pb("(IA) fait inventé", nature="fait-invente"), "hors_modalite"),
-    (pb("(IA) nudité signalée", nature="nudite"), "hors_modalite"),
     (pb("(IA) violation des droits d’auteur"), "hors_modalite"),
     (pb("(IA) discours de haine"), "hors_modalite"),
     (pb("(IA) la voix ne dit pas ce que montre le sous-titre"), "hors_modalite"),
@@ -70,3 +69,13 @@ def test_erreur_tracee(faux_zoom, monkeypatch):
     monkeypatch.setattr(llm, "demander", indispo)
     r = controle.contre_verifier({}, "clip.mp4", [pb()])[0]
     assert r["contre_verification"] == "indisponible" and r["gravite"] == "grave"
+
+
+@pytest.mark.parametrize(("confirme", "gravite"), [(True, "grave"), (False, "moyen")])
+def test_nudite_revue_de_pres(faux_zoom, monkeypatch, confirme, gravite):
+    """14/12 (Claude, intégration de M1-34) : la nudité se juge à l'image, donc la vue rapprochée s'applique ; une fausse
+    alerte de nudité sur la petite planche (maillot, torse de sportif, règle 5) n'est plus jetée sans revue de près."""
+    monkeypatch.setattr(llm, "extraire_json", lambda _: {"confirme": confirme, "vu": "image revue"})
+    r = controle.contre_verifier({}, "clip.mp4", [pb("(IA) nudité signalée", nature="nudite")])[0]
+    assert (r["contre_verification"], r["gravite"]) == ("confirmee" if confirme else "infirmee", gravite)
+    assert len(faux_zoom) == 1

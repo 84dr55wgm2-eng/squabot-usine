@@ -641,8 +641,9 @@ def contre_verifier(v, mp4, vus, maxi=3):
             sortie.append(x); continue
         motif = str(x.get("quoi") or "")
         nature = str(x.get("nature") or "").lower()
-        if accuse_fait(x) or nature in {"nudite", "droits", "haine", "audio"} or re.search(
-            r"nud[it][^ ]*|pornograph|droits? d[’']auteur|copyright|discours de haine|"
+        # 14/12 : la nudité se juge à l'image → revue de près ; droits, haine, son et faits ne se prouvent pas sur une image
+        if accuse_fait(x) or nature in {"droits", "haine", "audio"} or re.search(
+            r"droits? d[’']auteur|copyright|discours de haine|"
             r"voix ne dit pas|son d[’']origine|voix off .*robotique|"
             r"(?<![\w-])(?:audio|volume sonore)\b", motif, re.I
         ):

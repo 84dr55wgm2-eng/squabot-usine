@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = [
+LECONS_MINIMUM = ["origine-ia-n-est-pas-une-recidive", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -10958,3 +10958,15 @@ def test_doublons_deja_sur_youtube_separes(tmp_path, monkeypatch):
     import inspect
     from squabot import __main__ as cli
     assert "separer_creneaux" in inspect.getsource(cli)
+
+
+def test_origine_ia_n_est_pas_une_recidive():
+    """14/12 (M1-34, Dot) : « (IA) » dit d'où vient l'avis, pas que le garde-fou a raté ; seule une infirmation déclasse."""
+    from squabot import lecons, controle
+    import inspect
+    L = [{"id": "alerte-contre-verifiee", "motif": r"\(IA\)", "statut": "reglee"}]
+    assert lecons.classer("contrôle IA : (IA) défaut [contre-vérifié de près : confirmé]", L) is None
+    assert lecons.classer("fausse alerte (leçon alerte-contre-verifiee)", L) == "alerte-contre-verifiee"
+    src = inspect.getsource(controle.contre_verifier)
+    for etat in ("infirmee", "confirmee", "reponse_invalide", "indisponible", "hors_modalite", "sans_intervalle", "budget"):
+        assert etat in src, etat

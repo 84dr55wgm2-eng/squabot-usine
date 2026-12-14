@@ -4598,5 +4598,14 @@
   "etape": "publication",
   "motif": "creneau",
   "statut": "reglee"
+ },
+ "origine-ia-n-est-pas-une-recidive": {
+  "id": "origine-ia-n-est-pas-une-recidive",
+  "symptome": "La ronde comptait 18 « récidives » de alerte-contre-verifiee alors que le motif « (IA) » ne dit que l'origine de l'avis ; la contre-vérification ne distinguait pas une infirmation réelle d'un zoom absent, invalide ou hors sujet (M1-34, Dot).",
+  "regle": "Une récidive se prouve par l'adjudication, pas par la présence de « (IA) ». Seule une infirmation visuelle valide déclasse un défaut grave ; droits, haine, son et faits ne se jugent pas sur une image et restent graves ; la nudité se revoit de près.",
+  "garde": "lecons.classer ignore le motif générique de alerte-contre-verifiee (les rejets IA vont dans rejets_ia_a_auditer) ; controle.contre_verifier note contre_verification = confirmee / infirmee / reponse_invalide / indisponible / sans_intervalle / budget / hors_modalite.",
+  "motif": "contre-vérification : (reponse_invalide|indisponible|hors_modalite)",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }
