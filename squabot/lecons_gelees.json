@@ -4561,5 +4561,15 @@
   "motif": "correction de Gemini non appliquée",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "relais-chat-sans-tic-ni-recouvrement": {
+  "id": "relais-chat-sans-tic-ni-recouvrement",
+  "symptome": "Scripts de secours écrits par Chat (Codex) : premier jet avec des tics d'IA (« Et là », phrases de longueur égale en liste) et deux plans qui reprenaient le même passage du clip ; deux réécritures ne corrigeaient pas le recouvrement.",
+  "regle": "Le relais de Chat reçoit dès l'écriture les règles de minutage et la doctrine anti-IA, passe le contrôle complet du bot plus un détecteur de tics, et les recouvrements de passages sont décalés par le calcul. Rien n'est envoyé au bot tant qu'il reste un reproche.",
+  "garde": "organisation/outils/relais_chat.py (tics, reparer, controler) ; passerelle.recouvrements(reparer=True)",
+  "etape": "ecriture",
+  "motif": "script de relais à tics d'IA ou passages qui se recouvrent",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }
