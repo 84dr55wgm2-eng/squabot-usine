@@ -16,3 +16,27 @@ def test_planche_meme_cadre_pour_chaque_colonne(tmp_path):
     p = r.planche(src, [("compact", big), ("rrdb", big)], tmp_path / "p.jpg")
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(p)], capture_output=True, text=True).stdout.strip()
     assert out == "2160,900"
+
+
+def test_plafond_a_part_du_gros_oeil(tmp_path, monkeypatch):
+    import json
+    from squabot import config
+    monkeypatch.setattr(config, "RACINE", tmp_path); (tmp_path / "data" / "analyse").mkdir(parents=True)
+    monkeypatch.setenv("MODAL_TOKEN_ID", "x"); monkeypatch.setenv("MODAL_TOKEN_SECRET", "y")
+    import datetime as dt
+    jour = dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M")
+    f = tmp_path / "data" / "analyse" / "gpu.json"
+    f.write_text(json.dumps([{"quand": jour, "secondes": 3700, "modele": "Qwen4-35B-A3B"}]))
+    assert r.disponible()                                   # le gros œil a pris ses 45 min : l'essai d'image reste permis
+    f.write_text(json.dumps([{"quand": jour, "secondes": 1900, "modele": "restauration"}]))
+    assert not r.disponible()                               # son propre plafond du jour
+    f.write_text(json.dumps([{"quand": jour[:8] + "01 00:00", "secondes": 21 * 3600, "modele": "Qwen4-35B-A3B"}]))
+    assert not r.disponible()                               # 20 h dans le mois, tout compris
+
+
+def test_detail_reel_voit_un_faux_agrandissement(tmp_path):
+    net, faux = tmp_path / "n.mp4", tmp_path / "f.mp4"
+    base = ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "nullsrc=s=1080x1920:r=5:d=1,geq=random(1)*255:128:128"]
+    subprocess.run(base + ["-crf", "4", "-pix_fmt", "yuv444p", str(net)], check=True)
+    subprocess.run(base + ["-vf", "scale=360:640,scale=1080:1920:flags=bicubic", "-crf", "4", "-pix_fmt", "yuv444p", str(faux)], check=True)
+    assert r.detail(faux)[0] == 360 and r.detail(net)[0] >= 900

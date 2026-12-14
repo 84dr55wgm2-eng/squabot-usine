@@ -13,7 +13,23 @@ from . import config, oeil_gpu, restauration
 
 DUREE = 2.5
 PLAFOND_ESSAI_S = 1500
+PLAFOND_JOUR_S = 1800
+PLAFOND_MOIS_H = 20
 NOM = "restauration"
+
+
+def consomme_jour(jour=None):
+    jour = jour or dt.datetime.utcnow().strftime("%Y-%m-%d")
+    try: h = json.loads(oeil_gpu._journal().read_text())
+    except Exception: h = []
+    return sum(x.get("secondes", 0) for x in h if x.get("modele") == NOM and str(x.get("quand", "")).startswith(jour))
+
+
+def disponible():
+    """Plafond à part, comme l'effaceur : le gros œil (45 min par jour) ne ferme pas la carte aux essais d'image, et
+    l'essai s'arrête de lui-même à 20 h de carte dans le mois, tout compris (crédit offert : ~40 h de L4)."""
+    if not (os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET")): return False
+    return oeil_gpu.consomme() < PLAFOND_MOIS_H * 3600 and consomme_jour() < PLAFOND_JOUR_S
 
 
 def passages(v, maxi=3):
@@ -24,6 +40,21 @@ def passages(v, maxi=3):
             cle = (x.get("x"), round(float(x.get("debut") or 0), 1))
             if x.get("x") and cle not in vus: vus.add(cle); r.append(cle)
     return r[:maxi]
+
+
+def detail(mp4, t=None, seuil=38.0):
+    """Détail réel d'une image : la plus petite largeur L telle que réduire à L puis ré-agrandir reste fidèle
+    (PSNR ≥ 38 dB). Une vidéo 1440 qui « vaut » 540 n'a que le détail d'une 540. → (L, largeur du fichier)."""
+    import re
+    w, h, _, duree = restauration._infos(mp4)
+    t = duree / 2 if t is None else t
+    for L in [x for x in (360, 480, 540, 720, 900, 1080, 1440) if x < w]:
+        r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-ss", f"{t:.2f}", "-i", str(mp4), "-frames:v", "1", "-filter_complex",
+                            f"[0:v]split[a][b];[b]scale={L}:-2:flags=bicubic,scale={w}:{h}:flags=bicubic[c];[a][c]psnr", "-f", "null", "-"],
+                           capture_output=True, text=True)
+        m = re.search(r"average:([0-9.]+|inf)", r.stderr)
+        if m and (m.group(1) == "inf" or float(m.group(1)) >= seuil): return L, w
+    return w, w
 
 
 def _image(mp4, t, filtre, sortie):
@@ -66,7 +97,7 @@ def essai(ident, modeles="compact,rrdb", carte="L4"):
                         "-an", "-c:v", "libx264", "-crf", "10", "-preset", "fast", str(ent / f"p{n}.mp4")])
     clips = sorted(ent.glob("p*.mp4"))
     if not clips: print("  essai : aucun rush récupéré", flush=True); return None
-    if not oeil_gpu.disponible(): print("  essai : carte non permise aujourd'hui", flush=True); return None
+    if not disponible(): print("  essai : carte non permise aujourd'hui", flush=True); return None
     t = dt.datetime.utcnow(); res = tmp / "sortie"
     r = subprocess.run([sys.executable, "-m", "modal", "run", str(oeil_gpu.MOTEUR / "calcul" / "modal_job.py"), "--script",
                         str(oeil_gpu.MOTEUR / "kaggle" / "restauration" / "restaurer.py"), "--entrees", str(ent), "--sortie", str(res)],
@@ -83,19 +114,22 @@ def essai(ident, modeles="compact,rrdb", carte="L4"):
         h.append({"quand": t.strftime("%Y-%m-%d %H:%M"), "secondes": round(secondes), "carte": carte, "modele": NOM, "ok": ok})
         f.write_text(json.dumps(h[-2000:], ensure_ascii=False, indent=0))
     sortie = config.RACINE / "data" / "analyse" / "essais" / "restauration-gpu" / ident; sortie.mkdir(parents=True, exist_ok=True)
-    journal = ""
+    journal, details = "", {}
     try: journal = (res / "job.log").read_text()[-4000:]
     except Exception: pass
     for c in clips:
         rendus = [(m, res / f"{c.stem}__{m}.mp4") for m in modeles.split(",") if (res / f"{c.stem}__{m}.mp4").exists()]
         if not rendus: continue
+        try: details[c.stem] = {"source": detail(c), **{m: detail(f) for m, f in rendus}}
+        except Exception: pass
         try: planche(c, rendus, sortie / f"{c.stem}.jpg")
         except Exception as e: print("  essai : planche ratée", type(e).__name__, flush=True)
     (sortie / "essai.json").write_text(json.dumps({"quand": t.strftime("%Y-%m-%d %H:%M"), "secondes_carte": round(secondes), "carte": carte,
-                                                   "mesures": mesures, "code": r.returncode, "journal": journal,
+                                                   "mesures": mesures, "details": details, "code": r.returncode, "journal": journal,
                                                    "erreur": (r.stderr or "")[-3000:] if not ok else ""}, ensure_ascii=False, indent=1))
     for e in mesures.get("essais", []):
         print(f"  essai : {e.get('modele')} {e.get('source')}→{e.get('sortie')} {e.get('images_par_s')} img/s "
               f"{e.get('memoire_go')} Go {'ERREUR' if e.get('erreur') else ''}", flush=True)
+    for k, d in details.items(): print(f"  essai : {k} détail réel " + ", ".join(f"{n} {a}/{b}" for n, (a, b) in d.items()), flush=True)
     print(f"  essai : {len(list(sortie.glob('p*.jpg')))} planche(s), {secondes:.0f} s de carte comptées, {'réussi' if ok else 'échec'}", flush=True)
     return ok

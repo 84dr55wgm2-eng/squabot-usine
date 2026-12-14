@@ -1983,8 +1983,14 @@ def _remonter(f, v, texte, corrections):
     """Défaut non grave : la vidéo est remontée UNE fois avec les instructions exactes de Gemini (règle 2 du 09/12)."""
     import datetime as dt
     from . import config
-    v["retouches_monteur"] = [{"ou": "", "action": "correction de Gemini", "quoi": c[:400]} for c in corrections[:12]]
+    # 14/12 (chantier « montage juste ») : la correction n'est plus coupée à 400 caractères (l'action chiffrée est à la fin)
+    # et devient des opérations exécutées sur les plans (corrections.py) ; le texte reste pour le réalisateur.
+    v["retouches_monteur"] = [{"ou": "", "action": "correction de Gemini", "quoi": c[:1500]} for c in corrections[:12]]
     v["retouchee"] = 1; v["verdict_gemini"] = texte[:400]; v["statut"] = "a_fabriquer"
+    try:
+        from . import corrections as _c
+        _c.corriger(v, [c[:1500] for c in corrections[:12]])
+    except Exception as e: print(f"  corrections non exécutées ({type(e).__name__})", flush=True)
     f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
     try:
         with (config.RACINE / "data" / "analyse" / "apprentissages.md").open("a") as fh:

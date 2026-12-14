@@ -4551,5 +4551,15 @@
   "motif": "format",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "corrections-executables": {
+  "id": "corrections-executables",
+  "symptome": "Les instructions exactes de Gemini (plan, seconde, zone, action, valeur) étaient coupées à 400 caractères puis relues comme du texte par le réalisateur, qui ne pose que des bruitages et des zooms légers : la vidéo était « remontée » sans que la correction soit faite.",
+  "regle": "Une correction de montage devient une opération typée d'un vocabulaire fermé (zoom, cadre, décalage, son du clip, retrait, musique, effacement), validée par le code, exécutée sur les plans et tracée (appliquée ou non, et pourquoi). Ce qu'aucune opération ne couvre est noté, pas ignoré en silence.",
+  "garde": "squabot/corrections.py (valider, executer, corriger) appelé par passerelle._remonter ; tests/test_corrections.py",
+  "etape": "montage",
+  "motif": "correction de Gemini non appliquée",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }
