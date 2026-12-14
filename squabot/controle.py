@@ -632,16 +632,31 @@ def fausses_alertes(v, vus, part_fixe, total_fige):
 def contre_verifier(v, mp4, vus, maxi=3):
     """05/12 (créateur : « toutes ces fausses alertes qui nous empêchent d'avancer ») : un défaut GRAVE vu par l'IA sur la
     planche (1 image/s, petite) est revu DE PRÈS avant de jeter la vidéo : images toutes les 0,5 s autour de la seconde
-    signalée, en grand. Non confirmé → « moyen » (la vidéo n'est plus jetée pour ça). Confirmé ou doute → reste grave."""
-    import base64, re, subprocess, tempfile
+    signalée, en grand. Seule une infirmation visuelle valide donne « moyen ». Hors modalité, doute, erreur ou budget épuisé restent graves."""
+    import base64, subprocess, tempfile
     from .llm import demander, extraire_json
     sortie, n = [], 0
     for x in vus:
-        if x.get("gravite") != GRAVE or n >= maxi:
+        if x.get("gravite") != GRAVE:
             sortie.append(x); continue
-        ts = [float(t.replace(",", ".")) for t in re.findall(r"(\d+(?:[.,]\d+)?)\s*s", str(x.get("ou", "")))]
+        motif = str(x.get("quoi") or "")
+        nature = str(x.get("nature") or "").lower()
+        if accuse_fait(x) or nature in {"nudite", "droits", "haine", "audio"} or re.search(
+            r"nud[it][^ ]*|pornograph|droits? d[’']auteur|copyright|discours de haine|"
+            r"voix ne dit pas|son d[’']origine|voix off .*robotique|"
+            r"(?<![\w-])(?:audio|volume sonore)\b", motif, re.I
+        ):
+            sortie.append(dict(x, contre_verification="hors_modalite")); continue
+        if n >= maxi:
+            sortie.append(dict(x, contre_verification="budget")); continue
+        nombre = r"\d+(?:[.,]\d+)?"
+        intervalles = re.finditer(
+            rf"(?<![\d:])(?:(?P<debut>{nombre})\s*(?:[-–—]|à)\s*)?(?P<fin>{nombre})\s*s\b",
+            str(x.get("ou", "")), re.I,
+        )
+        ts = [float(t.replace(",", ".")) for m in intervalles for t in (m["debut"], m["fin"]) if t]
         if not ts:
-            sortie.append(x); continue
+            sortie.append(dict(x, contre_verification="sans_intervalle")); continue
         n += 1
         a, b = max(0.0, min(ts) - 1.5), max(ts) + 1.5
         pas = max(0.5, round((b - a) / 8, 2)); nb = max(2, min(8, int((b - a) / pas + 0.999)))
@@ -662,13 +677,19 @@ def contre_verifier(v, mp4, vus, maxi=3):
                 {"type": "image_url", "image_url": {"url": url, "detail": "high"}}]}], json_attendu=True, vision=True,
                 temperature=0.1, max_tokens=600)
             r = extraire_json(rep)
-            if r.get("confirme") is False:
+            if (not isinstance(r, dict) or type(r.get("confirme")) is not bool
+                    or ("vu" in r and (not isinstance(r["vu"], str) or not r["vu"].strip()))):
+                sortie.append(dict(x, contre_verification="reponse_invalide")); continue
+            if r["confirme"] is False:
                 print(f"  contre-vérification : non confirmé ({x.get('ou')}) — {str(r.get('vu', ''))[:120]}", flush=True)
-                x = dict(x, gravite=MOYEN, quoi=str(x.get("quoi")) + " [contre-vérifié de près : non confirmé]")
+                x = dict(x, gravite=MOYEN, contre_verification="infirmee",
+                         quoi=str(x.get("quoi")) + " [contre-vérifié de près : non confirmé]")
             else:
-                x = dict(x, quoi=str(x.get("quoi")) + " [contre-vérifié de près : confirmé]")
+                x = dict(x, contre_verification="confirmee",
+                         quoi=str(x.get("quoi")) + " [contre-vérifié de près : confirmé]")
         except Exception as e:
-            print("  contre-vérification impossible :", str(e)[:120], flush=True)
+            print("  contre-vérification impossible :", type(e).__name__, flush=True)
+            x = dict(x, contre_verification="indisponible")
         sortie.append(x)
     return sortie
 

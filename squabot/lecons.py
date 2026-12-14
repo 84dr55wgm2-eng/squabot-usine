@@ -69,6 +69,10 @@ def classer(motif, lecons=None):
     cite = re.search(r"le[çc]on ([a-z0-9-]+)", motif or "", re.I)
     if cite and any(l["id"] == cite.group(1) for l in lecons): return cite.group(1)
     for l in lecons:
+        # La présence de « (IA) » indique l'origine, pas une fausse alerte ni l'échec du garde-fou.
+        # Une adjudication explicite peut toujours citer la leçon via la branche ci-dessus.
+        if l["id"] == "alerte-contre-verifiee":
+            continue
         if l.get("motif") and re.search(l["motif"], motif or "", re.I): return l["id"]
     return None
 
@@ -130,6 +134,7 @@ def apprendre(jours=7):
     lecons = charger()
     lim = (datetime.date.today() - datetime.timedelta(days=jours)).isoformat()
     regress, inconnus = collections.defaultdict(list), collections.defaultdict(list)
+    a_auditer = []
     for f in sorted((config.RACINE / "data" / "videos").glob("*/video.json")):
         if f.parent.name[:10] < lim: continue
         v = json.loads(f.read_text())
@@ -139,7 +144,11 @@ def apprendre(jours=7):
         l = next((x for x in lecons if x["id"] == lid), None)
         depuis = str(l.get("depuis") or f"{l.get('date')} 23:59") if l else ""
         if l and l.get("statut") == "reglee" and quand > depuis: regress[lid].append(v["id"])
-        elif not l: inconnus[_cle(v["rejet"])].append((v["id"], v["rejet"][:200]))
+        elif not l:
+            if "(IA)" in v["rejet"] and quand:
+                a_auditer.append({"id": v["id"], "rejet_auto": quand})
+            else:
+                inconnus[_cle(v["rejet"])].append((v["id"], v["rejet"][:200]))
     nouvelles = []
     public = retours_public(lecons, regress, nouvelles)
     try:                                   # 07/12 : directive de l'entraîneur tenace 3 jours → à coder (garde-fou + test)
@@ -161,7 +170,7 @@ def apprendre(jours=7):
         _f().write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False, width=120))
     etat = {"date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "regressions": dict(regress),
             "a_traiter": [l["id"] for l in lecons if l.get("statut") == "a_traiter"], "nouvelles": nouvelles,
-            "public": public}
+            "public": public, "rejets_ia_a_auditer": a_auditer}
     (config.RACINE / "data" / "analyse" / "lecons_etat.json").write_text(json.dumps(etat, ensure_ascii=False, indent=1))
     return etat
 
