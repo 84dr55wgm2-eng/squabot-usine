@@ -4669,5 +4669,14 @@
   "motif": "trois couches de texte|mot-clé tenu tout le plan",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "titre-voit-la-tete": {
+  "id": "titre-voit-la-tete",
+  "symptome": "Le contrôle signale « notre texte « KO CHOC » / « KFC CHINE » couvre le visage de la personne » : le mot-clé du plan posé en haut sur la tête d'une personne de profil ou tournée.",
+  "regle": "Le mot-clé d'un plan évite les têtes comme le contrôle les voit (haut d'une silhouette d'au moins 30 % de la hauteur), pas seulement les visages de face ; les têtes sont cherchées pendant le flash du mot-clé.",
+  "garde": "placement.tetes / visages_et_tetes dans placement.mesurer (images à 0,25 et 0,9 du flash) ; test test_titre_voit_la_tete_comme_le_controle.",
+  "motif": "notre texte couvre le visage de la personne",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

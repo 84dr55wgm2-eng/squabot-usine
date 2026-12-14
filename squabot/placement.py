@@ -67,6 +67,23 @@ def visages(fr, *, strict=False):
         return []
 
 
+def tetes(fr):
+    """14/12 : têtes des personnes vues comme le contrôle les voit (haut 24 % d'une silhouette d'au moins 30 % de la
+    hauteur), en px (x, y, w, h). Le détecteur de visages de face rate les profils et les têtes tournées. [] si absent."""
+    try:
+        from . import suivi
+        h, l = fr.shape[:2]
+        return [(int(x1 * l), int(y1 * h), int((x2 - x1) * l), int(0.24 * (y2 - y1) * h))
+                for x1, y1, x2, y2, _, c in suivi.detecter(fr, 0.35) if suivi.CLASSES.get(c) == "personne" and y2 - y1 >= 0.3]
+    except Exception:
+        return []
+
+
+def visages_et_tetes(fr):
+    """Visages de face + têtes des silhouettes : tout ce que notre texte ne doit jamais couvrir."""
+    return (visages(fr) if _VISAGES is not False else []) + tetes(fr)
+
+
 def textes(fr):
     """Rectangles (x, y, w, h) du texte DÉJÀ écrit dans le clip (sous-titres d'origine, score, filigrane) : détection seule
     de RapidOCR (Apache-2.0, ~0,4 s/image). Liste vide si indisponible."""
@@ -178,6 +195,14 @@ def mesurer(fond, plans, duree):
             bo = textes(fr) if _OCR is not False else []; lus.append(bo); taille = fr.shape[:2]
             if p.get("texte") and _VISAGES is not False: tetes.append(visages(fr))
             for n, c in cout_bandes(fr, boites=bo).items(): cout[n] += c / 3
+        if p.get("texte") and not p.get("_y3d"):
+            # 14/12 (leçon titre-voit-la-tete) : le mot-clé n'est plus qu'un flash (1,2 s ; 1,8 s pour l'accroche) ;
+            # on cherche les têtes pendant ce flash, comme le contrôle (silhouettes), pas seulement les visages de face
+            for u in (0.25, 0.9):
+                tf = a + min(u * (1.8 if a < 0.1 else 1.2), max(0.0, b - a - 0.05))
+                fr = _image(cap, tf)
+                if fr is None: continue
+                tetes.append(visages_et_tetes(fr)); taille = taille or fr.shape[:2]
         if p.get("texte") and taille and not p.get("_y3d"):      # notre titre ne se pose jamais sur un texte du clip
             yt = place_du_titre(lus, *taille, visages_par_image=tetes)
             if yt:
