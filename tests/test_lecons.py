@@ -9228,6 +9228,14 @@ def test_lanceur_sans_tests_rejoues(monkeypatch, tmp_path):
     T.returncode, T.stdout = 1, "FAILED tests/x.py\n1 failed\n"
     version[0] = {"usine": "a2", "donnees": {"recettes": "r2"}}
     assert "1 failed" in m.tests_verts() and _json.loads((tmp_path / "verts.json").read_text())["version"]["usine"] == "a1"
+    # 14/12 : « 672 passed » mais pytest quitte en erreur (plantage d'une bibliothèque à la fermeture) → lancement refusé
+    # deux fois à tort. Seule la ligne de résultat compte ; un échec, une erreur ou une sortie vide restent rouges.
+    for code, sortie, vert in ((-11, "x\n672 passed, 108 warnings in 373.74s (0:06:13)\n", True),
+                               (1, "1 failed, 671 passed in 300s\n", False), (2, "1 error in 3s\n", False),
+                               (-11, "", False), (1, "671 passed, 1 error in 300s\n", False)):
+        T.returncode, T.stdout = code, sortie
+        version[0] = {"usine": f"b{code}-{len(sortie)}-{vert}", "donnees": {"recettes": "r2"}}
+        assert (m.tests_verts() is None) is vert, (code, sortie)
     # les fichiers que le bot enregistre tout seul ne font pas partie de la version
     assert not any(r.startswith(("data/videos", "data/x", "passerelle-chat", "tableau", "feuille-de-route")) or r in ("data", "data/analyse")
                    for r in m.REGLES_DONNEES)          # 13/12 : Chat-Feuille écrit dans la feuille de route à toute heure

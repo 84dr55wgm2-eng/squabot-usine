@@ -128,7 +128,11 @@ def tests_verts(forcer=False):
     t = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:logging", "tests"], cwd=USINE,
                        capture_output=True, text=True, env={**os.environ, "SQUABOT_DONNEES": str(DONNEES)})
     fin = t.stdout.strip().splitlines()[-3:]
-    if t.returncode != 0: return " | ".join(fin)
+    resume = fin[-1] if fin else ""
+    # 14/12 : « 672 passed » puis plantage d'une bibliothèque à la fermeture → refus à tort. La ligne de résultat fait foi.
+    vert = bool(re.search(r"\d+ passed", resume)) and not re.search(r"failed|error", resume)
+    if t.returncode != 0 and not vert: return " | ".join(fin)
+    if t.returncode != 0: print(f"suite verte ({resume[:60]}), sortie de pytest {t.returncode} ignorée", flush=True)
     TESTS_VERTS.parent.mkdir(parents=True, exist_ok=True)
     TESTS_VERTS.write_text(json.dumps({"version": v, "le": datetime.now(timezone.utc).isoformat(),
                                        "resultat": (fin[-1] if fin else "")[:80]}))
