@@ -4541,5 +4541,15 @@
   "motif": "retirée de YouTube",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "formats-rendez-vous": {
+  "id": "formats-rendez-vous",
+  "symptome": "Toutes les vidéos d'une chaîne se ressemblaient : aucun rendez-vous régulier comme chez les grosses chaînes (créateur, 12-13/12).",
+  "regle": "Chaque chaîne déclare ses formats dans son thème ; chaque créneau reçoit le format permis le moins utilisé en 7 jours (celui de la compétition en cours d'abord), sa consigne part au script et son nom s'affiche 3 s en haut de la vidéo.",
+  "garde": "formats_rdv.choisir dans redacteur.ecrire ; v.format_rdv / format_nom ; badge #rdv dans habillage_html.composition.",
+  "etape": "ecriture",
+  "motif": "format",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

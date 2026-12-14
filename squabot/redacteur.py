@@ -994,6 +994,13 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         pl = plume.pour(cid)
         if pl: sysmsg += "\n\n" + pl
     except Exception as e: print("  plume :", str(e)[:80], flush=True)
+    fmt = None
+    try:                                   # 13/12 (créateur) : formats « rendez-vous » de la chaîne (formats_rdv.py)
+        from . import formats_rdv
+        fmt = formats_rdv.choisir(cid, theme, creneau, vids, mode, (matiere or {}).get("sujet", ""))
+        if fmt: sysmsg += "\n\n" + formats_rdv.consigne(fmt)
+        if fmt and isinstance(matiere, dict): matiere["_format_rdv"] = fmt     # lu par completer()
+    except Exception as e: print("  formats :", str(e)[:80], flush=True)
     try:                                   # 07/12 : recettes des Shorts que le créateur a fait étudier par Gemini
         from . import montage_viral
         et = montage_viral.lecons_etudes()
@@ -1462,6 +1469,10 @@ def completer(v, cid, theme, mode, matiere, creneau):
         if mode == "clip" and len(script.split()) < 65 and max(durees.values() or [60]) < 25: v["court"] = True
     if v.get("forme") not in qualite.STRATEGIE["formats"]: v["forme"] = "actu" if mode == "actu" else "recit"
     if isinstance(v.get("miniature"), dict): v["miniature"].setdefault("plans", [0, 1])
+    fmt = (matiere or {}).get("_format_rdv") if isinstance(matiere, dict) else None
+    if fmt:
+        from . import formats_rdv
+        formats_rdv.marquer(v, fmt)
     jour = creneau[:10]
     slug = re.sub(r"[^a-z0-9]+", "-", _norm_slug(v.get("titre") or "video"))[:40].strip("-")
     v["id"] = f"{jour}-{slug}"

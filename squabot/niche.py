@@ -255,6 +255,7 @@ AILLEURS = {"sources_x": "sources/x.yaml : comptes 𝕏 suivis pour la chaîne",
 MARQUES = ("ballon", "glitch", "wtf", "frigo")      # identités visuelles fabriquées (titres 3D, miniatures, habillage)
 CLES_THEME = {   # clé d'un thème → (obligatoire pour un thème en service ?, rôle ou défaut si absente)
     "nom": (True, "nom de la niche"), "description": (True, "la niche en clair"),
+    "formats": (False, "rendez-vous réguliers de la chaîne (formats_rdv) ; absent = aucun badge"),
     "resume": (True, "une ligne : ce que la chaîne raconte (consignes privées ⟦chaines⟧)"),
     "groupe": (True, "rangement"), "icone": (True, "icône"), "couleur": (True, "couleur de la niche"),
     "niveau": (True, "tout-public, mature ou adulte"), "verite": (True, "vérifiée ou virale"),
