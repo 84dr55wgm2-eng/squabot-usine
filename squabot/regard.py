@@ -283,6 +283,11 @@ def regarder(v, mp4):
             incr += [str(v.get("compte") or ""), str(c_.get("nom") or "")]
         except Exception: pass
         c = constats(f, v.get("script") or "", incr, v.get("effacements") or (), v.get("textes_source") or (), v.get("appel_pose"))
+        # Banc opt-in : trace de mesure distincte, sans changer note, verdict ou planning.
+        import os
+        if os.getenv("SQUABOT_FLOU_FINAL") == "observer":
+            from . import flou_final
+            f["flou_final_laboratoire"] = flou_final.analyser(mp4, plans or ())
         f["constats"] = c
         (Path(mp4).parent / "vision.json").write_text(json.dumps(f, ensure_ascii=False, default=float))   # nombres numpy
         return c
