@@ -1414,6 +1414,81 @@ def appel_a_la_fin(v):
     return len(milieu)
 
 
+def _mots_clip(texte):
+    return " ".join(re.findall(r"[^\W_]+", _nom(str(texte or ""))))
+
+
+_RONALDO_JUNIOR = re.compile(r"\b(?:(?:ronaldo|cristiano|cr7) ?(?:junior|jr)|fils de (?:cristiano|ronaldo|cr7))\b")
+
+
+def _sujet_principal(v, matiere):
+    """Le titre prime si le dossier raconte une autre histoire. Se rabattre sur le dossier pour un titre sans nom."""
+    dossier = matiere.get("dossier") or {}
+    personnes = dossier.get("personnes") or v.get("personnes") or []
+    noms = [p.get("nom") for p in personnes if isinstance(p, dict) and p.get("nom")]
+    for titre in (v.get("titre"), dossier.get("sujet"), matiere.get("sujet"), *noms, dossier.get("fait")):
+        if not isinstance(titre, str) or not titre: continue
+        t = _mots_clip(titre)
+        if _RONALDO_JUNIOR.search(t):
+            return "Ronaldo Junior"
+        # Les mots contigus forment un nom. Un autre nom plus loin ne suffit jamais.
+        for groupe in re.finditer(r"\b[A-ZÀ-ÖØ-Þ][\w-]+(?: +[A-ZÀ-ÖØ-Þ][\w-]+)*", titre):
+            mots = groupe.group().split()
+            while mots and _nom(mots[0]) in {
+                "le", "la", "les", "un", "une", "des", "du", "ce", "cet", "cette", "ces",
+                "il", "elle", "ils", "on", "qui", "quand", "pourquoi", "comment", "voici",
+                "son", "sa", "ses", "en", "dans", "pour", "apres", "incroyable", "nouveau",
+            }:
+                mots.pop(0)
+            if not mots: continue
+            nom = " ".join(mots)
+            if "casting" in t.split(): return "casting " + nom
+            return nom
+    return v.get("titre") or matiere.get("sujet") or ""
+
+
+def _clip_du_sujet(clip, sujet):
+    vu = clip.get("vu") or {}
+    post = vu.get("post") or {}
+    champs = [o.get(k) for o in (clip, post) for k in ("texte", "auteur", "compte")]
+    compte = re.search(r"/(?:@)?([^/]+)/(?:status|video)/", clip["url"])
+    if compte: champs.append(compte[1])
+    for media in [clip, vu, *(vu.get("medias") or [])]:
+        for cle in ("paroles", "textes_ecran", "transcription"):
+            lignes = media.get(cle) or []
+            if isinstance(lignes, str): lignes = [lignes]
+            champs.append(" ".join(str(p.get("texte", "") if isinstance(p, dict) else p) for p in lignes))
+    texte = " | ".join(_mots_clip(c) for c in champs if c)
+    nom = _mots_clip(sujet)
+    if nom.startswith("casting "):
+        if not re.search(r"\b(casting|cast|distribution|interpretes?|acteurs?|actors?)\b", texte): return False
+        nom = nom[8:]
+    if nom == "ronaldo junior":
+        return bool(_RONALDO_JUNIOR.search(texte))
+    alias = {nom, nom.replace(" ", "")}
+    if nom in ("speed", "ishowspeed"): alias.update(("speed", "ishowspeed", "i show speed"))
+    if " " in nom and len(nom.split()[-1]) >= 4 and not sujet.startswith("casting "):
+        alias.add(nom.split()[-1])
+    return any(re.search(rf"\b{re.escape(a)}\b", texte) for a in alias if a)
+
+
+def _filtrer_clips(v, matiere):
+    retenus = {w["x"] for p in v["plans"] for w in p.get("visuels") or [] if w.get("x")}
+    if not retenus: return matiere
+    sujet = _sujet_principal(v, matiere)
+    if not sujet: return matiere
+    valides = {c["url"] for c in matiere.get("clips", []) if c["url"] in retenus and _clip_du_sujet(c, sujet)}
+    refuses = retenus - valides
+    if not refuses: return matiere
+    for p in v["plans"]:
+        if not p.get("visuels"): continue
+        p["visuels"] = [w for w in p["visuels"] if w.get("x") not in refuses]
+        if not p["visuels"]:
+            p.update(type="titre", grand=p.get("texte") or p["a"])
+    if not valides: v["refus"] = f"clip sans rapport avec {sujet}"
+    return {**matiere, "clips": [c for c in matiere.get("clips", []) if c["url"] in valides]}
+
+
 def completer(v, cid, theme, mode, matiere, creneau):
     """Champs fixes, nettoyage des plans (mots « a » retrouvés dans le script, débuts des clips dans la durée)."""
     from .voix import _norm
@@ -1424,7 +1499,7 @@ def completer(v, cid, theme, mode, matiere, creneau):
     # faisait rater « a » et le plan était retiré en silence (plan voisin de 11 s, chevauchement bloquant).
     mots = [x for x in (_norm(m) for m in script.split()) if x]
     plans, pos = [], 0
-    durees = {o["url"]: (o["vu"].get("medias") or [{}])[0].get("duree") or 60 for o in matiere.get("clips", [])}
+    durees = {o["url"]: ((o.get("vu") or {}).get("medias") or [{}])[0].get("duree") or 60 for o in matiere.get("clips", [])}
     for k, p in enumerate(v.get("plans") or []):
         if not isinstance(p, dict): continue
         cible = [_norm(x) for x in str(p.get("a", "")).split() if _norm(x)][:4]
@@ -1435,7 +1510,6 @@ def completer(v, cid, theme, mode, matiere, creneau):
         pos = j
         for w in p.get("visuels") or []:
             if w.get("x"):
-                if w["x"] not in durees and durees: w["x"] = list(durees)[0]
                 d = durees.get(w["x"], 60)
                 w["debut"] = round(max(0.0, min(float(w.get("debut") or 0), max(0.0, d - 2.5))), 1)
         t = p.get("tampon")
@@ -1448,11 +1522,12 @@ def completer(v, cid, theme, mode, matiere, creneau):
     if plans and mini and not plans[0].get("texte") and len(mini.split()) <= 4 and not v.get("dialogue"):
         plans[0]["texte"] = mini.upper()        # 1re image = vraie miniature d'un Short dans le fil : 2-3 mots énormes
     v["plans"] = plans
+    matiere = _filtrer_clips(v, matiere)
     from . import motion3d as _m3
     _ret = _m3.chiffres_inventes(v, json.dumps(matiere, ensure_ascii=False, default=str))      # leçon chiffre-montre-chiffre-dit
     if _ret: print(f"  plans motion retirés (chiffres ni dits ni sourcés) : {_ret}", flush=True)
-    if matiere.get("clips"): actions_sans_image(v, {o["url"]: o["vu"] for o in matiere["clips"]})
-    v.update({"compte": cid, "date_prevue": creneau, "statut": "a_fabriquer", "format": "short",
+    if matiere.get("clips"): actions_sans_image(v, {o["url"]: o.get("vu") or {} for o in matiere["clips"]})
+    v.update({"compte": cid, "date_prevue": creneau, "statut": "refuse" if v.get("refus") else "a_fabriquer", "format": "short",
               # leçon theme-de-la-video : chaque vidéo note le thème pour lequel elle est écrite (le relais l'oubliait)
               "theme": config.comptes().get(cid, {}).get("theme") or v.get("theme"),
               "niveau": theme.get("niveau", "tout-public"),
