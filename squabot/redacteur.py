@@ -1144,6 +1144,11 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
                "\nNe présente jamais comme à venir, rumeur ou fuite ce qui est déjà sorti ou arrivé. Si la matière est périmée, "
                "réponds {\"refus\": \"périmé\"}.")
     messages = [{"role": "system", "content": sysmsg}, {"role": "user", "content": corps}]
+    try:                                   # 14/12 (M1-26) : capsule texte pour le banc GEPA, avant Gemini ou la clé API
+        from . import capsules
+        capsules.garder(cid, creneau, messages, {"theme": compte.get("theme"), "format": "short",
+                                                 "sources": [c.get("url") for c in (matiere or {}).get("clips") or [] if isinstance(c, dict)]})
+    except Exception as e: print("  capsule de rédaction :", type(e).__name__, flush=True)
     # 09/12 (créateur : « passer par les tâches Gemini en priorité, c'est ce qui marche à 100 % ») : la demande part
     # d'abord dans le Doc Passerelle (Gemini du chat, quotas de l'abonnement) ; la clé API ne prend le relais que si
     # aucune réponse n'est arrivée au bout de PASSERELLE_DELAI minutes (passage suivant du rédacteur).

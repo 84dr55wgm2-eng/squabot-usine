@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["origine-ia-n-est-pas-une-recidive", 
+LECONS_MINIMUM = ["origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -10970,3 +10970,38 @@ def test_origine_ia_n_est_pas_une_recidive():
     src = inspect.getsource(controle.contre_verifier)
     for etat in ("infirmee", "confirmee", "reponse_invalide", "indisponible", "hors_modalite", "sans_intervalle", "budget"):
         assert etat in src, etat
+
+
+def test_capsules_de_redaction_gardees(monkeypatch, tmp_path):
+    """14/12 (M1-26 bloquée) : le banc GEPA ne pouvait rien mesurer, les deux messages de rédaction et la matière d'avant
+    rédaction n'étaient gardés nulle part. Chaque rédaction (Gemini ou IA de secours) laisse une capsule texte privée,
+    au format du banc : deux messages system puis user en texte seul, et le contexte connu avant rédaction."""
+    import json as _json, datetime as _dt
+    from pathlib import Path
+    from squabot import capsules, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    messages = [{"role": "system", "content": "consigne"},
+                {"role": "user", "content": [{"type": "text", "text": "matière du jour"},
+                                             {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}]}]
+    f = capsules.garder("wtfclub", "2026-12-15 11:30", messages, {"theme": "sport", "mode": "clip", "matiere": {"clips": [1]}})
+    c = _json.loads(Path(f).read_text())
+    assert [m["role"] for m in c["messages"]] == ["system", "user"]
+    assert all(isinstance(m["content"], str) and m["content"].strip() for m in c["messages"])
+    assert "matière du jour" in c["messages"][1]["content"] and "base64" not in c["messages"][1]["content"]
+    assert c["contexte"]["compte"] == "wtfclub" and c["contexte"]["date_prevue"] == "2026-12-15 11:30"
+    connus = {"id", "compte", "theme", "date_prevue", "format", "sources", "forme", "niveau"}     # CONTEXTE du banc GEPA
+    capsules.garder("story2fou", "2026-12-15 09:00", messages, {"theme": "foot", "format": "short", "sources": []})
+    c2 = _json.loads((tmp_path / "data" / "analyse" / "capsules" / "story2fou-2026-12-15-09-00.json").read_text())
+    assert not c2["contexte"].keys() - connus
+    src_r = (Path(__file__).resolve().parent.parent / "squabot" / "redacteur.py").read_text()
+    appel = src_r[src_r.index("capsules.garder(cid"):][:300]
+    assert '"mode"' not in appel, "le banc refuse un champ de contexte inconnu"
+    vieux = tmp_path / "data" / "analyse" / "capsules" / "wtfclub-2026-11-01-0900.json"
+    vieux.write_text("{}"); import os; os.utime(vieux, (0, 0))
+    capsules.garder("wtfclub", "2026-12-15 16:30", messages, {})
+    assert not vieux.exists(), "les capsules de plus de 21 jours partent"
+    racine = Path(__file__).resolve().parent.parent
+    src = (racine / "squabot" / "redacteur.py").read_text()
+    i = src.index('messages = [{"role": "system", "content": sysmsg}, {"role": "user", "content": corps}]')
+    assert "capsules.garder(" in src[i:i + 600], "la capsule est prise juste après l'assemblage, avant Gemini ou la clé API"
+    assert "data/analyse/capsules" in (racine / "outils" / "enregistrer_redaction.sh").read_text()

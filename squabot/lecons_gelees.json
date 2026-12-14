@@ -4607,5 +4607,13 @@
   "motif": "contre-vérification : (reponse_invalide|indisponible|hors_modalite)",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "capsules-de-redaction-gardees": {
+  "id": "capsules-de-redaction-gardees",
+  "symptome": "M1-26 (banc GEPA des consignes du rédacteur) bloquée : ni les deux messages de rédaction ni la matière connue avant rédaction n'étaient gardés, aucune mesure honnête possible.",
+  "regle": "Toute rédaction laisse une capsule texte privée (system + user, contexte d'avant rédaction) ; le banc ne reçoit jamais le script publié, les verdicts ni la matière découverte après.",
+  "garde": "redacteur.ecrire appelle capsules.garder juste après l'assemblage des messages (chemin Gemini et clé API) ; enregistrer_redaction.sh ajoute data/analyse/capsules ; capsules de plus de 21 jours retirées.",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

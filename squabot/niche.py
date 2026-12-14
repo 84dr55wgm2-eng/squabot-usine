@@ -49,6 +49,7 @@ MEMOIRES = {
     "data/analyse/diagnostic.json": ("neutre", "public réel et sources de trafic de la chaîne, remesurés toutes les 6 h", None),
     "data/analyse/creneaux.json": ("neutre", "heures de sortie mesurées sur le public de la chaîne, recalculées chaque jour", None),
     "data/stats/<cid>.json": ("neutre", "statistiques YouTube de la chaîne", None),
+    "data/analyse/capsules/<cid>-*.json": ("neutre", "capsules de rédaction du banc GEPA (M1-26) : chacune porte son thème, retirées après 21 jours, jamais relues par le rédacteur", None),
     "data/avatars/<cid>.jpg": ("neutre", "image de la chaîne : décision du créateur", None),
     "data/connexions/etat.json": ("neutre", "jetons et état des comptes", None),
     "data/index.json": ("neutre", "index des vidéos", None),
@@ -75,6 +76,7 @@ LECTEURS_NEUTRES = {
 # Chemins rangés par chaîne écrits dans le code sans dossier en clair : (module, signature) → mémoire déclarée.
 SANS_DOSSIER = {
     ("entraineur.py", "<cid>.json"): "data/analyse/directives/<cid>.json",
+    ("capsules.py", "<cid>-*.json"): "data/analyse/capsules/<cid>-*.json",
     ("veille.py", "<cid>.json"): "data/veille/<date>/<cid>.json",
     ("redacteur.py", "*/<cid>.json"): "data/veille/<date>/<cid>.json",
     ("redacteur.py", "univers_<cid>.json"): "<dossier du clip>/univers_<cid>.json",

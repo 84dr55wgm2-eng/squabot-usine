@@ -11,7 +11,8 @@ git add -A data/analyse/gpu.json data/analyse/perception_exemples.jsonl 2>/dev/n
 git add -A data/analyse/passerelle_attente data/analyse/matiere_refusee.json 2>/dev/null || true
 git add -A data/analyse/passerelle_boite data/analyse/monid 2>/dev/null || true
 git add -A data/analyse/empreintes_clips.json 2>/dev/null || true
-git add -A data/analyse/sujets_rates 2>/dev/null || true          # 13/12 : sujets ratés, un fichier par chaîne
+git add -A data/analyse/sujets_rates 2>/dev/null || true
+git add -A data/analyse/capsules 2>/dev/null || true          # 14/12 (M1-26) : capsules de rédaction pour le banc GEPA          # 13/12 : sujets ratés, un fichier par chaîne
 git add -A data/videos data/journal data/x/vus data/x/candidats data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/creneaux.json data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes data/analyse/directives 2>/dev/null || git add -A data/videos data/journal data/x/vus data/x/candidats data/etat.json
 git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
 git commit -q -m "$1 [skip ci]"
