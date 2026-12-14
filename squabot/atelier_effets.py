@@ -290,7 +290,7 @@ def apprendre(n=3):
     return gardes
 
 
-def effets_pour_redacteur(n=42):
+def effets_pour_redacteur(n=80):        # 14/12 : à 42, les derniers par ordre alphabétique (worley-cells, zoom-b-b) n étaient jamais proposés
     """Texte pour le rédacteur : les effets appris, avec leurs paramètres."""
     if not EFFETS.exists(): return ""
     l = []
