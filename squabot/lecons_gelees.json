@@ -4732,5 +4732,14 @@
   "motif": "appel à l'action dit à voix haute",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "question-de-debat-en-dernier": {
+  "id": "question-de-debat-en-dernier",
+  "symptome": "Vinícius refait le 14/12 : « Dis-moi en commentaire : tu le vois ailleurs toi ? » nettoyé en « Tu le vois ailleurs toi ? » mais laissé en 4e phrase sur 5, la vidéo finit sur une affirmation ; son plan gardait le début « Dis moi en ». Moreno, Diego Lopes et Ramos finissaient sans aucune question.",
+  "regle": "La dernière phrase dite est toujours la question de débat. Une question gardée après retrait d'un appel passe en dernier, avec son plan, dont le début devient celui de la question.",
+  "garde": "redacteur.appel_a_la_fin déplace la question et recale son plan (test_question_de_debat_en_dernier) ; stock du 14/12 corrigé à la main (question écrite pour Moreno, Diego Lopes, Ramos ; Vinícius remis à fabriquer).",
+  "motif": "fin sans question de débat",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

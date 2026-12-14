@@ -1398,7 +1398,7 @@ def appel_a_la_fin(v):
     sa question. → nombre de phrases retirées ou nettoyées."""
     lignes = [l for l in str(v.get("script") or "").split("\n") if l.strip()]
     if len(lignes) < 3: return 0
-    n, neuves, retirees = 0, [], []
+    n, neuves, retirees, questions = 0, [], [], []
     for l in lignes:
         garde = []
         for ph in re.findall(r"[^.!?…]+[.!?…]*\s*", l):
@@ -1406,7 +1406,7 @@ def appel_a_la_fin(v):
             q = re.sub(r"(?i)\b(dis|dites|r[ée]ponds?)[- ](moi|le|nous)\s+en\s+commentaires?\s*[:,]?\s*|\s*en\s+commentaires?\b", "", ph)
             n += 1
             if "?" in q and not _est_appel(q):
-                q = q.strip(); garde.append(q[:1].upper() + q[1:] + " ")
+                q = q.strip(); q = q[:1].upper() + q[1:]; garde.append(q + " "); questions.append((ph, q))
             else: retirees.append(ph)
         nl = "".join(garde).strip()
         if nl: neuves.append(nl)
@@ -1417,6 +1417,16 @@ def appel_a_la_fin(v):
         a = [x for x in (_norm(m) for m in str(p.get("a", "")).split()) if x][:3]
         return any(d and a[:len(d)] == d[:len(a)] and a for d in debuts)
     if v.get("plans"): v["plans"] = [p for p in v["plans"] if not (isinstance(p, dict) and retire(p))]
+    # 14/12 (Vinícius) : la question gardée devient la DERNIÈRE phrase, son plan suit avec son vrai début
+    mots = lambda t: [_norm(w) for w in re.findall(r"[^\W_]+", str(t))][:3]
+    for ph, q in questions:
+        if q in neuves:
+            neuves.remove(q); neuves.append(q)
+            d = mots(ph)
+            for k, p in enumerate(list(v.get("plans") or [])):
+                a = mots(p.get("a", "")) if isinstance(p, dict) else []
+                if a and d and a[:len(d)] == d[:len(a)]:
+                    p["a"] = " ".join(q.split()[:3]); v["plans"].append(v["plans"].pop(k)); break
     v["script"] = "\n".join(neuves)
     print(f"  appel à l'action retiré de la voix ({n} phrase(s)) : le bouton s'anime en silence", flush=True)
     return n
