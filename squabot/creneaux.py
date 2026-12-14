@@ -137,7 +137,7 @@ def recommander(lignes, n, jour, *, fixe=None):
 
 def _effectif(c):
     r = c.get("rythme") or {}
-    return max(nombre(r), 4 if c.get("sport_seul") or c.get("theme") in {"foot", "multisport"} else 3)
+    return max(nombre(r), 4 if c.get("sport_seul") else 3)
 
 
 def mesurer(lignes):
