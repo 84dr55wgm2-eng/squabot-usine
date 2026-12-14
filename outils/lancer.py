@@ -13,8 +13,10 @@ Ensuite il suit le lancement et, en cas d'échec, affiche la cause et l'écrit d
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -106,6 +108,7 @@ TESTS_VERTS = Path.home() / ".cache" / "squabot" / "tests_verts.json"
 # de 01 h 14 UTC : 4 min 42 au lieu de quelques secondes, parce que Chat-Feuille avait écrit pendant les tests).
 REGLES_DONNEES = ("comptes", "themes", "recettes", "sources", "voix", "plateformes.yaml", "cerveau.yaml",
                   "musiques.yaml", "data/analyse/lecons.yaml", "squabot")
+VERTS_SCHEMA = 2
 VERTS_HEURES = 6                                # au-delà, la suite repart quand même (données qui ont pu bouger)
 
 
@@ -125,20 +128,38 @@ def tests_verts(forcer=False):
     recent = False
     try: recent = (datetime.now(timezone.utc) - datetime.fromisoformat(deja["le"])).total_seconds() < VERTS_HEURES * 3600
     except Exception: pass
-    if not forcer and v and recent and deja.get("version") == v:
+    if not forcer and v and recent and deja.get("schema") == VERTS_SCHEMA and deja.get("version") == v:
         print(f"tests déjà verts pour ce code ({deja.get('resultat', '')}, {deja.get('le', '')[:16]}) : pas rejoués", flush=True)
         return None
-    t = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:logging", "tests"], cwd=USINE,
-                       capture_output=True, text=True, env={**os.environ, "SQUABOT_DONNEES": str(DONNEES)})
-    fin = t.stdout.strip().splitlines()[-3:]
+    try:
+        t = subprocess.run([sys.executable, "-X", "faulthandler", "-m", "pytest", "-q", "-x", "-p", "no:logging", "tests"],
+                           cwd=USINE, capture_output=True, text=True, errors="replace", timeout=1200,
+                           env={**os.environ, "SQUABOT_DONNEES": str(DONNEES)})
+    except subprocess.TimeoutExpired:
+        return "Délai de la suite pytest dépassé (20 min), pas de feu vert"
+    fin = (t.stdout or "").strip().splitlines()[-3:]
     resume = fin[-1] if fin else ""
-    # 14/12 : « 672 passed » puis plantage d'une bibliothèque à la fermeture → refus à tort. La ligne de résultat fait foi.
-    vert = bool(re.search(r"\d+ passed", resume)) and not re.search(r"failed|error", resume)
-    if t.returncode != 0 and not vert: return " | ".join(fin)
-    if t.returncode != 0: print(f"suite verte ({resume[:60]}), sortie de pytest {t.returncode} ignorée", flush=True)
+    if t.returncode:
+        code = str(t.returncode)
+        if t.returncode < 0:
+            try: code += f" ({signal.Signals(-t.returncode).name})"
+            except (ValueError, AttributeError): pass
+        traces = (getattr(t, "stderr", "") or "").strip().splitlines()
+        diag = traces[:3] + traces[-8:] if len(traces)>11 else traces
+        return " | ".join([f"pytest sortie {code}", *fin, *diag])[:3000]
+    if not re.search(r"\b[1-9]\d* passed\b", resume) or re.search(r"\b(?:failed|errors?)\b", resume):
+        return "pytest sorti à 0 sans résumé de réussite valide : " + resume[:200]
+    if _version_code() != v:
+        return "Le code ou les règles du dépôt privé ont changé pendant la suite : aucun résultat mis en cache"
     TESTS_VERTS.parent.mkdir(parents=True, exist_ok=True)
-    TESTS_VERTS.write_text(json.dumps({"version": v, "le": datetime.now(timezone.utc).isoformat(),
-                                       "resultat": (fin[-1] if fin else "")[:80]}))
+    fd, tmp = tempfile.mkstemp(prefix=".tests-verts-", dir=TESTS_VERTS.parent)
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump({"schema": VERTS_SCHEMA, "version": v, "le": datetime.now(timezone.utc).isoformat(),
+                       "resultat": resume[:80]}, f)
+        os.replace(tmp, TESTS_VERTS)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
     return None
 
 

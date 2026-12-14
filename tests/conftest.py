@@ -6,6 +6,7 @@
    Chaque test a maintenant sa propre mémoire, vide, dans son dossier temporaire.
 2. Garde-fou : à la fin de la suite, tout fichier du dépôt privé modifié par les tests est nommé et la suite échoue.
 """
+import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -23,23 +24,41 @@ def _empreintes_isolees(tmp_path, monkeypatch):
 
 def _etat_prive():
     d = os.environ.get("SQUABOT_DONNEES")
-    if not d or not (Path(d) / ".git").exists(): return None
-    try:
-        r = subprocess.run(["git", "status", "--porcelain"], cwd=d, capture_output=True, text=True, timeout=60)
-        return set(r.stdout.splitlines())
-    except Exception:
+    if not d or not (Path(d) / ".git").exists():
         return None
+    def git(*arguments):
+        return subprocess.run(["git", *arguments], cwd=d, capture_output=True,
+                              check=True, timeout=60).stdout
+    statut = frozenset(l for l in git("status", "--porcelain=v1", "-z", "--untracked-files=all",
+                                     "--no-renames").split(b"\x00") if l)
+    args = ("--binary", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames")
+    # Deux vues distinctes : index → travail et HEAD → index. Le code d'état seul
+    # ne voit ni réécriture d'un fichier déjà sale ni modification annulée entre index/travail.
+    diff = (hashlib.sha256(git("diff", *args, "--")).hexdigest(),
+            hashlib.sha256(git("diff", "--cached", *args, "--")).hexdigest())
+    return statut, diff
 
 
 def pytest_sessionstart(session):
-    session.config._prive_avant = _etat_prive()
+    try:
+        session.config._prive_avant = _etat_prive()
+    except (OSError, subprocess.SubprocessError) as e:
+        pytest.exit(f"Impossible de lire l'état initial du dépôt privé ({type(e).__name__})", returncode=1)
 
 
 def pytest_sessionfinish(session, exitstatus):
     avant = getattr(session.config, "_prive_avant", None)
-    apres = _etat_prive()
-    if avant is None or apres is None: return
-    salis = sorted(apres - avant)
-    if salis:
-        print("\nTESTS QUI ÉCRIVENT DANS LE DÉPÔT PRIVÉ (à isoler dans tmp_path) :", ", ".join(l[3:] for l in salis[:12]))
+    if avant is None:
+        return
+    try:
+        apres = _etat_prive()
+    except (OSError, subprocess.SubprocessError):
+        apres = None
+    if apres != avant:
+        if apres is None:
+            detail = "état final illisible"
+        else:
+            changements = sorted(apres[0] ^ avant[0]) or sorted(apres[0] | avant[0])
+            detail = ", ".join(os.fsdecode(l[3:]) for l in changements[:12]) or "diff du contenu"
+        print("\nTESTS QUI ÉCRIVENT DANS LE DÉPÔT PRIVÉ (ou dépôt changé pendant le test) : " + detail)
         session.exitstatus = 1

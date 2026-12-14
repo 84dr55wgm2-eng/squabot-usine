@@ -1170,10 +1170,10 @@ def test_drama_mouvement_mesure(tmp_path):
     import subprocess
     from squabot import controle
     img = tmp_path / "i.png"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920", "-frames:v", "1", str(img)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-filter_threads", "1", "-f", "lavfi", "-i", "testsrc2=s=1080x1920", "-frames:v", "1", "-threads", "1", str(img)], check=True)
     mp4 = tmp_path / "v.mp4"
-    subprocess.run(["ffmpeg", "-v", "error", "-loop", "1", "-i", str(img), "-t", "4", "-vf",
-                    "zoompan=z='1+0.002*on':d=1:s=540x960:fps=30", "-pix_fmt", "yuv420p", str(mp4)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-filter_threads", "1", "-loop", "1", "-i", str(img), "-t", "4", "-vf",
+                    "zoompan=z='1+0.002*on':d=1:s=540x960:fps=30", "-pix_fmt", "yuv420p", "-threads", "1", str(mp4)], check=True)
     m = controle.mouvement_local(mp4)
     assert m is not None and m < controle.SEUIL_MOUVEMENT
     assert "mouvement_local(final)" in (ICI / "squabot/drama_h3.py").read_text()
@@ -9228,9 +9228,8 @@ def test_lanceur_sans_tests_rejoues(monkeypatch, tmp_path):
     T.returncode, T.stdout = 1, "FAILED tests/x.py\n1 failed\n"
     version[0] = {"usine": "a2", "donnees": {"recettes": "r2"}}
     assert "1 failed" in m.tests_verts() and _json.loads((tmp_path / "verts.json").read_text())["version"]["usine"] == "a1"
-    # 14/12 : « 672 passed » mais pytest quitte en erreur (plantage d'une bibliothèque à la fermeture) → lancement refusé
-    # deux fois à tort. Seule la ligne de résultat compte ; un échec, une erreur ou une sortie vide restent rouges.
-    for code, sortie, vert in ((-11, "x\n672 passed, 108 warnings in 373.74s (0:06:13)\n", True),
+    # 14/12 M1-15 : un résumé « passed » ne transforme pas un crash ou un garde-fou rouge en feu vert.
+    for code, sortie, vert in ((-11, "x\n672 passed, 108 warnings in 373.74s (0:06:13)\n", False),
                                (1, "1 failed, 671 passed in 300s\n", False), (2, "1 error in 3s\n", False),
                                (-11, "", False), (1, "671 passed, 1 error in 300s\n", False)):
         T.returncode, T.stdout = code, sortie
