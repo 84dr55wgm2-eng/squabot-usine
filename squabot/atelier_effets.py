@@ -297,10 +297,27 @@ def effets_pour_redacteur(n=80):        # 14/12 : à 42, les derniers par ordre 
     for f in sorted(EFFETS.glob("*.json"))[:n]:
         try:
             g = json.loads(f.read_text()); t = textes(g)
-            l.append(f"- {f.stem} : {g.get('description', '')} — paramètres {json.dumps(g.get('parametres', {}), ensure_ascii=False)}"
+            usage = (f" — quand : {g['quand']}" if g.get("quand") else "") + (f" — éviter : {g['eviter']}" if g.get("eviter") else "")
+            l.append(f"- {f.stem} : {g.get('description', '')}{usage} — paramètres {json.dumps(g.get('parametres', {}), ensure_ascii=False)}"
                      + (f" — À ÉCRIRE soi-même (sinon l'effet n'est pas monté) : {', '.join(t)}" if t else ""))
         except Exception: continue
     return ("EFFETS APPRIS (visuel {\"motion\": {\"modele\": \"<nom>\", …paramètres}}) :\n" + "\n".join(l)) if l else ""
+
+
+def ranger_quand(texte):
+    """14/12 : lignes « [GEMINI-QUAND] nom ; quand le prendre ; quand l'éviter » de Gemini → champs quand/eviter de chaque
+    effet appris (choix par intention). → noms des effets changés."""
+    faits = []
+    for l in str(texte or "").splitlines():
+        m = re.match(r"\s*\[GEMINI-QUAND\]\s*([\w-]+)\s*;\s*([^;]+?)\s*(?:;\s*(.+?))?\s*$", l)
+        if not m: continue
+        f = EFFETS / f"{m.group(1)}.json"
+        if not f.is_file(): continue
+        g = json.loads(f.read_text())
+        neuf = {"quand": m.group(2)[:160], **({"eviter": m.group(3)[:120]} if m.group(3) else {})}
+        if all(g.get(k) == v for k, v in neuf.items()): continue
+        g.update(neuf); f.write_text(json.dumps(g, ensure_ascii=False, indent=1) + "\n"); faits.append(m.group(1))
+    return faits
 
 
 def voulus():
