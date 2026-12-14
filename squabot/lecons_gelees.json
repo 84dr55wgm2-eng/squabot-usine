@@ -4696,5 +4696,23 @@
   "motif": "voix trop rapide",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "mot-fort-pas-couleur-du-fond": {
+  "id": "mot-fort-pas-couleur-du-fond",
+  "symptome": "Gemini (analyse LE BALLON) : mot fort vert sur une pelouse verte, illisible.",
+  "regle": "La couleur du mot fort n'est jamais de la même teinte qu'un fond saturé (écart de teinte > 0,12).",
+  "garde": "habillage_html.couleur_mot écarte les teintes du fond ; test test_mot_fort_pas_couleur_du_fond.",
+  "motif": "mot fort illisible sur le fond",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
+ },
+ "musique-pas-baissee-deux-fois": {
+  "id": "musique-pas-baissee-deux-fois",
+  "symptome": "Gemini (analyse LE BALLON) : musique inaudible (-29 dB sous la voix) et bruitages trop faibles.",
+  "regle": "Une vraie musique n'est baissée qu'une fois sous la voix (environ -21 dB) ; les bruitages restent audibles (gain 0,9).",
+  "garde": "son.mixer ; test test_musique_pas_baissee_deux_fois.",
+  "motif": "musique ou bruitages inaudibles",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

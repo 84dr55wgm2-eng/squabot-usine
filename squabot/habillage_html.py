@@ -198,6 +198,12 @@ def couleur_mot(fond_rgb, base=0):
     """Couleur du mot fort : celle de la vidéo (base) si elle ressort sur le fond, sinon la plus éloignée de la palette."""
     ordre = PALETTE[base:] + PALETTE[:base]
     if not fond_rgb: return ordre[0]
+    import colorsys
+    hf, _, sf = colorsys.rgb_to_hls(*[x / 255 for x in fond_rgb])
+    def meme_teinte(c):          # 14/12 (Gemini, LE BALLON : vert fluo sur pelouse) : même teinte qu'un fond coloré = illisible
+        h = colorsys.rgb_to_hls(*[x / 255 for x in _rgb(c)])[0]
+        return sf > 0.2 and min(abs(h - hf), 1 - abs(h - hf)) <= 0.12
+    ordre = [c for c in ordre if not meme_teinte(c)] or ordre
     for c in ordre:
         if _ecart(_rgb(c), fond_rgb) >= 0.35: return c
     return max(ordre, key=lambda c: _ecart(_rgb(c), fond_rgb))

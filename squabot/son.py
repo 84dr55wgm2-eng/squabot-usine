@@ -4,7 +4,9 @@ import subprocess
 from pathlib import Path
 import numpy as np, soundfile as sf
 
-MUSIQUE_SOUS_VOIX, MUSIQUE_PAUSE = 0.011, 0.026     # 06/12 puis 07/12 (créateur : « la musique est trop forte » ; viraux : musique faible)
+VOIX_RMS = 0.12              # niveau fixe de la voix au mixage
+GAIN_BRUITAGES = 0.9         # 14/12 (Gemini, LE BALLON : bruitages inaudibles) : 0,6 avant
+MUSIQUE_SOUS_VOIX, MUSIQUE_PAUSE = 0.011, 0.026     # 07/12 (créateur : « trop forte ») ; 14/12 : baissée UNE fois = -21 dB (avant encore x0,4 = -29 dB)     # 06/12 puis 07/12 (créateur : « la musique est trop forte » ; viraux : musique faible)
 NOTES = {"nappe-sombre": [55, 55.4, 82.4, 110.2], "pulsation-synthe": [73.4, 110, 146.8, 220],
          "tension-legere": [65.4, 98, 130.8, 196]}
 
@@ -95,7 +97,7 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
     if v.ndim > 1: v = v.mean(1)
     actif = v[np.abs(v) > 0.01]                                      # la voix d'abord : niveau fixe, quel que soit le moteur
     rms_voix = float(np.sqrt(np.mean(actif ** 2))) if len(actif) else 0.1
-    v = v * (0.12 / (rms_voix + 1e-9))
+    v = v * (VOIX_RMS / (rms_voix + 1e-9))
     v = np.clip(v, -0.98, 0.98)
     n = int(duree * sr); t = np.arange(n) / sr
     freqs = NOTES.get(musique, NOTES["nappe-sombre"])
@@ -106,6 +108,7 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
         r = np.clip((t - resolution) / 1.5, 0, 1)
         nappe = nappe * (1 - r) + r * sum(np.sin(2 * np.pi * f * 1.19 * t) for f in freqs) / len(freqs)
     nappe *= np.clip(t / 2, 0, 1) * (0.6 + 0.4 * t / duree) * 0.16 * np.clip((duree - t) / 0.8, 0, 1)
+    vraie_musique = False
     if fichier_musique:
         m = lire_audio(fichier_musique, sr)
         if len(m) > sr:
@@ -122,7 +125,7 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
             # voix, la musique descend à ≈ -18 dB (0,017) ; elle ne remonte que dans les vraies pauses
             m *= (MUSIQUE_PAUSE - (MUSIQUE_PAUSE - MUSIQUE_SOUS_VOIX) * parle) * np.clip(t / 0.6, 0, 1) * np.clip((duree - t) / 1.8, 0, 1)
             m *= gain_musique                    # 07/12 : retouche du monteur Gemini (« musique trop forte / trop basse »)
-            nappe = m
+            nappe = m; vraie_musique = True
     coups = np.zeros(n)
     # 04/12 (plan qualité, lot 1) : de VRAIS bruitages (Pixabay) au lieu des sons synthétiques : impact grave sur le mot fort,
     # montée (riser) dans les 2,5 s qui le précèdent, whoosh à chaque changement de plan
@@ -165,7 +168,10 @@ def mixer(voix_wav, sortie, duree, impacts, musique="nappe-sombre", resolution=N
     enveloppe = np.convolve(np.abs(vv), np.ones(2400) / 2400, "same")
     parle = np.clip(enveloppe / 0.04, 0, 1)                          # 1 quand la voix parle
     lisse = np.convolve(parle, np.ones(int(0.25 * sr)) / int(0.25 * sr), "same")
-    mix = vv + nappe * (1 - 0.6 * lisse) + coups * 0.6               # la musique s'efface encore sous les phrases
+    # 14/12 (leçon musique-pas-baissee-deux-fois) : la vraie musique est déjà baissée sous la voix plus haut ; seule la
+    # nappe synthétique s'efface encore sous les phrases
+    fond = nappe if vraie_musique else nappe * (1 - 0.6 * lisse)
+    mix = vv + fond + coups * GAIN_BRUITAGES
     mix = mix / (np.max(np.abs(mix)) + 1e-9) * 0.89
     tmp = str(sortie) + ".brut.wav"
     sf.write(tmp, np.stack([mix, mix], 1), sr)
