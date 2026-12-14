@@ -1,0 +1,21 @@
+{
+ "nom": "tableau-des-scores",
+ "description": "Bandeau de score façon retransmission, en haut de l'écran : à prendre dès que le script cite le score d'un match (3-1). Noms courts des deux équipes (« PSG », « OM »), scores entiers, et une étiquette courte (« FIN DU MATCH », « MI-TEMPS », « LIGUE 1 »). Couleurs et logos des clubs posés tout seuls.",
+ "parametres": {
+  "gauche": "PSG",
+  "droite": "OM",
+  "g": 1,
+  "d": 3,
+  "unite": "Fin du match"
+ },
+ "reglages": {
+  "cg": "#13203a",
+  "cd": "#13203a",
+  "tg": "#ffd60a",
+  "td": "#ffd60a"
+ },
+ "calque": true,
+ "html": "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\">\n<script src=\"gsap.min.js\"></script><style>\n@font-face{font-family:T;src:url(police.otf)}\nbody{margin:0}#root{position:relative;width:1080px;height:1920px;overflow:hidden;color:#fff;font-family:T,sans-serif;--a:{{couleur}}}\n.clip{position:absolute;inset:0;text-transform:uppercase}\n#bug{position:absolute;left:50%;top:230px;width:880px;height:168px;margin-left:-440px;display:grid;grid-template-columns:1fr 250px 1fr;\n border-radius:26px;overflow:hidden;box-shadow:0 18px 44px #000a,0 0 0 3px #ffffff22}\n.eq{display:flex;align-items:center;gap:16px;padding:0 22px;position:relative}\n.eq.g{background:linear-gradient(90deg,{{cg}},{{cg}}e8);justify-content:flex-start}\n.eq.d{background:linear-gradient(270deg,{{cd}},{{cd}}e8);justify-content:flex-end}\n.eq.g:before,.eq.d:after{content:\"\";position:absolute;top:0;bottom:0;width:14px;background:{{tg}}}\n.eq.g:before{left:0}.eq.d:after{right:0;background:{{td}}}\n.logo{height:112px;width:112px;object-fit:contain;filter:drop-shadow(0 4px 10px #0009)}\n.logo[src=\"\"]{display:none}\n.nom{font-size:58px;line-height:1;letter-spacing:.01em;white-space:nowrap;text-shadow:0 3px 8px #0008}\n.sc{background:#0b0f1a;display:flex;align-items:center;justify-content:center;gap:14px;font-size:104px;line-height:1}\n.sc b{display:inline-block;min-width:66px;text-align:center;font-weight:inherit}\n.sc em{font-style:normal;font-size:60px;opacity:.55}\n#unite{position:absolute;left:50%;top:398px;transform:translateX(-50%);background:var(--a);color:#0b0f1a;font-size:34px;\n padding:8px 26px;border-radius:0 0 18px 18px;letter-spacing:.06em;white-space:nowrap}\n</style>\n<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n<div class=\"clip\" data-start=\"0\" data-track-index=\"0\" data-duration=\"{{duree}}\">\n<div id=\"bug\">\n<div class=\"eq g\"><img class=\"logo\" src=\"{{logo_g}}\" alt=\"\"><span class=\"nom\">{{gauche}}</span></div>\n<div class=\"sc\"><b data-n=\"{{g}}\">0</b><em>–</em><b data-n=\"{{d}}\">0</b></div>\n<div class=\"eq d\"><span class=\"nom\">{{droite}}</span><img class=\"logo\" src=\"{{logo_d}}\" alt=\"\"></div>\n</div>\n<div id=\"unite\">{{unite}}</div>\n</div></div>\n<script>\nconst tl=gsap.timeline({paused:true});\nfunction fit(){for(const el of document.querySelectorAll('.nom')){el.style.fontSize='58px';const w=el.parentNode.clientWidth-(el.parentNode.querySelector('.logo:not([src=\"\"])')?150:44);\n if(el.scrollWidth>w)el.style.fontSize=Math.max(30,58*w/el.scrollWidth)+'px';}}\nfit();document.fonts.ready.then(fit);\nconst b=[...document.querySelectorAll('.sc b')],v=b.map(x=>Number(x.dataset.n));\ntl.from('#bug',{y:-260,duration:.32,ease:'back.out(1.6)'},0)\n  .from('.eq.g',{x:-120,opacity:0,duration:.25},.12).from('.eq.d',{x:120,opacity:0,duration:.25},.12)\n  .from('#unite',{y:-50,opacity:0,duration:.22},.3);\nb.forEach((el,k)=>{\n tl.to(el,{textContent:v[k],snap:{textContent:1},ease:'none',duration:.55},.35);\n if(v[k]>v[1-k]) tl.fromTo(el,{scale:1},{scale:1.28,color:k?'{{td}}':'{{tg}}',duration:.18,yoyo:true,repeat:1,ease:'power2.out'},.95);\n else if(v[k]<v[1-k]) tl.to(el,{opacity:.6,duration:.25},.95);\n});\nwindow.__timelines=window.__timelines||{};window.__timelines.motion=tl;\n</script></html>\n",
+ "quand": "Le score d'un match entre deux équipes (foot, basket, hockey, rugby…).",
+ "eviter": "Une comparaison qui n'est pas un score de match (salaires, titres, buts en carrière) : prendre duel-de-chiffres."
+}
