@@ -9949,7 +9949,7 @@ def test_mesures_quotidiennes(tmp_path):
     """13/12 (référentiel § 8, mission M1-14) : organisation/MESURES.md se remplit seul, une ligne par jour et par tableau,
     remplacée (pas doublée) si on relance le même jour."""
     import datetime
-    from squabot import mesures
+    from squabot import mesures, config
     (tmp_path / "organisation").mkdir(); (tmp_path / "savoir-faire" / "montage").mkdir(parents=True)
     (tmp_path / "savoir-faire" / "montage" / "a.yaml").write_text("confiance: essayee\n")
     t = ("# Mesures\n\n## Production (bilan)\n\n| Jour | A |\n|---|---|\n| 12/12 (09 → 12/12) | x |\n\n"
@@ -9962,8 +9962,11 @@ def test_mesures_quotidiennes(tmp_path):
     assert mesures.ligne_fiches(tmp_path, j) == "| 13/12 | 0 | 1 | 0 |"
     t3 = mesures.poser(t, "Compétences", mesures.ligne_fiches(tmp_path, j))
     assert "| 13/12 | 0 | 1 | 0 |" in t3.split("## Compétences")[1]
-    ordre = mesures.chaines("## Production\n\n| Jour | LE BALLON | WTF Club | Glitch2fou | Frigo Drama | Motifs |\n")
-    assert len(ordre) == 4 and len(set(ordre)) == 4
+    noms = [c["nom"] for c in config.comptes().values()][:4]
+    ordre = mesures.chaines("## Production\n\n| Jour | " + " | ".join(noms) + " | Motifs |\n")
+    assert len(ordre) == len(noms) and len(set(ordre)) == len(noms)
+    anciens = [(c.get("anciens_noms") or [c["nom"]])[0] for c in config.comptes().values()][:4]     # 14/12 : renommage
+    assert mesures.chaines("## Production\n\n| Jour | " + " | ".join(anciens) + " | Motifs |\n") == ordre
     assert mesures.ligne_production(aujourd_hui=j, ordre=ordre).count("|") == 7      # jour + 4 chaînes + motifs
 
 
@@ -10182,7 +10185,7 @@ def test_relais_fantome(tmp_path, monkeypatch):
     if prive.exists():
         monkeypatch.setattr(config, "RACINE", prive.parents[2])
         auto = prive.parents[2] / "organisation" / "AUTOMATISATIONS.md"
-        if auto.exists() and "Relais Squabot (à la place de Gemini)" in auto.read_text() and "🗑 désactivée" in auto.read_text().split("Relais Squabot (à la place de Gemini)")[1].split("\n")[0]:
+        if json.loads(prive.read_text()).get("qui") == "claude" and auto.exists() and "Relais Squabot (à la place de Gemini)" in auto.read_text() and "🗑 désactivée" in auto.read_text().split("Relais Squabot (à la place de Gemini)")[1].split("\n")[0]:
             assert not P.relais_actif(), "relais.json allume un relais dont la tâche est désactivée"
 
 

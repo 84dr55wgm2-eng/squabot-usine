@@ -9,6 +9,8 @@ def chaines(texte=None):
     sinon dans l'ordre de la configuration : aucun nom de chaîne écrit dans le code."""
     comptes = config.comptes()
     par_nom = {str(c.get("nom") or "").strip().lower(): k for k, c in comptes.items()}
+    for k, c in comptes.items():                                       # 14/12 : chaînes renommées, anciens tableaux toujours lus
+        for n in c.get("anciens_noms") or []: par_nom.setdefault(str(n).strip().lower(), k)
     if texte and "## Production" in texte:
         tete = next((l for l in texte.split("## Production", 1)[1].split("\n") if l.startswith("| Jour")), "")
         cols = [c.strip().lower() for c in tete.strip("|").split("|")[1:-1]]
