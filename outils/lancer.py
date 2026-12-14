@@ -78,8 +78,11 @@ def verifier_reseau(atelier):
         if not (d / ".git").exists(): continue
         _sh("git", "fetch", "-q", "origin", "main", cwd=d)
         # 07/12 : le journal des lancements, écrit par le lanceur lui-même, ne bloque jamais le lancement suivant
+        # 14/12 : relais.json et relais_chat_compte.json sont écrits seuls par le relais de Chat, comme le journal
+        auto = ("data/analyse/garantie.json", "data/analyse/lancements.jsonl", "livrables/",
+                "data/analyse/relais.json", "data/analyse/relais_chat_compte.json")
         sale = [l for l in _sh("git", "status", "--porcelain", cwd=d).stdout.splitlines()
-                if l[3:].strip() and not l[3:].startswith(("data/analyse/garantie.json", "data/analyse/lancements.jsonl", "livrables/")) and not l.startswith("??")]
+                if l[3:].strip() and not l[3:].startswith(auto) and not l.startswith("??")]
         if sale: pb.append(f"{nom} : modifications non commitées ({', '.join(l[3:] for l in sale[:4])})")
         local, distant = (_sh("git", "rev-parse", r, cwd=d).stdout.strip() for r in ("HEAD", "origin/main"))
         if local != distant and _sh("git", "merge-base", "--is-ancestor", "HEAD", "origin/main", cwd=d).returncode != 0:

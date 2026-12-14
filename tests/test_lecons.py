@@ -9241,6 +9241,25 @@ def test_lanceur_sans_tests_rejoues(monkeypatch, tmp_path):
                    for r in m.REGLES_DONNEES)          # 13/12 : Chat-Feuille écrit dans la feuille de route à toute heure
 
 
+def test_lanceur_ignore_les_compteurs_du_relais(monkeypatch, tmp_path):
+    """14/12 : le relais de Chat réécrit son compteur à chaque passage → « modifications non commitées » et lancement de la
+    vitrine refusé deux fois. Les fichiers que le relais écrit seul ne bloquent pas ; une vraie modification, si."""
+    import importlib.util, subprocess
+    from pathlib import Path
+    racine = Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("lancer_r", racine / "outils" / "lancer.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    for n in ("u", "d"): (tmp_path / n / ".git").mkdir(parents=True)
+    monkeypatch.setattr(m, "USINE", tmp_path / "u"); monkeypatch.setattr(m, "DONNEES", tmp_path / "d")
+    monkeypatch.setattr(m, "_gh", lambda *a, **k: None); monkeypatch.setattr(m, "tests_verts", lambda *a, **k: None)
+    statut = [""]
+    monkeypatch.setattr(m, "_sh", lambda *a, **k: subprocess.CompletedProcess(a, 0, statut[0] if "status" in a else "", ""))
+    statut[0] = " M data/analyse/relais_chat_compte.json\n M data/analyse/relais.json\n"
+    assert m.verifier_reseau("x.yml") == []
+    statut[0] = " M data/analyse/relais_chat_compte.json\n M comptes/wtfclub.yaml\n"
+    assert any("comptes/wtfclub.yaml" in p and "relais" not in p for p in m.verifier_reseau("x.yml"))
+
+
 def test_reponse_studio_sans_id_rattachee(monkeypatch, tmp_path, capsys):
     """13/12 : premier lot du flux Studio, 4 réponses en une minute dont 2 SANS « id » (un script GTA et un refus « faits
     divers ») : personne ne savait les ranger, leurs créneaux restaient en attente jusqu'à expirer. Un script sans id est
