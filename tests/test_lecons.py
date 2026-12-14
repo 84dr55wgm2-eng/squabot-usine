@@ -11186,3 +11186,79 @@ def test_negation_complete():
     assert [p["a"] for p in v["plans"]] == ["Il ne peut plus", "Il n'y a pas"]
     assert R.negation_complete({"script": "Il ne peut pas.\nIl n'a rien vu."}) == 0
     assert "negation_complete(v)" in inspect.getsource(R.completer)
+
+
+def test_accroche_punch_in_clip_continu(tmp_path, monkeypatch):
+    """Un seul plan source et un seul son, malgré les deux changements de cadrage."""
+    from squabot import fabrique as f, passages, suivi
+    import cv2
+
+    src = tmp_path / "source.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                    "testsrc2=s=180x320:r=30:d=6", "-c:v", "libx264", str(src)], check=True)
+    monkeypatch.setattr(f, "W", 180)
+    monkeypatch.setattr(f, "H", 320)
+    monkeypatch.setattr(f, "FPS", 30)
+    monkeypatch.setattr(f, "DEJA_VU", {})
+    monkeypatch.setattr(f, "ORIGINE", {})
+    monkeypatch.setattr(f, "TEMPS_SOURCE", {})
+    monkeypatch.setattr(f, "coupes", lambda *a: [])
+    monkeypatch.setattr(f, "debut_net", lambda _, d, __: d)
+    monkeypatch.setattr(f, "bords_noirs", lambda *a: None)
+    monkeypatch.setattr(passages, "corriger", lambda *a, **k: (0, None))
+    monkeypatch.setattr(passages, "zones_effacees", lambda *a, **k: [])
+    monkeypatch.setattr(passages, "flou_bande", lambda *a, **k: "")
+    monkeypatch.setattr(suivi, "axe", lambda *a, **k: (None, {}))
+    points = [(i / 10, .60, .53, .18, .36, .9) for i in range(37)]
+    monkeypatch.setattr(suivi, "suivre", lambda *a, **k: {
+        "instants": [p[0] for p in points], "pistes": [{"classe": "personne", "points": points}]})
+    monkeypatch.setenv("SQUABOT_ACCROCHE_CADREE", "1")
+    monkeypatch.setenv("SQUABOT_REGIE_SON", "1")
+    vis = {"debut": 0, "cale": True, "centre": [.5, .5], "rythme": False}
+    base = f.vertical(str(src), tmp_path, vis, 4.6)
+    f.DEJA_VU.clear()
+    out = f.vertical(str(src), tmp_path, {**vis, "_accroche_cadree": True}, 4.6)
+    assert out != base
+    assert f.ORIGINE[base] == f.ORIGINE[out] == (str(src), 0)
+    assert f.TEMPS_SOURCE[base] == f.TEMPS_SOURCE[out]
+    p = {"_id": "0", "_debut": 0., "_fin": 4.6, "type": "clip", "_cles": ["0.0"]}
+    assert len(f.decouper([p], clips={"0.0": (out, "source")})[0]["_sous"]) == 1
+    def frames(path):
+        cap = cv2.VideoCapture(path)
+        n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        data = []
+        for i in (15, 51, 60, 119):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, i)
+            ok, image = cap.read()
+            assert ok
+            data.append(image.astype(float))
+        cap.release()
+        return n, data
+    n, avant = frames(base)
+    m, apres = frames(out)
+    assert n == m
+    deltas = [abs(a-b).mean() for a, b in zip(avant, apres)]
+    assert max(deltas[0], deltas[1], deltas[3]) < 5 < deltas[2]
+
+
+@pytest.mark.parametrize("cas", ["court", "occlusion", "coupe", "hors_cadre", "duo"])
+def test_accroche_abstention(cas):
+    from squabot.accroche import choix
+
+    pts = [(i / 10, .5, .55, .18, .32, .9) for i in range(37)]
+    instants = [p[0] for p in pts]
+    pistes = [{"classe": "personne", "points": pts}]
+    mesure = {"instants": instants, "pistes": pistes}
+    assert choix(4.6, 30, mesure)[:3] == (54, 108, 1.35)
+    if cas == "court":
+        assert choix(2.2, 30, mesure) is None
+        return
+    if cas == "occlusion":
+        pistes[0]["points"] = [p for p in pts if not 2.3 < p[0] < 2.9]
+    elif cas == "coupe":
+        mesure["coupes"] = [2.1]
+    elif cas == "hors_cadre":
+        pistes[0]["points"] = [(t, .08, y, w, h, s) for t, _, y, w, h, s in pts]
+    else:
+        pistes.append({"classe": "personne", "points": [(t, .8, y, w, h, s) for t, _, y, w, h, s in pts]})
+    assert choix(4.6, 30, mesure) is None

@@ -781,11 +781,17 @@ def vertical(f, d, vis, duree):
         if not large:
             large, m2 = plusieurs_au_premier_plan(str(f), float(debut), duree)
             if large: mesure = m2; print(f"  cadre large : {m2['combien']} personnes de premier plan ne tiennent pas dans le vertical ({m2})", flush=True)
+    intro = (vis.get("_accroche_cadree") and os.environ.get("SQUABOT_ACCROCHE_CADREE") == "1"
+             and os.environ.get("SQUABOT_SUIVI") != "0" and duree > 2.2 and not large and not regie
+             and vit == lent_repli == 1 and tf is None and not vis.get("arret") and vis.get("cible_x") is None
+             and not zones_txt and not (vis.get("_lot_natif") and vis["_lot_natif"].permis)
+             and duree_media(src) - deb >= duree + .6)
     sortie = Path(d) / f"vertical8_{Path(f).stem}_{debut:g}_{duree:.1f}_{int(bool(vis.get('remplir')))}_{z:g}_{cx:g}_{cy:g}_{vit:g}_{tf}_{lent_repli:g}_{ETALONNAGE[0]}c2{'_large2' if large else ''}_s3{'_auto' if mesure and large else ''}{'_suit' + str(vis.get('cible_x')) if vis.get('cible_x') is not None and not large else ''}{'_arret' + str(vis.get('arret')) if vis.get('arret') else ''}{'_flou' if zones_txt else ''}.mp4"
     if zones_txt:
         signature = hashlib.sha1(repr(zones_txt).encode()).hexdigest()[:10]
         sortie = sortie.with_name(sortie.stem + "_" + signature + sortie.suffix)
     if src != str(f): sortie = sortie.with_name(sortie.stem + "_ef" + sortie.suffix)
+    if intro and vis.get("rythme", True): sortie = sortie.with_name(sortie.stem + "_baseacc" + sortie.suffix)
     preuve = None
     if regie:
         try:
@@ -949,7 +955,7 @@ def vertical(f, d, vis, duree):
             if ancien in AGRANDI: AGRANDI[str(sortie)] = AGRANDI.pop(ancien)
             if ancien in EFFACE: EFFACE[str(sortie)] = EFFACE.pop(ancien)
             if ancien in SUIVI: SUIVI[str(sortie)] = SUIVI.pop(ancien)
-        elif vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
+        elif not intro and vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
         # jamais relu en boucle (« rembobinage ») : s'il manque de la vidéo, la dernière image est tenue
         filtre += f",tpad=stop_mode=clone:stop_duration={duree + 1:.2f}"
         def _rendre(fl, delai):
@@ -988,6 +994,13 @@ def vertical(f, d, vis, duree):
             sortie.unlink(missing_ok=True)
             raise PassageInvalide(str(e)) from e
         PLANS_REGIE[str(sortie)] = {**preuve, "rendu": r_duree}
+    if intro and str(sortie) not in EFFACE:
+        from . import accroche as ac
+        avant = str(sortie)
+        sortie = Path(ac.rendre(avant, duree, FPS, W, H, z))
+        if str(sortie) != avant and avant in AGRANDI:
+            # La mesure de netteté ne doit pas présenter la base comme le plus gros crop.
+            AGRANDI[str(sortie)] = round(AGRANDI[avant] * min(1.35, 1.4 / z), 2)
     ORIGINE[str(sortie)] = (str(f), debut)
     if os.environ.get("SQUABOT_REGIE_SON") == "1" and vit == 1 and lent_repli == 1 and tf is None and not vis.get("arret"):
         if duree_media(src) - deb >= duree + 0.305:
@@ -1272,6 +1285,11 @@ def preparer_images(v, theme, dossier):
     for p in v["_plans"]:
         for k, vis in enumerate(visuels(p)):
             fichier, credit = None, None; AUTRES.clear()
+            if (p is v["_plans"][0] and p["_debut"] < .1 and len(visuels(p)) == 1
+                    and p.get("type") not in ("titre", "fiche", "compteur", "score")
+                    and not p.get("fleche") and not vis.get("motion")
+                    and p["_fin"] - p["_debut"] > 2.2):
+                vis = {**vis, "_accroche_cadree": True}
             if isinstance(vis.get("motion"), dict):
                 # 08/12 (créateur : montage 2026) : séquence de motion design (globe, barres, compteur, titre, versus…)
                 from . import motion, motion3d
