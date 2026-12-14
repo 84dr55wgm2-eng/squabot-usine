@@ -1,0 +1,15 @@
+{
+ "nom": "mots-chocs",
+ "description": "Rafale de mots dictée par les PTS de la voix, avec un accent final.",
+ "parametres": {
+  "mots": "3 à 5 mots horodatés"
+ },
+ "reglages": {},
+ "calque": true,
+ "temporel": true,
+ "laboratoire": true,
+ "html": "<!doctype html>\n<html lang=\"fr\"><meta charset=\"utf-8\">\n<style>\n@font-face{font-family:F;src:url(police.otf)}\n*{box-sizing:border-box}\nhtml,body,#root{margin:0;width:1080px;height:1920px;overflow:hidden;background:transparent}\n#sc,.mot{position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none}\n.mot{visibility:hidden;transform-origin:540px var(--y)}\ntext{font:900 133px F,Arial,sans-serif;fill:#fff;stroke:#15111c;stroke-width:7;\npaint-order:stroke fill;dominant-baseline:central;text-anchor:middle}\n</style><script src=\"gsap.min.js\"></script>\n<div id=\"root\" data-composition-id=\"motion\" data-start=\"0\" data-duration=\"{{duree}}\"\ndata-width=\"1080\" data-height=\"1920\" data-json=\"{{donnees}}\" style=\"--ac:{{couleur}}\">\n<div data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n<div id=\"sc\" aria-hidden=\"true\"></div>\n</div></div>\n<script>\nconst root=document.querySelector('#root');\nconst d=JSON.parse(root.dataset.json);\nconst tl=gsap.timeline({paused:true});\nwindow.__timelines=window.__timelines||{};\nwindow.__timelines.motion=tl;\nconst scene=document.querySelector('#sc'), ns='http:'+'//www.w3.org/2000/svg';\nd.mots.forEach((p,i)=>{\n  const el=document.createElementNS(ns,'svg'), txt=document.createElementNS(ns,'text');\n  el.classList.add('mot');\n  el.style.setProperty('--y',d.y+'px');\n  el.setAttribute('viewBox','0 0 1080 1920');\n  txt.setAttribute('x','540');txt.setAttribute('y',d.y);\n  txt.setAttribute('textLength',Math.min(503,380+14*p.mot.length));\n  txt.setAttribute('lengthAdjust','spacingAndGlyphs');\n  txt.textContent=p.mot;\n  const fin=i===d.mots.length-1;\n  if(fin)txt.style.fill='var(--ac)';\n  el.appendChild(txt);scene.appendChild(el);\n  tl.set(el,{visibility:'visible',scale:1},p.t/30);\n  if(fin)tl.to(el,{scale:1.25,duration:.15,ease:'power3.out'},p.t/30);\n  tl.set(el,{visibility:'hidden'},p.fin/30);\n});\ntl.set(root,{opacity:1},Number(root.dataset.duration)-0.00001);\n</script></html>",
+ "quand": "Accroche ou mot fort, si la voix a la cadence voulue.",
+ "eviter": "Aucune place hors du visage, pas de minutage validé ou mots trop lents.",
+ "inspiration": "caption-kinetic-slam"
+}

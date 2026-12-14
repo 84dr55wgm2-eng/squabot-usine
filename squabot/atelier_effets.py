@@ -205,8 +205,11 @@ def manque_calque(nom, m):
     return ""
 
 
-def rendre(gabarit, params, duree, sortie, couleur="#ffd60a", *, image=None, fond="#0b1020", polices=None):
+def rendre(gabarit, params, duree, sortie, couleur="#ffd60a", *, image=None, fond="#0b1020", polices=None, video=None, rapport=None):
     """Joue un effet appris (habillage/effets/<nom>.json). → mp4 ou None."""
+    if gabarit.get("temporel"):
+        from . import effets_temps
+        return effets_temps.rendre(gabarit,params,video,sortie,couleur,rapport=rapport)
     from .habillage_html import outil, ICI as POL
     outils = outil()
     if outils is None: return None

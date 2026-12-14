@@ -1,0 +1,15 @@
+{
+ "nom": "viseur-de-suivi",
+ "description": "Quatre angles ouverts et une étiquette qui suivent une piste du rendu.",
+ "parametres": {
+  "etiquette": "SUJET"
+ },
+ "reglages": {},
+ "calque": true,
+ "temporel": true,
+ "laboratoire": true,
+ "html": "<!doctype html>\n<html lang=\"fr\"><meta charset=\"utf-8\">\n<style>\n@font-face{font-family:F;src:url(police.otf)}\n*{box-sizing:border-box}\nhtml,body,#root{margin:0;width:1080px;height:1920px;overflow:hidden;background:transparent}\n#c,#e{position:absolute;inset:0 auto auto 0;visibility:hidden;pointer-events:none}\n#c i{position:absolute;width:26px;height:26px;border:0 solid var(--ac);white-space:nowrap;\nfilter:drop-shadow(0px 1px 2px #000)}\n#c i:nth-child(1){left:0;top:0;border-left-width:3px;border-top-width:3px}\n#c i:nth-child(2){right:0;top:0;border-right-width:3px;border-top-width:3px}\n#c i:nth-child(3){left:0;bottom:0;border-left-width:3px;border-bottom-width:3px}\n#c i:nth-child(4){right:0;bottom:0;border-right-width:3px;border-bottom-width:3px}\n#e{width:172px;height:86px;overflow:hidden;white-space:nowrap;display:grid;place-items:center;background:var(--ac);color:#fff;\nfont:900 23px F,Arial,sans-serif;letter-spacing:.02em;text-shadow:0 1px 4px #000,0 0 3px #000;\nborder-left:4px solid #fff;border-radius:2px;box-shadow:0 5px 15px #0005}\n</style><script src=\"gsap.min.js\"></script>\n<div id=\"root\" data-composition-id=\"motion\" data-start=\"0\" data-duration=\"{{duree}}\"\ndata-width=\"1080\" data-height=\"1920\" data-json=\"{{donnees}}\" style=\"--ac:{{couleur}}\">\n<div data-start=\"0\" data-duration=\"{{duree}}\" data-track-index=\"0\">\n<div id=\"c\"><i></i><i></i><i></i><i></i></div><div id=\"e\"></div>\n</div></div>\n<script>\nconst root=document.querySelector('#root');\nconst d=JSON.parse(root.dataset.json);\nconst tl=gsap.timeline({paused:true});\nwindow.__timelines=window.__timelines||{};\nwindow.__timelines.motion=tl;\nconst c=document.querySelector('#c'),e=document.querySelector('#e');\ne.textContent=d.etiquette;\nd.trame.forEach((p,i)=>{\n  const t=i/30;\n  if(!p){tl.set([c,e],{visibility:'hidden'},t);return}\n  const [x,y,w,h,lx,ly]=p;\n  tl.set(c,{x,y,width:w,height:h,visibility:'visible'},t);\n  tl.set(e,{x:lx,y:ly,visibility:'visible'},t);\n});\ntl.set(root,{opacity:1},Number(root.dataset.duration)-0.00001);\n</script></html>",
+ "quand": "Sujet identifié qui se déplace sur un plan continu.",
+ "eviter": "Piste perdue, trop large, au bord, coupure ou étiquette qui rencontre un visage.",
+ "inspiration": "tracking-in"
+}
