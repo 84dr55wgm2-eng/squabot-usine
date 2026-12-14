@@ -396,7 +396,9 @@ def preparer_clip(vis, cache, duree):
     try:                                  # textes lus à l'écran par la veille 𝕏 (repérer les sous-titres anglais)
         vu = config.RACINE / "data" / "x" / "vus" / vis["x"].rstrip("/").split("/")[-1].split("?")[0] / "vu.json"
         m = json.loads(vu.read_text()).get("medias", []) if vu.exists() else []
-        vis = {**vis, "_textes": (m[int(vis.get("media", 1)) - 1] if len(m) >= int(vis.get("media", 1)) else {}).get("textes_ecran") or []}
+        meta = m[int(vis.get("media", 1)) - 1] if len(m) >= int(vis.get("media", 1)) else {}
+        vis = {**vis, "_textes": meta.get("textes_ecran") or [],
+               "_indices_rythme": meta.get("rythme_indices") if vis.get("_producteur_rythme") else None}
     except Exception: pass
     try:                                  # 10/12 : un temps mort mesuré par l'assembleur de perception n'est jamais monté
         from . import perception
@@ -730,6 +732,12 @@ def vertical(f, d, vis, duree):
     if regie:
         try:
             sha = rp.empreinte(f)
+            producteur = vis.get("_producteur_rythme")
+            if producteur is not None:
+                # Même clip local, avant tout effacement, ralenti ou filtre de rythme.
+                # Une piste déjà montée ne peut jamais signer les images de la source.
+                registre = producteur.obtenir(f, total, dim, sar, vis.get("_indices_rythme"),
+                                              (debut, min(total, debut + duree * vit)))
             evts = rp.evenements(registre, sha, total)
             if rp.numero(vis.get("debut")) and vis.get("cale"):
                 voulu = rp.mapping(vis["debut"], vit, ral, None if vis.get("cadre") == "large" else vis.get("temps_fort"), vis.get("arret"), FPS)
@@ -1239,9 +1247,12 @@ def preparer_images(v, theme, dossier):
     clips = {}                               # clé -> mp4 vertical (vidéos réelles)
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
-    from . import rythme_preuve as rp
     compte_regie = config.comptes().get(v.get("compte"), {})
-    registre_rythme = rp.lire(dossier) if compte_regie.get("rythme_preuve") is True else None
+    producteur_rythme = None
+    if compte_regie.get("rythme_preuve") is True:
+        from .rythme_source import Registre
+        producteur_rythme = Registre(dossier)
+    registre_rythme = producteur_rythme.sources if producteur_rythme else None
     from .restauration_native import Lot
     # 14/12 : agrandissement natif sur carte, mis en service pas à pas (fiche de la vidéo, compte, ou atelier d'essai)
     lot, visees = Lot(bool(v.get("agrandissement_natif") or compte_regie.get("agrandissement_natif")
@@ -1316,7 +1327,7 @@ def preparer_images(v, theme, dossier):
                 if n_clips == 1 and p.get("_arret_t") is not None:
                     fl = p["fleche"]; d_arret = 1.0 if fl.get("arret") is True else min(1.1, max(0.6, float(fl["arret"])))
                     vis = {**vis, "arret": [round(max(0.0, p["_arret_t"] - p["_debut"]), 2), round(d_arret, 2)]}
-                r = preparer_clip({**vis, "_registre_rythme": registre_rythme, "_lot_natif": lot}, cache,
+                r = preparer_clip({**vis, "_registre_rythme": registre_rythme, "_producteur_rythme": producteur_rythme, "_lot_natif": lot}, cache,
                                   (p["_fin"] - p["_debut"]) / n_clips)
                 if r and r.get("clip") in EFFACE and "_y_efface" not in p:
                     # 11/12 (créateur) : notre sous-titre se pose là où celui de la source a été effacé, à sa taille
@@ -1369,7 +1380,7 @@ def preparer_images(v, theme, dossier):
                 if mp4:
                     import numpy as np
                     pris_stock.add(info[0]); cle = f"{p['_id']}.{k}"
-                    try: clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True), "_registre_rythme": registre_rythme, "_lot_natif": lot},
+                    try: clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True), "_registre_rythme": registre_rythme, "_producteur_rythme": producteur_rythme, "_lot_natif": lot},
                                          p["_fin"] - p["_debut"])
                     except PassageInvalide as e: print("  vidéo libre écartée :", e, flush=True); clip = None
                 if mp4 and clip:
