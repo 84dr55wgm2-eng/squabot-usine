@@ -16,6 +16,13 @@ W, H = 512, 288
 SCENES = {"but": (30, 61), "arret": (47, 74), "temps_mort": None, "pan": None, "flash": None, "coupe": None}
 
 
+def _ancrer(tmp_path, f, ancien_sha=False):
+    sha = "0"*64 if ancien_sha else rp.empreinte(f)
+    a = {"id": "objet-visuel-1", "origine": "relecture-image", "hors_habillage": True,
+         "zone": [.28, .28, .82, .68]}
+    (tmp_path / "rythme-ancrages.json").write_text(json.dumps({"version": 1, "sources": {sha: [a]}}))
+
+
 def _clip(p, cas):
     rng = np.random.default_rng(198)
     bg = np.full((H, W), 58, np.uint8)
@@ -25,7 +32,7 @@ def _clip(p, cas):
     # Fond synthétique texturé; marquage et cage à droite de l'action.
     cv2.line(bg, (373, 91), (373, 191), 138, 2)
     cv2.rectangle(bg, (373, 95), (430, 173), 138, 1)
-    debut, fin = SCENES[cas] or (30, 61)
+    debut, fin = SCENES.get(cas) or (30, 61)
     w = []
     for f in range(150):
         im = bg.copy()
@@ -34,6 +41,10 @@ def _clip(p, cas):
             cv2.circle(im, (192 + 6*k, 113+k), 12, 233, -1)
         elif cas == "arret":
             cv2.rectangle(im, (349-6*k, 124+int(k*.8)), (373-6*k, 146+int(k*.8)), 219, -1)
+        elif cas == "cartouche":
+            x = 116 + 4 * max(0, min(f - 56 + 1, 26))
+            cv2.rectangle(im, (x,121), (x+48,149), 203, -1)
+            cv2.putText(im, "LIVE", (x+3,141), cv2.FONT_HERSHEY_SIMPLEX, .55, 25, 1)
         elif cas == "pan":
             im = np.roll(im, k*3, axis=1)
         elif cas == "flash" and debut <= f < debut+4:
@@ -62,6 +73,8 @@ def fabriquer_clip(tmp_path):
 def test_m135_trois_clips_et_controles(cas, tmp_path, fabriquer_clip):
     f = fabriquer_clip(cas)
     start = monotonic()
+    if SCENES[cas]:
+        _ancrer(tmp_path, f)   # géométrie seulement ; aucune seconde utile fournie au détecteur
     r = rs.Registre(tmp_path)
     total, dim, sar = rp.video(f)
     ident = rp.empreinte(f)
@@ -130,6 +143,7 @@ def test_m135_alimentation_dans_vertical_avant_le_rendu(tmp_path, fabriquer_clip
         assert cmd[0] != "ffmpeg" or "rawvideo" in cmd
         return vrais(cmd, **kw)
     monkeypatch.setattr(subprocess, "run", pas_de_rendu)
+    _ancrer(tmp_path, src)
     prod = rs.Registre(tmp_path)
     fabrique.DEJA_VU.clear()
     with pytest.raises(fabrique.PassageInvalide, match="geste"):
@@ -146,6 +160,7 @@ def test_m135_long_seek_mesure_les_pts_absolus(tmp_path, fabriquer_clip):
                     str(dest)], check=True, timeout=20)
     total = rp.video(dest)[0]
     assert total > rs.MAX_SECONDES
+    _ancrer(tmp_path, dest)
     prod = rs.Registre(tmp_path)
     ev = prod.obtenir(dest, *rp.video(dest), passage=(23.9, 26))[rp.empreinte(dest)]
     assert len(ev) == 1, prod.observations
@@ -177,6 +192,8 @@ def test_m135_trois_rendus_reels_sans_zoom_ni_coupe(tmp_path, fabriquer_clip, mo
     monkeypatch.setattr(fabrique, "dans_le_clip", lambda f,t,d,v,r,*a: (t,r))
     fabrique.DEJA_VU.clear()
     fabrique.PLANS_REGIE.clear()
+    if SCENES[cas]:
+        _ancrer(tmp_path, src)
     prod = rs.Registre(tmp_path)
     f = fabrique.vertical(src, tmp_path, {"debut": .4, "cale": True, "rythme": True,
                                           "_registre_rythme": {}, "_producteur_rythme": prod}, 3.4)
@@ -185,3 +202,27 @@ def test_m135_trois_rendus_reels_sans_zoom_ni_coupe(tmp_path, fabriquer_clip, mo
     assert len(r) == 1 and r[0]["zooms"] == []
     assert r[0]["sous_source"] == pytest.approx([.4, 3.8])
     assert rp.video(f)[1] == (144, 256)
+
+def test_m135_cartouche_reste_candidat_pixels(tmp_path, fabriquer_clip):
+    f = fabriquer_clip("cartouche")
+    _ancrer(tmp_path, f, ancien_sha=True)
+    r = rs.Registre(tmp_path)
+    ident = rp.empreinte(f)
+    r.obtenir(f, *rp.video(f), indices={"sha256": ident, "suivi": [2], "instants": [2]})
+    assert r.observations[ident]["etat"] == "candidat_non_certifie"
+    assert len(r.observations[ident]["candidats"]) == 1
+    assert rp.evenements(rp.lire(tmp_path), ident, rp.video(f)[0]) == []
+
+
+def test_m135_un_geste_avant_et_apres_revocation_ancrage(tmp_path, fabriquer_clip):
+    f = fabriquer_clip("but")
+    ident = rp.empreinte(f)
+    _ancrer(tmp_path, f)
+    r = rs.Registre(tmp_path)
+    r.obtenir(f, *rp.video(f))
+    assert rp.lire(tmp_path)[ident][0]["ancrage_relecture"] == "objet-visuel-1"
+    (tmp_path / "rythme-ancrages.json").unlink()
+    relecture = rs.Registre(tmp_path)
+    relecture.obtenir(f, *rp.video(f))
+    assert rp.lire(tmp_path)[ident] == []
+    assert relecture.observations[ident]["etat"] == "candidat_non_certifie"

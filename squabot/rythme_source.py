@@ -16,7 +16,8 @@ import time
 
 from . import rythme_preuve as rp
 
-METHODE = "pts-local-v1"
+METHODE = "pts-ancre-v2"
+ANCIENNES_MESURES = {"pts-local-v1", METHODE}
 W, H = 256, 144
 MAX_IMAGES, MAX_SECONDES, MAX_SOURCES = 720, 20, 12
 BUDGET = 26
@@ -193,11 +194,12 @@ def mesure(f, total, dim, sar, auxiliaires=None, fenetre=None):
                    ((i0,i,pas[i][1]), (max(i0,milieu-1),milieu,pas[milieu][1]), (j,j1,pas[j][1]),
                     (i0,j1,union))):
             continue
-        evenements.append({"id": f"m135-{round(ts[i]*1000)}-{round(ts[j1]*1000)}", "type": "geste", "origine": "vision-verifiee", "preuve": True,
+        evenements.append({"id": f"m135-{round(ts[i]*1000)}-{round(ts[j1]*1000)}",
                            "debut": ts[i], "fin": ts[j1], "mesure": METHODE,
+                           "zone": [union[0]/W, union[1]/H, union[2]/W, union[3]/H],
                            "images": [i, j1], "observations_contigues": j - i + 1})
     # Aucun épisode sémantique / box « tous sujets » produit automatiquement.
-    return sorted(evenements, key=lambda e: e["debut"]), {"etat": "observe" if evenements else "abstention", "methode": METHODE,
+    return sorted(evenements, key=lambda e: e["debut"]), {"etat": "candidats" if evenements else "abstention", "methode": METHODE,
                        "images": len(ts), "plages_candidates": len(sections),
                        "indications": {k: len(v) for k, v in (auxiliaires or {}).items()}}
 
@@ -213,16 +215,66 @@ def _indices(source, ident, total):
     return r
 
 
+def _lire_ancrages(dossier):
+    """Seule une relecture source indépendante peut distinguer sujet et habillage.
+    Fichier local d'opérateur, séparé des scripts, du rendu et des sorties de modèle.
+    """
+    try:
+        a = json.loads((Path(dossier) / "rythme-ancrages.json").read_text())
+        if isinstance(a, dict) and a.get("version") == 1 and isinstance(a.get("sources"), dict):
+            return a["sources"]
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def _confirmer(candidats, ancrages):
+    if not isinstance(ancrages, list):
+        return []
+    valides = []
+    for a in ancrages[:32]:
+        if not isinstance(a, dict) or a.get("origine") != "relecture-image" or a.get("hors_habillage") is not True:
+            continue
+        ident, z = a.get("id"), a.get("zone")
+        if not isinstance(ident, str) or not re.fullmatch(r"[a-zA-Z0-9._:-]{1,64}", ident):
+            continue
+        if not isinstance(z, list) or len(z) != 4 or not all(map(rp.numero, z)):
+            continue
+        x, y, X, Y = z
+        if 0 <= x < X <= 1 and 0 <= y < Y <= 1 and (X-x)*(Y-y) <= .42:
+            valides.append((ident, z))
+    resultat = []
+    for e in candidats:
+        x, y, X, Y = e["zone"]
+        ok = [(ident, zone) for ident, zone in valides
+              if zone[0] <= x and zone[1] <= y and zone[2] >= X and zone[3] >= Y]
+        if len(ok) == 1:
+            resultat.append({**e, "type": "geste", "origine": "vision-verifiee", "preuve": True,
+                             "ancrage_relecture": ok[0][0]})
+    return resultat
+
+
+def _manuelles(sources):
+    return {sha: [e for e in ev if not isinstance(e, dict) or e.get("mesure") not in ANCIENNES_MESURES]
+            for sha, ev in sources.items() if isinstance(ev, list)}
+
+
 class Registre:
     """Un objet par fabrication. Le SHA lie une observation aux octets effectivement montés."""
 
     def __init__(self, dossier):
         self.dossier = Path(dossier)
         self.chemin = self.dossier / "rythme-preuve.json"
-        self.sources = rp.lire(dossier)
+        existantes = rp.lire(dossier)
+        self.sources = _manuelles(existantes)
+        self.ancrages = _lire_ancrages(self.dossier)
         self.faits = {}
         self.observations = {}
         self.depense = 0.
+        if self.sources != existantes:
+            # On recalcule l'automatique à chaque fabrication et on révoque le
+            # brouillon v1 ou les observations dont l'ancrage n'existe plus.
+            self._ecrire()
 
     def obtenir(self, fichier, total, dim, sar, indices=None, passage=None):
         p = Path(fichier)
@@ -240,9 +292,15 @@ class Registre:
             if p.stat().st_size > 120 * 1024 * 1024:
                 raise NonEvaluable("fichier_hors_budget")
             empreinte_avant = rp._version(p)
-            ev, etat = mesure(p, total, dim, sar, _indices(indices, ident, total), fenetre)
+            candidats, etat = mesure(p, total, dim, sar, _indices(indices, ident, total), fenetre)
             if rp._version(p) != empreinte_avant or rp.empreinte(p) != ident:
                 raise NonEvaluable("source_changee")
+            # Relire l'ancrage de l'opérateur après le décodage; aucun champ du script n'est accepté ici.
+            self.ancrages = _lire_ancrages(self.dossier)
+            ev = _confirmer(candidats, self.ancrages.get(ident))
+            etat["candidats"] = candidats
+            if candidats:
+                etat["etat"] = "observe" if ev else "candidat_non_certifie"
         except (NonEvaluable, OSError, ImportError, subprocess.SubprocessError) as e:
             ev = []
             etat = {"etat": "non_evaluable", "methode": METHODE,
@@ -256,7 +314,7 @@ class Registre:
             self._ecrire()
         except OSError:
             # Un cache non inscriptible ne transforme pas une observation non persistée en preuve.
-            self.sources = rp.lire(self.dossier)
+            self.sources = _manuelles(rp.lire(self.dossier))
         return self.sources
 
     def _ecrire(self):
@@ -267,17 +325,22 @@ class Registre:
         verrou.parent.mkdir(exist_ok=True)
         with verrou.open("a") as l:
             fcntl.flock(l, fcntl.LOCK_EX)
-            courant = rp.lire(self.dossier)
+            courant = _manuelles(rp.lire(self.dossier))
+            par_source = {}
             avant = json.loads(self.chemin.read_text()) if self.chemin.exists() else {}
             for (ident, _), ev in self.faits.items():
-                precedent = courant.get(ident, [])
-                humains = [x for x in precedent if not isinstance(x, dict) or x.get("mesure") != METHODE]
-                automatiques = [x for x in precedent if isinstance(x, dict) and x.get("mesure") == METHODE]
+                humains = courant.get(ident, [])
+                automatiques = par_source.setdefault(ident, [])
                 for nouveau in ev:
                     if not any(nouveau["debut"] < x["fin"] and nouveau["fin"] > x["debut"] for x in automatiques):
                         automatiques.append(nouveau)
                 # Aucune borne automatique concurrente avec une relecture déjà validée.
-                courant[ident] = humains if any(rp.protege(x) for x in humains) else humains + automatiques
+                courant.setdefault(ident, humains)
+            ancrages = _lire_ancrages(self.dossier)
+            for ident, auto in par_source.items():
+                # Une relecture de geste ou de détail du contrat existant garde priorité.
+                if not any(rp.protege(x) for x in courant[ident]):
+                    courant[ident].extend(_confirmer(auto, ancrages.get(ident)))
             observe = {**(avant.get("observations") or {}), **self.observations}
             charge = {**avant, "version": rp.VERSION, "sources": courant, "observations": observe}
             texte = json.dumps(charge, ensure_ascii=False, allow_nan=False, sort_keys=True, indent=2) + "\n"
