@@ -4146,6 +4146,11 @@ def test_passages_choisis_respectes():
     assert passerelle.recouvrements(v) and "plans 1 et 2" in passerelle.recouvrements(v)[0]
     v["plans"][1]["visuels"][0]["debut"] = 30.0
     assert passerelle.recouvrements(v) == []
+    # 14/12 (relais de Chat) : Chat ne corrige pas un recouvrement, même avec deux réécritures → le calcul le décale
+    v["plans"][1]["visuels"][0]["debut"] = 13.3
+    faits = passerelle.recouvrements(v, reparer=True)
+    assert faits and "décalé" in faits[0] and passerelle.recouvrements(v) == []
+    assert v["plans"][1]["visuels"][0]["debut"] >= 13.3
     assert 'v["passages_exacts"] = True' in open("squabot/passerelle.py", encoding="utf-8").read()
     src = open("squabot/fabrique.py", encoding="utf-8").read()
     assert 'exact = (v.get("passages_exacts") or' in src and "n_clips == 1 and not exact and not vis.get(\"rappel\")" in src

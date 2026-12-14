@@ -2113,11 +2113,13 @@ def diagnostic(s=None):
     print("  paragraphes mentionnant le 5 décembre :", len(anc), "dont dans les consignes :", len([n for n in anc if k is not None and n <= k]), flush=True)
 
 
-def recouvrements(v, debit=2.9):
+def recouvrements(v, debit=2.9, reparer=False):
     """10/12 (vidéo « il marque et s'excuse auprès de Ronaldo », jetée) : deux plans prenaient le même clip à 11 s et
     13,3 s ; le monteur ne remontre jamais un passage, il a donc repoussé le second, puis tous les suivants, et la voix
     ne décrivait plus l'image. → les paires de plans dont les passages du même clip se recouvrent (durée estimée au
-    débit de la voix), à corriger AVANT d'envoyer."""
+    débit de la voix), à corriger AVANT d'envoyer.
+    14/12 (relais de Chat) : Chat ne corrige pas ce défaut même avec deux réécritures. reparer=True décale le second
+    passage juste après le premier (le contrôle du clip vérifie ensuite qu'il reste dans le clip) → liste des décalages."""
     texte, pos, plans, out = str(v.get("script") or ""), 0, v.get("plans") or [], []
     debuts = []
     for p in plans:
@@ -2130,10 +2132,18 @@ def recouvrements(v, debit=2.9):
         duree = max(1.0, len(texte[debuts[k]:fin].split()) / debit) + float(p.get("pause") or 0)
         vs = [w for w in p.get("visuels") or [] if isinstance(w, dict) and w.get("x") and isinstance(w.get("debut"), (int, float)) and not w.get("rappel")]
         for w in vs:
-            d0, d1 = float(w["debut"]), float(w["debut"]) + duree / len(vs) * max(1.0, float(w.get("vitesse") or 1))
-            for (x, a0, a1, j) in pris:
-                if x == w["x"] and d0 < a1 - 0.3 and d1 > a0 + 0.3:
-                    out.append(f"plans {j + 1} et {k + 1} : même clip, passages {a0:.1f}-{a1:.1f} s et {d0:.1f}-{d1:.1f} s qui se recouvrent")
+            long = duree / len(vs) * max(1.0, float(w.get("vitesse") or 1))
+            d0 = float(w["debut"]); d1 = d0 + long
+            for _ in range(len(pris) + 1):
+                gene = [(j, a0, a1) for (x, a0, a1, j) in pris if x == w["x"] and d0 < a1 - 0.3 and d1 > a0 + 0.3]
+                if not gene: break
+                j, a0, a1 = gene[0]
+                if not reparer:
+                    out.extend(f"plans {j + 1} et {k + 1} : même clip, passages {b0:.1f}-{b1:.1f} s et {d0:.1f}-{d1:.1f} s qui se recouvrent"
+                               for (j, b0, b1) in gene)
+                    break
+                ancien, d0 = d0, round(max(a1 for (_, _, a1) in gene) + 0.1, 1); d1 = d0 + long; w["debut"] = d0
+                out.append(f"plan {k + 1} décalé de {ancien:.1f} à {d0:.1f} s (recouvrait le plan {j + 1})")
             pris.append((w["x"], d0, d1, k))
     return out
 
