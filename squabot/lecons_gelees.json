@@ -4651,5 +4651,14 @@
   "motif": "flou géant sur l'image",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "niche-et-nom-a-jour": {
+  "id": "niche-et-nom-a-jour",
+  "symptome": "Après le changement de niche (12/12) et de nom (14/12) de trois chaînes, 6 vidéos de cuisine et de jeux vidéo restaient programmées sur Fame et Stream Actu, et 11 vidéos déjà programmées montraient encore « WTF CLUB » ou « GLITCH2FOU » à l'écran (lu au texte sur les vidéos).",
+  "regle": "Une vidéo de l'ancienne niche d'une chaîne est hors sujet (jetée, retirée de YouTube). Une vidéo fabriquée avant le changement de nom de sa chaîne (« renomme_le » de la fiche, UTC) est refaite avec le bon nom ; déjà programmée, elle est remplacée par une nouvelle version.",
+  "garde": "qualite.controler (ancienne niche = hors sujet grave ; fabriquée avant renomme_le = à refaire) + videos ci-dessous refaites par publier.refaire_audites",
+  "motif": "ancienne niche|ancien nom de la cha",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

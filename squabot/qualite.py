@@ -129,6 +129,19 @@ def controler(v, autres=()):
     if v.get("refus"): return [v["refus"]], []
     if v.get("type") == "compilation": return controler_compilation(v)
     bloq, cons = [], []
+    # 14/12 (leçon niche-et-nom-a-jour) : vidéo de l'ancienne niche programmée sur la chaîne qui en a changé = hors sujet ;
+    # vidéo fabriquée avant le changement de nom de la chaîne = ancien nom à l'écran, à refaire
+    try:
+        from . import niche
+        th = niche.theme(v.get("compte")) if v.get("compte") else None
+        if th and v.get("theme") and v["theme"] != th:
+            bloq.append(f"hors sujet : vidéo de l'ancienne niche « {v['theme']} » (la chaîne parle maintenant de « {th} »)")
+        ren = str((config.comptes().get(v.get("compte")) or {}).get("renomme_le") or "")
+        if (ren and v.get("fabriquee_le") and v.get("statut") in ("prete", "envoyee", "a_valider", "a_verifier")
+                and str(v["fabriquee_le"])[:16] < ren[:16]):   # à refabriquer : la date sera refaite
+            bloq.append(f"ancien nom de la chaîne possible à l'écran : fabriquée le {str(v['fabriquee_le'])[:16]}, chaîne renommée le {ren[:16]} (UTC)")
+    except Exception as e:
+        cons.append(f"niche et nom de la chaîne non vérifiés ({e})")
     script = (v.get("script") or "").strip()
     lignes = [l.strip() for l in script.split("\n") if l.strip()]
     n = len(script.split())

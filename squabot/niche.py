@@ -234,6 +234,7 @@ FICHE = {   # clé d'une fiche comptes/<cid>.yaml → (« neutre » ou « revoir
     "nom": ("neutre", "nom affiché ; un changement de nom garde l'ancien dans anciens_noms"),
     "agrandissement_natif": ("neutre", "passages étirés > ×2 agrandis sur carte (14/12, essai Khazri vérifié à l'image)"),
     "anciens_noms": ("neutre", "noms d'avant, pour reconnaître la chaîne dans les vieux textes"),
+    "renomme_le": ("neutre", "date UTC du dernier changement de nom : une vidéo fabriquée avant est refaite (leçon niche-et-nom-a-jour)"),
     "theme": ("neutre", "la niche elle-même"),
     "langue": ("neutre", "langue de la chaîne"), "registre": ("neutre", "registre de langue"),
     "accent": ("neutre", "accent de la voix"), "actif": ("neutre", "chaîne en service"),
