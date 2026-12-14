@@ -1,0 +1,22 @@
+{
+ "nom": "compteur-argent",
+ "description": "Montant financier fourni par le rédacteur (entier 1–9999), unité € / k € / M € / Md €. Aucun chiffre ne vient du gabarit.",
+ "parametres": {
+  "montant": 72,
+  "unite": "M €",
+  "legende": "ARGENT EN JEU"
+ },
+ "reglages": {
+  "dy": 0,
+  "echelle": 0.62,
+  "fond": "#0b1020"
+ },
+ "calque": true,
+ "laboratoire": true,
+ "cadre_strict": {
+  "haut": 420,
+  "hauteur": 400,
+  "duree_min": 1.5
+ },
+ "html": "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><script src=\"gsap.min.js\"></script>\n<style>\n@font-face{font-family:T;src:url(police.otf)}\n*{box-sizing:border-box}\nbody{margin:0}\n#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:T,sans-serif;color:#fff;--a:{{couleur}};--fond:{{fond}}}\n.clip{position:absolute;inset:0}\n.card{position:absolute;left:40px;top:calc(420px + {{dy}}px);width:1000px;height:400px;transform:scale({{echelle}});transform-origin:50% 0;overflow:hidden;border:3px solid #fff4;border-radius:42px;padding:36px 54px;background:linear-gradient(#000d,#000b),var(--fond);isolation:isolate}\n.card::before{content:\"\";position:absolute;left:0;top:0;bottom:0;width:14px;background:var(--a)}\n.kicker{font-size:55px;line-height:1.12;letter-spacing:4px;margin:0 0 18px;white-space:nowrap}\n.kicker::before{content:\"\";display:inline-block;width:24px;height:24px;border-radius:8px;background:var(--a);margin-right:20px;vertical-align:.16em}\n.texte{display:block;width:100%;white-space:nowrap;line-height:1.10}\n.value{display:flex;align-items:baseline;gap:24px;font-size:148px;line-height:1.08;white-space:nowrap;font-variant-numeric:tabular-nums}.unit{font-size:70px}.barre{margin-top:19px;height:13px;background:#ffffff30;border-radius:10px}.barre b{display:block;height:13px;background:var(--a);border-radius:10px;transform-origin:left}.content{overflow:hidden}</style>\n<div id=\"root\" data-composition-id=\"motion\" data-width=\"1080\" data-height=\"1920\" data-start=\"0\" data-duration=\"{{duree}}\">\n<div class=\"clip\" data-start=\"0\" data-track-index=\"0\" data-duration=\"{{duree}}\"><div class=\"card\"><div class=\"kicker texte\" data-fit=\"55\">{{legende}}</div><div class=\"content\"><div class=\"value\"><span id=\"nombre\" data-n=\"{{montant}}\">0</span><span class=\"unit\">{{unite}}</span></div></div><div class=\"barre\"><b></b></div></div></div></div>\n<script>\nconst tl=gsap.timeline({paused:true}), root=document.querySelector('.card');\nfunction fit(){\n for(const el of document.querySelectorAll('[data-fit]')){\n  el.style.fontSize=el.dataset.fit+'px';\n  for(let i=0;i<4 && el.scrollWidth>el.clientWidth;i++){\n   el.style.fontSize=(parseFloat(el.style.fontSize)*el.clientWidth/el.scrollWidth*.98)+'px';\n  }\n }\n}\nfit(); document.fonts.ready.then(fit);\nconst nombre=document.querySelector('#nombre'), n=Number(nombre.dataset.n), a={v:0};\ntl.from(root,{opacity:0,duration:.16},0)\n .fromTo('.barre b',{scaleX:0},{scaleX:1,duration:.63,ease:'power2.out'},.12)\n .to(a,{v:n,duration:.63,ease:'power2.out',onUpdate:()=>{nombre.textContent=String(Math.round(a.v));}},.12)\n .to('.value',{scale:1.018,transformOrigin:'0% 60%',duration:.10,yoyo:true,repeat:1},.75);\n\nwindow.__timelines=window.__timelines||{};window.__timelines.motion=tl;\n</script></html>"
+}

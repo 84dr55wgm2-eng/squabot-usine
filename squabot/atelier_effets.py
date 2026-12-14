@@ -86,9 +86,32 @@ def remplir(html, params, duree, couleur, defauts=None):
     return re.sub(r"\{\{(\w+)\}\}", lambda m: vals.get(m.group(1), ""), html)
 
 
-def place_hors_visages(visages, haut=420, hauteur=1040, H=1920, marge=60, plus_grande=0.62):
+def place_hors_visages(visages, haut=420, hauteur=1040, H=1920, marge=60, plus_grande=0.62, *, stricte=False):
     """Carte d'effet qui ne couvre aucun visage → (décalage vertical, échelle). Créateur 14/12 : carte « trop grosse »,
     jamais plus de 62 % de sa taille d'origine ; centrée dans la plus grande place libre."""
+    if stricte:
+        import math
+        # Garder une petite marge pour l'arrondi du CSS et l'extension probable du menton.
+        libres, debut, fin = [], marge + 2, H - marge - 2
+        for _, y, _, h in sorted(visages, key=lambda v: v[1]):
+            a, b = max(debut, math.floor(y - 26)), min(fin, math.ceil(y + h * 1.15 + 26))
+            if b <= debut:
+                continue
+            if a > debut:
+                libres.append((debut, min(a, fin)))
+            debut = max(debut, b)
+            if debut >= fin:
+                break
+        if debut < fin:
+            libres.append((debut, fin))
+        if not libres:
+            return None
+        a, b = max(libres, key=lambda t: t[1] - t[0])
+        k = min(plus_grande, math.floor((b - a) * 10000 / hauteur) / 10000)
+        if k < 0.58:
+            return None  # pas d'effet > carte illisible ou visage recouvert
+        top = math.floor(a + (b - a - hauteur * k) / 2)
+        return top - haut, round(k, 4)
     genes = sorted((y - 20, y + h * 1.15 + 20) for (x, y, w, h) in visages)
     libres, debut = [], marge
     for a, b in genes:
@@ -136,7 +159,40 @@ def params_equipes(params):
     return out
 
 
+def _texte_borne(v, car, mots_min=1, mots_max=6):
+    if not isinstance(v, str) or not 1 <= len(v.strip()) <= car:
+        return False
+    if not all(x.isprintable() for x in v) or not any(x.isalnum() for x in v):
+        return False
+    # Pas de ligne forcée ni de token impraticable même en affichage mobile.
+    t = v.split()
+    return (mots_min <= len(t) <= mots_max and max(map(len, t)) <= 15
+            and all(x.isalnum() or x in " ’'-.?!,&:€+%/" for x in v))
+
+
 def manque_calque(nom, m):
+    if nom == "compteur-argent":
+        n = m.get("montant")
+        if not re.fullmatch(r"[1-9][0-9]{0,3}", str(n)):
+            return "montant entier de 1 à 9999 requis"
+        if m.get("unite") not in ("€", "k €", "M €", "Md €") or not _texte_borne(m.get("legende"), 20, 1, 4):
+            return "unité monétaire explicite et légende courte requises"
+    if nom == "alerte-geante" and not _texte_borne(m.get("texte"), 19, 2, 5):
+        return "alerte de 2 à 5 mots (19 caractères au plus)"
+    if nom == "chat-live":
+        mm = [m.get(f"message{i}") for i in range(1, 6)]
+        n = sum(v not in ("", None) for v in mm)
+        if not 3 <= n <= 5 or not all(_texte_borne(v, 21, 1, 5) for v in mm[:n]) or any(mm[n:]):
+            return "3 à 5 messages courts consécutifs requis"
+        if len({v.strip().casefold() for v in mm[:n]}) != n:
+            return "messages distincts requis"
+    if nom == "avis-public":
+        a, b = m.get("choix_a"), m.get("choix_b")
+        if not _texte_borne(m.get("question"), 25, 2, 6):
+            return "question courte requise"
+        if not all(_texte_borne(x, 11, 1, 3) for x in (a, b)) or a.strip().casefold() == b.strip().casefold():
+            return "deux choix courts et distincts requis"
+
     if nom == "loupe-de-preuve":
         if not all(re.fullmatch(r"0|[1-9][0-9]{0,3}", str(m.get(k))) and lo <= int(m[k]) <= hi
                    for k, lo, hi in (("x", 180, 900), ("y", 180, 1740))):
@@ -154,6 +210,13 @@ def rendre(gabarit, params, duree, sortie, couleur="#ffd60a", *, image=None, fon
     from .habillage_html import outil, ICI as POL
     outils = outil()
     if outils is None: return None
+    strict = gabarit.get("cadre_strict")
+    if strict:
+        from math import isfinite
+        if not (image and Path(image).is_file() and isinstance(duree, (int, float))
+                and isfinite(duree) and strict["duree_min"] <= duree <= 60
+                and all(re.fullmatch(r"#[0-9a-fA-F]{6}", str(x)) for x in (couleur, fond))):
+            return None
     projet = Path(sortie).resolve().parent / f"effet_{Path(sortie).stem}"; shutil.rmtree(projet, ignore_errors=True); projet.mkdir(parents=True)
     nm = outils / "node_modules"
     shutil.copy(nm / "gsap/dist/gsap.min.js", projet / "gsap.min.js")
@@ -183,7 +246,19 @@ def rendre(gabarit, params, duree, sortie, couleur="#ffd60a", *, image=None, fon
         import cv2
         from .placement import visages
         fr = cv2.imread(str(cadre))
-        dy, k = place_hors_visages(visages(fr) if fr is not None else [])
+        if strict:
+            if fr is None:
+                return None
+            try:
+                pos = place_hors_visages(visages(fr, strict=True), haut=strict["haut"],
+                                         hauteur=strict["hauteur"], stricte=True)
+            except RuntimeError:
+                return None
+            if pos is None:
+                return None
+            dy, k = pos
+        else:
+            dy, k = place_hors_visages(visages(fr) if fr is not None else [])
         params = {**params, "dy": dy, "echelle": k}
     if calque and "{{cg}}" in gabarit["html"]:
         params = {**params_equipes(params), **params}       # créateur 14/12 : couleurs et logo des équipes
@@ -294,9 +369,12 @@ def effets_pour_redacteur(n=80):        # 14/12 : à 42, les derniers par ordre 
     """Texte pour le rédacteur : les effets appris, avec leurs paramètres."""
     if not EFFETS.exists(): return ""
     l = []
-    for f in sorted(EFFETS.glob("*.json"))[:n]:
+    for f in sorted(EFFETS.glob("*.json")):
+        if len(l) >= n: break
         try:
-            g = json.loads(f.read_text()); t = textes(g)
+            g = json.loads(f.read_text())
+            if g.get("laboratoire"): continue
+            t = textes(g)
             usage = (f" — quand : {g['quand']}" if g.get("quand") else "") + (f" — éviter : {g['eviter']}" if g.get("eviter") else "")
             l.append(f"- {f.stem} : {g.get('description', '')}{usage} — paramètres {json.dumps(g.get('parametres', {}), ensure_ascii=False)}"
                      + (f" — À ÉCRIRE soi-même (sinon l'effet n'est pas monté) : {', '.join(t)}" if t else ""))
