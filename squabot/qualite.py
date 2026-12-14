@@ -126,6 +126,7 @@ def type_plan(p):
 
 def controler(v, autres=()):
     """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
+    if v.get("refus"): return [v["refus"]], []
     if v.get("type") == "compilation": return controler_compilation(v)
     bloq, cons = [], []
     script = (v.get("script") or "").strip()
