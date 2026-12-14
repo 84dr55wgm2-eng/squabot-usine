@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       releve: {description: "1 = relever seulement les compteurs non secrets de /admin/status (jeton jetable)", required: false, default: "0"}
+      inspecteur: {description: "1 = seulement contrôler le labo avec le client MCP libre (inspector, MIT), sans déployer", required: false, default: "0"}
       candidat: {description: "fichier du dossier à déployer à la place de worker.mjs (ex. worker-retry-candidate.mjs), relu par Claude", required: false, default: ""}
 permissions: {contents: read}
 jobs:
@@ -43,7 +44,7 @@ jobs:
           for i in 1 2 3 4 5 6; do R=$(curl -s -w " HTTP %{http_code}" "$A/admin/status" -H "Authorization: Bearer $J"); echo "$R" | grep -q "HTTP 200" && break; sleep 10; done
           echo "== /admin/status : $R"
       - name: Déployer et vérifier
-        if: inputs.releve != '1'
+        if: inputs.releve != '1' && inputs.inspecteur != '1'
         working-directory: donnees/organisation/propositions/bridge-v2-cloudflare
         env:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -74,3 +75,16 @@ jobs:
           echo "== initialize"; curl -s -w "  HTTP %{http_code}\n" -X POST "$A/mcp" -H "Content-Type: application/json" --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'
           echo "== events/list"; curl -s -w "  HTTP %{http_code}\n" -X POST "$A/mcp" -H "Content-Type: application/json" --data '{"jsonrpc":"2.0","id":2,"method":"events/list"}'
           echo "== /admin sans jeton (doit refuser)"; curl -s -o /dev/null -w "HTTP %{http_code}\n" "$A/admin/status"
+      - name: Contrôle par un vrai client MCP (inspector CLI, bornes 15 s)
+        if: inputs.inspecteur == '1'
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
+          SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print(json.load(sys.stdin)['result']['subdomain'])")
+          U="https://squabot-bridge-chat-lab.$SUB.workers.dev/mcp"
+          I="npx --yes @modelcontextprotocol/inspector@2.5.0 --cli --transport http --server-url $U --format json --stored-auth-only"
+          echo "== initialize"; timeout 60 $I --method initialize; echo "code $?"
+          echo "== tools/list (strict)"; timeout 60 $I --method tools/list --strict; echo "code $?"
+          echo "== tools/call probe_info"; timeout 60 $I --method tools/call --tool-name probe_info --tool-args-json '{}'; echo "code $?"
