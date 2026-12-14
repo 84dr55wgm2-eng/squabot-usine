@@ -83,11 +83,10 @@ def _orphelines_reelles_intouchables(monkeypatch, tmp_path_factory):
 def _boite_reelle_intouchable(monkeypatch, tmp_path_factory):
     """14/12 (même famille que les orphelines) : purger_boite() et en_boite() effaçaient ou ajoutaient de vraies demandes
     dans data/analyse/passerelle_boite (4 demandes et leurs planches effacées, lancement du banc refusé deux fois).
-    Pendant les tests, la vraie boîte est remplacée par une copie temporaire ; un test qui isole BOITE garde la sienne."""
-    import shutil
+    Pendant les tests, la vraie boîte est remplacée par un dossier temporaire vide ; un test qui isole BOITE garde la sienne."""
     from squabot import passerelle as P
     reel = P.BOITE().resolve()
     faux = tmp_path_factory.mktemp("boite") / "passerelle_boite"
-    if reel.exists(): shutil.copytree(reel, faux)
+    faux.mkdir()                                  # vide : copier la vraie boîte échouait quand elle changeait pendant la copie
     origine = P.BOITE
     monkeypatch.setattr(P, "BOITE", lambda: faux if origine().resolve() == reel else origine())
