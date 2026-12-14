@@ -28,7 +28,7 @@ def test_plafond_a_part_du_gros_oeil(tmp_path, monkeypatch):
     f = tmp_path / "data" / "analyse" / "gpu.json"
     f.write_text(json.dumps([{"quand": jour, "secondes": 3700, "modele": "Qwen4-35B-A3B"}]))
     assert r.disponible()                                   # le gros œil a pris ses 45 min : l'essai d'image reste permis
-    f.write_text(json.dumps([{"quand": jour, "secondes": 1900, "modele": "restauration"}]))
+    f.write_text(json.dumps([{"quand": jour, "secondes": r.PLAFOND_JOUR_S + 100, "modele": "restauration"}]))
     assert not r.disponible()                               # son propre plafond du jour
     f.write_text(json.dumps([{"quand": jour[:8] + "01 00:00", "secondes": 21 * 3600, "modele": "Qwen4-35B-A3B"}]))
     assert not r.disponible()                               # 20 h dans le mois, tout compris
