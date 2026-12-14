@@ -1,7 +1,10 @@
 # 14/12 (créateur, via Chat BRIDGE-CHAT-CF-01) : banc isolé « squabot-bridge-chat-lab » (aucune donnée Squabot).
 # Ne touche pas à squabot-reveil. Code relu par Claude : organisation/propositions/bridge-v2-cloudflare (dépôt privé).
 name: Banc Bridge Chat (Cloudflare)
-on: {workflow_dispatch: {}}
+on:
+  workflow_dispatch:
+    inputs:
+      releve: {description: "1 = relever seulement les compteurs non secrets de /admin/status (jeton jetable)", required: false, default: "0"}
 permissions: {contents: read}
 jobs:
   deployer:
@@ -15,7 +18,24 @@ jobs:
       - name: Tests locaux du Worker
         working-directory: donnees/organisation/propositions/bridge-v2-cloudflare
         run: node --test test.mjs 2>&1 | grep -E "^# (tests|pass|fail)"
+      - name: Relever les compteurs (jeton jetable, jamais affiché ni gardé)
+        if: inputs.releve == '1'
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
+          U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/squabot-bridge-chat-lab"
+          J=$(python3 -c "import secrets;print(secrets.token_urlsafe(48))"); echo "::add-mask::$J"
+          curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+            --data "$(J=$J python3 -c 'import json,os;print(json.dumps({"name":"ADMIN_TOKEN","text":os.environ["J"],"type":"secret_text"}))')" \
+            | python3 -c "import json,sys;print('jeton posé :', json.load(sys.stdin).get('success'))"
+          SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print(json.load(sys.stdin)['result']['subdomain'])")
+          A="https://squabot-bridge-chat-lab.$SUB.workers.dev"; sleep 15
+          for i in 1 2 3 4 5 6; do R=$(curl -s -w " HTTP %{http_code}" "$A/admin/status" -H "Authorization: Bearer $J"); echo "$R" | grep -q "HTTP 200" && break; sleep 10; done
+          echo "== /admin/status : $R"
       - name: Déployer et vérifier
+        if: inputs.releve != '1'
         working-directory: donnees/organisation/propositions/bridge-v2-cloudflare
         env:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
