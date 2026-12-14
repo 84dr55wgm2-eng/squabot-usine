@@ -10,7 +10,7 @@ Réglage : `publication.mode` dans cerveau.yaml.
 import datetime, json, os, re, urllib.request, urllib.parse
 from zoneinfo import ZoneInfo
 import yaml
-from . import config, coffre
+from . import config, coffre, vitrine
 
 PARIS = ZoneInfo("Europe/Paris")
 VIDEOS = config.RACINE / "data" / "videos"
@@ -66,7 +66,7 @@ def envoyer_youtube(v, fichier, quand):
     statut = {"privacyStatus": "private", "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "selfDeclaredMadeForKids": False, "embeddable": True, "publicStatsViewable": True}
     meta = {"snippet": {"title": v["titre"][:100], "description": (v.get("description", "") + ("\n\nÉmojis : Twemoji (CC-BY 4.0)" if any("Twemoji" in c for c in v.get("credits_images") or []) else ""))[:4900],
-                        "tags": [], "categoryId": str((config.themes().get(v.get("theme")) or {}).get("categorie_youtube") or 24),
+                        "tags": vitrine.tags_video(v), "categoryId": str((config.themes().get(v.get("theme")) or {}).get("categorie_youtube") or 24),
                         "defaultLanguage": "fr", "defaultAudioLanguage": "fr"},
             "status": statut}
     taille = os.path.getsize(fichier)
@@ -852,7 +852,7 @@ def publier():
             print(f"{v['id']} : envoi refusé : {e}", flush=True); continue
         if quand and mode_actu == "strict" and not _longue(v):
             v["date_prevue"] = quand.strftime("%Y-%m-%d %H:%M")
-        v.update(statut="envoyee", youtube_id=vid, envoyee_le=maintenant.strftime("%Y-%m-%d %H:%M"))
+        v.update(statut="envoyee", youtube_id=vid, tags_poses=True, envoyee_le=maintenant.strftime("%Y-%m-%d %H:%M"))
         if v.get("remplace"):                      # ancienne version : supprimée (demande du créateur, pas de doublon en privé)
             try:
                 supprimer_youtube(v["compte"], v["remplace"]); v["supprimee"] = v.pop("remplace")
@@ -869,10 +869,11 @@ def publier():
 
 
 def sans_tags():
-    """Retire les tags des vidéos déjà envoyées (une seule fois par vidéo ; demande du créateur, 29/11)."""
+    """Retire les tags des vidéos envoyées avant le 14/12 (demande du créateur, 29/11). Depuis le 14/12 (créateur : « des bons
+    tags pour le référencement, pour les vidéos aussi »), les vidéos partent avec leurs tags (tags_poses) : on n'y touche pas."""
     for f in sorted(VIDEOS.glob("*/video.json")):
         v = json.loads(f.read_text())
-        if not v.get("youtube_id") or v.get("tags_retires") or v.get("statut") == "rejete": continue
+        if not v.get("youtube_id") or v.get("tags_retires") or v.get("tags_poses") or v.get("statut") == "rejete": continue
         try:
             jeton = _jeton(v["compte"])
             h = {"Authorization": f"Bearer {jeton}"}

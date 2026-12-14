@@ -1,0 +1,35 @@
+name: Vitrine des chaînes YouTube (bannière, description, mots-clés)
+on:
+  workflow_dispatch:
+    inputs:
+      comptes:
+        description: "Identifiants des comptes, séparés par des espaces"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: vitrine-chaines
+jobs:
+  vitrine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      SQUABOT_CLE: ${{ secrets.SQUABOT_CLE }}
+      SQUABOT_DONNEES: donnees
+      COMPTES: ${{ inputs.comptes }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot
+          token: ${{ secrets.SQUABOT_TOKEN }}
+          path: donnees
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install PyYAML==6.0.3 cryptography==50.0.1
+      - name: Poser la vitrine
+        run: python -m squabot.vitrine appliquer $COMPTES

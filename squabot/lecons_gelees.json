@@ -4580,5 +4580,14 @@
   "etape": "publication",
   "motif": "creneaux",
   "statut": "reglee"
+ },
+ "vitrine-chaines-et-tags": {
+  "id": "vitrine-chaines-et-tags",
+  "symptome": "Chaînes sans bannière ni description travaillée, vidéos envoyées sans aucun tag (retrait décidé le 29/11) : rien pour le référencement ni pour donner l'image d'une vraie chaîne tenue par quelqu'un.",
+  "regle": "La vitrine de chaque chaîne (bannière, description, mots-clés, tags de base) vit dans organisation/vitrine/ du dépôt privé, jugée par Chat et Gemini avant pose ; jamais de mention d'IA, de bot ou de Squabot. Chaque vidéo part avec ses tags de sujet + les tags de chaîne dont tous les mots sont dans le sujet ; le retrait du 29/11 ne touche plus les vidéos marquées tags_poses.",
+  "garde": "test_vitrine_chaines_et_tags (squabot/vitrine.py, publier.envoyer, publier.sans_tags)",
+  "etape": "publication",
+  "motif": "vitrine",
+  "statut": "reglee"
  }
 }
