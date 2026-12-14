@@ -32,7 +32,7 @@ EXTRAS = [
                                      r"n.appara[iî]t jamais (?:à|a) l.[ée]cran|n.appara[iî]t nulle part|le spectateur ne voit que|"
                                      r"aucune image (?:de|d.) (?-i:[A-ZÉÈ])[\w'-]+ (?-i:[A-ZÉÈ])|"
                                      # 13/12 (Kane illustré par Bellingham, gardé puis programmé)
-                                     r"images? ne correspond(?:ent)? pas au sujet|utilisation massive d[e']\s*(?:clips|images)|"
+                                     r"images? ne correspond(?:ent)? pas au sujet|"
                                      r"\[nature : hors-sujet\]", re.I)),
 ]
 # Un défaut grave qu'une nouvelle fabrication peut faire disparaître : réparé UNE fois avant d'être jeté (réponse 29 de Chat :

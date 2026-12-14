@@ -542,9 +542,14 @@ def revoir_programmees(maintenant):
             except Exception as e: print(f"{v['id']} : recontrôle impossible ({e})", flush=True); continue
             # 13/12 (Kane illustré par Bellingham : « hors-sujet » grave confirmé à la fabrication, gardé puis programmé) :
             # les défauts graves du contrôle de la vidéo finie sont relus par le décideur d'aujourd'hui
-            from . import verdict as _vd
+            from . import verdict as _vd, controle
             for p in (v.get("controle") or {}).get("problemes") or []:
                 if p.get("gravite") != "grave": continue
+                # 14/12 (revue de Chat) : avant de retirer de YouTube, le défaut ancien doit encore tenir avec les règles
+                # d'aujourd'hui (consigne recopiée, fausse alerte déjà démentie : controle.encore_grave), pas seulement matcher
+                try: tient = controle.encore_grave(p, v)
+                except Exception as e: print(f"{v['id']} : défaut ancien non revérifiable ({e}), vidéo gardée", flush=True); tient = False
+                if not tient: continue
                 q = str(p.get("quoi") or "") + (f" [nature : {p['nature']}]" if p.get("nature") and p["nature"] != "autre" else "")
                 if _vd.grave(q): bloq.append("contrôle de la vidéo finie : " + q[:300])
             leve = str(v.get("rejet_leve") or "")

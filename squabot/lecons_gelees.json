@@ -4531,5 +4531,15 @@
   "motif": "grandes bandes noires",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "retrait-youtube-reverifie": {
+  "id": "retrait-youtube-reverifie",
+  "symptome": "La relecture des vidéos programmées pouvait retirer de YouTube une vidéo correcte : la règle hors sujet réagissait à « utilisation massive de clips » même pertinents, et un défaut ancien déjà démenti n'était pas revérifié (revue de Chat, 13/12).",
+  "regle": "Avant tout retrait de YouTube, le défaut grave ancien doit encore tenir avec les règles d'aujourd'hui (controle.encore_grave) ET être reconnu grave par le décideur ; un doute garde la vidéo. Des bandes noires modérées en moyenne avec plus de 10 % d'images sous 70 % restent un écran cassé.",
+  "garde": "publier : encore_grave avant verdict.grave ; verdict : plus de « utilisation massive » seul ; controle : images sévères comptées.",
+  "etape": "publication",
+  "motif": "retirée de YouTube",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

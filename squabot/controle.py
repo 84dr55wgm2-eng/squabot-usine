@@ -126,7 +126,8 @@ def controler(v, mp4, ia=False):
         petit = [x for x in im if x["utile"] < 0.85]       # 03/12 (créateur) : les bandes noires « cassent » la vidéo
         moy = sum(x["utile"] for x in im) / len(im)
         if len(petit) > 0.15 * len(im) and moy < 0.9:      # 03/12 : 94 % = scènes sombres plein écran (Rayman, Justice), pas des bandes
-            if moy >= 0.8:   # 13/12 (M1-01) : 80-90 % = bandes modérées, corrigées par un recadrage, pas jetées
+            severes = [x for x in im if x["utile"] < 0.7]   # 14/12 (revue de Chat) : la moyenne peut cacher un passage cassé
+            if moy >= 0.8 and len(severes) <= 0.1 * len(im):   # 13/12 (M1-01) : bandes modérées partout = recadrage, pas jetée
                 pb.append({"gravite": MOYEN, "quoi": f"bandes noires modérées : l'image occupe {100 * moy:.0f} % de la hauteur, à recadrer (zoom)",
                            "ou": f"{len(petit)} s sur {len(im)}"})
             else:
