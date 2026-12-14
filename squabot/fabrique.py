@@ -438,6 +438,7 @@ PLANS_REGIE = {}   # timeline observée des intermédiaires audités
 TEMPS_SOURCE = {}  # extraits dont la relation pts source / image montée reste linéaire
 ORIGINE = {}      # clip vertical → (vidéo source, seconde de début) : pour reprendre le son d'origine si demandé
 SUIVI = {}        # clip vertical qui glisse vers la cible de la flèche → abscisse (0-1) de la cible dans le cadre final
+AGRANDI = {}      # 14/12 : extrait vertical → de combien la zone gardée de la source est agrandie jusqu'à la sortie 1440 (netteté)
 LARGE = {}        # clip vertical en cadre large → part de la hauteur 9:16 occupée par l'image entière (pour placer la flèche)
 EFFACE = {}     # extrait vertical → (centre px, hauteur px) de la ligne de sous-titre de la source effacée
 Y3D = {}          # clé de visuel → hauteur libre des sous-titres pendant un plan 3D
@@ -890,6 +891,10 @@ def vertical(f, d, vis, duree):
         # d'abord (×2,7 pour un clip 720p) et on renforçait la netteté → le grain était agrandi ET accentué.
         _e = passages.bande_en_sortie(str(f), debut, duree * vit, H, zoom=z, cy=cy, bords=b)
         if _e: EFFACE[str(sortie)] = _e
+        try:                                # 14/12 (chantier « image ») : la perte de netteté se mesure plan par plan
+            _ws, _hs = (b[2], b[3]) if b else passages._taille(str(f))
+            AGRANDI[str(sortie)] = round(1440 / max(1.0, min(_ws, _hs * W / H) / z), 2)
+        except Exception: pass
         from . import restauration
         propre, net = restauration.pour_clip(str(f), z)
         flou_src = "" if src != str(f) else passages.flou_bande(f, debut, fenetre=duree * 6 + 1)
@@ -2012,6 +2017,10 @@ def fabriquer(dossier, planche_seule=False):
     v["fabriquee_le"] = time.strftime("%Y-%m-%d %H:%M")
     try:
         v["chrono"] = _chrono.bilan(time.time() - t0)
+        if AGRANDI:
+            _a = sorted(AGRANDI.values())
+            v["agrandissement"] = {"plans": len(_a), "mediane": _a[len(_a) // 2], "max": _a[-1], "au_dessus_de_2": sum(1 for x in _a if x > 2)}
+            print(f"Agrandissement des clips jusqu'à la sortie : médiane ×{_a[len(_a) // 2]}, max ×{_a[-1]}, {v['agrandissement']['au_dessus_de_2']} plan(s) au-dessus de ×2", flush=True)
         print("Chrono (s, les étapes se recouvrent) :", " ; ".join(f"{k} {t:g}" + (f" ×{n}" if n > 1 else "") for k, n, t in v["chrono"]), flush=True)
     except Exception as e: print("  chrono :", str(e)[:80], flush=True)
     ecrire(dossier, v)

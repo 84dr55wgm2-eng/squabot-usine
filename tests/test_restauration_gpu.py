@@ -40,3 +40,14 @@ def test_detail_reel_voit_un_faux_agrandissement(tmp_path):
     subprocess.run(base + ["-crf", "4", "-pix_fmt", "yuv444p", str(net)], check=True)
     subprocess.run(base + ["-vf", "scale=360:640,scale=1080:1920:flags=bicubic", "-crf", "4", "-pix_fmt", "yuv444p", str(faux)], check=True)
     assert r.detail(faux)[0] == 360 and r.detail(net)[0] >= 900
+
+
+def test_fabrique_note_l_agrandissement_du_plan(tmp_path, monkeypatch):
+    """Un clip paysage 1920×1080 zoomé ×1,5 : la zone gardée fait 405 px de large, agrandie ×3,56 jusqu'à 1440."""
+    from squabot import fabrique
+    monkeypatch.setenv("SQUABOT_SUIVI", "0")
+    f = tmp_path / "s.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=3", "-pix_fmt", "yuv420p", str(f)], check=True)
+    fabrique.AGRANDI.clear()
+    fabrique.vertical(f, tmp_path, {"debut": 0.5, "zoom": 1.5, "centre": [0.5, 0.5], "rythme": False}, 1.2)
+    assert list(fabrique.AGRANDI.values()) == [3.56]
