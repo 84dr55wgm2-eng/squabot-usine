@@ -4589,5 +4589,14 @@
   "etape": "publication",
   "motif": "vitrine",
   "statut": "reglee"
+ },
+ "jamais-deux-au-meme-creneau-avec-les-envoyees": {
+  "id": "jamais-deux-au-meme-creneau-avec-les-envoyees",
+  "symptome": "Récidive (règle du 12/12) : Sport Express avait 2 Shorts programmés sur YouTube le 15/12 à 07:00. avancer_actu ne comptait pas les vidéos déjà envoyées et etaler gardait l'heure d'une vidéo rationnée sans vérifier qu'elle était libre.",
+  "regle": "Les Shorts déjà sur YouTube occupent leur créneau partout (avancer_actu, etaler) ; un dernier garde-fou bloque l'envoi sur une minute déjà prise ; separer_creneaux reprogramme les doublons existants sur le premier créneau libre de la grille. Diagnostic de Chat (R-CRENEAU-DOUBLE).",
+  "garde": "test_jamais_deux_au_meme_creneau_avec_les_envoyees + test_doublons_deja_sur_youtube_separes",
+  "etape": "publication",
+  "motif": "creneau",
+  "statut": "reglee"
  }
 }

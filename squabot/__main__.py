@@ -270,8 +270,8 @@ def main(a):
         from .publier import garantie
         sys.exit(3 if garantie() else 0)
     elif cmd == "doublons":                        # 04/12 : même vidéo envoyée 2 fois → la moins vue repasse en privé
-        from .publier import doublons, jetees
-        doublons(); jetees()
+        from .publier import doublons, jetees, separer_creneaux
+        doublons(); jetees(); separer_creneaux()      # 14/12 : jamais deux Shorts à la même minute (R-CRENEAU-DOUBLE)
     elif cmd == "sans-tags":
         from .publier import sans_tags
         sans_tags()

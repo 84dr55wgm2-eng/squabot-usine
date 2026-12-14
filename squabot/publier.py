@@ -201,6 +201,40 @@ def marquer_remplacee(video_id, par):
             v.update(statut="remplacee", remplacee_par=par); f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
 
 
+def separer_creneaux(maintenant=None):
+    """14/12 (R-CRENEAU-DOUBLE, correctif rétroactif) : deux Shorts déjà programmés sur YouTube à la même minute → le premier
+    envoyé garde son heure, l'autre est reprogrammé sur le premier créneau libre de la grille (config.creneaux_du) du jour,
+    sinon des 3 jours suivants. Si YouTube refuse, rien ne bouge. → [(id, avant, après)]."""
+    maintenant = maintenant or datetime.datetime.now(PARIS)
+    seuil = (maintenant + datetime.timedelta(minutes=60)).strftime("%Y-%m-%d %H:%M")
+    lots, faits = {}, []
+    for f in VIDEOS.glob("*/video.json"):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        q = str(v.get("date_prevue", ""))[:16]
+        if v.get("statut") == "envoyee" and v.get("youtube_id") and not _longue(v) and q > seuil:
+            lots.setdefault((v["compte"], q), []).append((f, v))
+    comptes = config.comptes()
+    for (cid, q), lot in sorted(lots.items()):
+        if len(lot) < 2: continue
+        for f, v in sorted(lot, key=lambda x: str(x[1].get("envoyee_le", "")))[1:]:
+            pris = _creneaux_envoyes()
+            jour0 = datetime.date.fromisoformat(q[:10]); cible = None
+            for k in range(4):
+                j = jour0 + datetime.timedelta(days=k)
+                cible = next((f"{j} {h}" for h in sorted(config.creneaux_du((comptes.get(cid) or {}).get("rythme"), j))
+                              if f"{j} {h}" > seuil and (cid, f"{j} {h}") not in pris), None)
+                if cible: break
+            if not cible: continue
+            try: reprogrammer_youtube(cid, v["youtube_id"], datetime.datetime.strptime(cible, "%Y-%m-%d %H:%M").replace(tzinfo=PARIS))
+            except Exception as e:
+                print(f"{v['id']} : séparation refusée par YouTube ({e})", flush=True); continue
+            v["doublon_de"] = q; v["date_prevue"] = cible
+            f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+            faits.append((v["id"], q, cible)); print(f"{v['id']} : même créneau qu'un autre Short ({q}) → {cible}", flush=True)
+    return faits
+
+
 def reprogrammer_youtube(compte, video_id, quand):
     """Change l'heure de sortie d'une vidéo déjà envoyée (privée programmée). 05/12 (leçon combler-dans-l-ordre)."""
     jeton = _jeton(compte)
@@ -247,6 +281,7 @@ def avancer_actu(pretes, maintenant):
     NBA Cup… prévus 3 jours plus tard) est ramené au dernier jour permis, même heure décalée de 20 min si elle est prise."""
     comptes = config.comptes()
     pris = {(v["compte"], v.get("date_prevue", "")[:16]) for _, v in pretes}
+    pris |= _creneaux_envoyes()          # 14/12 (R-CRENEAU-DOUBLE) : les vidéos déjà sur YouTube occupent leur créneau
     for d, v in pretes:
         n = ((comptes.get(v.get("compte")) or {}).get("rythme") or {}).get("avance_jours")
         quand = _date(v)
@@ -301,6 +336,29 @@ def minimum_jour(cid, comptes=None):
     sortir par jour (3, 4 sur les chaînes sport) ; même calcul que les créneaux (creneaux.nombre)."""
     from .creneaux import nombre
     return nombre(((comptes or config.comptes()).get(cid) or {}).get("rythme"))
+
+
+def _creneaux_envoyes():
+    """{(chaîne, "AAAA-MM-JJ HH:MM")} des Shorts déjà sur YouTube (envoyés ou publiés)."""
+    out = set()
+    for f in VIDEOS.glob("*/video.json"):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v.get("statut") in ("envoyee", "publie") and v.get("youtube_id") and not _longue(v):
+            out.add((v.get("compte"), str(v.get("date_prevue", ""))[:16]))
+    return out
+
+
+def creneau_deja_pris(v, quand):
+    """Vrai si un autre Short de la chaîne est déjà programmé sur YouTube à cette minute (dernier garde-fou avant l'envoi)."""
+    if not quand or _longue(v) or v.get("remplace"): return False
+    k = quand.astimezone(PARIS).strftime("%Y-%m-%d %H:%M")
+    for f in VIDEOS.glob("*/video.json"):
+        try: e = json.loads(f.read_text())
+        except Exception: continue
+        if (e.get("id") != v.get("id") and e.get("compte") == v.get("compte") and e.get("statut") in ("envoyee", "publie")
+                and e.get("youtube_id") and str(e.get("date_prevue", ""))[:16] == k and not _longue(e)): return True
+    return False
 
 
 def heures_du_jour(cid, jour, pretes):
@@ -416,7 +474,7 @@ def etaler(pretes, maintenant):
     for d, v in sorted([x for x in pretes if not x[1].get("express")], key=lambda x: x[1].get("date_prevue", "")):  # express : hors créneaux
         if v.get("statut") != "prete" or not v.get("date_prevue") or v.get("remplace"): continue
         cid, q = v["compte"], str(v["date_prevue"])[:16]
-        if v.get("rationnee_de") and panne and q > depart:                        # 10/12 : stock étalé pendant la panne de
+        if v.get("rationnee_de") and panne and q > depart and (cid, q) not in pris:   # 10/12 : stock étalé pendant la panne de
             pris.add((cid, q)); continue                                          # la source : on ne le re-tasse pas
         if v.get("avancee_de") and q[:10] == maintenant.strftime("%Y-%m-%d"):     # avancée par combler (jour vide) :
             pris.add((cid, q)); continue                                          # on n'y touche pas (bug du 05/12)
@@ -842,6 +900,9 @@ def publier():
         try:
             vid = deja_envoyee(v)
             if vid: print(f"{v['id']} : déjà sur la chaîne ({vid}), pas de nouvel envoi", flush=True)
+            elif creneau_deja_pris(v, quand):        # 14/12 (R-CRENEAU-DOUBLE) : jamais deux Shorts au même créneau
+                print(f"{v['id']} : créneau {quand:%Y-%m-%d %H:%M} déjà pris sur YouTube, replacé au prochain passage", flush=True)
+                continue
             else:
                 vid = envoyer_youtube(v, fichier, quand)
                 from .conso import noter; noter("youtube:envoi")
