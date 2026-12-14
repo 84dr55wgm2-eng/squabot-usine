@@ -98,12 +98,21 @@ def agrandir(mp4, nom, modele):
             "images_par_s": round(n / max(s, 0.01), 2), "memoire_go": round(torch.cuda.max_memory_allocated() / 2**30, 1)}
 
 
-mesures = {"carte": torch.cuda.get_device_name(0), "essais": []}
+def reglage(nom, defaut):
+    # les variables d'environnement locales n'arrivent pas dans le conteneur : les réglages voyagent avec les entrées
+    try: return open(f"/kaggle/input/entrees/{nom}.txt").read().strip() or defaut
+    except Exception: return defaut
+
+
+DEPART, BUDGET_S = time.time(), float(reglage("budget", "900"))
+mesures = {"carte": torch.cuda.get_device_name(0), "modeles": reglage("modeles", "compact"), "essais": []}
 clips = sorted(glob.glob("/kaggle/input/entrees/*.mp4"))
-for nom in (os.environ.get("MODELES") or "compact,rrdb").split(","):
+for nom in mesures["modeles"].split(","):
+    if time.time() - DEPART > BUDGET_S: mesures["essais"].append({"modele": nom, "erreur": "budget de carte atteint"}); continue
     try: modele = charger(nom)
     except Exception as e: mesures["essais"].append({"modele": nom, "erreur": type(e).__name__ + ": " + str(e)[:300]}); continue
     for c in clips:
+        if time.time() - DEPART > BUDGET_S: mesures["essais"].append({"clip": os.path.basename(c), "modele": nom, "erreur": "budget de carte atteint"}); continue
         try: mesures["essais"].append(agrandir(c, nom, modele))
         except Exception as e: mesures["essais"].append({"clip": os.path.basename(c), "modele": nom, "erreur": type(e).__name__ + ": " + str(e)[:300]})
         json.dump(mesures, open(f"{SORTIE}/mesures.json", "w"))

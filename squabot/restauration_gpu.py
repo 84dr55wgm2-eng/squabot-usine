@@ -83,36 +83,48 @@ def planche(source, rendus, sortie, t=None):
     return sortie
 
 
-def essai(ident, modeles="compact,rrdb", carte="L4"):
+def essai(ident, modeles="compact", carte="L4"):
     from . import x
     v = json.loads((config.RACINE / "data" / "videos" / ident / "video.json").read_text())
     tmp = Path(tempfile.mkdtemp(prefix="rest_")); ent = tmp / "entrees"; ent.mkdir()
-    sources = {}
+    sources, facteurs, zooms = {}, {}, {}
+    for p in v.get("plans") or []:
+        for vis in p.get("visuels") or []:
+            zooms.setdefault((vis.get("x"), round(float(vis.get("debut") or 0), 1)), max(1.0, float(vis.get("zoom") or 1)))
     for n, (url, debut) in enumerate(passages(v)):
         if url not in sources:
             try: sources[url] = next((f for f in x.telecharger(url, str(tmp / f"src{len(sources)}")) if str(f).endswith(".mp4")), None)
             except Exception as e: print("  essai : clip non téléchargé", type(e).__name__, flush=True); sources[url] = None
         if not sources[url]: continue
+        # la carte reçoit la ZONE GARDÉE par le montage à sa taille d'origine (jamais un clip préagrandi) : c'est elle
+        # que le bot étire, et c'est là que le flou naît (source 1920×1080 → zone 607×1080 étirée ×2,4)
+        z = zooms.get((url, debut), 1.0); w, h, _, _ = restauration._infos(sources[url])
+        cw = int(min(w, h * 9 / 16) / z / 2) * 2; chh = int(min(h, cw * 16 / 9) / 2) * 2
+        facteurs[f"p{n}"] = round(1440 / cw, 2)
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{debut:.2f}", "-i", str(sources[url]), "-t", str(DUREE),
-                        "-an", "-c:v", "libx264", "-crf", "10", "-preset", "fast", str(ent / f"p{n}.mp4")])
+                        "-an", "-vf", f"crop={cw}:{chh}", "-c:v", "libx264", "-crf", "10", "-preset", "fast", str(ent / f"p{n}.mp4")])
     clips = sorted(ent.glob("p*.mp4"))
     if not clips: print("  essai : aucun rush récupéré", flush=True); return None
     if not disponible(): print("  essai : carte non permise aujourd'hui", flush=True); return None
-    t = dt.datetime.utcnow(); res = tmp / "sortie"
-    r = subprocess.run([sys.executable, "-m", "modal", "run", str(oeil_gpu.MOTEUR / "calcul" / "modal_job.py"), "--script",
-                        str(oeil_gpu.MOTEUR / "kaggle" / "restauration" / "restaurer.py"), "--entrees", str(ent), "--sortie", str(res)],
-                       capture_output=True, text=True, timeout=PLAFOND_ESSAI_S + 600,
-                       env={**os.environ, "SQUABOT_GPU": carte, "MODELES": modeles})
-    secondes = (dt.datetime.utcnow() - t).total_seconds()
-    try: mesures = json.loads((res / "mesures.json").read_text())
-    except Exception: mesures = {}
-    ok = bool(mesures.get("essais")) and any(e.get("images") for e in mesures["essais"])
-    with oeil_gpu._VERROU:
-        f = oeil_gpu._journal()
-        try: h = json.loads(f.read_text())
-        except Exception: h = []
-        h.append({"quand": t.strftime("%Y-%m-%d %H:%M"), "secondes": round(secondes), "carte": carte, "modele": NOM, "ok": ok})
-        f.write_text(json.dumps(h[-2000:], ensure_ascii=False, indent=0))
+    (ent / "modeles.txt").write_text(modeles); (ent / "budget.txt").write_text(str(PLAFOND_ESSAI_S - 300))
+    t = dt.datetime.utcnow(); res = tmp / "sortie"; mesures, ok, code, erreur = {}, False, -1, ""
+    try:
+        r = subprocess.run([sys.executable, "-m", "modal", "run", str(oeil_gpu.MOTEUR / "calcul" / "modal_job.py"), "--script",
+                            str(oeil_gpu.MOTEUR / "kaggle" / "restauration" / "restaurer.py"), "--entrees", str(ent), "--sortie", str(res)],
+                           capture_output=True, text=True, timeout=PLAFOND_ESSAI_S, env={**os.environ, "SQUABOT_GPU": carte})
+        code, erreur = r.returncode, (r.stderr or "")[-3000:]
+    except subprocess.TimeoutExpired: erreur = "délai dépassé"
+    finally:   # le temps de carte est noté quoi qu'il arrive (délai dépassé compris) : c'est du temps observé, pas la facture Modal
+        secondes = (dt.datetime.utcnow() - t).total_seconds()
+        try: mesures = json.loads((res / "mesures.json").read_text())
+        except Exception: mesures = {}
+        ok = bool(mesures.get("essais")) and any(e.get("images") for e in mesures["essais"])
+        with oeil_gpu._VERROU:
+            f = oeil_gpu._journal()
+            try: h = json.loads(f.read_text())
+            except Exception: h = []
+            h.append({"quand": t.strftime("%Y-%m-%d %H:%M"), "secondes": round(secondes), "carte": carte, "modele": NOM, "ok": ok})
+            f.write_text(json.dumps(h[-2000:], ensure_ascii=False, indent=0))
     sortie = config.RACINE / "data" / "analyse" / "essais" / "restauration-gpu" / ident; sortie.mkdir(parents=True, exist_ok=True)
     journal, details = "", {}
     try: journal = (res / "job.log").read_text()[-4000:]
@@ -125,11 +137,13 @@ def essai(ident, modeles="compact,rrdb", carte="L4"):
         try: planche(c, rendus, sortie / f"{c.stem}.jpg")
         except Exception as e: print("  essai : planche ratée", type(e).__name__, flush=True)
     (sortie / "essai.json").write_text(json.dumps({"quand": t.strftime("%Y-%m-%d %H:%M"), "secondes_carte": round(secondes), "carte": carte,
-                                                   "mesures": mesures, "details": details, "code": r.returncode, "journal": journal,
-                                                   "erreur": (r.stderr or "")[-3000:] if not ok else ""}, ensure_ascii=False, indent=1))
+                                                   "mesures": mesures, "details": details, "facteurs": facteurs, "code": code, "journal": journal,
+                                                   "erreur": erreur if not ok else ""}, ensure_ascii=False, indent=1))
     for e in mesures.get("essais", []):
         print(f"  essai : {e.get('modele')} {e.get('source')}→{e.get('sortie')} {e.get('images_par_s')} img/s "
               f"{e.get('memoire_go')} Go {'ERREUR' if e.get('erreur') else ''}", flush=True)
+    for k, fa in facteurs.items(): print(f"  essai : {k} zone gardée étirée ×{fa}", flush=True)
+    if mesures.get("modeles") and mesures["modeles"] != modeles: print("  essai : MODÈLES CHARGÉS DIFFÉRENTS DE LA DEMANDE", flush=True)
     for k, d in details.items(): print(f"  essai : {k} détail réel " + ", ".join(f"{n} {a}/{b}" for n, (a, b) in d.items()), flush=True)
     print(f"  essai : {len(list(sortie.glob('p*.jpg')))} planche(s), {secondes:.0f} s de carte comptées, {'réussi' if ok else 'échec'}", flush=True)
     return ok
