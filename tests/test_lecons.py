@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11004,3 +11004,12 @@ def test_capsules_de_redaction_gardees(monkeypatch, tmp_path):
     i = src.index('messages = [{"role": "system", "content": sysmsg}, {"role": "user", "content": corps}]')
     assert "capsules.garder(" in src[i:i + 600], "la capsule est prise juste après l'assemblage, avant Gemini ou la clé API"
     assert "data/analyse/capsules" in (racine / "outils" / "enregistrer_redaction.sh").read_text()
+
+
+def test_sortie_pytest_rouge_jamais_masquee():
+    """14/12 (M1-15) : une sortie pytest non nulle n'est jamais un feu vert, même avec « N passed »."""
+    texte = (ICI / "outils/lancer.py").read_text()
+    assert "if t.returncode:" in texte and "pytest sortie" in texte
+    assert "sortie de pytest {t.returncode} ignorée" not in texte
+    conf = (ICI / "tests/conftest.py").read_text()
+    assert "relais_chat_compte.json" in conf and "hashlib.sha256" in conf

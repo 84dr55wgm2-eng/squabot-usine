@@ -29,13 +29,15 @@ def _etat_prive():
     def git(*arguments):
         return subprocess.run(["git", *arguments], cwd=d, capture_output=True,
                               check=True, timeout=60).stdout
+    # 14/12 : compteurs écrits par le relais de Chat (autre processus), pas par un test : comme le lanceur, on les ignore.
+    hors = [":(exclude)data/analyse/relais.json", ":(exclude)data/analyse/relais_chat_compte.json"]
     statut = frozenset(l for l in git("status", "--porcelain=v1", "-z", "--untracked-files=all",
-                                     "--no-renames").split(b"\x00") if l)
+                                     "--no-renames", "--", ".", *hors).split(b"\x00") if l)
     args = ("--binary", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames")
     # Deux vues distinctes : index → travail et HEAD → index. Le code d'état seul
     # ne voit ni réécriture d'un fichier déjà sale ni modification annulée entre index/travail.
-    diff = (hashlib.sha256(git("diff", *args, "--")).hexdigest(),
-            hashlib.sha256(git("diff", "--cached", *args, "--")).hexdigest())
+    diff = (hashlib.sha256(git("diff", *args, "--", ".", *hors)).hexdigest(),
+            hashlib.sha256(git("diff", "--cached", *args, "--", ".", *hors)).hexdigest())
     return statut, diff
 
 

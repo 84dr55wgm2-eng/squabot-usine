@@ -88,3 +88,22 @@ def test_vrai_processus_interrompu_apres_resume(gate, monkeypatch):
     monkeypatch.setattr(lancer.subprocess,"run",sortir)
     assert "SIGTERM" in lancer.tests_verts()
     assert not gate.exists()
+
+
+def test_garde_prive_ignore_les_compteurs_du_relais(tmp_path, monkeypatch):
+    """14/12 : le relais de Chat écrit ses compteurs pendant la suite ; ce n'est pas un test qui fuit."""
+    import subprocess
+    import conftest
+    d = tmp_path / "prive"; (d / "data/analyse").mkdir(parents=True)
+    for n in ("relais.json", "relais_chat_compte.json", "autre.json"):
+        (d / "data/analyse" / n).write_text("{}")
+    git = lambda *a: subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    git("init", "-q"); git("add", "-A")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
+    monkeypatch.setenv("SQUABOT_DONNEES", str(d))
+    avant = conftest._etat_prive()
+    (d / "data/analyse/relais.json").write_text('{"n": 1}')
+    (d / "data/analyse/relais_chat_compte.json").write_text('{"n": 2}')
+    assert conftest._etat_prive() == avant
+    (d / "data/analyse/autre.json").write_text('{"n": 3}')
+    assert conftest._etat_prive() != avant

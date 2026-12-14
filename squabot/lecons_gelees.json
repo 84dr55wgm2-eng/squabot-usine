@@ -4615,5 +4615,14 @@
   "garde": "redacteur.ecrire appelle capsules.garder juste après l'assemblage des messages (chemin Gemini et clé API) ; enregistrer_redaction.sh ajoute data/analyse/capsules ; capsules de plus de 21 jours retirées.",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "sortie-pytest-rouge-jamais-masquee": {
+  "id": "sortie-pytest-rouge-jamais-masquee",
+  "symptome": "Le lanceur donnait le feu vert sur « 672 passed » alors que pytest sortait en erreur : le garde-fou du dépôt privé (conftest) passe la sortie à 1 sans changer la ligne de résumé, donc une fuite d'un test dans le dépôt privé passait inaperçue (M1-15, Dot).",
+  "regle": "Feu vert = sortie pytest 0 ET résumé « N passed » sans failed ni error ; une sortie non nulle donne son code, son signal et la trace. Le garde-fou compare aussi le contenu (réécriture d'un fichier déjà modifié) et ignore seulement les compteurs du relais de Chat, écrits par un autre processus.",
+  "garde": "outils/lancer.py tests_verts ; tests/conftest.py _etat_prive ; tests/test_m115_lanceur.py ; test_lanceur_sans_tests_rejoues",
+  "motif": "pytest sortie [1-9]|TESTS QUI ÉCRIVENT DANS LE DÉPÔT PRIVÉ",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }
