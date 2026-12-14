@@ -17,6 +17,7 @@ def montage(tmp_path, monkeypatch):
     monkeypatch.setattr(f.config, "RACINE", tmp_path)
     monkeypatch.setattr(f, "bords_noirs", lambda *a: None)
     monkeypatch.setattr(gpu, "disponible", lambda: True)
+    monkeypatch.setenv("SQUABOT_NATIF", "1")
     source = tmp_path / "source.mp4"
     run = subprocess.run
     run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=720x1280:r=30:d=2", str(source)], check=True)
@@ -115,3 +116,10 @@ def test_plafond(montage, monkeypatch):
     v, clips = produire((1.2,))
     assert not appels and clips[0].exists()
     assert v["agrandissement"]["natif"]["replis"] == {"plafond": 1}
+
+
+def test_sans_interrupteur_la_carte_n_est_jamais_demandee(monkeypatch):
+    """Mise en service pas à pas : carte disponible mais ni la vidéo, ni le compte, ni l'atelier ne l'ont demandée → lot fermé."""
+    from squabot import restauration_gpu as gpu, restauration_native as n
+    monkeypatch.setattr(gpu, "disponible", lambda: True)
+    assert n.Lot(True).permis and not n.Lot(False).permis

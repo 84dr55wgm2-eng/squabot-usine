@@ -1243,7 +1243,9 @@ def preparer_images(v, theme, dossier):
     compte_regie = config.comptes().get(v.get("compte"), {})
     registre_rythme = rp.lire(dossier) if compte_regie.get("rythme_preuve") is True else None
     from .restauration_native import Lot
-    lot, visees = Lot(), {}
+    # 14/12 : agrandissement natif sur carte, mis en service pas à pas (fiche de la vidéo, compte, ou atelier d'essai)
+    lot, visees = Lot(bool(v.get("agrandissement_natif") or compte_regie.get("agrandissement_natif")
+                           or os.environ.get("SQUABOT_NATIF") == "1")), {}
     AGRANDI.clear()
     v.pop("agrandissement", None)
     DEJA_VU.clear(); ORIGINE.clear(); TEMPS_SOURCE.clear(); PLANS_REGIE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear(); RECALES.clear()

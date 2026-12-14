@@ -97,9 +97,9 @@ def _noter(t, secondes, carte, ok):
         f.write_text(json.dumps(h[-2000:], ensure_ascii=False, indent=0))
 
 
-def lancer(ent, res, modeles="compact", carte="L4"):
+def lancer(ent, res, modeles="compact", carte="L4", plafond=None):
     """Un seul appel, borné par les deux crédits restants, essai et fabrication confondus."""
-    delai = restant()
+    delai = restant() if plafond is None else min(restant(), int(plafond))   # la fabrication n'attend jamais la carte plus que son plafond
     if delai <= 0 or not disponible(): return dt.datetime.utcnow(), 0, {}, False, -3, "plafond"
     (ent / "modeles.txt").write_text(modeles); (ent / "budget.txt").write_text(str(max(1, delai - min(300, delai // 5))))
     t = dt.datetime.utcnow(); mesures, ok, code, erreur = {}, False, -1, ""

@@ -49,14 +49,15 @@ class Passage:
 
 
 class Lot:
-    def __init__(self):
+    def __init__(self, actif=True):
+        """`actif` : la fabrication ne demande la carte que si la vidéo ou l'atelier l'a voulu (mise en service pas à pas)."""
         self.passages = {}
         self.rendus = {}
         self.raisons = {}
         self.secondes = 0
         self.refus = "indisponible"
         try:
-            self.permis = gpu.disponible()
+            self.permis = bool(actif) and gpu.disponible()
             if not self.permis and gpu.restant() <= 0: self.refus = "plafond"
         except Exception: self.permis = False
 
@@ -80,7 +81,9 @@ class Lot:
         ent.mkdir()
         attente = self.preparer(ent)
         if not attente: return
-        _, self.secondes, mesures, _, code, _ = gpu.lancer(ent, res)
+        images = sum(int((p.duree * p.vitesse + .5) * 30) for c, p in self.passages.items() if c in attente)
+        # délai : démarrage de la carte (~3 min) + 4 images par seconde au pire ; au-delà, lanczos reste en place
+        _, self.secondes, mesures, _, code, _ = gpu.lancer(ent, res, plafond=min(900, 240 + images // 4))
         for clip, (src, cible) in attente.items():
             if code:
                 self.raisons[clip] = {-4: "journal", -3: "plafond", -2: "délai"}.get(code, "carte")
