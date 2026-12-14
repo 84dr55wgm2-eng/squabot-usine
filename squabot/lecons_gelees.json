@@ -4571,5 +4571,14 @@
   "motif": "script de relais à tics d'IA ou passages qui se recouvrent",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "creneaux-semaine-et-week-end": {
+  "id": "creneaux-semaine-et-week-end",
+  "symptome": "Les heures de sortie venaient de nos propres petites mesures (2 à 3 vidéos par heure) et étaient les mêmes le samedi et le dimanche, alors que le public français ne regarde pas aux mêmes heures le week-end.",
+  "regle": "La référence, ce sont les pics d'usage du public français (sources publiques), pas nos chiffres : chaque chaîne a une grille semaine (rythme.creneaux) et une grille week-end (rythme.creneaux_weekend), creneaux_auto à false. Toute lecture des heures d'un jour passe par config.creneaux_du(rythme, jour).",
+  "garde": "test_creneaux_semaine_et_week_end (aucune lecture directe de « creneaux » dans publier.py et redacteur.py)",
+  "etape": "publication",
+  "motif": "creneaux",
+  "statut": "reglee"
  }
 }

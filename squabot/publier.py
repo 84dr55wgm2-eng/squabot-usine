@@ -277,9 +277,10 @@ def replanifier(pretes, maintenant):
         if v.get("express") and maintenant - quand < datetime.timedelta(hours=3): continue   # 08/12 : actu express = tout de suite
         if (maintenant - quand).days > 10:
             v["statut"] = "perimee"; (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n"); continue
-        creneaux = ((comptes.get(v["compte"]) or {}).get("rythme") or {}).get("creneaux") or ["08:30", "12:30", "19:00"]
+        rythme_v = (comptes.get(v["compte"]) or {}).get("rythme") or {}
         jour = maintenant.date()
         while True:
+            creneaux = config.creneaux_du(rythme_v, jour, ["08:30", "12:30", "19:00"])
             n = int(((comptes.get(v["compte"]) or {}).get("rythme") or {}).get("tous_les_n_jours") or 1)
             libres = [f"{jour} {h}" for h in sorted(creneaux)
                       if jour.toordinal() % n == 0 and datetime.datetime.strptime(f"{jour} {h}", "%Y-%m-%d %H:%M").replace(tzinfo=PARIS) > maintenant
@@ -355,7 +356,7 @@ def combler(pretes, maintenant, jours=2):
         jour = (maintenant + datetime.timedelta(days=k)).strftime("%Y-%m-%d")
         for cid in sorted(c for c in cids if c):
             if _jour_couvert(cid, jour, pretes) or not jour_de_publication(comptes.get(cid), jour): continue
-            creneaux = ((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or ["19:00"]
+            creneaux = config.creneaux_du((comptes.get(cid) or {}).get("rythme"), jour, ["19:00"])
             quand = next((f"{jour} {h}" for h in sorted(creneaux)
                           if datetime.datetime.strptime(f"{jour} {h}", "%Y-%m-%d %H:%M").replace(tzinfo=PARIS) > maintenant + datetime.timedelta(minutes=30)),
                          None)
@@ -420,10 +421,11 @@ def etaler(pretes, maintenant):
         if v.get("avancee_de") and q[:10] == maintenant.strftime("%Y-%m-%d"):     # avancée par combler (jour vide) :
             pris.add((cid, q)); continue                                          # on n'y touche pas (bug du 05/12)
         rythme = (comptes.get(cid) or {}).get("rythme") or {}
-        creneaux = sorted(rythme.get("creneaux") or ["19:00"]); n = int(rythme.get("tous_les_n_jours") or 1)
+        n = int(rythme.get("tous_les_n_jours") or 1)
         j = maintenant.date()
         while True:
             libre = None
+            creneaux = sorted(config.creneaux_du(rythme, j, ["19:00"]))
             if j.toordinal() % n == 0 and nb_jour(cid, str(j)) < len(creneaux):
                 libre = next((f"{j} {h}" for h in creneaux if f"{j} {h}" > depart and (cid, f"{j} {h}") not in pris), None)
             if libre: break
@@ -479,7 +481,7 @@ def rationner(pretes, maintenant):
             avant = str(v["date_prevue"])[:16]
             # 12/12 : le jour visé peut déjà avoir des vidéos : jamais deux au même créneau (son heure, sinon un créneau libre)
             prises = set(heures_du_jour(cid, j, pretes))
-            heure = next((h for h in [avant[11:16]] + sorted(((comptes.get(cid) or {}).get("rythme") or {}).get("creneaux") or [])
+            heure = next((h for h in [avant[11:16]] + sorted(config.creneaux_du((comptes.get(cid) or {}).get("rythme"), j))
                           if h not in prises), None)
             if not heure: continue
             apres = f"{j} {heure}"

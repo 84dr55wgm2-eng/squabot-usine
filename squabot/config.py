@@ -21,6 +21,16 @@ def themes():
     return _lire("themes")
 
 
+def creneaux_du(rythme, jour, defaut=None):
+    """Heures de sortie (Paris) d'un jour : rythme.creneaux_weekend le samedi et le dimanche s'il existe, sinon
+    rythme.creneaux. 14/12 : grille de Chat sourcée sur les pics d'usage en France (semaine ≠ week-end)."""
+    import datetime as _dt
+    r = rythme or {}
+    j = jour if isinstance(jour, _dt.date) else _dt.date.fromisoformat(str(jour)[:10])
+    h = r.get("creneaux_weekend") if j.weekday() >= 5 else None
+    return list(h or r.get("creneaux") or defaut or [])
+
+
 def comptes():
     """05/12 (leçon creneaux-sur-vues) : les créneaux du jour viennent des vraies vues (creneaux.py), pas du yaml."""
     from .creneaux import appliquer
