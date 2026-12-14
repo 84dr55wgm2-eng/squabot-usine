@@ -254,6 +254,9 @@ def main(a):
         from . import outils
         for jeu in sys.argv[2:] or ["Enshrouded", "Red Dead Redemption 2", "Counter-Strike 2"]: print("Steam :", outils.steam(jeu))
         for q in ["Mona Lisa theft 1911", "Eiffel tower construction"]: print("Archives :", q, outils.archives(q, 3))
+        for club in ["PSG", "OM", "Real Madrid"]:      # 14/12 : couleurs et logo des équipes (duel de chiffres)
+            e = outils.equipe(club)
+            print("Équipe :", club, "→", None if e is None else {"c1": e["c1"], "c2": e["c2"], "logo": f"{len(e['logo'])} car." if e.get("logo") else "aucun"})
     elif cmd == "niche-revu":                      # 12/12 : « niche-revu <chaîne> <réglage>… [--note texte] [--par qui] »
         from . import niche                        # tamponne des réglages revus pour la niche actuelle de la chaîne
         a = sys.argv[2:]
