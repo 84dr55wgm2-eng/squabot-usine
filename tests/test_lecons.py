@@ -992,7 +992,8 @@ def test_succes_croises():
     principes mesurés + les cartons des AUTRES chaînes."""
     from squabot import palmares
     par = {"a": [], "b": [{"compte": "b", "titre": "Carton", "vues": 900, "verdict": "carton", "indice": 9, "likes": 9,
-                           "commentaires": 1, "format": "actu", "duree_s": 26, "clips": 4, "plans": 6, "heure_ottawa": "mer 06 h"}]}
+                           "commentaires": 1, "format": "actu", "duree_s": 26, "clips": 4, "plans": 6, "heure_ottawa": "mer 06 h",
+                           "vues_age": {"48": {"vues": 850, "age_h": 48.5}}}]}
     t = palmares.succes_croises("a", par)
     assert "ÉMOTION" in t and "chute" in t and "Carton" in t
     assert "succes_croises(cid, par)" in _src("palmares")

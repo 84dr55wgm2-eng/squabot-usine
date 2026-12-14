@@ -142,3 +142,13 @@ def test_m124_snapshot_age_survit_a_la_purge_pas_au_changement_date():
     assert set(r) == {"24", "48", "168"} and r["48"]["vues"] == 48
     s["publiee_le"] = (pub + timedelta(hours=10)).isoformat()
     assert p.conserver(s, pub + timedelta(days=8)) == {}
+
+
+def test_m124_le_contexte_redaction_ne_repasse_pas_aux_vues_courantes():
+    lignes = {"autre": [{"titre": "Record ancien", "vues": 999999},
+                       {"titre": "Fenêtre comparable", "compte": "autre", "vues": 85000, "indice": 4,
+                        "vues_age": {"48": {"vues": 500, "age_h": 48.5}}, "verdict": "carton", "likes": 2,
+                        "commentaires": 1, "format": "actu", "duree_s": 35, "clips": 2, "plans": 4,
+                        "heure_ottawa": "lun 08 h"}]}
+    texte = palmares.succes_croises("demo", lignes)
+    assert "Record ancien" not in texte and "85000" not in texte and "500 vues à 48.5 h" in texte

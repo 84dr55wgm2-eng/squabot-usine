@@ -176,7 +176,10 @@ def _avis(a):
 def _fiche(x):
     # 05/12 : la courbe est ajoutée à part — avant, faute de parenthèses, toute fiche sans courbe de décrochage sortait
     # VIDE (le rédacteur ne voyait pas ses meilleures vidéos)
-    t = (f"« {x['titre']} » : {x['vues']} vues ({x['verdict']}, ×{x['indice']} la médiane), {x['likes']} likes, "
+    ref = (x.get("vues_age") or {}).get("48") or {}
+    repere = (f"{ref['vues']} vues à {ref['age_h']:g} h ({x['verdict']}, ×{x['indice']} la médiane)"
+              if ref else "sans relevé comparable à 48 h")
+    t = (f"« {x['titre']} » : {repere}. Indicateurs actuels hors comparaison : {x['likes']} likes, "
          f"{x['commentaires']} commentaires" + (f", regardée à {round(x['regarde_pct'])} %" if x.get("regarde_pct") else "")
          + f" ; format {x['format'] or '?'}, {x['duree_s']} s, {x['clips']} plans de clips / {x['plans']}, publiée {x['heure_ottawa']} (Ottawa)"
          + (f" ; avis du créateur : {x['avis_createur']}" if x.get("avis_createur") else ""))
@@ -264,8 +267,10 @@ PRINCIPES_SHORTS = recette.texte("palmares.PRINCIPES_SHORTS")
 def succes_croises(cid, par=None):
     """Les meilleures vidéos de nos AUTRES chaînes (même formule d'écriture à transposer) + les principes mesurés."""
     par = par or palmares()
-    autres = sorted((x for c, l in par.items() if c != cid for x in niche.garder(c, l) if x.get("vues", 0) >= 300),
-                    key=lambda x: -x.get("vues", 0))[:5]
+    def a_48h(x):
+        return ((x.get("vues_age") or {}).get("48") or {}).get("vues", 0)
+    autres = sorted((x for c, l in par.items() if c != cid for x in niche.garder(c, l) if a_48h(x) >= 300),
+                    key=a_48h, reverse=True)[:5]
     t = PRINCIPES_SHORTS
     if autres:
         t += ("\nNOS CARTONS SUR LES AUTRES CHAÎNES (transpose la RECETTE à ton thème, jamais le sujet) :\n"
