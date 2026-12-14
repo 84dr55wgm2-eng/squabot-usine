@@ -288,3 +288,10 @@ def regarder(v, mp4):
         return c
     except Exception as e:
         print("  yeux compilés impossibles :", str(e)[:120], flush=True); return []
+
+
+def instants_candidats(mp4, pistes=(), coupes=(), hz=8, suivi=None):
+    """Survol M1-22 à appeler explicitement. Ne modifie ni le contrôle ni la décision."""
+    from . import regard_instants
+    indices = [*pistes, *regard_instants.indices_pistes(suivi)]
+    return regard_instants.survol(mp4, pistes=indices, coupes=[*coupes, *((suivi or {}).get("coupes", ()))], hz=hz)
