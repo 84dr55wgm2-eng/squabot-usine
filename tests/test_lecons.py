@@ -11030,7 +11030,7 @@ def test_clip_du_sujet_verifie():
     from squabot import redacteur
     v = {"titre": "Harry Kane remercie Mourinho", "script": "À Tottenham, tout change.",
          "plans": [{"a": "À Tottenham", "visuels": [{"x": "a"}]}]}
-    m = {"articles": [], "clips": [{"url": "a", "texte": "Bellingham marque", "vu": {}},
+    m = {"articles": [], "clips": [{"url": "a", "texte": "le chat danse sur la table", "vu": {}},
                                     {"url": "b", "texte": "Autre chose", "vu": {}}]}
     v = redacteur.completer(v, "", {}, "actu", m, "2026-12-14 12:00")
     assert v["statut"] == "refuse"

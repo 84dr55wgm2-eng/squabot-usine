@@ -1418,77 +1418,67 @@ def _mots_clip(texte):
     return " ".join(re.findall(r"[^\W_]+", _nom(str(texte or ""))))
 
 
-def _sujet_principal(v, matiere):
-    """Le titre prime si le dossier raconte une autre histoire. Se rabattre sur le dossier pour un titre sans nom."""
-    dossier = matiere.get("dossier") or {}
-    personnes = dossier.get("personnes") or v.get("personnes") or []
-    noms = [p.get("nom") for p in personnes if isinstance(p, dict) and p.get("nom")]
-    # Les personnes du dossier passent avant le titre d'un article, qui peut mettre un club en tête.
-    for titre in (v.get("titre"), dossier.get("sujet"), *noms, matiere.get("sujet"), dossier.get("fait")):
-        if not isinstance(titre, str) or not titre: continue
-        t = _mots_clip(titre)
-        # Les mots contigus forment un nom ; le plus complet de la phrase est le sujet.
-        candidats = []
-        for groupe in re.finditer(r"\b[A-ZÀ-ÖØ-Þ][\w-]+(?: +[A-ZÀ-ÖØ-Þ][\w-]+)*", titre):
-            mots = groupe.group().split()
-            while mots and _nom(mots[0]) in {
-                "le", "la", "les", "un", "une", "des", "du", "ce", "cet", "cette", "ces",
-                "il", "elle", "ils", "on", "qui", "quand", "pourquoi", "comment", "voici",
-                "son", "sa", "ses", "en", "dans", "pour", "apres", "incroyable", "nouveau",
-            }:
-                mots.pop(0)
-            if mots: candidats.append(" ".join(mots))
-        if candidats:
-            nom = max(candidats, key=lambda n: len(n.split()))
-            return "casting " + nom if "casting" in t.split() else nom
-    return v.get("titre") or matiere.get("sujet") or ""
+def _noms_de_la_video(v, matiere):
+    """Noms propres de la vidéo : mots à majuscule du titre (sauf le premier) et du script (sauf en début de phrase),
+    plus les personnes du dossier et leurs alias."""
+    noms = set()
+    titre = str(v.get("titre") or "")
+    for k, m in enumerate(re.finditer(r"[\w'’-]+", titre)):
+        if (k and m.group()[:1].isupper() and len(m.group()) >= 3) or (len(m.group()) >= 2 and m.group().isupper()):
+            noms.add(_mots_clip(m.group()))                        # le sigle en tête compte (« UFC : … »)
+    script = v.get("script") or " ".join(str(p.get("texte") or "") for p in v.get("plans") or [])
+    for phrase in re.split(r"[.!?…:\n]+", script):
+        for k, m in enumerate(re.finditer(r"[\w'’-]+", phrase)):
+            if k and m.group()[:1].isupper() and len(m.group()) >= 3: noms.add(_mots_clip(m.group()))
+    for p in (matiere.get("dossier") or {}).get("personnes") or v.get("personnes") or []:
+        if isinstance(p, dict):
+            noms.update(_mots_clip(x) for x in [p.get("nom"), *(p.get("alias") or [])] if x)
+    return {n for n in noms if n}
 
 
-def _clip_du_sujet(clip, sujet, autres=None):
+def _texte_du_clip(clip):
     vu = clip.get("vu") or {}
     post = vu.get("post") or {}
     champs = [o.get(k) for o in (clip, post) for k in ("texte", "auteur", "compte")]
-    compte = re.search(r"/(?:@)?([^/]+)/(?:status|video)/", clip["url"])
+    compte = re.search(r"/(?:@)?([^/]+)/(?:status|video)/", clip.get("url") or "")
     if compte: champs.append(compte[1])
     for media in [clip, vu, *(vu.get("medias") or [])]:
         for cle in ("paroles", "textes_ecran", "transcription"):
             lignes = media.get(cle) or []
             if isinstance(lignes, str): lignes = [lignes]
             champs.append(" ".join(str(p.get("texte", "") if isinstance(p, dict) else p) for p in lignes))
-    texte = " | ".join(_mots_clip(c) for c in champs if c)
-    nom = _mots_clip(sujet)
-    if nom.startswith("casting "):
-        if not re.search(r"\b(casting|cast|distribution|interpretes?|acteurs?|actors?)\b", texte): return False
-        nom = nom[8:]
-    alias = {nom, nom.replace(" ", "")} | {_mots_clip(x) for x in autres or []}
-    # Un pseudo colle souvent le nom à un préfixe (@JeanDupontHQ) : le nom entier dans un pseudo suffit.
-    pseudos = [_mots_clip(clip.get(k) or post.get(k) or "").replace(" ", "") for k in ("compte", "auteur")]
-    if compte: pseudos.append(_mots_clip(compte[1]).replace(" ", ""))
-    if len(nom) >= 4 and any(nom.replace(" ", "") in ps for ps in pseudos if ps): return True
-    if " " in nom and len(nom.split()[-1]) >= 4 and nom.split()[-1] not in ("junior", "senior", "fils") \
-            and not sujet.startswith("casting "):
-        alias.add(nom.split()[-1])
-    return any(re.search(rf"\b{re.escape(a)}\b", texte) for a in alias if a)
+    return " | ".join(_mots_clip(c) for c in champs if c)
+
+
+def _clip_hors_sujet(clip, noms):
+    """14/12 : hors sujet seulement si le clip a du texte et ne cite AUCUN nom de la vidéo (un pseudo qui contient
+    le nom compte : @JeanDupontHQ). Un clip sans texte n'est pas une preuve : on le garde."""
+    texte = _texte_du_clip(clip)
+    mots = set(texte.replace("|", " ").split())
+    if len(mots) < 3 or not noms: return False
+    colle = texte.replace(" ", "")
+    for n in noms:
+        if re.search(rf"\b{re.escape(n)}\b", texte): return False
+        if len(n) >= 4 and n.replace(" ", "") in colle: return False
+    return True
 
 
 def _filtrer_clips(v, matiere):
+    """Un clip retenu qui ne cite aucun nom de la vidéo est retiré (jamais remplacé par un autre) ; s'il n'en reste
+    aucun, le créneau est refusé et réécrit."""
     retenus = {w["x"] for p in v["plans"] for w in p.get("visuels") or [] if w.get("x")}
     if not retenus: return matiere
-    sujet = _sujet_principal(v, matiere)
-    if not sujet: return matiere
-    dossier = matiere.get("dossier") or {}
-    alias = [a for p in dossier.get("personnes") or [] if isinstance(p, dict) for a in (p.get("alias") or [])
-             if _nom(p.get("nom") or "") and _nom(p.get("nom") or "") in _nom(sujet)]
-    valides = {c["url"] for c in matiere.get("clips", []) if c["url"] in retenus and _clip_du_sujet(c, sujet, alias)}
-    refuses = retenus - valides
+    noms = _noms_de_la_video(v, matiere)
+    clips = [c for c in matiere.get("clips", []) if c["url"] in retenus]
+    refuses = {c["url"] for c in clips if _clip_hors_sujet(c, noms)} | (retenus - {c["url"] for c in clips})
     if not refuses: return matiere
     for p in v["plans"]:
         if not p.get("visuels"): continue
         p["visuels"] = [w for w in p["visuels"] if w.get("x") not in refuses]
         if not p["visuels"]:
             p.update(type="titre", grand=p.get("texte") or p["a"])
-    if not valides: v["refus"] = f"clip sans rapport avec {sujet}"
-    return {**matiere, "clips": [c for c in matiere.get("clips", []) if c["url"] in valides]}
+    if not retenus - refuses: v["refus"] = "clip sans rapport avec le sujet"
+    return {**matiere, "clips": [c for c in matiere.get("clips", []) if c["url"] not in refuses]}
 
 
 def completer(v, cid, theme, mode, matiere, creneau):
