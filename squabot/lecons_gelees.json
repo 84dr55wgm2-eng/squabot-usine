@@ -4624,5 +4624,14 @@
   "motif": "pytest sortie [1-9]|TESTS QUI ÉCRIVENT DANS LE DÉPÔT PRIVÉ",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "vues-comparees-au-meme-age": {
+  "id": "vues-comparees-au-meme-age",
+  "symptome": "Le palmarès et les expériences comparaient des vidéos d'âges différents (vues courantes en repli) et promouvaient une règle sur un ratio médian ≥ 1,5 avec 3 vidéos : sur le banc, des sujets 10× plus populaires sans effet du montage étaient promus dans 100 % des essais (M1-24, Dot : 12 relevés comparables à 48 h sur 81 vidéos).",
+  "regle": "Une vue ne se compare qu'au même âge (H24, H48, J7 gardés à part) et dans la même strate (chaîne, thème, fraîcheur, semaine ou week-end) ; un relevé absent n'est ni un flop ni un succès ; test apparié et abstention sur petit échantillon. Les créneaux partent de l'audience internet française publique (audience_fr_creneaux.json, sources citées) et nos vues ne font que l'ajuster.",
+  "garde": "squabot/preuves_performance.py ; squabot/palmares.py ; squabot/experiences.py ; squabot/creneaux.py ; tests/test_m124_preuves.py",
+  "motif": "ratio médian|vues courantes",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

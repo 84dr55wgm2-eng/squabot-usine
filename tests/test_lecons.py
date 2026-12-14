@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11014,3 +11014,12 @@ def test_sortie_pytest_rouge_jamais_masquee():
     assert "sortie de pytest {t.returncode} ignorée" not in texte
     conf = (ICI / "tests/conftest.py").read_text()
     assert "relais_chat_compte.json" in conf and "hashlib.sha256" in conf
+
+
+def test_vues_comparees_au_meme_age():
+    """14/12 (M1-24) : jamais de comparaison de vues d'âges différents ; créneaux partant de l'audience française publique."""
+    import json as _json
+    assert (ICI / "squabot/preuves_performance.py").exists()
+    g = _json.loads((ICI / "squabot/audience_fr_creneaux.json").read_text())
+    assert g["fuseau"] == "Europe/Paris" and all(s.get("url", "").startswith("https://") for s in g["sources"].values())
+    assert "a_priori" in _src("creneaux") and "vues_age" in _src("palmares")
