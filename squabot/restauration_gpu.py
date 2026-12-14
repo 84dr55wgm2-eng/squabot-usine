@@ -25,6 +25,10 @@ def consomme_jour(jour=None):
     return sum(x.get("secondes", 0) for x in h if x.get("modele") == NOM and str(x.get("quand", "")).startswith(jour))
 
 
+def restant():
+    return int(min(PLAFOND_ESSAI_S, PLAFOND_JOUR_S - consomme_jour(), PLAFOND_MOIS_H * 3600 - oeil_gpu.consomme()))
+
+
 def disponible():
     """Plafond à part, comme l'effaceur : le gros œil (45 min par jour) ne ferme pas la carte aux essais d'image, et
     l'essai s'arrête de lui-même à 20 h de carte dans le mois, tout compris (crédit offert : ~40 h de L4)."""
@@ -83,6 +87,41 @@ def planche(source, rendus, sortie, t=None):
     return sortie
 
 
+def _noter(t, secondes, carte, ok):
+    with oeil_gpu._VERROU:
+        f = oeil_gpu._journal()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        try: h = json.loads(f.read_text())
+        except Exception: h = []
+        h.append({"quand": t.strftime("%Y-%m-%d %H:%M"), "secondes": round(secondes), "carte": carte, "modele": NOM, "ok": ok})
+        f.write_text(json.dumps(h[-2000:], ensure_ascii=False, indent=0))
+
+
+def lancer(ent, res, modeles="compact", carte="L4"):
+    """Un seul appel, borné par les deux crédits restants, essai et fabrication confondus."""
+    delai = restant()
+    if delai <= 0 or not disponible(): return dt.datetime.utcnow(), 0, {}, False, -3, "plafond"
+    (ent / "modeles.txt").write_text(modeles); (ent / "budget.txt").write_text(str(max(1, delai - min(300, delai // 5))))
+    t = dt.datetime.utcnow(); mesures, ok, code, erreur = {}, False, -1, ""
+    try:
+        r = subprocess.run([sys.executable, "-m", "modal", "run", str(oeil_gpu.MOTEUR / "calcul" / "modal_job.py"), "--script",
+                            str(oeil_gpu.MOTEUR / "kaggle" / "restauration" / "restaurer.py"), "--entrees", str(ent), "--sortie", str(res)],
+                           capture_output=True, text=True, timeout=delai, env={**os.environ, "SQUABOT_GPU": carte})
+        code, erreur = r.returncode, (r.stderr or "")[-3000:]
+    except subprocess.TimeoutExpired: erreur = "délai dépassé"; code = -2
+    except Exception as e: erreur = type(e).__name__
+    finally:   # le temps de carte est noté quoi qu'il arrive (délai dépassé compris) : c'est du temps observé, pas la facture Modal
+        secondes = (dt.datetime.utcnow() - t).total_seconds()
+        try: mesures = json.loads((res / "mesures.json").read_text())
+        except Exception: mesures = {}
+        if not isinstance(mesures, dict): mesures = {}
+        essais = mesures.get("essais")
+        ok = isinstance(essais, list) and code == 0 and any(isinstance(e, dict) and e.get("images") for e in essais)
+        try: _noter(t, secondes, carte, ok)
+        except Exception: code, erreur, ok = -4, "journal indisponible", False
+    return t, round(secondes), mesures, ok, code, erreur
+
+
 def essai(ident, modeles="compact", carte="L4"):
     from . import x
     v = json.loads((config.RACINE / "data" / "videos" / ident / "video.json").read_text())
@@ -105,26 +144,9 @@ def essai(ident, modeles="compact", carte="L4"):
                         "-an", "-vf", f"crop={cw}:{chh}", "-c:v", "libx264", "-crf", "10", "-preset", "fast", str(ent / f"p{n}.mp4")])
     clips = sorted(ent.glob("p*.mp4"))
     if not clips: print("  essai : aucun rush récupéré", flush=True); return None
-    if not disponible(): print("  essai : carte non permise aujourd'hui", flush=True); return None
-    (ent / "modeles.txt").write_text(modeles); (ent / "budget.txt").write_text(str(PLAFOND_ESSAI_S - 300))
-    t = dt.datetime.utcnow(); res = tmp / "sortie"; mesures, ok, code, erreur = {}, False, -1, ""
-    try:
-        r = subprocess.run([sys.executable, "-m", "modal", "run", str(oeil_gpu.MOTEUR / "calcul" / "modal_job.py"), "--script",
-                            str(oeil_gpu.MOTEUR / "kaggle" / "restauration" / "restaurer.py"), "--entrees", str(ent), "--sortie", str(res)],
-                           capture_output=True, text=True, timeout=PLAFOND_ESSAI_S, env={**os.environ, "SQUABOT_GPU": carte})
-        code, erreur = r.returncode, (r.stderr or "")[-3000:]
-    except subprocess.TimeoutExpired: erreur = "délai dépassé"
-    finally:   # le temps de carte est noté quoi qu'il arrive (délai dépassé compris) : c'est du temps observé, pas la facture Modal
-        secondes = (dt.datetime.utcnow() - t).total_seconds()
-        try: mesures = json.loads((res / "mesures.json").read_text())
-        except Exception: mesures = {}
-        ok = bool(mesures.get("essais")) and any(e.get("images") for e in mesures["essais"])
-        with oeil_gpu._VERROU:
-            f = oeil_gpu._journal()
-            try: h = json.loads(f.read_text())
-            except Exception: h = []
-            h.append({"quand": t.strftime("%Y-%m-%d %H:%M"), "secondes": round(secondes), "carte": carte, "modele": NOM, "ok": ok})
-            f.write_text(json.dumps(h[-2000:], ensure_ascii=False, indent=0))
+    t, secondes, mesures, ok, code, erreur = lancer(ent, tmp / "sortie", modeles, carte)
+    if code == -3: print("  essai : carte non permise aujourd'hui", flush=True); return None
+    res = tmp / "sortie"
     sortie = config.RACINE / "data" / "analyse" / "essais" / "restauration-gpu" / ident; sortie.mkdir(parents=True, exist_ok=True)
     journal, details = "", {}
     try: journal = (res / "job.log").read_text()[-4000:]

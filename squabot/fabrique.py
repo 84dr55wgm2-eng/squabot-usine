@@ -848,7 +848,8 @@ def vertical(f, d, vis, duree):
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{deb:g}", "-i", src,
                         "-t", f"{duree + 0.6:.2f}", "-filter_complex", filtre, "-an", "-c:v", "libx264", "-crf", "10",
                         "-preset", "fast", "-pix_fmt", "yuv420p", str(sortie)], check=True, timeout=600)   # 08/12 : leçon ffmpeg-fige
-    if not large and (regie or not sortie.exists()):
+    lot = vis.get("_lot_natif")
+    if not large and (regie or not sortie.exists() or (lot and lot.permis)):
         # 03/12 (créateur) : JAMAIS de bandes noires ni d'assombrissement, l'image du jeu remplit tout l'écran (9:16),
         # cadrée sur l'action (centre du mouvement). Le zoom éventuel (score incrusté) se fait dans ce cadre.
         ax = cx if isinstance(vis.get("centre"), list) else centre_action(str(f), debut, duree)
@@ -891,18 +892,20 @@ def vertical(f, d, vis, duree):
         # d'abord (×2,7 pour un clip 720p) et on renforçait la netteté → le grain était agrandi ET accentué.
         _e = passages.bande_en_sortie(str(f), debut, duree * vit, H, zoom=z, cy=cy, bords=b)
         if _e: EFFACE[str(sortie)] = _e
+        facteur = 0
         try:                                # 14/12 (chantier « image ») : la perte de netteté se mesure plan par plan
             _ws, _hs = (b[2], b[3]) if b else passages._taille(str(f))
-            AGRANDI[str(sortie)] = round(1440 / max(1.0, min(_ws, _hs * W / H) / z), 2)
+            facteur = 1440 / max(1.0, min(_ws, _hs * W / H) / z)
+            AGRANDI[str(sortie)] = round(facteur, 2)
         except Exception: pass
         from . import restauration
         propre, net = restauration.pour_clip(str(f), z)
         flou_src = "" if src != str(f) else passages.flou_bande(f, debut, fenetre=duree * 6 + 1)
-        filtre = ((f"[0:v]{flou_src}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{flou_src}") +
+        cadrage = ((f"[0:v]{flou_src}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{flou_src}") +
                   f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
                   f"'min(max(0,iw*{axe}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
-                  f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',"
-                  f"{propre}scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS}")
+                  f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',")
+        filtre = cadrage + f"{propre}scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS}"
         # clip trop court : on le ralentit (jusqu'à ×1,5) plutôt que de figer la dernière image
         reste = (duree_media(src) - deb) / vit
         if tf is not None and vit == 1:
@@ -935,6 +938,7 @@ def vertical(f, d, vis, duree):
                 filtre += rp.filtre(preuve["zooms"], FPS, W, H)
             ancien = str(sortie)
             sortie = sortie.with_name(sortie.stem + "_" + rp.cache_id([axe, cy, z, b, filtre]) + sortie.suffix)
+            if ancien in AGRANDI: AGRANDI[str(sortie)] = AGRANDI.pop(ancien)
             if ancien in EFFACE: EFFACE[str(sortie)] = EFFACE.pop(ancien)
             if ancien in SUIVI: SUIVI[str(sortie)] = SUIVI.pop(ancien)
         elif vis.get("rythme", True): filtre += rythme(duree, f"{Path(f).stem}{debut:g}", tf if vit == 1 else None, z)
@@ -962,6 +966,11 @@ def vertical(f, d, vis, duree):
             leger = filtre.replace(lourd, passages.flou_bande(f, debut, fenetre=duree * 6 + 1, maxi=1)) if lourd else filtre
             leger = re.sub(r",minterpolate=[^,]*", "", leger)
             _rendre(leger, 420)
+        if lot and facteur > 2:
+            from .restauration_native import Passage
+            avant = cadrage + propre
+            lot.passages[str(sortie)] = Passage(src, deb, duree + .6, vit, avant + f"fps={FPS}",
+                                                "[0:v]" + filtre[len(avant):])
     if preuve is not None:
         try:
             r_duree, r_dim, _ = rp.video(sortie)
@@ -1201,6 +1210,25 @@ def ensemble_puis_serre(plans):
     return n
 
 
+def _viser_clip(p, clip, instant):
+    p["_vise"] = viser(clip, p["fleche"], instant)
+    if p["_vise"]: p["fleche"] = {**p["fleche"], "x": p["_vise"][0], "y": p["_vise"][1], "_cadre": p["_vise"]}
+
+
+def _appliquer_natif(lot, clips, assets, fichiers, visees):
+    for cle, (clip, credit) in clips.items():
+        if clip not in lot.rendus: continue
+        nouveau = lot.rendus[clip]
+        img, jpg = lot.apercus[clip]
+        assets[cle] = (img, *assets[cle][1:])
+        clips[cle] = (nouveau, credit)
+        for pid, chemin in fichiers.items():
+            if chemin == clip[:-4] + ".jpg": fichiers[pid] = jpg
+        for table in (ORIGINE, TEMPS_SOURCE, PLANS_REGIE, EFFACE, SUIVI):
+            if clip in table: table[nouveau] = table[clip]
+    for p, cle, instant in visees.values(): _viser_clip(p, clips[cle][0], instant)
+
+
 def preparer_images(v, theme, dossier):
     """Photos tout de suite ; illustrations demandées en arrière-plan (1 toutes les 45 s, limite gratuite),
     et traitées (netteté, profondeur) au fil de leur arrivée : l'attente sert à travailler sur le reste."""
@@ -1214,6 +1242,10 @@ def preparer_images(v, theme, dossier):
     from . import rythme_preuve as rp
     compte_regie = config.comptes().get(v.get("compte"), {})
     registre_rythme = rp.lire(dossier) if compte_regie.get("rythme_preuve") is True else None
+    from .restauration_native import Lot
+    lot, visees = Lot(), {}
+    AGRANDI.clear()
+    v.pop("agrandissement", None)
     DEJA_VU.clear(); ORIGINE.clear(); TEMPS_SOURCE.clear(); PLANS_REGIE.clear(); SONS.clear(); VOIX_SEULES.clear(); Y3D.clear(); RECALES.clear()
     from . import passages
     passages.RENFORT[0] = bool(v.get("effacement_renforce"))   # 12/12 : 2e montage, bandes de sous-titres effacées en entier
@@ -1282,7 +1314,7 @@ def preparer_images(v, theme, dossier):
                 if n_clips == 1 and p.get("_arret_t") is not None:
                     fl = p["fleche"]; d_arret = 1.0 if fl.get("arret") is True else min(1.1, max(0.6, float(fl["arret"])))
                     vis = {**vis, "arret": [round(max(0.0, p["_arret_t"] - p["_debut"]), 2), round(d_arret, 2)]}
-                r = preparer_clip({**vis, "_registre_rythme": registre_rythme}, cache,
+                r = preparer_clip({**vis, "_registre_rythme": registre_rythme, "_lot_natif": lot}, cache,
                                   (p["_fin"] - p["_debut"]) / n_clips)
                 if r and r.get("clip") in EFFACE and "_y_efface" not in p:
                     # 11/12 (créateur) : notre sous-titre se pose là où celui de la source a été effacé, à sa taille
@@ -1293,11 +1325,13 @@ def preparer_images(v, theme, dossier):
                         p["fleche"] = {**fl, "y": round(0.5 + (float(fl.get("y", .45)) - 0.5) * LARGE[r["clip"]], 3)}; p["_fleche_large"] = True
                     elif r.get("clip") in SUIVI:     # caméra qui glisse : la flèche arrive quand le cadre est posé sur la cible
                         p["fleche"] = {**fl, "x": SUIVI[r["clip"]], "retard": 0.6}; p["_fleche_large"] = True
-                if r and r.get("clip") and isinstance(p.get("fleche"), dict) and p["fleche"].get("cible") and "_vise" not in p:
+                if r and r.get("clip") and isinstance(p.get("fleche"), dict) and p["fleche"].get("cible") and "_vise" not in p and p["_id"] not in visees:
                     # 07/12 (créateur, Højbjerg : « une flèche sur le joueur, pause un instant ») : la flèche pointe là où le
                     # modèle de vision VOIT la cible sur l'image réellement montée (leçon fleche-visee), plus au jugé
-                    p["_vise"] = viser(r["clip"], p["fleche"], (vis.get("arret") or [0.3])[0])
-                    if p["_vise"]: p["fleche"] = {**p["fleche"], "x": p["_vise"][0], "y": p["_vise"][1], "_cadre": p["_vise"]}
+                    instant = (vis.get("arret") or [0.3])[0]
+                    if lot.permis and r["clip"] in lot.passages:
+                        visees.setdefault(p["_id"], (p, f"{p['_id']}.{k}", instant))
+                    else: _viser_clip(p, r["clip"], instant)
                 if r and vis.get("arret") and isinstance(p.get("fleche"), dict):     # la flèche arrive sur l'image figée
                     p["fleche"] = {**p["fleche"], "retard": max(float(p["fleche"].get("retard", 0)), vis["arret"][0])}
                 if r and r.get("clip"):
@@ -1333,7 +1367,7 @@ def preparer_images(v, theme, dossier):
                 if mp4:
                     import numpy as np
                     pris_stock.add(info[0]); cle = f"{p['_id']}.{k}"
-                    try: clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True), "_registre_rythme": registre_rythme},
+                    try: clip = vertical(mp4, cache, {**vis, "remplir": vis.get("remplir", True), "_registre_rythme": registre_rythme, "_lot_natif": lot},
                                          p["_fin"] - p["_debut"])
                     except PassageInvalide as e: print("  vidéo libre écartée :", e, flush=True); clip = None
                 if mp4 and clip:
@@ -1364,6 +1398,10 @@ def preparer_images(v, theme, dossier):
             elif vis.get("prompt") and not sans_ia:
                 f = file.submit(images.illustration, vis["prompt"], style.get("prompt", ""), cache, vis.get("graine", p.get("graine", 1)))
                 attente[f] = (p["_id"], k, vis)
+
+    if lot.passages:
+        v["agrandissement"] = {"natif": lot.terminer(cache, clips, premiere_image)}
+        _appliquer_natif(lot, clips, assets, fichiers, visees)
 
     def traiter(pid, k, fichier, generee, credit, vis):
         cle = f"{pid}.{k}"
@@ -2019,7 +2057,7 @@ def fabriquer(dossier, planche_seule=False):
         v["chrono"] = _chrono.bilan(time.time() - t0)
         if AGRANDI:
             _a = sorted(AGRANDI.values())
-            v["agrandissement"] = {"plans": len(_a), "mediane": _a[len(_a) // 2], "max": _a[-1], "au_dessus_de_2": sum(1 for x in _a if x > 2)}
+            v["agrandissement"] = {**v.get("agrandissement", {}), "plans": len(_a), "mediane": _a[len(_a) // 2], "max": _a[-1], "au_dessus_de_2": sum(1 for x in _a if x > 2)}
             print(f"Agrandissement des clips jusqu'à la sortie : médiane ×{_a[len(_a) // 2]}, max ×{_a[-1]}, {v['agrandissement']['au_dessus_de_2']} plan(s) au-dessus de ×2", flush=True)
         print("Chrono (s, les étapes se recouvrent) :", " ; ".join(f"{k} {t:g}" + (f" ×{n}" if n > 1 else "") for k, n, t in v["chrono"]), flush=True)
     except Exception as e: print("  chrono :", str(e)[:80], flush=True)
