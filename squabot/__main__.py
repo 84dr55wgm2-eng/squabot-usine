@@ -316,6 +316,9 @@ def main(a):
     elif cmd == "effaceur-essai":                   # 13/12 : effaceur de sous-titres sur la carte Modal, clip réel
         from . import effaceur_gpu
         effaceur_gpu.essai(a[1] if len(a) > 1 else "")
+    elif cmd == "restauration-essai":               # 14/12 : agrandissement natif des rushes sur la carte, vidéo réelle
+        from . import restauration_gpu
+        sys.exit(0 if restauration_gpu.essai(a[1], *(a[2:3] or ["compact,rrdb"])) else 1)
     elif cmd == "monid-essai":                      # 11/12 : premier contact avec Monid (lectures publiques gratuites)
         from .monid import inventaire, tiktok_chercher
         if len(a) > 1 and a[1].strip():             # 13/12 : essai réel de la recherche TikTok par mots (journal : forme seule)

@@ -32,7 +32,7 @@ def priorite(video):
     return d.astimezone(timezone.utc), video["id"]
 
 
-def selection(videos, eligible, seul="", maintenant=None, limite=10):
+def selection(videos, eligible, seul="", maintenant=None, limite=20):
     return [v["id"] for v in sorted(videos, key=priorite)
             if v.get("statut") == "a_fabriquer" and (not seul or seul == v["id"])
             and not voix_differee(v, maintenant) and eligible(v)][:limite]

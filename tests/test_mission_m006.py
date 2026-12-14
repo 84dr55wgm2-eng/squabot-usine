@@ -83,3 +83,9 @@ def test_publication_independante_et_diagnostic_sur_echec():
     assert "steps.enregistrer.outputs.prete == 'oui'" in signal["if"]
     assert "github.event.repository.default_branch" in signal["if"]
     assert diag["if"] == "always()" and diag["with"]["path"].endswith("/fabrication-public.json")
+
+
+def test_file_de_fabrication_prend_les_20_places():
+    """14/12 (créateur : « j'ai décidé qu'on utilise les 20 ») : la file sert les 20 machines de l'atelier, plus 10."""
+    videos = [dict(id=f"v{i:02d}", statut="a_fabriquer", date_prevue="2026-12-14 12:00") for i in range(25)]
+    assert len(file.selection(videos, lambda v: True, maintenant=datetime(2026, 12, 14, 9, tzinfo=UTC))) == 20

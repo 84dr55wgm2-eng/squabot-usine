@@ -1,32 +1,33 @@
-# Compare, sur de vrais clips, l'ancienne chaîne d'image, la nouvelle (nettoyer puis agrandir) et une IA de restauration.
-name: Essai restauration des clips
+name: Restauration sur carte (essai)
+# 14/12 : agrandissement natif plein cadre des rushes d'une vraie vidéo sur une carte Modal (squabot/restauration_gpu.py).
+# Planches avant/après rangées dans le dépôt privé ; le journal (public) ne montre que des chiffres.
 on:
   workflow_dispatch:
     inputs:
-      urls: {description: "Liens des posts, séparés par des espaces", required: true}
+      id: {description: "Identifiant de la vidéo (dossier de data/videos)", required: true}
+      modeles: {description: "Modèles à comparer", required: false, default: "compact,rrdb"}
 permissions: {contents: read}
 jobs:
   essai:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       SQUABOT_DONNEES: donnees
-      X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
-      X_CT0: ${{ secrets.X_CT0 }}
+      MODAL_TOKEN_ID: "${{ secrets.MODAL_TOKEN_ID }}"
+      MODAL_TOKEN_SECRET: "${{ secrets.MODAL_TOKEN_SECRET }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
-      - run: |
-          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-      - env: {URLS: "${{ inputs.urls }}"}
-        run: python -m squabot restauration-essai $URLS
-      - run: |
+      - run: bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg && pip install -q -r requirements.txt modal==1.6.4
+      - run: python -m squabot restauration-essai "$ID" "$MODELES"
+        env: {ID: "${{ inputs.id }}", MODELES: "${{ inputs.modeles }}"}
+      - if: always()
+        run: |
           cd donnees && git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git add data/analyse/essais/restauration && git diff --cached --quiet && exit 0
-          git commit -qm "Essai restauration [skip ci]"
+          git add -A data/analyse/essais data/analyse/gpu.json 2>/dev/null || true; git diff --cached --quiet && exit 0
+          git commit -qm "Essai de restauration sur carte [skip ci]"
           bash "$GITHUB_WORKSPACE/outils/pousser.sh" && exit 0
           exit 1
