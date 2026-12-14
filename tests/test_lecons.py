@@ -7154,6 +7154,13 @@ def test_trois_videos_par_jour_minimum(tmp_path, monkeypatch):
     import json, datetime
     from squabot import creneaux, config
     assert creneaux.MINIMUM_JOUR == 3 and "09:00" in creneaux.CANDIDATS
+    # 14/12 (créateur : « des créneaux qui maximisent nos vues ») : le soir (pic connu des Shorts) n'était jamais testé,
+    # la dernière heure candidate était 17 h 30 et un créneau réglé à 21 h était ignoré par le calcul.
+    assert "19:00" in creneaux.CANDIDATS and "20:30" in creneaux.CANDIDATS and creneaux.proche("21:00") == "20:30"
+    vide = {c: [] for c in creneaux.CANDIDATS}
+    essais = {creneaux.choisir(vide, 3, datetime.date(2026, 12, 14) + datetime.timedelta(days=k), ["12:00", "17:00", "21:00"])[1]
+              for k in range(len(creneaux.CANDIDATS))}
+    assert {"19:00", "20:30"} <= essais                 # chaque heure du soir est testée dans la rotation
     assert creneaux.nombre({}) == 3 and creneaux.nombre({"videos_par_jour": 1}) == 3 and creneaux.nombre({"videos_par_jour": 4}) == 4
     assert len(creneaux.completer(["18:00"], 3)) == 3 and len(creneaux.completer([], 4)) == 4
     (tmp_path / "data" / "analyse").mkdir(parents=True)
