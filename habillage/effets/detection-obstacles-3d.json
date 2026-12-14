@@ -16,5 +16,7 @@
   "telemetry-hud"
  ],
  "ecrit_par": "gemini/gemini-3.8-flash",
- "verifie": "ia"
+ "verifie": "ia",
+ "quand": "Sur une séquence de sport, de gameplay ou de véhicule en mouvement.",
+ "eviter": "Lors d'une interview statique ou d'un plan fixe sans action."
 }

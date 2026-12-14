@@ -18,5 +18,7 @@
   "telemetry-hud"
  ],
  "ecrit_par": "gemini/gemini-3.8-flash",
- "verifie": "ia"
+ "verifie": "ia",
+ "quand": "Pendant une montée en tension dramatique ou un décompte compétitif.",
+ "eviter": "Dans les moments calmes, explicatifs ou purement narratifs posés."
 }

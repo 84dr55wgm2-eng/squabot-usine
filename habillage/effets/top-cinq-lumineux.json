@@ -15,5 +15,7 @@
   "ai-answer-rank",
   "sheet-spring-up"
  ],
- "ecrit_par": "gemini/gemini-3.5-flash-lite"
+ "ecrit_par": "gemini/gemini-3.5-flash-lite",
+ "quand": "Au moment de présenter un classement ou un top 5 marquant.",
+ "eviter": "Sur des contenus ne comportant aucun classement chiffré séquentiel."
 }

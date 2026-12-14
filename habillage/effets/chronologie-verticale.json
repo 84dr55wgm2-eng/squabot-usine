@@ -15,5 +15,7 @@
   "news-ticker",
   "beat-timeline"
  ],
- "ecrit_par": "gemini/gemini-3.1-flash-lite"
+ "ecrit_par": "gemini/gemini-3.1-flash-lite",
+ "quand": "Dès l'introduction des dates clés ou de l'historique d'un sujet.",
+ "eviter": "Sur des contenus intemporels ou sans repères temporels précis."
 }
