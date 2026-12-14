@@ -492,6 +492,8 @@ def _hauteur(mp4):
     return _taille(mp4)[1]
 
 
+GRAND_H = 0.18      # 14/12 : un flou plus haut est un décor, pas une ligne de texte
+GRANDE_AIRE = 0.18   # trois lignes de légende sur toute la largeur passent encore
 TROU = 1.2      # 12/12 : deux lectures de la même ligne séparées par une lecture ratée restent UN flou continu
 
 
@@ -513,10 +515,16 @@ def regrouper_flous(morceaux, maxi=MAX_FLOUS, trou=0.3):
         return groupes
     g = fusion(False)
     if len(g) > maxi: g = fusion(True)
-    if len(g) > maxi:       # dernier recours : une seule bande, tout le temps où il y a du texte
-        x0 = min(m[2] for m in g); y0 = min(m[3] for m in g)
-        g = [[min(m[0] for m in g), max(m[1] for m in g), x0, y0,
-              max(m[2] + m[4] for m in g) - x0, max(m[3] + m[5] for m in g) - y0]]
+    # 14/12 (Wembanyama, Boston : leçon flou-jamais-geant) : jamais de flou plus haut qu'une ligne de texte ni plus grand
+    # que 12 % de l'image. Avant, au-delà de `maxi`, TOUT était fusionné en un rectangle (pubs du parquet, numéros,
+    # score) qui floutait les deux tiers du plan. Trop de textes : on garde les `maxi` qui ressemblent le plus à un
+    # sous-titre (large, tenu longtemps, en haut ou en bas), le reste (décor) n'est pas flouté.
+    g = [m for m in g if m[5] <= GRAND_H and m[4] * m[5] <= GRANDE_AIRE]
+    if len(g) > maxi:
+        def sous_titre(m):
+            bord = 1.0 if m[3] + m[5] / 2 >= 0.62 or m[3] + m[5] / 2 <= 0.25 else 0.4
+            return m[4] * (m[1] - m[0]) * bord
+        g = sorted(g, key=sous_titre, reverse=True)[:maxi]
     return [tuple(m) for m in g]
 
 

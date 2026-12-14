@@ -4642,5 +4642,14 @@
   "motif": "clip sans rapport avec",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "flou-jamais-geant": {
+  "id": "flou-jamais-geant",
+  "symptome": "Wembanyama et Boston (14/12, prêtes) : un flou couvrait les deux tiers de l'image pendant des secondes. Un clip de match fait lire beaucoup de textes (pubs du parquet, numéros, score) ; au-delà de 12 flous, le dernier recours fusionnait tout en un seul rectangle.",
+  "regle": "Un flou d'effacement n'est jamais plus haut qu'une ligne de texte (18 %) ni plus grand que 18 % de l'image ; trop de textes = on garde ceux qui ressemblent à un sous-titre, le décor n'est pas flouté.",
+  "garde": "passages.regrouper_flous (GRAND_H, GRANDE_AIRE) ; tests/test_flou_jamais_geant.py et test_lecons.test_flou_jamais_geant.",
+  "motif": "flou géant sur l'image",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }
