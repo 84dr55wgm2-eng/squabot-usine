@@ -1,0 +1,48 @@
+# 14/12 (créateur, via Chat BRIDGE-CHAT-CF-01) : banc isolé « squabot-bridge-chat-lab » (aucune donnée Squabot).
+# Ne touche pas à squabot-reveil. Code relu par Claude : organisation/propositions/bridge-v2-cloudflare (dépôt privé).
+name: Banc Bridge Chat (Cloudflare)
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  deployer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees, sparse-checkout: organisation/propositions/bridge-v2-cloudflare}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Tests locaux du Worker
+        working-directory: donnees/organisation/propositions/bridge-v2-cloudflare
+        run: node --test test.mjs 2>&1 | grep -E "^# (tests|pass|fail)"
+      - name: Déployer et vérifier
+        working-directory: donnees/organisation/propositions/bridge-v2-cloudflare
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
+          U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/squabot-bridge-chat-lab"
+          bilan() { python3 -c "import json,sys
+          try: d=json.load(sys.stdin)
+          except Exception: print('réponse illisible'); sys.exit()
+          print('succès' if d.get('success') else 'échec', [ (e.get('code'), e.get('message','')[:160]) for e in d.get('errors') or []])"; }
+          base='"main_module":"worker.mjs","compatibility_date":"2026-11-01","bindings":[{"type":"durable_object_namespace","name":"LAB","class_name":"Lab"},{"type":"plain_text","name":"CALLBACK_HOSTS","text":""}]'
+          echo "{$base,\"migrations\":{\"new_tag\":\"v1\",\"new_sqlite_classes\":[\"Lab\"]}}" > meta.json
+          echo "== déploiement"
+          R=$(curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" -F "worker.mjs=@worker.mjs;type=application/javascript+module")
+          echo "$R" | bilan
+          if ! echo "$R" | grep -q '"success": *true'; then
+            echo "{$base}" > meta.json; echo "== nouvel essai sans migration (déjà faite)"
+            R=$(curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" -F "worker.mjs=@worker.mjs;type=application/javascript+module")
+            echo "$R" | bilan; echo "$R" | grep -q '"success": *true' || exit 1
+          fi
+          echo "$R" | python3 -c "import json,sys;r=json.load(sys.stdin).get('result') or {};print('déploiement', r.get('deployment_id') or r.get('etag','?')[:16])"
+          echo "== adresse publique"; curl -s -X POST "$U/subdomain" -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data '{"enabled":true,"previews_enabled":false}' | bilan
+          SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print(json.load(sys.stdin)['result']['subdomain'])")
+          A="https://squabot-bridge-chat-lab.$SUB.workers.dev"; echo "URL MCP : $A/mcp"
+          for i in 1 2 3 4 5 6 7 8; do curl -s -o /dev/null -w "%{http_code}" "$A/health" | grep -q 200 && break; sleep 10; done
+          echo "== /health"; curl -s -w "  HTTP %{http_code}\n" "$A/health"
+          echo "== initialize"; curl -s -w "  HTTP %{http_code}\n" -X POST "$A/mcp" -H "Content-Type: application/json" --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'
+          echo "== events/list"; curl -s -w "  HTTP %{http_code}\n" -X POST "$A/mcp" -H "Content-Type: application/json" --data '{"jsonrpc":"2.0","id":2,"method":"events/list"}'
+          echo "== /admin sans jeton (doit refuser)"; curl -s -o /dev/null -w "HTTP %{http_code}\n" "$A/admin/status"
