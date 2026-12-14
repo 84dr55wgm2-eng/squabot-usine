@@ -86,9 +86,9 @@ def remplir(html, params, duree, couleur, defauts=None):
     return re.sub(r"\{\{(\w+)\}\}", lambda m: vals.get(m.group(1), ""), html)
 
 
-def place_hors_visages(visages, haut=420, hauteur=1040, H=1920, marge=60):
-    """Carte d'effet qui ne couvre aucun visage → (décalage vertical, échelle). Sans visage : (0, 1.0)."""
-    if not visages: return 0, 1.0
+def place_hors_visages(visages, haut=420, hauteur=1040, H=1920, marge=60, plus_grande=0.62):
+    """Carte d'effet qui ne couvre aucun visage → (décalage vertical, échelle). Créateur 14/12 : carte « trop grosse »,
+    jamais plus de 62 % de sa taille d'origine ; centrée dans la plus grande place libre."""
     genes = sorted((y - 20, y + h * 1.15 + 20) for (x, y, w, h) in visages)
     libres, debut = [], marge
     for a, b in genes:
@@ -97,9 +97,43 @@ def place_hors_visages(visages, haut=420, hauteur=1040, H=1920, marge=60):
     if H - marge > debut: libres.append((debut, H - marge))
     if not libres: libres = [(marge, H - marge)]
     a, b = max(libres, key=lambda z: z[1] - z[0])
-    k = max(0.45, min(1.0, (b - a) / hauteur))
+    k = max(0.45, min(plus_grande, (b - a) / hauteur))
     top = a + max(0, (b - a - hauteur * k) / 2)
     return int(round(top - haut)), round(k, 4)
+
+
+def _lum(c):
+    r, g, b = (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _sat(c):
+    if not c: return -1
+    v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return max(v) - min(v)
+
+
+def fond_equipe(e):
+    """Fond d'une moitié de carte : la couleur la plus sombre de l'équipe, assombrie jusqu'à ce que le texte blanc se lise."""
+    c = e.get("c1") if _sat(e.get("c1")) >= 0.3 else max((e.get("c1"), e.get("c2")), key=_sat)   # couleur principale, sinon la plus vive
+    r, g, b = (int(c[i:i + 2], 16) for i in (1, 3, 5))
+    k = 1.0
+    while 0.2126 * (r * k / 255) + 0.7152 * (g * k / 255) + 0.0722 * (b * k / 255) > 0.2 and k > 0.15: k -= 0.05
+    return "#%02x%02x%02x" % (int(r * k), int(g * k), int(b * k))
+
+
+def params_equipes(params):
+    """Couleurs (cg/cg2, cd/cd2) et logos des deux équipes d'un duel ; une équipe inconnue garde le style par défaut."""
+    from . import outils
+    out = {}
+    for cote, cle in (("g", "gauche"), ("d", "droite")):
+        e = outils.equipe(params.get(cle)) if params.get(cle) else None
+        if not e: continue
+        out["c" + cote] = fond_equipe(e)
+        out["c" + cote + "2"] = e["c2"] if e.get("c2") != e.get("c1") or _lum(e["c1"]) > 0.2 else e["c1"]
+        out["t" + cote] = max((e.get("c1"), e.get("c2")), key=lambda x: _sat(x) + _lum(x) / 2 if x else -1)   # chiffre gagnant : couleur vive du club
+        if e.get("logo"): out["logo_" + cote] = e["logo"]
+    return out
 
 
 def manque_calque(nom, m):
@@ -151,8 +185,10 @@ def rendre(gabarit, params, duree, sortie, couleur="#ffd60a", *, image=None, fon
         fr = cv2.imread(str(cadre))
         dy, k = place_hors_visages(visages(fr) if fr is not None else [])
         params = {**params, "dy": dy, "echelle": k}
+    if calque and "{{cg}}" in gabarit["html"]:
+        params = {**params_equipes(params), **params}       # créateur 14/12 : couleurs et logo des équipes
     shutil.copy(police, projet / "police.otf")
-    (projet / "index.html").write_text(remplir(gabarit["html"], params, duree, couleur, gabarit.get("parametres")))
+    (projet / "index.html").write_text(remplir(gabarit["html"], params, duree, couleur, {**gabarit.get("reglages", {}), **gabarit.get("parametres", {})}))
     r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(cible), "-f", "30", "--quiet",
                         *(["--format", "mov"] if calque else [])],
                        capture_output=True, text=True, cwd=outils, timeout=600)

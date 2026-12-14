@@ -42,6 +42,49 @@ def logo(nom):
     return None
 
 
+# ---------- équipes (couleurs + logo, TheSportsDB gratuit, cache local) ----------
+def _cache_equipes():
+    import os
+    d = Path(os.environ.get("SQUABOT_DONNEES") or ".") / "data" / "cache" / "equipes"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _hex(c):
+    c = str(c or "").strip().lower()
+    return c if re.fullmatch(r"#[0-9a-f]{6}", c) else None
+
+
+def equipe(nom):
+    """{"c1", "c2", "logo" (data URI ou "")} d'une équipe (« PSG », « OM »…), sinon None. Jamais d'exception."""
+    import base64
+    try:
+        from . import calendrier
+        cle = calendrier.club(nom)
+        for k, al in calendrier.ALIAS.items():
+            if calendrier._plat(nom) in [calendrier._plat(a) for a in al]: cle = k
+        f = _cache_equipes() / (re.sub(r"[^a-z0-9]+", "-", cle).strip("-") + ".json")
+        if f.exists():
+            e = json.loads(f.read_text()); return e or None
+        e = None
+        for q in dict.fromkeys([cle, str(nom)]):
+            d = json.loads(_get("https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=" + urllib.parse.quote(q)))
+            t = (d.get("teams") or [None])[0]
+            if t and _hex(t.get("strColour1")):
+                logo = ""
+                if t.get("strBadge"):
+                    try:
+                        b = _get(t["strBadge"] + "/small")
+                        if b[:8] == b"\x89PNG\r\n\x1a\n": logo = "data:image/png;base64," + base64.b64encode(b).decode()
+                    except Exception: pass
+                e = {"c1": _hex(t["strColour1"]), "c2": _hex(t.get("strColour2")) or _hex(t["strColour1"]), "logo": logo}
+                break
+        f.write_text(json.dumps(e or {}))
+        return e
+    except Exception:
+        return None
+
+
 # ---------- drapeaux ----------
 PAYS_FR = {"france": "fr", "espagne": "es", "allemagne": "de", "italie": "it", "angleterre": "gb-eng", "royaumeuni": "gb",
            "ecosse": "gb-sct", "paysdegalles": "gb-wls", "irlande": "ie", "portugal": "pt", "belgique": "be", "suisse": "ch",
