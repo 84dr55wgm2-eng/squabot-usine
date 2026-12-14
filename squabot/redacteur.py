@@ -1392,27 +1392,34 @@ def _est_appel(l):
 
 
 def appel_a_la_fin(v):
-    """13/12 (leçon appel-a-la-fin : « missile de Matić », Gemini écrit « Abonne-toi pour ne rien rater » en 3e phrase sur 6
-    PUIS « Abonne-toi ! » à la fin ; la vidéo UFC le plaçait en 4e phrase sur 5) : un appel au milieu fait partir le
-    spectateur avant la fin. Une phrase d'appel qui n'est pas la dernière est retirée s'il en reste une à la fin, sinon
-    elle passe en dernière phrase avec son plan. → nombre de phrases déplacées ou retirées."""
-    from .voix import _norm
+    """13/12 (leçon appel-a-la-fin : « missile de Matić », « Abonne-toi » au milieu puis à la fin). 14/12 (créateur, option
+    de Gemini, leçon appel-jamais-dit) : plus AUCUNE action dite à voix haute, le bouton s'anime seul en silence et la fin
+    est une question de débat. Chaque phrase d'appel est retirée (avec ses plans) ; « dis-moi en commentaire : … ? » garde
+    sa question. → nombre de phrases retirées ou nettoyées."""
     lignes = [l for l in str(v.get("script") or "").split("\n") if l.strip()]
     if len(lignes) < 3: return 0
-    milieu = [i for i, l in enumerate(lignes[:-1]) if _est_appel(l)]
-    if not milieu: return 0
-    garde = [l for i, l in enumerate(lignes) if i not in milieu]
-    if not _est_appel(lignes[-1]):
-        dep = lignes[milieu[-1]]; garde.append(dep)
-        debut = [x for x in (_norm(m) for m in dep.split()) if x]
-        plans = v.get("plans") or []
-        siens = [p for p in plans if isinstance(p, dict) and (lambda c: c and debut[:len(c)] == c)(
-                 [x for x in (_norm(m) for m in str(p.get("a", "")).split()) if x][:4])]
-        if siens: v["plans"] = [p for p in plans if p not in siens] + siens
-    v["script"] = "\n".join(garde)
-    print(f"  appel à l'action déplacé ou retiré du milieu du script ({len(milieu)} phrase(s))", flush=True)
-    return len(milieu)
-
+    n, neuves, retirees = 0, [], []
+    for l in lignes:
+        garde = []
+        for ph in re.findall(r"[^.!?…]+[.!?…]*\s*", l):
+            if not (_est_appel(ph) or re.search(r"(?i)\ben\s+commentaires?\b", ph)): garde.append(ph); continue
+            q = re.sub(r"(?i)\b(dis|dites|r[ée]ponds?)[- ](moi|le|nous)\s+en\s+commentaires?\s*[:,]?\s*|\s*en\s+commentaires?\b", "", ph)
+            n += 1
+            if "?" in q and not _est_appel(q):
+                q = q.strip(); garde.append(q[:1].upper() + q[1:] + " ")
+            else: retirees.append(ph)
+        nl = "".join(garde).strip()
+        if nl: neuves.append(nl)
+    if not n or len(neuves) < 2: return 0
+    from .voix import _norm
+    debuts = [[x for x in (_norm(m) for m in ph.split()) if x][:3] for ph in retirees]
+    def retire(p):
+        a = [x for x in (_norm(m) for m in str(p.get("a", "")).split()) if x][:3]
+        return any(d and a[:len(d)] == d[:len(a)] and a for d in debuts)
+    if v.get("plans"): v["plans"] = [p for p in v["plans"] if not (isinstance(p, dict) and retire(p))]
+    v["script"] = "\n".join(neuves)
+    print(f"  appel à l'action retiré de la voix ({n} phrase(s)) : le bouton s'anime en silence", flush=True)
+    return n
 
 def _mots_clip(texte):
     return " ".join(re.findall(r"[^\W_]+", _nom(str(texte or ""))))

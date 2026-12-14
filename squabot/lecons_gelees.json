@@ -4723,5 +4723,14 @@
   "motif": "négation sans ne",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "appel-jamais-dit": {
+  "id": "appel-jamais-dit",
+  "symptome": "Gemini (analyse LE BALLON) : « Abonne-toi, la suite du feuilleton arrive » dit à voix haute à la fin signale la fin et déclenche le swipe ; aucune question pour faire commenter. Créateur (14/12) : « 2e option ».",
+  "regle": "Aucune action (abonne-toi, like, partage, commente) dite à voix haute ; le bouton tiré au sort s'anime en silence ; la dernière phrase est une question de débat liée au sujet.",
+  "garde": "appel.tirer (jamais dit), appel.consigne, redacteur.appel_a_la_fin (retire les phrases d'appel, garde la question), rejoué dans fabrique.fabriquer sur tout le stock avant la voix ; tests test_appel_jamais_dit et test_appel_a_la_fin.",
+  "motif": "appel à l'action dit à voix haute",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

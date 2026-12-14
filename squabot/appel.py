@@ -19,15 +19,16 @@ ACTIONS = {
 def tirer(rng=None):
     r = rng or random
     action = r.choices(list(ACTIONS), weights=[a[0] for a in ACTIONS.values()])[0]
-    dit = action == "commente" or r.random() < .6          # une question n'existe que si on la pose
-    return {"action": action, "dit": dit, "ou": "milieu" if r.random() < .45 else "fin"}
+    # 14/12 (créateur, option de Gemini) : jamais dit à voix haute ; le bouton s'anime seul, la fin pose une question
+    return {"action": action, "dit": False, "ou": "milieu" if r.random() < .45 else "fin"}
 
 
 def consigne(t):
     verbe, ex = ACTIONS[t["action"]][1].lower(), ACTIONS[t["action"]][3]
     if not t["dit"]:
-        return ("Appel à l'action : AUCUN dans le texte (ni abonne-toi, ni like, ni commente, ni partage) ; un bouton s'affiche "
-                "seul à l'écran. La dernière phrase est la chute.")
+        return ("Appel à l'action : AUCUN dans le texte (ni abonne-toi, ni like, ni commente, ni partage) ; un bouton s'anime "
+                "seul à l'écran, en silence. La dernière phrase est une question directe au spectateur qui lance le débat, liée "
+                "au sujet (un choix tranché : « Mbappé ou Haaland, tu prends qui ? »), jamais une formule d'abonnement.")
     ou = ("au MILIEU du script (entre 40 et 70 %), dans un creux du récit, puis l'histoire reprend ; la fin reste la chute"
           if t["ou"] == "milieu" else "à la FIN, juste après la chute")
     return (f"Appel à l'action : UNE seule phrase courte {ou}, avec UNE seule action : « {verbe} », liée au sujet (ex. {ex}). "

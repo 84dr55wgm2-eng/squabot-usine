@@ -1705,6 +1705,9 @@ def fabriquer(dossier, planche_seule=False):
     c = verifier(v); th = c["theme_detail"]
     t0 = time.time()
     if v.get("dialogue"): v["script"] = " ".join(r["dit"].strip() for r in v["dialogue"])   # texte dit = toutes les répliques
+    else:                                        # 14/12 : le stock déjà écrit suit les règles de voix (leçons appel-jamais-dit,
+        from .redacteur import appel_a_la_fin, negation_complete     # negation-complete) avant que la voix soit faite
+        if appel_a_la_fin(v) + negation_complete(v): ecrire(dossier, v)
     script = v["script"].strip()
     from .oral import a_dire                     # 04/12 : l'empreinte suit le texte DIT (prononciation corrigée → voix refaite)
     dit = a_dire(script, c.get("langue", "fr"), c.get("registre", "jeune"), c.get("accent"), v.get("prononciation"))
