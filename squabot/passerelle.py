@@ -12,6 +12,7 @@ PORTEES = ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/
 def _court(x, n=150):
     """Message d'erreur pour un journal d'atelier PUBLIC : sans adresse (13/12 : une erreur de requête affichait l'adresse
     du Doc, donc son identifiant ; un lien de Doc ou de fichier Drive n'y figure jamais)."""
+    if isinstance(x, BaseException): return type(x).__name__[:n]
     return re.sub(r"https?://\S+", "[adresse]", str(x))[:n]
 
 
@@ -605,6 +606,7 @@ def reveiller_gemini(texte):
     if not f: return False
     import requests
     try:
+        envoye = texte
         r = requests.post(f[0], data={f[1]: texte, "fvv": "1", "pageHistory": "0"}, timeout=60)
         ok = r.status_code == 200 and "accounts.google.com" not in r.url
         # 13/12 : une demande de script fait 60 000 à 90 000 caractères (articles et clips en entier) ; le formulaire
@@ -612,11 +614,12 @@ def reveiller_gemini(texte):
         # clip raccourcis à parts égales, la tête et la consigne gardées entières (compacter).
         for n in FORMULAIRE_TAILLES:
             if ok or r.status_code not in (400, 413) or len(texte) <= n: continue
-            r = requests.post(f[0], data={f[1]: compacter(texte, n), "fvv": "1", "pageHistory": "0"}, timeout=60)
+            envoye = compacter(texte, n)
+            r = requests.post(f[0], data={f[1]: envoye, "fvv": "1", "pageHistory": "0"}, timeout=60)
             ok = r.status_code == 200 and "accounts.google.com" not in r.url
             if ok: print(f"  formulaire : demande compactée à {n} caractères", flush=True)
         print(f"  Gemini réveillé par le formulaire : {'oui' if ok else f'non ({r.status_code})'}", flush=True)
-        if ok: _noter_formulaire(texte)
+        if ok: _noter_formulaire(envoye)
         return ok
     except Exception as e:
         print("  formulaire Gemini :", type(e).__name__, flush=True); return False
@@ -650,11 +653,13 @@ def compacter(texte, n):
 def _noter_formulaire(texte):
     """13/12 : une demande de script partie au formulaire le note dans sa demande en attente (« formulaire ») : elle ne
     repart pas au passage suivant (relancer_formulaire). Jamais bloquant."""
-    m = re.match(r"SCRIPT À ÉCRIRE id=([\w.-]+)", texte or "")
+    m = re.search(r"\A(?:Étiquette : [^\n]*\n\n)?SCRIPT À (?:ÉCRIRE|CORRIGER) id=([\w.-]+)", texte or "")
     if not m: return
     f = ATTENTE() / f"{m.group(1)}.json"
     try:
-        d = json.loads(f.read_text()); d["formulaire"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        d = json.loads(f.read_text())
+        d["texte_formulaire"] = texte
+        d["formulaire"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         f.write_text(json.dumps(d, ensure_ascii=False, default=str))
     except Exception: pass
 
@@ -937,12 +942,31 @@ def elaguer(s=None):
     return len(reqs)
 
 
-def recolter():
-    """Range les nouvelles lignes [GEMINI…] du Doc dans data/analyse/gemini_passerelle.md (lu par le rédacteur)."""
+def _historique():
     from . import config
     f = config.RACINE / "data" / "analyse" / "gemini_passerelle.md"
     deja = f.read_text() if f.exists() else "# Réponses de Gemini (chat du créateur) via le Doc Passerelle\n"
-    consignes()
+    return f, deja
+
+
+def _archiver(f, deja, lignes):
+    if not lignes: return
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(deja.rstrip("\n") + "\n" + "\n".join(lignes) + "\n")
+
+
+def _tardive(ligne, deja):
+    ligne = normaliser(ligne.strip())
+    refus = LIGNE_REFUS.match(ligne)
+    script = _json_rep(ligne) if ligne.startswith("[GEMINI-SCRIPT]") else None
+    rid = refus.group(1) if refus else (script and script[1].get("id"))
+    return bool(rid and f"secours-api:{rid}" in deja and not demande(rid)[0])
+
+
+def recolter():
+    """Range les nouvelles lignes [GEMINI…] du Doc dans data/analyse/gemini_passerelle.md (lu par le rédacteur)."""
+    try: consignes()
+    except Exception as ex: print("  consignes indisponibles", _court(ex), flush=True)
     try: regles_completes()
     except Exception as ex: print("  règles complètes :", _court(ex, 150), flush=True)
     try: doc_reponses()
@@ -955,9 +979,12 @@ def recolter():
     except Exception as e: print("  refus des conseillers :", _court(e, 200), flush=True)
     try: scripts()
     except Exception as e: print("  scripts Gemini :", _court(e, 200), flush=True)
+    f, deja = _historique()  # scripts() a pu archiver un secours
+    traites = consommes()
     try: doc = lire()
     except Exception as ex: print("  Doc illisible, réponses du relais seules :", _court(ex, 100), flush=True); doc = ""
-    du_doc = [l.strip() for l in doc.splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja]
+    du_doc = [l.strip() for l in doc.splitlines() if l.strip().startswith("[GEMINI") and l.strip() not in deja
+              and not _tardive(l, traites)]
     nouv = list(dict.fromkeys(du_doc + [l.strip() for l in reponses_relais().splitlines()
                                         if l.strip().startswith("[GEMINI") and l.strip() not in deja]))
     try: gemini_muet(doc, bool(du_doc))
@@ -975,8 +1002,7 @@ def recolter():
         # « rien à chiffrer »), puis la réponse à la relance, en boucle. Seules ses critiques de montage du Doc comptent.
         try: relancer_si_flou([l for l in du_doc if l in critiques_montage(doc)])
         except Exception as e: print("  relance précision :", _court(e, 150), flush=True)
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(deja.rstrip("\n") + "\n" + "\n".join(nouv) + "\n")
+        _archiver(f, deja, nouv)
     elague = False
     try: elaguer(); elague = True
     except Exception as e: print("  élagage du Doc :", _court(e, 150), flush=True)
@@ -1228,11 +1254,18 @@ def attente_ecriture(cid, creneau):
     rid = f"{cid}-{creneau.replace(' ', '-').replace(':', '')}"
     f = ATTENTE() / f"{rid}.json"
     if not f.exists(): return None
-    try: le = datetime.datetime.fromisoformat(json.loads(f.read_text()).get("le"))
+    a = {}
+    try:
+        a = json.loads(f.read_text())
+        le = datetime.datetime.fromisoformat(a.get("le"))
     except Exception: le = datetime.datetime.fromtimestamp(f.stat().st_mtime, datetime.timezone.utc)
     relais = relais_actif()                       # le relais passe une fois par heure : on lui laisse 100 min, sauf créneau tout proche
     delai = min(100, max(PASSERELLE_DELAI, minutes_avant(creneau) - 45)) if relais else PASSERELLE_DELAI
-    if datetime.datetime.now(datetime.timezone.utc) - le < datetime.timedelta(minutes=delai): return "attend"
+    depart = _quand(a.get("formulaire"))
+    maintenant = datetime.datetime.now(datetime.timezone.utc)
+    # Laisser deux passages de récolte après le seuil, même sans relais.
+    if depart and maintenant - depart < _delai_secours() + datetime.timedelta(minutes=10): return "attend"
+    if maintenant - le < datetime.timedelta(minutes=delai): return "attend"
     retirer(f, "délai dépassé")
     if relais: return "expiree"
     # 09/12 (créateur : « il peut se donner à fond sur l'API et revenir par la passerelle plus tard ») : une demande sans
@@ -1477,6 +1510,7 @@ def refus(lignes=None):
         if not f.exists(): continue
         try: a = json.loads(f.read_text())
         except Exception: a = {}
+        if a.get("secours-api") and a["secours-api"] != l: continue
         mat = a.get("matiere") if isinstance(a.get("matiere"), dict) else {}
         quand = {"le": datetime.datetime.now(datetime.timezone.utc).isoformat(), "raison": raison, "id": rid}
         if mat.get("sujet"): m.setdefault("sujets", {})[str(mat["sujet"]).strip().lower()] = quand
@@ -1485,11 +1519,48 @@ def refus(lignes=None):
                 if isinstance(c, dict) and c.get("url"): m.setdefault("clips", {})[_cle(c["url"])] = quand
         f.unlink(); clos.append(rid)
         for b in list(BOITE().glob(f"*-{rid}.md")) + list(BOITE().glob(f"{rid}-clip*.jpg")): b.unlink()
-        print(f"  refus du conseiller pour {rid} : {raison[:120]} (matière écartée 7 jours)", flush=True)
+        print(f"  refus du conseiller pour {rid} (matière écartée 7 jours)", flush=True)
     if clos:
         REFUSEE().parent.mkdir(parents=True, exist_ok=True)
         REFUSEE().write_text(json.dumps(m, ensure_ascii=False, indent=1) + "\n")
     return clos
+
+
+def _delai_secours():
+    try: minutes = int(os.environ.get("SQUABOT_SECOURS_MINUTES", "25"))
+    except ValueError: minutes = 25
+    return datetime.timedelta(minutes=max(0, minutes))
+
+
+def _secours_formulaire(recus, archive):
+    """Après lecture du Doc et du relais, rejouer seulement les demandes encore ouvertes."""
+    from . import llm
+    maintenant = datetime.datetime.now(datetime.timezone.utc)
+    for f in sorted(ATTENTE().glob("*.json")):
+        if f.name.startswith("_") or f.stem in recus: continue
+        try:
+            a = json.loads(f.read_text())
+            depart = _quand(a.get("formulaire"))
+            if not depart or maintenant - depart < _delai_secours(): continue
+            ligne = a.get("secours-api")
+            if not ligne:
+                texte = a.get("texte_formulaire")
+                if not texte:  # demandes antérieures encore présentes dans la boîte
+                    copies = sorted(BOITE().glob(f"*-{f.stem}.md"))
+                    if not copies: continue
+                    texte = signer(re.sub(r"^\[BOT [^\]]*\] (\[GROS\] )?", "", copies[-1].read_text()), "")
+                v = llm.secours_gemini(texte)
+                if not v or v.get("id", f.stem) != f.stem: continue
+                if not (v.get("script") or v.get("plans") or v.get("refus")): continue
+                ligne = _ligne_avec_id(v, f.stem)
+                if json.loads(f.read_text()) != a: continue
+                a["secours-api"] = ligne  # réutilisable si le rangement échoue
+                f.write_text(json.dumps(a, ensure_ascii=False))
+            archive[f.stem] = ligne
+            if LIGNE_REFUS.match(ligne): refus([ligne])
+            else: yield ligne
+        except Exception as exc:
+            print("  secours Gemini indisponible", type(exc).__name__, flush=True)
 
 
 def scripts():
@@ -1503,7 +1574,9 @@ def scripts():
     # (ou refusée par le contrôle) pour une ANCIENNE demande ne doit jamais servir à la demande suivante du même créneau.
     # Chaque ligne traitée est mémorisée par son empreinte, et un titre déjà présent dans le stock n'est pas rangé deux fois.
     deja, nouv = consommes(), False
-    for l in (doc + "\n" + relais).splitlines():
+    from itertools import chain
+    recus, archive = set(), {}
+    for l in chain((doc + "\n" + relais).splitlines(), _secours_formulaire(recus, archive)):
         l = l.strip()
         du_relais = bool(l) and l in relais
         l = normaliser(l)
@@ -1513,12 +1586,14 @@ def scripts():
         except Exception as e: print("  script Gemini illisible :", _court(e, 100), flush=True); continue
         f, _orph = demande(v.get("id", ""))
         if not f: continue
+        a = json.loads(f.read_text())
+        if a.get("secours-api") and a["secours-api"] != l: continue
+        recus.add(f.stem)
         if v.get("titre") and any(w.get("titre") == v.get("titre") and w.get("statut") not in ("rejete", "perimee") for w in vids):
-            print(f"  script déjà rangé une première fois (« {v.get('titre')} ») : ignoré pour {v.get('id')}", flush=True)
+            print(f"  script déjà rangé une première fois : ignoré pour {v.get('id')}", flush=True)
             deja.add(empreinte(l)); nouv = True; continue
         # 10/12 : la demande était effacée AVANT d'être traitée ; l'atelier plantait ensuite (module manquant) et le script
         # du relais était perdu sans trace. Elle n'est retirée qu'une fois la vidéo rangée ou le script vraiment refusé.
-        a = json.loads(f.read_text())
         brut, refus = dict(v), []
         try: v = _ranger(v, a, vids, du_relais, r, config, qualite, refus)
         except Exception as e:
@@ -1530,7 +1605,11 @@ def scripts():
         if v:                                       # 13/12 : comptée tout de suite (deux scripts relogés au même créneau)
             vids.append(v); faits.append(v["id"])
             print(f"  écrite par le conseiller Gemini : {v['id']} pour {v.get('date_prevue') or a['creneau']}", flush=True)
-    if nouv: sauver_consommes(deja)
+    if archive:
+        journal, ancien = _historique()
+        _archiver(journal, ancien, [ligne for ligne in archive.values() if ligne not in ancien])
+        deja.update(f"secours-api:{rid}" for rid in archive)
+    if nouv or archive: sauver_consommes(deja)
     return faits
 
 
@@ -1565,6 +1644,7 @@ def corriger_script(rid, a, brut, bloq):
         if int(a.get("reparations") or 0) >= REPARATIONS_MAX or minutes_avant(a["creneau"]) < 150: return False
         a = dict(a, reparations=int(a.get("reparations") or 0) + 1,
                  le=datetime.datetime.now(datetime.timezone.utc).isoformat(), reproches=[str(b)[:300] for b in bloq][:8])   # privés : demande et Doc, jamais le journal
+        for champ in ("formulaire", "texte_formulaire", "secours-api"): a.pop(champ, None)
         (ATTENTE() / f"{rid}.json").write_text(json.dumps(a, ensure_ascii=False, default=str))
         js = json.dumps({k: x for k, x in brut.items() if k not in ("id", "auteur")}, ensure_ascii=False, default=str)
         tete = (f"SCRIPT À CORRIGER id={rid}\nTon script pour ce créneau a été refusé par le contrôle. Reproches exacts :\n"
@@ -1602,14 +1682,15 @@ def _ranger(v, a, vids, du_relais, r, config, qualite, refus=None):
         v.pop("id", None); auteur = v.pop("auteur", None)
         v = r.completer(v, a["cid"], theme, a["mode"], a["matiere"], a["creneau"])
         from . import preuves, variete_image
-        for f_ in preuves.reparer_ecran(v, a["matiere"]): print("  écran réparé :", f_, flush=True)
+        for f_ in preuves.reparer_ecran(v, a["matiere"]): print("  écran réparé", flush=True)
         bloq, _ = qualite.controler(v, vids)
         bloq = list(bloq) + variete_image.a_l_ecriture(v) + preuves.a_l_ecriture(v, a["matiere"])
         if bloq:
-            print(f"  script Gemini refusé par le contrôle : {bloq}"[:300], flush=True)
+            print(f"  script Gemini refusé par le contrôle ({len(bloq)} défauts)", flush=True)
             if refus is not None: refus.extend(bloq)
             return None
         v["redige_par"] = "claude (relais)" if du_relais and auteur != "gemini" else "gemini-chat (passerelle)"
+        if a.get("secours-api"): v["redige_par"] = "secours-api"
         v["ecrite_le"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes")
         v["passages_exacts"] = True       # 10/12 : écrit seconde par seconde sur le découpage : le monteur ne déplace pas ces passages
         d = config.RACINE / "data" / "videos" / v["id"]
@@ -2047,7 +2128,7 @@ def verdicts(nouv):
             from . import verdict                  # 13/12 : le décideur unique jette et note (leçon decideur-unique)
             verdict.jeter(v, "conseiller Gemini avant publication : " + texte, "conseiller"); v["raison_rejet"] = v.get("rejet", "")
             f.write_text(json.dumps(v, ensure_ascii=False, indent=1))
-            print(f"  jetée avant publication (Gemini, défaut grave) : {v['id']} — {texte[:120]}", flush=True)
+            print(f"  jetée avant publication (Gemini, défaut grave) : {v['id']}", flush=True)
             continue
         suite = []
         for x in nouv[i + 1:]:
@@ -2079,7 +2160,7 @@ def fichiers(dest="depot_gemini"):
         if int(f.get("size") or 0) > 200_000_000 or f["mimeType"].startswith("application/vnd.google-apps"): continue
         nom = re.sub(r"[^\w.\-]", "_", f["name"])[:120]
         c = s.get(f"https://www.googleapis.com/drive/v3/files/{f['id']}", params={"alt": "media"}); c.raise_for_status()
-        (out / nom).write_bytes(c.content); print("  fichier :", nom, len(c.content), "octets", f["modifiedTime"], flush=True)
+        (out / nom).write_bytes(c.content); print("  fichier :", len(c.content), "octets", f["modifiedTime"], flush=True)
 
 
 def diagnostic(s=None):
@@ -2091,7 +2172,7 @@ def diagnostic(s=None):
         "supportsAllDrives": "true", "includeItemsFromAllDrives": "true"})
     r.raise_for_status()
     for f in r.json().get("files", []):
-        print(f"  fichier « {f['name']} » {f['mimeType'].split('.')[-1]} modifié {f['modifiedTime'][:16]} dossiers {len(f.get('parents') or [])} id {f['id'][:6]}…", flush=True)
+        print(f"  fichier {f['mimeType'].split('.')[-1]} modifié {f['modifiedTime'][:16]} dossiers {len(f.get('parents') or [])} id {f['id'][:6]}…", flush=True)
     i = doc_id(s)
     print("  Doc utilisé par le bot :", i[:6] + "…", flush=True)
     paras = []

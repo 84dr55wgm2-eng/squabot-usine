@@ -85,6 +85,28 @@ HORS_SERVICE = {"mistral": "API réservée au paiement à l'usage depuis 12/2026
                 "github": "répond « OK » sans contenu, cause non trouvée"}
 
 
+GEMINI_GRATUIT = "gemini-4-hydrogen"
+GEMINI_PRO = "gemini-4-carbon"
+
+
+def secours_gemini(texte):
+    """Le secours Studio ne peut engager les crédits Pro qu'après un vrai 429 gratuit."""
+    from . import budget
+    gratuite = _env("GEMINI_API_KEY", "GOOGLE_API_KEY")
+    pro = _env("GEMINI_CLE_PRO")
+    if not gratuite or gratuite == pro: return None
+    corps = {"contents": [{"role": "user", "parts": [{"text": texte}]}],
+             "systemInstruction": {"parts": [{"text": "Renvoie le script demandé en JSON avec son id, ou un objet JSON avec id et refus motivé."}]},
+             "generationConfig": {"responseMimeType": "application/json"}}
+    try:
+        rep = budget.gemini(gratuite, GEMINI_GRATUIT, corps)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 429 or not pro: raise
+        rep = budget.gemini(pro, GEMINI_PRO, corps, vital=True)
+    parts = rep["candidates"][0]["content"]["parts"]
+    return extraire_json("".join(p.get("text", "") for p in parts if not p.get("thought")))
+
+
 def fournisseurs(vision=False):
     """Liste (nom, url, clé, modèle) dans l'ordre d'essai. Les modèles « vision » acceptent une image."""
     l = []
@@ -94,7 +116,7 @@ def fournisseurs(vision=False):
     if g:
         # 07/12 (créateur : « maximise ce que tu peux ») : chaque modèle a SON quota gratuit du jour → tous les modèles
         # d'écriture ouverts à la clé gratuite (inventaire-google), Gemini 4 Hydrogen (le plus récent, 2,5× plus rapide) en tête.
-        for m in ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash",
+        for m in (GEMINI_GRATUIT, "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash",
                   "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"):
             l.append(("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", g, m))
     # 09/12 (créateur : clé Gemini payante au plafond) : GitHub Models, gratuit avec le jeton des ateliers (permission
@@ -146,7 +168,7 @@ def fournisseurs(vision=False):
     # (crédits de l'abonnement Google AI Pro, ~0,2 centime le script) avec Gemini 4 — jamais avant les gratuites.
     k = _env("GEMINI_CLE_PRO")
     if k:
-        for m in ("gemini-4-carbon", "gemini-3.8-flash"):
+        for m in (GEMINI_PRO, "gemini-3.8-flash"):
             l.append(("geminipro", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", k, m))
     if vision:
         # 10/12 (créateur : « il se l'installe et il n'est plus aveugle ») : les yeux que le bot a trouvés et vérifiés
