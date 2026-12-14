@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       releve: {description: "1 = relever seulement les compteurs non secrets de /admin/status (jeton jetable)", required: false, default: "0"}
+      candidat: {description: "fichier du dossier à déployer à la place de worker.mjs (ex. worker-retry-candidate.mjs), relu par Claude", required: false, default: ""}
 permissions: {contents: read}
 jobs:
   deployer:
@@ -15,9 +16,16 @@ jobs:
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees, sparse-checkout: organisation/propositions/bridge-v2-cloudflare}
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
+      - name: Candidat choisi (nom contrôlé)
+        if: inputs.candidat != ''
+        working-directory: donnees/organisation/propositions/bridge-v2-cloudflare
+        env: {C: "${{ inputs.candidat }}"}
+        run: |
+          [[ "$C" =~ ^worker-[a-z-]+\.mjs$ && -f "$C" ]] || { echo "candidat refusé"; exit 1; }
+          cp "$C" worker.mjs; echo "candidat : $C"
       - name: Tests locaux du Worker
         working-directory: donnees/organisation/propositions/bridge-v2-cloudflare
-        run: node --test test.mjs 2>&1 | grep -E "^# (tests|pass|fail)"
+        run: set -o pipefail; node --test test.mjs 2>&1 | grep -E "^# (tests|pass|fail)"
       - name: Relever les compteurs (jeton jetable, jamais affiché ni gardé)
         if: inputs.releve == '1'
         env:
