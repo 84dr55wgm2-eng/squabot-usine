@@ -41,3 +41,26 @@ clip sain : il est non évaluable. Un objet du monde co-mobile avec le cadre, un
 graphisme animé, des coupes rapides, des changements de couleur ou un montage déjà
 verticalisé peuvent mettre en défaut cette heuristique. La preuve d'origine et les
 boîtes d'action ne sont pas apprises par le détecteur.
+
+## Raccorder une lecture de la veille à un plan
+
+La voie automatique garde ses actes limités au mode explicite
+`SQUABOT_INCRUSTATIONS=appliquer`. Une archive de veille n'est pas, à elle seule,
+un droit de modifier la source, ni une preuve que le rendu contient encore ce
+titre. Le rapprochement exige le même post, la même entrée média, le même nom
+de fichier, deux lectures longues et stables dans le haut, puis **une seule**
+boîte correspondante du capteur de contours persistants du média local. Un
+panneau qui se déplace avec le décor ne passe pas. Aucun texte particulier ni
+aucun cas utilisateur n'est codé en dur.
+
+Sur cette voie, pas de peinture du titre : seule la bande supérieure est
+éliminée. Le plan est refusé si la piste du sujet manque, décroche, saute
+d'une coupe, ou si la bande recouvre une boîte pertinente. En cas de coupe
+autorisée, le premier plan vidéo est ajusté à l'intérieur du cadre de sortie
+sans agrandir jusqu'à perdre le sujet. Ni nom erroné d'archive, ni suivi
+synthétique ne peuvent faire office de preuve réelle. Le chemin historique
+des preuves manuelles épinglées et des droits explicites reste distinct.
+
+Le test d'intégration part d'un `vu.json` et d'un MP4 synthétiques. Il vérifie
+le vrai lien vers le rendu, le décor conservé, le sujet traceur présent,
+les abstentions et l'exclusion lorsque la piste est absente ou dangereuse.

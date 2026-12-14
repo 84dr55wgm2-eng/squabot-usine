@@ -115,3 +115,86 @@ def test_vrai_filtre_ffmpeg_crop_et_effacement(tmp_path):
             assert np.max(np.abs(got[90:].astype(int)-src[90:].astype(int)))<=3
         else:
             assert got.shape==(198,192,3)
+
+
+def test_du_vu_au_plan_recadre_ou_ecarte(tmp_path, monkeypatch):
+    """Un vrai fichier OCR au bon emplacement, un vrai MP4, le suivi contrôlé."""
+    import json
+    from squabot import fabrique as f, passages, suivi, config
+
+    srcid = "100184"
+    url = "https://example.test/video/" + srcid
+    cache = tmp_path / "cache"
+    d = cache / ("x_" + srcid)
+    d.mkdir(parents=True)
+    src = d / (srcid + "_1.mp4")
+    vus = tmp_path / "data" / "x" / "vus" / srcid
+    vus.mkdir(parents=True)
+
+    ims = sequence("decor")
+    h,w = ims[0].shape
+    enc = cv2.VideoWriter(str(src),cv2.VideoWriter_fourcc(*"mp4v"),10,(w,h))
+    assert enc.isOpened()
+    for im in ims:
+        img = cv2.cvtColor(im,cv2.COLOR_GRAY2BGR)
+        cv2.putText(img,"COURSE FINALE",(9,44),cv2.FONT_HERSHEY_DUPLEX,.72,(0,0,0),6)
+        cv2.putText(img,"COURSE FINALE",(9,44),cv2.FONT_HERSHEY_DUPLEX,.72,(255,255,255),2)
+        cv2.rectangle(img,(69,100),(115,164),(25,190,28),-1)
+        for _ in range(4):
+            enc.write(img)
+    enc.release()
+
+    vu = {"url":url,"medias":[{"n":1,"type":"video","fichier":src.name,"duree":6.4,
+          "textes_ecran":[{"t":t,"pos":[.49,.145],"texte":s} for t,s in
+                         ((0,"COURSE FINALE"),(2,"COURSEFINALE"),(4,"COURSE FINA1E"))]}]}
+    (vus / "vu.json").write_text(json.dumps(vu))
+    monkeypatch.setenv(i.FLAG,"appliquer")
+    monkeypatch.setattr(config,"RACINE",tmp_path)
+    monkeypatch.setattr(f,"W",180)
+    monkeypatch.setattr(f,"H",320)
+    monkeypatch.setattr(f,"DEJA_VU",{})
+    monkeypatch.setattr(f,"ORIGINE",{})
+    monkeypatch.setattr(f,"coupes",lambda *a: [])
+    monkeypatch.setattr(f,"debut_net",lambda _,d,__: d)
+    monkeypatch.setattr(passages,"corriger",lambda *a,**k: (float(a[1]),None))
+    monkeypatch.setattr(passages,"zones_effacees",lambda *a,**k: [])
+    monkeypatch.setattr(passages,"flou_bande",lambda *a,**k: "")
+    monkeypatch.setattr(f,"bords_noirs",lambda *a: None)
+    def piste(y):
+        def lire(_f,_d,duree,par_seconde,**_k):
+            ts = [j/par_seconde for j in range(int(duree*par_seconde))]
+            pts = [(t,.48,y,.2,.20,.90) for t in ts]
+            return {"instants":ts,"pistes":[{"classe":"personne","points":pts}],"coupes":[]}
+        return lire
+    monkeypatch.setattr(suivi,"suivre",piste(.55))
+    vis = {"x":url,"debut":0,"centre":[.5,.5],"rythme":False}
+    out = f.preparer_clip(vis,cache,2.0)
+    assert out and "_titre" in out["clip"]
+    assert f.ORIGINE[out["clip"]] == (str(src),0.)
+    cap = cv2.VideoCapture(out["clip"])
+    ok,im = cap.read()
+    cap.release()
+    assert ok
+    b,g,r = cv2.split(im.astype(np.int16))
+    assert np.count_nonzero((g > 100) & (g - np.maximum(r,b) > 70)) > 1300
+    f.DEJA_VU.clear()
+    monkeypatch.setattr(suivi,"suivre",piste(.20))
+    assert f.preparer_clip(vis,cache,2.0) is None
+    assert not f.DEJA_VU.get(str(src))
+    f.DEJA_VU.clear()
+    monkeypatch.setattr(suivi,"suivre",lambda *a,**k: None)
+    assert f.preparer_clip(vis,cache,2.0) is None
+
+    # Même candidat visuel, mais un « vu » d'une autre source : pas de recadrage hérité.
+    vu["url"] = "https://example.test/video/other"
+    (vus / "vu.json").write_text(json.dumps(vu))
+    out = f.preparer_clip(vis,cache,2.0)
+    assert out and "_titre" not in out["clip"]
+
+
+def test_veille_ne_fait_pas_d_un_panneau_mobile_un_titre():
+    obs = {"textes_ecran":[{"t":t,"pos":[.5,.1],"texte":"LEGENDES DU SPORT"} for t in (0,2)]}
+    pistes = i.indices_veille(obs)
+    assert pistes == ((.5,.1),)
+    assert not i.zone_veille(i.inspecter(sequence("decor")), pistes)
+    assert not i.indices_veille({"textes_ecran":[{"t":0,"pos":[.5,.1],"texte":"LEGENDES DU SPORT"}]})

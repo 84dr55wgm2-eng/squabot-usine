@@ -251,3 +251,80 @@ def decision_preuve(r, preuve, debut, fin):
                    min(aire(b),aire(x))>=.65 for x in detections) for b in z):
         return ("revoir",None)
     return decider(z,a)
+
+
+def indices_veille(meta):
+    """Un titre candidat = au moins deux lectures longues et presque égales, au même endroit en haut."""
+    from difflib import SequenceMatcher
+    import unicodedata
+
+    groupes = []
+    for o in meta.get("textes_ecran") or ():
+        if not isinstance(o, dict):
+            continue
+        pos, t = o.get("pos"), o.get("t")
+        if (not isinstance(pos, (tuple, list)) or len(pos) != 2 or len(groupes) >= 64
+                or not isinstance(t, (int, float)) or not math.isfinite(t) or t < 0
+                or not all(isinstance(v,(int,float)) and math.isfinite(v) for v in pos)):
+            continue
+        x,y = pos
+        if not (.08 <= x <= .92 and .025 <= y <= .24):
+            continue
+        s = unicodedata.normalize("NFKD", str(o.get("texte",""))[:120]).lower()
+        s = "".join(c for c in s if c.isalpha())
+        if len(s) < 9:
+            continue
+        proches = [g for g in groupes if abs(g[0][0]-x) <= .045 and abs(g[0][1]-y) <= .035
+                   and SequenceMatcher(None, g[1], s, autojunk=False).ratio() >= .78]
+        if proches:
+            proches[0][2].add(t)
+        else:
+            groupes.append(((x,y),s,{t}))
+    return tuple(g[0] for g in groupes if len(g[2]) >= 2 and max(g[2])-min(g[2]) >= .4)
+
+
+def zone_veille(rapport, indices):
+    """Joindre la lecture de veille à une seule boîte persistante du média local."""
+    if rapport.get("etat") != "observe" or not indices:
+        return None
+    zones = [d["zone"] for d in rapport.get("zones", ()) if valide(d.get("zone"))]
+    cibles = [z for z in zones if z[1] <= .20 and z[3] <= .32 and z[2]-z[0] >= .25
+              and (z[2]-z[0]) >= 2*(z[3]-z[1])
+              and any(z[0]+.02 < x < z[2]-.02 and z[1] < y < z[3] for x,y in indices)]
+    return cibles[0] if len(cibles) == 1 else None
+
+
+def actions_suivies(f, debut, fin):
+    """Toute la fenêtre doit avoir une piste principale ; garder aussi les sujets voisins et ballons lus."""
+    from . import suivi
+    d = fin - debut
+    if not 0 < d <= 12 or os.environ.get("SQUABOT_SUIVI") == "0":
+        return ()
+    try:
+        lecture = suivi.suivre(f, debut, d, par_seconde=10, adaptatif=False)
+        piste = suivi.sujet(lecture)
+    except (OSError, RuntimeError, ValueError):
+        return ()
+    if not piste or lecture.get("coupes"):
+        return ()
+    points = [p for p in piste["points"] if p[5] >= .30]
+    if (not points or points[0][0] > .07 or d-points[-1][0] > .201
+            or any(b[0]-a[0] > .15 for a,b in zip(points,points[1:]))):
+        return ()
+    for ligne in lecture.get("brut", ()):
+        for classe,x,y,w,h,c in ligne:
+            if c >= .30 and (classe=="ballon" or classe in suivi.ANIMES and w*h>=.012):
+                points.append((0,x,y,w,h,c))
+    boites=[(max(0,x-w/2),max(0,y-h/2),min(1,x+w/2),min(1,y+h/2)) for _,x,y,w,h,_ in points]
+    return boites if all(valide(b) for b in boites) else ()
+
+
+def recadrage_veille(zone, actions):
+    """Exclure la bande du titre du haut, sans effacer ni rogner le sujet."""
+    if not valide(zone) or not actions:
+        return None
+    bas = marge(zone,.018)[3]
+    cadre = (0.,bas,1.,1.)
+    if bas > .34 or not all(valide(a) and contient(cadre,marge(a,.025)) for a in actions):
+        return None
+    return cadre
