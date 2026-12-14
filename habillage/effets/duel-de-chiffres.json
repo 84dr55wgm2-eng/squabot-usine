@@ -1,6 +1,6 @@
 {
  "nom": "duel-de-chiffres",
- "description": "Deux scores entiers de 0 à 999, noms courts et unité communiqués par le rédacteur. Le plus grand gagne.",
+ "description": "Face-à-face chiffré : à prendre dès que le script cite un score (3-1), deux totaux de buts, de titres ou de salaires. Deux scores entiers de 0 à 999, noms courts (« PSG », « OM ») et unité. Le plus grand gagne. Équipes connues : couleurs et logos posés tout seuls ; la carte évite les visages.",
  "parametres": {
   "gauche": "Paris",
   "droite": "Lyon",
