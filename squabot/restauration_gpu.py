@@ -13,7 +13,7 @@ from . import config, oeil_gpu, restauration
 
 DUREE = 2.5
 PLAFOND_ESSAI_S = 1500
-PLAFOND_JOUR_S = 1800
+PLAFOND_JOUR_S = 5400   # 90 min par jour ; le plafond du mois (20 h) reste la vraie limite
 PLAFOND_MOIS_H = 20
 NOM = "restauration"
 
