@@ -232,6 +232,7 @@ def requetes(cid, n=5):
 #    casser le test.
 FICHE = {   # clé d'une fiche comptes/<cid>.yaml → (« neutre » ou « revoir » quand la niche change, raison)
     "nom": ("neutre", "nom affiché ; un changement de nom garde l'ancien dans anciens_noms"),
+    "agrandissement_natif": ("neutre", "passages étirés > ×2 agrandis sur carte (14/12, essai Khazri vérifié à l'image)"),
     "anciens_noms": ("neutre", "noms d'avant, pour reconnaître la chaîne dans les vieux textes"),
     "theme": ("neutre", "la niche elle-même"),
     "langue": ("neutre", "langue de la chaîne"), "registre": ("neutre", "registre de langue"),
