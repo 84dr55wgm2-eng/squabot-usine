@@ -157,3 +157,18 @@ def calculer(mp4, duree, son=None, paroles=(), coupes=(), textes=(), url=None):
         moments.append({"de": de, "a": fin, "pic": int(i), "note": round(float(note[i]), 2), "pourquoi": ", ".join(raisons) or "mélange de signaux"})
     return {"courbe": [round(float(x), 2) for x in note], "moments": sorted(moments, key=lambda x: x["de"]),
             "source_revus": bool(hm)}
+
+
+def transitoires_fins(son, sr=16000, fenetre=.02):
+    """Proposition temporelle d'énergie, pas classification du son, ni preuve de contact."""
+    son = np.asarray(son, dtype=np.float32)
+    pas = round(sr * fenetre)
+    if son.ndim != 1 or pas < 1 or len(son) < pas * 4:
+        return []
+    x = son[:len(son) // pas * pas].reshape(-1, pas)
+    rms = np.sqrt(np.mean(np.square(x), axis=1))
+    d = np.maximum(0., np.diff(np.log(np.maximum(rms, .002))))
+    notes = _norm(d)
+    return [((i + 1) * pas / sr, float(v)) for i, v in enumerate(notes)
+            if v >= .65 and rms[i + 1] >= .005
+            and v >= max(notes[max(0, i - 2):i + 3])]
