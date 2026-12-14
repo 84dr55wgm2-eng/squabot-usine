@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import re
 import secrets
 import subprocess
@@ -72,18 +73,57 @@ def contraintes(lot):
             raise ValueError("profil ou moteur différent entre textes d’une chaîne")
 
 
-def audio(src, dst):
-    # Rejet au lieu de tronquer. La durée se mesure avant et après encodage séparément.
+FORMAT = "aformat=sample_rates=24000:channel_layouts=mono"
+
+
+def sonie(p):
+    r = subprocess.run(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(p), "-map", "0:a:0",
+         "-af", FORMAT + ",loudnorm=I=-19:TP=-1.5:LRA=7:print_format=json",
+         "-f", "null", "-"], check=True, capture_output=True, text=True, timeout=90)
+    blocs = re.findall(r"\{[^{}]+\}", r.stderr, re.S)
+    if not blocs:
+        raise ValueError("sonie non mesurable")
+    d = json.loads(blocs[-1])
+    vals = float(d["input_i"]), float(d["input_tp"])
+    if not all(map(math.isfinite, vals)):
+        raise ValueError("audio muet ou sonie non mesurable")
+    return vals
+
+
+def verifier_duree(p):
     t = float(subprocess.check_output(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "default=nk=1:nw=1", str(src)], text=True))
+         "-of", "default=nk=1:nw=1", str(p)], text=True, timeout=30))
     if not 0.5 <= t <= 75:
         raise ValueError("durée hors limites")
+
+
+def audio(src, dst, gain):
     subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
                     "-i", str(src), "-map", "0:a:0", "-map_metadata", "-1",
-                    "-af", "loudnorm=I=-19:TP=-1.5:LRA=7", "-ar", "24000",
+                    "-af", f"{FORMAT},volume={gain:.4f}dB", "-ar", "24000",
                     "-ac", "1", "-c:a", "pcm_s16le", "-fflags", "+bitexact",
                     "-flags:a", "+bitexact", str(dst)], check=True, timeout=90)
+
+
+def paire(a, b, sortie_a, sortie_b, mem=None):
+    """Gain constant : ne pas avantager un extrait en modifiant sa prosodie."""
+    mem = {} if mem is None else mem
+    for p in (a, b):
+        if p not in mem:
+            verifier_duree(p)
+            mem[p] = sonie(p)
+    infos = (mem[a], mem[b])
+    cible = min(-19., *(i - pic - 1.65 for i, pic in infos))
+    if cible < -30.:
+        raise ValueError("aucune cible commune intelligible sans écrêtage")
+    for src, dst, (i, _) in zip((a, b), (sortie_a, sortie_b), infos):
+        audio(src, dst, cible - i)
+    sa, sb = sonie(sortie_a), sonie(sortie_b)
+    if abs(sa[0] - sb[0]) > 1 or max(sa[1], sb[1]) > -1.40:
+        raise ValueError("parité audio non vérifiée (sonie ou crête)")
+    return {"A": sa, "B": sb, "cible": cible}
 
 
 def write(p, d):
@@ -97,6 +137,7 @@ def preparer(lot, root, out):
     out.mkdir(mode=0o700)
     secret = []
     seen = set()
+    mem = {}
     with tempfile.TemporaryDirectory(dir=out) as temp:
         tmp = Path(temp)
         packs = tmp / "ecoute"
@@ -111,12 +152,14 @@ def preparer(lot, root, out):
                 seen.add(h)
                 code = secrets.token_hex(12)
                 a = secrets.randbelow(2) == 0
-                for side, src in zip(("A", "B"), (cand, base) if a else (base, cand)):
-                    audio(src, packs / f"{code}_{side}.wav")
+                premiere, seconde = (cand, base) if a else (base, cand)
+                sonie_paire = paire(premiere, seconde, packs / f"{code}_A.wav",
+                                    packs / f"{code}_B.wav", mem)
                 secret.append({"code": code, "id": s["id"], "chaine": s["chaine"],
                                "profil": c["profil"], "modele": c["modele"],
                                "candidat": "A" if a else "B",
                                "dit": s["dit"], "critiques": s["critiques"],
+                               "sonie": sonie_paire,
                                "hashes": {p: digest(packs / f"{code}_{p}.wav") for p in "AB"}})
         secrets.SystemRandom().shuffle(secret)
         write(packs / "ordre.json", [s["code"] for s in secret])

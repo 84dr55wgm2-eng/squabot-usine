@@ -103,3 +103,21 @@ def test_rendu_sans_reference():
     valider({"jobs": [j]})
     with pytest.raises(ValueError, match="référence"):
         valider({"jobs": [{**j, "ref_audio": "interdite.wav"}]})
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg")
+def test_gain_constante_et_silence(tmp_path):
+    from outils.banc_voix_design import paire, sonie
+    a, b = tmp_path / "a.wav", tmp_path / "b.wav"
+    wav(a, 230)
+    wav(b, 740)
+    x, y = tmp_path / "x.wav", tmp_path / "y.wav"
+    p = paire(a, b, x, y)
+    assert abs(p["A"][0] - p["B"][0]) <= 1
+    assert max(p["A"][1], p["B"][1]) <= -1.40
+    silence = tmp_path / "silence.wav"
+    with wave.open(str(silence), "wb") as w:
+        w.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+        w.writeframes(b"\x00" * 9600)
+    with pytest.raises(ValueError, match="muet"):
+        sonie(silence)
