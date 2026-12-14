@@ -16,7 +16,7 @@ def posts():
 
 
 @pytest.mark.parametrize("dossier,sujet,n", [
-    ("2026-12-14-il-touche-un-million-a-seize-ans", "Ronaldo Junior", 4),
+    ("2026-12-14-il-touche-un-million-a-seize-ans", "Cristiano Ronaldo Junior", 4),
     ("2026-12-13-kane-revele-qui-l-a-transforme-en-ballon", "Kane", 1),
     ("2026-12-13-le-nouveau-casting-d-harry-potter-par-hb", "casting Harry Potter", 2),
     ("2026-12-14-speed-piege-par-une-simple-pomme-verte", "Speed", 1),
@@ -37,6 +37,8 @@ def test_archives(posts, dossier, sujet, n):
         vu = json.loads((RACINE / "data/x/vus" / ident / "vu.json").read_text())
         clips.append({**posts.get(ident, {}), "url": url, "vu": vu})
     m = {"clips": clips, "articles": []}
+    if sujet == "Cristiano Ronaldo Junior":  # le dossier du rédacteur nomme la personne
+        m["dossier"] = {"personnes": [{"nom": "Cristiano Ronaldo Junior"}]}
     sources = (RACINE / fichier).with_name("sources.json")
     if sources.exists():
         m["sujet"] = json.loads(sources.read_text())["texte"].splitlines()[0]
@@ -60,8 +62,22 @@ def test_garde_seulement_le_clip_de_kane():
 @pytest.mark.parametrize("sujet,clip", [
     ("Speed", {"compte": "@IShowSpeed"}),
     ("Kylian Mbappé", {"vu": {"medias": [{"textes_ecran": [{"texte": "MBAPPE"}]}]}}),
-    ("Ronaldo Junior", {"texte": "Cristiano Jr à l'entraînement"}),
+    ("Cristiano Ronaldo Junior", {"texte": "Cristiano Ronaldo Junior à l'entraînement"}),
     ("casting Harry Potter", {"texte": "Harry Potter cast revealed"}),
 ])
 def test_mentions(sujet, clip):
     assert redacteur._clip_du_sujet({"url": "u", **clip}, sujet)
+
+
+def test_pere_ne_vaut_pas_le_fils():
+    # « Junior » n'est pas un nom de famille : un clip du père ne passe pas pour le fils.
+    assert not redacteur._clip_du_sujet({"url": "u", "texte": "Cristiano Ronaldo SIU celebration"}, "Cristiano Ronaldo Junior")
+    assert redacteur._clip_du_sujet({"url": "u", "texte": "CR7 Jr signe"}, "Cristiano Ronaldo Junior", ["CR7 Jr"])
+
+
+def test_aucun_nom_de_personne_en_dur():
+    import inspect
+    src = "".join(inspect.getsource(f) for f in (redacteur._clip_du_sujet, redacteur._sujet_principal,
+                                                   redacteur._filtrer_clips)).lower()
+    for nom in ("ronaldo", "ishowspeed", "mbapp"):
+        assert nom not in src, nom

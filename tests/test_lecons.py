@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["clip-du-sujet-verifie", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11023,3 +11023,15 @@ def test_vues_comparees_au_meme_age():
     g = _json.loads((ICI / "squabot/audience_fr_creneaux.json").read_text())
     assert g["fuseau"] == "Europe/Paris" and all(s.get("url", "").startswith("https://") for s in g["sources"].values())
     assert "a_priori" in _src("creneaux") and "vues_age" in _src("palmares")
+
+
+def test_clip_du_sujet_verifie():
+    """Leçon clip-du-sujet-verifie : un clip qui ne nomme pas le sujet n'est jamais gardé ni remplacé par un autre."""
+    from squabot import redacteur
+    v = {"titre": "Harry Kane remercie Mourinho", "script": "À Tottenham, tout change.",
+         "plans": [{"a": "À Tottenham", "visuels": [{"x": "a"}]}]}
+    m = {"articles": [], "clips": [{"url": "a", "texte": "Bellingham marque", "vu": {}},
+                                    {"url": "b", "texte": "Autre chose", "vu": {}}]}
+    v = redacteur.completer(v, "", {}, "actu", m, "2026-12-14 12:00")
+    assert v["statut"] == "refuse"
+    assert not any(w.get("x") for p in v["plans"] for w in p.get("visuels", []))

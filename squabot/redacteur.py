@@ -1418,20 +1418,17 @@ def _mots_clip(texte):
     return " ".join(re.findall(r"[^\W_]+", _nom(str(texte or ""))))
 
 
-_RONALDO_JUNIOR = re.compile(r"\b(?:(?:ronaldo|cristiano|cr7) ?(?:junior|jr)|fils de (?:cristiano|ronaldo|cr7))\b")
-
-
 def _sujet_principal(v, matiere):
     """Le titre prime si le dossier raconte une autre histoire. Se rabattre sur le dossier pour un titre sans nom."""
     dossier = matiere.get("dossier") or {}
     personnes = dossier.get("personnes") or v.get("personnes") or []
     noms = [p.get("nom") for p in personnes if isinstance(p, dict) and p.get("nom")]
-    for titre in (v.get("titre"), dossier.get("sujet"), matiere.get("sujet"), *noms, dossier.get("fait")):
+    # Les personnes du dossier passent avant le titre d'un article, qui peut mettre un club en tête.
+    for titre in (v.get("titre"), dossier.get("sujet"), *noms, matiere.get("sujet"), dossier.get("fait")):
         if not isinstance(titre, str) or not titre: continue
         t = _mots_clip(titre)
-        if _RONALDO_JUNIOR.search(t):
-            return "Ronaldo Junior"
-        # Les mots contigus forment un nom. Un autre nom plus loin ne suffit jamais.
+        # Les mots contigus forment un nom ; le plus complet de la phrase est le sujet.
+        candidats = []
         for groupe in re.finditer(r"\b[A-ZÀ-ÖØ-Þ][\w-]+(?: +[A-ZÀ-ÖØ-Þ][\w-]+)*", titre):
             mots = groupe.group().split()
             while mots and _nom(mots[0]) in {
@@ -1440,14 +1437,14 @@ def _sujet_principal(v, matiere):
                 "son", "sa", "ses", "en", "dans", "pour", "apres", "incroyable", "nouveau",
             }:
                 mots.pop(0)
-            if not mots: continue
-            nom = " ".join(mots)
-            if "casting" in t.split(): return "casting " + nom
-            return nom
+            if mots: candidats.append(" ".join(mots))
+        if candidats:
+            nom = max(candidats, key=lambda n: len(n.split()))
+            return "casting " + nom if "casting" in t.split() else nom
     return v.get("titre") or matiere.get("sujet") or ""
 
 
-def _clip_du_sujet(clip, sujet):
+def _clip_du_sujet(clip, sujet, autres=None):
     vu = clip.get("vu") or {}
     post = vu.get("post") or {}
     champs = [o.get(k) for o in (clip, post) for k in ("texte", "auteur", "compte")]
@@ -1463,11 +1460,13 @@ def _clip_du_sujet(clip, sujet):
     if nom.startswith("casting "):
         if not re.search(r"\b(casting|cast|distribution|interpretes?|acteurs?|actors?)\b", texte): return False
         nom = nom[8:]
-    if nom == "ronaldo junior":
-        return bool(_RONALDO_JUNIOR.search(texte))
-    alias = {nom, nom.replace(" ", "")}
-    if nom in ("speed", "ishowspeed"): alias.update(("speed", "ishowspeed", "i show speed"))
-    if " " in nom and len(nom.split()[-1]) >= 4 and not sujet.startswith("casting "):
+    alias = {nom, nom.replace(" ", "")} | {_mots_clip(x) for x in autres or []}
+    # Un pseudo colle souvent le nom à un préfixe (@JeanDupontHQ) : le nom entier dans un pseudo suffit.
+    pseudos = [_mots_clip(clip.get(k) or post.get(k) or "").replace(" ", "") for k in ("compte", "auteur")]
+    if compte: pseudos.append(_mots_clip(compte[1]).replace(" ", ""))
+    if len(nom) >= 4 and any(nom.replace(" ", "") in ps for ps in pseudos if ps): return True
+    if " " in nom and len(nom.split()[-1]) >= 4 and nom.split()[-1] not in ("junior", "senior", "fils") \
+            and not sujet.startswith("casting "):
         alias.add(nom.split()[-1])
     return any(re.search(rf"\b{re.escape(a)}\b", texte) for a in alias if a)
 
@@ -1477,7 +1476,10 @@ def _filtrer_clips(v, matiere):
     if not retenus: return matiere
     sujet = _sujet_principal(v, matiere)
     if not sujet: return matiere
-    valides = {c["url"] for c in matiere.get("clips", []) if c["url"] in retenus and _clip_du_sujet(c, sujet)}
+    dossier = matiere.get("dossier") or {}
+    alias = [a for p in dossier.get("personnes") or [] if isinstance(p, dict) for a in (p.get("alias") or [])
+             if _nom(p.get("nom") or "") and _nom(p.get("nom") or "") in _nom(sujet)]
+    valides = {c["url"] for c in matiere.get("clips", []) if c["url"] in retenus and _clip_du_sujet(c, sujet, alias)}
     refuses = retenus - valides
     if not refuses: return matiere
     for p in v["plans"]:

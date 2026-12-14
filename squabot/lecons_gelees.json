@@ -4633,5 +4633,14 @@
   "motif": "ratio médian|vues courantes",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "clip-du-sujet-verifie": {
+  "id": "clip-du-sujet-verifie",
+  "symptome": "Vidéos jetées pour hors-sujet (8 des 23 rejets graves depuis le 13/12) : le rédacteur gardait un clip sans rapport, et remplaçait même un clip inconnu par le premier clip de la matière (Kane, Mastu, Speed, casting).",
+  "regle": "Chaque clip retenu doit nommer le sujet principal (titre, texte, pseudo, paroles ou texte à l'écran) ; le sujet est le nom le plus complet, les personnes du dossier passant avant le titre d'un article. Un clip qui ne le nomme pas est retiré ; s'il n'en reste aucun, le créneau est refusé et réécrit.",
+  "garde": "redacteur._filtrer_clips dans completer() ; test tests/test_clip_du_sujet.py (5 archives réelles) et test_lecons.test_clip_du_sujet_verifie.",
+  "motif": "clip sans rapport avec",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

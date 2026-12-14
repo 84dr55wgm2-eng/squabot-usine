@@ -64,3 +64,16 @@ def pytest_sessionfinish(session, exitstatus):
             detail = ", ".join(os.fsdecode(l[3:]) for l in changements[:12]) or "diff du contenu"
         print("\nTESTS QUI ÉCRIVENT DANS LE DÉPÔT PRIVÉ (ou dépôt changé pendant le test) : " + detail)
         session.exitstatus = 1
+
+
+@pytest.fixture(autouse=True)
+def _orphelines_reelles_intouchables(monkeypatch, tmp_path_factory):
+    """14/12 : en_boite() appelle purger_boite(), qui efface les orphelines de plus de 24 h. Un test passant par là
+    sans isoler la boîte effaçait une vraie demande du dépôt privé (garde M1-15 rouge deux fois). Pendant les
+    tests, les orphelines du vrai dépôt sont redirigées vers un dossier temporaire ; un test qui isole ATTENTE garde
+    son propre dossier."""
+    from squabot import passerelle as P
+    reel = P.ATTENTE().resolve()
+    faux = tmp_path_factory.mktemp("orphelines")
+    origine = P.ORPHELINES
+    monkeypatch.setattr(P, "ORPHELINES", lambda: faux if P.ATTENTE().resolve() == reel else origine())

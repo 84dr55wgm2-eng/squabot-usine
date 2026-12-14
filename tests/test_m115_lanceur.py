@@ -107,3 +107,13 @@ def test_garde_prive_ignore_les_compteurs_du_relais(tmp_path, monkeypatch):
     assert conftest._etat_prive() == avant
     (d / "data/analyse/autre.json").write_text('{"n": 3}')
     assert conftest._etat_prive() != avant
+
+
+def test_purge_ne_touche_jamais_les_vraies_orphelines():
+    """14/12 : une purge lancée pendant les tests (via en_boite) effaçait une vraie demande orpheline du dépôt privé."""
+    from squabot import passerelle as P
+    vraies = P.ATTENTE() / "_orphelines"
+    avant = sorted(f.name for f in vraies.glob("*.json")) if vraies.is_dir() else []
+    P.purger_boite([])
+    apres = sorted(f.name for f in vraies.glob("*.json")) if vraies.is_dir() else []
+    assert apres == avant
