@@ -975,9 +975,9 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
     titres_recents = [v.get("titre") for v in autres[-15:] if v.get("titre")]
     try:
         from .experiences import consigne
-        exp_txt, exp = consigne(cid, vids)
+        exp_txt, exp = consigne(cid, vids, unite=(matiere or {}).get("experience_unite"))
     except Exception as e: exp_txt, exp = "", None; print("  expériences :", e, flush=True)
-    court = exp == {"variable": "duree", "valeur": "court"}
+    court = bool(exp and exp.get("variable") == "duree" and exp.get("valeur") == "court")
     from . import appel as ap
     tirage = ap.tirer()                      # 04/12 (créateur) : UNE action au hasard, milieu ou fin, dite ou seulement affichée
     sysmsg = SYSTEME.format(appel=ap.consigne(tirage), nom=compte.get("nom", cid), description=theme.get("description", ""), ton=theme.get("ton", ""),
@@ -1460,12 +1460,17 @@ def completer(v, cid, theme, mode, matiere, creneau):
     _pers = (matiere.get("dossier") or {}).get("personnes")      # 11/12 : les personnes du dossier → portraits à l'écran (portraits.py)
     if _pers and not v.get("personnes"): v["personnes"] = _pers
     from . import actu_sortie
+    v.pop("fraicheur_avant", None)  # jamais fourni par le modèle
     if mode != "actu": actu_sortie.developper(v, {})
     if mode == "actu":
         maintenant = dt.datetime.now(dt.timezone.utc)
         registre_actu = actu_sortie.catalogue(config.RACINE)
         e = actu_sortie.trouver(registre_actu, cid, matiere.get("sujet", ""), asof=maintenant)
         actu_sortie.developper(v, e)
+        d = actu_sortie.instant(v.get("date_evenement"))
+        if d and d <= maintenant:
+            h = (maintenant - d).total_seconds() / 3600
+            v["fraicheur_avant"] = "H12" if h < 12 else "H24" if h < 24 else "H48" if h < 48 else "plus_ancien"
         requete = actu_sortie.seo(registre_actu, cid, matiere.get("sujet", ""), maintenant)
         if requete: v["requete_recherche"] = requete
     if mode == "actu": v["sources"] = [a["lien"] for a in matiere["articles"]] + [o["url"] for o in matiere.get("clips", [])]

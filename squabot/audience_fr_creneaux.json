@@ -1,0 +1,28 @@
+{
+  "fuseau": "Europe/Paris",
+  "unite": "priorités relatives de départ, non des taux d'audience; aucun profil public France × Shorts × heure × jour vérifié",
+  "sources": {
+    "M2024": {"url": "https://mediaculture.fr/wp-content/uploads/2024/12/Usages-formatsbonnes-pratiques-edito-2024-Presse-au-Futur-2024.pdf#page=14", "mesure": "Courbes Médiamétrie février 2024, Internet, réseaux/messageries et vidéo; pic Internet à 21h07, pas Shorts."},
+    "M2024bis": {"url": "https://www.admtv.org/wp-content/uploads/2025/09/Guide-ADMTV-2025-WEB.pdf#page=54", "mesure": "Médiamétrie Audience Internet Global France, octobre 2024, 2 ans et plus : pic à 21 h, pas Shorts."},
+    "ARCOM2025": {"url": "https://www.arcom.fr/sites/default/files/2026-03/Arcom-observatoire-des-plateformes-en-ligne-2025_0.pdf", "mesure": "Mesure française par plateforme, agrégats quotidiens/mensuels; pas de série Shorts minute ou heure par jour."},
+    "YTShorts": {"url": "https://blog.youtube/news-and-events/neal-mohan-cannes-2025/", "mesure": "Plus de 200 milliards de vues quotidiennement en juin 2025, mondial, aucune heure ni ventilation française."},
+    "YTStudio": {"url": "https://support.google.com/youtube/answer/9314416?hl=fr", "mesure": "Audience de notre propre chaîne présente sur YouTube (tous formats), rapport Studio 28 jours."},
+    "YTFaq": {"url": "https://support.google.com/youtube/answer/141805?hl=fr", "mesure": "YouTube ne connaît pas d'effet de l'heure de publication sur la performance à long terme."}
+  },
+  "heures": {
+    "07:00": {"poids": 0.70, "references": [], "interpretation": "Exploration du matin tôt"},
+    "09:00": {"poids": 0.94, "references": [], "interpretation": "Matin à tester; conserver l'heure imposée par le créateur si applicable"},
+    "10:00": {"poids": 0.83, "references": [], "interpretation": "Exploration de fin de matinée"},
+    "12:30": {"poids": 1.02, "references": ["M2024"], "interpretation": "Couverture de midi, créneau d'exploration, pas un pic Shorts établi"},
+    "15:00": {"poids": 0.89, "references": [], "interpretation": "Exploration d'après-midi"},
+    "17:30": {"poids": 1.08, "references": ["M2024"], "interpretation": "Montée du soir, pas un pic Shorts établi"},
+    "19:00": {"poids": 1.13, "references": ["M2024", "M2024bis"], "interpretation": "Avant le pic Internet : possibilité de mettre la vidéo en ligne plus tôt"},
+    "20:30": {"poids": 1.26, "references": ["M2024", "M2024bis"], "interpretation": "Près du pic Internet à 21h–21h07, pas une heure optimale Shorts démontrée"}
+  },
+  "jours": {
+    "lun": {}, "mar": {}, "mer": {}, "jeu": {}, "ven": {},
+    "sam": {"07:00": 0.93, "10:00": 1.14, "12:30": 1.04},
+    "dim": {"07:00": 0.93, "10:00": 1.14, "12:30": 1.04}
+  },
+  "note_jours": "Semaine commune faute de mesure séparée. Ajustement faible du week-end = hypothèse d'exploration, pas une mesure d'audience. Pas de copie d'un graphique propriétaire."
+}

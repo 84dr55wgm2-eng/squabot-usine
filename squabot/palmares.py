@@ -4,12 +4,12 @@
 - lecons(cid)     → data/analyse/lecons/<cid>.md : une IA légère compare les tops et les flops (1 appel / chaîne / jour)
 - pour_redacteur(cid) → bloc de texte injecté dans la consigne d'écriture
 
-Mesure : vues à 48 h (lues dans l'historique de l'analyste), sinon vues actuelles si la vidéo a moins de 48 h.
+Mesure : fenêtres bornées 24 h, 48 h et 7 j. Sans relevé entre 48 h et 50 h, pas de rang ni de verdict.
 On compare chaque vidéo à la médiane de SA chaîne (×3 = carton, ÷3 = flop) : une petite chaîne n'est pas jugée
 comme une grande."""
 import datetime, json, re, statistics
 from zoneinfo import ZoneInfo
-from . import config, niche, recette
+from . import config, niche, recette, preuves_performance
 
 OTTAWA = ZoneInfo("America/Toronto")
 JOURS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
@@ -20,15 +20,6 @@ def _date(s):
     try: d = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
     except Exception: return None
     return d if d.tzinfo else d.replace(tzinfo=datetime.timezone.utc)
-
-
-def _vues_48h(s, pub):
-    """Vues à 48 h après publication (historique [heure UTC, vues]) ; None si la vidéo est trop jeune."""
-    if not pub: return None
-    for quand, vues in s.get("historique") or []:
-        d = _date(quand)
-        if d and (d - pub).total_seconds() >= 48 * 3600: return vues
-    return None
 
 
 def _minutage(v):
@@ -84,15 +75,19 @@ def lignes():
         v = vids.get(yid, {})
         pub = _date(s.get("publiee_le") or "")
         age = (maintenant - pub).total_seconds() / 3600 if pub else 0
-        v48 = _vues_48h(s, pub)
+        horizons = preuves_performance.conserver(s, maintenant)
+        v48 = (horizons.get("48") or {}).get("vues")
+        paris = pub.astimezone(ZoneInfo("Europe/Paris")) if pub else None
         plans = v.get("plans") or []
         clips = sum(1 for p in plans if any(w.get("x") for w in (p.get("visuels") or [])) or p.get("x"))
         out.append({
             "youtube_id": yid, "id": v.get("id"), "compte": s.get("compte") or v.get("compte"), "titre": s.get("titre") or v.get("titre"), "theme": v.get("theme"),
             "vues": s.get("vues", 0), "likes": s.get("likes", 0), "commentaires": s.get("commentaires", 0),
             "abonnes": s.get("abonnes_gagnes"), "regarde_pct": s.get("pourcentage_regarde"),
-            "vues_ref": v48 if v48 is not None else s.get("vues", 0), "age_h": round(age),
-            "jeune": v48 is None and age < 48,
+            "vues_ref": v48, "vues_age": horizons, "age_h": round(age),
+            "jeune": v48 is None and age < 50,
+            "jour_paris": paris.weekday() if paris else None,
+            "fraicheur_avant": v.get("fraicheur_avant"),
             "format": v.get("format_visuel") or v.get("forme") or v.get("format"), "verite": v.get("verite"),
             "duree_s": round(v.get("duree") or 0), "clips": clips, "plans": len(plans),
             "heure_paris": pub.astimezone(ZoneInfo("Europe/Paris")).strftime("%H:%M") if pub else None,
@@ -113,7 +108,7 @@ def horaires(l):
     Une tranche ne compte qu'à partir de 3 vidéos ; « meilleure » seulement si elle fait ≥ 2× la suivante."""
     par = {}
     for x in l:
-        if x.get("jeune") or not x.get("heure_ottawa"): continue
+        if x.get("jeune") or not x.get("heure_ottawa") or x.get("indice") is None: continue
         h = int(x["heure_ottawa"].split()[1])
         nom = next(n for a, b, n in TRANCHES if a <= h <= b)
         par.setdefault(nom, []).append(x["indice"])
@@ -136,19 +131,22 @@ def palmares():
     md = [f"# Palmarès des chaînes ({datetime.datetime.now(OTTAWA):%d/%m/%Y %H h} Ottawa)",
           "_Vues à 48 h comparées à la médiane de la chaîne. Relu par le rédacteur avant chaque vidéo._", ""]
     for cid, l in sorted(par.items()):
-        med = statistics.median([x["vues_ref"] for x in l if not x["jeune"]] or [x["vues_ref"] for x in l]) or 1
+        med = statistics.median([x["vues_ref"] for x in l if x["vues_ref"] is not None] or [1]) or 1
         for x in l:
-            x["indice"] = round(x["vues_ref"] / max(med, 1), 2)
-            assez = x["vues_ref"] >= 30                 # sous 30 vues, ×3 ne veut rien dire
-            if x["jeune"]: x["verdict"] = "carton (en cours)" if assez and x["indice"] >= 3 else "en cours"
-            else: x["verdict"] = ("carton" if assez and x["indice"] >= 3 else "bon" if assez and x["indice"] >= 1.5
+            v48 = x["vues_ref"]
+            x["indice"] = round(v48 / max(med, 1), 2) if v48 is not None else None
+            if v48 is None:
+                x["verdict"] = "en cours" if x["jeune"] else "48 h non mesurées"
+            else:
+                x["verdict"] = ("carton" if v48 >= 30 and x["indice"] >= 3 else "bon" if v48 >= 30 and x["indice"] >= 1.5
                                   else "flop" if x["indice"] <= 1 / 3 else "moyen")
             x["engagement"] = round(100 * (x["likes"] + 3 * x["commentaires"]) / max(x["vues"], 1), 1)
-        l.sort(key=lambda x: -x["vues_ref"])
+        l.sort(key=lambda x: (x["vues_ref"] is None, -(x["vues_ref"] or 0)))
         md += [f"## {cid} — médiane {med:g} vues à 48 h, {len(l)} vidéos", "",
                "| Vues (48 h) | Indice | Verdict | Engag. % | Regardé % | Format | Durée | Heure | Titre |", "|---|---|---|---|---|---|---|---|---|"]
         for x in l:
-            md.append(f"| {x['vues']} ({x['vues_ref']}) | ×{x['indice']} | {x['verdict']} | {x['engagement']} | "
+            indice = "—" if x["indice"] is None else f"×{x['indice']}"
+            md.append(f"| {x['vues']} ({x['vues_ref'] if x['vues_ref'] is not None else '—'}) | {indice} | {x['verdict']} | {x['engagement']} | "
                       f"{'' if x['regarde_pct'] is None else round(x['regarde_pct'])} | {x['format'] or ''} | {x['duree_s']} s | "
                       f"{x['heure_ottawa'] or ''} | {(x['titre'] or '')[:70].replace('|', '/')} |")
         md.append("")
@@ -207,7 +205,7 @@ def lecons(cid, par=None, forcer=False):
         t = f.read_text()
         if t.startswith(f"_Leçons du {jour}") and _lecons_du_theme(t, th) is not None: return _lecons_du_theme(t, th)
     par = par or json.loads((A() / "palmares.json").read_text())
-    l = [x for x in niche.garder(cid, par.get(cid, [])) if not x["jeune"] or x["verdict"].startswith("carton")]
+    l = [x for x in niche.garder(cid, par.get(cid, [])) if x.get("indice") is not None]
     if len(l) < 3:
         f.parent.mkdir(parents=True, exist_ok=True)       # l'ancienne niche ne doit plus être relue
         f.write_text(f"_Leçons du {jour}, pas encore assez de vidéos de la niche ({len(l)}) — thème {th}_\n")
@@ -219,7 +217,7 @@ def lecons(cid, par=None, forcer=False):
              + ("\n\nCartons des autres chaînes du même créateur :\n" + "\n".join("- " + _fiche(x) for x in autres[:4]) if autres else "")
              + ("\n\nNotes et avis déjà relevés :\n" + "\n".join(avis) if avis else "")
              + "\n\nCompare ce qui distingue les vidéos qui marchent de celles qui ne marchent pas : sujet, angle, promesse du "
-               "titre, format, présence de vrais clips, durée, heure de sortie, engagement. Ne conclus rien d'un seul cas sans le "
+               "titre, format, présence de vrais clips, durée, heure de sortie, engagement. Ne déduis pas de cause de ce classement descriptif (sujet, âge et distribution peuvent différer). Ne conclus rien d'un seul cas sans le "
                "dire. Réponds en français, en 8 puces maximum, de la forme « FAIRE : … » ou « ÉVITER : … » ou « TESTER : … » "
                "(une idée de sujet ou de format à essayer pour gagner vues, likes, commentaires et abonnés). Pas d'introduction.")
     from .llm import demander
@@ -239,7 +237,7 @@ def pour_redacteur(cid):
     except Exception as e:
         print("  palmarès indisponible :", e, flush=True); return ""
     l = niche.garder(cid, par.get(cid, []))            # 12/12 (leçon niche-change-tout) : la niche actuelle seulement
-    mures = [x for x in l if not x["jeune"]]
+    mures = [x for x in l if x.get("indice") is not None]
     hauts = [x for x in l if x["verdict"].startswith("carton") or x["verdict"] == "bon"][:3]
     bas = [x for x in mures if x["verdict"] == "flop"][-3:]
     morceaux = []
@@ -248,7 +246,7 @@ def pour_redacteur(cid):
     try: le = lecons(cid, par)
     except Exception as e: le = ""; print("  leçons :", e, flush=True)
     corps = re.sub(r"^_.*_\n+", "", le or "").strip()
-    if corps: morceaux.append("LEÇONS TIRÉES DES CHIFFRES :\n" + corps)
+    if corps: morceaux.append("HYPOTHÈSES DESCRIPTIVES À TESTER :\n" + corps)
     try: x = succes_croises(cid, par)                # 05/12 (créateur) : ce qui marche sur NOS AUTRES chaînes
     except Exception as e: x = ""; print("  succès croisés :", e, flush=True)
     if x: morceaux.append(x)

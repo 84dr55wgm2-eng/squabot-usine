@@ -1,13 +1,10 @@
-"""Créneaux choisis d'après les vraies vues de chaque chaîne (créateur, 05/12 : « choisir les créneaux d'après les
-vraies vues de chaque chaîne »).
-
-Chaque chaîne active à 2 créneaux ou plus garde ses meilleures heures (« exploiter ») et en consacre UNE par jour à
-tester une heure encore peu mesurée (« explorer »), jusqu'à ce que chaque heure candidate ait 3 vidéos sur 30 jours.
-Ensuite elle prend simplement ses meilleures heures ; quand les mesures vieillissent (> 30 jours), le test reprend.
-Mesure : indice du palmarès (vues à 48 h ÷ médiane de la chaîne), donc une heure n'est pas jugée sur un seul sujet.
-Résultat : data/analyse/creneaux.json, lu par config.comptes() à la place de rythme.creneaux.
-Une chaîne se met hors du test avec rythme.creneaux_auto: false (ex. Frigo Drama, réglée sur les clips H3)."""
+"""Créneaux de départ France/Paris, corrigés prudemment par vues de même âge.
+Les horaires d'audience publics sont des proxys, pas des optimaux Shorts prouvés.
+Les choix éditoriaux et les heures fixes configurées restent prioritaires.
+"""
 import datetime, json, statistics
+from functools import lru_cache
+from pathlib import Path
 from zoneinfo import ZoneInfo
 from . import config
 
@@ -37,6 +34,9 @@ def completer(creneaux, n):
     for c in sorted(CANDIDATS, key=lambda c: abs(_m(c) - _m("12:30"))):
         if len(out) >= n: break
         if all(abs(_m(c) - _m(h)) >= 60 for h in out): out.append(c)
+    for c in CANDIDATS:
+        if len(out) >= n: break
+        if c not in out: out.append(c)
     return sorted(out)
 
 
@@ -54,6 +54,90 @@ def ottawa(h, jour=None):
     jour = jour or datetime.date.today()
     t = datetime.datetime.combine(jour, datetime.time(*map(int, h.split(":"))), PARIS).astimezone(OTTAWA)
     return t.strftime("%H h %M").replace(" h 00", " h")
+
+
+@lru_cache(maxsize=1)
+def _prior():
+    return json.loads(Path(__file__).with_name("audience_fr_creneaux.json").read_text())
+
+
+def a_priori(jour):
+    grille = _prior()
+    cle = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")[jour.weekday()]
+    return {h: p["poids"] * grille["jours"][cle].get(h, 1) for h, p in grille["heures"].items()}
+
+
+def comparer(lignes, jour, *, n_min=4):
+    """Descriptif, même chaîne, 48–50 h, même thème/fraîcheur et semaine ou week-end.
+    Chaque strate doit recouvrir plusieurs heures, sans quoi le sujet n'est pas séparable.
+    Lissage fort : les petites séries ne remplacent pas le signal externe.
+    """
+    strates = {}
+    for x in lignes:
+        h = x.get("heure_paris")
+        j = x.get("jour_paris")
+        age = x.get("age_h")
+        obs = (x.get("vues_age") or {}).get("48") or {}
+        vues, mesure_age = obs.get("vues"), obs.get("age_h")
+        theme, fraicheur = x.get("theme"), x.get("fraicheur_avant")
+        if (not h or type(j) is not int or not 0 <= j <= 6 or (jour.weekday() >= 5) != (j >= 5)
+                or type(age) not in (int, float) or not 48 <= age <= JOURS * 24
+                or type(vues) is not int or vues < 0
+                or type(mesure_age) not in (int, float) or not 48 <= mesure_age <= 50
+                or not theme or not fraicheur):
+            continue
+        try:
+            h = proche(h)
+        except (ValueError, TypeError):
+            continue
+        if h:
+            strates.setdefault((theme, fraicheur), {}).setdefault(h, []).append(vues)
+    mesures = {h: [] for h in CANDIDATS}
+    for par in strates.values():
+        eligibles = {h: v for h, v in par.items() if len(v) >= 2}
+        if len(eligibles) < 2:
+            continue
+        med = statistics.median(statistics.median(v) for v in eligibles.values())
+        if med < 10:  # éviter les ratios instables sur une strate peu distribuée
+            continue
+        for h, v in eligibles.items():
+            mesures[h].extend(min(2, max(0.5, x / med)) for x in v)
+    return {h: (len(v), ((len(v) * statistics.median(v) + 12) / (len(v) + 12)) if len(v) >= n_min else 1)
+            for h, v in mesures.items()}
+
+
+def recommander(lignes, n, jour, *, fixe=None):
+    mesures, prior = comparer(lignes, jour), a_priori(jour)
+    classement = sorted(CANDIDATS, key=lambda h: (-prior[h] * mesures[h][1], h))
+    garder = [fixe] if fixe else []
+    n = min(len(CANDIDATS), max(1, n))
+    # Conserve un soir et un autre moment quand la cadence le permet, au lieu d'entasser les heures.
+    soir = next(h for h in classement if h >= "19:00")
+    if n >= 3 and not any(h >= "19:00" for h in garder):
+        garder.append(soir)
+    exploration = n >= 3 and any(k < 4 for k, _ in mesures.values())
+    # Les ancrages couvrent des moments différents; le créneau à tester peut s'en écarter.
+    for separation in (150, 0):
+        for h in classement:
+            if len(garder) >= n - exploration:
+                break
+            if h not in garder and all(abs(_m(h) - _m(g)) >= separation for g in garder):
+                garder.append(h)
+    essai = None
+    if exploration:
+        reste = [h for h in CANDIDATS if h not in garder]
+        k = jour.toordinal()
+        minimum = min(mesures[h][0] for h in reste)
+        moins_vus = [h for h in reste if mesures[h][0] == minimum]
+        essai = moins_vus[k % len(moins_vus)]
+        garder.append(essai)
+    return sorted(garder), essai, {h: {"prior": prior[h], "n": mesures[h][0],
+                                       "correction": round(mesures[h][1], 4)} for h in CANDIDATS}
+
+
+def _effectif(c):
+    r = c.get("rythme") or {}
+    return max(nombre(r), 4 if c.get("sport_seul") or c.get("theme") in {"foot", "multisport"} else 3)
 
 
 def mesurer(lignes):
@@ -92,20 +176,21 @@ def choisir(mesure, n, jour, actuels=(), fixe=None):
 def calculer(par, maintenant=None):
     """par = palmarès {chaîne: lignes avec indice} → écrit creneaux.json ; renvoie les lignes markdown du palmarès."""
     maintenant = maintenant or datetime.datetime.now(PARIS)
-    sortie, md = {}, ["## Créneaux choisis sur les vraies vues (1 heure testée par jour tant que tout n’est pas mesuré)", ""]
+    maintenant = maintenant.astimezone(PARIS) if maintenant.tzinfo else maintenant.replace(tzinfo=PARIS)
+    sortie, md = {}, ["## Créneaux France/Paris (prior public, correction descriptive à 48 h)", ""]
     for cid, c in config._lire("comptes").items():
+        if not c.get("actif"):
+            continue
         r = c.get("rythme") or {}
-        actuels = r.get("creneaux") or []
-        if not c.get("actif") or len(actuels) < 2 or r.get("creneaux_auto") is False: continue
-        mesure = mesurer(par.get(cid) or [])
-        fixe = proche(r["creneau_fixe"]) if r.get("creneau_fixe") else None
-        cr, essai = choisir(mesure, nombre(r), maintenant.date(), actuels, fixe)
-        sortie[cid] = {"creneaux": cr, "essai": essai, "mesure": {h: [len(v), round(statistics.median(v), 2) if v else None]
-                                                                  for h, v in mesure.items()}}
-        md.append(f"- **{cid}** : {', '.join(ottawa(h) for h in cr)} Ottawa"
-                  + (f" (dont {ottawa(essai)} en test)" if essai else " (toutes les heures mesurées)") + " — "
-                  + " · ".join(f"{ottawa(h)} : {v[0]} vid." + (f" ×{v[1]}" if v[1] is not None else "")
-                               for h, v in sortie[cid]["mesure"].items()))
+        jour = maintenant.astimezone(PARIS).date()
+        fixe = r.get("creneau_fixe")
+        cr, essai, mesure = recommander(par.get(cid) or [], _effectif(c), jour, fixe=fixe)
+        manuel = r.get("creneaux_auto") is False or (jour.weekday() >= 5 and bool(r.get("creneaux_weekend")))
+        if not manuel:
+            sortie[cid] = {"creneaux": cr, "essai": essai, "mesure": mesure}
+        md.append(f"- **{cid}** : {', '.join(cr)} Paris"
+                  + (f" (dont {essai} en exploration)" if essai else "")
+                  + (" ; avis seulement, grille éditoriale conservée" if manuel else ""))
     f = config.RACINE / "data" / "analyse" / "creneaux.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"date": maintenant.strftime("%Y-%m-%d %H:%M"), "comptes": sortie}, ensure_ascii=False, indent=1) + "\n")
@@ -115,7 +200,11 @@ def calculer(par, maintenant=None):
 def appliquer(comptes):
     """Remplace rythme.creneaux par le choix du jour (creneaux.json) pour les chaînes concernées, puis garantit à toute
     chaîne active au moins MINIMUM_JOUR créneaux (12/12, créateur : « 3 par jour minimum »), même sans creneaux.json."""
-    try: d = json.loads((config.RACINE / "data" / "analyse" / "creneaux.json").read_text()).get("comptes") or {}
+    try:
+        cache = json.loads((config.RACINE / "data" / "analyse" / "creneaux.json").read_text())
+        aujourd = datetime.datetime.now(PARIS).date()
+        # Le cache d'ancienne version n'est pas repris comme grille sourcée.
+        d = (cache.get("comptes") or {}) if cache.get("date", "")[:10] == str(aujourd) else {}
     except Exception: d = {}
     for cid, x in d.items():
         c = comptes.get(cid)
@@ -128,7 +217,10 @@ def appliquer(comptes):
     for cid, c in comptes.items():
         if not isinstance(c, dict) or c.get("actif") is False: continue
         r = c.get("rythme") or {}
-        n = nombre({**r, "creneaux": []})
-        if len(r.get("creneaux") or []) < n:
+        n = _effectif({**c, "rythme": {**r, "creneaux": []}})
+        if r.get("creneaux_weekend") and len(set(r["creneaux_weekend"])) < n:
+            r = {**r, "creneaux_weekend": completer(r["creneaux_weekend"], n)}
+            c["rythme"] = r
+        if len(set(r.get("creneaux") or [])) < n:
             c["rythme"] = {**r, "creneaux": completer(r.get("creneaux") or [], n)}
     return comptes

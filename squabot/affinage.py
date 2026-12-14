@@ -72,7 +72,7 @@ def affiner(cid, par, forcer=False):
     if not act and niche.a_change(cid) and len(l) < 3: return      # nouvelle niche : 3 vraies vidéos avant une 1re consigne
     if act:
         # 08/12 (créateur : apprendre plus vite) : un Short fait l'essentiel de ses vues en 24 h → 3 vidéos de 24 h suffisent
-        mures = [x["indice"] for x in l if x.get("consigne") == act["v"] and (x.get("age_h") or 0) >= 24]
+        mures = [x["indice"] for x in l if x.get("consigne") == act["v"] and x.get("indice") is not None and (x.get("age_h") or 0) >= 24]
         if len(mures) < 3 and not forcer: return               # pas encore assez de preuves pour la version active
         if mures:
             act["note"] = round(statistics.median(mures), 2); act["n"] = len(mures)

@@ -6,7 +6,7 @@ Tourne à chaque publication (toutes les 30 min). Le cerveau (Opus) lit data/ana
 - commentaire qui parle du son (« on entend pas », « musique trop forte »…) → marqué « son » pour le cerveau."""
 import datetime, json, re, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
-from . import config
+from . import config, preuves_performance
 
 OTTAWA = ZoneInfo("America/Toronto")
 SON = re.compile(r"entend|voix|son\b|musique trop|trop fort|volume|audio|can.?t hear|hear the voice", re.I)
@@ -42,6 +42,9 @@ def analyser():
                 s.update(vues=vues, likes=int(st.get("likeCount", 0)), commentaires=ncom,
                          visibilite=it.get("status", {}).get("privacyStatus"), publiee_le=sn.get("publishedAt"))
                 s.setdefault("historique", []).append([maintenant.strftime("%Y-%m-%dT%H:%M"), vues])
+                if s["visibilite"] == "public":
+                    s["mesures_age"] = preuves_performance.conserver(s, maintenant)
+                    s["mesures_age_publication"] = s["publiee_le"]
                 s["historique"] = s["historique"][-96:]
                 # rétention (YouTube Analytics) : % moyen regardé et durée moyenne — dit POURQUOI une vidéo décroche
                 if s["visibilite"] == "public" and not s.get("retention_refusee"):

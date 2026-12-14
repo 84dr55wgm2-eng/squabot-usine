@@ -1,13 +1,10 @@
-"""Expériences : chaque chaîne teste UNE variable à la fois (accroche, durée, titre…), deux versions en alternance.
-Quand chaque version a ≥ 3 vidéos mûres (48 h), on compare la médiane de leurs indices (vues ÷ médiane de la chaîne) :
-- écart ≥ ×1,5 → la gagnante devient une RÈGLE APPRISE (relue par le rédacteur), on passe à la variable suivante ;
-- sinon, au bout de 5 vidéos chacune → « pas de différence », on passe à la suivante.
-Une règle de plus de 45 jours est remise en test (le public change). Idée reprise de darkzOGx/youtube-automation-agent
-(expériences contrôlées, 24 h / 7 j, seuil de preuve), adaptée : pas de bascule de titre en ligne, des vidéos différentes.
-
-    data/analyse/experiences.json  {cid: {"en_cours": {...}, "historique": [...], "regles": {variable: {...}}}}"""
-import datetime, json, statistics
-from . import config, niche
+"""Expériences : une variable par chaîne. L'alternance historique reste exploratoire.
+Une règle n'est candidate qu'après un essai prospectif apparié et mûr à 48 h.
+L'intégrateur peut autoriser une règle candidate par validation explicite de l'essai.
+Une règle de plus de 45 jours est remise en test.
+"""
+import datetime, hashlib, json
+from . import config, niche, preuves_performance
 
 VARIABLES = {
     "accroche": {"question": "Première phrase = une QUESTION intrigante qui promet la réponse (« Comment … ? »).",
@@ -39,6 +36,7 @@ def _suivante(c, cid=None):
     aujourd = datetime.date.today()
     for var in ORDRE:
         r = c.get("regles", {}).get(var)
+        if r and r.get("preuve_schema") != 1: r = None
         vieille = r and ((aujourd - datetime.date.fromisoformat(r["le"])).days > 45 or (cid and not niche.valide(cid, r.get("le"))))
         if var not in faites and (not r or vieille): return var
     return ORDRE[len(c.get("historique", [])) % len(ORDRE)]
@@ -54,7 +52,7 @@ def _de_l_essai(v, ec):
     return (v.get("id") or "")[:10] >= ec.get("depuis", "")
 
 
-def consigne(cid, vids):
+def consigne(cid, vids, unite=None):
     """Choisit la version de la vidéo à écrire → (texte à ajouter à la consigne, {"variable", "valeur"})."""
     e = _lire(); c = e.setdefault(cid, {})
     if not c.get("en_cours"):
@@ -63,40 +61,61 @@ def consigne(cid, vids):
     if not ec.get("id"):
         ec["id"] = f"{ec['variable']}-{ec['depuis']}"; _ecrire(e)
     var = ec["variable"]
+    plan = ec.get("preuve_plan")
+    if isinstance(plan, dict) and plan.get("essai") == ec["id"] and plan.get("variantes") == list(VARIABLES[var]):
+        for paire in plan.get("paires") or []:
+            if not isinstance(paire, dict) or (paire.get("strate") or [None])[0] != cid:
+                continue
+            for index, bras in enumerate(("A", "B")):
+                if unite and paire.get(bras) == unite:
+                    val = plan["variantes"][index]
+                    return (f"EXPÉRIENCE PRÉENREGISTRÉE ({var}) — {VARIABLES[var][val]}",
+                            {"variable": var, "valeur": val, "essai": ec["id"], "unite": unite})
+        return "", None  # une vidéo normale ne remplit jamais une case du plan
     n = {k: sum(1 for v in vids if v.get("compte") == cid and _de_l_essai(v, ec)
                 and v["experience"].get("valeur") == k and v.get("statut") != "rejete") for k in VARIABLES[var]}
     val = min(n, key=lambda k: (n[k], k))                    # la version la moins essayée
     txt = f"EXPÉRIENCE EN COURS ({var}) — pour cette vidéo, applique : {VARIABLES[var][val]}"
     regles = [f"- {r['consigne']} (gagné ×{r['ecart']} sur {r['n']} vidéos)" for k, r in c.get("regles", {}).items()
-              if k != var and niche.valide(cid, r.get("le"))]
+              if k != var and r.get("preuve_schema") == 1 and niche.valide(cid, r.get("le"))]
     if regles: txt = "RÈGLES APPRISES SUR CETTE CHAÎNE (les respecter) :\n" + "\n".join(regles) + "\n\n" + txt
     return txt, {"variable": var, "valeur": val, "essai": ec["id"]}
 
 
+def empreinte_resultat(plan, resultat):
+    return hashlib.sha256(json.dumps([plan, resultat], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def evaluer(par):
-    """Appelé après le palmarès : clôt les expériences qui ont assez de preuves."""
+    """Ni les anciens tags, ni une médiane descriptive ne prouvent un effet."""
     e = _lire(); change = []
     for cid, c in e.items():
-        ec = c.get("en_cours")
-        if not ec: continue
-        var = ec["variable"]
-        groupes = {}
-        for x in par.get(cid, []):
-            if _de_l_essai(x, ec) and not x["jeune"]: groupes.setdefault(x["experience"]["valeur"], []).append(x["indice"])
-        if len(groupes) < 2 or min(len(g) for g in groupes.values()) < 3: continue
-        med = {k: statistics.median(g) for k, g in groupes.items()}
-        gagne, perd = max(med, key=med.get), min(med, key=med.get)
-        ecart = round(med[gagne] / max(med[perd], 0.05), 1)
-        n = sum(len(g) for g in groupes.values())
-        res = {"variable": var, "medianes": med, "n": n, "fini_le": datetime.date.today().isoformat()}
-        if ecart >= 1.5:
-            c.setdefault("regles", {})[var] = {"valeur": gagne, "consigne": VARIABLES[var][gagne], "ecart": ecart, "n": n,
-                                                "le": datetime.date.today().isoformat()}
-            res["gagnant"] = gagne
-        elif min(len(g) for g in groupes.values()) < 5: continue
-        else: res["gagnant"] = None
-        c.setdefault("historique", []).append(res); c["en_cours"] = None
-        change.append(f"{cid} : {var} → " + (f"« {gagne} » gagne (×{ecart})" if res["gagnant"] else "pas de différence"))
+        ec = c.get("en_cours") or {}
+        var = ec.get("variable")
+        plan = ec.get("preuve_plan")
+        if (not isinstance(plan, dict) or var not in VARIABLES or plan.get("essai") != ec.get("id")
+                or plan.get("variantes") != list(VARIABLES[var])):
+            continue
+        r = preuves_performance.mesurer(plan, [x for x in par.get(cid, []) if _de_l_essai(x, ec)])
+        if r["etat"] not in {"candidat", "gain_non_etabli"}:
+            continue
+        preuve = empreinte_resultat(plan, r)
+        valide = ec.get("preuve_validee") == preuve
+        if r == ec.get("preuve_resultat") and not valide:
+            continue
+        ec["preuve_resultat"] = r
+        ec["preuve_empreinte"] = preuve
+        change.append(f"{cid} : {var} → {r['etat']} (p={r['p']:.4g})")
+        if not valide:
+            continue
+        aujourd = datetime.date.today().isoformat()
+        gagne = r["gagnant"]
+        if gagne:
+            rapport = r["rapport_B_sur_A"]
+            c.setdefault("regles", {})[var] = {"valeur": gagne, "consigne": VARIABLES[var][gagne],
+                                                "ecart": round(max(rapport, 1 / rapport), 2), "n": r["n"],
+                                                "le": aujourd, "preuve_schema": 1, "p": r["p"], "essai": ec["id"]}
+        c.setdefault("historique", []).append({**r, "variable": var, "fini_le": aujourd})
+        c["en_cours"] = None
     if change: _ecrire(e)
-    for l in change: print("  expérience close :", l, flush=True)
     return change
