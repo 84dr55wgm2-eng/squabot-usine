@@ -751,6 +751,33 @@ def vertical(f, d, vis, duree):
     # de la source sont EFFACÉS, décor reconstruit (effaceur.nettoyer : vrai décor vu sans texte, sinon LaMa) sur une copie
     # de l'extrait ; le flou reste le repli quand l'effaceur renonce (budget, rien relu, texte encore lisible).
     src, deb = str(f), float(debut)
+    filtre_titre, recadrage_titre, sig_titre = "", None, ""
+    from . import incrustations
+    if incrustations.mode() in ("observer", "appliquer"):
+        essai = {}
+        try:
+            essai = incrustations.analyser(f)
+        except (OSError, ValueError, RuntimeError) as e:
+            essai = {"etat":"non_evaluable", "raison":type(e).__name__}
+        if essai.get("zones"):
+            print(f"  incrustation source : {len(essai['zones'])} candidat(s) fixé(s) au cadre", flush=True)
+        if incrustations.mode() == "appliquer":
+            action, zone = incrustations.decision_preuve(
+                essai, vis.get("incrustation_source_preuve"), debut,
+                min(float(essai.get("duree",0)), debut + (duree + .6) * vit + .5))
+            if action == "ecarter":
+                raise PassageInvalide("titre incrusté confirmé : aucune coupe sûre pour l’action")
+            if action in ("effacer", "recadrer"):
+                w0,h0 = passages._taille(str(f))
+                try: ch = incrustations.filtre(action, zone, w0, h0)
+                except ValueError as e: raise PassageInvalide(str(e)) from e
+                if action == "effacer":
+                    filtre_titre = ch + ","
+                else:
+                    lw0,lh0,x0,y0 = map(int, ch.removeprefix("crop=").split(":"))
+                    recadrage_titre = (x0,y0,lw0,lh0)
+                    vis = {**vis, "cadre":"large", "zoom":1.0}
+                sig_titre = hashlib.sha256((essai["sha256"]+ch).encode()).hexdigest()[:16]
     zones_txt = passages.zones_effacees(f, debut, fenetre=duree * 6 + 1)
     if regie:
         try:
@@ -785,6 +812,7 @@ def vertical(f, d, vis, duree):
     if zones_txt:
         signature = hashlib.sha1(repr(zones_txt).encode()).hexdigest()[:10]
         sortie = sortie.with_name(sortie.stem + "_" + signature + sortie.suffix)
+    if sig_titre: sortie = sortie.with_name(sortie.stem + "_titre" + sig_titre + sortie.suffix)
     if src != str(f): sortie = sortie.with_name(sortie.stem + "_ef" + sortie.suffix)
     preuve = None
     if regie:
@@ -812,7 +840,7 @@ def vertical(f, d, vis, duree):
         # 05/12 (créateur, robot Unitree : « le gars en noir » coupé par le recadrage, flèche sur le robot) : quand la voix
         # désigne quelqu'un à l'image ou qu'une flèche pointe un détail, on DÉZOOME : image entière, nette, au centre,
         # sur un fond flou d'elle-même (pas de bande noire ni d'assombrissement). La flèche se place sur l'image entière.
-        b = bords_noirs(str(f), debut, duree)
+        b = recadrage_titre or bords_noirs(str(f), debut, duree)
         if b: lw, lh = b[2], b[3]
         else:
             lw, lh = (int(x) for x in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
@@ -824,7 +852,7 @@ def vertical(f, d, vis, duree):
         # minuscules) : quand le bot VOIT les sujets et qu'ils tiennent tous dans un cadre plus serré, il zoome sur eux
         # (au plus LARGE_ZOOM_MAX). Rien de vu, ou des sujets d'un bord à l'autre : image entière, comme avant (leçon
         # designe-visible : la personne désignée par la voix n'est jamais coupée).
-        if not mesure and os.environ.get("SQUABOT_SUIVI") != "0":
+        if not recadrage_titre and not mesure and os.environ.get("SQUABOT_SUIVI") != "0":
             from . import suivi
             e = suivi.etendue(str(f), debut, min(8.0, duree * max(1.0, vit) + 0.5))
             if e and e[1] - e[0] < 0.92:
@@ -836,7 +864,7 @@ def vertical(f, d, vis, duree):
         if _e: EFFACE[str(sortie)] = _e
     if not sortie.exists() and large:
         flou_src = "" if src != str(f) else passages.flou_bande(f, debut, fenetre=duree * 6 + 1)
-        filtre = ((f"[0:v]{flou_src}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{flou_src}") +
+        filtre = ((f"[0:v]{filtre_titre}{flou_src}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else f"[0:v]{filtre_titre}{flou_src}") +
                   f"split[fa][fb];[fa]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=28[fond];" +
                   (f"[fb]scale={int(W * zl) // 2 * 2}:-2:flags=lanczos,crop={W}:ih:'min(max(0,iw*{cxl:.3f}-{W // 2}),iw-{W})':0[av];"
                    if zl > 1.01 else f"[fb]scale={W}:-2:flags=lanczos[av];") +
@@ -909,7 +937,7 @@ def vertical(f, d, vis, duree):
         from . import restauration
         propre, net = restauration.pour_clip(str(f), z)
         flou_src = "" if src != str(f) else passages.flou_bande(f, debut, fenetre=duree * 6 + 1)
-        cadrage = ((f"[0:v]{flou_src}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{flou_src}") +
+        cadrage = ((f"[0:v]{filtre_titre}{flou_src}crop={b[2]}:{b[3]}:{b[0]}:{b[1]}[nb];[nb]" if b else f"[0:v]{filtre_titre}{flou_src}") +
                   f"crop='min(iw,ih*{W}/{H})/{z}':'ih/{z}':"
                   f"'min(max(0,iw*{axe}-min(iw,ih*{W}/{H})/{z}/2),iw-min(iw,ih*{W}/{H})/{z})':"
                   f"'min(max(0,ih*{cy}-ih/{z}/2),ih-ih/{z})',")
@@ -2003,6 +2031,12 @@ def fabriquer(dossier, planche_seule=False):
                      for p in c["problemes"] if p["gravite"] == "grave" and p["quoi"].startswith("(IA)")]
         if ia_graves and not v.get("alerte") and not v.get("statut_force"):
             v["alerte"] = "contrôle IA : " + " ; ".join(ia_graves)[:400]
+        from . import incrustations
+        if (incrustations.mode()=="appliquer" and not v.get("alerte") and not v.get("statut_force")
+                and not v.get("youtube_id") and int(v.get("reparations") or 0)<1):
+            motif_titre = incrustations.motif_ia(c["problemes"])
+            if motif_titre:
+                v["alerte"] = motif_titre
     except Exception as e:
         print("  contrôle impossible :", str(e)[:200], flush=True)
         # 10/12 (leçon controle-va-au-bout) : un contrôle qui plante ne laisse jamais partir une vidéo non vérifiée.

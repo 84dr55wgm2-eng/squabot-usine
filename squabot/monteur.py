@@ -44,6 +44,11 @@ def consigne(v):
         from . import lecons
         txt += "\n\nLEÇONS DÉJÀ APPRISES (règles absolues) :\n" + lecons.regles("montage,ecriture,controle")
     except Exception: pass
+    from . import incrustations
+    if incrustations.mode() in ("observer","appliquer"):
+        txt += ("\n\nSi un titre brûlé dans le CLIP SOURCE est encore visible dans la vidéo, distingue-le de notre "
+                "habillage, de nos sous-titres, d'un filigrane et d'un objet du décor. Ne dis « titre de la source » "
+                "que si l’origine est claire. Précise s'il est présent pendant toute la vidéo et donne l'intervalle.")
     c = config.comptes().get(v.get("compte")) or {}
     return (txt + f"\n\nCHAÎNE : {c.get('nom', v.get('compte'))} (thème {c.get('theme')})\nTITRE : {v.get('titre')}\n"
             f"SCRIPT DIT PAR LA VOIX :\n{(v.get('script') or '')[:1500]}")
