@@ -54,12 +54,13 @@ def test_clip_inconnu_jamais_remplace_par_le_premier():
 @pytest.mark.parametrize("clip,hors", [
     ({"compte": "@JeanDupontHQ", "texte": "watch this crazy moment now"}, False),   # pseudo qui contient le nom
     ({"vu": {"medias": [{"textes_ecran": [{"texte": "DUPONT INCROYABLE ICI"}]}]}}, False),
+    ({"texte": "Le sous-marin plonge en mer"}, True),
     ({"texte": "le chat danse sur la table du salon"}, True),
     ({"texte": ""}, False),                                                          # pas de texte : pas de preuve
 ])
 def test_hors_sujet(clip, hors):
     v = {"titre": "Le pari fou de Jean Dupont", "script": "Hier, Jean Dupont a tout misé."}
-    assert redacteur._clip_hors_sujet({"url": "u", **clip}, redacteur._noms_de_la_video(v, {})) is hors
+    assert redacteur._clip_hors_sujet({"url": "u", **clip}, set(redacteur._noms_de_la_video(v, {})) | {"mari"}) is hors
 
 
 def test_sigle_en_tete_de_titre():

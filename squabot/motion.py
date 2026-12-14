@@ -121,6 +121,7 @@ def manque(m):
         f = ae.EFFETS / f"{nom}.json"
         try: g = json.loads(f.read_text()) if f.exists() else None
         except Exception: g = None
+        if g and g.get("calque") and (erreur := ae.manque_calque(nom, m)): return erreur
         vides = [k for k in ae.textes(g) if not str(m.get(k) or "").strip()] if g else []
         if vides: return f"effet « {nom} » sans " + ", ".join(f"« {k} »" for k in vides)
     return ""
@@ -149,7 +150,7 @@ def _pas_noir(mo, nom):
     return mo
 
 
-def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, sujet="", theme="", sport_defaut=""):
+def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, sujet="", theme="", sport_defaut="", polices=None):
     """Rend le plan motion en mp4 vertical. → chemin, ou None si l'outil manque (le plan retombe sur son clip/image)."""
     nom = (m or {}).get("modele")
     if str(nom or "").startswith("caption-"):
@@ -174,7 +175,8 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, suje
         f = ae.EFFETS / f"{nom}.json"
         if not f.exists(): return None
         params = {k: v for k, v in m.items() if k != "modele"}
-        return _pas_noir(ae.rendre(json.loads(f.read_text()), params, duree, sortie, couleur), nom)
+        return _pas_noir(ae.rendre(json.loads(f.read_text()), params, duree, sortie, couleur,
+                                   image=image, fond=fond, polices=polices), nom)
     projet = Path(sortie).resolve().parent / f"motion_{Path(sortie).stem}"; shutil.rmtree(projet, ignore_errors=True); projet.mkdir(parents=True)
     corps, script, libs = globals()[nom](m, duree, couleur)
     nm = outils / "node_modules"

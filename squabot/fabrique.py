@@ -1279,6 +1279,7 @@ def preparer_images(v, theme, dossier):
                                    # 10/12 : la couleur d'accent et le fond de la CHAÎNE (style_visuel.couleurs du thème) ; avant,
                                    # « couleur » n'existait dans aucun thème : tous les plans motion sortaient en jaune par défaut.
                                    couleur=style.get("couleur") or (style.get("couleurs") or {}).get("accent") or "#ffd60a",
+                                   polices=style.get("polices"),
                                    fond=(style.get("couleurs") or {}).get("fond") or "#0b1020",
                                    image=next(reversed(list(fichiers.values())), None),        # le décor du plan 3D = le clip d'avant, flouté
                                    sujet=f"{v.get('titre') or ''} {p.get('texte') or ''}", theme=f"{style.get('decor') or ''} {theme.get('nom') or ''}",   # objets du décor = ceux du sujet
@@ -1288,6 +1289,14 @@ def preparer_images(v, theme, dossier):
                     import numpy as np
                     from . import motion3d                        # 10/12 : chaque scène en volume a sa signature sonore
                     p.setdefault("_bruits", []).extend(motion3d.sons(motion3d.vers_3d(vis["motion"], f"motion_{p['_id']}_{k}"), p["_debut"], p["_fin"] - p["_debut"]))
+                    modele = vis["motion"].get("modele")
+                    if modele == "loupe-de-preuve":
+                        p["_bruits"].extend([(p["_debut"] + .2, "click-snap-firm", .45),
+                                             (p["_debut"] + 1.4, "whoosh-fast-medium", .3)])
+                    elif modele == "duel-de-chiffres":
+                        p["_bruits"].extend((p["_debut"] + .3 + j * .08, "data-tick", .18) for j in range(10))
+                        if int(vis["motion"]["g"]) != int(vis["motion"]["d"]):
+                            p["_bruits"].append((p["_debut"] + 1.1, "impact-deep-firm", .5))
                     cle = f"{p['_id']}.{k}"; img, jpg = premiere_image(str(mo))
                     y3 = motion3d.y_sous(motion3d.vers_3d(vis["motion"], f"motion_{p['_id']}_{k}"))
                     if y3: Y3D[cle] = y3                      # 10/12 : le sous-titre passe à la hauteur libre du plan 3D

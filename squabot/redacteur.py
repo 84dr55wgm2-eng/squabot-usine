@@ -1436,12 +1436,19 @@ def _noms_de_la_video(v, matiere):
     return {n for n in noms if n}
 
 
+def _pseudos_du_clip(clip):
+    vu = clip.get("vu") or {}
+    post = vu.get("post") or {}
+    champs = [o.get(k) for o in (clip, post) for k in ("auteur", "compte")]
+    compte = re.search(r"/(?:@)?([^/]+)/(?:status|video)/", clip.get("url") or "")
+    if compte: champs.append(compte[1])
+    return champs
+
+
 def _texte_du_clip(clip):
     vu = clip.get("vu") or {}
     post = vu.get("post") or {}
-    champs = [o.get(k) for o in (clip, post) for k in ("texte", "auteur", "compte")]
-    compte = re.search(r"/(?:@)?([^/]+)/(?:status|video)/", clip.get("url") or "")
-    if compte: champs.append(compte[1])
+    champs = [clip.get("texte"), post.get("texte"), *_pseudos_du_clip(clip)]
     for media in [clip, vu, *(vu.get("medias") or [])]:
         for cle in ("paroles", "textes_ecran", "transcription"):
             lignes = media.get(cle) or []
@@ -1456,10 +1463,10 @@ def _clip_hors_sujet(clip, noms):
     texte = _texte_du_clip(clip)
     mots = set(texte.replace("|", " ").split())
     if len(mots) < 3 or not noms: return False
-    colle = texte.replace(" ", "")
+    pseudos = [_mots_clip(p).replace(" ", "") for p in _pseudos_du_clip(clip) if p]
     for n in noms:
         if re.search(rf"\b{re.escape(n)}\b", texte): return False
-        if len(n) >= 4 and n.replace(" ", "") in colle: return False
+        if len(n) >= 4 and any(n.replace(" ", "") in p for p in pseudos): return False
     return True
 
 

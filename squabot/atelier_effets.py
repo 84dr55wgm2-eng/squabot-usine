@@ -86,7 +86,20 @@ def remplir(html, params, duree, couleur, defauts=None):
     return re.sub(r"\{\{(\w+)\}\}", lambda m: vals.get(m.group(1), ""), html)
 
 
-def rendre(gabarit, params, duree, sortie, couleur="#ffd60a"):
+def manque_calque(nom, m):
+    if nom == "loupe-de-preuve":
+        if not all(re.fullmatch(r"0|[1-9][0-9]{0,3}", str(m.get(k))) and lo <= int(m[k]) <= hi
+                   for k, lo, hi in (("x", 180, 900), ("y", 180, 1740))):
+            return "centre de loupe hors cadre ou absent"
+        if len(str(m.get("etiquette") or "").split()) not in (1, 2):
+            return "étiquette de un ou deux mots requise"
+    if nom == "duel-de-chiffres":
+        if not all(re.fullmatch(r"0|[1-9][0-9]{0,2}", str(m.get(k))) for k in ("g", "d")):
+            return "scores g et d entiers de 0 à 999 requis"
+    return ""
+
+
+def rendre(gabarit, params, duree, sortie, couleur="#ffd60a", *, image=None, fond="#0b1020", polices=None):
     """Joue un effet appris (habillage/effets/<nom>.json). → mp4 ou None."""
     from .habillage_html import outil, ICI as POL
     outils = outil()
@@ -95,10 +108,38 @@ def rendre(gabarit, params, duree, sortie, couleur="#ffd60a"):
     nm = outils / "node_modules"
     shutil.copy(nm / "gsap/dist/gsap.min.js", projet / "gsap.min.js")
     if (nm / "d3/dist/d3.min.js").exists(): shutil.copy(nm / "d3/dist/d3.min.js", projet / "d3.min.js")
-    shutil.copy(POL / "polices" / "InterDisplay-Black.otf", projet / "police.otf")
+    calque = gabarit.get("calque")
+    police = POL / "polices" / "InterDisplay-Black.otf"
+    cible = Path(sortie).resolve()
+    if calque:
+        if manque_calque(gabarit["nom"], params) or any(not str(params.get(k) or "").strip() for k in textes(gabarit)):
+            return None
+        choix = POL / "polices" / Path((polices or {}).get("texte") or police.name).name
+        if choix.is_file(): police = choix
+        params = {**params, "fond": fond}
+        cible = projet / "calque.mov"
+        cadre = projet / "cadre.png"
+        if image and Path(image).is_file():
+            r = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(image), "-frames:v", "1", "-vf",
+                                "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1", str(cadre)])
+            if r.returncode: return None
+        elif gabarit["nom"] == "loupe-de-preuve":
+            return None
+        else:
+            from PIL import Image
+            Image.new("RGB", (1080, 1920), fond).save(cadre)
+    shutil.copy(police, projet / "police.otf")
     (projet / "index.html").write_text(remplir(gabarit["html"], params, duree, couleur, gabarit.get("parametres")))
-    r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
+    r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(cible), "-f", "30", "--quiet",
+                        *(["--format", "mov"] if calque else [])],
                        capture_output=True, text=True, cwd=outils, timeout=600)
+    if calque and not r.returncode:
+        if not cible.exists(): return None
+        # Le montage attend un MP4. Le MOV intermédiaire conserve le canal alpha.
+        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-loop", "1", "-framerate", "30", "-i", str(cadre),
+                            "-i", str(cible), "-filter_complex", "overlay=shortest=1", "-pix_fmt", "yuv420p",
+                            "-crf", "16", str(sortie)], capture_output=True, text=True, timeout=600)
+        if not r.returncode: cible.unlink()
     if r.returncode != 0 or not Path(sortie).exists():
         print("  effet non rendu :", ((r.stdout or "") + (r.stderr or ""))[-300:], flush=True); return None
     return Path(sortie)
@@ -190,7 +231,7 @@ def apprendre(n=3):
     return gardes
 
 
-def effets_pour_redacteur(n=40):
+def effets_pour_redacteur(n=42):
     """Texte pour le rédacteur : les effets appris, avec leurs paramètres."""
     if not EFFETS.exists(): return ""
     l = []
