@@ -4687,5 +4687,14 @@
   "motif": "mot-clé abonne-toi",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "voix-articulee": {
+  "id": "voix-articulee",
+  "symptome": "Créateur (vidéo LE BALLON) : voix trop rapide, mots qui se confondent, déterminants collés aux mots, mal compris à l'oreille.",
+  "regle": "Aucune accélération de la voix après coup (tempo 1.0) ; la consigne de voix demande un débit naturel (~3 mots/s) et l'articulation nette des petits mots, des noms propres et des chiffres.",
+  "garde": "Fiche voix des comptes ; test test_voix_articulee.",
+  "motif": "voix trop rapide",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }
