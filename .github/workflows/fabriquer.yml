@@ -78,6 +78,7 @@ jobs:
     env:
       SQUABOT_DONNEES: donnees
       SQUABOT_DEPOT_DONNEES: 84dr55wgm2-eng/squabot
+      SQUABOT_ACCROCHE_CADREE: "1"     # 14/12 (M1-39, Dot) : 1re image resserrée à 1,8 s, sans couper le clip
     steps:
       - uses: actions/checkout@v4
       - name: Données privées
