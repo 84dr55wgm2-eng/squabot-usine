@@ -4660,5 +4660,14 @@
   "motif": "ancienne niche|ancien nom de la cha",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "mot-cle-bref": {
+  "id": "mot-cle-bref",
+  "symptome": "Le mot-clé de chaque plan (« VINGT MÈTRES », « LE CATCH ») restait affiché pendant tout le plan, en même temps que les sous-titres : trois couches de texte à l'écran (vidéo Sport Express du saut impossible, vue par le créateur).",
+  "regle": "Le mot-clé d'un plan est un flash : il part au plus tard 1,2 s après son arrivée (accroche de la première image : 1,8 s). Les sous-titres restent la seule couche de texte tenue.",
+  "garde": "habillage_html.composition (sortie du titre de plan bornée)",
+  "motif": "trois couches de texte|mot-clé tenu tout le plan",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

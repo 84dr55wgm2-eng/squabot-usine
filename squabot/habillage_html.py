@@ -449,7 +449,9 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
                        f'tl.to("#t{i} .b",{{rotationY:6,rotationX:4,duration:1.2,ease:"sine.inOut",yoyo:true,repeat:1}},{t + .5:.2f});}})();']
             else: js.append(f'tl.fromTo("#t{i}",{{opacity:0,y:30,scale:.9}},{{opacity:1,y:0,scale:1,duration:.3,ease:"back.out(2)"}},{t + .05:.2f});')
             js += [
-                   f'tl.to("#t{i}",{{opacity:0,duration:.2}},{max(t + .4, fin - .2):.2f});']
+                   # 14/12 (créateur : trois couches de texte à la fois) : le mot-clé n'est qu'un flash, jamais tenu tout le plan
+                   # par-dessus les sous-titres ; l'accroche de la première image reste 2 s au plus
+                   f'tl.to("#t{i}",{{opacity:0,duration:.2}},{max(t + .4, min(fin - .2, t + (1.8 if t < 0.1 else 1.2))):.2f});']
         if p.get("type") == "compteur" and p.get("a_valeur") is not None and not p.get("texte"):
             de, a = float(p.get("de", 0)), float(p["a_valeur"]); pre, un = _e(p.get("prefixe", "")), _e(p.get("unite", ""))
             ech, suf = (1e6, " M") if a >= 1e6 else (1e3, " k") if a >= 1e5 else (1, "")    # 12 000 000 → « 12 M »
