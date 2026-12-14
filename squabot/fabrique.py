@@ -1600,12 +1600,14 @@ def son_des_clips(plans, clips, mix, ratio=8, voix_seule=None, raccords=()):
 
 
 def agrandir(mp4, hauteur=2560):
-    """07/12 (créateur : « j'ai l'impression de regarder de la 720p ») : export final en 1440×2560. Au-dessus de 1080p,
-    YouTube encode en VP9 : image plus nette même regardée en 1080p. Agrandissement classique (lanczos), jamais par IA
-    (leçon upscale-ia-deforme). Si ça échoue, la vidéo 1080p reste telle quelle."""
+    """Export vertical 1440p par défaut. YouTube choisit le codec de diffusion.
+    Conserve le fichier source si la dernière passe échoue.
+    """
+    # Petit noyau sur la luminance seule pour limiter les halos autour des titres.
+    filtre = f"scale=-2:{hauteur}:flags=lanczos,unsharp=3:3:0.25:3:3:0"
     mp4 = Path(mp4); tmp = mp4.with_name(mp4.stem + "_1440.mp4")
-    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-vf", f"scale=-2:{hauteur}:flags=lanczos",
-                        "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "copy",
+    r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(mp4), "-vf", filtre,
+                        "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "copy",
                         "-movflags", "+faststart", str(tmp)])
     if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000: tmp.replace(mp4); print("  export 1440×2560", flush=True)
     else: tmp.unlink(missing_ok=True); print("  export 1440 raté : reste en 1080", flush=True)
