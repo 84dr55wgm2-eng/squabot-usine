@@ -4714,5 +4714,14 @@
   "motif": "musique ou bruitages inaudibles",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "negation-complete": {
+  "id": "negation-complete",
+  "symptome": "Gemini (analyse LE BALLON) : « il peut plus bricoler » sans « ne » ; la voix lit « peut plus » comme « davantage », le sens se perd ; « le nul un partout » collé.",
+  "regle": "Négation complète dans tout script dit à voix haute ; un score s'écrit « 1-1 » avec des virgules autour.",
+  "garde": "redacteur.negation_complete dans completer + consigne du rédacteur ; test test_negation_complete.",
+  "motif": "négation sans ne",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

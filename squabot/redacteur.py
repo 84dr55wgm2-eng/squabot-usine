@@ -1488,12 +1488,48 @@ def _filtrer_clips(v, matiere):
     return {**matiere, "clips": [c for c in matiere.get("clips", []) if c["url"] not in refuses]}
 
 
+_NEG = r"(pas(?! mal)|jamais|rien|personne|aucun|aucune)"
+_VOY = "aeiouyhéèêàâîôûAEIOUYHÉÈÊÀÂÎÔÛ"
+
+
+def _ne(v):
+    return ("n'" if v[:1] in _VOY else "ne ") + v
+
+
+def _negation_texte(s):
+    s = re.sub(r"\b([Cc])'est (pas|jamais)\b(?! mal)", lambda m: f"{m.group(1)}e n'est {m.group(2)}", s)
+    s = re.sub(r"(^|[^'\w])([Yy]) a (pas|plus|jamais|rien|personne)\b",
+               lambda m: f"{m.group(1)}{'I' if m.group(2) == 'Y' else 'i'}l n'y a {m.group(3)}", s)
+    s = re.sub(r"\b([Jj])'(\w+) " + _NEG + r"\b", lambda m: f"{m.group(1)}e n'{m.group(2)} {m.group(3)}", s)
+    obj = ("ne", "n", "en", "y", "le", "la", "les", "lui", "leur", "se", "me", "te")
+    s = re.sub(r"\b(je|tu|il|elle|on|nous|vous|ils|elles) (\w+) " + _NEG + r"\b",
+               lambda m: m.group(0) if m.group(2).lower() in obj else f"{m.group(1)} {_ne(m.group(2))} {m.group(3)}", s, flags=re.I)
+    return re.sub(r"\b(je|tu|il|elle|on|ils|elles) (peut|peux|veut|veux|sait|sais|joue|joues|jouent|répond|marque|existe|arrive) plus\b",
+                  lambda m: f"{m.group(1)} {_ne(m.group(2))} plus", s, flags=re.I)
+
+
+def negation_complete(v):
+    """14/12 (leçon negation-complete, Gemini sur LE BALLON : « il peut plus bricoler ») : sans « ne », la voix lit
+    « peut plus » comme « davantage ». Le « ne » est remis dans le script et dans les mots « a » des plans (mêmes mots).
+    « c'est plus simple » et « pas mal » ne sont pas des négations. → nombre de phrases corrigées."""
+    lignes = str(v.get("script") or "").split("\n")
+    neuves = [_negation_texte(l) for l in lignes]
+    n = sum(a != b for a, b in zip(lignes, neuves))
+    if n:
+        v["script"] = "\n".join(neuves)
+        for p in v.get("plans") or []:
+            if isinstance(p, dict) and p.get("a"): p["a"] = _negation_texte(str(p["a"]))
+        print(f"  négation complétée (« ne ») dans {n} phrase(s)", flush=True)
+    return n
+
+
 def completer(v, cid, theme, mode, matiere, creneau):
     """Champs fixes, nettoyage des plans (mots « a » retrouvés dans le script, débuts des clips dans la durée)."""
     from .voix import _norm
     script = "\n".join(l.strip() for l in str(v.get("script") or "").split("\n") if l.strip())
     v["script"] = script
     if appel_a_la_fin(v): script = v["script"]     # leçon appel-a-la-fin
+    if negation_complete(v): script = v["script"]  # leçon negation-complete
     # 13/12 (leçon plan-a-ponctuation) : « Verdict : resté » — le « : » isolé n'est pas un mot ; le garder dans la liste
     # faisait rater « a » et le plan était retiré en silence (plan voisin de 11 s, chevauchement bloquant).
     mots = [x for x in (_norm(m) for m in script.split()) if x]
