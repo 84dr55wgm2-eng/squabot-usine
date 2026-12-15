@@ -4786,5 +4786,14 @@
   "motif": "HTTP Error 429",
   "depuis": "2026-12-15",
   "statut": "reglee"
+ },
+ "triche-jamais-squabot": {
+  "id": "triche-jamais-squabot",
+  "symptome": "Première vidéo triche (Bernardo, 15/12) montée avec le script, la voix et le montage de Squabot (ffmpeg + étiquette crème) : aucun élément graphique de Gemini, aucune DA de chaîne, montrée sans jury. Le créateur : « à aucun moment je vous ai demandé de monter avec les outils d'aujourd'hui ».",
+  "regle": "Mode triche : ne jamais se baser sur ce que Squabot fait. Script et voix = Gemini ; habillage = éléments graphiques de la DA (PNG de Gemini) placés selon sa partition ; Squabot ne fournit que des travaux d'exécution sûrs (découpe aux secondes dictées, recadrage, assemblage) pour économiser les quotas. Aucune vidéo triche montrée sans jury Gemini + Chat.",
+  "garde": "outils/triche_pilote.py porte() refuse le rendu sans script et voix de Gemini ni couche « asset » de la DA.",
+  "motif": "rendu triche au niveau de Squabot",
+  "depuis": "2026-12-15",
+  "statut": "reglee"
  }
 }

@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11374,3 +11374,13 @@ def test_gemini_envoi_mesure(tmp_path):
     p = tp.paquet(fs)
     assert sum(f.stat().st_size for f in p) <= 12 * 1024 * 1024 and p[0].name == "c0-360.mp4"
     assert "MAX_CLIPS" in (ICI / "outils" / "triche_pilote.py").read_text()
+
+
+def test_triche_jamais_squabot():
+    """15/12 (v1 Bernardo) : la porte du mode triche refuse un plan sans script ni voix de Gemini ni éléments de la DA."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("tp", ICI / "outils" / "triche_pilote.py")
+    tp = importlib.util.module_from_spec(spec); spec.loader.exec_module(tp)
+    assert tp.porte({"plans": [{"phrase": 0, "clip": "c1"}]})
+    assert tp.porte({"script_par": "gemini", "voix": "v.wav", "couches": [{"type": "asset", "fichier": "x.png"}]}) == []
+    assert "PORTE TRICHE" in (ICI / "outils" / "triche_pilote.py").read_text()

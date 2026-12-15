@@ -192,6 +192,17 @@ def vers_drive(clips, vid, ph, fiche, d):
     print(f"Drive : {len(clips)} clips + voix déposés", flush=True)
 
 
+def porte(plan):
+    """Porte du mode triche (créateur, 15/12 18 h) : jamais le rendu de Squabot. Script et voix viennent de Gemini, l'habillage vient
+    des éléments graphiques de la DA (PNG de Gemini). Squabot ne fournit que des travaux d'exécution sûrs (découpe aux secondes dictées,
+    recadrage, assemblage). Renvoie la liste de ce qui manque ; vide = autorisé."""
+    manque = []
+    if plan.get("script_par") != "gemini": manque.append("script de Gemini")
+    if not plan.get("voix"): manque.append("voix de Gemini")
+    if not any(c.get("type") == "asset" for c in plan.get("couches") or []): manque.append("éléments graphiques de la DA")
+    return manque
+
+
 def main():
     SORTIE.mkdir(parents=True, exist_ok=True)
     vid = os.environ["VIDEO_ID"]; base = Path(os.environ.get("SQUABOT_DONNEES", "donnees")) / "data" / "videos" / vid
@@ -218,6 +229,9 @@ def main():
     plan = plan or appeler(parts)
     (SORTIE / "cutplan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
     print(f"découpage : {len(plan.get('plans', []))} plans ({plan.get('modele')})", flush=True)
+    manque = porte(plan)
+    if manque and os.environ.get("TRICHE_ESSAI_BRUT") != "1":
+        raise SystemExit("PORTE TRICHE : refusé, ce serait le rendu de Squabot. Manque : " + ", ".join(manque))
     brut, segs = assembler(plan.get("plans", []), ph, clips, voix, d)
     ass = sous_titres(mots, segs, d)
     final = SORTIE / f"{vid}-triche.mp4"

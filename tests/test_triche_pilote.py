@@ -58,3 +58,13 @@ def test_bandes_noires_coupees_et_masque(tmp_path):
     brut, _ = tp.assembler([{"phrase": 0, "clip": "c1", "debut": 0.5, "masques": [[0, 0, 1, 0.1]]}], ph, {"c1": clip}, voix, tmp_path)
     assert _luma(brut, 200, 200) > 30          # plus de bande noire en haut de l'écran
     assert tp.bandes(clip, 0.5) is not None
+
+
+def test_porte_triche_refuse_le_rendu_squabot():
+    """Leçon triche-jamais-squabot : un plan sans script et voix de Gemini ni éléments graphiques de la DA est refusé."""
+    v1 = {"plans": [{"phrase": 0, "clip": "c1", "debut": 0.2, "x": 0.5, "habillage": "6 TITRES"}]}
+    manque = tp.porte(v1)
+    assert {"script de Gemini", "voix de Gemini", "éléments graphiques de la DA"} <= set(manque)
+    v2 = {"script_par": "gemini", "voix": "voix-gemini.wav", "plans": v1["plans"],
+          "couches": [{"type": "asset", "fichier": "le-ballon/couronne.png", "x": 0.1, "y": 0.05}]}
+    assert tp.porte(v2) == []
