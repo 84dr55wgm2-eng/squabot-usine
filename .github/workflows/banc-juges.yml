@@ -1,0 +1,93 @@
+# Modèle à placer sur la branche par défaut du dépôt privé, jamais à lancer dans l'usine publique.
+name: Banc privé des juges
+on:
+  workflow_dispatch:
+    inputs:
+      moteur_sha:
+        description: SHA relu du moteur avec l'atelier M1-05b
+        required: true
+        type: string
+      media_run_id:
+        description: ID facultatif du run privé avec les entrées ; vide = releases historiques
+        required: false
+        type: string
+      credit_gpu_confirme:
+        description: Activer Qwen4 uniquement après vérification du crédit et du plafond Modal à 0 $
+        default: false
+        type: boolean
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: banc-juges-m1-05b
+  cancel-in-progress: false
+jobs:
+  banc:
+    if: ${{ github.repository == '84dr55wgm2-eng/squabot' && github.event.repository.private && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Vérifier les références
+        env:
+          MOTEUR_SHA: ${{ inputs.moteur_sha }}
+          MEDIA_RUN_ID: ${{ inputs.media_run_id }}
+        run: |
+          [[ "$MOTEUR_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ -z "$MEDIA_RUN_ID" || "$MEDIA_RUN_ID" =~ ^[0-9]+$ ]]
+      - uses: actions/checkout@v4
+        with:
+          path: donnees
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot-usine
+          ref: ${{ inputs.moteur_sha }}
+          path: moteur
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: ${{ inputs.media_run_id != '' }}
+        with:
+          name: m1-05b-entrees
+          path: entrees
+          run-id: ${{ inputs.media_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lire les vidéos historiques des releases privées
+        if: ${{ inputs.media_run_id == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python moteur/outils/banc_juges_releases.py             donnees/feuille-de-route/missions/preuves/M1-05/rejeu-m1-20.json donnees entrees
+      - name: Dépendances CPU
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install -q PyYAML==6.0.3 'numpy<3' 'opencv-python-headless<5' 'soundfile<1'
+      - name: Mesurer sur le corpus privé
+        env:
+          SQUABOT_DONNEES: ${{ runner.temp }}/banc-juges-vide
+          MODAL_TOKEN_ID: ${{ inputs.credit_gpu_confirme && secrets.MODAL_TOKEN_ID || '' }}
+          MODAL_TOKEN_SECRET: ${{ inputs.credit_gpu_confirme && secrets.MODAL_TOKEN_SECRET || '' }}
+          GPU: ${{ inputs.credit_gpu_confirme }}
+        shell: bash
+        run: |
+          cd moteur
+          export PYTHONPATH=".:outils"
+          opts=()
+          if [[ "$GPU" == true && -n "$MODAL_TOKEN_ID" && -n "$MODAL_TOKEN_SECRET" ]]; then
+            python -m pip install -q modal==1.7.0
+            opts+=(--qwen)
+          fi
+          python outils/banc_juges_video.py \
+            --pilote ../donnees/feuille-de-route/missions/preuves/M1-05/rejeu-m1-20.json \
+            --inventaire ../entrees/inventaire.json --medias ../entrees \
+            --sortie ../resultats "${opts[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m1-05b-resultats-prives
+          path: resultats/*.json
+          retention-days: 3
+          if-no-files-found: error
