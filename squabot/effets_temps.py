@@ -1,4 +1,5 @@
 """Calques de laboratoire liés au montage: repère du rendu, à 30 images/s."""
+from collections import deque
 import json
 import math
 import re
@@ -25,55 +26,66 @@ def _inside(x,y,w,h):
     return x >= 6 and y >= 6 and x+w <= W-6 and y+h <= H-6
 
 
-def boite(t, points, coupes):
-    """Interpolation bornée, exclusivement entre mesures fiables du même plan."""
-    for p, q in zip(points, points[1:]):
-        a, b = p[0], q[0]
-        if not a <= t < b:
-            continue
-        if not 0 < b-a <= .205 or any(a < c <= b for c in coupes):
-            return None
-        d = (t-a)/(b-a)
-        v = [(1-d)*x+d*y for x,y in zip(p[1:5],q[1:5])]
-        return tuple(v)
-    return None
+def coins(w,h):
+    return round(.18*w),round(.18*h)
 
 
-def viseur(piste, coupes, protections):
-    """Une position par image. Le centre et les quatre bords du sujet restent libres."""
-    points=[]
+def viseur(piste, coupes, protections, *, etiquette=False):
+    """Boîte causale : au plus deux images de retard, rien emprunté au futur."""
+    points={}
+    precedent=-1
     for p in (piste or {}).get("points", ()):
         if len(p)<6 or not all(map(_n,p[:6])):
             raise ValueError("piste invalide")
         t,x,y,w,h,s=p[:6]
         if t<0 or not (0<=x<=1 and 0<=y<=1 and 0<w<=1 and 0<h<=1 and 0<=s<=1):
             raise ValueError("point hors domaine")
+        im=round(t*FPS)
+        if abs(t-im/FPS)>.001 or im<=precedent:
+            raise ValueError("horloge de piste non alignée ou non croissante")
+        precedent=im
         if s>=.24:
-            points.append((t,x,y,w,h))
-    if any(p[0]>=q[0] for p,q in zip(points,points[1:])):
-        raise ValueError("horloge de piste non croissante")
+            points[im]=(x-.58*w,y-.58*h,x+.58*w,y+.58*h)
     if any(not _n(c) or c<0 for c in coupes):
         raise ValueError("coupe non horodatée")
+    coupes={round(c*FPS) for c in coupes}
+    hist=deque(maxlen=5)
+    dernier=None
+    age=3
     out=[]
     for i, faces in enumerate(protections):
-        v=boite(i/FPS,points,coupes)
-        if not v:
+        if i in coupes:
+            hist.clear()
+            dernier=None
+        if i in points:
+            dernier=points[i]
+            age=0
+        else:
+            age+=1
+        if dernier is None or age>2:
+            hist.clear()
+            out.append(None)
+            continue
+        hist.append(dernier)
+        a,b,A,B=[sum(v)/len(hist) for v in zip(*hist)]
+        # Lissage sans rogner la dernière boîte : on élargit l'enveloppe décélérée plutôt que couper le sujet.
+        l,t,r,z=dernier
+        x,y=math.floor(min(a,l)*W),math.floor(min(b,t)*H)
+        w,h=math.ceil(max(A,r)*W)-x,math.ceil(max(B,z)*H)-y
+        qx,qy=coins(w,h)
+        if qx<6 or qy<6 or not _inside(x,y,w,h):
             out.append(None); continue
-        cx,cy,w,h=v
-        dx,dy=round(cx*W),round(cy*H)
-        w0=max(math.ceil(.14*W),math.ceil(w*W)+30)
-        h0=max(106,math.ceil(h*H)+30)
-        if w0>math.floor(.28*W) or h0>845:
+        bords=[(X-5,Y-5,qx+10,10) for X in (x,x+w-qx) for Y in (y,y+h)]
+        bords += [(X-5,Y-5,10,qy+10) for X in (x,x+w) for Y in (y,y+h-qy)]
+        if any(_touche(r,f,10) for r in bords for f in faces):
             out.append(None); continue
-        x=dx-w0//2; y=dy-h0//2
-        lx=x; ly=y-98
-        if ly<10: ly=y+h0+12
-        lw,lh=172,86
-        edges=[(x,y,w0,4),(x,y+h0-4,w0,4),(x,y,4,h0),(x+w0-4,y,4,h0)]
-        if (not _inside(x,y,w0,h0) or not _inside(lx,ly,lw,lh)
-                or any(_touche(r,f,10) for r in edges+[(lx,ly,lw,lh)] for f in faces)):
-            out.append(None); continue
-        out.append([x,y,w0,h0,lx,ly])
+        lx=ly=None
+        if etiquette:
+            for Y in (y-98,y+h+12):
+                if _inside(x,Y,172,86) and not any(_touche((x,Y,172,86),f,10) for f in faces):
+                    lx,ly=x,Y
+                    break
+        out.append([x,y,w,h,lx,ly,qx,qy,age])
     return out
 
 
@@ -110,13 +122,14 @@ def mots_chocs(mots, duree, protections):
     place=place_hors_visages(toutes,haut=0,hauteur=248,marge=154,plus_grande=1.,stricte=True)
     if not place or place[1]<.999:
         return None
-    return {"mots":ligne,"y":place[0]+124}
+    return {"mots":ligne,"x":W//2,"y":place[0]+124}
 
 
-def lire_video(video):
+def lire_video(video, mesures=None):
     """Les positions et les visages doivent être mesurés sur le même rendu portrait."""
     import cv2
     from .placement import visages
+    from . import suivi
     cap=cv2.VideoCapture(str(video))
     try:
         if not cap.isOpened() or abs(cap.get(cv2.CAP_PROP_FPS)-FPS)>.001:
@@ -126,37 +139,50 @@ def lire_video(video):
         if not (w>0 and h>0 and w*16==h*9 and 22<=n<=240):
             raise ValueError("source portrait 9:16 de 0,73 à 8 s requise")
         protections=[]
-        for _ in range(n):
+        hist=None
+        for im_id in range(n):
             ok,im=cap.read()
             if not ok:
                 raise ValueError("vidéo tronquée")
             fr=cv2.resize(im,(W,H),interpolation=cv2.INTER_AREA)
             protections.append(visages(fr,strict=True))
+            if mesures is not None:
+                mini=suivi._histogramme(im)
+                if hist is not None and float(abs(mini-hist).sum())/2 >= suivi.ECART_COUPE:
+                    mesures["coupes"].append(im_id/FPS)
+                if im_id%2==0 or (mesures["coupes"] and mesures["coupes"][-1]==im_id/FPS):
+                    det,*_=suivi._regarder_image(im,mini=mini)
+                    mesures["vues"].append((im_id/FPS,det))
+                hist=mini
         return n/FPS,protections
     finally:
         cap.release()
 
 
 def donnees(nom, params, video):
-    duree,faces=lire_video(video)
     if nom=="viseur-de-suivi":
         from . import suivi
-        # Pas de téléchargement de poids implicite depuis l'atelier.
+        # Ne pas télécharger un modèle pendant un rendu de laboratoire.
         if suivi._SESSION[0] is None:
             import os
             base=Path(os.getenv("SQUABOT_MODELES") or Path.home()/".cache/squabot-modeles")
             poids=base/"yolox_tiny.onnx"
             if not poids.is_file() or poids.stat().st_size<5_000_000:
                 raise ValueError("préparer le suivi local avant rendu")
-        s=suivi.suivre(video,0,duree,par_seconde=10,adaptatif=False)
-        p=suivi.sujet(s)
+        etiqu=params.get("etiquette")
+        if etiqu is None or (isinstance(etiqu,str) and not etiqu.strip()):
+            etiqu=""
+        elif not isinstance(etiqu,str) or not re.fullmatch(r"[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 -]{0,10}",etiqu.strip()):
+            raise ValueError("étiquette courte invalide")
+        mesures={"vues":[],"coupes":[]}
+        duree,faces=lire_video(video,mesures)
+        vues=mesures["vues"]
+        p=suivi.sujet({"pistes":suivi._associer(vues),"instants":[t for t,_ in vues]})
         if not p:
             return duree,None
-        etiqu=params.get("etiquette")
-        if not isinstance(etiqu,str) or not re.fullmatch(r"[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 -]{0,10}",etiqu):
-            raise ValueError("étiquette courte requise")
-        trame=viseur(p,s.get("coupes",()),faces)
-        return duree,{"trame":trame,"etiquette":etiqu.upper()} if any(trame) else None
+        trame=viseur(p,mesures["coupes"],faces,etiquette=bool(etiqu))
+        return duree,{"trame":trame,"etiquette":etiqu.strip().upper()} if any(trame) else None
+    duree,faces=lire_video(video)
     return duree,mots_chocs(params.get("mots"),duree,faces)
 
 
