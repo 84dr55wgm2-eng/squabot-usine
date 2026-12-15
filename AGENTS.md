@@ -26,3 +26,6 @@ Règles du dépôt : rien de privé (dépôt et journaux publics), aucun nom de 
 
 ## Esprit, pas lettre
 Ces points sont des PRINCIPES, pas une recette à recopier mot pour mot. Ils s'adaptent à toutes les situations : un script, une voix, un rendu 3D, une publication, une panne, une recherche, une décision d'architecture, une question du créateur. À chaque fois, se demander : « quelle est la version la plus ambitieuse et la plus intelligente de ceci, avec tout ce que nous avons ? », puis en tirer ce qui s'applique ici. Si un principe ne colle pas à la situation, on garde son intention (voir plus grand, aller plus vite, viser la référence, prouver) et on invente la forme qui convient.
+
+## Boussole
+Avant chaque mission, lire `organisation/BOUSSOLE.md` du dépôt privé (objectif final, état mesuré, ordre de ce qui débloque quoi, méthode).
