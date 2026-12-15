@@ -21,11 +21,12 @@ jobs:
   liste:
     runs-on: ubuntu-latest
     outputs:
-      ids: ${{ steps.l.outputs.ids }}
+      refs: ${{ steps.l.outputs.refs }}
+      nb: ${{ steps.l.outputs.nb }}
     steps:
       - id: cle
         env: {T: "${{ secrets.SQUABOT_TOKEN }}"}
-        run: if [ -z "$T" ]; then echo "Clé SQUABOT_TOKEN absente."; echo "ok=non" >> $GITHUB_OUTPUT; else echo "ok=oui" >> $GITHUB_OUTPUT; fi
+        run: if [ -z "$T" ]; then echo "::error::Clé de fabrication absente."; exit 1; else echo "ok=oui" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.cle.outputs.ok == 'oui'
       - uses: actions/checkout@v4
@@ -36,16 +37,19 @@ jobs:
           path: donnees
       - id: l
         if: steps.cle.outputs.ok == 'oui'
-        env: {SEUL: "${{ inputs.seul }}"}
+        env:
+          SEUL: "${{ inputs.seul }}"
+          CLE_MATRICE: ${{ secrets.SQUABOT_TOKEN }}
         run: |
           pip install -q PyYAML==6.0.3 soundfile numpy
-          ids=$(SQUABOT_DONNEES=donnees python -c "
+          refs=$(SQUABOT_DONNEES=donnees python -c "
           import json, glob, os
           s = os.environ.get('SEUL')
           l = [{**json.load(open(f)), 'id': os.path.basename(os.path.dirname(f))} for f in sorted(glob.glob('donnees/data/videos/*/video.json'))]
           import datetime, sys; sys.path.insert(0, '.')
           from zoneinfo import ZoneInfo
           from squabot.file_fabrication import selection
+          from squabot.matrice_fabrication import publier_lot
           maintenant = datetime.datetime.now(ZoneInfo('Europe/Paris')).replace(tzinfo=None)
           def presse(v):   # sortie dans moins de 10 h : on n'attend pas la voix de Kaggle
               try: return datetime.datetime.strptime(v.get('date_prevue', ''), '%Y-%m-%d %H:%M') - maintenant < datetime.timedelta(hours=10)
@@ -59,21 +63,33 @@ jobs:
           # 12/12 : source 𝕏 en panne → les vidéos qui attendent leurs clips ne relancent pas 10 machines toutes les 7 min
           from squabot import x as _x
           panne = bool(_x.compte_ko())
-          print(json.dumps(selection(l, lambda v: bool(s) or ((presse(v) or voix_prete(v))
-                and not (panne and v.get('attend'))), seul=s or '')))")
-          echo "ids=$ids" >> $GITHUB_OUTPUT; echo "À fabriquer : $ids"
+          ids = selection(l, lambda v: bool(s) or ((presse(v) or voix_prete(v))
+                and not (panne and v.get('attend'))), seul=s or '')
+          print(json.dumps(publier_lot(ids, os.environ['CLE_MATRICE']), separators=(',', ':')))")
+          nb=$(python -c 'import json,sys; print(len(json.loads(sys.argv[1])))' "$refs")
+          printf 'refs=%s\nnb=%s\n' "$refs" "$nb" >> "$GITHUB_OUTPUT"
+          echo "Vidéos admissibles : $nb (aucun ID privé exporté)"
+  verifier_transmission:
+    needs: liste
+    if: needs.liste.result == 'success' && (needs.liste.outputs.nb == '' || (needs.liste.outputs.nb != '0' && (needs.liste.outputs.refs == '' || needs.liste.outputs.refs == '[]')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          echo "::error::Matrice de fabrication non transmise : ne pas traiter ce passage comme une file vide."
+          exit 1
   fabriquer:
     needs: liste
-    if: needs.liste.outputs.ids != '' && needs.liste.outputs.ids != '[]'
+    if: needs.liste.outputs.nb != '' && needs.liste.outputs.nb != '0' && needs.liste.outputs.refs != '' && needs.liste.outputs.refs != '[]'
     strategy:
       fail-fast: false
       max-parallel: 20
       matrix:
-        id: ${{ fromJSON(needs.liste.outputs.ids) }}
+        ref: ${{ fromJSON(needs.liste.outputs.refs) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90   # 08/12 (leçon ffmpeg-fige) : une fabrication figée 3 h bloquait le créneau
     concurrency:
-      group: video-${{ matrix.id }}
+      group: video-${{ matrix.ref }}
       cancel-in-progress: false
     env:
       SQUABOT_DONNEES: donnees
@@ -88,6 +104,19 @@ jobs:
           repository: 84dr55wgm2-eng/squabot
           token: ${{ secrets.SQUABOT_TOKEN }}
           path: donnees
+      - name: Résoudre la référence sans exposer l’identifiant
+        env:
+          REF_MATRICE: ${{ matrix.ref }}
+          CLE_MATRICE: ${{ secrets.SQUABOT_TOKEN }}
+        run: |
+          id=$(python3 - <<'PY'
+          import os
+          from squabot.matrice_fabrication import resoudre_lot
+          print(resoudre_lot('donnees/data/videos', os.environ['REF_MATRICE'], os.environ['CLE_MATRICE']))
+          PY
+          )
+          echo "::add-mask::$id"
+          printf 'ID=%s\n' "$id" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: |
@@ -145,9 +174,9 @@ jobs:
       - name: Voix et images déjà faites
         uses: actions/cache@v4
         with:
-          path: donnees/data/videos/${{ matrix.id }}/cache
-          key: cache-${{ matrix.id }}-${{ github.run_id }}
-          restore-keys: cache-${{ matrix.id }}-
+          path: donnees/data/videos/${{ env.ID }}/cache
+          key: cache-ref-${{ matrix.ref }}-${{ github.run_id }}
+          restore-keys: cache-ref-${{ matrix.ref }}-
       - name: Fabrication
         timeout-minutes: 68
         env:
@@ -171,7 +200,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}     # 10/12 : toutes les IA de vision vérifiées (yeux.py)
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
-          ID: ${{ matrix.id }}
         run: |
           dossier="donnees/data/videos/$ID"
           st=$(python -c "import json;print(json.load(open('$dossier/video.json')).get('statut'))")
@@ -193,7 +221,6 @@ jobs:
       - name: Enregistrer dans les données privées
         id: enregistrer
         timeout-minutes: 5
-        env: {ID: "${{ matrix.id }}"}
         run: |
           cd donnees
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
