@@ -1,0 +1,40 @@
+name: Médias d'un pilote (clips sans compte, voix de la chaîne)
+# 15/12 : PILOTE-1 v2 (Dot). Rassemble clips TikTok/Instagram publics (sans compte ni cookie), recherches TikTok gratuites
+# et voix de la chaîne ; tout part en artefact de l'atelier. Rien n'est publié ni écrit dans les dépôts.
+on:
+  workflow_dispatch:
+    inputs:
+      posts: {description: "Liens TikTok/Instagram publics (JSON ou espaces)", default: "[]"}
+      recherches: {description: "Recherches TikTok par mots (JSON)", default: "[]"}
+      voix: {description: "Répliques [{id, texte}] (JSON)", default: "[]"}
+      compte: {description: "Fiche du compte pour la voix", default: "story2fou"}
+      n_par_recherche: {description: "Vidéos gardées par recherche", default: "3"}
+permissions: {contents: read}
+jobs:
+  medias:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SQUABOT_DONNEES: donnees
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null) && pip install -q -r requirements.txt
+      - name: Médias
+        env:
+          MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+          POSTS: ${{ inputs.posts }}
+          RECHERCHES: ${{ inputs.recherches }}
+          VOIX: ${{ inputs.voix }}
+          COMPTE: ${{ inputs.compte }}
+          N_PAR_RECHERCHE: ${{ inputs.n_par_recherche }}
+        run: python outils/pilote_medias.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: pilote-medias, path: pilote-sortie, retention-days: 7}
