@@ -1,0 +1,146 @@
+name: Boucle
+run-name: Tour ${{ inputs.tour }}
+on:
+  workflow_dispatch:
+    inputs:
+      chantier: {description: Chantier, required: true, default: titres}
+      ref: {description: Branche de confiance à tester, required: true, default: main}
+      variantes: {description: Liste JSON publique de réglages, default: ""}
+      tour: {description: Numéro du tour, type: number, default: 1}
+      objectif: {description: Note cible, type: number, default: 9}
+      maximum: {description: Dernier tour, type: number, default: 30}
+permissions: {contents: read}
+concurrency:
+  group: boucle-${{ inputs.chantier }}
+  cancel-in-progress: false
+env:
+  SQUABOT_DONNEES: donnees
+  CHANTIER: ${{ inputs.chantier }}
+  TOUR: ${{ inputs.tour }}
+  OBJECTIF: ${{ inputs.objectif }}
+  MAXIMUM: ${{ inputs.maximum }}
+jobs:
+  preparer:
+    runs-on: ubuntu-latest
+    outputs:
+      indices: ${{ steps.plan.outputs.indices }}
+      sha: ${{ steps.code.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        id: code
+        with: {ref: "${{ inputs.ref }}", persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: "${{ github.sha }}", persist-credentials: false}
+      - &python
+        uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - &deps
+        run: pip install -q pillow numpy cryptography
+      - &prive
+        name: Données
+        env:
+          GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+        run: |
+          {
+            gh auth setup-git --hostname github.com
+            git clone -q --depth=1 --filter=blob:none --sparse --branch main https://github.com/84dr55wgm2-eng/squabot.git donnees
+            git -C donnees sparse-checkout set data/boucles/titres
+          } >/dev/null 2>&1
+      - &cle
+        name: Clé éphémère
+        env:
+          SECRET: ${{ secrets.SQUABOT_TOKEN }}
+        run: |
+          cle=$(printf '%s' "$SECRET/boucle/$GITHUB_RUN_ID" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$cle"
+          echo "CLE=$cle" >> "$GITHUB_ENV"
+      - id: plan
+        run: python -m squabot.boucle preparer >/dev/null 2>&1
+      - uses: actions/upload-artifact@v4
+        with: {name: plan, path: plan.bin, retention-days: 1, overwrite: true}
+  rendre:
+    needs: preparer
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      max-parallel: 20
+      fail-fast: false
+      matrix:
+        numero: ${{ fromJSON(needs.preparer.outputs.indices) }}
+    steps:
+      - *cle
+      - uses: actions/checkout@v4
+        with: {ref: "${{ needs.preparer.outputs.sha }}", persist-credentials: false}
+      - *python
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: habillage/package-lock.json}
+      - name: HyperFrames
+        run: |
+          {
+            bash outils/installer.sh ffmpeg espeak-ng
+            pip install -q -r requirements.txt
+            sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1 || true
+            npm ci --prefix habillage --no-audit --no-fund
+            echo "SQUABOT_HYPERFRAMES=$PWD/habillage" >> "$GITHUB_ENV"
+            habillage/node_modules/.bin/hyperframes telemetry disable || true
+          } >/dev/null 2>&1
+      - uses: actions/download-artifact@v4
+        with: {name: plan}
+      - env:
+          NUMERO: ${{ matrix.numero }}
+        run: python -m squabot.boucle rendre >/dev/null 2>&1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rendu-${{ matrix.numero }}
+          path: ${{ matrix.numero }}.bin
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+  jury:
+    needs: rendre
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: {contents: read, models: read}
+    outputs:
+      suite: ${{ steps.score.outputs.suite }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - *python
+      - *deps
+      - *prive
+      - *cle
+      - uses: actions/download-artifact@v4
+        with: {merge-multiple: true}
+      - id: score
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m squabot.boucle jury >/dev/null 2>&1
+      - working-directory: donnees
+        env:
+          GH_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
+        run: |
+          {
+            git config user.name squabot
+            git config user.email squabot@users.noreply.github.com
+            git add -f "data/boucles/titres/tours/$TOUR.json" data/boucles/titres/meilleure.json
+            git commit -qm "Tour $TOUR [skip ci]"
+            bash "$GITHUB_WORKSPACE/outils/pousser.sh"
+          } >/dev/null 2>&1
+      - run: echo "${{ steps.score.outputs.note }}"
+  suite:
+    needs: jury
+    if: needs.jury.outputs.suite == 'true'
+    runs-on: ubuntu-latest
+    permissions: {contents: read, actions: write}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCHE: ${{ inputs.ref }}
+        run: |
+          pip install -q PyYAML
+          python outils/lancer.py boucle.yml "chantier=$CHANTIER" "ref=$BRANCHE" "tour=$((TOUR+1))" "objectif=$OBJECTIF" "maximum=$MAXIMUM" --sans-attendre --forcer >/dev/null 2>&1
