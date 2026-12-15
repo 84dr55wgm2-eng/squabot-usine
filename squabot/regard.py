@@ -37,17 +37,28 @@ def _lire(o, im):
     return [(b, t, c) for b, t, c in (r[0] or [])]
 
 
-def _images(mp4, pas=1.0, hauteur=640):
+def _images(mp4, pas=1.0, hauteur=640, *, fournisseur=None):
     """Une image toutes les `pas` secondes → [(t, image BGR)] (hauteur réduite : assez pour lire un texte et voir une personne)."""
     import cv2
-    cap = cv2.VideoCapture(str(mp4)); out = []
-    if not cap.isOpened(): return out
-    duree = cap.get(cv2.CAP_PROP_FRAME_COUNT) / max(1.0, cap.get(cv2.CAP_PROP_FPS)); t = pas / 2
+    cap = None; out = []
+    if fournisseur is None:
+        cap = cv2.VideoCapture(str(mp4))
+        if not cap.isOpened():
+            cap.release()
+            return out
+        duree = cap.get(cv2.CAP_PROP_FRAME_COUNT) / max(1.0, cap.get(cv2.CAP_PROP_FPS))
+    else:
+        duree = fournisseur.format.duree
+    t = pas / 2
     while t < duree:
-        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, im = cap.read()
+        if fournisseur is None:
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, im = cap.read()
+        else:
+            im = fournisseur.image(t); ok = im is not None
         if not ok: break
         h, l = im.shape[:2]; out.append((round(t, 2), cv2.resize(im, (max(2, int(l * hauteur / h)), hauteur)) if h > hauteur else im)); t += pas
-    cap.release(); return out
+    if cap is not None: cap.release()
+    return out
 
 
 def image(im):
@@ -82,7 +93,13 @@ def fiche(mp4, plans=None, pas=1.0):
     from . import suivi
     capteurs = {"mouvement": True, "image": True, "sujets": suivi._session() is not None, "textes": _ocr() is not None,
                 "visages": False, "saillance": False, "esthetique": False, "sons": False, "profondeur": False, "etalon": False}
-    ims = _images(mp4, pas)
+    import os
+    fournisseur = None
+    if os.getenv("SQUABOT_TRAMES_PARTAGEES") == "1":
+        from . import trames
+        plans = list(plans) if plans is not None else None
+        fournisseur = trames.pour_fiche(mp4, plans, pas, capteurs["sujets"])
+    ims = _images(mp4, pas, fournisseur=fournisseur) if fournisseur else _images(mp4, pas)
     if not ims: return {}
     duree = ims[-1][0] + pas / 2
     secondes = []
@@ -96,7 +113,8 @@ def fiche(mp4, plans=None, pas=1.0):
     for n, d, f in (plans or [(1, 0.0, duree)]):
         p = {"n": n, "debut": round(d, 2), "fin": round(f, 2), "mouvement": suivi.mouvement(mp4, d, max(0.5, f - d))}
         if capteurs["sujets"] and f - d >= 0.8:
-            s = suivi.suivre(mp4, d, min(8.0, f - d), par_seconde=4); sj = suivi.sujet(s)
+            options = {"fournisseur": fournisseur} if fournisseur else {}
+            s = suivi.suivre(mp4, d, min(8.0, f - d), par_seconde=4, **options); sj = suivi.sujet(s)
             if sj:
                 pts = sj["points"]
                 p["sujet"] = {"classe": sj["classe"], "presence": round(len(pts) / max(1, len(s["instants"])), 2),

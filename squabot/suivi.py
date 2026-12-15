@@ -389,19 +389,33 @@ def trous(pistes, vus_t, saut=SAUT, ecart_mini=1 / DENSE):
     return [m for _, m in sorted(out, reverse=True)]
 
 
-def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5, adaptatif=True):
+def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5, adaptatif=True, *, fournisseur=None):
     """Suit les objets du passage. → {"pistes": [{"id", "classe", "points": [(t, cx, cy, l, h, score)]}], "largeur", "hauteur", "instants"}.
     t est compté depuis `debut`. Une piste survit à 0,6 s d'absence (sujet caché, flou de bougé).
     11/12 (créateur : « 8 à 17 % des images pour cadrer, c'est pas suffisant ») : après la grille de base, le bot regarde
     ENTRE deux regards chaque fois qu'un sujet a fait un grand saut (deux tours au plus, 60 % d'images en plus au maximum) :
     un passage calme ne coûte rien de plus, un geste rapide est suivi jusqu'à 15 images par seconde."""
     import cv2
-    cap = cv2.VideoCapture(str(mp4))
-    if not cap.isOpened() or _session() is None: return None
-    L, H = int(cap.get(3)), int(cap.get(4))
+    if fournisseur is not None and not fournisseur.convient(mp4):
+        fournisseur = None
+    cap = cv2.VideoCapture(str(mp4)) if fournisseur is None else None
+    if (cap is not None and not cap.isOpened()) or _session() is None:
+        if cap is not None: cap.release()
+        return None
+    L, H = ((int(cap.get(3)), int(cap.get(4))) if cap is not None else
+            (fournisseur.format.largeur, fournisseur.format.hauteur))
+
+    def regarder(t):
+        nonlocal cap
+        image = fournisseur.image(debut + t) if fournisseur is not None else None
+        if image is not None:
+            return _regarder(debut=debut, t=t, image=image)
+        if cap is None:
+            cap = cv2.VideoCapture(str(mp4))    # regard adaptatif non planifié
+        return _regarder(cap, debut, t)
     vus = {}
     for t in [i / par_seconde for i in range(max(2, int(duree * par_seconde)))]:
-        r = _regarder(cap, debut, t)
+        r = regarder(t)
         if r is None: break
         vus[round(t, 3)] = r
     budget = int(len(vus) * (SURCOUT - 1)) if adaptatif else 0
@@ -410,9 +424,9 @@ def suivre(mp4, debut=0.0, duree=6.0, par_seconde=5, adaptatif=True):
         plus = trous(_associer(sorted((t, r[0]) for t, r in vus.items())), vus)[:budget]
         if not plus: break
         for t in plus:
-            r = _regarder(cap, debut, t)
+            r = regarder(t)
             if r is not None: vus[t] = r; budget -= 1
-    cap.release()
+    if cap is not None: cap.release()
     instants = sorted(vus)
     brut = [[(CLASSES[d[5]], round((d[0] + d[2]) / 2, 4), round((d[1] + d[3]) / 2, 4), round(d[2] - d[0], 4), round(d[3] - d[1], 4), round(d[4], 2))
              for d in vus[t][0]] for t in instants]
