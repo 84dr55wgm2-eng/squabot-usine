@@ -1,0 +1,89 @@
+# M2-C1b : construit et publie sur GHCR les images de rendu du banc (recette de Dot : outils/c1b/Dockerfile).
+#   c1-light  = Ubuntu 24.04 (épinglée par digest) + FFmpeg + Python + Git
+#   c1-render = c1-light + Blender 4.5.4 officiel (archive vérifiée par SHA-256)
+# Blender et FFmpeg restent des programmes séparés dans l'image (décision du 15/12) ; la cible c1-full-lab n'est pas construite.
+# Contexte propre : le Dockerfile seul, jamais le dépôt. Jeton : celui de l'atelier (packages: write), aucun secret.
+# Lancer : python3 outils/lancer.py c1b-image.yml
+name: C1b image de rendu (GHCR)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: c1b-image
+  cancel-in-progress: false
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DEPOT_IMAGES: ghcr.io/84dr55wgm2-eng/squabot-usine-c1b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Contexte propre (Dockerfile seul)
+        run: |
+          mkdir -p "$RUNNER_TEMP/contexte"
+          cp outils/c1b/Dockerfile "$RUNNER_TEMP/contexte/"
+          ls -la "$RUNNER_TEMP/contexte"
+      - name: Connexion à GHCR (jeton de l'atelier)
+        env:
+          JETON: ${{ github.token }}
+        run: printf '%s' "$JETON" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Base Ubuntu épinglée par digest
+        run: |
+          d=$(docker buildx imagetools inspect ubuntu:24.04 --format '{{json .Manifest}}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')
+          echo "BASE=ubuntu:24.04@$d" >> "$GITHUB_ENV"
+          echo "base : ubuntu:24.04@$d"
+      - name: Construire et publier les deux images
+        run: |
+          set -euo pipefail
+          court=${GITHUB_SHA::12}
+          for cible in light render; do
+            debut=$(date +%s)
+            docker build --platform linux/amd64 --build-arg BASE="$BASE" --target "c1-$cible" \
+              -t "$DEPOT_IMAGES-$cible:latest" -t "$DEPOT_IMAGES-$cible:$court" "$RUNNER_TEMP/contexte"
+            echo "build_${cible}_s=$(( $(date +%s) - debut ))" >> "$RUNNER_TEMP/mesures.txt"
+            docker push -q "$DEPOT_IMAGES-$cible:latest"
+            docker push -q "$DEPOT_IMAGES-$cible:$court"
+            docker image inspect "$DEPOT_IMAGES-$cible:latest" --format '{{.Size}}' | sed "s/^/decompressee_${cible}_octets=/" >> "$RUNNER_TEMP/mesures.txt"
+          done
+      - name: Pull à froid, démarrage et versions (réseau coupé)
+        run: |
+          set -euo pipefail
+          for cible in light render; do
+            img="$DEPOT_IMAGES-$cible:latest"
+            docker rmi -f "$img" "$DEPOT_IMAGES-$cible:${GITHUB_SHA::12}" >/dev/null
+            docker builder prune -af >/dev/null; docker image prune -af >/dev/null
+            debut=$(date +%s.%N); docker pull -q "$img"; fin=$(date +%s.%N)
+            echo "pull_froid_${cible}_s=$(python3 -c "print(round($fin-$debut,1))")" >> "$RUNNER_TEMP/mesures.txt"
+            debut=$(date +%s.%N); docker run --rm --network=none "$img" ffmpeg -version | head -1; fin=$(date +%s.%N)
+            echo "demarrage_${cible}_s=$(python3 -c "print(round($fin-$debut,2))")" >> "$RUNNER_TEMP/mesures.txt"
+            docker run --rm --network=none "$img" python3 -V
+            docker run --rm --network=none "$img" sh -c 'command -v blender && blender -b -noaudio --factory-startup --version | head -1 || true'
+            docker image inspect "$img" --format '{{index .RepoDigests 0}}' | sed "s/^/digest_${cible}=/" >> "$RUNNER_TEMP/mesures.txt"
+          done
+      - name: Bilan de l'image
+        run: |
+          python3 - "$RUNNER_TEMP/mesures.txt" <<'PY'
+          import json, os, subprocess, sys
+          m = dict(l.strip().split("=", 1) for l in open(sys.argv[1]) if "=" in l)
+          for cible in ("light", "render"):
+              brut = json.loads(subprocess.check_output(["docker", "buildx", "imagetools", "inspect", "--raw", m[f"digest_{cible}"]]))
+              if "manifests" in brut:
+                  d = next(x["digest"] for x in brut["manifests"] if x.get("platform", {}).get("architecture") == "amd64")
+                  brut = json.loads(subprocess.check_output(["docker", "buildx", "imagetools", "inspect", "--raw", m[f"digest_{cible}"].split("@")[0] + "@" + d]))
+              m[f"compressee_{cible}_octets"] = sum(l["size"] for l in brut["layers"])
+          b = {"base": os.environ["BASE"], **m}
+          print("C1B-IMAGE " + json.dumps(b, sort_keys=True))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("## Images C1b publiées\n\n```json\n" + json.dumps(b, indent=1, sort_keys=True) + "\n```\n")
+          open("image.json", "w").write(json.dumps(b, indent=1, sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c1b-image
+          path: image.json
+          retention-days: 30

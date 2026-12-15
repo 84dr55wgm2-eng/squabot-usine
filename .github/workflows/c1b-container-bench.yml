@@ -1,0 +1,182 @@
+# M2-C1b : banc C1 rejoué dans les images publiées par c1b-image.yml (modèle de Dot : outils/examples/c1b-container-bench.yml).
+# Aucune installation dans les travaux : chaque machine démarre l'image (épinglée par digest) et rend ses plans.
+#   charge c1     = le banc C1 synthétique d'origine (FFmpeg, 20 plans légers)
+#   charge cycles = plan lourd : 20 plans Blender Cycles CPU (48 images, 240×426, 6 échantillons, 2 fils)
+# Le dernier travail relève les horodatages (file, démarrage du conteneur, rendu, total) : ligne C1B-BILAN du journal.
+# Lancer : python3 outils/lancer.py c1b-container-bench.yml voies=5 charge=cycles
+name: C1b banc en conteneur
+on:
+  workflow_dispatch:
+    inputs:
+      voies:
+        description: Nombre de machines qui rendent les plans
+        type: choice
+        required: true
+        options: ['1', '5', '20']
+        default: '1'
+      charge:
+        description: c1 (léger, FFmpeg) ou cycles (plan lourd Blender)
+        type: choice
+        required: true
+        options: ['c1', 'cycles']
+        default: 'c1'
+permissions:
+  contents: read
+  actions: read
+  packages: read
+concurrency:
+  group: c1b-banc
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      indices: ${{ steps.pick.outputs.indices }}
+      image: ${{ steps.pick.outputs.image }}
+      join_image: ${{ steps.pick.outputs.join_image }}
+    steps:
+      - name: Connexion à GHCR (lecture)
+        env:
+          JETON: ${{ github.token }}
+        run: printf '%s' "$JETON" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - id: pick
+        env:
+          VOIES: ${{ inputs.voies }}
+          CHARGE: ${{ inputs.charge }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          e = os.environ
+          assert e['VOIES'] in {'1', '5', '20'} and e['CHARGE'] in {'c1', 'cycles'}
+          def digest(saveur):
+              nom = f'ghcr.io/84dr55wgm2-eng/squabot-usine-c1b-{saveur}'
+              m = json.loads(subprocess.check_output(['docker', 'buildx', 'imagetools', 'inspect', nom + ':latest',
+                                                      '--format', '{{json .Manifest}}']))
+              img = nom + '@' + m['digest']
+              assert re.fullmatch(r'ghcr\.io/[a-z0-9-]+/squabot-usine-c1b-(light|render)@sha256:[0-9a-f]{64}', img)
+              return img
+          light = digest('light')
+          choisie = digest('render') if e['CHARGE'] == 'cycles' else light
+          print('image des plans :', choisie, '| image de l\'assemblage :', light)
+          with open(e['GITHUB_OUTPUT'], 'a') as f:
+              print('indices=' + json.dumps(list(range(int(e['VOIES'])))), file=f)
+              print('image=' + choisie, file=f)
+              print('join_image=' + light, file=f)
+          PY
+  scene:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container:
+      image: ${{ needs.plan.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.indices) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Versions
+        env:
+          CHARGE: ${{ inputs.charge }}
+        run: |
+          set -euo pipefail
+          ffmpeg -version | sed -n '1p'
+          python3 -V
+          nproc
+          if [[ "$CHARGE" == "cycles" ]]; then blender -b -noaudio --factory-startup --version | head -1; fi
+      - name: Rendre les plans de cette voie
+        env:
+          CHARGE: ${{ inputs.charge }}
+          VOIES: ${{ inputs.voies }}
+          IDX: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          if [[ "$CHARGE" == "cycles" ]]; then
+            python3 outils/c1b_cycles.py shard objects "$VOIES" "$IDX" | tee metrics.json
+          else
+            python3 outils/c1_farm.py shard objects "$VOIES" "$IDX" | tee metrics.json
+          fi
+      - name: Envoyer les plans
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1b-scene-${{ matrix.lane }}
+          path: |
+            objects/
+            metrics.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  join:
+    needs: [plan, scene]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: ${{ needs.plan.outputs.join_image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recevoir les plans
+        uses: actions/download-artifact@v4
+        with:
+          pattern: c1b-scene-*
+          path: shards
+      - name: Assembler et vérifier
+        env:
+          CHARGE: ${{ inputs.charge }}
+        run: |
+          set -euo pipefail
+          if [[ "$CHARGE" == "cycles" ]]; then
+            python3 outils/c1b_cycles.py assemble output shards/c1b-scene-*/objects | tee assemblage.json
+          else
+            python3 outils/c1_farm.py assemble output shards/c1b-scene-*/objects | tee assemblage.json
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c1b-master
+          path: |
+            output/master.mp4
+            assemblage.json
+            shards/c1b-scene-*/metrics.json
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+  bilan:
+    needs: [plan, join]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: c1b-master
+          path: master
+      - name: Mesurer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHARGE: ${{ inputs.charge }}
+          IMAGE: ${{ needs.plan.outputs.image }}
+        run: python3 outils/c1b_mesure.py master
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c1b-bilan-${{ inputs.charge }}-${{ inputs.voies }}
+          path: bilan.json
+          retention-days: 30
