@@ -1,0 +1,50 @@
+name: Montage pilote Hull
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Identifiant du run pilote-medias.yml
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  montage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Vérifier le workflow source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq .path)" = .github/workflows/pilote-medias.yml
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: pilote-medias
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/medias
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y ffmpeg
+          python -m pip install numpy pillow soundfile PyYAML opencv-python-headless faster-whisper
+      - run: python -m outils.pilote_hull "$RUNNER_TEMP/medias" "$RUNNER_TEMP/hull"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilote-hull
+          path: ${{ runner.temp }}/hull
+          if-no-files-found: error
+          retention-days: 7
