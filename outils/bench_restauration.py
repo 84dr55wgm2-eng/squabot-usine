@@ -70,7 +70,7 @@ def ssimulacra2_scores(executable, reference, candidate, reference_info, directo
     ])
 
 
-def measure(reference, candidate, reference_info, directory, preprocessing="", vmaf=False, ssimulacra2=None, stride=30):
+def measure(reference, candidate, reference_info, directory, preprocessing="", vmaf=False, ssimulacra2=None, stride=30, *, index_aligned=False):
     directory.mkdir()
     width, height, fps, frames = reference_info
     candidate_width, candidate_height, candidate_fps, candidate_frames = video_info(candidate)
@@ -79,10 +79,14 @@ def measure(reference, candidate, reference_info, directory, preprocessing="", v
     if (candidate_fps, candidate_frames) != (fps, frames):
         raise ValueError(f"Reference and candidate must have matching fps and frame counts: {candidate}")
 
+    # Seul le banc de lot active ce chemin, après contrôle complet des PTS.
+    # Évite que 66 ms vs 67 ms (arrondi du conteneur) décale les paires.
+    timestamp = f"N/(({fps})*TB)" if index_aligned else "PTS-STARTPTS"
+
     def evaluate(metric):
         graph = (
-            f"[0:v]settb=AVTB,setpts=PTS-STARTPTS,format=yuv420p[ref];"
-            f"[1:v]settb=AVTB,setpts=PTS-STARTPTS,{preprocessing}"
+            f"[0:v]settb=AVTB,setpts={timestamp},format=yuv420p[ref];"
+            f"[1:v]settb=AVTB,setpts={timestamp},{preprocessing}"
             f"scale={width}:{height}:flags=lanczos,format=yuv420p[test];"
             f"[test][ref]{metric}"
         )
