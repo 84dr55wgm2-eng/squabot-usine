@@ -1,0 +1,39 @@
+name: Triche pilote (laboratoire synthétique)
+on:
+  workflow_dispatch:
+    inputs:
+      id: {description: "Seul LAB-SYNTHETIQUE est autorisé", default: "LAB-SYNTHETIQUE"}
+      run_medias: {description: "Doit rester vide sur dépôt public", default: ""}
+permissions: {contents: read}
+jobs:
+  canari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Refuser les entrées réelles
+        env:
+          LAB_ID: ${{ inputs.id }}
+          RUN_MEDIAS: ${{ inputs.run_medias }}
+        run: |
+          if [ "$LAB_ID" != LAB-SYNTHETIQUE ] || [ -n "$RUN_MEDIAS" ]; then
+            echo CAS_REEL_NON_AUTORISE_DANS_CE_RUNNER
+            exit 1
+          fi
+      - name: Rendre et tester
+        run: |
+          command -v ffmpeg && command -v ffprobe
+          python -m unittest discover -s tests -p test_triche_pilote_lab.py
+          python outils/triche_pilote_lab.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triche-canari-synthetique
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            triche-lab/synth.mp4
+            triche-lab/planche.jpg
+            triche-lab/cutplan.json
+            triche-lab/jury.json
