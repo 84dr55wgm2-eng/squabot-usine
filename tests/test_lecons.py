@@ -11382,5 +11382,6 @@ def test_triche_jamais_squabot():
     spec = importlib.util.spec_from_file_location("tp", ICI / "outils" / "triche_pilote.py")
     tp = importlib.util.module_from_spec(spec); spec.loader.exec_module(tp)
     assert tp.porte({"plans": [{"phrase": 0, "clip": "c1"}]})
-    assert tp.porte({"script_par": "gemini", "voix": "v.wav", "couches": [{"type": "asset", "fichier": "x.png"}]}) == []
+    src = (ICI / "outils" / "triche_pilote.py").read_text()
+    assert 'base / "voix.ogg"' not in src and 'fiche["script"]' not in src   # jamais la voix ni le script de Squabot
     assert "PORTE TRICHE" in (ICI / "outils" / "triche_pilote.py").read_text()

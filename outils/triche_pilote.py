@@ -185,41 +185,50 @@ def vers_drive(clips, vid, ph, fiche, d):
                         "-c:v", "libx264", "-b:v", "900k", "-maxrate", "1200k", "-bufsize", "2400k", "-c:a", "aac", "-b:a", "64k",
                         str(out)], check=True, timeout=300)
         passerelle.deposer(out, f"triche-{vid}-{nom}.mp4", e)
-    txt = d / "voix.txt"
-    txt.write_text("Voix off minutée :\n" + "\n".join(f"{k}. [{p['de']}-{p['a']} s] {p['texte']}" for k, p in enumerate(ph))
-                   + "\n\nClips : " + ", ".join(clips))
-    passerelle.deposer(txt, f"triche-{vid}-voix.txt", e, "text/plain")
-    print(f"Drive : {len(clips)} clips + voix déposés", flush=True)
+    txt = d / "rushs.txt"
+    txt.write_text(f"Sujet : {fiche.get('titre', '')}\nSources : {fiche.get('sources', '')}\nClips : " + ", ".join(clips))
+    passerelle.deposer(txt, f"triche-{vid}-rushs.txt", e, "text/plain")
+    print(f"Drive : {len(clips)} rushs déposés", flush=True)
 
 
-def porte(plan):
-    """Porte du mode triche (créateur, 15/12 18 h) : jamais le rendu de Squabot. Script et voix viennent de Gemini, l'habillage vient
-    des éléments graphiques de la DA (PNG de Gemini). Squabot ne fournit que des travaux d'exécution sûrs (découpe aux secondes dictées,
-    recadrage, assemblage). Renvoie la liste de ce qui manque ; vide = autorisé."""
+COUCHES_EXECUTEES = set()   # types de couches que ce pilote compose vraiment ; « asset » attend le moteur de couches (HyperFrames)
+
+
+def porte(plan, dossier=None):
+    """Porte du mode triche (créateur, 15/12 18 h) : jamais le rendu de Squabot. Script et voix de Gemini, habillage = éléments de la DA.
+    Vérifie des FICHIERS réels (Dot, 15/12 : une déclaration dans le JSON ne prouve rien) et que l'exécuteur sait vraiment poser
+    chaque couche. Squabot ne fournit que l'exécution sûre (découpe aux secondes dictées, recadrage, assemblage).
+    Renvoie la liste de ce qui manque ; vide = autorisé."""
+    d = Path(dossier) if dossier else None
+    def existe(nom): return bool(nom) and (d is None or (d / nom).is_file())
     manque = []
-    if plan.get("script_par") != "gemini": manque.append("script de Gemini")
-    if not plan.get("voix"): manque.append("voix de Gemini")
-    if not any(c.get("type") == "asset" for c in plan.get("couches") or []): manque.append("éléments graphiques de la DA")
+    if plan.get("script_par") != "gemini" or not plan.get("script"): manque.append("script de Gemini")
+    if not existe(plan.get("voix")): manque.append("voix de Gemini")
+    if not existe(plan.get("mots")): manque.append("mots minutés de la voix de Gemini")
+    assets = [c for c in plan.get("couches") or [] if c.get("type") == "asset"]
+    if not assets or not all(existe(c.get("fichier")) for c in assets): manque.append("éléments graphiques de la DA")
+    if any(c.get("type") not in COUCHES_EXECUTEES for c in plan.get("couches") or []):
+        manque.append("moteur de couches (l'exécuteur ne sait pas poser ces couches)")
     return manque
 
 
 def main():
     SORTIE.mkdir(parents=True, exist_ok=True)
     vid = os.environ["VIDEO_ID"]; base = Path(os.environ.get("SQUABOT_DONNEES", "donnees")) / "data" / "videos" / vid
-    fiche = json.loads((base / "video.json").read_text()); mots = json.loads((base / "mots.json").read_text())["mots"]
-    voix = base / "voix.ogg"
+    fiche = json.loads((base / "video.json").read_text())   # sujet et sources seulement : jamais le script ni la voix de Squabot
     tous = sorted(Path(os.environ.get("MEDIAS", "medias")).rglob("*.mp4"), key=lambda f: (f.stem not in str(fiche.get("sources")), f.name))
     clips = {f.stem: f for f in tous[:int(os.environ.get("MAX_CLIPS") or 6)]}   # 15/12 : 20 clips d'un coup = 429
     if not clips: raise SystemExit("aucun clip")
-    ph = phrases(fiche["script"], mots)
     d = Path(tempfile.mkdtemp())
     plan_prive = base.parent.parent / "triche" / vid / "cutplan.json"
     if os.environ.get("TRICHE_DRIVE") == "1":
-        vers_drive(clips, vid, ph, fiche, d); return
-    if plan_prive.exists():
-        plan = json.loads(plan_prive.read_text()); print("découpage dicté par l'appli Gemini", flush=True)
-    else:
-        plan = None
+        vers_drive(clips, vid, [], fiche, d); return   # rushs d'abord : Gemini découpe avant tout script
+    if not plan_prive.exists(): raise SystemExit("PORTE TRICHE : pas de partition de Gemini pour cette vidéo")
+    plan = json.loads(plan_prive.read_text())
+    manque = porte(plan, plan_prive.parent)
+    if manque: raise SystemExit("PORTE TRICHE : refusé, ce serait le rendu de Squabot. Manque : " + ", ".join(manque))
+    voix = plan_prive.parent / plan["voix"]; mots = json.loads((plan_prive.parent / plan["mots"]).read_text())["mots"]
+    ph = phrases(plan["script"], mots)
     legers = [] if plan else paquet([leger(f, d) for f in clips.values()])
     if legers: clips = {k: f for k, f in clips.items() if any(l.name.startswith(f.stem + "-360") for l in legers)}
     print(f"envoi à Gemini : {len(legers)} clips, {sum(l.stat().st_size for l in legers) // 1024} ko", flush=True)
@@ -229,9 +238,6 @@ def main():
     plan = plan or appeler(parts)
     (SORTIE / "cutplan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
     print(f"découpage : {len(plan.get('plans', []))} plans ({plan.get('modele')})", flush=True)
-    manque = porte(plan)
-    if manque and os.environ.get("TRICHE_ESSAI_BRUT") != "1":
-        raise SystemExit("PORTE TRICHE : refusé, ce serait le rendu de Squabot. Manque : " + ", ".join(manque))
     brut, segs = assembler(plan.get("plans", []), ph, clips, voix, d)
     ass = sous_titres(mots, segs, d)
     final = SORTIE / f"{vid}-triche.mp4"
@@ -248,7 +254,7 @@ def main():
         print("jury API indisponible", str(e)[:80], flush=True)
         try:
             from squabot import passerelle
-            passerelle.deposer(final, f"triche-{vid}-FINAL.mp4", {}); print("version finale déposée pour le jury de l'appli Gemini")
+            passerelle.deposer(final, f"triche-{vid}-CANDIDAT-a-juger.mp4", {}); print("candidat déposé pour le jury (jamais montré sans deux verdicts)")
         except Exception as e2: print("dépôt Drive impossible", str(e2)[:80])
 
 

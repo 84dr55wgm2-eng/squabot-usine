@@ -60,11 +60,16 @@ def test_bandes_noires_coupees_et_masque(tmp_path):
     assert tp.bandes(clip, 0.5) is not None
 
 
-def test_porte_triche_refuse_le_rendu_squabot():
-    """Leçon triche-jamais-squabot : un plan sans script et voix de Gemini ni éléments graphiques de la DA est refusé."""
+def test_porte_triche_refuse_le_rendu_squabot(tmp_path):
+    """Leçon triche-jamais-squabot : la porte vérifie des fichiers réels, pas des déclarations, et que le moteur sait poser les couches."""
     v1 = {"plans": [{"phrase": 0, "clip": "c1", "debut": 0.2, "x": 0.5, "habillage": "6 TITRES"}]}
-    manque = tp.porte(v1)
-    assert {"script de Gemini", "voix de Gemini", "éléments graphiques de la DA"} <= set(manque)
-    v2 = {"script_par": "gemini", "voix": "voix-gemini.wav", "plans": v1["plans"],
-          "couches": [{"type": "asset", "fichier": "le-ballon/couronne.png", "x": 0.1, "y": 0.05}]}
-    assert tp.porte(v2) == []
+    assert {"script de Gemini", "voix de Gemini", "éléments graphiques de la DA"} <= set(tp.porte(v1, tmp_path))
+    menteur = {"script_par": "gemini", "script": "x", "voix": "absente.wav", "mots": "absent.json",
+               "couches": [{"type": "asset", "fichier": "absent.png"}]}
+    assert {"voix de Gemini", "éléments graphiques de la DA"} <= set(tp.porte(menteur, tmp_path))   # déclarer ne suffit pas
+    for f in ("voix.wav", "mots.json", "couronne.png"): (tmp_path / f).write_bytes(b"x")
+    vrai = {"script_par": "gemini", "script": "x", "voix": "voix.wav", "mots": "mots.json",
+            "couches": [{"type": "asset", "fichier": "couronne.png"}]}
+    assert tp.porte(vrai, tmp_path) == ["moteur de couches (l'exécuteur ne sait pas poser ces couches)"]
+    src = (Path(tp.__file__)).read_text()
+    assert 'base / "voix.ogg"' not in src and 'fiche["script"]' not in src and "-FINAL.mp4" not in src
