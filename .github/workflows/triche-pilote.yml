@@ -6,7 +6,7 @@ on:
     inputs:
       id: {description: "Identifiant de la vidéo (dépôt privé)", required: true}
       run_medias: {description: "Lancement pilote-medias dont on reprend les clips", required: true}
-      drive: {description: "1 = déposer les clips dans le Drive pour l'appli Gemini (clés API épuisées)", default: "0"}
+      drive: {description: "1 = clips au Drive, l appli Gemini dicte (voie principale) ; 0 = clé API (secours)", default: "1"}
 permissions: {contents: read, actions: read}
 jobs:
   triche:
