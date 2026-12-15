@@ -267,16 +267,24 @@ def ressemble(a, b):
     return round(sum(min(x, y) for x, y in zip(a, b)), 3)
 
 
-def _regarder(cap, debut, t):
-    """Une image du passage → (détections, ballons relus par tuiles, visages) ou None si l'image manque."""
+def _histogramme(im):
     import cv2
-    cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000); ok, im = cap.read()
-    if not ok: return None
-    det, k = ballons(im, sans_tribunes(im, detecter(im, 0.12)))       # ballon trop petit pour l'image réduite : relu par tuiles
+    mini = cv2.calcHist([cv2.resize(im, (64, 36))], [0, 1, 2], None, [4, 4, 4], [0, 256] * 3).flatten()
+    return mini / max(1.0, float(mini.sum()))  # comparaison du plan entier
+
+
+def _regarder(cap=None, debut=0., t=0., *, image=None, mini=None):
+    """Analyse une image déjà décodée, ou cherche l'instant demandé dans le clip."""
+    if image is None:
+        import cv2
+        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000)
+        ok, im = cap.read()
+        if not ok: return None
+    else:
+        im = image
+    det, k = ballons(im, sans_tribunes(im, detecter(im, 0.12)))
     vis = visages(im) if any(d[5] == 0 and d[3] - d[1] >= GROS_PLAN for d in det) else []
-    mini = cv2.calcHist([cv2.resize(im, (64, 36))], [0, 1, 2], None, [4, 4, 4], [0, 256] * 3).flatten()     # les couleurs de l'image entière :
-    mini = mini / max(1.0, float(mini.sum()))                                                             # servent à voir un changement de plan
-    return [tuple(d[:6]) + (allure(im, d),) for d in det], k, vis, mini    # 7e valeur des détections : la signature de couleur du sujet
+    return [tuple(d[:6]) + (allure(im, d),) for d in det], k, vis, _histogramme(im) if mini is None else mini
 
 
 def _dedans(a, b):
