@@ -273,18 +273,18 @@ def _histogramme(im):
     return mini / max(1.0, float(mini.sum()))  # comparaison du plan entier
 
 
-def _regarder_image(im, mini=None):
-    """Détections et signature dans l'image réellement décodée."""
+def _regarder(cap=None, debut=0., t=0., *, image=None, mini=None):
+    """Analyse une image déjà décodée, ou cherche l'instant demandé dans le clip."""
+    if image is None:
+        import cv2
+        cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000)
+        ok, im = cap.read()
+        if not ok: return None
+    else:
+        im = image
     det, k = ballons(im, sans_tribunes(im, detecter(im, 0.12)))
     vis = visages(im) if any(d[5] == 0 and d[3] - d[1] >= GROS_PLAN for d in det) else []
     return [tuple(d[:6]) + (allure(im, d),) for d in det], k, vis, _histogramme(im) if mini is None else mini
-
-
-def _regarder(cap, debut, t):
-    """Une image du passage → (détections, ballons, visages, histogramme) ou None si elle manque."""
-    import cv2
-    cap.set(cv2.CAP_PROP_POS_MSEC, (debut + t) * 1000); ok, im = cap.read()
-    return _regarder_image(im) if ok else None
 
 
 def _dedans(a, b):

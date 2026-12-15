@@ -151,7 +151,7 @@ def lire_video(video, mesures=None):
                 if hist is not None and float(abs(mini-hist).sum())/2 >= suivi.ECART_COUPE:
                     mesures["coupes"].append(im_id/FPS)
                 if im_id%2==0 or (mesures["coupes"] and mesures["coupes"][-1]==im_id/FPS):
-                    det,*_=suivi._regarder_image(im,mini=mini)
+                    det,*_=suivi._regarder(image=im,mini=mini)
                     mesures["vues"].append((im_id/FPS,det))
                 hist=mini
         return n/FPS,protections
