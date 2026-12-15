@@ -24,3 +24,5 @@ trafilatura==2.4.0
 spylls==0.1.7              # Hunspell en Python pur : mots qui n'existent pas (orthographe.py)
 fonttools>=4.50      # titres en volume : fige la graisse d'une police variable
 skia-pathops>=0.8
+jsonschema==4.26.0         # MIT : contrat CutPlan v0.1 (squabot/cutplan.py)
+opentimelineio==0.18.1     # Apache 2.0 : projection OTIO du CutPlan
