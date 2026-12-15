@@ -124,6 +124,21 @@ def type_plan(p):
     return t
 
 
+MOTS_TITRE_COMMUNS = {"quand", "pourquoi", "comment", "voici", "cette", "apres", "avant", "enfin", "encore", "elle", "ils",
+                      "elles", "leur", "tout", "toute", "personne", "quel", "quelle", "les", "des", "une", "son", "ses", "qui"}
+
+
+def nom_jamais_dit(titre, script):
+    """15/12 (leçon nom-du-sujet-dit, vidéo Vinícius : la voix ne disait que « sa star ») : True si le titre porte des
+    noms propres ou sigles (mot à majuscule de 3 lettres ou plus) et que le script n'en prononce AUCUN."""
+    import unicodedata
+    def n(t): return "".join(c for c in unicodedata.normalize("NFD", str(t).lower()) if unicodedata.category(c) != "Mn")
+    noms = [re.split(r"['’]", w)[-1] for w in re.findall(r"[A-ZÉÈÀÂÎÔÛÇ][\w’'-]{2,}", str(titre or ""))]
+    noms = [w for w in noms if len(w) >= 3 and n(w) not in MOTS_TITRE_COMMUNS]
+    s = n(script)
+    return bool(noms) and not any(re.search(r"\b" + re.escape(n(w)) + r"\b", s) for w in noms)
+
+
 def controler(v, autres=()):
     """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
     if v.get("refus"): return [v["refus"]], []
@@ -144,6 +159,10 @@ def controler(v, autres=()):
         cons.append(f"niche et nom de la chaîne non vérifiés ({e})")
     script = (v.get("script") or "").strip()
     lignes = [l.strip() for l in script.split("\n") if l.strip()]
+    if script and nom_jamais_dit(v.get("titre"), script):      # 15/12 (leçon nom-du-sujet-dit)
+        msg = (f"nom du sujet jamais dit : le titre nomme {v.get('titre')!r} mais la voix ne prononce aucun de ses noms ; "
+               "dire le nom (ou le sigle) dès la première phrase")
+        (cons if v.get("fabriquee_le") else bloq).append(msg)
     n = len(script.split())
     fmt = STRATEGIE["durees"]["short"]
     if v.get("format", "short") == "short":

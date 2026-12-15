@@ -4750,5 +4750,14 @@
   "motif": "voix trop rapide",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "nom-du-sujet-dit": {
+  "id": "nom-du-sujet-dit",
+  "symptome": "Vidéo Vinícius (LE BALLON, 16/12) regardée et écoutée : le titre nomme Vinícius, la voix ne dit que « sa star » ; même défaut sur Kai Cenat, Fallout et Matic (4 scripts sur 173).",
+  "regle": "Le script prononce au moins un nom propre ou sigle du titre, dès la première phrase. Le spectateur qui ne lit pas le titre doit savoir de qui on parle.",
+  "garde": "qualite.nom_jamais_dit dans qualite.controler : bloquant avant fabrication (le rédacteur réécrit), conseil après (défaut non grave).",
+  "motif": "nom du sujet jamais dit",
+  "depuis": "2026-12-15",
+  "statut": "reglee"
  }
 }
