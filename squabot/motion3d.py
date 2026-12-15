@@ -437,8 +437,9 @@ def projet_titre(style, texte, duree, projet, fort="", haut=None, deja=False, va
     shutil.copy(nm / "gsap/dist/gsap.min.js", projet / "gsap.min.js")
     for f in ("three.module.js", "three.core.js"): shutil.copy(nm / "three/build" / f, projet / f)
     jsm = nm / "three/examples/jsm"
-    for f in ("loaders/TTFLoader.js", "loaders/FontLoader.js", "libs/opentype.module.js", "geometries/TextGeometry.js", "environments/RoomEnvironment.js"):
+    for f in ("loaders/TTFLoader.js", "loaders/FontLoader.js", "libs/opentype.module.js", "geometries/TextGeometry.js", "geometries/RoundedBoxGeometry.js", "environments/RoomEnvironment.js"):
         (projet / "jsm" / f).parent.mkdir(parents=True, exist_ok=True); shutil.copy(jsm / f, projet / "jsm" / f)
+    shutil.copy(GABARITS / "modules" / "plaque.js", projet / "plaque.js")
     _police_titre(style, projet / "police_titre.ttf", police)
     lignes, cle = lignes_titre(texte, fort, (police or TITRES[style])[2])
     p = {"style": style, "lignes": lignes, "fort": cle}
