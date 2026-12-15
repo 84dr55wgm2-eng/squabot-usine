@@ -1,0 +1,30 @@
+import importlib.util, json, subprocess
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("tp", Path(__file__).resolve().parent.parent / "outils" / "triche_pilote.py")
+tp = importlib.util.module_from_spec(spec); spec.loader.exec_module(tp)
+
+
+def test_phrases_minutees_sans_trou():
+    mots = [{"w": w, "s": i * 0.5, "e": i * 0.5 + 0.4} for i, w in enumerate("Il a six titres . Les fans ont provoqué".split())]
+    mots = [m for m in mots if m["w"] != "."]
+    ph = tp.phrases("Il a six titres.\nLes fans ont provoqué.", mots)
+    assert [p["texte"] for p in ph] == ["Il a six titres.", "Les fans ont provoqué."]
+    assert ph[0]["de"] == 0.0 and ph[0]["a"] == ph[1]["de"] == 2.5
+
+
+def test_assemblage_reel_vertical(tmp_path):
+    clip = tmp_path / "c1.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30", "-t", "3", str(clip)], check=True)
+    voix = tmp_path / "v.ogg"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=2", str(voix)], check=True)
+    ph = [{"texte": "a", "de": 0.0, "a": 1.0}, {"texte": "b", "de": 1.0, "a": 2.0}]
+    plans = [{"phrase": 0, "clip": "c1", "debut": 0.5, "x": 0.2, "x_fin": 0.8, "habillage": "SIX TITRES"},
+             {"phrase": 1, "clip": "c1", "debut": 9.0, "x": 0.5}]          # début au-delà du clip : ramené dedans
+    brut, segs = tp.assembler(plans, ph, {"c1": clip}, voix, tmp_path)
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                        "-of", "csv=p=0", str(brut)], capture_output=True, text=True).stdout.strip()
+    assert r == "1080,1920"
+    assert abs(tp.duree(brut) - 2.0) < 0.3
+    ass = tp.sous_titres([{"w": "Six", "s": 0.0, "e": 0.5}, {"w": "titres", "s": 0.5, "e": 1.0}], segs, tmp_path).read_text()
+    assert "SIX TITRES" in ass and "Dialogue" in ass

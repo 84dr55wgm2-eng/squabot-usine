@@ -1,0 +1,164 @@
+"""Pilote « mode triche » (créateur, 15/12) : les grandes IA dictent, les machines exécutent.
+1) Gemini regarde TOUS les clips du sujet en une fois, avec le script minuté, et rend le découpage (clip, début, cadrage 9:16,
+   habillage) en un seul JSON ; 2) ffmpeg exécute à 100 % (coupes, recadrage, mise à l'échelle, voix, sous-titres) ;
+3) Gemini juge le résultat sur la grille /100. Rien n'est publié : tout part en artefact.
+Entrées (env) : VIDEO_ID, MEDIAS (dossier des clips), SQUABOT_DONNEES. Sortie : triche-sortie/."""
+import base64, json, os, re, subprocess, sys, tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+SORTIE = Path(os.environ.get("TRICHE_SORTIE", "triche-sortie"))
+LARG, HAUT = 1080, 1920
+
+
+def phrases(script, mots):
+    """Découpe le script en phrases minutées à partir des mots de la voix (même ordre)."""
+    lignes = [l.strip() for l in script.split("\n") if l.strip()]
+    res, i = [], 0
+    for l in lignes:
+        n = len(re.findall(r"[\wÀ-ÿ'’-]+", l))
+        bloc = mots[i:i + max(n, 1)]
+        if not bloc: break
+        res.append({"texte": l, "de": round(bloc[0]["s"], 2), "a": round(bloc[-1]["e"], 2)})
+        i += n
+    for k in range(len(res) - 1):                 # pas de trou : chaque plan tient jusqu'à la phrase suivante
+        res[k]["a"] = res[k + 1]["de"]
+    return res
+
+
+def duree(f):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)],
+                       capture_output=True, text=True)
+    try: return float(r.stdout.strip())
+    except ValueError: return 0.0
+
+
+def leger(f, d):
+    out = d / (f.stem + "-360.mp4")
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(f), "-vf", "scale=-2:360", "-c:v", "libx264", "-crf", "32",
+                    "-preset", "veryfast", "-c:a", "aac", "-ac", "1", "-b:a", "48k", str(out)], check=True, timeout=300)
+    return out
+
+
+def appeler(parts, maxtok=8000):
+    from squabot import budget
+    corps = {"contents": [{"parts": parts}],
+             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3, "maxOutputTokens": maxtok}}
+    cles = [c for c in ((os.environ.get("GEMINI_API_KEY") or "").strip(), (os.environ.get("GEMINI_CLE_PRO") or "").strip()) if c]
+    err = "pas de clé"
+    for m in ("gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash"):
+        for cle in cles:
+            try:
+                r = budget.gemini(cle, m, corps, 300, vital=True)
+                t = "".join(p.get("text", "") for p in r["candidates"][0]["content"]["parts"])
+                d = json.loads(t[t.find("{"): t.rfind("}") + 1]); d["modele"] = m
+                return d
+            except Exception as e:
+                err = f"{m} : {str(e)[:100]}"; print("  gemini", err, flush=True)
+    raise RuntimeError(err)
+
+
+CONSIGNE = """Tu es le monteur d'une chaîne YouTube Shorts de foot (niveau des plus grosses chaînes 2026).
+Sujet : {sujet}. Tu as les {n} clips ci-dessus, dans l'ordre : {noms}.
+Voici la voix off, phrase par phrase, avec ses temps (secondes) :
+{phrases}
+Regarde TOUS les clips, comprends le moment, puis choisis pour CHAQUE phrase le meilleur passage : celui qui montre ce que dit
+la phrase (action, réaction, geste), jamais un plan vide. Varie les clips. Le format final est vertical 9:16 recadré dans le clip :
+donne la position horizontale du sujet (0 = bord gauche, 1 = bord droit) pour que le cadre le suive.
+Donne aussi un habillage court par phrase si utile (2 à 3 mots en MAJUSCULES, en français), sinon vide.
+Réponds en JSON : {{"plans": [{{"phrase": <index>, "clip": "<nom>", "debut": <s dans le clip>, "x": <0..1>, "x_fin": <0..1>,
+"habillage": "<texte>", "pourquoi": "<10 mots>"}}], "accroche": "<ce que voit le spectateur à la 1re seconde>"}}"""
+
+JURY = """Juge ce Short vertical (foot, chaîne française) comme un monteur des plus grosses chaînes. Note /10 : accroche,
+image_parle (l'image montre ce que dit la voix), cadrage (sujet visible, net, centré), rythme, lisibilité (sous-titres, habillage),
+son. Puis total /100. Liste les 3 défauts les plus graves avec la seconde exacte et la correction chiffrée.
+JSON : {"notes": {...}, "total": <n>, "defauts": [{"t": <s>, "quoi": "...", "corriger": "..."}]}"""
+
+
+def assembler(plans, ph, clips, voix, d):
+    segs = []
+    for k, p in enumerate(ph):
+        pl = next((q for q in plans if int(q.get("phrase", -1)) == k), None) or {}
+        f = clips.get(pl.get("clip")) or list(clips.values())[k % len(clips)]
+        dur = max(0.4, p["a"] - p["de"]) if k < len(ph) - 1 else max(0.6, duree(voix) - p["de"])
+        dc = duree(f); deb = float(pl.get("debut") or 0)
+        deb = max(0.0, min(deb, max(0.0, dc - dur)))
+        x0 = min(1.0, max(0.0, float(pl.get("x", 0.5)))); x1 = min(1.0, max(0.0, float(pl.get("x_fin", x0))))
+        cx = f"({x0}+({x1}-{x0})*t/{dur:.2f})"
+        vf = (f"scale=-2:{HAUT},crop={LARG}:{HAUT}:'max(0,min(iw-{LARG},{cx}*iw-{LARG}/2))':0,setsar=1,fps=30")
+        if dc < dur: vf = f"tpad=stop_mode=clone:stop_duration={dur - dc + 0.1:.2f}," + vf
+        out = d / f"s{k:02d}.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{deb:.2f}", "-i", str(f), "-t", f"{dur:.2f}", "-an",
+                        "-vf", vf, "-c:v", "libx264", "-crf", "18", "-preset", "fast", str(out)], check=True, timeout=600)
+        segs.append((out, pl, p, dur))
+    liste = d / "liste.txt"; liste.write_text("".join(f"file '{s[0]}'\n" for s in segs))
+    brut = d / "brut.mp4"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(liste), "-c", "copy", str(brut)],
+                   check=True)
+    return brut, segs
+
+
+def sous_titres(mots, segs, d):
+    """ASS : mots par 3, mot actif rouge (DA LE BALLON), habillage en bandeau crème en haut."""
+    def ts(s): return f"{int(s // 3600)}:{int(s % 3600 // 60):02d}:{s % 60:05.2f}"
+    tete = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, "
+            "PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, "
+            "Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+            "Style: ST,Anton,92,&H00FFFFFF,&H00FFFFFF,&H000D0D0D,&H00000000,1,0,0,0,100,100,0,0,1,7,0,2,60,60,560,1\n"
+            "Style: HB,Anton,110,&H000D0D0D,&H000D0D0D,&H00D6E6EF,&H00D6E6EF,1,0,0,0,100,100,1,-2,3,22,0,8,80,80,230,1\n\n"
+            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    ev = []
+    for i in range(0, len(mots), 3):
+        g = mots[i:i + 3]
+        for j, w in enumerate(g):
+            fin = g[j + 1]["s"] if j + 1 < len(g) else w["e"]
+            txt = " ".join(("{\\c&H0006E1&}" + x["w"].upper() + "{\\c&HFFFFFF&}") if x is w else x["w"].upper() for x in g)
+            ev.append(f"Dialogue: 0,{ts(w['s'])},{ts(max(fin, w['s'] + 0.05))},ST,,0,0,0,,{txt}")
+    t = 0.0
+    for _, pl, p, dur in segs:
+        h = (pl.get("habillage") or "").strip().upper()[:24]
+        if h: ev.append(f"Dialogue: 1,{ts(t + 0.05)},{ts(t + min(dur, 2.2))},HB,,0,0,0,,{{\\fad(80,120)\\frz-3}}{h}")
+        t += dur
+    f = d / "st.ass"; f.write_text(tete + "\n".join(ev) + "\n"); return f
+
+
+def planche(mp4, out, n=8):
+    dt = max(0.5, duree(mp4) / n)
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(mp4), "-vf", f"fps=1/{dt:.2f},scale=270:-2,tile={n}x1",
+                    "-frames:v", "1", str(out)], check=True)
+
+
+def main():
+    SORTIE.mkdir(parents=True, exist_ok=True)
+    vid = os.environ["VIDEO_ID"]; base = Path(os.environ.get("SQUABOT_DONNEES", "donnees")) / "data" / "videos" / vid
+    fiche = json.loads((base / "video.json").read_text()); mots = json.loads((base / "mots.json").read_text())["mots"]
+    voix = base / "voix.ogg"
+    clips = {f.stem: f for f in sorted(Path(os.environ.get("MEDIAS", "medias")).rglob("*.mp4"))}
+    if not clips: raise SystemExit("aucun clip")
+    ph = phrases(fiche["script"], mots)
+    d = Path(tempfile.mkdtemp())
+    parts = []
+    for nom, f in clips.items():
+        parts.append({"inline_data": {"mime_type": "video/mp4", "data": base64.b64encode(leger(f, d).read_bytes()).decode()}})
+    txt = "\n".join(f"{k}. [{p['de']}-{p['a']} s] {p['texte']}" for k, p in enumerate(ph))
+    parts.append({"text": CONSIGNE.format(sujet=fiche.get("titre", ""), n=len(clips), noms=", ".join(clips), phrases=txt)})
+    plan = appeler(parts)
+    (SORTIE / "cutplan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
+    print(f"découpage : {len(plan.get('plans', []))} plans ({plan.get('modele')})", flush=True)
+    brut, segs = assembler(plan.get("plans", []), ph, clips, voix, d)
+    ass = sous_titres(mots, segs, d)
+    final = SORTIE / f"{vid}-triche.mp4"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(brut), "-i", str(voix), "-vf", f"ass={ass}:fontsdir={Path(__file__).resolve().parent.parent / 'squabot' / 'polices'}",
+                    "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-c:a", "aac", "-b:a", "192k",
+                    "-shortest", "-movflags", "+faststart", str(final)], check=True, timeout=900)
+    planche(final, SORTIE / "planche.jpg")
+    try:
+        j = appeler([{"inline_data": {"mime_type": "video/mp4", "data": base64.b64encode(leger(final, d).read_bytes()).decode()}},
+                     {"text": JURY}], 3000)
+        (SORTIE / "jury.json").write_text(json.dumps(j, ensure_ascii=False, indent=1))
+        print("jury :", j.get("total"), flush=True)
+    except Exception as e: print("jury indisponible", str(e)[:120])
+
+
+if __name__ == "__main__":
+    main()

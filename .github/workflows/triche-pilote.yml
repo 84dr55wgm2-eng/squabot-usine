@@ -1,0 +1,36 @@
+name: Pilote triche (les IA dictent, les machines exécutent)
+# 15/12 (créateur : mode triche) : Gemini regarde tous les clips et dicte le découpage, ffmpeg exécute, Gemini juge.
+# Rien n'est publié ni écrit dans les dépôts : vidéo, planche, découpage et jury partent en artefact (3 jours).
+on:
+  workflow_dispatch:
+    inputs:
+      id: {description: "Identifiant de la vidéo (dépôt privé)", required: true}
+      run_medias: {description: "Lancement pilote-medias dont on reprend les clips", required: true}
+permissions: {contents: read, actions: read}
+jobs:
+  triche:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SQUABOT_DONNEES: donnees
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - name: Clips de la collecte
+        uses: actions/download-artifact@v4
+        with: {name: pilote-medias, path: medias, run-id: "${{ inputs.run_medias }}", github-token: "${{ secrets.GITHUB_TOKEN }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null) && pip install -q -r requirements.txt
+      - name: Montage dicté par Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CLE_PRO: ${{ secrets.GEMINI_CLE_PRO }}
+          VIDEO_ID: ${{ inputs.id }}
+          MEDIAS: medias
+        run: python outils/triche_pilote.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: triche-pilote, path: triche-sortie, retention-days: 3}
