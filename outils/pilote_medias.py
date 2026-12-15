@@ -50,18 +50,30 @@ def telecharger(url, bilan):
     print(f"  clip {pid} : {duree:.1f} s", flush=True)
 
 
+def voix_plausible(texte, duree):
+    """15/12 (Hull v03 : 5 mots → 19,9 s) : une voix de plus de 0,75 s par mot + 2 s est cassée (silence, bégaiement)."""
+    mots = max(1, len(re.findall(r"[\w'’-]+", texte)))
+    return 0.15 * mots < float(duree) <= 0.75 * mots + 2.0
+
+
 def voix(lignes, compte, bilan):
     import yaml
     from squabot import config, voix as v
     fiche = yaml.safe_load((config.RACINE / "comptes" / f"{compte}.yaml").read_text()) or {}
     reglage = fiche.get("voix") or {}
+    v.MODELE_PRO["nom"] = reglage.get("modele_gemini")   # 15/12 (Dot, VOIX-HULL) : même modèle de chaîne que la fabrique
     d = SORTIE / "voix"; d.mkdir(parents=True, exist_ok=True)
     for l in lignes:
         i, texte = str(l.get("id", "")), str(l.get("texte", "")).strip()
         if not re.fullmatch(r"[a-z0-9-]+", i) or not texte: continue
         f = d / f"{i}.wav"
         try:
-            duree, moteur = v._synthese(texte, f, reglage)
+            for essai in range(3):
+                os.environ["SQUABOT_VOX_GRAINE"] = str(100 * essai)
+                duree, moteur = v._synthese(texte, f, reglage)
+                if voix_plausible(texte, duree): break
+            else:
+                raise RuntimeError(f"voix cassée : {float(duree):.1f} s pour {len(texte.split())} mots")
             bilan.append({"id": i, "texte": texte, "moteur": moteur, "duree": round(float(duree), 2)})
             print(f"  voix {i} ({moteur}) : {float(duree):.2f} s", flush=True)
         except Exception as e:
