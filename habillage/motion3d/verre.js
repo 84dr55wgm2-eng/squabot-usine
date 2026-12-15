@@ -4,10 +4,10 @@ function dessus(g,t){
   lignes.forEach((l,i)=>{ const a=sortie((t-0.12-i*0.13)/0.45), taille=ajuste(g,l,900,haut*0.98,W*0.76);
     g.save(); g.globalAlpha=a; g.textAlign="center"; g.textBaseline="middle";
     const y=y0+i*haut+(1-a)*90;
-    if(fort&&l.includes(fort)){ g.shadowColor=rgba(ACC,0.9); g.shadowBlur=60; g.fillStyle=ACC; } else g.fillStyle="#f6f3ec";
+    if(fort&&l.includes(fort)){ g.shadowColor=rgba(ACC,0.9); g.shadowBlur=60; g.fillStyle=ACC; } else g.fillStyle=tc("clair","#f6f3ec");
     g.fillText(l,W/2,y); g.restore(); });
-  if(P.sous_texte){ const a=sortie((t-0.75)/0.5); g.save(); g.globalAlpha=a*0.86; g.textAlign="center"; g.fillStyle="#ffffff";
-    ajuste(g,String(P.sous_texte),700,64,W*0.74); g.fillText(String(P.sous_texte),W/2,y0+n*haut+40+(1-a)*30); g.restore(); }
+  if(P.sous_texte){ const a=sortie((t-0.75)/0.5); g.save(); g.globalAlpha=a*0.86; g.textAlign="center"; g.fillStyle=tc("clair","#ffffff");
+    ajuste(g,String(P.sous_texte),700,64,W*0.74,"texte"); g.fillText(String(P.sous_texte),W/2,y0+n*haut+40+(1-a)*30); g.restore(); }
 }
 cam.fov=30; caleFond(20);                                  // longue focale : le verre déforme le texte sans l'écraser
 const anneau=P.forme==="anneau";

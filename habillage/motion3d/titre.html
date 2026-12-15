@@ -38,7 +38,7 @@ const cle=new THREE.DirectionalLight(0xffffff,1.5); cle.position.set(-2.5,5,14);
 Object.assign(cle.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:1,far:40}); cle.shadow.radius=9; cle.shadow.bias=-0.0006; scene.add(cle);
 scene.add(new THREE.AmbientLight(0xffffff,0.25));
 const font=new Font(new TTFLoader().parse(await (await fetch("police_titre.ttf")).arrayBuffer()));
-const A=new THREE.Color(CFG.acc);
+const A=new THREE.Color(P.v?.acc||CFG.acc);
 const DEG={ballon:[['#ffffff','#b9c8e6'],['#fff01a','#ff8a00']],glitch:[['#ffffff','#9aa6ff'],['#8dfcff','#009dff']],wtf:[['#d2a8ff','#6a22d8'],['#ffe14a','#ff9500']],frigo:[['#fffaf0','#f0cf9c'],['#ffb02e','#e24a00']]};
 const COTE={ballon:[0x33405e,0xb86a00],glitch:[0x3a2aa8,0xff2e88],wtf:[0x5a1fc0,0xe08a00],frigo:[0xc79a62,0xb84a00]};
 const V=P.v||{}; if(V.deg) DEG[ST]=V.deg; if(V.cote) COTE[ST]=V.cote; if(V.trait) CFG.trait=V.trait;      // variante de matière proposée au créateur

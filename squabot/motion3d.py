@@ -224,8 +224,14 @@ def objets(m, sujet=""):
 
 
 
-def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False, nobjets=0, lieu="", sport_decor=""):
+def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False, nobjets=0, lieu="", sport_decor="", *, charte=None):
     p = {k: v for k, v in m.items() if k not in ("modele", "objets", "decor")}
+    p.pop("__charte", None)
+    palette = None
+    if charte:
+        couleur, fond = charte["accent"], charte["encre"]
+        roles = ("clair", "accent", "encre", "bandeau", "police_titre", "police_texte")
+        palette = {cle: charte[cle] for cle in roles}
     if image: p["__fond"] = 1
     if nobjets: p["__objets"] = nobjets
     if lieu in DECORS: p["__decor"] = lieu
@@ -233,10 +239,10 @@ def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False, nobjets=0, li
     if m["modele"] in ("verre", "texte3d"): p["texte"] = _lignes(str(p.get("texte") or ""), 8 if m["modele"] == "verre" else 7)
     libs = "".join(f'<script src="{l}"></script>' for l in LIBS.get(m["modele"], ()))
     return ((GABARITS / "page.html").read_text().replace("__LIBS__", libs).replace("__DECOR_JS__", (GABARITS / "decors.js").read_text()).replace("__SCENE__", (GABARITS / f"{m['modele']}.js").read_text()).replace("__PARAMS__", json.dumps(p, ensure_ascii=False).replace("</", "<\\/"))
-            .replace("__ACCENT__", couleur).replace("__FOND__", fond).replace("__DUREE__", f"{float(duree):.2f}"))
+            .replace("__PALETTE__", json.dumps(palette, ensure_ascii=False).replace("</", "<\\/")).replace("__ACCENT__", couleur).replace("__FOND__", fond).replace("__DUREE__", f"{float(duree):.2f}"))
 
 
-def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, controle=True, sujet="", theme="", sport_defaut=""):
+def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, controle=True, sujet="", theme="", sport_defaut="", *, charte=None):
     """Rend le plan 3D en mp4 vertical. → chemin, ou None (le plan retombe alors sur son clip)."""
     from .habillage_html import outil, ICI
     outils = outil()
@@ -256,7 +262,12 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
         shutil.copy(nm / "d3/dist/d3.min.js", projet / "d3.min.js"); shutil.copy(nm / "topojson-client/dist/topojson-client.min.js", projet / "topojson-client.min.js")
         (projet / "atlas.js").write_text("var ATLAS=" + (nm / "world-atlas/countries-110m.json").read_text() + ";")
     police = next(iter(sorted((ICI / "polices").glob("InterDisplay-Black.otf"))), None) or next(iter(sorted((ICI / "polices").glob("*.ttf"))))
-    shutil.copy(police, projet / "police.otf")
+    if charte:
+        _police_titre(None, projet / "police-volume.ttf", (charte["police_titre"], 900, True))
+        shutil.copy(ICI / "polices" / charte["police_titre"], projet / "police.otf")
+        shutil.copy(ICI / "polices" / charte["police_texte"], projet / "police-texte.otf")
+    else:
+        shutil.copy(police, projet / "police.otf")
     avec = bool(image) and Path(str(image)).exists()                   # image du clip voisin : fond flouté, le plan 3D reste dans le décor de la vidéo
     if avec: subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(image), "-vf", "scale=540:-2", "-frames:v", "1", str(projet / "fond.jpg")]); avec = (projet / "fond.jpg").exists()
     # 10/12 (essai Yamal, image regardée) : le verre écrit son titre sur la toile de fond ; derrière un décor 3D (tribunes)
@@ -265,7 +276,7 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
     objs = objets(m, sujet)                                            # ballon, trophée, burger, manette… : le décor parle du sujet
     for i, f in enumerate(objs): shutil.copy(f, projet / f"obj{i}.png")
     (projet / "index.html").write_text(page(m, duree, couleur, fond, avec, len(objs), lieu,
-                (sport_defaut if sport_defaut in {n for n, _ in SPORTS} else sport(sujet, sport_defaut)) if lieu == "stade" else ""))
+                (sport_defaut if sport_defaut in {n for n, _ in SPORTS} else sport(sujet, sport_defaut)) if lieu == "stade" else "", charte=charte))
     try:
         r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
                            capture_output=True, text=True, cwd=outils, timeout=900)
@@ -549,6 +560,13 @@ def choisir_variante(style, zone=None, rang=0):
 # 12/12 : le style de titre est l'identité de la chaîne, lue dans sa fiche (clé marque, niche.marque).
 MAX_TITRES = 3                                                         # ~50 s de calcul par titre
 
+def variante_charte(c):
+    """Matière du titre transparent : aucune palette d'essai étrangère à la charte."""
+    return {"acc":c["accent"], "trait":c["encre"], "cote":[c["encre"], c["bandeau"]],
+            "deg":[[c["clair"], c["clair"]], [c["accent"], c["bandeau"]]],
+            "emis":[c["encre"], c["accent"]], "face":.13, "ei":.19}
+
+
 def preparer_titres(v, plans, dossier, fond=None):
     """Essai (SQUABOT_ESSAI_STYLE) : rend en volume l'accroche et jusqu'à 2 autres titres ; le plan reçoit `_titre3d` et
     l'habillage ne pose plus son titre plat. Sans effet hors essai ou si le rendu échoue."""
@@ -556,6 +574,8 @@ def preparer_titres(v, plans, dossier, fond=None):
     from . import niche
     style = niche.marque(v.get("compte"))
     if not os.environ.get("SQUABOT_ESSAI_STYLE") or not style: return []
+    from .habillage_html import charte_motion
+    charte = charte_motion(v["compte"])
     faits = []
     for i, p in enumerate(plans):
         if len(faits) >= MAX_TITRES: break
@@ -568,7 +588,9 @@ def preparer_titres(v, plans, dossier, fond=None):
         if haut is None and fond: haut = hauteur_libre(fond, debut, duree)
         zone = couleur_zone(fond, debut, haut) if fond else None
         mov = titre(style, txt, duree, Path(dossier) / f"titre3d_{i}", fort=fort, haut=haut, deja=debut < 0.1,
-                    variante=choisir_variante(style, zone, len(faits)), ouverture=not faits and debut < 1.0)
+                    variante=variante_charte(charte) if charte else choisir_variante(style, zone, len(faits)),
+                    police=(charte["police_titre"], 900, TITRES[style][2]) if charte else None,
+                    ouverture=not faits and debut < 1.0)
         if mov:
             c = (0.5 - (0.3 if haut is None else haut)) * 1920        # centre du bloc de titre, en px
             p["_titre3d"] = str(mov); p["_titre3d_bande"] = (debut, debut + duree, c - 350, c + 350); faits.append((mov, debut))

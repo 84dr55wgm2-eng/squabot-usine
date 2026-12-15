@@ -363,11 +363,12 @@ def _depuis_charte(c):
         bandeau, texte_bandeau = c.get("bandeau", accent), c.get("texte_bandeau", clair)
         fort_titre = c.get("accent_titre", accent)
         pt, px = c["police_titre"], c.get("police_texte", c["police_titre"])
+        taille_sous = int(c.get("taille_sous", 70))
         contour = float(c.get("contour", 3)); relief = int(c.get("relief", 5)); incl = float(c.get("inclinaison", 0))
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None
     if not all(COULEUR.fullmatch(str(x)) for x in (clair, accent, encre, bandeau, texte_bandeau, fort_titre)): return None
-    if not all((ICI / "polices" / f).exists() for f in (pt, px)) or not 0 < contour <= 6: return None
+    if not all(isinstance(f,str) and Path(f).name == f and (ICI / "polices" / f).is_file() for f in (pt, px)) or not 0 < contour <= 6 or not 32 <= taille_sous <= 180: return None
     polices = {"ChT": (pt, "font-weight:100 1000")} if pt == px else {"ChT": (pt, "font-weight:100 1000"), "ChX": (px, "font-weight:100 1000")}
     ft, fx = "ChT", ("ChT" if pt == px else "ChX")
     casse = "uppercase" if c.get("titre_majuscules", True) else "none"
@@ -380,12 +381,13 @@ def _depuis_charte(c):
 .titre span.b{{font:900 {int(c.get('taille_titre', 110))}px/0.95 {ft},sans-serif;text-transform:{casse};color:{clair};
   -webkit-text-stroke:{contour:g}px {encre};text-shadow:{_relief(encre, relief)}{lueur}}}
 .titre span.b i{{color:{fort_titre};font-size:1.18em;line-height:.85}}
-.sous .boite{{font:800 {int(c.get('taille_sous', 70))}px/1.06 {fx},sans-serif;color:{clair};-webkit-text-stroke:{min(contour, 3):g}px {encre};
+.sous .boite{{font:800 {taille_sous}px/1.06 {fx},sans-serif;color:{clair};-webkit-text-stroke:{min(contour, 3):g}px {encre};
   text-shadow:0 4px 0 {encre},0 8px 18px rgba(0,0,0,.55){lueur}}}
 .sous .boite span.cle{{color:{accent};font-weight:900}}"""
     st = _identite(polices, css, accent, encre)
     st["calque_2027"] = dict(clair=clair, accent=accent, encre=encre, bandeau=bandeau,
                             police_titre=pt, police_texte=px)
+    st["taille_sous_charte"] = taille_sous
     st["mots_max"] = int(c.get("mots_max", 4))
     return st
 
@@ -402,6 +404,11 @@ def style_chaine(compte, defaut):
             return cle
         print(f"  charte de {compte} invalide : style d'avant gardé", flush=True)
     return style_essai(compte, defaut)
+
+
+def charte_motion(compte):
+    """Contrat couleurs/polices partagé avec les scènes autonomes, absent sans vraie charte."""
+    return STYLES[style_chaine(compte, "net")].get("calque_2027")
 
 
 def _est_cle(w, cles):
@@ -633,8 +640,16 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             if any(q.get("type") == "score" and q.get("_debut", 0) <= a < q.get("_fin", 0) for q in plans):
                 y = max(y, 1250)                     # 05/12 (Yamal) : sous le tableau de score, jamais dedans (texte-sur-texte)
             y = y_3d(plans, a) or y                 # 10/12 : pendant un plan 3D, la hauteur libre de ce modèle
-            y = y_libre(y, a, zones)                # 12/12 : jamais sur notre fiche, notre compteur ou notre titre
             k = next((q.get("_echelle") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None)
+            taille = st.get("taille_sous_charte")
+            lignes = 1 + len(" ".join(mots[i]["w"] for i in idx)) // 20
+            if taille:
+                k = None  # Déplacer et protéger l'emprise à la taille de la charte, sans écraser les lettres.
+                import math
+                demi = math.ceil((lignes * taille * 1.06 + 24) / 2)
+            else:
+                demi = 105
+            y = y_libre(y, a, zones, demi=max(105, demi))
             if k and st.get("mot_fort"): k = max(float(k), 0.92)      # 12/12 (essai n° 1 regardé) : contour fin + réduction à 70 % = sous-titres illisibles
             pos = ";".join(x for x in (f"top:{y}px" if y != 960 else "", f"transform:translateY(-50%) scale({k})" if k else "") if x)
             pos = f' style="{pos}"' if pos else ""
@@ -645,8 +660,8 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             corps.append(f'<div class="sous {classe}" id="g{g}"{pos}><span class="boite"{coul}>{spans}</span></div>')
             b = min(b, b - 0.066) if g + 1 < len(groupes) else b       # le suivant arrive 2 images en avance : jamais 2 boîtes à la fois
             js.append(f'tl.set("#g{g}",{{opacity:1}},{max(0, a - 0.066):.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')   # changement sec, 2 images en avance
-            lignes = 1 + len(" ".join(mots[i]["w"] for i in idx)) // 20
-            sous.append((round(max(0, a - 0.066), 2), round(b, 2), int(y), int((lignes * 84 * (float(k) if k else 1.0) + 24) / 2)))
+            if not taille: demi = int((lignes * 84 * (float(k) if k else 1.0) + 24) / 2)
+            sous.append((round(max(0, a - 0.066), 2), round(b, 2), int(y), demi))
             continue
         if bas_css is not None:                      # styles « mot à mot » : boîte collée en bas (bottom en CSS)
             lignes = 1 + len(" ".join(mots[i]["w"] for i in idx)) // 20

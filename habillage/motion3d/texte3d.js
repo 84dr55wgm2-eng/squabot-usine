@@ -14,8 +14,8 @@ for(let li=0;li<lignes.length;li++){ const mots=lignes[li], fort=FORT&&mots.incl
   rang.forEach(m=>m.userData.x-=x/2); lmax=Math.max(lmax,x); }
 bloc.scale.setScalar(Math.min(1,7.0/lmax));                           // jamais plus large que l'écran
 const hb=lignes.length*interl*Math.min(1,7.0/lmax); const sous=panneau(7.2,0.9); sous.position.set(0,-hb/2-0.9,0.5); scene.add(sous);
-{ const {c,g,t}=sous.userData; g.textAlign="center"; g.textBaseline="middle"; g.fillStyle="#ffffff"; g.shadowColor="rgba(0,0,0,0.6)"; g.shadowBlur=16;
-  const tx=String(P.sous_texte||""); if(tx){ajuste(g,tx,700,120,c.width*0.94); g.fillText(tx,c.width/2,c.height/2);} t.needsUpdate=true; }
+{ const {c,g,t}=sous.userData; g.textAlign="center"; g.textBaseline="middle"; g.fillStyle=tc("clair","#ffffff"); g.shadowColor=tcA("encre",0.6,"rgba(0,0,0,0.6)"); g.shadowBlur=16;
+  const tx=String(P.sous_texte||""); if(tx){ajuste(g,tx,700,120,c.width*0.94,"texte"); g.fillText(tx,c.width/2,c.height/2);} t.needsUpdate=true; }
 // formes abstraites de la même matière qui flottent au-dessus et en dessous : le cadre vertical n'est jamais vide
 const POS={x:[-2.9,2.7,0.4,-2.4,2.9,-0.3],y:[0.6,2.2,1.6,2.6,0.4,3.4],z:[-1,-2.5,0.5,-1.5,-0.5,-3]};
 const SEUL=!DECOR;          // dans un décor, rien d'ajouté autour du texte : le lieu suffit, l'image reste lisible
@@ -23,7 +23,7 @@ const formes=(!SEUL?[]:OBJ.length?[0,1,2,3,4,5].map(i=>objet(i,[2.3,1.7,1.9,1.6,
   :[new THREE.TorusGeometry(0.62,0.24,32,64),new THREE.SphereGeometry(0.6,48,32),new THREE.CapsuleGeometry(0.34,0.8,16,32),new THREE.TorusKnotGeometry(0.45,0.16,128,24),new THREE.IcosahedronGeometry(0.62,0),new THREE.ConeGeometry(0.55,1.0,48)]
     .map((g2,i)=>new THREE.Mesh(g2,i%3===1?laque(new THREE.Color(ACC),{emissive:new THREE.Color(ACC),emissiveIntensity:0.2}):matiere(mat))))
   .map((m,i)=>{const haut=i%2===0; m.userData={x:POS.x[i],y:(haut?1:-1)*(hb/2+2.0+POS.y[i]),z:POS.z[i],i,plat:OBJ.length>0}; scene.add(m); return m;});
-const sol=new THREE.Mesh(new THREE.CircleGeometry(9,64),new THREE.MeshPhysicalMaterial({color:0x08080c,metalness:0.6,roughness:0.28,transparent:true,opacity:0.0}));
+const sol=new THREE.Mesh(new THREE.CircleGeometry(9,64),new THREE.MeshPhysicalMaterial({color:tc("encre",0x08080c),metalness:0.6,roughness:0.28,transparent:true,opacity:0.0}));
 S.rendre=t=>{
   peindreFond(t);
   lettres.forEach(m=>{ const u=m.userData, a=ressort((t-0.08-u.n*0.055)/0.75), b=cl((t-0.08-u.n*0.055)/0.3);
