@@ -92,6 +92,29 @@ son. Puis total /100. Liste les 3 défauts les plus graves avec la seconde exact
 JSON : {"notes": {...}, "total": <n>, "defauts": [{"t": <s>, "quoi": "...", "corriger": "..."}]}"""
 
 
+def bandes(f, deb=0.0):
+    """Bandes noires incrustées dans le clip (cropdetect sur 2 s) : « crop=w:h:x:y » si elles mangent plus de 6 % de l'image, sinon None."""
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "info", "-ss", f"{deb:.2f}", "-i", str(f), "-t", "2", "-vf", "cropdetect=24:2:0",
+                        "-f", "null", "-"], capture_output=True, text=True, timeout=120).stderr
+    m = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r)
+    if not m: return None
+    w, h, x, y = map(int, m[-1])
+    p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0",
+                        str(f)], capture_output=True, text=True).stdout.strip().split(",")
+    W, H = int(p[0]), int(p[1])
+    if w * h >= 0.94 * W * H or w < 64 or h < 64: return None
+    return f"crop={w}:{h}:{x}:{y}"
+
+
+def masquer(vf, masques):
+    """Flou fort sur les zones [x0, y0, x1, y1] (fractions de l'écran final) : textes incrustés d'origine."""
+    for k, (x0, y0, x1, y1) in enumerate(masques or []):
+        x, y = int(LARG * x0) // 2 * 2, int(HAUT * y0) // 2 * 2
+        w, h = max(2, int(LARG * (x1 - x0)) // 2 * 2), max(2, int(HAUT * (y1 - y0)) // 2 * 2)
+        vf += f",split[m{k}a][m{k}b];[m{k}b]crop={w}:{h}:{x}:{y},boxblur=28:3[m{k}c];[m{k}a][m{k}c]overlay={x}:{y}"
+    return vf
+
+
 def assembler(plans, ph, clips, voix, d):
     segs = []
     for k, p in enumerate(ph):
@@ -102,7 +125,13 @@ def assembler(plans, ph, clips, voix, d):
         deb = max(0.0, min(deb, max(0.0, dc - dur)))
         x0 = min(1.0, max(0.0, float(pl.get("x", 0.5)))); x1 = min(1.0, max(0.0, float(pl.get("x_fin", x0))))
         cx = f"({x0}+({x1}-{x0})*t/{dur:.2f})"
-        vf = (f"scale=-2:{HAUT},crop={LARG}:{HAUT}:'max(0,min(iw-{LARG},{cx}*iw-{LARG}/2))':0,setsar=1,fps=30")
+        bd = bandes(f, deb)
+        vf = (f"{bd + ',' if bd else ''}scale=-2:{HAUT},crop={LARG}:{HAUT}:'max(0,min(iw-{LARG},{cx}*iw-{LARG}/2))':0,setsar=1,fps=30")
+        if bd and "scale=-2" in vf:   # clip encadré plus étroit que 9:16 : remplir en largeur
+            vf = vf.replace(f"scale=-2:{HAUT}", f"scale='if(gt(iw/ih,{LARG}/{HAUT}),-2,{LARG})':'if(gt(iw/ih,{LARG}/{HAUT}),{HAUT},-2)'", 1)
+            vf = vf.replace(f"crop={LARG}:{HAUT}:'max(0,min(iw-{LARG},{cx}*iw-{LARG}/2))':0",
+                            f"crop={LARG}:{HAUT}:'max(0,min(iw-{LARG},{cx}*iw-{LARG}/2))':'(ih-{HAUT})/2'", 1)
+        vf = masquer(vf, pl.get("masques"))
         if dc < dur: vf = f"tpad=stop_mode=clone:stop_duration={dur - dc + 0.1:.2f}," + vf
         out = d / f"s{k:02d}.mp4"
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{deb:.2f}", "-i", str(f), "-t", f"{dur:.2f}", "-an",
@@ -121,7 +150,7 @@ def sous_titres(mots, segs, d):
     tete = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, "
             "PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, "
             "Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-            "Style: ST,Anton,92,&H00FFFFFF,&H00FFFFFF,&H000D0D0D,&H00000000,1,0,0,0,100,100,0,0,1,7,0,2,60,60,560,1\n"
+            "Style: ST,Anton,112,&H00FFFFFF,&H00FFFFFF,&H000D0D0D,&H00000000,1,0,0,0,100,100,0,0,1,7,0,2,60,60,420,1\n"
             "Style: HB,Anton,110,&H000D0D0D,&H000D0D0D,&H00D6E6EF,&H00D6E6EF,1,0,0,0,100,100,1,-2,3,22,0,8,80,80,230,1\n\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     ev = []

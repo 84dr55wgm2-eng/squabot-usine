@@ -39,3 +39,22 @@ def test_envoi_gemini_mesure(tmp_path):
     assert [f.name for f in p] == ["c0-360.mp4", "c1-360.mp4", "c3-360.mp4"]
     assert sum(f.stat().st_size for f in p) <= 12 * 1024 * 1024
     assert tp.ENVOI_MAX <= 12 * 1024 * 1024
+
+
+def _luma(mp4, y, h):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(mp4), "-frames:v", "1", "-vf", f"crop=1080:{h}:0:{y},scale=1:1,format=gray",
+                        "-f", "rawvideo", "-"], capture_output=True)
+    return r.stdout[0]
+
+
+def test_bandes_noires_coupees_et_masque(tmp_path):
+    """Un clip vertical déjà encadré de noir remplit tout l'écran ; une zone « masque » est floutée."""
+    clip = tmp_path / "c1.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=1080x608:rate=30", "-t", "3",
+                    "-vf", "pad=1080:1920:0:656:black", str(clip)], check=True)
+    voix = tmp_path / "v.ogg"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", str(voix)], check=True)
+    ph = [{"texte": "a", "de": 0.0, "a": 1.0}]
+    brut, _ = tp.assembler([{"phrase": 0, "clip": "c1", "debut": 0.5, "masques": [[0, 0, 1, 0.1]]}], ph, {"c1": clip}, voix, tmp_path)
+    assert _luma(brut, 200, 200) > 30          # plus de bande noire en haut de l'écran
+    assert tp.bandes(clip, 0.5) is not None
