@@ -2,7 +2,7 @@ name: Questions à Gemini (clé du bot)
 # Secours quand l'appli Gemini est à sa limite : répond aux questions déposées dans organisation/questions/ du dépôt
 # privé, par la clé Gemini gratuite. Le journal n'affiche que des nombres.
 on:
-  schedule: [{cron: "7,22,37,52 * * * *"}]
+  schedule: [{cron: "*/5 * * * *"}]
   workflow_dispatch:
 permissions: {contents: read}
 concurrency: {group: question-gemini, cancel-in-progress: false}
