@@ -2739,11 +2739,14 @@ def test_atelier_invente_des_effets():
     assert hasattr(ae, "inventer") and hasattr(ae, "voulus") and hasattr(ae, "inspirations")
 
 
-def test_titre_morceau_de_json():
+def test_titre_morceau_de_json(monkeypatch):
     """09/12 (créateur : « jamais ce genre d'erreur ») : Story2fou a publié le titre « formule_accroche": "question »
-    (liste de titres JSON mal réparée). Le tournoi écarte ces candidats et le contrôle bloque un tel titre."""
+    (liste de titres JSON mal réparée). Le tournoi écarte ces candidats et le contrôle bloque un tel titre.
+    15/12 (Dot) : le juge IA du tournoi est doublé, le test ne sort plus sur le réseau."""
     from squabot.qualite import titre_casse
-    from squabot import emballage
+    from squabot import emballage, llm
+    def _pas_de_reseau(*a, **k): raise RuntimeError("juge doublé dans le test")
+    monkeypatch.setattr(llm, "demander", _pas_de_reseau)
     assert titre_casse('formule_accroche": "question')
     assert titre_casse('Titre A", "Titre B"],')
     assert not titre_casse("PSG : un seul tir cadré, un point à Villa Park")
