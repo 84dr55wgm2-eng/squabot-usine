@@ -21,7 +21,7 @@ jobs:
           path: donnees
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
-      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt pytest pyflakes
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q -r requirements.txt pytest pyflakes librosa
       # 13/12 (leçon lecons-poussees-dans-l-ordre) : la leçon gelée ici arrive dans le dépôt privé quelques secondes après ;
       # sans attendre, la suite la « restaure » et la garde du conftest voit lecons.yaml modifié → rouge à tort.
       - name: Données privées à jour (leçons gelées)
