@@ -187,15 +187,17 @@ def mesurer(fond, plans, duree):
     ys, prec = {}, None
     for i, p in enumerate(plans):
         a, b = p.get("_debut", 0), p.get("_fin", 0)
-        if b - a < 0.3: continue
+        p.pop("_y_titre", None)
+        p["_visages"] = []
+        if b <= a: continue
         cout = {n: 0.0 for n in BANDES}; lus, taille, tetes = [], None, []
         for u in (0.2, 0.5, 0.8):
             fr = _image(cap, a + u * (b - a))
             if fr is None: continue
             bo = textes(fr) if _OCR is not False else []; lus.append(bo); taille = fr.shape[:2]
-            if p.get("texte") and _VISAGES is not False: tetes.append(visages(fr))
+            if _VISAGES is not False: tetes.append(visages(fr))
             for n, c in cout_bandes(fr, boites=bo).items(): cout[n] += c / 3
-        if p.get("texte") and not p.get("_y3d"):
+        if (p.get("texte") or p.get("grand")) and not p.get("_y3d"):
             # 14/12 (leçon titre-voit-la-tete) : le mot-clé n'est plus qu'un flash (1,2 s ; 1,8 s pour l'accroche) ;
             # on cherche les têtes pendant ce flash, comme le contrôle (silhouettes), pas seulement les visages de face
             for u in (0.25, 0.9):
@@ -203,12 +205,20 @@ def mesurer(fond, plans, duree):
                 fr = _image(cap, tf)
                 if fr is None: continue
                 tetes.append(visages_et_tetes(fr)); taille = taille or fr.shape[:2]
-        if p.get("texte") and taille and not p.get("_y3d"):      # notre titre ne se pose jamais sur un texte du clip
+        if taille:
+            h, w = taille
+            p["_visages"] = sorted({(int(x*1080/w), int(y*H/h), int((x+l)*1080/w), int((y+r)*H/h))
+                                    for image in tetes for x, y, l, r in image})
+        if (p.get("texte") or p.get("grand")) and taille and not p.get("_y3d"):      # notre titre ne se pose jamais sur un texte du clip
             yt = place_du_titre(lus, *taille, visages_par_image=tetes)
+            if p["_visages"]:
+                from .qualite import hauteur_libre
+                obstacles = [(y - 20, bas + 20) for _, y, _, bas in p["_visages"]]
+                yt = hauteur_libre(yt or 210, 340, obstacles, minimum=150)
             if yt:
                 p["_y_titre"] = yt
-                if yt + TITRE_HAUT > BANDES["haut"] - DEMI: cout["haut"] += 2.0      # … ni notre sous-titre sur notre titre
-                if yt + TITRE_HAUT > BANDES["mi-haut"] - DEMI: cout["mi-haut"] += 2.0
+                for nom, centre in BANDES.items():
+                    if centre + DEMI > yt and centre - DEMI < yt + 340: cout[nom] += 2.0
         # le milieu reste préféré : on n'en sort que s'il cache nettement plus que l'autre choix
         meilleur = min(cout, key=cout.get)
         if meilleur != "milieu" and cout["milieu"] < cout[meilleur] * 1.35 + 0.04: meilleur = "milieu"

@@ -410,3 +410,48 @@ def textes_sources(v):
                 for p in json.loads(fx.read_text()): _TWEETS[str(p.get("id"))] = p.get("texte") or ""
             except Exception: pass
     return " ".join(_TWEETS.get(i, "") for i in ids)
+
+
+def hauteur_libre(haut, taille, obstacles, minimum=80, maximum=1700):
+    """Bord supérieur libre le plus proche, ou None si aucun intervalle ne suffit."""
+    import math
+    candidats = {minimum, maximum - taille, haut}
+    for a, b in obstacles:
+        candidats.update((math.floor(a - taille), math.ceil(b)))
+    return min((y for y in candidats if minimum <= y <= maximum - taille
+                and all(y + taille <= a or y >= b for a, b in obstacles)),
+               key=lambda y: (abs(y - haut), y), default=None)
+
+
+def corriger_rectangles(rectangles, fixes):
+    """Boîtes (début, fin, gauche, haut, droite, bas) en px. Priorité aux sous-titres."""
+    poses = list(fixes)
+    corrections = {}
+    priorite = {"g": 1, "t": 2, "c": 2}
+    for nom in sorted(rectangles, key=lambda n: priorite.get(n[0], 0)):
+        d, f, x, y, droite, bas = rectangles[nom]
+        obstacles = [(h - 20, b + 20) for a, z, g, h, r, b in poses
+                     if d < z and f > a and x < r and droite > g]
+        delta = 0
+        if nom[0] in priorite:
+            libre = hauteur_libre(y, bas - y, obstacles)
+            if libre is None and nom.startswith(("t", "c")):
+                corrections[nom] = None
+                continue
+            if libre is not None:
+                delta = libre - y
+                if delta: corrections[nom] = delta
+        poses.append((d, f, x, y + delta, droite, bas + delta))
+    return corrections, poses
+
+
+def rectangle_calque(mov, largeur, hauteur):
+    """Union des pixels visibles de chaque image, entrée et sortie comprises."""
+    import subprocess
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "info", "-i", str(mov),
+                        "-vf", f"alphaextract,scale={largeur}:{hauteur},format=gray,bbox=min_val=16", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    boites = [tuple(map(int, m)) for m in re.findall(r"x1:(\d+) x2:(\d+) y1:(\d+) y2:(\d+)", r.stderr)]
+    if r.returncode or not boites: return 0, 0, largeur, hauteur
+    x, r, y, b = zip(*boites)
+    return min(x), min(y), max(r)+1, max(b)+1

@@ -224,31 +224,32 @@ def _couleur_eclat(mp4, t):
 
 
 CARTE_VUE = (97, 289)                    # ce que la carte occupe vraiment dans son calque de 400 px (mesuré sur l'image)
-CARTE_Y = (1152, 1010, 1300, 860, 620)   # hauteurs possibles du calque, de la préférée (sous l'action) à la dernière
+CARTE_Y = (1152, 1010, 1300, 860, 620, 360, 120)   # hauteurs possibles du calque, de la préférée (sous l'action) à la dernière
 
 
 DEMI_SOUS = 60                           # demi-hauteur d'un sous-titre d'une ligne quand sa vraie boîte n'est pas connue
 
 
-def hauteur_carte(plans, a, b, marge=75, sous=None, zones=None):
-    """11/12 (image regardée en grand : la carte « J'aime » posée SUR le sous-titre « NEUF CENT ») : la carte prend la
-    première hauteur dont la partie visible reste à plus de `marge` px de tout sous-titre affiché pendant qu'elle est là.
-    12/12 (Lloris, Antonelli, Bakole : carte encore posée sur les sous-titres) : la hauteur du plan (`_y`) n'est pas
-    toujours celle du sous-titre : pendant un plan 3D, sous un score ou à côté de notre fiche, l'habillage le déplace.
-    `sous` = les VRAIES boîtes posées par l'habillage [(début, fin, centre y, demi-hauteur)] ; `zones` = nos propres
-    éléments [(début, fin, y haut, y bas)] (fiche, compteur, titre), que la carte ne couvre pas non plus.
-    Rien de libre : la hauteur la plus éloignée de tout. → y du calque."""
-    if sous: boites = [(y - d, y + d) for s, e, y, d in sous if s < b and e > a]
+def hauteur_carte(plans, a, b, marge=75, sous=None, zones=None, vue=CARTE_VUE, hauteur=400):
+    """Y du calque ou None si aucune position ne respecte les marges.
+    Les sous-titres (début, fin, centre, demi-hauteur) priment sur la bande du plan.
+    Les autres zones (début, fin, haut, bas) gardent 20 px de marge.
+    Les bornes de la partie visible du calque sont relatives à son origine.
+    """
+    if sous is not None: boites = [(y - d, y + d) for s, e, y, d in sous if s < b and e > a]
     else: boites = [((q.get("_y") or 960) - DEMI_SOUS, (q.get("_y") or 960) + DEMI_SOUS) for q in plans or []
                     if q.get("_debut") is not None and q.get("_fin") is not None
                     and q["_debut"] < b and q["_fin"] > a and q.get("type") not in ("titre", "fiche")]
     nos = [(h, bb) for d, f, h, bb in zones or [] if d < b and f > a]
     def ecart(y, bs):                    # px entre la partie visible de la carte et la boîte la plus proche (< 0 : dessus)
-        haut, bas = y + CARTE_VUE[0], y + CARTE_VUE[1]
+        haut, bas = y + vue[0], y + vue[1]
         return min((max(h - bas, haut - bb) for h, bb in bs), default=10 ** 6)
-    libre = next((y for y in CARTE_Y if ecart(y, boites) >= marge and ecart(y, nos) >= 20), None)
-    if libre is not None: return libre
-    return max(CARTE_Y, key=lambda y: (min(ecart(y, boites) - marge, ecart(y, nos) - 20), -CARTE_Y.index(y)))
+    def possible(y):
+        return 0 <= y <= 1920 - hauteur and 80 <= y + vue[0] and y + vue[1] <= 1700 and ecart(y, boites) >= marge and ecart(y, nos) >= 20
+    for y in CARTE_Y:
+        if possible(y): return y
+    # Les positions intermédiaires restent possibles, y compris entre deux bandes.
+    return next((y for y in range(1920 - hauteur, -1, -2) if possible(y)), None)
 
 
 def ajouter(mp4, v=None, mots=None):
@@ -263,13 +264,13 @@ def ajouter(mp4, v=None, mots=None):
     b = max(b, min(d, a + 2.2))                  # le temps de voir l'appui et le changement d'état
     fin = b >= d - 0.1
     eclat = _couleur_eclat(mp4, a + T_APPUI)
-    from .rendu import FPS, H
+    from .rendu import FPS
     with tempfile.TemporaryDirectory() as tmp:
         from . import config
         compte = (v or {}).get("compte") or ""
         nom = (config.comptes().get(compte) or {}).get("nom") or compte
         avatar = config.RACINE / "data" / "avatars" / f"{compte}.jpg"
-        carte = calque_carte(t["action"], nom, avatar, b - a, fin, tmp, ident=identite(compte)) if nom else None
+        carte = calque_carte(t["action"], nom, avatar, b - a, fin, tmp, ident=identite(compte, v)) if nom else None
         mov = carte or Path(tmp) / "appel.mov"
         cw, ch = (1080, CARTE_H) if carte else (CW, CH)
         if not carte:                            # secours : l'ancien bouton dessiné
@@ -281,15 +282,24 @@ def ajouter(mp4, v=None, mots=None):
         clic = Path(__file__).resolve().parent.parent / "sons" / "sfx" / "click.mp3"
         ms = int((a + T_APPUI) * 1000)
         # la carte se pose SOUS l'action, au-dessus des sous-titres (avant : en plein milieu de l'image, sur l'action)
-        zones = None
-        try:
-            from .habillage_html import zones_prises
-            zones = zones_prises((v or {}).get("_plans") or [])
-        except Exception: pass
-        y = hauteur_carte((v or {}).get("_plans"), a, b, sous=(v or {}).get("_sous"), zones=zones) if carte else int(H * 0.66) - CH // 2
-        if v is not None and carte:      # gardé dans la fiche : le contrôle vérifie la carte sans réouvrir la vidéo
-            v["appel_pose"] = {"debut": round(a, 2), "fin": round(b, 2), "haut": y + CARTE_VUE[0], "bas": y + CARTE_VUE[1],
-                               "sous": [list(s) for s in (v.get("_sous") or []) if s[0] < b and s[1] > a]}
+        from .qualite import rectangle_calque
+        from .habillage_html import zones_prises, obstacles_fixes
+        plans = (v or {}).get("_plans") or []
+        gauche, haut, droite, bas = rectangle_calque(mov, cw, ch)
+        gauche += (W - cw) // 2
+        droite += (W - cw) // 2
+        rects = (v or {}).get("_rectangles")
+        if rects is None: rects = obstacles_fixes(plans)
+        zones = [(d, f, h, z) for d, f, x, h, r, z in rects if gauche < r and droite > x]
+        if "_rectangles" not in (v or {}): zones.extend(zones_prises(plans))
+        y = hauteur_carte(plans, a, b, sous=(v or {}).get("_sous"), zones=zones, vue=(haut, bas), hauteur=ch)
+        if v is not None: v.pop("appel_pose", None)
+        if y is None:
+            print("  appel facultatif omis : aucune place libre", flush=True)
+            return mp4
+        pose = {"debut": round(a, 2), "fin": round(b, 2), "haut": y + haut, "bas": y + bas,
+                "gauche": gauche, "droite": droite,
+                "sous": [list(s) for s in ((v or {}).get("_sous") or []) if s[0] < b and s[1] > a]}
         filtre = (f"[1:v]setpts=PTS+{a:.3f}/TB[b];[0:v][b]overlay=x=({W}-{cw})/2:y={y}:eof_action=pass:"
                   f"enable='between(t,{a:.3f},{b:.3f})'[v]")
         entrees = ["-i", str(mp4), "-i", str(mov)]
@@ -306,6 +316,7 @@ def ajouter(mp4, v=None, mots=None):
         if r.returncode != 0 or not sortie.exists():
             print("  appel à l'action non posé :", r.stderr[-300:], flush=True); return mp4
         sortie.replace(mp4)
+        if v is not None: v["appel_pose"] = pose
     print(f"  appel : {t['action']} ({'dit' if t['dit'] else 'affiché'}, animé) de {a:.1f} à {b:.1f} s", flush=True)
     # 13/12 (#113) : la position calculée plus haut (haut, bas, sous-titres croisés) n'est plus écrasée par [de, à]
     if v is not None and not isinstance(v.get("appel_pose"), dict): v["appel_pose"] = [round(a, 2), round(b, 2)]
@@ -370,11 +381,13 @@ IDENT = {"fait": "#3f3f3f", "texte_fait": "#ffffff", "pointeur": "", "effet": ""
          "accent": "#cc0000", "bord": "", "police": "Montserrat-ExtraBold.ttf"}
 
 
-def identite(compte):
+def identite(compte, video=None):
     """Identité de la carte pour une chaîne : valeurs du thème par-dessus le style neutre."""
+    theme = ""
     try:
         from . import config
-        th = config.themes().get((config.comptes().get(compte) or {}).get("theme")) or {}
+        theme = (config.comptes().get(compte) or {}).get("theme") or ""
+        th = config.themes().get(theme) or {}
         c = (th.get("style_visuel") or {}).get("carte") or {}
     except Exception: c = {}
     i = {**IDENT, **{k: v for k, v in c.items() if v}}
@@ -384,6 +397,17 @@ def identite(compte):
         if ch.get("accent"): i.update(accent=ch["accent"], fait=ch["accent"], texte_fait=ch.get("encre", i["texte_fait"]))
         if ch.get("police_texte"): i["police"] = ch["police_texte"]
     except Exception: pass
+    if video is not None:
+        univers = str(video.get("univers") or video.get("theme") or "").casefold()
+        theme = str(theme).casefold()
+        sujet = " ".join(str(video.get(k) or "") for k in ("titre", "script", "sujet")).casefold()
+        tchat = "tchat" in (i.get("icones") or {}).values() or re.search(
+            r"\b(t?chat|gaming)\b", f"{i.get('lignes')} {i.get('boutons')}", re.I)
+        # « mode survie », « collection de skins » restent du jeu : seuls les mots propres à l'habillement comptent
+        mode = re.search(r"\b(la mode|mode vestimentaire|vêtements?|textile|streetwear|défilés?|hoodies?|t-shirts?)\b", sujet)
+        if (univers and univers != theme) or (tchat and mode):
+            i = {**IDENT, "accent": i["accent"], "police": i["police"],
+                 "boutons": {"commente": ["Commenter", "À toi !"]}}
     if i["forme"] not in FORMES: i["forme"] = "pilule"
     return i
 

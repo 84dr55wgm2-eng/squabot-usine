@@ -559,6 +559,7 @@ def preparer_titres(v, plans, dossier, fond=None):
     faits = []
     for i, p in enumerate(plans):
         if len(faits) >= MAX_TITRES: break
+        if p.get("_doublon"): continue
         txt = p.get("texte") or (p.get("grand") if p.get("type") == "titre" else "")
         if not txt or p.get("type") in ("fiche", "compteur", "score", "numero") or p.get("_y3d"): continue
         debut = float(p.get("_debut") or 0); duree = max(1.2, min(2.8, float(p.get("_fin") or debut + 2.6) - debut))
@@ -570,7 +571,16 @@ def preparer_titres(v, plans, dossier, fond=None):
         mov = titre(style, txt, duree, Path(dossier) / f"titre3d_{i}", fort=fort, haut=haut, deja=debut < 0.1,
                     variante=choisir_variante(style, zone, len(faits)), ouverture=not faits and debut < 1.0)
         if mov:
-            c = (0.5 - (0.3 if haut is None else haut)) * 1920        # centre du bloc de titre, en px
-            p["_titre3d"] = str(mov); p["_titre3d_bande"] = (debut, debut + duree, c - 350, c + 350); faits.append((mov, debut))
+            from .qualite import rectangle_calque
+            x, y, r, b = rectangle_calque(mov, 1080, 1920)
+            # En cas de collision, laisser le titre HTML déplaçable prendre le relais.
+            if any(x < droite and r > gauche and y < bas + 20 and b > haut_visage - 20
+                   for q in plans if q.get("_debut", 0) < debut + duree and q.get("_fin", 0) > debut
+                   for gauche, haut_visage, droite, bas in q.get("_visages", [])):
+                continue
+            p["_titre3d"] = str(mov)
+            p["_titre3d_bande"] = (debut, debut + duree, y, b)
+            p["_titre3d_x"] = (x, r)
+            faits.append((mov, debut))
     if faits: print(f"  titres en volume : {len(faits)} rendu(s)", flush=True)
     return faits
