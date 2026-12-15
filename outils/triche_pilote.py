@@ -3,7 +3,7 @@
    habillage) en un seul JSON ; 2) ffmpeg exécute à 100 % (coupes, recadrage, mise à l'échelle, voix, sous-titres) ;
 3) Gemini juge le résultat sur la grille /100. Rien n'est publié : tout part en artefact.
 Entrées (env) : VIDEO_ID, MEDIAS (dossier des clips), SQUABOT_DONNEES. Sortie : triche-sortie/."""
-import base64, json, os, re, subprocess, sys, tempfile
+import base64, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -35,7 +35,7 @@ def duree(f):
 
 def leger(f, d):
     out = d / (f.stem + "-360.mp4")
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(f), "-vf", "scale=-2:360", "-c:v", "libx264", "-crf", "32",
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(f), "-t", "30", "-vf", "scale=-2:288,fps=12", "-c:v", "libx264", "-crf", "34",
                     "-preset", "veryfast", "-c:a", "aac", "-ac", "1", "-b:a", "48k", str(out)], check=True, timeout=300)
     return out
 
@@ -54,7 +54,11 @@ def appeler(parts, maxtok=8000):
                 d = json.loads(t[t.find("{"): t.rfind("}") + 1]); d["modele"] = m
                 return d
             except Exception as e:
-                err = f"{m} : {str(e)[:100]}"; print("  gemini", err, flush=True)
+                corps_err = ""
+                try: corps_err = e.read().decode()[:200]
+                except Exception: pass
+                err = f"{m} : {str(e)[:80]} {corps_err}"; print("  gemini", err, flush=True)
+                if "429" in str(e): time.sleep(30)
     raise RuntimeError(err)
 
 
@@ -133,7 +137,8 @@ def main():
     vid = os.environ["VIDEO_ID"]; base = Path(os.environ.get("SQUABOT_DONNEES", "donnees")) / "data" / "videos" / vid
     fiche = json.loads((base / "video.json").read_text()); mots = json.loads((base / "mots.json").read_text())["mots"]
     voix = base / "voix.ogg"
-    clips = {f.stem: f for f in sorted(Path(os.environ.get("MEDIAS", "medias")).rglob("*.mp4"))}
+    tous = sorted(Path(os.environ.get("MEDIAS", "medias")).rglob("*.mp4"), key=lambda f: (f.stem not in str(fiche.get("sources")), f.name))
+    clips = {f.stem: f for f in tous[:int(os.environ.get("MAX_CLIPS") or 6)]}   # 15/12 : 20 clips d'un coup = 429
     if not clips: raise SystemExit("aucun clip")
     ph = phrases(fiche["script"], mots)
     d = Path(tempfile.mkdtemp())
