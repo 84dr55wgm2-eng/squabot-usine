@@ -11361,3 +11361,16 @@ def test_atelier_vert_qui_ne_fabrique_rien():
     ident = "2026-12-15-temoin-prive"
     sortie = json.dumps(publier_lot([ident], "cle-synthetique"))
     assert ident not in sortie and "temoin" not in sortie and "cle-synthetique" not in sortie
+
+
+def test_gemini_envoi_mesure(tmp_path):
+    """15/12 (429 sur toutes les clés) : l'envoi vidéo à Gemini est dimensionné avant l'appel (12 Mo, 6 clips max)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("tp", ICI / "outils" / "triche_pilote.py")
+    tp = importlib.util.module_from_spec(spec); spec.loader.exec_module(tp)
+    fs = []
+    for i, taille in enumerate([7, 6, 4]):
+        f = tmp_path / f"c{i}-360.mp4"; f.write_bytes(b"x" * taille * 1024 * 1024); fs.append(f)
+    p = tp.paquet(fs)
+    assert sum(f.stat().st_size for f in p) <= 12 * 1024 * 1024 and p[0].name == "c0-360.mp4"
+    assert "MAX_CLIPS" in (ICI / "outils" / "triche_pilote.py").read_text()
