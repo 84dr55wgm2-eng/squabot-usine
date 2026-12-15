@@ -378,6 +378,12 @@ def identite(compte):
         c = (th.get("style_visuel") or {}).get("carte") or {}
     except Exception: c = {}
     i = {**IDENT, **{k: v for k, v in c.items() if v}}
+    try:                                         # 15/12 (habillage v2) : la charte de la chaîne prime sur le thème
+        from . import config
+        ch = (config.comptes().get(compte) or {}).get("charte") or {}
+        if ch.get("accent"): i.update(accent=ch["accent"], fait=ch["accent"], texte_fait=ch.get("encre", i["texte_fait"]))
+        if ch.get("police_texte"): i["police"] = ch["police_texte"]
+    except Exception: pass
     if i["forme"] not in FORMES: i["forme"] = "pilule"
     return i
 

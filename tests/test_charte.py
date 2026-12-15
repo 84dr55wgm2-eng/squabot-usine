@@ -49,3 +49,15 @@ def test_chaines_actives_ont_une_charte_valide():
         if not c.get("actif", True) or not c.get("youtube", True): continue
         assert c.get("charte"), f"{cid} : charte manquante"
         assert h.style_chaine(cid, "viral").startswith("charte-"), cid
+
+
+def test_carte_de_fin_suit_la_charte(monkeypatch):
+    """Le bouton s'abonner de fin prend l'accent et la police de la charte (il gardait les couleurs de l'ancien thème)."""
+    from squabot import appel
+    _fiche(monkeypatch, CHARTE)
+    monkeypatch.setattr(config, "comptes", lambda: {"test-chaine": {"charte": CHARTE, "theme": "inexistant"}})
+    i = appel.identite("test-chaine")
+    assert i["accent"] == "#E10600" and i["fait"] == "#E10600" and i["police"] == "Anybody.ttf"
+    _fiche(monkeypatch, None)
+    monkeypatch.setattr(config, "comptes", lambda: {"test-chaine": {"theme": "inexistant"}})
+    assert appel.identite("test-chaine")["accent"] == appel.IDENT["accent"]
