@@ -4777,5 +4777,14 @@
   "motif": "Skip output since it may contain secret",
   "depuis": "2026-12-15",
   "statut": "reglee"
+ },
+ "gemini-envoi-mesure": {
+  "id": "gemini-envoi-mesure",
+  "symptome": "Pilote triche du 15/12 : tous les clips de la collecte (166 Mo) envoyés à Gemini en un seul appel → HTTP 429 sur les deux clés et les trois modèles, aucune vidéo produite. Le créateur : « tu dois savoir quel nombre de demandes tu dois faire ».",
+  "regle": "Tout appel Gemini avec de la vidéo est dimensionné AVANT l'envoi : clips allégés (288p, 12 i/s, 30 s max), 6 clips max, 12 Mo max au total, clip source d'abord ; sur 429, attendre puis réessayer, jamais renvoyer plus gros.",
+  "garde": "outils/triche_pilote.py paquet() + ENVOI_MAX (12 Mo) + MAX_CLIPS (6) ; attente de 30 s sur 429.",
+  "motif": "HTTP Error 429",
+  "depuis": "2026-12-15",
+  "statut": "reglee"
  }
 }

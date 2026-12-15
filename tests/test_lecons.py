@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',

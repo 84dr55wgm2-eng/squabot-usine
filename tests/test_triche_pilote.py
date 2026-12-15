@@ -28,3 +28,14 @@ def test_assemblage_reel_vertical(tmp_path):
     assert abs(tp.duree(brut) - 2.0) < 0.3
     ass = tp.sous_titres([{"w": "Six", "s": 0.0, "e": 0.5}, {"w": "titres", "s": 0.5, "e": 1.0}], segs, tmp_path).read_text()
     assert "SIX TITRES" in ass and "Dialogue" in ass
+
+
+def test_envoi_gemini_mesure(tmp_path):
+    """Leçon gemini-envoi-mesure : le paquet envoyé à Gemini ne dépasse jamais la limite, l'ordre de priorité est gardé."""
+    fs = []
+    for i, taille in enumerate([5, 4, 6, 2]):
+        f = tmp_path / f"c{i}-360.mp4"; f.write_bytes(b"x" * taille * 1024 * 1024); fs.append(f)
+    p = tp.paquet(fs, 12 * 1024 * 1024)
+    assert [f.name for f in p] == ["c0-360.mp4", "c1-360.mp4", "c3-360.mp4"]
+    assert sum(f.stat().st_size for f in p) <= 12 * 1024 * 1024
+    assert tp.ENVOI_MAX <= 12 * 1024 * 1024
