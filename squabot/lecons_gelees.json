@@ -4759,5 +4759,14 @@
   "motif": "nom du sujet jamais dit",
   "depuis": "2026-12-15",
   "statut": "reglee"
+ },
+ "sifflantes-mesure-relative": {
+  "id": "sifflantes-mesure-relative",
+  "symptome": "Le juge des voix marquait « sifflantes fortes » sur toutes les voix, y compris les voix Gemini validées par le créateur (part d'aigus ~0,9 sur tout « s ») : fausse alerte qui faisait croire à un défaut des voix d'essai.",
+  "regle": "Les « s » se mesurent par rapport à la voix : niveau des « s » les plus forts moins le niveau médian de la parole, en dB. Défaut au-delà de +3 dB (voix Gemini validées : -10 à +0,9 dB).",
+  "garde": "squabot.juge_voix.mesurer / problemes (sifflantes_max 3.0)",
+  "motif": "sifflantes fortes",
+  "depuis": "2026-12-15",
+  "statut": "reglee"
  }
 }

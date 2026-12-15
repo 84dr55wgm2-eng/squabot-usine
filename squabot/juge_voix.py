@@ -21,7 +21,7 @@ SEUILS = {
     "question_montee": 0.5,   # une question doit finir plus haut que son milieu (demi-tons)
     "debit_min": 3.6, "debit_max": 7.8,   # syllabes par seconde de parole
     "trou_max": 1.1,          # secondes de silence au milieu d'une phrase ou entre deux phrases
-    "sifflantes_max": 0.42,   # part d'énergie au-dessus de 4,5 kHz sur les sons les plus aigus (P95)
+    "sifflantes_max": 3.0,    # dB des « s » les plus forts au-dessus du niveau médian de la voix (voix Gemini validées : -10 à +0,9)
     "sature_max": 0.001,      # part d'échantillons saturés
     "volume_min": -30.0, "volume_max": -9.0,    # dBFS moyens de la parole
     "non_entendus_max": 0.08, # part des mots du script que la transcription n'entend pas
@@ -94,13 +94,14 @@ def mesurer(fichier, texte=None, mots=None):
             lg = 0 if v else lg + 1; best = max(best, lg)
         m["trou"] = round(best * HOP / SR, 2)
         m["parole"] = round(float(parle.sum()) * HOP / SR, 2)
-    # sifflantes : sur les 5 % de trames les plus aiguës, part d'énergie au-dessus de 4,5 kHz (Nyquist 8 kHz)
+    # sifflantes (15/12 : l'ancienne part d'aigus valait ~0,9 sur tout « s », même les voix Gemini validées) :
+    # niveau des « s » les plus forts (P95 de l'énergie au-dessus de 4,5 kHz) moins le niveau médian de la voix, en dB
     spec = np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(a, 512)[::HOP] * np.hanning(512), axis=1)) ** 2
     hz = np.fft.rfftfreq(512, 1 / SR)
-    tot = spec[:, hz > 80].sum(1) + 1e-12
-    haut = spec[:, hz > 4500].sum(1) / tot
-    n = min(len(haut), len(parle))
-    if parle[:n].any(): m["sifflantes"] = round(float(np.percentile(haut[:n][parle[:n]], 95)), 3)
+    tot = 10 * np.log10(spec[:, hz > 80].sum(1) + 1e-12)
+    haut = 10 * np.log10(spec[:, hz > 4500].sum(1) + 1e-12)
+    voix = tot > np.percentile(tot, 90) - 30
+    if voix.any(): m["sifflantes"] = round(float(np.percentile(haut[voix], 95) - np.median(tot[voix])), 1)
     # débit : syllabes du script / temps de parole
     if texte and m.get("parole"): m["debit"] = round(syllabes(texte) / max(0.5, m["parole"]), 2)
     # intonation phrase par phrase
@@ -152,7 +153,7 @@ def problemes(m, seuils=None):
     if d and d < S["debit_min"]: out.append(("defaut", f"débit lent ({d} syllabes/s)"))
     if d and d > S["debit_max"]: out.append(("defaut", f"débit trop rapide ({d} syllabes/s)"))
     if m.get("trou", 0) > S["trou_max"]: out.append(("defaut", f"trou de {m['trou']} s"))
-    if m.get("sifflantes", 0) > S["sifflantes_max"]: out.append(("defaut", f"sifflantes fortes ({m['sifflantes']})"))
+    if m.get("sifflantes", 0) > S["sifflantes_max"]: out.append(("defaut", f"sifflantes fortes (+{m['sifflantes']} dB)"))
     v = m.get("volume")
     if v is not None and not (S["volume_min"] <= v <= S["volume_max"]): out.append(("defaut", f"volume {v} dBFS"))
     return out

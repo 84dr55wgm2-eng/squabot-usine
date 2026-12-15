@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["clip-du-sujet-verifie", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11324,3 +11324,13 @@ def test_clip_du_sujet_nom_court_du_script():
     assert redacteur._clip_hors_sujet(m["clips"][0], noms)
     # le même clip qui nomme le sujet reste
     assert not redacteur._clip_hors_sujet({"url": "b", "texte": "Vinicius vs Real Betis", "vu": {}}, noms)
+
+
+def test_sifflantes_mesure_relative(tmp_path):
+    """15/12 (leçon sifflantes-mesure-relative) : « sifflantes fortes » sonnait sur toutes les voix, même les voix Gemini
+    validées. Un « s » normal n'est plus un défaut ; un « s » nettement plus fort que la voix l'est."""
+    import sys; sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
+    from test_juge_sifflantes import test_s_normal_pas_un_defaut, test_s_trop_fort_est_un_defaut
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    test_s_normal_pas_un_defaut(tmp_path / "a")
+    test_s_trop_fort_est_un_defaut(tmp_path / "b")
