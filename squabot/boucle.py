@@ -152,38 +152,37 @@ PROMPT = ("Les premières images sont les références. Évalue uniquement le ti
           '{"note":8.5,"raison":"une phrase courte"}.')
 
 
-def requete(url, headers, corps):
+def requete(url, headers, corps, tentatives=3):
     req = urllib.request.Request(url, json.dumps(corps).encode(),
                                  {"Content-Type": "application/json", **headers})
-    for tentative in range(3):
+    for tentative in range(tentatives):
         try:
             with urllib.request.urlopen(req, timeout=45) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
-            if tentative == 2 or (e.code != 429 and e.code < 500):
+            if tentative == tentatives - 1 or (e.code != 429 and e.code < 500):
                 raise
             time.sleep(15 * (tentative+1))
 
 
-def gemini(images):
-    modele = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+def gemini(images, *, modele=None, tentatives=3):
+    modele = modele or os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
     parts = [{"inline_data": {"mime_type": "image/jpeg", "data": x}} for x in images]
     r = requete(f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
                 {"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
                 {"contents": [{"parts": [{"text": PROMPT}, *parts]}],
-                 "generationConfig": {"responseMimeType": "application/json", "temperature": .1}})
+                 "generationConfig": {"responseMimeType": "application/json", "temperature": .1}},
+                tentatives=tentatives)
     return json.loads(r["candidates"][0]["content"]["parts"][-1]["text"])
 
 
-def github(images):
-    contenu = [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,"+x}}
-               for x in images]
-    r = requete("https://models.github.ai/inference/chat/completions",
-                {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]},
-                {"model": "openai/gpt-4o-mini", "temperature": .1,
-                 "response_format": {"type": "json_object"},
-                 "messages": [{"role": "user", "content": [{"type": "text", "text": PROMPT}, *contenu]}]})
-    return json.loads(r["choices"][0]["message"]["content"])
+def gemini_second(images):
+    """Second modèle, pas un fournisseur indépendant. Ne rien envoyer sans projet gratuit vérifié."""
+    modele = "gemini-3.5-flash-lite"
+    if (os.getenv("SQUABOT_JURY_SECOND_GRATUIT") != "1"
+            or os.getenv("GEMINI_MODEL", "gemini-3.5-flash") == modele):
+        raise ValueError("second avis indisponible")
+    return gemini(images, modele=modele, tentatives=1)
 
 
 def avis(modele, images):
@@ -194,7 +193,7 @@ def avis(modele, images):
     return {"note": n, "raison": str(r["raison"])[:180]}
 
 
-def jury(lot, rendus, references, premier=gemini, second=github):
+def jury(lot, rendus, references, premier=gemini, second=gemini_second):
     if not references:
         raise ValueError("références")
     lignes = []

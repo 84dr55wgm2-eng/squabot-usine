@@ -100,7 +100,7 @@ jobs:
     needs: rendre
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions: {contents: read, models: read}
+    permissions: {contents: read}
     outputs:
       suite: ${{ steps.score.outputs.suite }}
     steps:
@@ -116,7 +116,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash' }}
-          GITHUB_TOKEN: ${{ github.token }}
+          SQUABOT_JURY_SECOND_GRATUIT: ${{ vars.SQUABOT_JURY_SECOND_GRATUIT }}
         run: python -m squabot.boucle jury >/dev/null 2>&1
       - working-directory: donnees
         env:

@@ -81,8 +81,7 @@ def choisir_modele(nom, url_modeles, cle, defaut, gratuit=False):
 
 # 11/12, mesuré par la sonde et confirmé par le créateur : ces IA ne répondent pas sans payer (ou répondent vide). On ne perd
 # plus de temps à les appeler ; la sonde (`ia-sonde.yml`) continue de les essayer pour voir si ça change.
-HORS_SERVICE = {"mistral": "API réservée au paiement à l'usage depuis 12/2026", "sambanova": "paiement requis (402)",
-                "github": "répond « OK » sans contenu, cause non trouvée"}
+HORS_SERVICE = {"mistral": "API réservée au paiement à l'usage depuis 12/2026", "sambanova": "paiement requis (402)"}
 
 
 GEMINI_GRATUIT = "gemini-4-hydrogen"
@@ -119,14 +118,7 @@ def fournisseurs(vision=False):
         for m in (GEMINI_GRATUIT, "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash",
                   "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"):
             l.append(("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", g, m))
-    # 09/12 (créateur : clé Gemini payante au plafond) : GitHub Models, gratuit avec le jeton des ateliers (permission
-    # « models: read »), sans clé à créer. Quotas modestes par jour : renfort d'écriture, pas fournisseur principal.
-    k = _env("GITHUB_TOKEN")
-    if k and os.environ.get("GITHUB_ACTIONS"):
-        for m in ("openai/gpt-4.1", "deepseek/deepseek-v3-0324", "openai/gpt-4.1-mini"):
-            if vision and "deepseek" in m: continue
-            l.append(("github", "https://models.github.ai/inference/chat/completions", k, m))
-    # Sans clé ni compte : OVHcloud (France/UE, 2 requêtes/min par modèle) et la passerelle gratuite de Kilo.
+        # Sans clé ni compte : OVHcloud (France/UE, 2 requêtes/min par modèle) et la passerelle gratuite de Kilo.
     ovh = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
     kilo = "https://api.kilo.ai/api/gateway/chat/completions"
     l.append(("ovh", ovh, "", "Qwen3.5-397B-A17B"))
@@ -200,7 +192,7 @@ def _sans_images(messages):
     return out
 
 
-FORTS = ("tpu", "gemini", "geminipro", "github", "sambanova", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
+FORTS = ("tpu", "gemini", "geminipro", "sambanova", "groq", "openrouter", "nvidia", "ovh/Qwen3.5-397B-A17B", "kilo/nvidia/nemotron-3-ultra")
 
 # Ménager les IA gratuites (créateur, 02/12 : « évite de surcharger Gemini »), à la manière du Router de LiteLLM
 # (github.com/BerriAI/litellm) : écart minimum entre deux appels au même modèle, pause imposée après un refus
@@ -271,7 +263,7 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
     if gros: liste.sort(key=lambda f: f"{f[0]}/{f[3]}".startswith(LEGERS))
     for nom, url, cle, modele in liste:
         ident = f"{nom}/{modele}"
-        if seulement and not ident.startswith(seulement): continue     # 09/12 : audit réservé à GitHub Models
+        if seulement and not ident.startswith(seulement): continue
         if sans and ident.startswith(tuple(sans)): continue            # 10/12 : clé Google réservée à Story2fou
         if forts_seulement and not leger and not ident.startswith(FORTS) and not (vision and (nom, url, cle, modele) in voient): continue      # un texte médiocre vaut moins que pas de texte ; en vision, tout modèle vérifié compte
         if time.time() < PAUSE.get(ident, 0):
@@ -289,8 +281,6 @@ def demander(messages, json_attendu=False, temperature=0.8, max_tokens=3500, vis
             corps["response_format"] = {"type": "json_object"}
         entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
         if cle: entetes["Authorization"] = f"Bearer {cle}"
-        if nom == "github":                               # 11/12 : sans ces en-têtes, GitHub Models répondait « OK » et rien d'autre
-            entetes.update({"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
         req = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST", headers=entetes)
         t0 = time.time()
         try:
@@ -398,15 +388,13 @@ def extraire_json(texte):
 
 
 def sonde():
-    """Chaque IA de texte reçoit la même petite demande : on voit qui répond vraiment (code, taille, début de réponse).
-    11/12 : Groq et GitHub Models, annoncés en renfort, n'avaient jamais répondu une seule fois."""
+    """Chaque IA de texte reçoit la même petite demande : on voit qui répond vraiment (code, taille, début de réponse)."""
     corps0 = {"messages": [{"role": "user", "content": 'Réponds uniquement par ce JSON : {"ok": true}'}], "temperature": 0, "max_tokens": 60}
     os.environ["SQUABOT_SONDE"] = "1"
     for nom, url, cle, modele in fournisseurs():
         if nom in ("tpu", "local", "geminipro"): continue
         entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot"}
         if cle: entetes["Authorization"] = f"Bearer {cle}"
-        if nom == "github": entetes.update({"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
         try:
             req = urllib.request.Request(url, data=json.dumps({**corps0, "model": modele}).encode(), method="POST", headers=entetes)
             with urllib.request.urlopen(req, timeout=60) as r: code, brut = r.status, r.read().decode("utf-8", "replace")
@@ -417,12 +405,6 @@ def sonde():
     k = _env("MISTRAL_API_KEY")
     for m in ("mistral-medium-latest", "mistral-small-latest", "open-mistral-nemo", "magistral-medium-latest") if k else ():
         essais.append(("mistral", "https://api.mistral.ai/v1/chat/completions", k, m, {}))
-    k = _env("GITHUB_TOKEN")
-    if k:
-        dep = os.environ.get("GITHUB_REPOSITORY_OWNER", "")
-        essais.append(("github-azure", "https://models.inference.ai.azure.com/chat/completions", k, "gpt-4.1", {}))
-        essais.append(("github-org", f"https://models.github.ai/orgs/{dep}/inference/chat/completions", k, "openai/gpt-4.1", {}))
-        essais.append(("github-sans-ua", "https://models.github.ai/inference/chat/completions", k, "openai/gpt-4.1", {"User-Agent": "curl/8.5.0", "Accept": "application/json"}))
     for nom, url, cle, modele, plus in essais:
         entetes = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "squabot", "Authorization": f"Bearer {cle}", **plus}
         try:

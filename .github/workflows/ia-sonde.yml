@@ -1,8 +1,8 @@
 name: Sonde des IA de texte
-# 11/12 : vérifie quelles IA gratuites répondent vraiment (Groq et GitHub Models n'avaient jamais répondu). À la demande.
+# 11/12 : vérifie quelles IA gratuites répondent vraiment (vérification du catalogue et des réponses). À la demande.
 on:
   workflow_dispatch:
-permissions: {contents: read, models: read}
+permissions: {contents: read}
 jobs:
   sonde:
     runs-on: ubuntu-latest
@@ -14,7 +14,6 @@ jobs:
       NVIDIA_API_KEY: "${{ secrets.NVIDIA_API_KEY }}"
       SAMBANOVA_API_KEY: "${{ secrets.SAMBANOVA_API_KEY }}"
       ZAI_API_KEY: "${{ secrets.ZAI_API_KEY }}"
-      GITHUB_TOKEN: "${{ github.token }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

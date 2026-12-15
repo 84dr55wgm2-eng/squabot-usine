@@ -23,7 +23,6 @@ POLICE = Path(__file__).resolve().parent / "polices" / "InterDisplay-Black.otf"
 SOURCES = {
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/models",
                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", ("GEMINI_API_KEY", "GOOGLE_API_KEY")),
-    "github": ("https://models.github.ai/catalog/models", "https://models.github.ai/inference/chat/completions", ("GITHUB_TOKEN",)),
     "groq": ("https://api.groq.com/openai/v1/models", "https://api.groq.com/openai/v1/chat/completions", ("GROQ_API_KEY",)),
     "mistral": ("https://api.mistral.ai/v1/models", "https://api.mistral.ai/v1/chat/completions", ("MISTRAL_API_KEY",)),
     "nvidia": ("https://integrate.api.nvidia.com/v1/models", "https://integrate.api.nvidia.com/v1/chat/completions", ("NVIDIA_API_KEY",)),
@@ -74,10 +73,7 @@ def epreuve():
 
 
 # candidats essayés quand un catalogue est illisible (un identifiant disparu coûte un refus immédiat, rien de plus)
-SECOURS = {"github": ("openai/gpt-4.1", "openai/gpt-4.1-mini", "openai/gpt-4o", "openai/gpt-4o-mini", "openai/gpt-5-mini",
-                      "meta/llama-4-maverick-17b-128e-instruct-fp8", "microsoft/phi-4-multimodal-instruct",
-                      "mistral-ai/mistral-small-2503", "mistral-ai/mistral-medium-2505"),
-           "zai": ("glm-4.6v-flash",),
+SECOURS = {"zai": ("glm-4.6v-flash",),
            "mistral": ("pixtral-12b-latest", "pixtral-large-latest", "mistral-small-latest")}
 PASSAGER = re.compile(r"HTTP (408|409|425|429|5\d\d)|timed out|timeout|temporar|Connection|reset", re.I)   # à retenter demain
 SANS_ISSUE = re.compile(r"HTTP (400|401|402|403|404|410|422)")                                              # payant, retiré, interdit
@@ -94,7 +90,7 @@ def _appel(url, cle, modele, jpeg, question, delai=120):
     with urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(corps).encode(), headers=h, method="POST"), timeout=delai) as r:
         brut = r.read().decode("utf-8", "replace")
     try: d = json.loads(brut)
-    except ValueError: raise ValueError(f"réponse illisible ({len(brut)} caractères) : {brut[:120]!r}")     # 10/12 : GitHub rendait « Expecting value » sans qu'on sache quoi
+    except ValueError: raise ValueError(f"réponse illisible ({len(brut)} caractères) : {brut[:120]!r}")
     m = (d.get("choices") or [{}])[0].get("message") or {}
     c = m.get("content") or ""
     if isinstance(c, list): c = " ".join(str(x.get("text") or "") for x in c if isinstance(x, dict))
@@ -124,8 +120,7 @@ def passer(url, cle, modele, delai=120, eclair=True):
 def catalogue(nom):
     """Modèles du fournisseur qui acceptent une image, les plus prometteurs d'abord."""
     url, _, _ = SOURCES[nom]; cle = _cle(nom)
-    h = {"User-Agent": "squabot", "Accept": "application/vnd.github+json" if nom == "github" else "application/json"}
-    if nom == "github": h["X-GitHub-Api-Version"] = "2022-11-28"
+    h = {"User-Agent": "squabot", "Accept": "application/json"}
     if cle: h["Authorization"] = f"Bearer {cle}"
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30) as r:
@@ -165,7 +160,7 @@ def sonder(local=True):
     etat = {"le": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "ok": [], "ko": {}, "local": avant.get("local", {})}
     deja_ko = {k for k, v in avant.get("ko", {}).items() if SANS_ISSUE.search(v)}       # inutile de les retenter chaque jour
     for nom in SOURCES:
-        if not _cle(nom) or (nom == "github" and not os.environ.get("GITHUB_ACTIONS")):
+        if not _cle(nom):
             print(f"  {nom} : pas de clé ici", flush=True); continue
         try: ids = catalogue(nom)
         except Exception as e:
