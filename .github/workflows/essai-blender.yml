@@ -1,0 +1,115 @@
+# 15/12, mission C2 (REPARTITION-2) : un plan-signature de motion design (titre 3D métal, biseau, studio 3 points, flou de
+# profondeur, caméra animée) sort-il de Blender sur nos machines GitHub (4 cœurs, 16 Go, sans GPU), et en combien de temps ?
+# Cycles CPU d'abord ; EEVEE est seulement ESSAYÉ en rendu logiciel (Mesa llvmpipe) : aucune promesse.
+# Dépôt public : aucun secret, journaux sans rien de privé.
+name: Essai Blender (plan-signature)
+on:
+  workflow_dispatch:
+    inputs:
+      images: {description: "Nombre d'images (30 par seconde)", required: false, default: "90"}
+      echantillons: {description: "Échantillons par pixel", required: false, default: "32"}
+permissions: {contents: read}
+jobs:
+  rendu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: {moteur: [cycles, eevee]}
+    env:
+      M: ${{ matrix.moteur }}
+      IMAGES: ${{ inputs.images || '90' }}
+      ECH: ${{ inputs.echantillons || '32' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Paquets (bibliothèques de Blender, rendu logiciel Mesa, ffmpeg)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 \
+            libgl1-mesa-dri mesa-utils xvfb ffmpeg >/dev/null
+          nproc; free -g | head -2
+      - name: Blender stable officiel (download.blender.org, empreinte vérifiée)
+        run: |
+          B=https://download.blender.org/release
+          for SERIE in $(curl -sSfL "$B/" | grep -oE 'Blender[0-9]+\.[0-9]+/' | sort -uV | tail -3 | tac); do
+            F=$(curl -sSfL "$B/$SERIE" | grep -oE 'blender-[0-9]+\.[0-9]+\.[0-9]+-linux-x64\.tar\.xz' | sort -uV | tail -1 || true)
+            [ -n "$F" ] && break
+          done
+          V=${F#blender-}; V=${V%-linux-x64.tar.xz}
+          echo "Blender $V ($SERIE$F)"
+          curl -sSfL -o "$F" "$B/$SERIE$F"
+          curl -sSfL "$B/${SERIE}blender-$V.sha256" | grep 'linux-x64.tar.xz' | sha256sum -c -
+          tar -xJf "$F" && rm "$F"
+          echo "$PWD/${F%.tar.xz}" >> "$GITHUB_PATH"
+      - name: Rendu
+        run: |
+          mkdir -p sortie
+          PRE=()
+          if [ "$M" = eevee ]; then
+            PRE=(xvfb-run -a -s "-screen 0 1280x1024x24")
+            "${PRE[@]}" glxinfo -B 2>&1 | grep -iE "renderer|core profile version" | head -3 || true
+          fi
+          blender --version | head -1
+          set +e
+          timeout 100m "${PRE[@]}" blender -b --factory-startup --python-exit-code 1 \
+            -P habillage/blender/plan_signature.py -- --moteur "$M" --sortie sortie \
+            --fond habillage/catalogue/assets/desk-backdrop.jpg --police squabot/polices/Anton-Regular.ttf \
+            --images "$IMAGES" --echantillons "$ECH" > journal.txt 2>&1
+          CODE=$?
+          set -e
+          grep -E "PLAN-SIGNATURE|IMAGE |MESURES|Traceback|Error|rror:|GPU|OpenGL|EGL|Vulkan" journal.txt | tail -n 150 || true
+          echo "code de sortie : $CODE"
+          if [ ! -f "sortie/mesures-$M.json" ]; then
+            CODE=$CODE python3 - <<'EOF'
+          import json, os
+          fin = open("journal.txt", errors="replace").read().splitlines()[-15:]
+          json.dump({"moteur": os.environ["M"], "reussite": False, "code_sortie": int(os.environ["CODE"]),
+                     "erreur": "\n".join(fin)}, open(f"sortie/mesures-{os.environ['M']}.json", "w"), ensure_ascii=False, indent=1)
+          EOF
+          fi
+      - name: Montage MP4 et image clé
+        if: always()
+        run: |
+          mkdir -p livrable
+          cp "sortie/mesures-$M.json" livrable/ 2>/dev/null || true
+          cp journal.txt "livrable/journal-$M.txt" 2>/dev/null || true
+          N=$(ls sortie/"${M}"_*.png 2>/dev/null | wc -l || true)
+          echo "$N images"
+          if [ "$N" -gt 0 ]; then
+            ffmpeg -loglevel error -y -framerate 30 -i "sortie/${M}_%04d.png" -c:v libx264 -preset slow -crf 16 \
+              -pix_fmt yuv420p -movflags +faststart "livrable/plan-signature-$M.mp4"
+            K=$(( N * 2 / 3 )); [ "$K" -lt 1 ] && K=1
+            cp "$(ls sortie/"${M}"_*.png | sed -n "${K}p")" "livrable/image-cle-$M.png"
+          fi
+          ls -la livrable
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "rendu-${{ matrix.moteur }}", path: livrable, retention-days: 2}
+
+  bilan:
+    needs: rendu
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: rendu-*, path: essai, merge-multiple: true}
+      - name: Mesures communes
+        run: |
+          python3 - <<'EOF'
+          import glob, json
+          tout = [json.load(open(f)) for f in sorted(glob.glob("essai/mesures-*.json"))]
+          json.dump(tout, open("essai/mesures.json", "w"), ensure_ascii=False, indent=1)
+          for m in tout:
+              print(m["moteur"], "RÉUSSITE" if m.get("reussite") else "ÉCHEC", "|", m.get("temps_moyen_image_s"), "s/image |",
+                    m.get("temps_total_s"), "s au total |", m.get("reglages", ""), "|", str(m.get("erreur", ""))[-300:])
+          EOF
+          ls -la essai
+      - uses: actions/upload-artifact@v4
+        with:
+          name: essai-blender
+          retention-days: 7
+          path: |
+            essai/*.mp4
+            essai/*.png
+            essai/mesures*.json
+            essai/journal-*.txt
