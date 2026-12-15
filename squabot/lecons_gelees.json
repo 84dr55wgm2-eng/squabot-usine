@@ -4768,5 +4768,14 @@
   "motif": "sifflantes fortes",
   "depuis": "2026-12-15",
   "statut": "reglee"
+ },
+ "atelier-vert-qui-ne-fabrique-rien": {
+  "id": "atelier-vert-qui-ne-fabrique-rien",
+  "symptome": "« Fabriquer les vidéos » sélectionnait 20 vidéos, mais GitHub écrivait « Skip output 'ids' since it may contain secret » : la sortie était jetée, la matrice sautée et le lancement restait vert. Rien fabriqué pendant des heures (STOCK-15).",
+  "regle": "Un atelier vert qui ne fabrique rien = panne. La sortie d'un job ne doit jamais ressembler à un secret : pas d'identifiant privé en sortie, seulement des références opaques (HMAC) résolues et masquées après le checkout privé. Une matrice perdue fait échouer le lancement.",
+  "garde": "squabot.matrice_fabrication (publier_lot / resoudre_lot) ; job verifier_transmission de fabriquer.yml en erreur si nb > 0 et refs vide.",
+  "motif": "Skip output since it may contain secret",
+  "depuis": "2026-12-15",
+  "statut": "reglee"
  }
 }

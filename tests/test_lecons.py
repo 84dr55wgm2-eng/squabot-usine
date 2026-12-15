@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11337,3 +11337,27 @@ def test_sifflantes_mesure_relative(tmp_path):
     (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
     test_s_normal_pas_un_defaut(tmp_path / "a")
     test_s_trop_fort_est_un_defaut(tmp_path / "b")
+
+
+def test_atelier_vert_qui_ne_fabrique_rien():
+    """15/12 (STOCK-15) : « Fabriquer les vidéos » sélectionnait 20 vidéos, mais GitHub jetait la sortie du job
+    (« Skip output 'ids' since it may contain secret ») : matrice sautée, lancement VERT, rien fabriqué pendant des heures.
+    Un atelier vert qui ne fabrique rien est une panne : la sortie d'un job ne ressemble jamais à un secret (références
+    opaques, pas d'identifiant privé) et un job d'alerte fait échouer le lancement si la matrice est perdue."""
+    import yaml
+    from squabot.matrice_fabrication import publier_lot
+    ateliers = ICI / ".github/workflows"
+    for f in ateliers.glob("*.yml"):
+        assert "outputs.ids" not in f.read_text(), f"{f.name} : identifiants privés exportés en sortie de job"
+    wf = yaml.safe_load((ateliers / "fabriquer.yml").read_text())
+    jobs = wf["jobs"]
+    assert set(jobs["liste"]["outputs"]) >= {"refs", "nb"}
+    assert "fromJSON(needs.liste.outputs.refs)" in str(jobs["fabriquer"]["strategy"]["matrix"])
+    alerte = [j for j in jobs.values() if j.get("needs") in ("liste", ["liste"]) and j is not jobs["fabriquer"]]
+    assert alerte, "aucun job d'alerte quand la matrice de fabrication est perdue"
+    a = alerte[0]
+    assert "outputs.nb" in a["if"] and "outputs.refs" in a["if"]
+    assert "exit 1" in str(a["steps"]) and "::error::" in str(a["steps"])
+    ident = "2026-12-15-temoin-prive"
+    sortie = json.dumps(publier_lot([ident], "cle-synthetique"))
+    assert ident not in sortie and "temoin" not in sortie and "cle-synthetique" not in sortie

@@ -1,115 +1,185 @@
-# 15/12, mission C2 (REPARTITION-2) : un plan-signature de motion design (titre 3D métal, biseau, studio 3 points, flou de
-# profondeur, caméra animée) sort-il de Blender sur nos machines GitHub (4 cœurs, 16 Go, sans GPU), et en combien de temps ?
-# Cycles CPU d'abord ; EEVEE est seulement ESSAYÉ en rendu logiciel (Mesa llvmpipe) : aucune promesse.
-# Dépôt public : aucun secret, journaux sans rien de privé.
+# 15/12, mission C2 v2 : plan-signature Blender (titre 3D en verre rouge, DA LE BALLON) rendu sur 20 machines GitHub à la
+# fois (4 cœurs, 16 Go, sans GPU), pour passer de 69 min (une machine, v1) à moins de 10 min de temps réel.
+#   plan       : choisit l'image de rendu GHCR de M2-C1b (Blender 4.5.4 + FFmpeg + Python), épinglée par digest
+#   rendu      : N machines ; la machine i rend les images i+1, i+1+N, ... (Cycles CPU + OpenImageDenoise)
+#                mode plein = 1080x1920 ; mode demi = 540x960 puis Real-ESRGAN x2 du moteur (squabot/nettete.py)
+#   assemblage : MP4 30 i/s + lueur (gblur), vignette et grain léger (ffmpeg), image clé, mesures (temps par image, total)
+# HDRI des reflets : Poly Haven « studio_small_09 » (CC0), empreinte md5 vérifiée. Dépôt public : aucun secret.
+# Lancer : python3 outils/lancer.py essai-blender.yml mode=demi
 name: Essai Blender (plan-signature)
 on:
   workflow_dispatch:
     inputs:
       images: {description: "Nombre d'images (30 par seconde)", required: false, default: "90"}
-      echantillons: {description: "Échantillons par pixel", required: false, default: "32"}
-permissions: {contents: read}
+      echantillons: {description: "Échantillons par pixel", required: false, default: "24"}
+      mode:
+        description: plein (1080x1920) ou demi (540x960 agrandi par Real-ESRGAN)
+        type: choice
+        required: false
+        options: ['plein', 'demi']
+        default: 'demi'
+      voies: {description: "Nombre de machines de rendu (1 à 20)", required: false, default: "20"}
+permissions: {contents: read, packages: read}
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      voies: ${{ steps.choix.outputs.voies }}
+      n: ${{ steps.choix.outputs.n }}
+      image: ${{ steps.choix.outputs.image }}
+      image_legere: ${{ steps.choix.outputs.image_legere }}
+    steps:
+      - name: Connexion à GHCR (lecture)
+        env:
+          JETON: ${{ github.token }}
+        run: printf '%s' "$JETON" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - id: choix
+        env:
+          VOIES: ${{ inputs.voies || '20' }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          n = max(1, min(20, int(os.environ['VOIES'])))
+          def digest(saveur):
+              nom = f'ghcr.io/84dr55wgm2-eng/squabot-usine-c1b-{saveur}'
+              m = json.loads(subprocess.check_output(['docker', 'buildx', 'imagetools', 'inspect', nom + ':latest',
+                                                      '--format', '{{json .Manifest}}']))
+              img = nom + '@' + m['digest']
+              assert re.fullmatch(r'ghcr\.io/[a-z0-9-]+/squabot-usine-c1b-(light|render)@sha256:[0-9a-f]{64}', img)
+              return img
+          image, legere = digest('render'), digest('light')
+          print('rendu :', image, '| assemblage :', legere, '|', n, 'machines')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              print('voies=' + json.dumps(list(range(n))), file=f)
+              print(f'n={n}', file=f)
+              print('image=' + image, file=f)
+              print('image_legere=' + legere, file=f)
+          PY
+
   rendu:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    container:
+      image: ${{ needs.plan.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
     strategy:
       fail-fast: false
-      matrix: {moteur: [cycles, eevee]}
+      max-parallel: 20
+      matrix:
+        voie: ${{ fromJSON(needs.plan.outputs.voies) }}
     env:
-      M: ${{ matrix.moteur }}
       IMAGES: ${{ inputs.images || '90' }}
-      ECH: ${{ inputs.echantillons || '32' }}
+      ECH: ${{ inputs.echantillons || '24' }}
+      MODE: ${{ inputs.mode || 'demi' }}
+      N: ${{ needs.plan.outputs.n }}
+      VOIE: ${{ matrix.voie }}
     steps:
       - uses: actions/checkout@v4
-      - name: Paquets (bibliothèques de Blender, rendu logiciel Mesa, ffmpeg)
+        with: {persist-credentials: false}
+      - name: HDRI Poly Haven (CC0, md5 vérifié)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 \
-            libgl1-mesa-dri mesa-utils xvfb ffmpeg >/dev/null
-          nproc; free -g | head -2
-      - name: Blender stable officiel (download.blender.org, empreinte vérifiée)
-        run: |
-          B=https://download.blender.org/release
-          for SERIE in $(curl -sSfL "$B/" | grep -oE 'Blender[0-9]+\.[0-9]+/' | sort -uV | tail -3 | tac); do
-            F=$(curl -sSfL "$B/$SERIE" | grep -oE 'blender-[0-9]+\.[0-9]+\.[0-9]+-linux-x64\.tar\.xz' | sort -uV | tail -1 || true)
-            [ -n "$F" ] && break
-          done
-          V=${F#blender-}; V=${V%-linux-x64.tar.xz}
-          echo "Blender $V ($SERIE$F)"
-          curl -sSfL -o "$F" "$B/$SERIE$F"
-          curl -sSfL "$B/${SERIE}blender-$V.sha256" | grep 'linux-x64.tar.xz' | sha256sum -c -
-          tar -xJf "$F" && rm "$F"
-          echo "$PWD/${F%.tar.xz}" >> "$GITHUB_PATH"
-      - name: Rendu
+          python3 - <<'PY'
+          import hashlib, urllib.request
+          url = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/studio_small_09_2k.hdr'
+          urllib.request.urlretrieve(url, 'studio.hdr')
+          md5 = hashlib.md5(open('studio.hdr', 'rb').read()).hexdigest()
+          assert md5 == 'b056fea247bc84b81d2e0987d44c87d8', md5
+          print('HDRI ok', md5)
+          PY
+          nproc; free -g | head -2; blender -b -noaudio --factory-startup --version | head -1
+      - name: Rendu (une image sur N)
         run: |
           mkdir -p sortie
-          PRE=()
-          if [ "$M" = eevee ]; then
-            PRE=(xvfb-run -a -s "-screen 0 1280x1024x24")
-            "${PRE[@]}" glxinfo -B 2>&1 | grep -iE "renderer|core profile version" | head -3 || true
-          fi
-          blender --version | head -1
+          ECHELLE=100; [ "$MODE" = demi ] && ECHELLE=50
+          SUJET=(); [ -f habillage/blender/sujet-essai.png ] && SUJET=(--sujet habillage/blender/sujet-essai.png)
           set +e
-          timeout 100m "${PRE[@]}" blender -b --factory-startup --python-exit-code 1 \
-            -P habillage/blender/plan_signature.py -- --moteur "$M" --sortie sortie \
-            --fond habillage/catalogue/assets/desk-backdrop.jpg --police squabot/polices/Anton-Regular.ttf \
-            --images "$IMAGES" --echantillons "$ECH" > journal.txt 2>&1
+          blender -b -noaudio --factory-startup --python-exit-code 1 -P habillage/blender/plan_signature.py -- \
+            --sortie sortie --hdri studio.hdr --police squabot/polices/Anton-Regular.ttf "${SUJET[@]}" \
+            --images "$IMAGES" --debut $((VOIE + 1)) --pas "$N" --echantillons "$ECH" --echelle "$ECHELLE" > journal.txt 2>&1
           CODE=$?
           set -e
-          grep -E "PLAN-SIGNATURE|IMAGE |MESURES|Traceback|Error|rror:|GPU|OpenGL|EGL|Vulkan" journal.txt | tail -n 150 || true
+          grep -E "PLAN-SIGNATURE|IMAGE |MESURES|Traceback|Error|rror:" journal.txt | tail -n 60 || true
           echo "code de sortie : $CODE"
-          if [ ! -f "sortie/mesures-$M.json" ]; then
-            CODE=$CODE python3 - <<'EOF'
-          import json, os
-          fin = open("journal.txt", errors="replace").read().splitlines()[-15:]
-          json.dump({"moteur": os.environ["M"], "reussite": False, "code_sortie": int(os.environ["CODE"]),
-                     "erreur": "\n".join(fin)}, open(f"sortie/mesures-{os.environ['M']}.json", "w"), ensure_ascii=False, indent=1)
-          EOF
-          fi
-      - name: Montage MP4 et image clé
-        if: always()
+          cp journal.txt "sortie/journal-$VOIE.txt"
+          exit $CODE
+      - name: Agrandissement Real-ESRGAN (mode demi)
+        if: env.MODE == 'demi'
         run: |
-          mkdir -p livrable
-          cp "sortie/mesures-$M.json" livrable/ 2>/dev/null || true
-          cp journal.txt "livrable/journal-$M.txt" 2>/dev/null || true
-          N=$(ls sortie/"${M}"_*.png 2>/dev/null | wc -l || true)
-          echo "$N images"
-          if [ "$N" -gt 0 ]; then
-            ffmpeg -loglevel error -y -framerate 30 -i "sortie/${M}_%04d.png" -c:v libx264 -preset slow -crf 16 \
-              -pix_fmt yuv420p -movflags +faststart "livrable/plan-signature-$M.mp4"
-            K=$(( N * 2 / 3 )); [ "$K" -lt 1 ] && K=1
-            cp "$(ls sortie/"${M}"_*.png | sed -n "${K}p")" "livrable/image-cle-$M.png"
-          fi
-          ls -la livrable
+          debut=$(date +%s)
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq && apt-get install -y -qq python3-pip >/dev/null
+          pip install -q --break-system-packages numpy opencv-python-headless onnxruntime
+          echo "installation : $(( $(date +%s) - debut )) s"
+          python3 habillage/blender/agrandir_images.py sortie "$VOIE"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "rendu-${{ matrix.moteur }}", path: livrable, retention-days: 2}
+        with: {name: "images-${{ matrix.voie }}", path: sortie, retention-days: 1}
 
-  bilan:
-    needs: rendu
-    if: always()
-    runs-on: ubuntu-latest
+  assemblage:
+    needs: [plan, rendu]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: ${{ needs.plan.outputs.image_legere }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+    env:
+      IMAGES: ${{ inputs.images || '90' }}
+      MODE: ${{ inputs.mode || 'demi' }}
     steps:
       - uses: actions/download-artifact@v4
-        with: {pattern: rendu-*, path: essai, merge-multiple: true}
+        with: {pattern: images-*, path: tout, merge-multiple: true}
+      - name: Montage MP4 (lueur, vignette, grain) et image clé
+        run: |
+          mkdir -p livrable
+          N=$(ls tout/cycles_*.png 2>/dev/null | wc -l)
+          echo "$N images sur $IMAGES"
+          POST="format=gbrp,split[a][b];[b]colorlevels=rimin=0.55:gimin=0.55:bimin=0.55,gblur=sigma=28[g];[a][g]blend=all_mode=screen:all_opacity=0.5,vignette=angle=PI/5,noise=alls=6:allf=t+u"
+          if [ "$N" -gt 0 ]; then
+            ffmpeg -loglevel error -y -framerate 30 -i "tout/cycles_%04d.png" -filter_complex "[0:v]$POST,format=yuv420p" \
+              -c:v libx264 -preset slow -crf 16 -movflags +faststart "livrable/plan-signature-$MODE.mp4"
+            K=$(printf '%04d' $(( IMAGES * 2 / 3 )))
+            ffmpeg -loglevel error -y -i "tout/cycles_$K.png" -filter_complex "[0:v]$POST" "livrable/image-cle-$MODE.png"
+          fi
+          cp tout/mesures-*.json tout/agrandissement-*.json tout/journal-*.txt livrable/ 2>/dev/null || true
       - name: Mesures communes
         run: |
-          python3 - <<'EOF'
-          import glob, json
-          tout = [json.load(open(f)) for f in sorted(glob.glob("essai/mesures-*.json"))]
-          json.dump(tout, open("essai/mesures.json", "w"), ensure_ascii=False, indent=1)
-          for m in tout:
-              print(m["moteur"], "RÉUSSITE" if m.get("reussite") else "ÉCHEC", "|", m.get("temps_moyen_image_s"), "s/image |",
-                    m.get("temps_total_s"), "s au total |", m.get("reglages", ""), "|", str(m.get("erreur", ""))[-300:])
-          EOF
-          ls -la essai
+          python3 - <<'PY'
+          import glob, json, os
+          rendus = [json.load(open(f)) for f in sorted(glob.glob('livrable/mesures-*.json'))]
+          agr = [json.load(open(f)) for f in sorted(glob.glob('livrable/agrandissement-*.json'))]
+          t_img = [t for m in rendus for t in m.get('temps_par_image_s', [])]
+          t_agr = [t for a in agr for t in a.get('temps_par_image_s', [])]
+          bilan = {'mode': os.environ['MODE'], 'images_attendues': int(os.environ['IMAGES']),
+                   'images_rendues': len(t_img), 'machines': len(rendus),
+                   'machines_en_echec': [m.get('debut') for m in rendus if not m.get('reussite')],
+                   'rendu_moyen_image_s': round(sum(t_img) / len(t_img), 2) if t_img else None,
+                   'rendu_max_machine_s': max((m.get('temps_total_s') or 0) for m in rendus) if rendus else None,
+                   'agrandissement_moyen_image_s': round(sum(t_agr) / len(t_agr), 2) if t_agr else None,
+                   'reglages': rendus[0].get('reglages') if rendus else None, 'blender': rendus[0].get('blender') if rendus else None,
+                   'erreurs': [m.get('erreur') for m in rendus if m.get('erreur')][:3], 'detail': rendus}
+          json.dump(bilan, open('livrable/mesures.json', 'w'), ensure_ascii=False, indent=1)
+          print('BILAN', json.dumps({k: v for k, v in bilan.items() if k != 'detail'}, ensure_ascii=False))
+          PY
+          ls -la livrable
+      - name: Lancement vert seulement si toutes les images sont là
+        run: |
+          N=$(ls tout/cycles_*.png 2>/dev/null | wc -l)
+          if [ "$N" -ne "$IMAGES" ]; then echo "::error::$N images sur $IMAGES : plan incomplet"; exit 1; fi
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: essai-blender
           retention-days: 7
           path: |
-            essai/*.mp4
-            essai/*.png
-            essai/mesures*.json
-            essai/journal-*.txt
+            livrable/*.mp4
+            livrable/*.png
+            livrable/mesures*.json
+            livrable/agrandissement-*.json
+            livrable/journal-*.txt
