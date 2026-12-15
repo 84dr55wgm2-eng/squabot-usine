@@ -52,3 +52,24 @@ class SyntheticFarm(unittest.TestCase):
             p.write_text('{"schema":"c1.synthetic.v1","scenes":[{"id":"../../test","frames":30,"color":"ffeedd","x":0}]}')
             with self.assertRaises(ValueError):
                 c1.load(p)
+
+
+class OneSceneResume(unittest.TestCase):
+    """Reprise d'une seule scène : seul le plan modifié est refait, les autres viennent des objets déjà rendus."""
+
+    def test_revise_renders_only_the_changed_scene(self):
+        import shutil
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg absent")
+        s=[{"id":"s00","frames":2,"color":"102030","x":0},{"id":"s01","frames":3,"color":"405060","x":10}]
+        with TemporaryDirectory() as d:
+            d=Path(d)
+            p=c1.fingerprint()
+            self.assertEqual(c1.build(s,p,d/"lane0",1)["rendered"],2)
+            r=c1.revise(s,p,[d/"lane0"],d/"reprise",1,"e03030")
+            self.assertEqual((r["rendered"],r["hits"]),(1,1))
+            self.assertEqual(r["master"]["frames"],5)
+            self.assertEqual(len(list((d/"reprise"/"objects").glob("*.mp4"))),1)
+            self.assertTrue((d/"reprise"/"master"/"master.mp4").is_file())
+            with self.assertRaisesRegex(ValueError,"must change"):
+                c1.revise(s,p,[d/"lane0"],d/"pareil",1,"405060")

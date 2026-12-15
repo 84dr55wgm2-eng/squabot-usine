@@ -148,6 +148,23 @@ def assemble(scenes, profile, search, out):
             "bytes":media.stat().st_size,"scene_bytes":sum(p.stat().st_size for p in refs)}
 
 
+def revise(scenes, profile, caches, root, index, color):
+    """Reprise d'une seule scène : seul le plan `index` (nouvelle couleur) est rendu, dans root/objects ; les autres
+    viennent des objets déjà rendus (`caches`), puis le master est réassemblé dans root/master."""
+    if not 0 <= index < len(scenes) or not re.fullmatch(r"[a-fA-F0-9]{6}",color):
+        raise ValueError("bad revision")
+    rev=[{**x,"color":color} if i==index else x for i,x in enumerate(scenes)]
+    if rev==scenes:
+        raise ValueError("revision must change a scene")
+    fresh=root/"objects"
+    t=perf_counter()
+    missing=[x for x in rev if not any(lookup(c,key(x,profile)) is not None for c in caches)]
+    r=build(missing,profile,fresh,1)
+    seconds=round(perf_counter()-t,3)
+    m=assemble(rev,profile,[*caches,fresh],root/"master")
+    return {"rendered":r["rendered"],"hits":len(rev)-len(missing),"seconds":seconds,"master":m}
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--manifest",type=Path,default=MANIFEST)
@@ -155,6 +172,8 @@ def main():
     local=sub.add_parser("local"); local.add_argument("root",type=Path);local.add_argument("--repeat",type=int,choices=range(1,6),default=1)
     shard=sub.add_parser("shard"); shard.add_argument("cache",type=Path);shard.add_argument("lanes",type=int,choices=(1,5,20));shard.add_argument("index",type=int)
     join=sub.add_parser("assemble");join.add_argument("out",type=Path);join.add_argument("caches",type=Path,nargs="+")
+    redo=sub.add_parser("revise");redo.add_argument("root",type=Path);redo.add_argument("caches",type=Path,nargs="+")
+    redo.add_argument("--scene",type=int,default=7);redo.add_argument("--color",default="e03030")
     a=ap.parse_args()
     s=load(a.manifest)
     profile=fingerprint()
@@ -163,6 +182,9 @@ def main():
             ap.error("index not within lane count")
         r=build(s[a.index::a.lanes],profile,a.cache,1)
         print(json.dumps(r))
+        return
+    if a.action=="revise":
+        print(json.dumps(revise(s,profile,a.caches,a.root,a.scene,a.color)))
         return
     if a.action=="assemble":
         print(json.dumps(assemble(s,profile,a.caches,a.out)))

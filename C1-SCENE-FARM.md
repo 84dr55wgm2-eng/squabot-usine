@@ -19,3 +19,11 @@ python outils/c1_farm.py shard /tmp/c1-lane0 1 0
 python outils/c1_farm.py assemble /tmp/c1-master /tmp/c1-lane0
 ```
 For distributed tests capture queue/setup/download/upload/compose/audit durations, runner OS and exact FFmpeg build. Mixed renderer versions cause missing content identities; record the mismatch, do not bypass validation. Compare decoded AV and PTS equality independently across runs. Add a deliberately missing object, then recover only the corresponding shard; an immutable, authenticated object store and conditional manifest remain prerequisites for a shared cache. Activation, deployment and use with private assets are outside this probe.
+
+## Activé (15/12)
+
+L'atelier est actif dans `.github/workflows/c1-scene-farm.yml` (entrée `voies` : 1, 5 ou 20) :
+`python3 outils/lancer.py c1-scene-farm.yml voies=5`. Le travail final assemble, refait une seule scène
+(`python3 outils/c1_farm.py revise <dossier> <objets...> --scene 7`), rend la même vidéo sur une seule machine pour
+la comparer bit à bit, puis `outils/c1_mesure.py` écrit le bilan (file d'attente, installation, rendu, transferts,
+assemblage, total, reprise) dans le journal (ligne `C1-BILAN`) et l'artefact `c1-bilan-<voies>`.

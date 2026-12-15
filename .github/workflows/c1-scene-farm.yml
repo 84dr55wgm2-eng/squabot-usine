@@ -1,0 +1,104 @@
+# Banc C1 (synthétique, aucun média privé) : rendu plan par plan réparti sur 1, 5 ou 20 machines GitHub.
+# Livré par Dot (outils/examples/c1-scene-farm.yml), activé le 15/12. Lancer : python3 outils/lancer.py c1-scene-farm.yml voies=5
+# Le travail final assemble, refait une seule scène (reprise) et mesure : file d'attente, installation, rendu,
+# transferts, assemblage, total, et sortie identique ou non à un rendu sur une seule machine (bilan.json).
+name: C1 banc de rendu plan par plan
+on:
+  workflow_dispatch:
+    inputs:
+      voies:
+        description: Nombre de machines qui rendent les plans
+        type: choice
+        required: true
+        options: ['1', '5', '20']
+        default: '1'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: c1-banc-${{ inputs.voies }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      indices: ${{ steps.matrix.outputs.indices }}
+    steps:
+      - id: matrix
+        env:
+          VOIES: ${{ inputs.voies }}
+        run: python3 -c 'import os,json; print("indices="+json.dumps(list(range(int(os.environ["VOIES"])))))' >> "$GITHUB_OUTPUT"
+  scene:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.indices) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
+          fi
+          ffmpeg -version | head -1
+      - name: Rendre les plans de cette voie
+        env:
+          VOIES: ${{ inputs.voies }}
+          IDX: ${{ matrix.lane }}
+        run: python3 outils/c1_farm.py shard objects "$VOIES" "$IDX" | tee job-stats.json
+      - name: Envoyer les plans
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1-scene-${{ matrix.lane }}
+          path: |
+            objects/
+            job-stats.json
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  join:
+    needs: scene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
+          fi
+          ffmpeg -version | head -1
+      - name: Recevoir les plans
+        uses: actions/download-artifact@v4
+        with:
+          pattern: c1-scene-*
+          path: shards
+      - name: Assembler et vérifier
+        run: python3 outils/c1_farm.py assemble output shards/c1-scene-*/objects | tee assemblage.json
+      - name: Reprise d'une seule scène
+        run: python3 outils/c1_farm.py revise reprise shards/c1-scene-*/objects --scene 7 --color e03030 | tee reprise.json
+      - name: Référence sur une seule machine
+        run: |
+          python3 outils/c1_farm.py shard reference/objects 1 0
+          python3 outils/c1_farm.py assemble reference/master reference/objects | tee reference.json
+      - name: Mesurer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 outils/c1_mesure.py --plans shards --assemblage assemblage.json --reprise reprise.json \
+            --reference reference.json --master output/master.mp4 --master-reference reference/master/master.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c1-bilan-${{ inputs.voies }}
+          path: |
+            bilan.json
+            output/master.mp4
+          retention-days: 3
+          compression-level: 0
