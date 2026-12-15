@@ -4741,5 +4741,14 @@
   "motif": "fin sans question de débat",
   "depuis": "2026-12-14",
   "statut": "reglee"
+ },
+ "voix-debit-plafonne": {
+  "id": "voix-debit-plafonne",
+  "symptome": "Vinícius refait le 14/12 : voix Gemini à 197 mots/min malgré la consigne « débit posé, articulation avant tout » ; « lui crie soudain » entendu « l'Ukris Sudin », « hilare » entendu « ill-art ».",
+  "regle": "La voix ne dépasse jamais 3 mots par seconde (180 mots/min). La consigne ne suffit pas : on mesure après la synthèse.",
+  "garde": "voix._tempo mesure mots/durée après resserrer et ralentit (atempo, même timbre) jusqu'à 3 mots/s, plancher ×0,85 (test_voix_debit_plafonne). Rejoué sur le stock : toute vidéo à fabriquer passe par synthese_auto.",
+  "motif": "voix trop rapide",
+  "depuis": "2026-12-14",
+  "statut": "reglee"
  }
 }

@@ -47,14 +47,25 @@ def synthese_auto(texte, sortie, reglage, langue="fr", registre="jeune", accent=
     from .oral import resserrer
     import shutil
     resserrer(sortie, str(sortie) + ".tmp.wav"); shutil.move(str(sortie) + ".tmp.wav", sortie)
-    _tempo(sortie, reglage)
+    _tempo(sortie, reglage, texte)
     from .conso import noter; noter("voix:" + str(moteur).split(" ")[0])
     return sf.info(str(sortie)).duration, moteur
 
 
-def _tempo(wav, reglage):
-    """Débit final (`tempo` du compte, 1.15 = 15 % plus vite, même timbre) : les Shorts viraux parlent vite."""
+DEBIT_MAX, TEMPO_MIN = 3.0, 0.85     # 14/12 (Vinícius : 197 mots/min malgré la consigne) : mots/s au plus, ralenti au plus
+
+
+def _tempo(wav, reglage, texte=None):
+    """Débit final (`tempo` du compte, 1.15 = 15 % plus vite, même timbre). Texte donné : la voix est mesurée, et
+    au-dessus de DEBIT_MAX mots/s elle est ralentie (jamais sous TEMPO_MIN), leçon voix-debit-plafonne."""
     t = float(reglage.get("tempo") or 1)
+    if texte:
+        d = sf.info(str(wav)).duration
+        debit = len(str(texte).split()) / d * t if d > 0 else 0
+        plafond = float(reglage.get("debit_max") or DEBIT_MAX)
+        if debit > plafond:
+            t = max(TEMPO_MIN, t * plafond / debit)
+            print(f"  voix trop rapide ({debit:.1f} mots/s) : ralentie ×{t:.2f}", flush=True)
     if abs(t - 1) < 0.01: return
     import subprocess, shutil
     tmp = str(wav) + ".tempo.wav"
