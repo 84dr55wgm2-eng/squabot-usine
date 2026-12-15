@@ -1,0 +1,86 @@
+# Template only. It is deliberately outside .github/workflows.
+# An authorized maintainer can enable it under .github/workflows on the default branch.
+name: C1 synthetic scene farm
+on:
+  workflow_dispatch:
+    inputs:
+      lanes:
+        description: Number of independent synthetic rendering jobs
+        type: choice
+        required: true
+        options: ['1', '5', '20']
+        default: '1'
+permissions:
+  contents: read
+concurrency:
+  group: c1-synthetic-benchmark
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      indices: ${{ steps.matrix.outputs.indices }}
+    steps:
+      - id: matrix
+        env:
+          LANES: ${{ inputs.lanes }}
+        run: python3 -c 'import os,json; print("indices="+json.dumps(list(range(int(os.environ["LANES"])))))' >> "$GITHUB_OUTPUT"
+  scene:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.indices) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Render only this lane
+        env:
+          LANES: ${{ inputs.lanes }}
+          IDX: ${{ matrix.lane }}
+        run: python3 outils/c1_farm.py shard objects "$LANES" "$IDX" | tee job-stats.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c1-scene-${{ matrix.lane }}
+          path: |
+            objects/
+            job-stats.json
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  join:
+    needs: scene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: c1-scene-*
+          path: shards
+      - name: Verify receipts and assemble
+        run: |
+          python3 outils/c1_farm.py assemble output shards/c1-scene-*/objects | tee master-stats.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c1-master-and-stats
+          path: |
+            output/master.mp4
+            master-stats.json
+          retention-days: 1
+          compression-level: 0
