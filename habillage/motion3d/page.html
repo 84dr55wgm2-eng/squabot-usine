@@ -112,7 +112,7 @@ const laque=(c,o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,roug
 let _police=null;
 async function police3d(){ if(_police) return _police;
   const {TTFLoader}=await import("./jsm/loaders/TTFLoader.js"), {Font}=await import("./jsm/loaders/FontLoader.js");
-  const ch=new TTFLoader(); ch.reversed=true;                 // police à contours « à l'envers » (OTF) : sans ça les lettres à trou (R, O, D, A) sortent creuses
+  const ch=new TTFLoader(); ch.reversed=PALETTE?P.volumeCff===1:true;  // CFF et TrueType n’ont pas le même sens de contour.
   _police=new Font(ch.parse(await (await fetch(PALETTE?"police-volume.ttf":"police.otf")).arrayBuffer())); return _police; }
 async function texte3d(txt,o={}){ const {TextGeometry}=await import("./jsm/geometries/TextGeometry.js");
   const geo=new TextGeometry(String(txt),Object.assign({font:await police3d(),size:1,depth:0.32,curveSegments:8,bevelEnabled:true,bevelThickness:0.05,bevelSize:0.03,bevelSegments:5},o));

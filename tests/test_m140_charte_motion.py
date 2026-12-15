@@ -54,7 +54,11 @@ def test_polices_reelles_preparees_dans_la_page_3d(tmp_path, monkeypatch, charte
     with TTFont(dossier/"police-volume.ttf") as f:
         assert "fvar" not in f
         assert f["OS/2"].usWeightClass == 900
-    assert c["accent"] in (dossier/"index.html").read_text()
+    page = (dossier/"index.html").read_text()
+    assert c["accent"] in page and '"volumeCff": 1' not in page
+    assert "ch.reversed=PALETTE?P.volumeCff===1:true" in page
+    cff = m.page({"modele":"texte3d","texte":"CLUB"}, 1.8, charte=c, volume_cff=True)
+    assert '"volumeCff": 1' in cff
 
 
 @pytest.mark.parametrize("nom", motion.MODELES)

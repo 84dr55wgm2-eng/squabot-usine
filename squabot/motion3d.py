@@ -224,14 +224,16 @@ def objets(m, sujet=""):
 
 
 
-def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False, nobjets=0, lieu="", sport_decor="", *, charte=None):
+def page(m, duree, couleur="#ff375f", fond="#0b0b10", image=False, nobjets=0, lieu="", sport_decor="", *, charte=None, volume_cff=False):
     p = {k: v for k, v in m.items() if k not in ("modele", "objets", "decor")}
     p.pop("__charte", None)
+    p.pop("volumeCff", None)
     palette = None
     if charte:
         couleur, fond = charte["accent"], charte["encre"]
         roles = ("clair", "accent", "encre", "bandeau", "police_titre", "police_texte")
         palette = {cle: charte[cle] for cle in roles}
+        if volume_cff: p["volumeCff"] = 1
     if image: p["__fond"] = 1
     if nobjets: p["__objets"] = nobjets
     if lieu in DECORS: p["__decor"] = lieu
@@ -262,8 +264,11 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
         shutil.copy(nm / "d3/dist/d3.min.js", projet / "d3.min.js"); shutil.copy(nm / "topojson-client/dist/topojson-client.min.js", projet / "topojson-client.min.js")
         (projet / "atlas.js").write_text("var ATLAS=" + (nm / "world-atlas/countries-110m.json").read_text() + ";")
     police = next(iter(sorted((ICI / "polices").glob("InterDisplay-Black.otf"))), None) or next(iter(sorted((ICI / "polices").glob("*.ttf"))))
+    volume_cff = False
     if charte:
-        _police_titre(None, projet / "police-volume.ttf", (charte["police_titre"], 900, True))
+        f_volume = _police_titre(None, projet / "police-volume.ttf", (charte["police_titre"], 900, True))
+        with f_volume.open("rb") as f:
+            volume_cff = f.read(4) == b"OTTO"
         shutil.copy(ICI / "polices" / charte["police_titre"], projet / "police.otf")
         shutil.copy(ICI / "polices" / charte["police_texte"], projet / "police-texte.otf")
     else:
@@ -276,7 +281,7 @@ def rendre(m, duree, sortie, couleur="#ff375f", fond="#0b0b10", image=None, cont
     objs = objets(m, sujet)                                            # ballon, trophée, burger, manette… : le décor parle du sujet
     for i, f in enumerate(objs): shutil.copy(f, projet / f"obj{i}.png")
     (projet / "index.html").write_text(page(m, duree, couleur, fond, avec, len(objs), lieu,
-                (sport_defaut if sport_defaut in {n for n, _ in SPORTS} else sport(sujet, sport_defaut)) if lieu == "stade" else "", charte=charte))
+                (sport_defaut if sport_defaut in {n for n, _ in SPORTS} else sport(sujet, sport_defaut)) if lieu == "stade" else "", charte=charte, volume_cff=volume_cff))
     try:
         r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
                            capture_output=True, text=True, cwd=outils, timeout=900)
