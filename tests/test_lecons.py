@@ -11311,3 +11311,16 @@ def test_nom_du_sujet_dit():
     b4, c4 = qualite.controler(v4)
     assert not any(motif in b for b in b4) and any(motif in c for c in c4)  # déjà fabriquée : non grave, conseil
     assert not any(motif in b for b in qualite.controler({**v, "titre": "Il détruit l'ancien champion en 58 secondes !"})[0])
+
+
+def test_clip_du_sujet_nom_court_du_script():
+    """15/12 (Vinícius, LE BALLON) : le clip « Nico Paz vs Real Betis » passait parce que « Real » est dans le script.
+    Le sujet du titre (même en premier mot) doit être cité ; un nom court venu du seul script ne suffit pas."""
+    from squabot import redacteur
+    v = {"titre": "Vinícius poussé vers la sortie par son club ?", "script": "Le Real envisagerait de vendre Vinícius.",
+         "plans": [{"a": "Le Real", "visuels": [{"x": "a"}]}]}
+    m = {"articles": [], "clips": [{"url": "a", "texte": "Nico Paz vs Real Betis", "vu": {}}]}
+    noms = redacteur._noms_de_la_video(v, m)
+    assert redacteur._clip_hors_sujet(m["clips"][0], noms)
+    # le même clip qui nomme le sujet reste
+    assert not redacteur._clip_hors_sujet({"url": "b", "texte": "Vinicius vs Real Betis", "vu": {}}, noms)

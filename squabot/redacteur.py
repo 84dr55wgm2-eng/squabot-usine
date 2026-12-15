@@ -1436,17 +1436,21 @@ def _mots_clip(texte):
 
 
 def _noms_de_la_video(v, matiere):
-    """Noms propres de la vidéo : mots à majuscule du titre (sauf le premier) et du script (sauf en début de phrase),
+    """Noms propres de la vidéo : mots à majuscule du titre (le premier aussi, sauf mot courant) et du script (5 lettres et plus, sauf en début de phrase),
     plus les personnes du dossier et leurs alias."""
     noms = set()
     titre = str(v.get("titre") or "")
+    from squabot.qualite import MOTS_TITRE_COMMUNS
     for k, m in enumerate(re.finditer(r"[\w'’-]+", titre)):
-        if (k and m.group()[:1].isupper() and len(m.group()) >= 3) or (len(m.group()) >= 2 and m.group().isupper()):
-            noms.add(_mots_clip(m.group()))                        # le sigle en tête compte (« UFC : … »)
+        mot = m.group()
+        premier = not k and mot[:1].isupper() and len(mot) >= 3 and _mots_clip(mot) not in MOTS_TITRE_COMMUNS
+        if premier or (k and mot[:1].isupper() and len(mot) >= 3) or (len(mot) >= 2 and mot.isupper()):
+            noms.add(_mots_clip(mot))                              # le sigle en tête compte (« UFC : … »)
     script = v.get("script") or " ".join(str(p.get("texte") or "") for p in v.get("plans") or [])
     for phrase in re.split(r"[.!?…:\n]+", script):
         for k, m in enumerate(re.finditer(r"[\w'’-]+", phrase)):
-            if k and m.group()[:1].isupper() and len(m.group()) >= 3: noms.add(_mots_clip(m.group()))
+            # 15/12 (Vinícius) : un nom court venu du seul script (« Real », « Lens ») est ambigu → ignoré
+            if k and m.group()[:1].isupper() and len(m.group()) >= 5: noms.add(_mots_clip(m.group()))
     for p in (matiere.get("dossier") or {}).get("personnes") or v.get("personnes") or []:
         if isinstance(p, dict):
             noms.update(_mots_clip(x) for x in [p.get("nom"), *(p.get("alias") or [])] if x)
