@@ -10,12 +10,12 @@ const pastille=new THREE.Mesh(new THREE.SphereGeometry(0.5,48,32),matiere("irise
 S.rendre=t=>{
   peindreFond(t);
   const {c,g,t:tx}=txt.userData; g.clearRect(0,0,c.width,c.height); g.textBaseline="top"; g.textAlign="left";
-  g.fillStyle=ACC; g.font="900 300px T, system-ui, sans-serif"; g.fillText("“",c.width*0.05,-10);
-  let taille=150; g.font=`800 ${taille}px T, system-ui, sans-serif`; let li=couper(g,String(P.texte||""),c.width*0.88);
-  const dispo=c.height*0.66; while(li.length*taille*1.18>dispo&&taille>44){taille-=6; g.font=`800 ${taille}px T, system-ui, sans-serif`; li=couper(g,String(P.texte||""),c.width*0.88);}
-  const total=li.join(" ").length, vus=Math.round(total*cl((t-0.5)/(D*0.45))); let n=0; g.fillStyle="#ffffff"; g.shadowColor="rgba(0,0,0,0.5)"; g.shadowBlur=14;
+  g.fillStyle=ACC; police(g,900,300); g.fillText("“",c.width*0.05,-10);
+  let taille=150; police(g,800,taille,"texte"); let li=couper(g,String(P.texte||""),c.width*0.88);
+  const dispo=c.height*0.66; while(li.length*taille*1.18>dispo&&taille>44){taille-=6; police(g,800,taille,"texte"); li=couper(g,String(P.texte||""),c.width*0.88);}
+  const total=li.join(" ").length, vus=Math.round(total*cl((t-0.5)/(D*0.45))); let n=0; g.fillStyle=tc("clair","#ffffff"); g.shadowColor=tcA("encre",0.5,"rgba(0,0,0,0.5)"); g.shadowBlur=14;
   li.forEach((l,i)=>{const part=l.slice(0,Math.max(0,vus-n)); n+=l.length+1; g.fillText(part,c.width*0.06,c.height*0.2+i*taille*1.18);});
-  if(P.auteur){g.font="700 76px T, system-ui, sans-serif"; g.fillStyle="rgba(255,255,255,0.82)"; g.shadowBlur=8; g.globalAlpha=cl((t-0.5-D*0.45)/0.3); g.fillText("— "+String(P.auteur),c.width*0.06,c.height*0.89); g.globalAlpha=1;}
+  if(P.auteur){police(g,700,76,"texte"); g.fillStyle=tcA("clair",0.82,"rgba(255,255,255,0.82)"); g.shadowBlur=8; g.globalAlpha=cl((t-0.5-D*0.45)/0.3); g.fillText("— "+String(P.auteur),c.width*0.06,c.height*0.89); g.globalAlpha=1;}
   tx.needsUpdate=true;
   const a=ressort(t/0.9); grp.position.set(0,0.3+(1-a)*-9+Math.sin(t*0.9)*0.1,0); grp.rotation.set(-0.1+(1-a)*0.9+Math.sin(t*0.6)*0.03,(1-a)*-1.1+Math.sin(t*0.5)*0.16,(1-a)*0.3+0.02);
   pastille.rotation.y=t;

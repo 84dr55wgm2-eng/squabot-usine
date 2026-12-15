@@ -20,11 +20,20 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:__FOND_
 <script type="module">
 import * as THREE from "./three.module.js";
 const S=window.__m3d, P=__PARAMS__, ACC="__ACCENT__", FOND="__FOND__", D=S.duree, W=1080, H=1920, DECOR=String(P.__decor||"");
+// Les teintes historiques ne servent que sans charte ; masques et éclairage physique restent neutres.
+const PALETTE=__PALETTE__;
+const tc=(role,ancien)=>PALETTE ? PALETTE[role] : ancien;
+const tcA=(role,alpha,ancien)=>PALETTE ? PALETTE[role]+Math.round(alpha*255).toString(16).padStart(2,"0") : ancien;
+const police=(g2,graisse,taille,role="titre")=>{g2.font=`${graisse} ${taille}px ${role==="texte"&&PALETTE?"X":"T"}, system-ui, sans-serif`;};
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const sortie=x=>1-Math.pow(1-cl(x),3);                       // décélère
 const ressort=x=>{x=cl(x);return 1-Math.exp(-6.5*x)*Math.cos(9.5*x);};   // dépasse puis se pose
 const lisse=x=>{x=cl(x);return x*x*(3-2*x);};
-try{ const f=new FontFace("T","url(police.otf)"); document.fonts.add(await f.load()); }catch(e){}
+if(PALETTE){
+  await Promise.all([["T","police.otf"],["X","police-texte.otf"]].map(async ([role,url])=>{
+    const f=new FontFace(role,`url(${url})`,{weight:"100 1000"});document.fonts.add(await f.load());
+  }));
+}else{try{const f=new FontFace("T","url(police.otf)");document.fonts.add(await f.load());}catch(e){}}
 
 const R=new THREE.WebGLRenderer({canvas:document.getElementById("c"),antialias:true,preserveDrawingBuffer:true});
 R.setPixelRatio(1); R.setSize(W,H,false); R.outputColorSpace=THREE.SRGBColorSpace;
@@ -66,7 +75,7 @@ try{ if(P.__fond){ const im=new Image(); im.src="fond.jpg"; await im.decode(); i
 // objets du sujet (ballon, trophée, burger, manette…) : vrais objets reconnaissables à la place des formes abstraites
 const OBJ=[]; try{ for(let i=0;i<(P.__objets||0);i++){ const im=new Image(); im.src=`obj${i}.png`; await im.decode(); OBJ.push(im);} }catch(e){}
 function objet(i,taille=1.6){ const c=document.createElement("canvas"); c.width=c.height=512; const x=c.getContext("2d"); x.imageSmoothingQuality="high";
-  x.shadowColor="rgba(0,0,0,0.45)"; x.shadowBlur=26; x.shadowOffsetY=18; x.drawImage(OBJ[i%OBJ.length],48,40,416,416);
+  x.shadowColor=tcA("encre",0.45,"rgba(0,0,0,0.45)"); x.shadowBlur=26; x.shadowOffsetY=18; x.drawImage(OBJ[i%OBJ.length],48,40,416,416);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8;
   return new THREE.Mesh(new THREE.PlaneGeometry(taille,taille),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false})); }
 function peindreFond(t,dessus){
@@ -77,12 +86,12 @@ function peindreFond(t,dessus){
   halo(W*(0.22+0.08*Math.sin(t*0.5)),H*(0.2+0.04*Math.cos(t*0.4)),820,0.55*kh);
   halo(W*(0.82+0.06*Math.cos(t*0.45)),H*(0.82+0.05*Math.sin(t*0.6)),900,0.44*kh);
   halo(W*(0.5+0.2*Math.sin(t*0.3)),H*(0.5+0.1*Math.cos(t*0.5)),620,0.22*kh);
-  if(!DECOR){ g.strokeStyle="rgba(255,255,255,0.045)"; g.lineWidth=2;          // fine trame en perspective, donne l'échelle
+  if(!DECOR){ g.strokeStyle=tcA("clair",0.045,"rgba(255,255,255,0.045)"); g.lineWidth=2;          // fine trame en perspective, donne l'échelle
     for(let i=0;i<=12;i++){const y=H*0.5+Math.pow(i/12,2.2)*H*0.5; g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke();}
     for(let i=-8;i<=8;i++){g.beginPath(); g.moveTo(W/2+i*40,H*0.5); g.lineTo(W/2+i*190,H); g.stroke();} }
   if(animeDecor) animeDecor(t);
   if(dessus) dessus(g,t);
-  const v=g.createRadialGradient(W/2,H/2,H*0.25,W/2,H/2,H*0.75); v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,"rgba(0,0,0,0.55)");
+  const v=g.createRadialGradient(W/2,H/2,H*0.25,W/2,H/2,H*0.75); v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,tcA("encre",0.55,"rgba(0,0,0,0.55)"));
   g.fillStyle=v; g.fillRect(0,0,W,H); texFond.needsUpdate=true;
 }
 // un panneau de texte net (toile → plan), jamais passé par le ton de la scène
@@ -90,32 +99,32 @@ function panneau(l,h,px=256){const c=document.createElement("canvas");c.width=Ma
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(l,h),new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false,depthWrite:false}));
   m.userData={c,g:c.getContext("2d"),t}; return m;}
-function ajuste(g2,txt,graisse,taille,largeur){g2.font=`${graisse} ${taille}px T, system-ui, sans-serif`;
-  while(g2.measureText(txt).width>largeur&&taille>20){taille-=4;g2.font=`${graisse} ${taille}px T, system-ui, sans-serif`;} return taille;}
+function ajuste(g2,txt,graisse,taille,largeur,role="titre"){police(g2,graisse,taille,role);
+  while(g2.measureText(txt).width>largeur&&taille>20){taille-=4;police(g2,graisse,taille,role);} return taille;}
 function dalle(l,h,ep,r){const s=new THREE.Shape(),x=-l/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+l-r,y);s.quadraticCurveTo(x+l,y,x+l,y+r);
   s.lineTo(x+l,y+h-r);s.quadraticCurveTo(x+l,y+h,x+l-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);
   const geo=new THREE.ExtrudeGeometry(s,{depth:ep,bevelEnabled:true,bevelThickness:0.06,bevelSize:0.06,bevelSegments:6,curveSegments:24});geo.translate(0,0,-ep/2);return geo;}
-const verre=(o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:0xffffff,transmission:1,thickness:0.7,ior:1.32,roughness:0.04,metalness:0,
-  dispersion:0.7,attenuationColor:new THREE.Color(ACC).lerp(new THREE.Color(0xffffff),0.72),attenuationDistance:2.4,specularIntensity:1,clearcoat:1,clearcoatRoughness:0.04},o));
+const verre=(o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:tc("clair",0xffffff),transmission:1,thickness:0.7,ior:1.32,roughness:0.04,metalness:0,
+  dispersion:0.7,attenuationColor:new THREE.Color(ACC).lerp(new THREE.Color(tc("clair",0xffffff)),0.72),attenuationDistance:2.4,specularIntensity:1,clearcoat:1,clearcoatRoughness:0.04},o));
 const laque=(c,o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,roughness:0.22,metalness:0.15,clearcoat:1,clearcoatRoughness:0.08},o));
 
 // vrai texte 3D extrudé dans la police de la chaîne (lettres en volume, biseautées)
 let _police=null;
 async function police3d(){ if(_police) return _police;
   const {TTFLoader}=await import("./jsm/loaders/TTFLoader.js"), {Font}=await import("./jsm/loaders/FontLoader.js");
-  const ch=new TTFLoader(); ch.reversed=true;                 // police à contours « à l'envers » (OTF) : sans ça les lettres à trou (R, O, D, A) sortent creuses
-  _police=new Font(ch.parse(await (await fetch("police.otf")).arrayBuffer())); return _police; }
+  const ch=new TTFLoader(); ch.reversed=PALETTE?P.volumeCff===1:true;  // CFF et TrueType n’ont pas le même sens de contour.
+  _police=new Font(ch.parse(await (await fetch(PALETTE?"police-volume.ttf":"police.otf")).arrayBuffer())); return _police; }
 async function texte3d(txt,o={}){ const {TextGeometry}=await import("./jsm/geometries/TextGeometry.js");
   const geo=new TextGeometry(String(txt),Object.assign({font:await police3d(),size:1,depth:0.32,curveSegments:8,bevelEnabled:true,bevelThickness:0.05,bevelSize:0.03,bevelSegments:5},o));
   geo.computeBoundingBox(); const b=geo.boundingBox, t=geo.parameters.options.size||1; geo.userData={l:b.max.x-b.min.x,h:b.max.y-b.min.y};
   geo.translate(-(b.min.x+b.max.x)/2,-t*0.36,-(b.min.z+b.max.z)/2); return geo; }      // centré en largeur seulement : la ligne de base est gardée (apostrophes, accents à leur place)
 const MATIERES={
-  chrome:()=>new THREE.MeshPhysicalMaterial({color:0xffffff,metalness:1,roughness:0.06,clearcoat:1,clearcoatRoughness:0.03}),
-  or:()=>new THREE.MeshPhysicalMaterial({color:0xffc44d,metalness:1,roughness:0.16,clearcoat:0.6,clearcoatRoughness:0.1}),
-  gonfle:()=>new THREE.MeshPhysicalMaterial({color:new THREE.Color(ACC).lerp(new THREE.Color(0xffffff),0.9),metalness:0,roughness:0.22,clearcoat:1,clearcoatRoughness:0.06}),      // blanc nacré : lisible sur le fond teinté de la chaîne
+  chrome:()=>new THREE.MeshPhysicalMaterial({color:tc("clair",0xffffff),metalness:1,roughness:0.06,clearcoat:1,clearcoatRoughness:0.03}),
+  or:()=>new THREE.MeshPhysicalMaterial({color:tc("bandeau",0xffc44d),metalness:1,roughness:0.16,clearcoat:0.6,clearcoatRoughness:0.1}),
+  gonfle:()=>new THREE.MeshPhysicalMaterial({color:new THREE.Color(ACC).lerp(new THREE.Color(tc("clair",0xffffff)),0.9),metalness:0,roughness:0.22,clearcoat:1,clearcoatRoughness:0.06}),      // blanc nacré : lisible sur le fond teinté de la chaîne
   verre:()=>verre({thickness:1.2,dispersion:1.2}),
-  irise:()=>new THREE.MeshPhysicalMaterial({color:0xdddddd,metalness:1,roughness:0.12,iridescence:1,iridescenceIOR:1.6,iridescenceThicknessRange:[120,620],clearcoat:1}),
-  neon:()=>new THREE.MeshStandardMaterial({color:0x111111,emissive:new THREE.Color(ACC),emissiveIntensity:2.6,roughness:0.4}),
+  irise:()=>new THREE.MeshPhysicalMaterial({color:tc("clair",0xdddddd),metalness:1,roughness:0.12,iridescence:1,iridescenceIOR:1.6,iridescenceThicknessRange:[120,620],clearcoat:1}),
+  neon:()=>new THREE.MeshStandardMaterial({color:tc("encre",0x111111),emissive:new THREE.Color(ACC),emissiveIntensity:2.6,roughness:0.4}),
 };
 const matiere=n=>(MATIERES[n]||MATIERES.chrome)();
 // bruit lisse à 3 dimensions (déformations organiques : liquide, orbe)

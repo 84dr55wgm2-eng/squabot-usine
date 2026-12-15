@@ -1306,6 +1306,8 @@ def preparer_images(v, theme, dossier):
     sans_ia = theme.get("images_ia") is False
     verifiee = theme.get("verite") == "verifiee" and theme.get("redaction") == "actu"
     compte_regie = config.comptes().get(v.get("compte"), {})
+    from .habillage_html import charte_motion
+    charte_plan = charte_motion(v["compte"]) if compte_regie.get("charte") else None
     producteur_rythme = None
     if compte_regie.get("rythme_preuve") is True:
         from .rythme_source import Registre
@@ -1343,6 +1345,7 @@ def preparer_images(v, theme, dossier):
                                    # « couleur » n'existait dans aucun thème : tous les plans motion sortaient en jaune par défaut.
                                    couleur=style.get("couleur") or (style.get("couleurs") or {}).get("accent") or "#ffd60a",
                                    polices=style.get("polices"),
+                                   **({"charte": charte_plan} if charte_plan else {}),
                                    fond=(style.get("couleurs") or {}).get("fond") or "#0b1020",
                                    image=next(reversed(list(fichiers.values())), None),        # le décor du plan 3D = le clip d'avant, flouté
                                    sujet=f"{v.get('titre') or ''} {p.get('texte') or ''}", theme=f"{style.get('decor') or ''} {theme.get('nom') or ''}",   # objets du décor = ceux du sujet

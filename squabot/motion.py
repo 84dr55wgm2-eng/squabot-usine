@@ -20,16 +20,28 @@ MODELES = ("globe", "barres", "compteur", "titre", "versus")
 def _e(s): return html.escape("" if s is None else str(s))
 
 
-def _page(corps, script, duree, fond="#0b1020", couleur="#ffd60a", libs=("gsap.min.js",)):
+def _page(corps, script, duree, fond="#0b1020", couleur="#ffd60a", libs=("gsap.min.js",), *, charte=None):
     js = "".join(f'<script src="{l}"></script>' for l in libs)
+    extra, c = "", {}
+    if charte:
+        from .effets_2027 import contraste
+        couleur, fond = charte["accent"], charte["encre"]
+        c = {k:charte[k] for k in ("clair", "accent", "encre", "bandeau")}
+        c["suraccent"] = max((c["clair"], c["encre"]), key=lambda x: contraste(couleur, x))
+        data = html.escape(json.dumps({**c, "police_titre":charte["police_titre"], "police_texte":charte["police_texte"]}),quote=True)
+        extra = '@font-face{font-family:X;src:url(police-texte.otf);font-weight:100 1000}' + (
+            ':root{' + ''.join(f'--{k}:{v};' for k,v in c.items()) + '}'
+            '.titre,#tx,.sc,#vs,#n{font-family:T,sans-serif;font-weight:900}')
+    else:
+        data = ""
     return f"""<!doctype html><html><head><meta charset="UTF-8">{js}<style>
-@font-face{{font-family:T;src:url(police.otf)}}
-*{{margin:0;padding:0;box-sizing:border-box}} html,body{{width:{W}px;height:{H}px;overflow:hidden;background:{fond};font-family:T,sans-serif;color:#fff}}
+@font-face{{font-family:T;src:url(police.otf){";font-weight:100 1000" if charte else ""}}}{extra}
+*{{margin:0;padding:0;box-sizing:border-box}} html,body{{width:{W}px;height:{H}px;overflow:hidden;background:{fond};font-family:{"X" if charte else "T"},sans-serif;color:var(--clair,#fff)}}
 .c{{color:{couleur}}} .titre{{position:absolute;left:60px;right:60px;top:170px;font-size:92px;line-height:1.02;text-align:center;text-transform:uppercase;letter-spacing:-.01em}}
-#grain{{position:absolute;inset:0;opacity:.07;background-image:repeating-radial-gradient(circle at 17% 32%,#fff 0 1px,transparent 1px 3px);mix-blend-mode:overlay}}
-</style></head><body><div id="root" data-composition-id="motion" data-width="{W}" data-height="{H}" data-start="0" data-duration="{duree:.2f}">
+#grain{{position:absolute;inset:0;opacity:.07;background-image:repeating-radial-gradient(circle at 17% 32%,var(--clair,#fff) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}}
+</style></head><body><div id="root" data-charte="{data}" data-composition-id="motion" data-width="{W}" data-height="{H}" data-start="0" data-duration="{duree:.2f}">
 <div class="clip" data-start="0" data-duration="{duree:.2f}" data-track-index="0" style="position:absolute;inset:0">{corps}<div id="grain"></div></div></div>
-<script>window.__timelines=window.__timelines||{{}};var D={duree:.2f},C="{couleur}";var tl=gsap.timeline({{paused:true}});
+<script>window.__timelines=window.__timelines||{{}};var D={duree:.2f},C="{couleur}";var tl=gsap.timeline({{paused:true}}), P={json.dumps(c)};
 {script}
 tl.to("#root",{{scale:1.06,duration:D,ease:"none"}},0);window.__timelines["motion"]=tl;</script></body></html>"""
 
@@ -39,10 +51,10 @@ def globe(m, duree, couleur):
     script = f"""var A={json.dumps(m.get("pays") or "France")},B={json.dumps(m.get("puis") or "")};
 var svg=d3.select("#g"),proj=d3.geoOrthographic().scale(470).translate([{W/2},{H/2+120}]).clipAngle(90),path=d3.geoPath(proj);
 var monde=topojson.feature(ATLAS,ATLAS.objects.countries).features;
-svg.append("circle").attr("cx",{W/2}).attr("cy",{H/2+120}).attr("r",470).attr("fill","#0f2a4a");
-svg.append("path").datum(d3.geoGraticule10()).attr("fill","none").attr("stroke","#ffffff18").attr("d",path);
-var pays=svg.selectAll("path.p").data(monde).enter().append("path").attr("class","p").attr("stroke","#0b1020").attr("stroke-width",1)
- .attr("fill",function(d){{return d.properties.name===A||d.properties.name===B?C:"#2f5d8a"}});
+svg.append("circle").attr("cx",{W/2}).attr("cy",{H/2+120}).attr("r",470).attr("fill",P.encre||"#0f2a4a");
+svg.append("path").datum(d3.geoGraticule10()).attr("fill","none").attr("stroke",P.clair?P.clair+"18":"#ffffff18").attr("d",path);
+var pays=svg.selectAll("path.p").data(monde).enter().append("path").attr("class","p").attr("stroke",P.encre||"#0b1020").attr("stroke-width",1)
+ .attr("fill",function(d){{return d.properties.name===A||d.properties.name===B?C:(P.encre?d3.interpolateRgb(P.encre,P.clair)(.28):"#2f5d8a")}});
 function cible(n){{var f=monde.find(function(d){{return d.properties.name===n}});return f?d3.geoCentroid(f):[0,20]}}
 var a=cible(A),b=B?cible(B):a,etat={{k:0}};
 function dessine(){{var t=etat.k,lon=t<.5?a[0]:a[0]+(b[0]-a[0])*(t-.5)*2,lat=t<.5?a[1]:a[1]+(b[1]-a[1])*(t-.5)*2;
@@ -58,7 +70,7 @@ def barres(m, duree, couleur):
                      for n, v in vals)
     corps = f'''<style>#bs{{position:absolute;left:70px;right:70px;top:520px;display:flex;flex-direction:column;gap:46px}}
 .n{{font-size:56px;margin-bottom:12px}} .b{{height:110px;width:0;background:{couleur};border-radius:18px;display:flex;align-items:center;justify-content:flex-end;padding-right:26px}}
-.b span{{font-size:64px;color:#0b1020}}</style><div class="titre">{_e(m.get("titre"))}</div><div id="bs">{lignes}</div>
+.b span{{font-size:64px;color:var(--suraccent,#0b1020)}}</style><div class="titre">{_e(m.get("titre"))}</div><div id="bs">{lignes}</div>
 <div style="position:absolute;bottom:260px;width:100%;text-align:center;font-size:52px;opacity:.8">{_e(m.get("unite"))}</div>'''
     script = """tl.from(".titre",{y:-60,opacity:0,duration:.45,ease:"back.out(2)"},.1);
 document.querySelectorAll(".b").forEach(function(b,i){var s=b.querySelector("span"),o={v:0},v=+s.dataset.v;
@@ -89,8 +101,8 @@ tl.from("#s",{y:60,opacity:0,duration:.4},.5);tl.to("#tx",{x:10,yoyo:true,repeat
 
 def versus(m, duree, couleur):
     corps = f'''<style>.cote{{position:absolute;top:0;bottom:0;width:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px}}
-#g{{left:0;background:#13233f}} #d{{right:0;background:{couleur};color:#0b1020}} .eq{{font-size:96px;text-transform:uppercase}} .sc{{font-size:300px;line-height:1}}
-#vs{{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:200px;height:200px;border-radius:50%;background:#fff;color:#0b1020;font-size:90px;display:flex;align-items:center;justify-content:center}}</style>
+#g{{left:0;background:var(--encre,#13233f)}} #d{{right:0;background:{couleur};color:var(--suraccent,#0b1020)}} .eq{{font-size:96px;text-transform:uppercase}} .sc{{font-size:300px;line-height:1}}
+#vs{{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:200px;height:200px;border-radius:50%;background:var(--clair,#fff);color:var(--encre,#0b1020);font-size:90px;display:flex;align-items:center;justify-content:center}}</style>
 <div class="cote" id="g"><div class="eq">{_e(m.get("gauche"))}</div><div class="sc">{_e(m.get("g", ""))}</div></div>
 <div class="cote" id="d"><div class="eq">{_e(m.get("droite"))}</div><div class="sc">{_e(m.get("d", ""))}</div></div><div id="vs">VS</div>
 <div class="titre" style="top:120px">{_e(m.get("titre"))}</div>'''
@@ -150,7 +162,7 @@ def _pas_noir(mo, nom):
     return mo
 
 
-def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, sujet="", theme="", sport_defaut="", polices=None):
+def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, sujet="", theme="", sport_defaut="", polices=None, *, charte=None):
     """Rend le plan motion en mp4 vertical. → chemin, ou None si l'outil manque (le plan retombe sur son clip/image)."""
     nom = (m or {}).get("modele")
     if str(nom or "").startswith("caption-"):
@@ -162,12 +174,15 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, suje
     if outils is None: return None
     if manque(m):
         print("  plan motion incomplet, non rendu :", manque(m), flush=True); return None
+    if charte:
+        couleur, fond = charte["accent"], charte["encre"]
+        polices = {"texte":charte["police_texte"], "titre":charte["police_titre"]}
     # 10/12 : la version en volume d'abord (verre, chrome, relief) ; si elle ne sort pas, la version à plat prend le relais
     from . import motion3d
     m3 = motion3d.vers_3d(m, Path(sortie).stem)
     if m3 and not motion3d.manque(m3):
         mo = _pas_noir(motion3d.rendre(m3, duree, sortie, couleur, fond if fond != "#0b1020" else "#0b0b10", image, sujet=sujet,
-                                       theme=theme, sport_defaut=sport_defaut), m3.get("modele"))
+                                       theme=theme, sport_defaut=sport_defaut, **({"charte":charte} if charte else {})), m3.get("modele"))
         if mo: return mo
         if nom in motion3d.MODELES: return None
     if nom not in MODELES:                  # effet appris par l'atelier (habillage/effets/<nom>.json)
@@ -185,8 +200,11 @@ def rendre(m, duree, sortie, couleur="#ffd60a", fond="#0b1020", image=None, suje
         if l in libs: shutil.copy(src, projet / l)
     if "atlas.js" in libs: (projet / "atlas.js").write_text("var ATLAS=" + (nm / "world-atlas/countries-110m.json").read_text() + ";")
     police = next(iter(sorted((ICI / "polices").glob("InterDisplay-Black.otf"))), None) or next(iter(sorted((ICI / "polices").glob("*.ttf"))))
+    if charte:
+        police = ICI / "polices" / charte["police_titre"]
+        shutil.copy(ICI / "polices" / charte["police_texte"], projet / "police-texte.otf")
     shutil.copy(police, projet / "police.otf")
-    (projet / "index.html").write_text(_page(corps, script, duree, fond, couleur, libs))
+    (projet / "index.html").write_text(_page(corps, script, duree, fond, couleur, libs, charte=charte))
     r = subprocess.run([str(nm / ".bin/hyperframes"), "render", str(projet), "-o", str(Path(sortie).resolve()), "-f", "30", "--quiet"],
                        capture_output=True, text=True, cwd=outils)
     if r.returncode != 0 or not Path(sortie).exists():
