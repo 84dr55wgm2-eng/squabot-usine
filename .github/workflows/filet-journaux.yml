@@ -1,0 +1,41 @@
+name: Filet des journaux publics
+# Toutes les heures : efface le journal d'un lancement où un élément privé en cours apparaît en clair.
+# Complète le masquage automatique (squabot/masque.py). N'affiche que des nombres.
+on:
+  schedule: [{cron: "17 * * * *"}]
+  workflow_dispatch:
+permissions: {contents: read, actions: write}
+concurrency: {group: filet-journaux, cancel-in-progress: false}
+jobs:
+  filet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      T: ${{ secrets.SQUABOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        if: env.T != ''
+        uses: actions/checkout@v4
+        with:
+          repository: 84dr55wgm2-eng/squabot
+          token: ${{ secrets.SQUABOT_TOKEN }}
+          path: donnees
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install PyYAML==6.0.3
+      - name: Relire et effacer
+        if: env.T != ''
+        env:
+          SQUABOT_DONNEES: donnees
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m squabot.filet
+      - name: Enregistrer le bilan
+        if: env.T != ''
+        run: |
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git add data/analyse/filet.json; git diff --cached --quiet && exit 0
+          git commit -qm "Filet des journaux [skip ci]"
+          bash "$GITHUB_WORKSPACE/outils/pousser.sh" && exit 0
+          exit 1

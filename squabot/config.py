@@ -113,3 +113,11 @@ def cle_pro_au_repos(jour=None):
 
 if cle_pro_au_repos():
     os.environ.pop("GEMINI_CLE_PRO", None)
+
+
+# Journaux publics : masquer ce qui est privé et en cours dès le premier import (atelier GitHub seulement).
+try:
+    from . import masque as _masque
+    _masque.emettre(RACINE)
+except Exception:
+    pass
