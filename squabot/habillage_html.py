@@ -384,6 +384,8 @@ def _depuis_charte(c):
   text-shadow:0 4px 0 {encre},0 8px 18px rgba(0,0,0,.55){lueur}}}
 .sous .boite span.cle{{color:{accent};font-weight:900}}"""
     st = _identite(polices, css, accent, encre)
+    st["calque_2027"] = dict(clair=clair, accent=accent, encre=encre, bandeau=bandeau,
+                            police_titre=pt, police_texte=px)
     st["mots_max"] = int(c.get("mots_max", 4))
     return st
 
