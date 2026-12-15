@@ -1991,6 +1991,7 @@ def fabriquer(dossier, planche_seule=False):
         except Exception as e: print("  mesures du fond :", e, flush=True)
         for q in v["_plans"]:                    # 10/12 : fenêtres des plans 3D → hauteur de sous-titre imposée
             q["_y3d"] = [(u["debut"], u["fin"], Y3D[u["cle"]]) for u in q.get("_sous") or [] if u.get("cle") in Y3D]
+        habillage_html.reperer_doublons(v["_plans"], mots)
         titres3d = []
         try:
             from . import motion3d

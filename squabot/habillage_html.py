@@ -470,8 +470,23 @@ def _sans_accent(t):
     return "".join(c for c in unicodedata.normalize("NFD", str(t)) if unicodedata.category(c) != "Mn")
 
 
+def reperer_doublons(plans, mots):
+    """Ne garder que la voix sous-titrée quand elle répète le titre pendant son flash."""
+    def tokens(texte):
+        return re.findall(r"\w+", _sans_accent(texte).casefold())
+
+    for p in plans:
+        if p.get("_debut") is None or p.get("_fin") is None: continue
+        t = p["_debut"]
+        fin = min(p["_fin"], t + (2 if t < .1 else 1.4))
+        titre = tokens(p.get("texte") or p.get("grand") or p.get("titre_carton") or "")
+        lus = [w for m in mots if m["s"] < fin and m["e"] > t for w in tokens(m["w"])]
+        p["_doublon"] = bool(titre and any(lus[i:i+len(titre)] == titre for i in range(len(lus))))
+
+
 def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS X · LIVE", sources=None):
     """Le HTML de l'habillage. sources : [(début, fin, « @compte »)] pour les badges de source."""
+    reperer_doublons(plans, mots)
     st = STYLES[style]
     cles = {_n(m) for m in (v.get("mots_cles") or [])}
     corps, js = [], ["const tl=gsap.timeline({paused:true});", f'tl.to("#xp",{{scaleX:1,duration:{duree:.2f},ease:"none"}},0);']
@@ -488,7 +503,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
         m = re.match(r"(?:et )?num[ée]ro (\w+)", p.get("a", ""), re.I)
         if m and total > 1:
             n = NOMBRES.get(m.group(1).lower(), m.group(1))
-            titre = p.get("texte") or p.get("titre_carton") or ""
+            titre = "" if p.get("_doublon") else p.get("texte") or p.get("titre_carton") or ""
             corps.append(f'<div class="carton" id="c{i}"><small>CLIP {n}/{total}</small>' + (f'<b>{_e(titre)}</b>' if titre else "") + "</div>")
             js += [f'tl.to("#flash",{{opacity:.3,duration:.06}},{t:.2f}).to("#flash",{{opacity:0,duration:.25}},{t + .06:.2f});',
                    f'tl.fromTo("#c{i}",{{opacity:0,scale:1.4,x:-40}},{{opacity:1,scale:1,x:0,duration:.25,ease:"back.out(2)"}},{t:.2f});',
@@ -497,7 +512,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             k += 1
         elif p.get("_y3d") and p.get("type") not in ("titre", "fiche", "compteur", "score"):
             pass                                     # 10/12 : le plan 3D porte déjà son texte, pas de titre posé dessus
-        elif p.get("_titre3d"):
+        elif p.get("_titre3d") or p.get("_doublon"):
             pass                                     # 12/12 (essai) : ce titre est rendu en volume et incrusté après l'habillage
         elif p.get("texte") and p.get("type") != "titre" and APPEL.fullmatch(_sans_accent(p["texte"]).strip(" !?.").lower()):
             pass                                     # 14/12 (leçon mot-cle-pas-un-appel) : « ABONNE-TOI » double le bouton de fin
@@ -598,6 +613,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
                    f'tl.to("#p{i}",{{opacity:0,duration:.2}},{min(max(tt + .5, fin - .2), tt + 1.6):.2f});']
     # sous-titres mot à mot, par groupes de 1 à 3 mots
     zones = zones_prises(plans)
+    zones.extend((d, f, h - 20, b + 20) for d, f, _, h, _, b in obstacles_fixes(plans))
     groupes, cur = [], []
     for i, m in enumerate(mots):
         if not m["w"].strip(".,!?;:…«»\"'- "):          # ponctuation seule (« : ») : jamais de boîte vide
@@ -633,9 +649,11 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             if any(q.get("type") == "score" and q.get("_debut", 0) <= a < q.get("_fin", 0) for q in plans):
                 y = max(y, 1250)                     # 05/12 (Yamal) : sous le tableau de score, jamais dedans (texte-sur-texte)
             y = y_3d(plans, a) or y                 # 10/12 : pendant un plan 3D, la hauteur libre de ce modèle
-            y = y_libre(y, a, zones)                # 12/12 : jamais sur notre fiche, notre compteur ou notre titre
             k = next((q.get("_echelle") for q in plans if q.get("_debut", 0) <= a < q.get("_fin", 0)), None)
             if k and st.get("mot_fort"): k = max(float(k), 0.92)      # 12/12 (essai n° 1 regardé) : contour fin + réduction à 70 % = sous-titres illisibles
+            lignes = 1 + len(" ".join(mots[i]["w"] for i in idx)) // 20
+            demi = int((lignes * 84 * (float(k) if k else 1.0) + 24) / 2)
+            y = y_libre(y, max(0, a - .066), zones, max(105, demi), fin=b)
             pos = ";".join(x for x in (f"top:{y}px" if y != 960 else "", f"transform:translateY(-50%) scale({k})" if k else "") if x)
             pos = f' style="{pos}"' if pos else ""
             coul = ""
@@ -645,8 +663,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             corps.append(f'<div class="sous {classe}" id="g{g}"{pos}><span class="boite"{coul}>{spans}</span></div>')
             b = min(b, b - 0.066) if g + 1 < len(groupes) else b       # le suivant arrive 2 images en avance : jamais 2 boîtes à la fois
             js.append(f'tl.set("#g{g}",{{opacity:1}},{max(0, a - 0.066):.2f}).set("#g{g}",{{opacity:0}},{b:.2f});')   # changement sec, 2 images en avance
-            lignes = 1 + len(" ".join(mots[i]["w"] for i in idx)) // 20
-            sous.append((round(max(0, a - 0.066), 2), round(b, 2), int(y), int((lignes * 84 * (float(k) if k else 1.0) + 24) / 2)))
+            sous.append((round(max(0, a - 0.066), 2), round(b, 2), int(y), demi))
             continue
         if bas_css is not None:                      # styles « mot à mot » : boîte collée en bas (bottom en CSS)
             lignes = 1 + len(" ".join(mots[i]["w"] for i in idx)) // 20
@@ -692,7 +709,7 @@ def zones_prises(plans):
     for p in plans:
         d, f = float(p.get("_debut") or 0), float(p.get("_fin") or 0)
         if p.get("_titre3d_bande"): z.append(tuple(p["_titre3d_bande"]))
-        elif p.get("texte") or p.get("type") == "titre":
+        elif not p.get("_doublon") and (p.get("texte") or p.get("type") == "titre"):
             yt = float(p.get("_y_titre") or 200); z.append((d, f, yt - 20, yt + 340))
         if not p.get("texte"):
             if p.get("type") == "fiche" and p.get("lignes"): z.append((d, f, 1140, 1480))
@@ -701,18 +718,75 @@ def zones_prises(plans):
     return z
 
 
-def y_libre(y, a, zones, demi=105):
+def y_libre(y, a, zones, demi=105, fin=None):
     """La hauteur la plus proche de `y` où le sous-titre de l'instant `a` ne touche aucun de nos éléments."""
-    actives = [(h, b) for d, f, h, b in zones if d - 0.05 <= a < f]
+    actives = [(h, b) for d, f, h, b in zones if d - 0.05 <= (a if fin is None else fin) and a < f]
     if not actives: return y
     for c in sorted({y, 960, 1140, 800, 1320, 640}, key=lambda c: (abs(c - y), c)):
         if all(c + demi <= h or c - demi >= b for h, b in actives): return c
-    return y
+    from .qualite import hauteur_libre
+    haut = hauteur_libre(y - demi, 2 * demi, actives)
+    return haut + demi if haut is not None else y
 
 
 def y_3d(plans, a):
     """Hauteur imposée au sous-titre qui commence à l'instant `a` s'il tombe pendant un plan 3D, sinon None."""
     return next((y for q in plans for d, f, y in q.get("_y3d") or [] if d - 0.05 <= a < f), None)
+
+
+def obstacles_fixes(plans):
+    fixes = []
+    for p in plans:
+        for rect in p.get("_visages", []):
+            fixes.append((p["_debut"], p["_fin"], *rect))
+        if p.get("_titre3d_bande"):
+            d, f, haut, bas = p["_titre3d_bande"]
+            x, droite = p.get("_titre3d_x", (0, 1080))
+            fixes.append((d, f, x, haut, droite, bas))
+    return fixes
+
+
+def _poser_tops(html, tops):
+    """Écrit dans le style inline de chaque élément sa hauteur corrigée (None : retiré de l'image)."""
+    for nom, top in tops.items():
+        def poser(m):
+            reste = re.sub(r"(?:^|;)\s*(?:top|display)\s*:[^;]*", "", m.group(2) or "").strip("; ")
+            neuf = "display:none" if top is None else f"top:{top:.0f}px"
+            return f'id="{nom}" style="{neuf}' + (f";{reste}" if reste else "") + '"'
+        html = re.sub(rf'id="{nom}"( style="([^"]*)")?', poser, html, count=1)
+    return html
+
+
+def controle_final(v, plans, index, duree):
+    """Mesure la composition avec ses polices et ses animations avant l'encodage."""
+    from playwright.sync_api import sync_playwright
+    from .qualite import corriger_rectangles
+    mesure = (ICI / "rectangles.js").read_text()
+    executable = os.environ.get("SQUABOT_CHROMIUM") or shutil.which("google-chrome") or shutil.which("chromium")
+    fixes = obstacles_fixes(plans)
+    with sync_playwright() as pw:
+        navigateur = pw.chromium.launch(executable_path=executable)
+        page = navigateur.new_page(viewport={"width": 1080, "height": 1920})
+        page.goto(index.resolve().as_uri(), wait_until="domcontentloaded")
+        boites = page.evaluate(mesure, duree)
+        corrections, tops = {}, {}
+        for _ in range(3):                   # l'union des images animées bouge de quelques px une fois l'élément déplacé
+            nouvelles, _ = corriger_rectangles(boites, fixes)
+            nouvelles = {k: d for k, d in nouvelles.items() if not (k in corrections and corrections[k] is None)}
+            if not nouvelles: break
+            for nom, dy in nouvelles.items():
+                corrections[nom] = None if dy is None else corrections.get(nom, 0) + dy
+                # « top » inline et non « translate » : Kinetograph applique la propriété translate deux fois (rendu du 15/12)
+                tops[nom] = None if dy is None else page.evaluate(
+                    "([n, dy]) => { const e = document.getElementById(n); const t = parseFloat(getComputedStyle(e).top) + dy;"
+                    " e.style.top = t + 'px'; return t; }", [nom, dy])
+                if dy is None: page.evaluate("n => { document.getElementById(n).style.display = 'none'; }", nom)
+            boites = page.evaluate(mesure, duree)
+        if tops: index.write_text(_poser_tops(index.read_text(), tops))
+        navigateur.close()
+    v["_rectangles"] = fixes + list(boites.values())
+    v["_sous"] = [(d, f, (h+b)/2, (b-h)/2) for nom, (d, f, _, h, _, b) in boites.items() if nom.startswith("g")]
+    return corrections
 
 
 def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=None, polices=None):
@@ -740,6 +814,11 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
         shutil.copy(ICI / "polices" / f, projet / f)
     duree = _duree(fond_mp4)
     (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, etiquette=str(v.get("format_nom") or "CLIPS X · LIVE").upper()[:28], sources=sources))
+    v.pop("_rectangles", None)
+    try:
+        controle_final(v, plans, projet / "index.html", duree)
+    except Exception as exc:
+        print("  mesure HTML indisponible, placement estimé :", exc, flush=True)
     sortie = dossier / "video.mp4"
     # Kinetograph (MIT, sans navigateur, ~1,6× plus rapide ici), sinon HyperFrames en secours
     kino = outils / "node_modules/.bin/kinetograph"
