@@ -1,0 +1,141 @@
+# Inactive example. Do not enable until the maintainer explicitly approves the
+# synthetic GitHub benchmark, audits package licensing and records exact digests.
+name: C1b synthetic scene farm
+on:
+  workflow_dispatch:
+    inputs:
+      lanes:
+        type: choice
+        options: ['1', '5', '20']
+        default: '1'
+        required: true
+      workload:
+        type: choice
+        options: ['c1', 'cycles']
+        default: 'c1'
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: c1b-bench
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      indices: ${{ steps.pick.outputs.indices }}
+      image: ${{ steps.pick.outputs.image }}
+      join_image: ${{ steps.pick.outputs.join_image }}
+    steps:
+      - id: pick
+        env:
+          LIGHT: ${{ vars.C1B_LIGHT_IMAGE }}
+          HEAVY: ${{ vars.C1B_RENDER_IMAGE }}
+          LANES: ${{ inputs.lanes }}
+          WORKLOAD: ${{ inputs.workload }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          e = os.environ
+          assert e['LANES'] in {'1', '5', '20'} and e['WORKLOAD'] in {'c1', 'cycles'}
+          light, selected = e['LIGHT'], e['HEAVY'] if e['WORKLOAD'] == 'cycles' else e['LIGHT']
+          pattern = r'ghcr\.io/84dr55wgm2-eng/squabot-usine-c1b-(light|render)@sha256:[0-9a-f]{64}'
+          for image in (light, selected):
+              if not re.fullmatch(pattern, image):
+                  raise SystemExit('Set the reviewed GHCR image by digest; no mutable tag allowed')
+          if '-light@' not in light or (e['WORKLOAD'] == 'cycles' and '-render@' not in selected):
+              raise SystemExit('Incorrect image flavour')
+          with open(e['GITHUB_OUTPUT'], 'a') as f:
+              print('indices=' + json.dumps(list(range(int(e['LANES'])))), file=f)
+              print('image=' + selected, file=f)
+              print('join_image=' + light, file=f)
+          PY
+  scene:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: ${{ needs.plan.outputs.image }}
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.indices) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Version smoke (not container pull)
+        env:
+          WORKLOAD: ${{ inputs.workload }}
+        run: |
+          set -euo pipefail
+          ffmpeg -version | sed -n '1p'
+          python3 -V
+          if [[ "$WORKLOAD" == "cycles" ]]; then blender -b -noaudio --factory-startup --version; fi
+      - name: Render scene lane
+        env:
+          WORKLOAD: ${{ inputs.workload }}
+          LANES: ${{ inputs.lanes }}
+          IDX: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          if [[ "$WORKLOAD" == "cycles" ]]; then
+            python3 outils/c1b_cycles.py shard objects "$LANES" "$IDX" | tee metrics.json
+          else
+            python3 outils/c1_farm.py shard objects "$LANES" "$IDX" | tee metrics.json
+          fi
+      - name: Upload scene artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1b-scene-${{ matrix.lane }}
+          path: |
+            objects/*.mp4
+            objects/*.json
+            metrics.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  join:
+    needs: [plan, scene]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: ${{ needs.plan.outputs.join_image }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download scene artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: c1b-scene-*
+          path: shards
+      - name: Assemble and verify
+        env:
+          WORKLOAD: ${{ inputs.workload }}
+        run: |
+          set -euo pipefail
+          if [[ "$WORKLOAD" == "cycles" ]]; then
+            python3 outils/c1b_cycles.py assemble output shards/c1b-scene-*/objects | tee master-stats.json
+          else
+            python3 outils/c1_farm.py assemble output shards/c1b-scene-*/objects | tee master-stats.json
+          fi
+      - name: Archive synthetic result
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1b-master
+          path: |
+            output/master.mp4
+            master-stats.json
+            shards/c1b-scene-*/metrics.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
