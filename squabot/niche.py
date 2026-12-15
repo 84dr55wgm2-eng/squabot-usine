@@ -244,6 +244,7 @@ FICHE = {   # clé d'une fiche comptes/<cid>.yaml → (« neutre » ou « revoir
     "clone_graine": ("neutre", "graine de la voix maison : la voix reste celle de la chaîne"),
     "api_google": ("neutre", "priorité sur l'API Google payante (décision du créateur)"),
     "marque": ("revoir", "identité visuelle : titres 3D, miniatures, habillage"),
+    "charte": ("revoir", "charte de la chaîne (couleurs, polices, contours des titres et sous-titres), tirée des logos et de la bible Gemini (15/12)"),
     "voix": ("revoir", "voix.consigne décrit ce que la chaîne raconte"),
     "mots": ("revoir", "longueur des scripts"),
     "mots_cles": ("revoir", "recherches de la veille en plus du thème (filtrées par ses règles)"),

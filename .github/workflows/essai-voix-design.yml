@@ -1,0 +1,27 @@
+name: Essai voix dessinées (M1-08)
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  rendu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      SQUABOT_GPU: L4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q modal==1.6.4
+      - name: Rendu sur Modal (L4, BF16)
+        run: |
+          mkdir -p /tmp/e /tmp/s
+          cp donnees/feuille-de-route/missions/preuves/M1-08/jobs.json outils/rendre_voix_design.py /tmp/e/
+          python -m modal run calcul/modal_job.py --script kaggle/voix-design/rendu.py --entrees /tmp/e --sortie /tmp/s > /tmp/modal.log 2>&1 || true
+          tail -3 /tmp/modal.log | cut -c1-200; tail -4 /tmp/s/job.log 2>/dev/null | cut -c1-200
+          ls /tmp/s/candidats 2>/dev/null | wc -l
+      - uses: actions/upload-artifact@v4
+        with: {name: candidats, path: /tmp/s/candidats, retention-days: 1, if-no-files-found: error}

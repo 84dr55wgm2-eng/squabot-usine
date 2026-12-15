@@ -9866,11 +9866,12 @@ def test_ia_hors_de_la_video():
     assert "fausses_alertes(dict(v, duree=duree)" in inspect.getsource(C.controler)
 
 
-def test_cinq_lettres_pas_un_nom():
+def test_cinq_lettres_pas_un_nom(monkeypatch):
     """13/12 : une pub UFC « Experience Dune: Part Three » a été livrée à Frigo Drama pour la téléréalité « Fallout Shelter:
     The Experiment » (« exper » = « exper »). Un nom du sujet n'est lu dans un clip que si le mot lu le prolonge ou partage
     7 lettres avec lui."""
     from squabot import redacteur as R
+    monkeypatch.setattr(R, "_frequences", lambda: ({}, set(), 100))   # 15/12 : indépendant de la veille réelle (« experiment » y est lu en minuscules)
     arts = [{"titre": "Fallout Shelter: The Experiment, la téléréalité qui montre que les Américains n'ont toujours rien compris"},
             {"titre": "Fallout Shelter: The Experiment : date de sortie sur Prime Video"},
             {"titre": "Le premier trailer de la téléréalité Fallout est là : 1 million de dollars attend le vainqueur"}]

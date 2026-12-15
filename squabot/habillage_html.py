@@ -350,6 +350,58 @@ def style_essai(compte, defaut):
     return (niche.marque(compte) or defaut) if os.environ.get("SQUABOT_ESSAI_STYLE") else defaut
 
 
+# 15/12 — Habillage v2 (créateur : « rends-toi compte du gap visuel ») : la charte de la chaîne, écrite dans sa fiche
+# (clé `charte`, tirée des logos et bannières de Gemini), pilote couleurs, polices et contours, EN PRODUCTION.
+# Les identités codées en dur ci-dessus restent pour les chaînes sans charte (et l'essai).
+COULEUR = re.compile(r"#[0-9A-Fa-f]{6}")
+
+
+def _depuis_charte(c):
+    """Style d'habillage construit depuis une charte ; None si elle est invalide (police absente, couleur mal écrite)."""
+    try:
+        clair, accent, encre = c["clair"], c["accent"], c["encre"]
+        bandeau, texte_bandeau = c.get("bandeau", accent), c.get("texte_bandeau", clair)
+        fort_titre = c.get("accent_titre", accent)
+        pt, px = c["police_titre"], c.get("police_texte", c["police_titre"])
+        contour = float(c.get("contour", 3)); relief = int(c.get("relief", 5)); incl = float(c.get("inclinaison", 0))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not all(COULEUR.fullmatch(str(x)) for x in (clair, accent, encre, bandeau, texte_bandeau, fort_titre)): return None
+    if not all((ICI / "polices" / f).exists() for f in (pt, px)) or not 0 < contour <= 6: return None
+    polices = {"ChT": (pt, "font-weight:100 1000")} if pt == px else {"ChT": (pt, "font-weight:100 1000"), "ChX": (px, "font-weight:100 1000")}
+    ft, fx = "ChT", ("ChT" if pt == px else "ChX")
+    casse = "uppercase" if c.get("titre_majuscules", True) else "none"
+    lueur = f",0 0 26px {c['lueur']}" if COULEUR.fullmatch(str(c.get("lueur", ""))) else ""
+    css = f"""
+#root{{font-family:{fx},Mont,sans-serif}}
+.titre{{left:60px;right:60px;top:200px;transform:skewX({incl:g}deg)}}
+.titre .petit{{display:table;margin:0 auto 14px;font:800 34px {fx},sans-serif;letter-spacing:.08em;text-transform:uppercase;
+  color:{texte_bandeau};background:{bandeau};padding:8px 24px 6px;border-radius:{int(c.get('arrondi', 0))}px;box-shadow:0 5px 0 {encre}}}
+.titre span.b{{font:900 {int(c.get('taille_titre', 110))}px/0.95 {ft},sans-serif;text-transform:{casse};color:{clair};
+  -webkit-text-stroke:{contour:g}px {encre};text-shadow:{_relief(encre, relief)}{lueur}}}
+.titre span.b i{{color:{fort_titre};font-size:1.18em;line-height:.85}}
+.sous .boite{{font:800 {int(c.get('taille_sous', 70))}px/1.06 {fx},sans-serif;color:{clair};-webkit-text-stroke:{min(contour, 3):g}px {encre};
+  text-shadow:0 4px 0 {encre},0 8px 18px rgba(0,0,0,.55){lueur}}}
+.sous .boite span.cle{{color:{accent};font-weight:900}}"""
+    st = _identite(polices, css, accent, encre)
+    st["mots_max"] = int(c.get("mots_max", 4))
+    return st
+
+
+def style_chaine(compte, defaut):
+    """Style d'habillage de la chaîne : sa charte si sa fiche en a une valide, sinon l'essai d'identité, sinon `defaut`."""
+    from . import config
+    c = (config.compte(compte) or {}).get("charte")
+    if c:
+        cle = f"charte-{compte}"
+        st = _depuis_charte(c)
+        if st:
+            STYLES[cle] = st
+            return cle
+        print(f"  charte de {compte} invalide : style d'avant gardé", flush=True)
+    return style_essai(compte, defaut)
+
+
 def _est_cle(w, cles):
     """Mot fort, élision comprise : « l'arbitre » compte pour « arbitre »."""
     n = _n(w)
