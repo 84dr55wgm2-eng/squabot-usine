@@ -47,3 +47,23 @@ def test_ne_rien_ajouter_et_temoin_verifie(tmp_path):
         assert False, "un témoin différent du manifeste doit être refusé"
     except SystemExit as e:
         assert "manifeste" in str(e)
+
+
+def test_temoins_verifies_contre_le_manifeste(tmp_path):
+    """Un original dont l'empreinte ne correspond pas arrête tout ; un extrait différent garde son empreinte réelle, sans substitution."""
+    spec2 = importlib.util.spec_from_file_location("lt", Path(__file__).resolve().parent.parent / "outils" / "lot_temoins.py")
+    lt = importlib.util.module_from_spec(spec2); spec2.loader.exec_module(lt)
+    _fabrique(tmp_path)
+    src = tmp_path / "T.mp4"
+    un = {"original": "inutile", "sha256_original": lr.sha(src), "fichier_extrait": "X-temoin.mp4", "duree_commande_s": "2.000",
+          "images": 50, "sha256_extrait_mesure": "0" * 64}
+    b = lt.preparer({"id": "ESSAI@1", "A": un, "B": dict(un, duree_commande_s="1.000", images=25)}, tmp_path / "s", {"A": src, "B": src})
+    a = b["temoins"]["A"]
+    assert a["images"] == 50 == a["images_attendues"] and b["temoins"]["B"]["images"] == 25
+    assert a["identique_au_manifeste"] is False and len(a["sha256_extrait"]) == 64          # empreinte réelle gardée, écart signalé
+    assert a["version_nue"]["images"] == 50 and not a["version_nue"]["son_ajoute"]
+    try:
+        lt.preparer({"A": dict(un, sha256_original="1" * 64), "B": un}, tmp_path / "s2", {"A": src, "B": src})
+        assert False, "un original différent du manifeste doit arrêter le labo"
+    except SystemExit as e:
+        assert "original A" in str(e)
