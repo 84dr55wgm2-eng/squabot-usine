@@ -232,6 +232,14 @@ def porte(plan, dossier=None):
     if not assets or not all(image(c.get("fichier")) for c in assets): manque.append("éléments graphiques de la DA")
     if any(c.get("type") not in COUCHES_EXECUTEES for c in plan.get("couches") or []):
         manque.append("moteur de couches (l'exécuteur ne sait pas poser ces couches)")
+    # 16/12 (Chat) : jamais de clip généré en entier ni de faux rush à la place d'une source absente. Dès qu'un manifeste de
+    # rushs est fourni, chaque rush a l'adresse de sa source, n'est pas marqué généré, et aucun plan ne sort du manifeste.
+    rushs = plan.get("rushs")
+    if rushs is not None:
+        bons = {str(r.get("id")) for r in rushs if not r.get("genere") and str(r.get("source") or "").startswith("http")}
+        faux = [str(r.get("id")) for r in rushs if str(r.get("id")) not in bons]
+        faux += [str(pl.get("clip")) for pl in plan.get("plans") or [] if str(pl.get("clip")) not in bons and str(pl.get("clip")) not in faux]
+        manque += [f"rush fabriqué ou sans source réelle : {i}" for i in faux]
     return manque
 
 

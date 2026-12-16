@@ -106,3 +106,18 @@ def test_couche_asset_posee_au_bon_endroit_et_au_bon_moment(tmp_path):
                          capture_output=True, text=True).stdout.strip()
     assert son == "aac"                                        # le son du témoin n'est pas touché
     assert tp.poser_couches(fond, [], tmp_path, tmp_path / "rien.mp4") == fond          # ne rien ajouter = le témoin tel quel
+
+
+def test_porte_triche_refuse_un_rush_fabrique(tmp_path):
+    """16/12 (Chat, CAP-TRICHE-1612) : jamais de clip généré en entier ni de faux rush pour remplacer une source absente.
+    Cas réel : pilote Bernardo, 5 rushs du manifeste, chacun avec l'adresse de sa source ; contre-exemple : un rush « généré »."""
+    (tmp_path / "v.wav").write_bytes(b"RIFF"); (tmp_path / "m.json").write_text("[]"); (tmp_path / "a.png").write_bytes(tp.PNG + b"x")
+    base = {"script_par": "gemini", "script": "x", "voix": "v.wav", "mots": "m.json", "couches": [{"type": "asset", "fichier": "a.png"}]}
+    reel = {**base, "rushs": [{"id": "DgvolZPxuE8", "source": "https://www.instagram.com/reel/DgvolZPxuE8"}]}
+    assert tp.porte(reel, tmp_path) == []
+    genere = {**base, "rushs": reel["rushs"] + [{"id": "plan4-trophee", "source": "https://exemple.test/x", "genere": True}]}
+    assert tp.porte(genere, tmp_path) == ["rush fabriqué ou sans source réelle : plan4-trophee"]
+    sans_source = {**base, "rushs": [{"id": "plan7", "source": ""}]}
+    assert tp.porte(sans_source, tmp_path) == ["rush fabriqué ou sans source réelle : plan7"]
+    hors_manifeste = {**reel, "plans": [{"clip": "DgvolZPxuE8"}, {"clip": "invente"}]}
+    assert tp.porte(hors_manifeste, tmp_path) == ["rush fabriqué ou sans source réelle : invente"]
