@@ -121,3 +121,24 @@ def test_porte_triche_refuse_un_rush_fabrique(tmp_path):
     assert tp.porte(sans_source, tmp_path) == ["rush fabriqué ou sans source réelle : plan7"]
     hors_manifeste = {**reel, "plans": [{"clip": "DgvolZPxuE8"}, {"clip": "invente"}]}
     assert tp.porte(hors_manifeste, tmp_path) == ["rush fabriqué ou sans source réelle : invente"]
+
+
+def test_lanceur_refuse_les_medias_tiers_en_archive_publique():
+    """16/12 (sécurité) : l'archive « pilote-medias » de l'usine PUBLIQUE contenait des rushs de comptes tiers, téléchargeables 7 jours.
+    Le lanceur refuse tout atelier qui collecte ou reprend ces rushs et les publie en archive non chiffrée (.bin = chiffré, comme boucle.yml)."""
+    import importlib.util
+    racine = Path(tp.__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("lancer", racine / "outils" / "lancer.py")
+    l = importlib.util.module_from_spec(spec); spec.loader.exec_module(l)
+    envoi = lambda nom, chemin: {"uses": "actions/upload-artifact@v4", "with": {"name": nom, "path": chemin}}
+    collecte = {"run": "python outils/pilote_medias.py"}
+    reprise = {"uses": "actions/download-artifact@v4", "with": {"name": "pilote-medias", "path": "medias"}}
+    atelier = lambda *etapes: {"jobs": {"j": {"steps": list(etapes)}}}
+    assert l.medias_tiers_exposes(atelier(collecte, envoi("pilote-medias", "pilote-sortie"))) == ["pilote-medias"]   # cas réel du 15/12
+    assert l.medias_tiers_exposes(atelier(reprise, envoi("triche-pilote", "triche-sortie"))) == ["triche-pilote"]
+    assert l.medias_tiers_exposes(atelier(collecte, envoi("pilote-medias", "medias.bin"))) == []                     # chiffré
+    assert l.medias_tiers_exposes(atelier({"run": "python -m squabot.fabriquer"}, envoi("diagnostic", "sortie"))) == []  # pas de rush tiers
+    for nom in ("pilote-medias.yml", "triche-pilote.yml"):
+        if (racine / ".github" / "workflows" / nom).exists() and l.medias_tiers_exposes(l._yaml(racine / ".github" / "workflows" / nom)):
+            assert any("médias tiers" in p for p in l.verifier(nom, {"id": "x", "run_medias": "1"}))                   # tant que l'atelier n'est pas corrigé
+    assert l.verifier("fabriquer.yml", {"seul": "x"}) == []

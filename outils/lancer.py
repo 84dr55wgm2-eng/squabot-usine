@@ -31,6 +31,17 @@ def _yaml(f):
     return yaml.safe_load(Path(f).read_text()) or {}
 
 
+def medias_tiers_exposes(w):
+    """16/12 (sécurité) : noms des archives NON chiffrées publiées par un atelier qui collecte ou reprend des rushs de comptes tiers.
+    L'usine est publique : ses archives sont téléchargeables par tout compte GitHub. Chiffré = un seul fichier .bin (comme boucle.yml)."""
+    etapes = [e for j in (w.get("jobs") or {}).values() for e in (j.get("steps") or [])]
+    tiers = any(re.search(r"pilote_medias\.py|triche_pilote\.py", str(e.get("run") or "")) or
+                ("download-artifact" in str(e.get("uses") or "") and (e.get("with") or {}).get("name") == "pilote-medias") for e in etapes)
+    if not tiers: return []
+    return [str((e.get("with") or {}).get("name")) for e in etapes if "upload-artifact" in str(e.get("uses") or "")
+            and not str((e.get("with") or {}).get("path") or "").strip().endswith(".bin")]
+
+
 def verifier(atelier, entrees=None, racine=USINE):
     """Contrôles sans réseau. Renvoie la liste des problèmes (vide = on peut lancer)."""
     entrees = entrees or {}
@@ -49,6 +60,8 @@ def verifier(atelier, entrees=None, racine=USINE):
     pb = [f"entrée inconnue « {k} » (prévues : {', '.join(prevues) or 'aucune'})" for k in entrees if k not in prevues]
     pb += [f"entrée obligatoire « {k} » manquante" for k, d in prevues.items()
            if (d or {}).get("required") and "default" not in (d or {}) and k not in entrees]
+    pb += [f"médias tiers en archive publique non chiffrée « {n} » : chiffrer l'archive (.bin) ou garder les rushs hors de l'usine publique"
+           for n in medias_tiers_exposes(w)]
     return pb
 
 
