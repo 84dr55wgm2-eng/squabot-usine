@@ -1,0 +1,35 @@
+# Labo hors production (LOT-TG-1612) : extrait deux témoins libres de droits (Wikimedia), vérifie leurs empreintes contre le
+# manifeste, sort la version nue de chacun et dépose le tout sur une branche de labo du dépôt privé. Ne publie rien,
+# ne touche ni aux créneaux ni aux fiches de chaîne. Le journal n'affiche que des empreintes et des nombres.
+name: Lot de labo (témoins et rendus)
+on:
+  workflow_dispatch:
+    inputs:
+      lot: {description: "Identifiant du lot (dossier organisation/lots/<lot>)", required: true, default: "LOT-TG-1612"}
+      ref_manifeste: {description: "Branche ou commit du dépôt privé qui porte temoin.json", required: true, default: "dot/LOT-TG-1612"}
+permissions: {contents: read}
+concurrency: {group: lot-labo, cancel-in-progress: false}
+jobs:
+  labo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees, ref: "${{ inputs.ref_manifeste }}"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && ffmpeg -version | head -1
+      - name: Témoins et versions nues
+        env:
+          LOT: ${{ inputs.lot }}
+        run: python3 outils/lot_temoins.py "donnees/organisation/lots/$LOT/temoin.json" sortie
+      - name: Dépôt sur la branche de labo (dépôt privé)
+        env:
+          LOT: ${{ inputs.lot }}
+        run: |
+          cd donnees
+          git config user.name "squabot-labo"; git config user.email "labo@users.noreply.github.com"
+          git checkout -q -B "labo/$LOT"
+          mkdir -p "organisation/lots/$LOT/rendus" && cp -r ../sortie/. "organisation/lots/$LOT/rendus/"
+          git add "organisation/lots/$LOT/rendus" && git commit -qm "Labo $LOT : témoins extraits et versions nues [skip ci]"
+          git push -q -f origin "labo/$LOT"
+          git rev-parse --short HEAD
