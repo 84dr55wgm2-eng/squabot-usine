@@ -70,6 +70,39 @@ def test_porte_triche_refuse_le_rendu_squabot(tmp_path):
     for f in ("voix.wav", "mots.json", "couronne.png"): (tmp_path / f).write_bytes(b"x")
     vrai = {"script_par": "gemini", "script": "x", "voix": "voix.wav", "mots": "mots.json",
             "couches": [{"type": "asset", "fichier": "couronne.png"}]}
-    assert tp.porte(vrai, tmp_path) == ["moteur de couches (l'exécuteur ne sait pas poser ces couches)"]
+    assert tp.porte(vrai, tmp_path) == ["éléments graphiques de la DA"]          # un fichier nommé .png qui n'est pas une image
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:size=64x64", "-frames:v", "1",
+                    str(tmp_path / "couronne.png")], check=True)
+    assert tp.porte(vrai, tmp_path) == []                                        # 16/12 : la couche « asset » est exécutée
+    inconnu = dict(vrai, couches=vrai["couches"] + [{"type": "particules"}])
+    assert tp.porte(inconnu, tmp_path) == ["moteur de couches (l'exécuteur ne sait pas poser ces couches)"]
     src = (Path(tp.__file__)).read_text()
     assert 'base / "voix.ogg"' not in src and 'fiche["script"]' not in src and "-FINAL.mp4" not in src
+
+
+def _pixel(mp4, t, x, y):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t}", "-i", str(mp4), "-frames:v", "1", "-vf", f"crop=4:4:{x}:{y},scale=1:1,format=rgb24",
+                        "-f", "rawvideo", "-"], capture_output=True)
+    return tuple(r.stdout[:3])
+
+
+def test_couche_asset_posee_au_bon_endroit_et_au_bon_moment(tmp_path):
+    """LOT-TG-1612 : une couche PNG de la DA est posée sur son intervalle, à sa place, et nulle part ailleurs."""
+    fond = tmp_path / "fond.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:size=1080x1920:rate=30", "-f", "lavfi", "-i", "sine=d=2",
+                    "-t", "2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(fond)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:size=200x200", "-frames:v", "1", str(tmp_path / "repere.png")], check=True)
+    couches = [{"type": "asset", "fichier": "repere.png", "de": 0.5, "a": 1.5, "x": 0.5, "y": 0.25, "largeur": 0.2}]
+    out = tp.poser_couches(fond, couches, tmp_path, tmp_path / "pose.mp4")
+    rouge = lambda p: p[0] > 180 and p[1] < 70 and p[2] < 70
+    noir = lambda p: max(p) < 40
+    assert noir(_pixel(out, 0.2, 540, 480))                    # avant l'intervalle : rien
+    assert rouge(_pixel(out, 1.0, 540, 480))                   # pendant : au centre demandé (50 % ; 25 %)
+    assert rouge(_pixel(out, 1.0, 540 - 100, 480 - 100))       # largeur 20 % de 1080 = 216 px : le bord est couvert
+    assert noir(_pixel(out, 1.0, 540 - 130, 480)) and noir(_pixel(out, 1.0, 540, 1400))   # et pas plus large, ni ailleurs
+    assert noir(_pixel(out, 1.8, 540, 480))                    # après : retirée
+    assert abs(tp.duree(out) - tp.duree(fond)) < 0.1
+    son = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0", str(out)],
+                         capture_output=True, text=True).stdout.strip()
+    assert son == "aac"                                        # le son du témoin n'est pas touché
+    assert tp.poser_couches(fond, [], tmp_path, tmp_path / "rien.mp4") == fond          # ne rien ajouter = le témoin tel quel

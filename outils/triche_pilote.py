@@ -191,7 +191,29 @@ def vers_drive(clips, vid, ph, fiche, d):
     print(f"Drive : {len(clips)} rushs déposés", flush=True)
 
 
-COUCHES_EXECUTEES = set()   # types de couches que ce pilote compose vraiment ; « asset » attend le moteur de couches (HyperFrames)
+COUCHES_EXECUTEES = {"asset"}   # types de couches que ce pilote compose vraiment (16/12, LOT-TG-1612 : « asset » = PNG de la DA)
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def poser_couches(video, couches, dossier, sortie):
+    """Pose les couches « asset » (PNG de la DA, fond transparent) sur la vidéo, aux secondes et à la place DICTÉES par le plan :
+    de/a en secondes, x/y = centre en fraction du cadre, largeur en fraction de la largeur, opacite 0-1. Le son n'est pas touché.
+    Aucune couche = la vidéo d'entrée rendue telle quelle (ne rien ajouter est un choix du plan, pas un défaut)."""
+    assets = [c for c in couches or [] if c.get("type") == "asset"]
+    if not assets: return video
+    entrees, filtres, prec = [], [], "0:v"
+    for k, c in enumerate(assets, 1):
+        entrees += ["-i", str(Path(dossier) / c["fichier"])]
+        larg = max(2, int(LARG * min(1.0, max(0.01, float(c.get("largeur", 0.2))))) // 2 * 2)
+        x, y, op = float(c.get("x", 0.5)), float(c.get("y", 0.5)), min(1.0, max(0.0, float(c.get("opacite", 1))))
+        de, a = float(c.get("de", 0)), float(c.get("a", 1e6))
+        filtres.append(f"[{k}:v]scale={larg}:-2,format=rgba,colorchannelmixer=aa={op}[c{k}]")
+        filtres.append(f"[{prec}][c{k}]overlay=x='W*{x}-w/2':y='H*{y}-h/2':enable='between(t,{de},{a})'[v{k}]")
+        prec = f"v{k}"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(video), *entrees, "-filter_complex", ";".join(filtres),
+                    "-map", f"[{prec}]", "-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "fast", "-pix_fmt", "yuv420p",
+                    "-c:a", "copy", str(sortie)], check=True, timeout=900)
+    return Path(sortie)
 
 
 def porte(plan, dossier=None):
@@ -201,12 +223,13 @@ def porte(plan, dossier=None):
     Renvoie la liste de ce qui manque ; vide = autorisé."""
     d = Path(dossier) if dossier else None
     def existe(nom): return bool(nom) and (d is None or (d / nom).is_file())
+    def image(nom): return existe(nom) and (d is None or (d / nom).read_bytes()[:8] == PNG)
     manque = []
     if plan.get("script_par") != "gemini" or not plan.get("script"): manque.append("script de Gemini")
     if not existe(plan.get("voix")): manque.append("voix de Gemini")
     if not existe(plan.get("mots")): manque.append("mots minutés de la voix de Gemini")
     assets = [c for c in plan.get("couches") or [] if c.get("type") == "asset"]
-    if not assets or not all(existe(c.get("fichier")) for c in assets): manque.append("éléments graphiques de la DA")
+    if not assets or not all(image(c.get("fichier")) for c in assets): manque.append("éléments graphiques de la DA")
     if any(c.get("type") not in COUCHES_EXECUTEES for c in plan.get("couches") or []):
         manque.append("moteur de couches (l'exécuteur ne sait pas poser ces couches)")
     return manque
@@ -239,6 +262,7 @@ def main():
     (SORTIE / "cutplan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
     print(f"découpage : {len(plan.get('plans', []))} plans ({plan.get('modele')})", flush=True)
     brut, segs = assembler(plan.get("plans", []), ph, clips, voix, d)
+    brut = poser_couches(brut, plan.get("couches"), plan_prive.parent, d / "couches.mp4")   # sous les sous-titres, qui restent lisibles
     ass = sous_titres(mots, segs, d)
     final = SORTIE / f"{vid}-triche.mp4"
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(brut), "-i", str(voix), "-vf", f"ass={ass}:fontsdir={Path(__file__).resolve().parent.parent / 'squabot' / 'polices'}",
