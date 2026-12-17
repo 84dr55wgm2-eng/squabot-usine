@@ -191,6 +191,36 @@ def supprimer_youtube(compte, video_id):
     urllib.request.urlopen(req, timeout=30).read()
 
 
+def retirer_ancienne(v):
+    """17/12 (METRONOME-1712, défaut confirmé par Dot) : retire de YouTube l'ancienne version que `v` remplace, une fois `v`
+    envoyée. Réussi → `supprimee` + ancienne marquée « remplacee ». Refusé → les deux IDs restent (`remplace` et
+    `retrait_a_verifier`), rien n'est renvoyé, `retraits_en_attente` retente. Avant : échec seulement imprimé, la
+    notification disait « programmée » et l'ancienne restait en ligne sans trace. → True si retirée."""
+    yid = v.get("remplace")
+    if not yid: return True
+    try:
+        supprimer_youtube(v["compte"], yid)
+    except Exception as e:
+        v["retrait_a_verifier"] = yid
+        print(f"  ancienne version {yid} non retirée ({e}) : retrait à vérifier, retenté au prochain passage", flush=True)
+        return False
+    v["supprimee"] = v.pop("remplace"); v.pop("retrait_a_verifier", None)
+    marquer_remplacee(v["supprimee"], v["id"])
+    return True
+
+
+def retraits_en_attente():
+    """Retente le retrait des anciennes versions restées en ligne (`retrait_a_verifier`). → ids des remplaçantes réglées."""
+    regles = []
+    for f in sorted(VIDEOS.glob("*/video.json")):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if v.get("statut") != "envoyee" or not v.get("retrait_a_verifier") or not v.get("remplace"): continue
+        if retirer_ancienne(v): regles.append(v["id"])
+        f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+    return regles
+
+
 def marquer_remplacee(video_id, par):
     """Leçon remplacee-fantome (05/12) : l'ancienne version supprimée de YouTube passe en « remplacee », sinon elle restait
     « envoyee » et l'appli la montrait programmée en double (Yamal, manège)."""
@@ -351,11 +381,14 @@ def _creneaux_envoyes():
 
 def creneau_deja_pris(v, quand):
     """Vrai si un autre Short de la chaîne est déjà programmé sur YouTube à cette minute (dernier garde-fou avant l'envoi)."""
-    if not quand or _longue(v) or v.get("remplace"): return False
+    # 17/12 (METRONOME-1712, défaut confirmé par Dot) : une remplaçante n'exempte QUE l'ancienne version qu'elle désigne ;
+    # avant, `remplace` sautait tout le contrôle et un troisième Short à la même minute passait.
+    if not quand or _longue(v): return False
     k = quand.astimezone(PARIS).strftime("%Y-%m-%d %H:%M")
     for f in VIDEOS.glob("*/video.json"):
         try: e = json.loads(f.read_text())
         except Exception: continue
+        if v.get("remplace") and e.get("youtube_id") == v["remplace"]: continue
         if (e.get("id") != v.get("id") and e.get("compte") == v.get("compte") and e.get("statut") in ("envoyee", "publie")
                 and e.get("youtube_id") and str(e.get("date_prevue", ""))[:16] == k and not _longue(e)): return True
     return False
@@ -785,6 +818,9 @@ def rejet_perime(v):
 def publier():
     from . import actu_sortie
     mode = reglages()["mode"]
+    try:
+        for i in retraits_en_attente(): print(f"{i} : ancienne version enfin retirée", flush=True)
+    except Exception as e: print(f"retraits en attente non retentés : {e}", flush=True)
     maintenant = datetime.datetime.now(PARIS)
     revoir_programmees(maintenant)
     try: repecher(maintenant)
@@ -914,18 +950,15 @@ def publier():
         if quand and mode_actu == "strict" and not _longue(v):
             v["date_prevue"] = quand.strftime("%Y-%m-%d %H:%M")
         v.update(statut="envoyee", youtube_id=vid, tags_poses=True, envoyee_le=maintenant.strftime("%Y-%m-%d %H:%M"))
-        if v.get("remplace"):                      # ancienne version : supprimée (demande du créateur, pas de doublon en privé)
-            try:
-                supprimer_youtube(v["compte"], v["remplace"]); v["supprimee"] = v.pop("remplace")
-                marquer_remplacee(v["supprimee"], v["id"])
-            except Exception as e:
-                print(f"  ancienne version {v['remplace']} non retirée : {e}", flush=True)
+        retrait_ok = retirer_ancienne(v) if v.get("remplace") else True   # ancienne version : retirée APRÈS l'envoi
         (d / "video.json").write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
         print(f"{v['id']} → https://youtu.be/{vid}", flush=True)
         from .notif import envoyer
-        envoyer(f"{(config.compte(v['compte']) or {}).get('nom', v['compte'])} : vidéo programmée",
-                f"« {v.get('titre')} » sort {quand.astimezone(ZoneInfo('America/Toronto')).strftime('%d/%m à %H:%M') + ' (Ottawa)' if quand else 'bientôt'}.", 2, "clapper",
-                f"https://youtu.be/{vid}")
+        envoyer(f"{(config.compte(v['compte']) or {}).get('nom', v['compte'])} : vidéo programmée"
+                + ("" if retrait_ok else " — ancienne version ENCORE en ligne"),
+                f"« {v.get('titre')} » sort {quand.astimezone(ZoneInfo('America/Toronto')).strftime('%d/%m à %H:%M') + ' (Ottawa)' if quand else 'bientôt'}."
+                + ("" if retrait_ok else f" Retrait de {v.get('retrait_a_verifier')} à vérifier (retenté au prochain passage)."),
+                2, "clapper", f"https://youtu.be/{vid}")
     a_poster([x for x in pretes if x[1].get("statut") != "envoyee"])
 
 
