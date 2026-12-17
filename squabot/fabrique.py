@@ -706,6 +706,8 @@ def vertical(f, d, vis, duree):
     debut, evite = passages.corriger(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or (),
                                      explicite=vis.get("debut", "auto") != "auto")
     lent_repli = ral
+    if evite == "inconnu":      # 17/12 : clip illisible → écarté pour ce plan (autre clip), jamais monté à l'aveugle
+        raise PassageInvalide(f"{Path(f).name} : clip illisible, passage non vérifié")
     if evite == "aucun":
         r = passages.repli(str(f), debut, duree * vit0 / ral, deja, vis.get("_textes") or ())
         if r is None: raise PassageInvalide(f"{Path(f).name} : aucun passage propre de {duree * vit0:.1f} s")

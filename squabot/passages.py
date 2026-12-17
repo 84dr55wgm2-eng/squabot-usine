@@ -743,12 +743,16 @@ def corriger(mp4, debut, duree, deja=(), textes=(), explicite=False):
     relatif à la médiane du clip : dans une vidéo au téléphone, l'ACTION (bougé) paraît floue face aux plans calmes et
     tous les plans étaient repoussés après elle. Pour un début explicite, le flou ne compte pas et on ne bouge que de 3 s
     au plus (noir, blanc, carton, sous-titres restent interdits)."""
-    try:
-        prof = profil(mp4, textes)
-    except Exception:
-        return debut, None
+    # 17/12 (récidive passage-noir-blanc-uni, réponse de Chat n° 29) : une lecture ratée n'est jamais une preuve. Avant,
+    # profil en erreur ou vide → (début, None), lu comme « passage propre ». Une seconde lecture, puis « inconnu ».
+    prof = None
+    for _ in range(2):
+        try:
+            prof = profil(mp4, textes); break
+        except Exception:
+            _PROFILS.pop(mp4, None)
+    if not prof: return debut, "inconnu"
     if explicite: prof = [(t, None if d == "flou" else d) for t, d in prof]
-    if not prof: return debut, None
     fin_clip = prof[-1][0] + PAS
     deja_vu = lambda d: any(d < b and d + duree > a for a, b in deja)
     if valide(prof, debut, duree):
