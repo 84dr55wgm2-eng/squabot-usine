@@ -23,3 +23,5 @@ Licences libres (SIL Open Font License 1.1 ou Apache 2.0) (usage commercial auto
 - 15/12 (bible graphique Gemini de LE BALLON ; toutes SIL OFL 1.1, source : dépôt google/fonts, accents français vérifiés
   avec fontTools) : `Anton-Regular.ttf` (Anton, Vernon Adams) pour les titres, `BarlowCondensed-ExtraBold.ttf` (Barlow
   Condensed, Jeremy Tribby) pour les sous-titres, `BebasNeue-Regular.ttf` (Bebas Neue, Dharma Type) pour les chiffres.
+- `Sora-ExtraBold.ttf` — Sora (The Sora Project Authors, https://github.com/sora-xor/sora-font), SIL Open Font License 1.1 ;
+  instance statique wght=800 extraite de la police variable de google/fonts (17/12), renommée « Sora ExtraBold » comme l'OFL le permet.
