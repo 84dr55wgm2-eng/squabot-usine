@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -10652,7 +10652,7 @@ def test_boite_seulement_si_relais(monkeypatch, tmp_path):
 def test_sujet_absent_de_l_ecran_jette():
     """13/12 (Caitlin Clark : défaut « elle n'apparaît jamais à l'écran » confirmé, pourtant gardé et prêt) : la personne du
     sujet absente de toute la vidéo est un hors sujet grave, quelle que soit la formulation du contrôle."""
-    from squabot import verdict
+    from squabot import verdict, controle
     for r in ("(IA) La vidéo montre Harrison Barnes pendant toute la durée, alors que le sujet est Caitlin Clark. Elle n'apparaît jamais à l'écran.",
               "(IA) Le script mentionne 'Caitlin Clark', mais aucune image de Caitlin Clark n'est présente. Le spectateur ne voit que Harrison Barnes."):
         assert verdict.grave(r) and verdict.decider({}, r, "fabrique") == "rejete"
@@ -10805,7 +10805,7 @@ def test_grave_du_controle_relu():
     """13/12 (Kane illustré par des clips de Bellingham) : un « hors-sujet » grave confirmé par le contrôle était gardé
     (le décideur ne reconnaissait pas la phrase) puis programmé sur YouTube."""
     from pathlib import Path
-    from squabot import verdict
+    from squabot import verdict, controle
     r = ("contrôle auto : contrôle IA : (IA) Utilisation massive de clips de Jude Bellingham (Real Madrid) pour illustrer "
          "une histoire sur Harry Kane. Les images ne correspondent pas au sujet. [contre-vérifié de près : confirmé]")
     assert verdict.decider({}, r, "fabrique") == "rejete"
@@ -11385,3 +11385,33 @@ def test_triche_jamais_squabot():
     src = (ICI / "outils" / "triche_pilote.py").read_text()
     assert 'base / "voix.ogg"' not in src and 'fiche["script"]' not in src   # jamais la voix ni le script de Squabot
     assert "PORTE TRICHE" in (ICI / "outils" / "triche_pilote.py").read_text()
+
+
+COPIES_CREATEUR = [
+    "(IA) visage d'un autre créateur incrusté en bas d'écran (face cam) sur les plans 10 à 15",
+    "(IA) écran partagé : un créateur réagit en haut, le clip en bas",
+    "(IA) bandeau texte d'une page de reprise gardé sur 6 plans",
+    "(IA) le présentateur d'un média incrusté qui commente le clip",
+    "(IA) montage d'un fan repris avec ses titres",
+    "copie du contenu d'un autre créateur",
+]
+PAS_COPIE_CREATEUR = [
+    "(IA) le texte écran est trop petit",
+    "(IA) le joueur est filmé de face, cadrage serré",
+    "(IA) supporter qui filme depuis les tribunes, image qui tremble",
+]
+
+
+def test_jamais_contenu_createur():
+    """17/12 (créateur, répété trois fois) : le visage, le montage, l'écran partagé ou les textes d'un autre créateur = copie, défaut grave."""
+    from squabot import verdict, controle
+    for q in COPIES_CREATEUR:
+        assert controle.grave_reel(q), q
+        assert verdict.grave(q), q
+    assert controle.grave_reel("défaut", "copie")
+
+
+def test_image_originale_pas_jetee_comme_copie():
+    from squabot import controle
+    for q in PAS_COPIE_CREATEUR:
+        assert not controle.grave_reel(q), q

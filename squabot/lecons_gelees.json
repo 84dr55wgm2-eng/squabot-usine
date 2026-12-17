@@ -4795,5 +4795,16 @@
   "motif": "rendu triche au niveau de Squabot",
   "depuis": "2026-12-15",
   "statut": "reglee"
+ },
+ "jamais-contenu-createur": {
+  "id": "jamais-contenu-createur",
+  "date": "2026-12-17",
+  "symptome": "des Shorts reprenaient le travail d'autres créateurs : visage filmé incrusté (tête en haut, clip en bas), montage de fan, bandeau ou sous-titres d'une page de reprise (Adeyemi, Real Madrid, Slavia, Bernardo Silva, Aleksib, DVM Show)",
+  "regle": "nos images sont les images ORIGINALES du moment (vrai clip du match ou de l'action, même filmé par un spectateur) ; jamais le montage, le visage, l'écran partagé ou les textes d'un autre créateur ; les gros créateurs sont un modèle de niveau, jamais une source",
+  "garde": "controle.COPIE_CREATEUR dans grave_reel et passerelle.est_grave (défaut grave, nature « copie ») + exigence dans docs/exigences-montage.md + test test_copie_createur",
+  "etape": "controle",
+  "motif": "autre cr[ée]ateur|face[- ]?cam|[ée]cran partag|page (de reprise|fan)|reposteur|copie (du contenu )?d.un (autre )?cr[ée]ateur",
+  "depuis": "2026-12-17 18:30",
+  "statut": "reglee"
  }
 }

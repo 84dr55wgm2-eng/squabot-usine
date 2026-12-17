@@ -2057,7 +2057,9 @@ GRAVE = re.compile(r"\bgrave\b|nudit[ée]|sexuel|droits? d.auteur|content id|cop
 
 def est_grave(texte):
     """Le défaut décrit par Gemini est-il dans la liste grave du créateur (règle 2), une fois retiré ce qui est nié ?"""
-    return bool(GRAVE.search(NIE.sub(" ", str(texte or ""))))
+    t = NIE.sub(" ", str(texte or ""))
+    from .controle import COPIE_CREATEUR              # 17/12 : la copie d'un autre créateur jette aussi
+    return bool(GRAVE.search(t) or COPIE_CREATEUR.search(t))
 
 
 def _remonter(f, v, texte, corrections):

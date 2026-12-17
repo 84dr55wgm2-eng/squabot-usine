@@ -353,7 +353,13 @@ VRAI_GRAVE = re.compile(r"nudit|sexuel|mineur|enfant identifiable|droits? d.aute
 # montrer le vrai match », « aucun rapport avec le script », « la voix parle de basket alors que les images montrent du
 # football ») : la liste de mots en laissait passer. L'IA qui voit la vidéo classe donc elle-même chaque défaut (« nature »)
 # et les tournures sûres du hors-sujet sont ajoutées. Un détail décalé (un ingrédient, l'ordre de deux gestes) reste non grave.
-NATURES_GRAVES = {"hors-sujet", "droits", "nudite", "haine", "fait-invente", "ecran-casse", "son-casse", "demonetisation"}
+# 17/12 (créateur, répété trois fois) : nos images sont les images ORIGINALES du moment ; le visage, le montage, l'écran
+# partagé ou les textes d'un autre créateur = copie, défaut grave (cas Adeyemi, Real, Slavia, Bernardo, Aleksib).
+COPIE_CREATEUR = re.compile(r"autre cr[ée]ateur|cr[ée]ateur (?:incrust|film|face|qui (?:r[ée]agit|commente))|face[- ]?cam|"
+                            r"[ée]cran partag|cr[ée]ateur r[ée]agit|page (?:de reprise|fan)|reposteur|"
+                            r"montage d.un (?:autre|fan|cr[ée]ateur)|pr[ée]sentateur d.un m[ée]dia incrust|"
+                            r"copie (?:du contenu )?d.un (?:autre )?cr[ée]ateur", re.I)
+NATURES_GRAVES = {"copie", "hors-sujet", "droits", "nudite", "haine", "fait-invente", "ecran-casse", "son-casse", "demonetisation"}
 HORS_SUJET = re.compile(r"au lieu de montrer|[àa] la place (du|de la|des) vra|(sans )?aucun rapport avec (le|la|l.) ?(script|sujet|voix|th[èe]me|[ée]v[ée]nement)|"
                         r"ne correspond\w* (pas du tout|absolument pas|en rien) (au|[àa] la) (script|voix|sujet)|d[ée]calage total entre le script|"
                         r"alors que (les images?|l.image|le visuel|la vid[ée]o|les plans) (montre\w*|affiche\w*) (un|une|des|du) (autre|match|jeu|sc[èe]ne de jeu)|"
@@ -455,7 +461,7 @@ def grave_reel(quoi, nature=None):
     """Un défaut « grave » annoncé par une IA l'est-il selon la liste du créateur ? `nature` = le classement donné par l'IA."""
     q = str(quoi)
     if nature_lue(q, nature) in NATURES_GRAVES: return True
-    if HORS_SUJET.search(q): return True
+    if HORS_SUJET.search(q) or COPIE_CREATEUR.search(q): return True
     vus = [m.group(0) for m in VRAI_GRAVE.finditer(q)]
     # un doute sur le fond (« risque d'image sans rapport ou de fait inventé ») n'est pas un défaut vu : à corriger, pas à jeter
     if vus and DOUTE.search(q) and all(FOND.fullmatch(x) or FOND.match(x) for x in vus): return False
