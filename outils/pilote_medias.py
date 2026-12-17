@@ -31,8 +31,8 @@ def _duree(f):
 
 def telecharger(url, bilan):
     from squabot import x
-    if not re.search(r"//(www\.|m\.|vm\.)?(tiktok|instagram)\.com/", url):
-        bilan.append({"url": url, "refus": "seuls TikTok et Instagram (veille sans compte)"}); return
+    if not re.search(r"//(www\.|m\.|vm\.|mobile\.)?(tiktok|instagram|x|twitter)\.com/", url):
+        bilan.append({"url": url, "refus": "seuls TikTok, Instagram et 𝕏 (veille sans compte)"}); return
     pid = url.rstrip("/").split("/")[-1].split("?")[0]
     d = Path(tempfile.mkdtemp())
     try: x.telecharger(url, d)

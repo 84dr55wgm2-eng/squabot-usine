@@ -235,6 +235,35 @@ def porte(plan, dossier=None):
     return manque
 
 
+def porte_monter(plan, clips, dossier):
+    """Porte du format « monter_plan » (17/12) : le plan entier est dicté par nos IA (Gemini), la machine n'exécute que lui.
+    Exige le script de Gemini, au moins une voix de Gemini présente en fichier, et des sources qui sont bien des clips reçus."""
+    d = Path(dossier); manque = []
+    if plan.get("script_par") != "gemini" or not plan.get("script"): manque.append("script de Gemini")
+    voix = [v.get("fichier") for p in plan.get("plans") or [] for v in p.get("voix") or []]
+    if not voix or not all(v and (d / v).is_file() for v in voix): manque.append("voix de Gemini")
+    if not plan.get("plans") or any(p.get("source") not in clips for p in plan["plans"]): manque.append("clips sources des plans")
+    if any(not (d / c.get("fichier", "")).is_file() or (d / c["fichier"]).read_bytes()[:8] != PNG
+           for c in plan.get("couches") or [] if c.get("type") == "asset"): manque.append("éléments graphiques de la DA")
+    if any(c.get("type") not in COUCHES_EXECUTEES for c in plan.get("couches") or []):
+        manque.append("moteur de couches (l'exécuteur ne sait pas poser ces couches)")
+    return manque
+
+
+def monter(plan, clips, dossier, sortie, d):
+    """Exécute le plan dicté avec outils/monter_plan.py (noms de clips et de voix résolus en chemins), puis pose les couches."""
+    plan = json.loads(json.dumps(plan))
+    for p in plan["plans"]:
+        p["source"] = str(clips[p["source"]])
+        for v in p.get("voix") or []: v["fichier"] = str(Path(dossier) / v["fichier"])
+    (d / "plan-monter.json").write_text(json.dumps(plan, ensure_ascii=False))
+    brut = d / "monte.mp4" if plan.get("couches") else Path(sortie)
+    subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "monter_plan.py"), str(d / "plan-monter.json"), str(brut)],
+                   check=True, timeout=1800)
+    if brut != Path(sortie): poser_couches(brut, plan.get("couches"), dossier, sortie)
+    return Path(sortie)
+
+
 def main():
     SORTIE.mkdir(parents=True, exist_ok=True)
     vid = os.environ["VIDEO_ID"]; base = Path(os.environ.get("SQUABOT_DONNEES", "donnees")) / "data" / "videos" / vid
@@ -248,6 +277,14 @@ def main():
         vers_drive(clips, vid, [], fiche, d); return   # rushs d'abord : Gemini découpe avant tout script
     if not plan_prive.exists(): raise SystemExit("PORTE TRICHE : pas de partition de Gemini pour cette vidéo")
     plan = json.loads(plan_prive.read_text())
+    if plan.get("format") == "monter_plan":
+        manque = porte_monter(plan, clips, plan_prive.parent)
+        if manque: raise SystemExit("PORTE TRICHE : refusé, ce serait le rendu de Squabot. Manque : " + ", ".join(manque))
+        final = monter(plan, clips, plan_prive.parent, SORTIE / f"{vid}-triche.mp4", d)
+        (SORTIE / "cutplan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
+        planche(final, SORTIE / "planche.jpg")
+        print(f"monté selon le plan de Gemini : {final.name}", flush=True)
+        return   # le jury, ce sont nos IA (Dot, Chat, Gemini) sur le MP4 : pas d'appel de clé ici
     manque = porte(plan, plan_prive.parent)
     if manque: raise SystemExit("PORTE TRICHE : refusé, ce serait le rendu de Squabot. Manque : " + ", ".join(manque))
     voix = plan_prive.parent / plan["voix"]; mots = json.loads((plan_prive.parent / plan["mots"]).read_text())["mots"]
