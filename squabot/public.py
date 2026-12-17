@@ -14,19 +14,67 @@ def code():
     return str((c.get("appli") or {}).get("code") or "").strip()
 
 
-def chiffrer(donnees: bytes, mot: str) -> str:
+_CLES = {}
+
+
+def cle(mot: str) -> bytes:
+    """Clé AES dérivée du code (calculée une fois : 120 000 tours par fichier serait trop lent pour ~250 médias)."""
+    if mot not in _CLES:
+        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+        from cryptography.hazmat.primitives import hashes
+        _CLES[mot] = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=SEL, iterations=TOURS).derive(mot.encode())
+    return _CLES[mot]
+
+
+def chiffrer_octets(donnees: bytes, mot: str) -> bytes:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-    from cryptography.hazmat.primitives import hashes
-    cle = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=SEL, iterations=TOURS).derive(mot.encode())
     nonce = os.urandom(12)
-    return base64.b64encode(nonce + AESGCM(cle).encrypt(nonce, donnees, None)).decode()
+    return nonce + AESGCM(cle(mot)).encrypt(nonce, donnees, None)
 
 
-def ecrire(sortie="etat.chiffre"):
+def dechiffrer_octets(brut: bytes, mot: str) -> bytes:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    return AESGCM(cle(mot)).decrypt(brut[:12], brut[12:], None)
+
+
+def chiffrer(donnees: bytes, mot: str) -> str:
+    return base64.b64encode(chiffrer_octets(donnees, mot)).decode()
+
+
+def nom_opaque(chemin: str, mot: str) -> str:
+    """17/12 : nom public d'un média (stable, impossible à deviner sans le code). La table voyage dans l'état chiffré."""
+    import hashlib, hmac
+    return "x/" + hmac.new(mot.encode(), b"squabot-media-v1\0" + chemin.encode(), hashlib.sha256).hexdigest()[:40] + ".bin"
+
+
+def publier(sortie="etat.chiffre"):
+    """17/12 : la branche publique ne porte plus que l'état chiffré et des médias chiffrés aux noms opaques
+    (avant : vidéos non publiées, miniatures, planches et photos de profil des chaînes en clair)."""
+    import tempfile
+    from pathlib import Path
+    mot = code()
+    if not mot: print("pas de code d'appli : état public non écrit", flush=True); return False
+    final = Path(sortie).parent / "medias"
+    table = {}
+    with tempfile.TemporaryDirectory() as clair:
+        medias(clair)
+        for f in sorted(Path(clair).rglob("*")):
+            if not f.is_file(): continue
+            chemin = f.relative_to(clair).as_posix()
+            nom = nom_opaque(chemin, mot)
+            (final / nom).parent.mkdir(parents=True, exist_ok=True)
+            (final / nom).write_bytes(chiffrer_octets(f.read_bytes(), mot))
+            table[chemin] = nom
+    print(f"  médias chiffrés : {len(table)}", flush=True)
+    return ecrire(sortie, {"medias": table})
+
+
+def ecrire(sortie="etat.chiffre", ajout=None):
     mot = code()
     if not mot: print("pas de code d'appli : état public non écrit", flush=True); return False
     etat = (config.RACINE / "data" / "etat.json").read_bytes()
+    if ajout:
+        etat = json.dumps({**json.loads(etat), **ajout}, ensure_ascii=False).encode()
     open(sortie, "w").write(chiffrer(etat, mot))
     print(f"état chiffré écrit ({len(etat)} octets) → {sortie}", flush=True)
     return True
@@ -51,8 +99,8 @@ def essai(mp4, titre, chaine="", note="", garder=10):
 
 
 def medias(dossier):
-    """Miniatures (m/), vignettes des sujets (s/) et photos de profil (a/) en petit format, à côté de l'état chiffré :
-    images non sensibles (elles finissent publiques sur YouTube ou viennent de posts publics)."""
+    """Miniatures (m/), vignettes des sujets (s/), photos de profil (a/), planches (p/), aperçus (v/), écrits EN CLAIR dans
+    un dossier temporaire : `publier` les chiffre ensuite (17/12 : ils révélaient des vidéos pas encore sorties et nos chaînes)."""
     import json
     from pathlib import Path
     from PIL import Image
@@ -94,7 +142,12 @@ def apercus(etat, dossier, hauteur=1080):   # 07/12 : le créateur voit la vraie
     depot = os.environ.get("SQUABOT_DEPOT_DONNEES", "84dr55wgm2-eng/squabot")
     for vid in dict.fromkeys(ids):
         dst = Path(dossier) / "v" / f"{vid}.mp4"
-        try:
+        try:   # 17/12 : l'aperçu déjà publié est chiffré sous un nom opaque ; on le reprend déchiffré
+            mot = code()
+            brut = urllib.request.urlopen(ETAT_PUBLIC + nom_opaque(f"v/{vid}.mp4", mot), timeout=30).read()
+            dst.write_bytes(dechiffrer_octets(brut, mot)); continue
+        except Exception: pass
+        try:   # premier passage après le 17/12 : l'ancien aperçu en clair, repris une dernière fois (pas de réencodage)
             dst.write_bytes(urllib.request.urlopen(ETAT_PUBLIC + f"v/{vid}.mp4", timeout=30).read()); continue
         except Exception: pass
         with tempfile.TemporaryDirectory() as tmp:

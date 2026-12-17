@@ -160,7 +160,31 @@ function capacite() {
     <details style="margin-top:10px"><summary class="sous">Voir le détail par service</summary>${detail}</details></div>`;
 }
 const ch = id => (E?.chaines || []).find(c => c.id === id);
-const image = u => !u ? "" : /^https:\/\//.test(u) ? u : /^[\w\/.-]+$/.test(u) ? ETAT + u : "";
+// 17/12 : les médias publics sont chiffrés (noms opaques) ; la table voyage dans l'état chiffré (E.medias).
+// Ancien état sans table : adresse directe, le temps que l'état suivant arrive.
+const BLOBS = {};
+const image = u => !u ? "" : /^https:\/\//.test(u) ? u : !/^[\w\/.-]+$/.test(u) ? "" : (E && E.medias) ? (BLOBS[u] || "") : ETAT + u;
+let CLE_MEDIA = null;
+async function cleMedia(code) {
+  if (CLE_MEDIA && CLE_MEDIA.code === code) return CLE_MEDIA.cle;
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]);
+  const cle = await crypto.subtle.deriveKey({name:"PBKDF2", salt:new TextEncoder().encode("squabot-etat-v1"), iterations:120000, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+  CLE_MEDIA = {code, cle}; return cle;
+}
+async function media(chemin, type) {
+  const nom = E && E.medias && E.medias[chemin]; if (!nom) return null;
+  const r = await fetch(ETAT + nom); if (!r.ok) throw new Error("média " + r.status);
+  const brut = new Uint8Array(await r.arrayBuffer());
+  const clair = await crypto.subtle.decrypt({name:"AES-GCM", iv:brut.slice(0, 12)}, await cleMedia(lire("squabot-code")), brut.slice(12));
+  return URL.createObjectURL(new Blob([clair], {type}));
+}
+async function chargerMedias() {
+  if (!E || !E.medias) return;
+  const file = Object.keys(E.medias).filter(k => !k.endsWith(".mp4") && !BLOBS[k]);
+  const ouvrier = async () => { while (file.length) { const k = file.shift(); try { BLOBS[k] = await media(k, "image/jpeg"); } catch (e) {} } };
+  await Promise.all(Array.from({length: 8}, ouvrier));
+  rendreAuto();
+}
 function av(c) { const u = image(c?.avatar); return `<span class="av" style="${u ? `background-image:url('${esc(u)}')` : `background:${esc(c?.couleur || "#333")}`}"></span>`; }
 function video(v, actions) {
   const c = ch(v.compte), e = ETAPE[v.etape] || [String(v.etape || "").toUpperCase(), "var(--orange)"], m = image(v.miniature) || image(v.image);
@@ -263,6 +287,7 @@ async function charger() {
     const t = await r.text();
     try { E = await dechiffrer(t, code); } catch (e) { ecrire("squabot-code", null); E = null; erreur = "Code refusé : vérifie-le."; return rendreAuto(); }
     ecrire("squabot-etat", JSON.stringify(E));
+    chargerMedias();
   } catch (e) { erreur = E ? "Hors ligne : dernier état connu." : "Impossible de lire l'état (" + e.message + ")."; }
   rendreAuto();
 }
@@ -274,8 +299,11 @@ document.addEventListener("click", async e => {
   const vo = e.target.closest("[data-voir]");
   if (vo) { const z = document.getElementById("lect-" + vo.dataset.voir); if (!z) return;
     if (z.firstChild) { z.innerHTML = ""; vo.textContent = "▶ Voir la vidéo"; return; }
-    const el = document.createElement("video"); el.controls = true; el.playsInline = true; el.preload = "auto"; el.src = "/v/" + encodeURIComponent(vo.dataset.voir) + ".mp4";
+    const el = document.createElement("video"); el.controls = true; el.playsInline = true; el.preload = "auto";
     el.onerror = () => { z.innerHTML = `<p class="sous">Aperçu pas encore prêt : il arrive avec la prochaine mise à jour de l'état (toutes les 30 min).</p>`; };
+    vo.textContent = "… déchiffrement";
+    let src = null; try { src = await media("v/" + vo.dataset.voir + ".mp4", "video/mp4"); } catch (e) {}
+    el.src = src || ("/v/" + encodeURIComponent(vo.dataset.voir) + ".mp4");   // ancien état : aperçu direct
     z.appendChild(el); vo.textContent = "✕ Fermer la vidéo"; el.play().catch(() => {}); return; }
   const tk = e.target.closest("[data-tiktok]");
   if (tk) { tk.textContent = "…";

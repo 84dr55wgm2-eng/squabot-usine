@@ -30,10 +30,9 @@ jobs:
       - run: pip install PyYAML==6.0.3
       - name: Buzz
         run: |
-          python -m squabot tendances $( [ -d donnees ] || echo fr ) | tee sortie.txt
-          { echo '```'; cat sortie.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
-      - uses: actions/upload-artifact@v4
-        with: {name: tendances, path: "${{ env.SQUABOT_DONNEES }}/data/tendances/", retention-days: 7}
+          # 17/12 : les sujets repérés restent dans le privé (enregistrés plus bas) ; plus d'artefact ni de résumé public
+          python -m squabot tendances $( [ -d donnees ] || echo fr ) > sortie.txt
+          echo "Tendances : $(wc -l < sortie.txt) ligne(s), enregistrées dans les données privées" | tee -a $GITHUB_STEP_SUMMARY
       - name: Enregistrer dans les données privées
         if: env.T != ''
         run: |

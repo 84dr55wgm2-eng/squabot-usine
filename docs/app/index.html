@@ -77,7 +77,23 @@ function date(q){ if(!q) return null; const s=String(q).replace(" ","T"); const 
 function parisOffset(s){ const m=+s.slice(5,7); return (m>3&&m<10)?"+02:00":"+01:00"; }
 function heure(q){ const d=date(q); return d?`${JOURS[d.getDay()]} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`:(q||""); }
 function dans(q){ const d=date(q); if(!d) return ""; const x=d-Date.now(); if(x<0) return "maintenant"; const h=Math.floor(x/36e5),m=Math.floor(x/6e4)%60; return h>=24?`dans ${Math.floor(h/24)} j ${h%24} h`:h?`dans ${h} h ${String(m).padStart(2,"0")}`:`dans ${m} min`; }
-const img=(dos,id)=>id?`${SOURCE}${dos}/${encodeURIComponent(id)}.jpg`:"";
+// 17/12 : médias publics chiffrés sous des noms opaques ; la table est dans l'état chiffré (E.medias)
+const BLOBS={};
+const img=(dos,id)=>!id?"":(E&&E.medias)?(BLOBS[`${dos}/${id}.jpg`]||""):`${SOURCE}${dos}/${encodeURIComponent(id)}.jpg`;
+let CLE_MEDIA=null;
+async function cleMedia(code){
+  if(CLE_MEDIA&&CLE_MEDIA.code===code) return CLE_MEDIA.cle; const enc=new TextEncoder();
+  const base=await crypto.subtle.importKey("raw",enc.encode(code),"PBKDF2",false,["deriveKey"]);
+  const cle=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:enc.encode("squabot-etat-v1"),iterations:120000},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+  CLE_MEDIA={code,cle}; return cle; }
+async function chargerMedias(){
+  if(!E||!E.medias) return; const code=lireCode(), cle=await cleMedia(code);
+  const file=Object.keys(E.medias).filter(k=>!k.endsWith(".mp4")&&!BLOBS[k]);
+  const ouvrier=async()=>{ while(file.length){ const k=file.shift(); try{
+    const r=await fetch(SOURCE+E.medias[k]); if(!r.ok) continue; const b=new Uint8Array(await r.arrayBuffer());
+    const c=await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},cle,b.slice(12));
+    BLOBS[k]=URL.createObjectURL(new Blob([c],{type:"image/jpeg"})); }catch(e){} } };
+  await Promise.all(Array.from({length:8},ouvrier)); rendre(); }
 let E=null, section="accueil", erreur="";
 const ch=id=>(E?.chaines||[]).find(c=>c.id===id);
 function avatar(c,t=28){ const u=c?img("a",c.id):""; return `<span class="av" style="width:${t}px;height:${t}px;background-color:${esc(c?.couleur||"#333")};${u?`background-image:url('${esc(u)}')`:""}">${esc((c?.nom||"?")[0])}</span>`; }
@@ -145,7 +161,7 @@ async function charger(){
   try{
     const r=await fetch(SOURCE+"etat.chiffre?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error("état introuvable ("+r.status+")");
     const txt=await r.text();
-    try{ E=await dechiffrer(txt,code); erreur=""; }catch(e){ garderCode(""); E=null; erreur="Code incorrect."; }
+    try{ E=await dechiffrer(txt,code); erreur=""; chargerMedias(); }catch(e){ garderCode(""); E=null; erreur="Code incorrect."; }
   }catch(e){ erreur=E?"":"Pas de réseau : "+e.message; }
   rendre();
 }

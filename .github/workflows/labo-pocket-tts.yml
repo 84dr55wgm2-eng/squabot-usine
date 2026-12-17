@@ -30,8 +30,8 @@ jobs:
           cp ref.wav sortie/clone-reference.wav
           /usr/bin/time -f "clonage : %e s" pocket-tts generate --language french_24l --voice ref.wav --text "$T1" --output-path sortie/clone-french_24l.wav || echo "échec clonage"
           ls -la sortie
-      - name: Déposer (release labo-pocket-tts)
-        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+      - name: Déposer (release labo-pocket-tts, dépôt PRIVÉ depuis le 17/12)
+        env: {GH_TOKEN: "${{ secrets.SQUABOT_TOKEN }}", GH_REPO: "84dr55wgm2-eng/squabot"}
         run: |
           sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null
           for f in sortie/*.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 128k "${f%.wav}.mp3"; done

@@ -71,14 +71,17 @@ jobs:
         run: python -m squabot refaire "$REFAIRE"
       - name: Leçons, refus du conseiller, stock aux règles du jour, chaînes à écrire
         id: liste
-        env: {REFAIRE: "${{ inputs.refaire }}", DEMANDE: "${{ inputs.comptes }}"}
+        env: {REFAIRE: "${{ inputs.refaire }}", DEMANDE: "${{ inputs.comptes }}", CLE_MATRICE: "${{ secrets.SQUABOT_TOKEN }}"}
         run: |
           if [ -n "$REFAIRE" ]; then echo 'comptes=[]' >> "$GITHUB_OUTPUT"; exit 0; fi
           python -m squabot rediger --preparer | tee "$RUNNER_TEMP/preparer.log" || true
           l=$(tail -1 "$RUNNER_TEMP/preparer.log")
           if [ -n "$DEMANDE" ]; then l=$(python -c "import json,sys; print(json.dumps([c.strip() for c in sys.argv[1].split(',') if c.strip()]))" "$DEMANDE"); fi
           python -c "import json,sys; assert isinstance(json.loads(sys.argv[1]), list)" "$l" 2>/dev/null || l='[]'
-          echo "comptes=$l" >> "$GITHUB_OUTPUT"; echo "Chaînes à écrire : $l"
+          # 17/12 : seules des références opaques sortent du job (les identifiants de compte sont masqués dans les journaux,
+          # et GitHub supprime une sortie qui contient une valeur masquée)
+          l=$(python -c "import json,os,sys; from squabot.matrice_fabrication import publier_comptes; print(json.dumps(publier_comptes(json.loads(sys.argv[1]), os.environ['CLE_MATRICE'])))" "$l")
+          echo "comptes=$l" >> "$GITHUB_OUTPUT"; echo "Chaînes à écrire : $(python -c "import json,sys; print(len(json.loads(sys.argv[1])))" "$l")"
       - name: État pour les applis
         run: python -m squabot etat || true
       - name: Enregistrer
@@ -122,7 +125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        compte: ${{ fromJSON(needs.preparer.outputs.comptes) }}
+        compte: ${{ fromJSON(needs.preparer.outputs.comptes) }}   # 17/12 : références opaques (HMAC), pas les identifiants
     concurrency: {group: "redaction-${{ matrix.compte }}", cancel-in-progress: false}
     steps:
       - uses: actions/checkout@v4
@@ -135,17 +138,23 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
       - run: bash "$GITHUB_WORKSPACE/outils/installer.sh" ffmpeg && pip install -q -r requirements.txt modal==1.6.4
-      - name: Écrire les vidéos manquantes (${{ matrix.compte }})
+      - name: Résoudre le compte sans exposer son identifiant
+        env: {REF_MATRICE: "${{ matrix.compte }}", CLE_MATRICE: "${{ secrets.SQUABOT_TOKEN }}"}
+        run: |
+          c=$(python -c "import os; from squabot.matrice_fabrication import resoudre_compte; print(resoudre_compte('donnees/comptes', os.environ['REF_MATRICE'], os.environ['CLE_MATRICE']))")
+          echo "::add-mask::$c"
+          printf 'COMPTE=%s\n' "$c" >> "$GITHUB_ENV"
+      - name: Écrire les vidéos manquantes
         # 10/12 : coupé net à 120 min AVANT d'enregistrer => tout était perdu, aucune vidéo (leçon redacteur-sauve-meme-coupe).
         # L'écriture a son propre délai ; coupée ou non, la suite enregistre ce qui est déjà écrit.
         timeout-minutes: 80
         continue-on-error: true
-        env: {SQUABOT_JETON_RESERVE: "${{ secrets.SQUABOT_TOKEN }}", COMPTE: "${{ matrix.compte }}"}
+        env: {SQUABOT_JETON_RESERVE: "${{ secrets.SQUABOT_TOKEN }}"}
         run: python -m squabot rediger --max "${{ inputs.max || '3' }}" --compte "$COMPTE"
       - name: État pour les applis
         run: python -m squabot etat || true
       - name: Enregistrer et lancer la fabrication
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          bash outils/enregistrer_redaction.sh "Rédacteur : vidéos écrites (${{ matrix.compte }})"
+          bash outils/enregistrer_redaction.sh "Rédacteur : vidéos écrites ($COMPTE)"
           bash outils/relancer.sh fabriquer.yml

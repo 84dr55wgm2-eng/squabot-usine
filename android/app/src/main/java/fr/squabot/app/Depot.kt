@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 /** Lit l'état de l'usine publié CHIFFRÉ (branche « etat » de squabot-usine) : aucun compte GitHub nécessaire,
  *  seulement le code de l'appli (donné dans la conversation avec Claude). AES-256-GCM, clé PBKDF2-SHA256. */
@@ -15,7 +17,40 @@ object Depot {
     const val URL_MEDIAS = "https://raw.githubusercontent.com/84dr55wgm2-eng/squabot-usine/etat/"
     const val URL_VERSION = "https://github.com/84dr55wgm2-eng/squabot-usine/releases/download/android/version.txt"
     const val URL_APK = "https://github.com/84dr55wgm2-eng/squabot-usine/releases/download/android/Squabot.apk"
-    fun media(chemin: String?): String? = chemin?.let { URL_MEDIAS + it }
+    /** 17/12 : médias publics chiffrés sous des noms opaques ; la table chemin → nom voyage dans l'état chiffré.
+     *  État ancien sans table : adresse directe (le temps que l'état suivant arrive). */
+    @Volatile var tableMedias: Map<String, String> = emptyMap()
+    @Volatile var codeMedias: String? = null
+    fun media(chemin: String?): String? = chemin?.let { c ->
+        if (tableMedias.isEmpty()) URL_MEDIAS + c else tableMedias[c]?.let { URL_MEDIAS + it } }
+
+    private var cleMemo: Pair<String, ByteArray>? = null
+    private fun cleOctets(code: String): ByteArray = cleMemo?.takeIf { it.first == code }?.second
+        ?: javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(javax.crypto.spec.PBEKeySpec(code.toCharArray(), "squabot-etat-v1".toByteArray(), 120_000, 256))
+            .encoded.also { cleMemo = code to it }
+
+    fun dechiffrerOctets(brut: ByteArray, code: String): ByteArray {
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(cleOctets(code), "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, brut, 0, 12))
+        return c.doFinal(brut, 12, brut.size - 12)
+    }
+
+    /** Chargeur d'images qui déchiffre les médias « .bin » à la volée (Coil passe par OkHttp). */
+    @Volatile private var chargeurMemo: coil.ImageLoader? = null
+    fun chargeur(ctx: Context): coil.ImageLoader = chargeurMemo ?: coil.ImageLoader.Builder(ctx.applicationContext)
+        .okHttpClient {
+            okhttp3.OkHttpClient.Builder().addInterceptor { ch ->
+                val r = ch.proceed(ch.request())
+                val code = codeMedias
+                if (!r.isSuccessful || code == null || !ch.request().url.encodedPath.endsWith(".bin")) r
+                else {
+                    val clair = dechiffrerOctets(r.body!!.bytes(), code)
+                    r.newBuilder().body(clair.toResponseBody("image/jpeg".toMediaType())).build()
+                }
+            }.build()
+        }.build().also { chargeurMemo = it }
 
     /** Dernière version publiée de l'appli (numéro), ou null. */
     fun derniereVersion(): Long? = runCatching {
@@ -32,7 +67,7 @@ object Depot {
     private fun cache(ctx: Context) = File(ctx.filesDir, "etat.json")
 
     /** Dernier état connu (sans réseau), ou null. */
-    fun local(ctx: Context): Etat? = runCatching { Etat(JSONObject(cache(ctx).readText())) }.getOrNull()
+    fun local(ctx: Context): Etat? = runCatching { codeMedias = cle(ctx); Etat(JSONObject(cache(ctx).readText())) }.getOrNull()
 
     fun dechiffrer(b64: String, code: String): String {
         val brut = android.util.Base64.decode(b64.trim(), android.util.Base64.DEFAULT)
@@ -59,6 +94,7 @@ object Depot {
     /** Télécharge l'état ; garde la copie locale si le réseau échoue. */
     fun rafraichir(ctx: Context): Result<Etat> = runCatching {
         val code = cle(ctx) ?: error("Code manquant")
+        codeMedias = code
         val c = URL(URL_ETAT + "?t=" + System.currentTimeMillis() / 30000).openConnection() as HttpURLConnection
         c.useCaches = false; c.setRequestProperty("Cache-Control", "no-cache")
         c.connectTimeout = 15000; c.readTimeout = 20000
@@ -75,6 +111,9 @@ object Depot {
 /** Vue typée de data/etat.json (écrit par `python -m squabot etat`). Rien n'est codé en dur : une nouvelle chaîne
  *  apparaît partout dès qu'elle est dans l'état. */
 class Etat(val j: JSONObject) {
+    init {
+        Depot.tableMedias = j.optJSONObject("medias")?.let { m -> m.keys().asSequence().associateWith { m.optString(it) } } ?: emptyMap()
+    }
     val maj: String get() = j.optString("maj")
     val publication: String get() = j.optString("publication", "manuel")
     val prochaine: Video? get() = j.optJSONObject("prochaine")?.let { Video(it) }

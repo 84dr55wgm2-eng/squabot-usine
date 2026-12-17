@@ -54,3 +54,40 @@ def test_filet_efface_seulement_le_journal_qui_fuit(tmp_path):
     b = filet.ronde("o/r", "x", tmp_path, appel=appel)
     assert effaces == [2]
     assert b == {"lances": 3, "lus": 2, "fuites": 1, "effaces": 1, "erreurs": 0}
+
+
+def test_masque_identifiant_et_anciens_noms_des_comptes(tmp_path):
+    """17/12 : le journal de Publier montrait « créneaux de story2fou » (identifiant interne non masqué)."""
+    (tmp_path / "comptes").mkdir()
+    (tmp_path / "comptes" / "chaineinterne.yaml").write_text(
+        "nom: NOUVEAU NOM   # 14/12 : ancien nom « Vieux Nom » ; l'identifiant interne reste chaineinterne\n")
+    e = masque.elements(tmp_path)
+    for attendu in ("NOUVEAU NOM", "chaineinterne", "Chaineinterne", "Vieux Nom"):
+        assert attendu in e
+
+
+def test_redacteur_ne_transmet_que_des_references_opaques(tmp_path):
+    """17/12 : masquer les identifiants de compte ferait sauter la sortie `comptes` du rédacteur (GitHub supprime une sortie
+    qui contient une valeur masquée) => la liste passe en références HMAC, résolues dans le job qui écrit."""
+    import pytest
+    from squabot import matrice_fabrication as mf
+    (tmp_path / "comptes").mkdir()
+    for n in ("chaineun", "chainedeux"):
+        (tmp_path / "comptes" / f"{n}.yaml").write_text("nom: X\n")
+    refs = mf.publier_comptes(["chainedeux", "chaineun"], "cle")
+    assert all("chaine" not in r for r in refs) and len(set(refs)) == 2
+    assert [mf.resoudre_compte(tmp_path / "comptes", r, "cle") for r in refs] == ["chainedeux", "chaineun"]
+    with pytest.raises(ValueError):
+        mf.resoudre_compte(tmp_path / "comptes", refs[0], "autre-cle")
+    # une référence de compte ne résout jamais une vidéo (domaines séparés)
+    assert mf.handle("chaineun", "cle") not in refs
+    flux = (__import__("pathlib").Path(__file__).parents[1] / ".github/workflows/redacteur.yml").read_text()
+    assert "publier_comptes" in flux and "resoudre_compte" in flux
+    assert 'COMPTE: "${{ matrix.compte }}"' not in flux and "(${{ matrix.compte }})" not in flux   # jamais l'identifiant en clair
+
+
+def test_tendances_restent_privees():
+    """17/12 : la liste des sujets repérés partait en artefact public et dans le résumé public du passage."""
+    from pathlib import Path
+    flux = (Path(__file__).parents[1] / ".github/workflows/tendances.yml").read_text()
+    assert "upload-artifact" not in flux and "cat sortie.txt" not in flux

@@ -25,6 +25,11 @@ def elements(racine):
                 if len(ligne) >= MIN: vus.add(ligne)
     for f in sorted((racine / "comptes").glob("*.yaml")):
         ajoute(_yaml_nom(f))
+        # 17/12 : identifiant interne (nom du fichier) et anciens noms cités « … » dans le commentaire de `nom:`
+        ajoute(f.stem); ajoute(f.stem.capitalize())
+        m = re.search(r"^nom:.*#(.*)$", f.read_text(errors="ignore"), re.M)
+        for ancien in re.findall(r"«\s*([^»]+?)\s*»", m.group(1) if m else ""):
+            ajoute(ancien)
     auj = dt.date.today().isoformat()
     for f in (racine / "data" / "videos").glob("*/video.json"):
         try: v = json.loads(f.read_text())

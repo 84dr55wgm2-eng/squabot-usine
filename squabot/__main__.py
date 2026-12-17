@@ -220,10 +220,9 @@ def main(a):
         from .analyste import analyser
         analyser()        # posts communauté : arrêtés (le créateur ne les publie pas, l'API YouTube ne le permet pas)
     elif cmd == "etat-public":
-        from .public import ecrire, medias
+        from .public import publier
         sortie = a[1] if len(a) > 1 else "etat.chiffre"
-        ok = ecrire(sortie)
-        if ok: medias(Path(sortie).parent / "medias")
+        ok = publier(sortie)      # 17/12 : état ET médias chiffrés (noms opaques)
         sys.exit(0 if ok else 1)
     elif cmd == "drama":                            # pilote Frigodrama : drama tour | drama ecrire <chaîne> <créneau> | drama dessiner <id>
         from . import drama

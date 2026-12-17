@@ -49,3 +49,32 @@ def resoudre_lot(root, ref, secret):
     if len(matches) != 1:
         raise ValueError("Référence de fabrication introuvable ou ambiguë")
     return matches[0]
+
+
+# 17/12 : même principe pour la liste des comptes du rédacteur (sortie de job publique, journaux masqués).
+_DOMAIN_COMPTE = b"squabot-redaction-compte-v1\0"
+
+
+def _handle_compte(nom, secret):
+    if not isinstance(nom, str) or not _SLUG.fullmatch(nom):
+        raise ValueError("Identifiant de compte hors format")
+    return hmac.new(_key(secret), _DOMAIN_COMPTE + nom.encode("ascii"), sha256).hexdigest()
+
+
+def publier_comptes(noms, secret):
+    refs = [_handle_compte(n, secret) for n in noms]
+    if len(refs) != len(set(refs)):
+        raise ValueError("Sélection de comptes non unique")
+    return refs
+
+
+def resoudre_compte(dossier, ref, secret):
+    """Dossier `comptes/` du privé ; absente, ambiguë ou hors format => arrêt (jamais un autre compte)."""
+    _key(secret)
+    if not isinstance(ref, str) or not _HANDLE.fullmatch(ref):
+        raise ValueError("Référence de compte hors format")
+    trouves = [f.stem for f in Path(dossier).glob("*.yaml")
+               if not f.is_symlink() and _SLUG.fullmatch(f.stem) and hmac.compare_digest(_handle_compte(f.stem, secret), ref)]
+    if len(trouves) != 1:
+        raise ValueError("Référence de compte introuvable ou ambiguë")
+    return trouves[0]

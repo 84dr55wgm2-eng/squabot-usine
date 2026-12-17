@@ -271,14 +271,14 @@ private fun EnTete(titre: String, action: String? = null, onAction: (() -> Unit)
 private fun Avatar(c: Chaine?, taille: Int = 36) {
     Box(Modifier.size(taille.dp).clip(CircleShape).background(Color(c?.couleur ?: 0xFF333333)), contentAlignment = Alignment.Center) {
         Text((c?.nom ?: "?").take(1), color = Color.White, fontWeight = FontWeight.Bold)
-        c?.avatar?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        c?.avatar?.let { AsyncImage(it, null, Depot.chargeur(LocalContext.current), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
 
 @Composable
 private fun Vignette(url: String?, modifier: Modifier, contenu: @Composable BoxScope.() -> Unit = {}) {
     Box(modifier.background(Surface2)) {
-        if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (url != null) AsyncImage(url, null, Depot.chargeur(LocalContext.current), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Icon(Icons.Rounded.Movie, null, tint = Bord, modifier = Modifier.align(Alignment.Center).size(40.dp))
         contenu()
     }
