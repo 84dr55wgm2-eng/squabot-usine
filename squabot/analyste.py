@@ -196,11 +196,14 @@ def diagnostic(forcer=False, toutes_les_h=6):
                      "enfants": st.get("madeForKids"), "statut": st.get("uploadStatus"), "refus": st.get("rejectionReason"),
                      "duree": cd.get("duration")}
                 r = rapport(j, dimensions="insightTrafficSourceType", metrics="views", filters=f"video=={it['id']}")
-                d["trafic"] = {a: b for a, b in r.get("rows", [])} if "rows" in r else None
+                # 17/12 : une panne de mesure (trafic None + trafic_erreur) n'est jamais une absence de vues ({}).
+                if "erreur" in r: d["trafic"], d["trafic_erreur"] = None, str(r["erreur"])[:200]
+                else: d["trafic"] = {a: b for a, b in r.get("rows", [])}
                 c["videos"][it["id"]] = d
     f.write_text(json.dumps(out, ensure_ascii=False, indent=1))
-    lignes = [f"# Diagnostic des chaînes ({out['le'][:16]} UTC)", "_Sources de trafic 28 j ; SHORTS = fil Shorts. Une vidéo "
-              "sans vues « SHORTS » n'a jamais été montrée dans le fil._", ""]
+    lignes = [f"# Diagnostic des chaînes ({out['le'][:16]} UTC)", "_Sources de trafic 28 j ; SHORTS = fil Shorts. Pas de « SHORTS » = "
+              "aucune vue venue du fil sur 28 j, seulement si la mesure a réussi ; NON MESURÉ = panne de l'API, pas une "
+              "absence de vues._", ""]
     for cid, c in out["chaines"].items():
         lignes += [f"## {cid}", f"- trafic : {c.get('trafic')}", f"- pays : {c.get('pays')}", f"- âge : {c.get('age')}",
                    f"- sexe : {c.get('sexe')}", f"- résumé : {audience(cid, out)}"]
@@ -208,7 +211,10 @@ def diagnostic(forcer=False, toutes_les_h=6):
             alertes = [x for x, ok in (("BLOQUÉE EN FRANCE", d["bloque_fr"]), (f"bloquée dans {d['pays_bloques']} pays", d["pays_bloques"]),
                                        ("limite d'âge", d["limite_age"]), ("conçue pour enfants", d["enfants"]),
                                        (f"refus {d['refus']}", d["refus"])) if ok]
-            lignes.append(f"- {d['vues']} vues · trafic {d.get('trafic')} · {' · '.join(alertes) or 'rien de bloquant'} · « {d['titre']} »")
+            tr = d.get("trafic")
+            tr = (f"NON MESURÉ (erreur API : {d['trafic_erreur'][:80]})" if d.get("trafic_erreur")
+                  else "aucune vue mesurée" if tr == {} else tr)
+            lignes.append(f"- {d['vues']} vues · trafic {tr} · {' · '.join(alertes) or 'rien de bloquant'} · « {d['titre']} »")
         lignes.append("")
     (dossier / "diagnostic.md").write_text("\n".join(lignes))
     print("\n".join(lignes)[:6000], flush=True)
