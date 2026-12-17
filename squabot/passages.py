@@ -736,6 +736,28 @@ def valide(prof, debut, duree):
 UNIS = ("noir", "blanc", "uni")
 
 
+_NOIRS_FEN = {}
+
+
+def noir_bref(mp4, debut, duree):
+    """17/12 (récidive passage-noir-blanc-uni, réponse de Chat n° 29) : les sondes tous les 0,5 s laissaient passer un noir
+    de 0,2 s tombé entre deux. ffmpeg `blackdetect` relit TOUTES les images de la seule fenêtre retenue (centre de l'image,
+    petite taille ; mesuré ~1,2 s pour 3 s de rush 1080p, contre +5,5 s par clip de 72 s en lecture complète) → True si un noir y est. False si ffmpeg échoue :
+    les sondes restent alors la mesure, et le contrôle final relit la vidéo."""
+    import subprocess
+    k = (str(mp4), round(float(debut), 2), round(float(duree), 2))
+    if k not in _NOIRS_FEN:
+        try:
+            r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-ss", f"{max(0.0, float(debut)):.3f}", "-t",
+                                f"{float(duree):.3f}", "-i", str(mp4), "-an", "-vf",
+                                "crop=iw*0.8:ih*0.8,scale=160:-2,blackdetect=d=0.06:pix_th=0.10:pic_th=0.98",
+                                "-f", "null", "-"], capture_output=True, text=True, timeout=60).stderr
+            _NOIRS_FEN[k] = "black_start:" in r
+        except Exception as e:
+            print(f"  noir bref non vérifié ({Path(str(mp4)).name} à {debut:g} s : {e})", flush=True); return False
+    return _NOIRS_FEN[k]
+
+
 def corriger(mp4, debut, duree, deja=(), textes=(), explicite=False):
     """Début propre le plus proche de `debut` (fenêtre de `duree` secondes de source), hors passages déjà montrés.
     Rend (début, défauts évités) ; si aucun passage du clip n'est propre, rend (début, "aucun").
@@ -755,6 +777,12 @@ def corriger(mp4, debut, duree, deja=(), textes=(), explicite=False):
     if explicite: prof = [(t, None if d == "flou" else d) for t, d in prof]
     fin_clip = prof[-1][0] + PAS
     deja_vu = lambda d: any(d < b and d + duree > a for a, b in deja)
+    ok = lambda t: valide(prof, t, duree) and not noir_bref(mp4, t, duree)
+    if valide(prof, debut, duree) and noir_bref(mp4, debut, duree):
+        for _, t in sorted((abs(t - debut), t) for t, _ in prof if t + duree <= fin_clip + 0.3 and not deja_vu(t)
+                           and (not explicite or abs(t - debut) <= 3.0))[:12]:
+            if ok(t): return t, "noir bref"
+        return debut, "aucun"
     if valide(prof, debut, duree):
         # 12/12 (leçon sous-titres-plage-par-plage) : un passage propre mais sous-titré glisse vers le passage SANS texte le
         # plus proche (≤ 3 s : c'est toujours le même moment) ; sinon il reste où il est et ses sous-titres sont effacés.
@@ -762,16 +790,17 @@ def corriger(mp4, debut, duree, deja=(), textes=(), explicite=False):
             lim = GLISSE_SOUS if explicite else 2 * GLISSE_SOUS          # début choisi par le rédacteur : on bouge moins
             for _, t in sorted((abs(t - debut), t) for t, _ in prof if 0 < abs(t - debut) <= lim
                                and t + duree <= fin_clip + 0.3 and not deja_vu(t)):
-                if valide(prof, t, duree) and not sur_sous_titres(mp4, t, duree): return t, "sous-titres de la source"
+                if ok(t) and not sur_sous_titres(mp4, t, duree): return t, "sous-titres de la source"
         return debut, None
     candidats = sorted((abs(t - debut), t) for t, _ in prof if t + duree <= fin_clip + 0.3 and not deja_vu(t)
                        and (not explicite or abs(t - debut) <= 3.0))
     for _, t in candidats:
-        if valide(prof, t, duree):
+        if ok(t):
             evites = sorted({d for x, d in prof if debut <= x < debut + duree and d})
             return t, ", ".join(evites)
     if explicite and not any(d for x, d in prof if debut <= x < debut + 1.0) \
-            and not any(d in UNIS + ("vide",) for x, d in prof if debut <= x < debut + duree): return debut, None
+            and not any(d in UNIS + ("vide",) for x, d in prof if debut <= x < debut + duree) \
+            and not noir_bref(mp4, debut, duree): return debut, None
     return debut, "aucun"
 
 
