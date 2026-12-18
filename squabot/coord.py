@@ -344,7 +344,7 @@ def veiller(lire, passage, duree, pas=15, horloge=time.monotonic, dormir=time.sl
         dormir(pas)
         try: s, t_ev = lire()
         except Exception as e:
-            print(f"guichets illisibles ({type(e).__name__})", flush=True); continue
+            print(f"guichets illisibles ({type(e).__name__} {getattr(e, 'code', '')})", flush=True); continue
         if s != sig:
             sig = s; passage(t_ev); dernier = horloge()
         elif horloge() - dernier >= secours:
@@ -360,7 +360,8 @@ class Github:
     def get(self, chemin):
         import urllib.request, urllib.error
         url = f"https://api.github.com/repos/{self.depot}/{chemin}"
-        h = {"Authorization": f"Bearer {self.jeton}", "Accept": "application/vnd.github+json"}
+        h = {"Authorization": f"Bearer {self.jeton}", "Accept": "application/vnd.github+json", "User-Agent": "squabot-coord",
+             "X-GitHub-Api-Version": "2022-11-28"}
         if url in self.etags: h["If-None-Match"] = self.etags[url]
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=20) as r:
@@ -404,7 +405,7 @@ def un_passage(racine, gh=None, t_ev=None, pousser=None):
     ev = []
     if gh:
         try: ev = evenements(gh.lignes())
-        except Exception as e: print(f"guichets non lus ({type(e).__name__})", flush=True)
+        except Exception as e: print(f"guichets non lus ({type(e).__name__} {getattr(e, 'code', '')})", flush=True)
     r = rendre(racine, evenements=ev)
     if t_ev is not None: print(f"passage {time.time() - t_ev:.0f} s après l'événement", flush=True)
     if not pousser or r is None: return r

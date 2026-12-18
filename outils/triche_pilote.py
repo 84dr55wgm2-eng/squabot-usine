@@ -289,8 +289,13 @@ def main():
                 from squabot import passerelle
                 passerelle.deposer(final, f"triche-{vid}-CANDIDAT-a-juger.mp4", {}); print("candidat déposé au Drive (lien non imprimé)", flush=True)
                 ap = d / "apercu.mp4"     # aperçu < 10 Mo : lisible par le connecteur Drive de Claude (le candidat fait ~40 Mo)
-                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(final), "-vf", "scale=540:-2", "-c:v", "libx264", "-crf", "30",
-                                "-preset", "fast", "-c:a", "aac", "-b:a", "96k", str(ap)], check=True, timeout=600)
+                # 18/12 (JURY-PILOTE-SA-1812@3, bloqué au-delà de 10 Mo) : proxy Jury = 720×1280, H.264 CRF 27, AAC 128 kb/s, ≤ 8 Mo
+                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(final), "-vf", "scale=720:-2", "-c:v", "libx264", "-crf", "27",
+                                "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(ap)],
+                               check=True, timeout=600)
+                if ap.stat().st_size > 8e6:      # trop lourd pour le Jury : on resserre une fois
+                    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(final), "-vf", "scale=720:-2", "-c:v", "libx264",
+                                    "-crf", "31", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", str(ap)], check=True, timeout=600)
                 passerelle.deposer(ap, f"triche-{vid}-APERCU.mp4", {})
                 passerelle.deposer(SORTIE / "planche.jpg", f"triche-{vid}-PLANCHE.jpg", {}, "image/jpeg")
             except Exception as e: print("dépôt Drive impossible", str(e)[:80], flush=True)
