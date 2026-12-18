@@ -19,7 +19,7 @@ EXTRAS = [
     ("fait-invente", re.compile(r"nombre non dit|pr[ée]misse fausse|fait faux", re.I)),
     ("hors-niche", re.compile(r"hors sujet pour cette cha[iî]ne|interdit sur|sujet_interdit|politique", re.I)),
     ("ecran-casse", re.compile(r"grandes bandes noires|[ée]cran noir|passages? (?:noir|blanc|uni)s?|noir uni|fond noir|"
-                               r"image fig[ée]e|images? fig[ée]es? \d|son coup[ée]|son absent", re.I)),
+                               r"image fig[ée]e|images? fig[ée]es? \d|son coup[ée]|son absent|vid[ée]o tronqu[ée]e", re.I)),
     ("droits", re.compile(r"contenu r[ée]utilis[ée]|fan ?edit", re.I)),
     # 13/12 (rejeu des 68 jetées) : des images ENTIÈREMENT étrangères au script (MMA dans une vidéo cuisine, paysages au lieu
     # du match) sont une vidéo hors sujet, même sans les mots « hors sujet ». Un seul plan mal choisi reste réparable.
@@ -40,7 +40,7 @@ EXTRAS = [
 # Seulement ce qu'une nouvelle fabrication peut changer (effet animé tiré au sort, voix retirée) ; le flou, les bandes ou
 # une image figée viennent de la source : refabriquer ne ferait que gâcher une fabrication.
 REPARABLE = re.compile(r"[ée]cran noir|passages? (?:noir|blanc|uni)s?|noir uni|fond noir|voix de secours|voix mal prononc[ée]e|"
-                       r"son coup[ée]", re.I)
+                       r"son coup[ée]|vid[ée]o tronqu[ée]e", re.I)
 # « aucun passage noir », « sans fond noir » : nié, donc ni grave ni à réparer (la liste de passerelle.NIE ne les lit pas)
 NIE_EXTRAS = re.compile(r"\b(?:non|pas|aucun\w*|sans|ni|jamais)\b(?:(?!\bmais\b)[\s\w'’-]){0,25}?"
                         r"(?:passages? (?:noir|blanc|uni)s?|fond noir|noir uni|bandes noires|image fig[ée]e|son coup[ée]|son absent|"

@@ -169,7 +169,7 @@ def jetees():
             # 18/12 (copie d'un autre créateur, Content ID) : une vidéo jetée pour copie ou droits repasse en privé
             # même vue ; jamais supprimée (réversible).
             from .controle import COPIE_CREATEUR
-            droits = bool(COPIE_CREATEUR.search(v.get("rejet") or "") or re.search(r"droits? d.auteur|content id", v.get("rejet") or "", re.I))
+            droits = bool(COPIE_CREATEUR.search(v.get("rejet") or "") or re.search(r"droits? d.auteur|content id|vid[ée]o tronqu[ée]e", v.get("rejet") or "", re.I))
             if yid in env and env[yid][0] >= 50 and not droits: continue
             if droits and yid in env and env[yid][0] >= 50:
                 if v.get("retiree_youtube") == yid or env[yid][1] == "private": continue

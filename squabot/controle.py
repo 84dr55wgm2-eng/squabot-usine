@@ -115,6 +115,11 @@ def controler(v, mp4, ia=False):
     v = {**v, "theme": v.get("theme") or (config.comptes().get(v.get("compte")) or {}).get("theme")}
     duree = _duree(mp4)
     pb = []
+    # 18/12 (VIDEO-1S-1812@1) : 5 vidéos de 1,0 s (30 images) pour 19 à 28 s prévues sont parties sans alerte
+    prevue = float(v.get("duree") or 0)
+    if prevue and abs(duree - prevue) > 0.1 * prevue:
+        pb.append({"gravite": GRAVE, "quoi": f"écran cassé : vidéo tronquée, {duree:.1f} s réelles pour {prevue:.1f} s prévues",
+                   "ou": "toute la vidéo"})
     fx = figees(mp4, duree)
     total_fige = sum(b - a for a, b in fx)
     if fx:

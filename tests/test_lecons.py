@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12303,3 +12303,34 @@ def test_plans_ancres_texte_ecran_pas_une_perte():
     livre = {"plans": [{"texte": "VIOLENCE", "a": "Personne n'osait"}, {"texte": "ABONNE-TOI", "a": "Abonne-toi pour"}]}
     garde = {"plans": [{"texte": "VIOLENCE", "a": "Personne n'osait"}]}
     assert r.mots_perdus(livre, garde) == []
+
+
+def test_duree_reelle_egale_duree_prevue(tmp_path, monkeypatch):
+    """18/12 (VIDEO-1S-1812@1) : 5 vidéos envoyées font 1,0 s (30 images) pour 19 à 28 s prévues ; le contrôle mesurait
+    1,0 s sans rien dire et elles ont été programmées ou publiées (Chalamet en ligne le 18/12). Un écart de plus de 10 %
+    entre durée réelle et prévue = écran cassé (grave, refabriquée une fois) ; une jetée pour troncature repasse en privé
+    même vue."""
+    import subprocess
+    from squabot import controle, qualite, verdict, publier, config
+    mp4 = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x568:d=1:r=30", "-f", "lavfi", "-i",
+                    "sine=d=1", "-shortest", "-pix_fmt", "yuv420p", str(mp4)], check=True)
+    c = controle.controler({"compte": "c1", "duree": 22.02, "plans": []}, mp4)
+    tr = [p for p in c["problemes"] if "tronquée" in p["quoi"]]
+    assert tr and tr[0]["gravite"] == controle.GRAVE and c["mesures"]["duree"] == 1.0
+    v = {"compte": "c1", "titre": "T", "script": "x", "duree": 22.02, "controle": {"mesures": {"duree": 1.0}}}
+    bloq, _ = qualite.controler(v)
+    motif = [b for b in bloq if "tronquée" in b]
+    assert motif and verdict.grave(motif[0]) and verdict.decider({}, motif[0], "programmee") == "a_fabriquer"
+    assert not [b for b in qualite.controler(dict(v, controle={"mesures": {"duree": 21.5}}))[0] if "tronquée" in b]
+    # jetée pour troncature, publique et vue : repasse en privé (jamais gardée en ligne)
+    d = tmp_path / "data" / "videos" / "x"; d.mkdir(parents=True)
+    (d / "video.json").write_text(json.dumps({"id": "x", "compte": "c1", "statut": "rejete", "youtube_id": "Y1",
+                                              "rejet": "contrôle auto : " + motif[0]}))
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path / "data" / "videos")
+    monkeypatch.setattr(publier, "envois_recents", lambda cid: [("Y1", "T", 500, "public", None)])
+    prives = []
+    monkeypatch.setattr(publier, "retirer_youtube", lambda cid, yid: prives.append(yid))
+    monkeypatch.setattr(publier, "supprimer_youtube", lambda cid, yid: prives.append("SUPPRIME " + yid))
+    publier.jetees()
+    assert prives == ["Y1"]

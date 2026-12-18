@@ -144,6 +144,13 @@ def controler(v, autres=()):
     if v.get("refus"): return [v["refus"]], []
     if v.get("type") == "compilation": return controler_compilation(v)
     bloq, cons = [], []
+    # 18/12 (VIDEO-1S-1812@1) : la durée réelle mesurée au contrôle doit égaler la durée prévue (± 10 %) ; rejoué sur le
+    # stock programmé (revoir_programmees) : une vidéo tronquée est retirée et refabriquée
+    mes = ((v.get("controle") or {}).get("mesures") or {}).get("duree") if isinstance(v.get("controle"), dict) else None
+    try:
+        if mes is not None and v.get("duree") and abs(float(mes) - float(v["duree"])) > 0.1 * float(v["duree"]):
+            bloq.append(f"écran cassé : vidéo tronquée, {float(mes):.1f} s réelles pour {float(v['duree']):.1f} s prévues")
+    except (TypeError, ValueError): pass
     # 18/12 (leçon auteur-du-clip-trie-a-la-source) : un plan pris à une page de reprise ou à un créateur = copie, défaut
     # grave ; rejoué sur le stock pas encore sorti (correctif rétroactif)
     try:
