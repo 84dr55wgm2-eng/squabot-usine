@@ -288,6 +288,11 @@ def main():
             try:
                 from squabot import passerelle
                 passerelle.deposer(final, f"triche-{vid}-CANDIDAT-a-juger.mp4", {}); print("candidat déposé au Drive (lien non imprimé)", flush=True)
+                ap = d / "apercu.mp4"     # aperçu < 10 Mo : lisible par le connecteur Drive de Claude (le candidat fait ~40 Mo)
+                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(final), "-vf", "scale=540:-2", "-c:v", "libx264", "-crf", "30",
+                                "-preset", "fast", "-c:a", "aac", "-b:a", "96k", str(ap)], check=True, timeout=600)
+                passerelle.deposer(ap, f"triche-{vid}-APERCU.mp4", {})
+                passerelle.deposer(SORTIE / "planche.jpg", f"triche-{vid}-PLANCHE.jpg", {}, "image/jpeg")
             except Exception as e: print("dépôt Drive impossible", str(e)[:80], flush=True)
         return   # le jury, ce sont nos IA (Dot, Chat, Gemini) sur le MP4 : pas d'appel de clé ici
     manque = porte(plan, plan_prive.parent)
