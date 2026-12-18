@@ -310,9 +310,10 @@ def lire_studio_frais():
 def reponses_studio():
     """Texte du Doc privé (vide s'il n'existe pas), relu au plus toutes les 50 s (la veille relit chaque minute)."""
     import time
-    if time.time() - _STUDIO.get("t", 0) < 50: return (_STUDIO.get("lu") or {}).get("txt", "")
+    if time.time() - _STUDIO.get("t", 0) < 50: return (_STUDIO.get("lu") or {}).get("txt", "") + _STUDIO.get("suite", "")
     lu = lire_studio_frais()
-    return (lu or {}).get("txt", "")
+    _STUDIO["suite"] = "".join("\n" + l for l in scripts_suite())        # 18/12 : Doc « Suite », lecture seule
+    return (lu or {}).get("txt", "") + _STUDIO["suite"]
 
 
 def alleger_studio(lu):
@@ -1400,6 +1401,10 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     tete = (f"SCRIPT À ÉCRIRE id={rid}\nRéponds sur UNE SEULE ligne : [GEMINI-SCRIPT] puis le JSON demandé ci-dessous, "
             f"avec en plus la clé \"id\": \"{rid}\". Pas de retour à la ligne dans le JSON.\n\n")
     entier = "SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n" + "\n\n".join(parts[:-1])
+    try:                                     # 18/12 : la voie qui répond (Atelier v2 → Boucle → SCENARISTE)
+        from . import qualite
+        demander_atelier(rid, cid, matiere, qualite.fourchette_mots({"compte": cid}))
+    except Exception as ex: print("  Atelier Gemini v2 :", _court(ex, 120), flush=True)
     if relais_actif(): planches_boite(rid, matiere)                     # avant la demande : poussées avec elle
     ecrire(tete + consigne, complet=tete + entier, doc=vers_doc)
     autre = "relais" if relais_actif() else ("formulaire" if _formulaire() else "")
@@ -1709,6 +1714,77 @@ def _ranger(v, a, vids, du_relais, r, config, qualite, refus=None):
 # 2) au moins un message utile par quart d'heure, à tour de rôle (sujets, critique, script à relire, effets, chaîne).
 ETAT = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_etat.json"
 ORDRE = ("sujets", "script", "effets", "question_chaine")
+
+
+# --- 18/12 (Chef) : chat Gemini muet depuis le 16/12, l'ancien Doc des réponses est plein. Nouvelle voie : une ligne
+# « 🔔 Gemini — SCRIPT-<id>@1 | … » en tête du Doc « Atelier Gemini v2 » (Gemini Boucle la route vers SCENARISTE, le
+# script e-mail le réveille en ~1 min), livraison [GEMINI-SCRIPT <id>] … [/GEMINI-SCRIPT] dans le Doc « Suite », lu en
+# LECTURE SEULE (ce Doc sert à d'autres échanges : jamais d'effacement). Identifiants des deux Docs : état privé
+# (atelier_id, suite_id), jamais ici ni dans un journal.
+ATELIER_LIGNE_MAX = 2500
+BLOC_SUITE = re.compile(r"\[GEMINI-SCRIPT\s+([^\]\s]+)\s*\](.*?)\[/GEMINI-SCRIPT\]", re.S)
+
+
+def _inserer_en_tete(doc, texte):
+    import requests
+    r = requests.post(f"https://docs.googleapis.com/v1/documents/{doc}:batchUpdate",
+                      headers={"Authorization": f"Bearer {_jeton_createur()}"}, timeout=30,
+                      json={"requests": [{"insertText": {"location": {"index": 1}, "text": texte}}]})
+    r.raise_for_status()
+
+
+def ligne_atelier(rid, cid, matiere, bornes):
+    """La demande en une seule ligne : sujet, faits sourcés (titre + lien), clips (lien + durée), format de livraison."""
+    m = matiere or {}
+    un = lambda t, n: " ".join(str(t or "").split())[:n]
+    faits = " ; ".join(f"{un(a.get('titre'), 140)} ({a.get('lien')})" for a in (m.get("articles") or [])[:4] if a.get("lien"))
+    def duree(c):
+        d = [x.get("duree") for x in ((c.get("vu") or {}).get("medias") or []) if x.get("type") == "video" and x.get("duree")]
+        return f" {float(d[0]):.0f} s" if d else ""
+    clips = " ; ".join(f"{c.get('url')}{duree(c)}" for c in (m.get("clips") or [])[:4] if c.get("url"))
+    lo, hi = bornes or (45, 95)
+    corps = (f"SCENARISTE · chaîne {cid} · Short en français oral, {lo} à {hi} mots, UNIQUEMENT ces faits (rien d'inventé). "
+             f"SUJET : {un(m.get('sujet'), 200)}. FAITS : {faits or 'aucun'}. CLIPS (images à monter, lien exact) : {clips or 'aucun'}. "
+             f"Livre à la fin de « Réponses Gemini — Suite 16-12 » : [GEMINI-SCRIPT {rid}] puis un JSON "
+             '{"titre": …, "script": …, "plans": [{"texte": …, "visuels": [{"x": "<lien du clip>"}]}], "sources": [liens]} '
+             f"puis [/GEMINI-SCRIPT], et une ligne au JOURNAL. Un seul script pour cet id.")
+    corps = un(corps, ATELIER_LIGNE_MAX - 60)
+    return f"🔔 Gemini — SCRIPT-{rid}@1 | {corps}\n"
+
+
+def demander_atelier(rid, cid, matiere, bornes=None):
+    """Au plus une ligne par créneau. Jamais bloquant : une panne laisse la demande aux autres voies."""
+    e = _etat(); faits = e.get("atelier_envoyes") or []
+    if not e.get("atelier_id") or rid in faits or not os.environ.get("GOOGLE_CLIENT_ID"): return False
+    try: _inserer_en_tete(e["atelier_id"], ligne_atelier(rid, cid, matiere, bornes))
+    except (Exception, SystemExit) as ex:
+        print("  Atelier Gemini v2 injoignable :", _court(ex, 120), flush=True); return False
+    e = _etat(); e["atelier_envoyes"] = ((e.get("atelier_envoyes") or []) + [rid])[-300:]
+    e.setdefault("atelier_le", {})[rid] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    e["atelier_le"] = dict(list(e["atelier_le"].items())[-300:]); _sauver_etat(e)
+    print(f"  demande d'écriture posée en tête de l'Atelier Gemini v2 ({rid})", flush=True)
+    return True
+
+
+def scripts_suite():
+    """Les livraisons [GEMINI-SCRIPT id] … [/GEMINI-SCRIPT] du Doc « Suite » → lignes « [GEMINI-SCRIPT] {json avec id} ».
+    Lecture seule. Un script en texte libre devient {"id", "script"} (le rédacteur le complète et le contrôle)."""
+    from .llm import extraire_json
+    i = _etat().get("suite_id")
+    if not i or not os.environ.get("GOOGLE_CLIENT_ID"): return []
+    try: txt = _lire_studio(i).get("txt", "")
+    except (Exception, SystemExit) as ex:
+        print("  Doc Suite illisible :", _court(ex, 120), flush=True); return []
+    out = []
+    for m in BLOC_SUITE.finditer(txt or ""):
+        rid = re.sub(r"@\d+$", "", re.sub(r"^SCRIPT-", "", m.group(1).strip(), flags=re.I))
+        corps = re.sub(r"`{3}(?:json)?", " ", m.group(2)).strip()
+        try: v = extraire_json(corps) if "{" in corps else None
+        except Exception: v = None
+        if not isinstance(v, dict) or not (v.get("script") or v.get("plans") or v.get("refus")):
+            v = {"script": " ".join(corps.split())} if corps else None
+        if v: out.append(_ligne_avec_id(v, rid))
+    return out
 
 
 def _etat():

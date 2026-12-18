@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12129,3 +12129,43 @@ def test_twitch_clips_du_streamer_collectes(tmp_path, monkeypatch):
     assert [q["id"] for q in idx] == ["BraveSlugAbc-123"]
     assert auteurs.verdict(p)[0] == "officiel"
     assert x.est_clip_reseau(p["url"]) and not x.est_clip_reseau("https://www.twitch.tv/kameto")
+
+
+def test_passerelle_gemini_par_atelier_v2(tmp_path, monkeypatch):
+    """18/12 (Chef ; chat Gemini muet depuis le 16/12 : la passerelle écrivait encore dans l'ancien Doc plein) : une demande
+    de script part aussi en tête du Doc « Atelier Gemini v2 » en UNE ligne « 🔔 Gemini — SCRIPT-<id>@1 | … » (faits, liens,
+    format), routée par Gemini Boucle vers SCENARISTE ; sa livraison [GEMINI-SCRIPT id] … [/GEMINI-SCRIPT] dans le Doc
+    « Suite » est lue en LECTURE SEULE (jamais d'effacement : ce Doc sert à d'autres échanges). Identifiants des Docs dans
+    l'état privé, jamais dans le code."""
+    from squabot import config, passerelle as P
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    P.ETAT().parent.mkdir(parents=True, exist_ok=True)
+    P._sauver_etat({"atelier_id": "DOC-ATELIER", "suite_id": "DOC-SUITE"})
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "essai")
+    envois = []
+    monkeypatch.setattr(P, "_inserer_en_tete", lambda doc, texte: envois.append((doc, texte)))
+    mat = {"sujet": "Antonelli, Hamilton : passage de témoin",
+           "articles": [{"titre": "Antonelli rejoint Hamilton", "lien": "https://www.lequipe.fr/a", "texte": "x " * 50},
+                        {"titre": "Le record d'Antonelli", "lien": "https://www.motorsport.com/b", "texte": "y " * 50}],
+           "clips": [{"url": "https://x.com/F1/status/9", "vu": {"medias": [{"type": "video", "duree": 21.0}]}}]}
+    P.demander_atelier("c1-2026-12-19-1300", "c1", mat, (45, 95))
+    P.demander_atelier("c1-2026-12-19-1300", "c1", mat, (45, 95))              # au plus une ligne par créneau
+    assert len(envois) == 1 and envois[0][0] == "DOC-ATELIER"
+    l = envois[0][1]
+    assert l.startswith("🔔 Gemini — SCRIPT-c1-2026-12-19-1300@1 | ") and l.endswith("\n") and l.count("\n") == 1
+    assert "https://www.lequipe.fr/a" in l and "https://x.com/F1/status/9" in l and "[GEMINI-SCRIPT c1-2026-12-19-1300]" in l
+    assert len(l) <= 2600
+    # livraison lue dans le Doc Suite, en lecture seule
+    suite = ("Note de Chef sans rapport\n[GEMINI-SCRIPT SCRIPT-c1-2026-12-19-1300@1]\n"
+             '{"titre": "T", "script": "Antonelli prend le relais.", "plans": [{"visuels": [{"x": "https://x.com/F1/status/9"}]}]}\n'
+             "[/GEMINI-SCRIPT]\nautre texte\n")
+    lus = []
+    monkeypatch.setattr(P, "_lire_studio", lambda i: lus.append(i) or {"txt": suite})
+    lignes = P.scripts_suite()
+    assert lus == ["DOC-SUITE"] and len(lignes) == 1
+    assert lignes[0].startswith("[GEMINI-SCRIPT] ") and json.loads(lignes[0].split("] ", 1)[1])["id"] == "c1-2026-12-19-1300"
+    # un script en texte libre (sans JSON) est rendu tel quel, avec son identifiant
+    monkeypatch.setattr(P, "_lire_studio", lambda i: {"txt": "[GEMINI-SCRIPT c1-2026-12-19-1300]\nAntonelli prend le relais.\n[/GEMINI-SCRIPT]"})
+    j = json.loads(P.scripts_suite()[0].split("] ", 1)[1])
+    assert j == {"id": "c1-2026-12-19-1300", "script": "Antonelli prend le relais."}
+    assert "DOC-SUITE" not in open(P.__file__).read() and "1Cak8" not in open(P.__file__).read()
