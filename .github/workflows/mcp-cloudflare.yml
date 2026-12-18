@@ -1,0 +1,46 @@
+# Déploie le serveur MCP de Gemini (« + Custom ») sur Cloudflare Workers. L'adresse contient un secret : jamais affichée.
+name: Déployer le serveur MCP Gemini (Cloudflare)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["cloudflare/mcp.js", ".github/workflows/mcp-cloudflare.yml"]
+permissions: {contents: read}
+jobs:
+  deployer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tests/test_mcp.mjs
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees, sparse-checkout: acces}
+      - env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GHT: ${{ secrets.MCP_GITHUB_TOKEN }}
+        run: |
+          SECRET=$(python3 -c "import yaml;print(yaml.safe_load(open('donnees/acces/mcp-gemini.yaml'))['secret'])"); rm -rf donnees
+          [ -n "$SECRET" ] && echo "::add-mask::$SECRET"
+          [ ${#SECRET} -ge 32 ] || { echo "::error::secret de l'adresse absent (acces/mcp-gemini.yaml du dépôt privé) ou trop court"; exit 1; }
+          T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
+          U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/squabot-mcp"
+          echo '{"main_module":"mcp.js","compatibility_date":"2026-11-01"}' > meta.json
+          echo "== script"; curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" \
+            -F "mcp.js=@cloudflare/mcp.js;type=application/javascript+module" | python3 -c "import json,sys;print('succès :',json.load(sys.stdin).get('success'))"
+          poser() { curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+            --data "$(N="$1" V="$2" python3 -c 'import json,os;print(json.dumps({"name":os.environ["N"],"text":os.environ["V"],"type":"secret_text"}))')" \
+            | python3 -c "import json,sys;print('secret $1 :',json.load(sys.stdin).get('success'))"; }
+          poser MCP_SECRET "$SECRET"
+          if [ -n "$GHT" ]; then echo "::add-mask::$GHT"; poser MCP_GITHUB_TOKEN "$GHT"; else echo "::warning::MCP_GITHUB_TOKEN absent : lecture et écriture GitHub refusées"; fi
+          curl -s -X POST "$U/subdomain" -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data '{"enabled":true,"previews_enabled":false}' >/dev/null
+          SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print(json.load(sys.stdin)['result']['subdomain'])")
+          A="https://squabot-mcp.$SUB.workers.dev/mcp/$SECRET"; echo "::add-mask::$A"
+          sleep 20
+          echo "== essai réel (adresse masquée)"
+          curl -s -o /dev/null -w "sans secret : HTTP %{http_code}\n" -X POST "https://squabot-mcp.$SUB.workers.dev/mcp/faux" -d '{}'
+          curl -s -X POST "$A" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' | python3 -c "import json,sys;print('initialize :',json.load(sys.stdin)['result']['serverInfo'])"
+          curl -s -X POST "$A" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            | python3 -c "import json,sys;print('outils :',[t['name'] for t in json.load(sys.stdin)['result']['tools']])"
+          curl -s -X POST "$A" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lire_pr","arguments":{"pr":4,"nombre":1}}}' \
+            | python3 -c "import json,sys;r=json.load(sys.stdin)['result'];print('lecture PR 4 :','REFUSÉE' if r.get('isError') else 'OK', len(r['content'][0]['text']),'car.')"
