@@ -276,3 +276,33 @@ def test_preuve_de_travail_pris_en_cours_livre():
     disp = [p for p in r["propositions"] if p["sorte"] == "dispersion"]   # X-1 et X-2 sans preuve depuis 20 min
     assert [(p["membre"], p["cartes"]) for p in disp] == [("Claude Atelier", ["X-1@1", "X-2@1"])]
     assert "Preuves de travail" in coord.markdown(r) and "SANS PREUVE" in coord.markdown(r)
+
+
+def test_continuite_par_fil_et_etat_non_certifie(tmp_path):
+    """NUIT-AIDE-1812-CONTINUITE-CLAUDE@1 (Chat, PR 1 #7846560250) : chaque fil d'un même métier (Chat sur PR 1 et sur PR 4,
+    Gemini Travail et Gemini Agent) a deux colonnes distinctes : dernière lecture réussie (heure + ID) et destinataire réel
+    de la dernière livraison (fil + ID du commentaire). Et (annuaire de 14:55, 3 NON LU et 2 INACTIF_ANORMAL hérités de
+    l'ancien calcul) : un annuaire non certifié fiable n'est jamais gardé comme « dernier état fiable »."""
+    iso = lambda n: m(n).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ev = coord.evenements([
+        (4, iso(0), "CHAT | A-2 | PRIS", 101), (4, iso(5), "CHAT | A-2 | LIVRÉ | #7001", 102),
+        (1, iso(7), "CHAT | A-1 | EN COURS | lancement 50316099188", 103),
+        (1, iso(2), "RELAIS-GEMINI | X-1 | TRAVAIL | fait", 104), (1, iso(3), "RELAIS-GEMINI | X-2 | AGENT | vu", 105)])
+    r = _calc(REG, ev, m(10))
+    f = {x["fil"]: x for x in r["fils"]}
+    assert set(f) == {"Chat · PR 4", "Chat · PR 1", "Gemini TRAVAIL · PR 1", "Gemini AGENT · PR 1"}
+    assert f["Chat · PR 4"]["derniere_lecture"] == {"utc": "2026-12-18T05:10Z", "id": "A-2", "commentaire": 102}
+    assert f["Chat · PR 4"]["destinataire_livraison"] == {"fil": "PR 4", "commentaire": 102, "id": "A-2"}
+    assert f["Chat · PR 1"]["destinataire_livraison"] is None and f["Chat · PR 1"]["derniere_lecture"]["id"] == "A-1"
+    md = coord.markdown(r)
+    assert "Dernière lecture réussie" in md and "Destinataire réel de la dernière livraison" in md
+    # annuaire de l'ancien calcul (sans certificat) puis guichets refusés : on ne le garde pas comme état fiable
+    org = tmp_path / "organisation"; org.mkdir(); (org / "FILE-TRAVAIL.md").write_text(REG)
+    vieux = {"schema": coord.SCHEMA, "calcule_a_utc": "2026-12-18T05:58Z", "propositions": [{"cle": "relance|A-2|x", "sorte": "relance"}],
+             "membres": [{"id": "Chat", "etat": "INACTIF_ANORMAL"}], "metronome": {"gel": True, "motif": "", "masters_jury": 0},
+             "cap_p0": [], "cap_motif": ""}
+    (org / "annuaire.json").write_text(json.dumps(vieux))
+    r = coord.rendre(tmp_path, maintenant=m(60), evenements=[], guichets={"PR 1": "NON LU (403)", "PR 2": "NON LU (403)", "PR 4": "NON LU (403)"})
+    js = json.loads((org / "annuaire.json").read_text())
+    assert js["membres"] == [] and js["propositions"] == [] and js["fiable_a_utc"] is None
+    assert "INACTIF" not in (org / "ANNUAIRE.md").read_text()

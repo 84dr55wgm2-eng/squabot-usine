@@ -74,7 +74,9 @@ def _iso(t):
 def evenements(lignes):
     """[(pr, créé_le, texte)] des guichets → [{t, pr, membre, id, sorte}] (texte libre ignoré), triés par heure."""
     out = []
-    for pr, quand, texte in lignes:
+    for ligne in lignes:
+        pr, quand, texte = ligne[:3]
+        cid = ligne[3] if len(ligne) > 3 else None                      # ID du commentaire (continuité par fil)
         corps = str(texte or "").lstrip()
         for rx, membre, sorte in _MOTIFS:
             g = rx.match(corps)
@@ -86,7 +88,8 @@ def evenements(lignes):
                      else "prise" if e.startswith(("PRIS", "ACK")) else "progres")
             qui = f"Gemini {g.group(2)}" if membre == "Gemini" else membre
             p = _PREUVE.search(corps[g.end(1):])
-            out.append({"t": _t(quand), "pr": pr, "membre": qui, "id": g.group(1), "sorte": s, "preuve": p.group(0) if p else None})
+            out.append({"t": _t(quand), "pr": pr, "membre": qui, "id": g.group(1), "sorte": s, "preuve": p.group(0) if p else None,
+                        "commentaire": cid})
             break
     return sorted(out, key=lambda e: e["t"])
 
@@ -279,8 +282,20 @@ def calculer(cs, ev, maintenant, etat, canaux=None, garantie=None):
                      motif="P0 en attente pendant 2 prises facultatives : orienter la prochaine prise compatible")
 
     missions = preuves_de_travail(ev, maintenant, proposer)
+    # NUIT-AIDE-1812-CONTINUITE-CLAUDE@1 : par fil (membre · guichet), dernière lecture réussie et destinataire réel de la
+    # dernière livraison, deux colonnes distinctes
+    fils = {}
+    for e in ev:
+        fils.setdefault(f"{e['membre']} · PR {e.get('pr', '?')}", []).append(e)
+    fils = [{"fil": k, "membre": l[-1]["membre"],
+             # lecture réussie = ce passage (rendre ne garde un calcul que si tous les guichets sont lus) ; ID = dernier lu
+             "derniere_lecture": {"utc": _iso(maintenant), "id": l[-1]["id"], "commentaire": l[-1].get("commentaire")},
+             "dernier_evenement_utc": _iso(l[-1]["t"]),
+             "destinataire_livraison": next(({"fil": f"PR {e.get('pr', '?')}", "commentaire": e.get("commentaire"), "id": e["id"]}
+                                             for e in reversed(l) if e["sorte"] == "livre"), None)}
+            for k, l in sorted(fils.items())]
     for k in [k for k in etat.get("propositions", {}) if k not in actives]: etat["propositions"].pop(k)
-    return {"calcule_a_utc": _iso(maintenant), "membres": membres, "propositions": props, "missions": missions,
+    return {"calcule_a_utc": _iso(maintenant), "membres": membres, "propositions": props, "missions": missions, "fils": fils,
             "metronome": {"gel": gel, "motif": motif, "masters_jury": jury},
             "prochain_creneau_a_risque": trous[0] if trous else None,
             "cap_p0": [c["id"] for c in p0], "cap_motif": cap_motif}
@@ -342,6 +357,14 @@ def markdown(r):
         der = (m["derniere_livraison"] or {}).get("id") or "—"
         l.append(f"| {c(m['id'])} | {c(m['role'])} | {c(m['entree'].get('canal'))} | {c(e)} | "
                  f"{c((m['carte'] or {}).get('id') or '—')} | {c(m['prochaine_carte'] or '—')} | {c(der)} |")
+    if r.get("fils"):
+        l += ["", "## Continuité par fil", "",
+              "| Fil | Dernière lecture réussie (heure · ID · commentaire) | Destinataire réel de la dernière livraison (fil · commentaire · ID) |",
+              "|---|---|---|"]
+        for x in r["fils"]:
+            d, v = x["derniere_lecture"], x.get("destinataire_livraison")
+            l.append(f"| {c(x['fil'])} | {c(d['utc'])} · {c(d['id'])} · {c(d.get('commentaire') or '—')} | "
+                     + (f"{c(v['fil'])} · {c(v.get('commentaire') or '—')} · {c(v['id'])} |" if v else "— |"))
     if r.get("missions"):
         l += ["", "## Preuves de travail (PRIS / EN COURS / LIVRÉ)", "",
               "| Mission | Acteur | État | Pris | Preuve | Alerte |", "|---|---|---|---|---|---|"]
@@ -381,11 +404,12 @@ def rendre(racine=None, maintenant=None, evenements=None, guichets=None):
     non_lus = {k: v for k, v in (guichets or {}).items() if v != "lu"}
     if non_lus:
         prec = _lire_json(org / "annuaire.json", {})
-        if prec.get("membres") is not None:
+        if prec.get("membres") is not None and prec.get("fiable_a_utc"):     # seul un état certifié fiable est gardé
             doc = {**prec, "calcule_a_utc": r["calcule_a_utc"]}
         else:                                                          # aucun état fiable : rien à proposer
             doc = {**doc, "membres": [], "propositions": [], "fiable_a_utc": None}
         doc["fiable_a_utc"] = prec.get("fiable_a_utc") if prec.get("membres") is not None else None
+        if not doc["fiable_a_utc"]: doc.update(membres=[], propositions=[], missions=[], fils=[])
     else:
         doc["fiable_a_utc"] = r["calcule_a_utc"]
     if guichets is not None: doc["guichets"] = dict(guichets)
@@ -393,6 +417,8 @@ def rendre(racine=None, maintenant=None, evenements=None, guichets=None):
     def utile(d):
         d = {k: v for k, v in d.items() if k not in ("calcule_a_utc", "fiable_a_utc")}
         d["propositions"] = [{k: v for k, v in p.items() if k != "nouvelle"} for p in d.get("propositions") or []]
+        d["fils"] = [{**f, "derniere_lecture": {k: v for k, v in (f.get("derniere_lecture") or {}).items() if k != "utc"}}
+                     for f in d.get("fils") or []]
         return json.dumps(d, sort_keys=True, ensure_ascii=False)
 
     ecrit = utile(_lire_json(org / "annuaire.json", {})) != utile(doc)
@@ -468,7 +494,7 @@ class Github:
             try:
                 for p in range(1, 20):
                     l = self.get(f"issues/{n}/comments?since={depuis}&per_page=100&page={p}")
-                    lu += [(n, x["created_at"], x["body"]) for x in l]
+                    lu += [(n, x["created_at"], x["body"], x.get("id")) for x in l]
                     if len(l) < 100: break
             except urllib.error.HTTPError as e:
                 if e.code not in (401, 403, 404): raise
