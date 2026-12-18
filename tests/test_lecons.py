@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12334,3 +12334,21 @@ def test_duree_reelle_egale_duree_prevue(tmp_path, monkeypatch):
     monkeypatch.setattr(publier, "supprimer_youtube", lambda cid, yid: prives.append("SUPPRIME " + yid))
     publier.jetees()
     assert prives == ["Y1"]
+
+
+def test_demande_gemini_jamais_vide(tmp_path, monkeypatch):
+    """18/12 (mémoire GEMINI-BOUCLE ; Doc du bot) : wtfclub 19/12 16:30 et 19:00 envoyés à Gemini avec « SUJET : . FAITS :
+    aucun » (clip seul) ; Gemini les bloque et le créneau attend. Aucune ligne Gemini sans sujet ET faits sourcés : ces
+    créneaux restent aux autres voies (secours)."""
+    from squabot import config, passerelle as P
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setenv("GOOGLE_CLIENT_ID", "essai")
+    monkeypatch.setattr(P, "doc_demandes", lambda creer=True: "DOC-BOT")
+    envois = []
+    monkeypatch.setattr(P, "_inserer_en_tete", lambda doc, texte: envois.append(texte))
+    clip = {"url": "https://www.tiktok.com/@wwe/video/1", "vu": {"medias": [{"type": "video", "duree": 25}]}}
+    assert not P.demander_atelier("c1-2026-12-19-1630", "c1", {"sujet": "", "articles": [], "clips": [clip]})
+    assert not P.demander_atelier("c1-2026-12-19-1900", "c1", {"sujet": "S", "articles": [], "clips": [clip]})
+    assert not P.demander_atelier("c1-2026-12-19-2000", "c1", {"sujet": "", "articles": [{"titre": "a", "lien": "https://a.fr/1"}]})
+    assert envois == []
+    assert P.demander_atelier("c1-2026-12-19-2100", "c1", {"sujet": "S", "articles": [{"titre": "a", "lien": "https://a.fr/1"}]})
+    assert len(envois) == 1

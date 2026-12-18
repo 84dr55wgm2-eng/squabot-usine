@@ -1841,6 +1841,11 @@ def demander_atelier(rid, cid, matiere, bornes=None, creer=True):
     tâches parallèles du rédacteur) : n'écrit que si le Doc existe déjà ; sinon le balayage de la récolte (un seul passage
     à la fois) le crée et pose la ligne dans les 5 min — jamais deux Docs créés en même temps."""
     if rid in _envoyes() or not os.environ.get("GOOGLE_CLIENT_ID"): return False
+    m = matiere or {}
+    if not str(m.get("sujet") or "").strip() or not any(a.get("lien") for a in (m.get("articles") or [])):
+        # 18/12 (mémoire GEMINI-BOUCLE) : « SUJET : . FAITS : aucun » est bloqué par Gemini ; le créneau reste au secours
+        print(f"  demande {rid} sans sujet ou sans faits sourcés : pas envoyée à Gemini, laissée au secours", flush=True)
+        return False
     try:
         doc = doc_demandes(creer=creer)
         if not doc: return False
