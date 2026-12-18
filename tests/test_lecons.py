@@ -12305,7 +12305,7 @@ def test_plans_ancres_texte_ecran_pas_une_perte():
     assert r.mots_perdus(livre, garde) == []
 
 
-def test_duree_reelle_egale_duree_prevue(tmp_path, monkeypatch):
+def test_duree_reelle_egale_duree_prevue(tmp_path, monkeypatch, capsys):
     """18/12 (VIDEO-1S-1812@1) : 5 vidéos envoyées font 1,0 s (30 images) pour 19 à 28 s prévues ; le contrôle mesurait
     1,0 s sans rien dire et elles ont été programmées ou publiées (Chalamet en ligne le 18/12). Un écart de plus de 10 %
     entre durée réelle et prévue = écran cassé (grave, refabriquée une fois) ; une jetée pour troncature repasse en privé
@@ -12332,8 +12332,13 @@ def test_duree_reelle_egale_duree_prevue(tmp_path, monkeypatch):
     prives = []
     monkeypatch.setattr(publier, "retirer_youtube", lambda cid, yid: prives.append(yid))
     monkeypatch.setattr(publier, "supprimer_youtube", lambda cid, yid: prives.append("SUPPRIME " + yid))
+    import datetime as _dt
+    w = json.loads((d / "video.json").read_text())
+    w["decisions"] = [{"le": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="minutes")}]
+    (d / "video.json").write_text(json.dumps(w))
     publier.jetees()
     assert prives == ["Y1"]
+    assert "jetée Y1 : présente, public, 500 vue(s)" in capsys.readouterr().out     # preuve d'état au journal
 
 
 def test_demande_gemini_jamais_vide(tmp_path, monkeypatch):

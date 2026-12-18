@@ -166,6 +166,12 @@ def jetees():
         except Exception as e: print(f"{cid} : liste des envois impossible : {e}", flush=True); continue
         for f, v in l:
             yid = v["youtube_id"]
+            # 18/12 (Chef/Dot, VIDEO-1S) : preuve au journal de l'état réel d'une vidéo jetée dans les 2 derniers jours,
+            # lu dans la liste authentifiée des envois de la chaîne
+            dec = str(((v.get("decisions") or [{}])[-1]).get("le") or "")
+            if dec >= (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=2)).isoformat()[:16]:
+                print(f"{cid} : jetée {yid} : " + ("absente de la liste authentifiée des envois" if yid not in env
+                      else f"présente, {env[yid][1]}, {env[yid][0]} vue(s)"), flush=True)
             # 18/12 (copie d'un autre créateur, Content ID) : une vidéo jetée pour copie ou droits repasse en privé
             # même vue ; jamais supprimée (réversible).
             from .controle import COPIE_CREATEUR
