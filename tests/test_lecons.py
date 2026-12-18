@@ -11589,3 +11589,29 @@ def test_cartouches_de_la_da_branches(tmp_path, monkeypatch):
     assert 'class="cart cart-mercato" id="ca0"' in page3 and "80 M€" in page3
     clip[0]["cartouche"] = {"sorte": "inconnue"}
     assert "cart-mercato" not in hh.composition({"compte": "c1", "titre": "t"}, [], [dict(p) for p in clip], 6.0, "net")
+
+
+def test_pilote_medias_twitch(tmp_path, monkeypatch):
+    """18/12 (PILOTE-SA) : la collecte prend un clip Twitch officiel ou un PASSAGE de VOD (début/fin, 240 s au plus),
+    jamais une VOD entière ; YouTube reste refusé (yt-dlp YouTube interdit)."""
+    import importlib, subprocess as sp
+    pm = importlib.import_module("outils.pilote_medias")
+    monkeypatch.setattr(pm, "SORTIE", tmp_path / "sortie")
+    appels = []
+    def faux_run(cmd, **k):
+        appels.append(cmd)
+        if cmd[0] == "yt-dlp":
+            (Path(cmd[cmd.index("-o") + 1].replace("%(ext)s", "mp4"))).write_bytes(b"x")
+        return sp.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(pm.subprocess, "run", faux_run)
+    monkeypatch.setattr(pm, "_duree", lambda f: 130.0)
+    b = []
+    pm.telecharger({"url": "https://www.twitch.tv/videos/2959980078", "de": "3:35:15", "a": "3:37:25"}, b)
+    assert b[-1]["fichier"] == "clips/2959980078-12915.mp4" and b[-1]["de"] == 12915
+    assert "--download-sections" in appels[-1] and "*12915-13045" in appels[-1]
+    pm.telecharger("https://www.twitch.tv/videos/2959980078", b)
+    assert "refus" in b[-1] and len(appels) == 1                       # VOD entière : rien n'est téléchargé
+    pm.telecharger("https://www.twitch.tv/kaicenat/clip/Abc-x_Y1", b)
+    assert "refus" in b[-1]                                             # clip de 130 s : trop long (90 s au plus)
+    pm.telecharger("https://www.youtube.com/watch?v=4SxMPdF_Cc8", b)
+    assert "refus" in b[-1] and len(appels) == 2                        # YouTube : jamais yt-dlp

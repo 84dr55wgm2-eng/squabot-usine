@@ -2,6 +2,7 @@
 demande, et le rend en artefact de l'atelier (rien n'est publié, rien n'est écrit dans les dépôts).
 
   - posts TikTok / Instagram publics (veille sans compte : x.telecharger, page publique seulement) ;
+  - clips Twitch officiels et passages de VOD Twitch ({"url", "de", "a"}, 240 s au plus ; 18/12) ;
   - recherches TikTok gratuites par mots (monid.tiktok_chercher) : la liste des résultats, et les N premières vidéos ;
   - voix de la chaîne, une prise par réplique (voix._synthese avec le réglage du compte : Gemini, secours seulement si
     SQUABOT_VOIX_SECOURS=1).
@@ -29,8 +30,46 @@ def _duree(f):
     except ValueError: return 0.0
 
 
+TWITCH = re.compile(r"^https://(www\.|m\.|clips\.)?twitch\.tv/(videos/\d+|[\w-]+/clip/[\w-]+|[\w-]+)(\?.*)?$")
+
+
+def _hms(t):
+    """« 3:35:21 », « 215:21 » ou des secondes → secondes."""
+    s = 0.0
+    for part in str(t).split(":"): s = s * 60 + float(part)
+    return s
+
+
+def twitch(item, bilan):
+    """18/12 (PILOTE-SA) : clip Twitch officiel, ou passage d'une VOD ({"url", "de", "a"} : jamais la VOD entière).
+    Twitch n'est pas YouTube : yt-dlp est permis ici ; la vidéo vient de la chaîne du streamer lui-même."""
+    url = item if isinstance(item, str) else str(item.get("url") or "")
+    if not TWITCH.match(url): bilan.append({"url": url, "refus": "lien Twitch invalide"}); return
+    vod = "/videos/" in url
+    de, a = (_hms(item.get("de", 0)), _hms(item.get("a", 0))) if isinstance(item, dict) else (0.0, 0.0)
+    if vod and not 0 < a - de <= 240:
+        bilan.append({"url": url, "refus": "passage de VOD sans début/fin (240 s au plus)"}); return
+    pid = re.sub(r"\W", "", url.split("?")[0].rstrip("/").split("/")[-1])[:60] + (f"-{int(de)}" if vod else "")
+    d = Path(tempfile.mkdtemp())
+    cmd = ["yt-dlp", "-q", "--no-warnings", "-f", "best[height<=1080]/best", "--merge-output-format", "mp4", "-o", str(d / "v.%(ext)s")]
+    if vod: cmd += ["--download-sections", f"*{de:.0f}-{a:.0f}", "--force-keyframes-at-cuts"]
+    r = subprocess.run(cmd + [url.split("?")[0]], capture_output=True, text=True, timeout=1200)
+    mp4 = max(d.glob("v.*"), key=lambda f: f.stat().st_size, default=None)
+    if mp4 is None:
+        bilan.append({"url": url, "erreur": (r.stderr or "aucune vidéo").strip()[-200:]}); return
+    duree = _duree(mp4)
+    if duree > (260 if vod else DUREE_MAX):
+        bilan.append({"url": url, "refus": f"trop long ({duree:.0f} s)"}); return
+    cible = SORTIE / "clips" / f"{pid}.mp4"; cible.parent.mkdir(parents=True, exist_ok=True)
+    if mp4.suffix == ".mp4": shutil.copy(mp4, cible)
+    else: subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(mp4), "-c", "copy", str(cible)], check=True, timeout=600)
+    bilan.append({"url": url, "fichier": str(cible.relative_to(SORTIE)), "duree": round(duree, 2), **({"de": de, "a": a} if vod else {})})
+    print(f"  clip Twitch {pid} : {duree:.1f} s", flush=True)
+
+
 def telecharger(url, bilan):
     from squabot import x
+    if isinstance(url, dict) or "twitch.tv/" in str(url): return twitch(url, bilan)
     if not re.search(r"//(www\.|m\.|vm\.|mobile\.)?(tiktok|instagram|x|twitter)\.com/", url):
         bilan.append({"url": url, "refus": "seuls TikTok, Instagram et 𝕏 (veille sans compte)"}); return
     pid = url.rstrip("/").split("/")[-1].split("?")[0]
@@ -83,7 +122,7 @@ def voix(lignes, compte, bilan):
 def main():
     SORTIE.mkdir(parents=True, exist_ok=True)
     bilan = {"posts": [], "recherches": [], "voix": []}
-    for url in _liste("POSTS"): telecharger(str(url), bilan["posts"])
+    for url in _liste("POSTS"): telecharger(url if isinstance(url, dict) else str(url), bilan["posts"])
     n = int(os.environ.get("N_PAR_RECHERCHE") or 3)
     if os.environ.get("MONID_API_KEY"):
         from squabot import monid
