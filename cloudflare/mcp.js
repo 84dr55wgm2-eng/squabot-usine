@@ -16,7 +16,7 @@ const OUTILS = [
 function egal(a, b) { a = String(a || ""); b = String(b || ""); let d = a.length ^ b.length;
   for (let i = 0; i < Math.min(a.length, b.length); i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return !d && b.length >= 32; }
 async function gh(env, chemin, init = {}) {
-  const r = await fetch("https://api.github.com/repos/" + DEPOT + chemin, { ...init, headers: { "Authorization": "Bearer " + env.MCP_GITHUB_TOKEN,
+  const r = await fetch("https://api.github.com/repos/" + DEPOT + chemin, { ...init, headers: { "Authorization": "Bearer " + String(env.MCP_GITHUB_TOKEN || "").trim(),
     "Accept": "application/vnd.github+json", "User-Agent": "squabot-mcp", "X-GitHub-Api-Version": "2022-11-28", ...(init.headers || {}) } });
   const t = await r.text(); if (!r.ok) throw new Error("GitHub " + r.status); return JSON.parse(t);
 }

@@ -31,7 +31,7 @@ jobs:
             --data "$(N="$1" V="$2" python3 -c 'import json,os;print(json.dumps({"name":os.environ["N"],"text":os.environ["V"],"type":"secret_text"}))')" \
             | python3 -c "import json,sys;print('secret $1 :',json.load(sys.stdin).get('success'))"; }
           poser MCP_SECRET "$SECRET"
-          if [ -n "$GHT" ]; then echo "::add-mask::$GHT"; poser MCP_GITHUB_TOKEN "$GHT"; else echo "::warning::MCP_GITHUB_TOKEN absent : lecture et écriture GitHub refusées"; fi
+          GHT=$(printf %s "$GHT" | tr -d "[:space:]"); echo "longueur du jeton : ${#GHT}, préfixe : ${GHT:0:11}"; [ -n "$GHT" ] && curl -s -o /dev/null -w "jeton sur le dépôt squabot : HTTP %{http_code}\n" -H "Authorization: Bearer $GHT" https://api.github.com/repos/84dr55wgm2-eng/squabot/issues/4/comments?per_page=1; if [ -n "$GHT" ]; then echo "::add-mask::$GHT"; poser MCP_GITHUB_TOKEN "$GHT"; else echo "::warning::MCP_GITHUB_TOKEN absent : lecture et écriture GitHub refusées"; fi
           curl -s -X POST "$U/subdomain" -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data '{"enabled":true,"previews_enabled":false}' >/dev/null
           SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print(json.load(sys.stdin)['result']['subdomain'])")
           A="https://squabot-mcp.$SUB.workers.dev/mcp/$SECRET"; echo "::add-mask::$A"
@@ -43,4 +43,4 @@ jobs:
           curl -s -X POST "$A" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
             | python3 -c "import json,sys;print('outils :',[t['name'] for t in json.load(sys.stdin)['result']['tools']])"
           curl -s -X POST "$A" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lire_pr","arguments":{"pr":4,"nombre":1}}}' \
-            | python3 -c "import json,sys;r=json.load(sys.stdin)['result'];print('lecture PR 4 :','REFUSÉE' if r.get('isError') else 'OK', len(r['content'][0]['text']),'car.')"
+            | python3 -c "import json,sys;r=json.load(sys.stdin)['result'];print('lecture PR 4 :',r['content'][0]['text'][:40] if r.get('isError') else 'OK '+str(len(r['content'][0]['text']))+' car.')"
