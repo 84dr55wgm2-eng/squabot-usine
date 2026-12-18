@@ -678,10 +678,29 @@ def articles(sujet, n=3):
     # « Panna », ramènerait des recettes de panna cotta) et chaque article doit en porter la majorité.
     tete = [str(m) for m in getattr(sujet, "tete", ()) or ()]
     q, tous = (" ".join(tete), True) if len(tete) >= 2 else (sujet, False)
+    _INCOMPLETE[0] = False
     out = _articles_bing(q, n, tous)
     if len(out) < n:
         out += _articles_gdelt(q, n - len(out), {a["lien"] for a in out}, tous=tous)
     return out
+
+
+# 18/12 (leçon panne-de-recherche-n-est-pas-un-sujet-rate) : une source en panne (429, page d'erreur) ou le plafond
+# GDELT atteint ne prouvent pas qu'un sujet manque d'articles ; on ne le note pas « raté » pour 12 h.
+_INCOMPLETE = [False]
+
+
+def recherche_incomplete():
+    """Vrai si la dernière recherche d'articles n'a pas pu interroger toutes ses sources."""
+    return _INCOMPLETE[0]
+
+
+def sujet_sans_articles(cid, s):
+    """Note le sujet « raté » (pas d'articles) seulement si la recherche était complète → True s'il est noté."""
+    if recherche_incomplete():
+        print(f"  « {str(s)[:60]} » : recherche d'articles incomplète (source en panne ou plafond), sujet gardé", flush=True)
+        return False
+    sujet_rate(cid, s, "articles"); return True
 
 
 GDELT_BUDGET = 150                            # secondes de GDELT par passage du rédacteur (100 sujets × 40 s, sinon)
@@ -701,6 +720,7 @@ def _articles_gdelt(sujet, n, deja=(), lectures=8, tous=False):
     out, lus = [], 0
     if not mots: return out
     if _GDELT_T[0] > GDELT_BUDGET:
+        _INCOMPLETE[0] = True
         return out                             # plafond du passage atteint : Bing seul pour les sujets suivants
     t0 = time.time()
     try: return _gdelt_lire(mots, sujet, n, deja, lectures, tous, out, lus)
@@ -715,6 +735,7 @@ def _gdelt_lire(mots, sujet, n, deja, lectures, tous, out, lus):
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
                 d = json.loads(r.read().decode("utf-8", "replace") or "{}")
         except Exception as e:
+            _INCOMPLETE[0] = True
             print("  gdelt :", str(e)[:100], flush=True); return out
         for a in d.get("articles") or []:
             lien = a.get("url") or ""
@@ -736,6 +757,7 @@ def _articles_bing(sujet, n=3, tous=False):
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
             items = list(ET.fromstring(r.read()).iter("item"))
     except Exception as e:
+        _INCOMPLETE[0] = True
         print("  bing :", e, flush=True); return []
     out = []
     for it in items[:8]:
@@ -2091,7 +2113,8 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                     arts = articles(s)
                     if len(arts) < 2:
                         print(f"  « {s[:60]} » : pas assez d'articles lisibles", flush=True)
-                        sujet_rate(cid, s, "articles"); rates.extend(getattr(s, "posts", ()) or ()); continue
+                        if sujet_sans_articles(cid, s): rates.extend(getattr(s, "posts", ()) or ())
+                        continue
                     if compte.get("sport_seul") == "foot" and not parle_de_foot(s, arts):
                         print(f"  « {s[:60]} » écarté : ne parle pas de foot, pas pour cette chaîne", flush=True); continue
                     if compte.get("sport_seul") == "hors-foot" and not hors_foot(s, arts):

@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11716,3 +11716,29 @@ def test_redacteur_un_seul_passage(tmp_path):
     (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
     t.test_pas_de_relance_du_redacteur_s_il_tourne_deja(tmp_path / "a")
     t.test_relance_du_redacteur_s_il_ne_tourne_pas(tmp_path / "b")
+
+
+def test_panne_de_recherche_n_est_pas_un_sujet_rate(monkeypatch, tmp_path):
+    """18/12 : sous saturation (12 passages en 2 h 30), Bing et GDELT tombaient ou le plafond GDELT était atteint ; chaque
+    sujet était noté « pas d'articles » pour 12 h, et toutes les chaînes sautaient tous leurs sujets (« déjà raté il y a
+    peu »). Une recherche incomplète ne marque plus le sujet ; seul un vrai manque d'articles le marque."""
+    from squabot import redacteur
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    def panne(*a, **k): raise OSError("HTTP Error 429")
+    monkeypatch.setattr(redacteur.urllib.request, "urlopen", panne)
+    monkeypatch.setattr(redacteur.time, "sleep", lambda s: None)
+    assert redacteur.articles("Kai Cenat Mercedes") == [] and redacteur.recherche_incomplete()
+    assert redacteur.sujet_sans_articles("c1", "Kai Cenat Mercedes") is False
+    assert redacteur.deja_rate("c1", "Kai Cenat Mercedes") is None
+    # vrai manque : les deux sources répondent, sans article → le sujet est noté
+    class R:
+        def __init__(self, b): self.b = b
+        def read(self): return self.b
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(redacteur.urllib.request, "urlopen",
+                        lambda req, timeout=0: R(b"<rss><channel></channel></rss>" if "bing" in getattr(req, "full_url", str(req)) else b"{}"))
+    redacteur._GDELT_T[0] = 0.0
+    assert redacteur.articles("Kai Cenat Mercedes") == [] and not redacteur.recherche_incomplete()
+    assert redacteur.sujet_sans_articles("c1", "Kai Cenat Mercedes") is True
+    assert redacteur.deja_rate("c1", "Kai Cenat Mercedes") == "articles"

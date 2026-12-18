@@ -4850,5 +4850,16 @@
   "motif": "relance redacteur.yml : un passage tourne déjà",
   "depuis": "2026-12-18 08:20",
   "statut": "reglee"
+ },
+ "panne-de-recherche-n-est-pas-un-sujet-rate": {
+  "id": "panne-de-recherche-n-est-pas-un-sujet-rate",
+  "date": "2026-12-18",
+  "symptome": "sous saturation, Bing et GDELT tombaient (429, page d'erreur) ou le plafond GDELT était atteint ; chaque sujet était noté sans articles pour 12 h et les rédacteurs sautaient tous leurs sujets (déjà raté il y a peu), aucune vidéo écrite ; 60 sujets marqués à tort le 18/12",
+  "regle": "une recherche incomplète (source en panne, quota, plafond) ne prouve pas qu'un sujet manque d'articles : le sujet est gardé pour le passage suivant ; seul un vrai manque, toutes sources interrogées, le marque",
+  "garde": "redacteur.recherche_incomplete et redacteur.sujet_sans_articles ; marques posées pendant la saturation purgées (sujets_rates) ; test test_panne_de_recherche_n_est_pas_un_sujet_rate",
+  "etape": "redaction",
+  "motif": "recherche d'articles incomplète",
+  "depuis": "2026-12-18 08:45",
+  "statut": "reglee"
  }
 }
