@@ -1030,6 +1030,25 @@ def sans_motion(vids, n=8):
     return len(recents), sum(1 for v in recents if not any((p or {}).get("type") == "motion" or isinstance((p or {}).get("motion"), dict) for p in v["plans"]))
 
 
+def _rid_creneau(cid, creneau):
+    return f"{cid}-{str(creneau).replace(' ', '-').replace(':', '')}"
+
+
+def secours_sans_cle(cid, matiere, creneau, pourquoi):
+    """REDACTEUR-MUET-1812@1 (Chat, PR 4) : panne technique ou réponse vide de toutes les IA → script construit sans clé
+    à partir des faits confirmés (secours_redaction). Jamais sur un refus réel, jamais quand une demande est encore en vol
+    chez Gemini pour ce créneau. Le candidat repasse completer, preuves, controler et le jury comme tout script."""
+    try:
+        from . import passerelle, qualite, secours_redaction
+        if (passerelle.ATTENTE() / f"{_rid_creneau(cid, creneau)}.json").exists(): return None
+        v = secours_redaction.secours(cid, matiere or {}, qualite.fourchette_mots({"compte": cid}))
+    except Exception as e:
+        print("  secours sans clé indisponible :", type(e).__name__, str(e)[:120], flush=True); return None
+    print(f"  secours sans clé ({pourquoi}) : " + (f"{len(v['script'].split())} mots, {len(v['plans'])} plans" if v
+          else "faits ou droits insuffisants"), flush=True)
+    return v
+
+
 def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerelle_dabord=True, essai_libre=False):
     if SYSTEME.startswith("[recette privée absente"):
         raise RuntimeError("consignes privées absentes : SQUABOT_DONNEES doit pointer vers le dépôt privé (recettes/)")
@@ -1262,13 +1281,19 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
             print(f"  JSON illisible, nouvel essai ({e})"[:200], flush=True); continue
         except Exception as e:
             print(f"  écriture impossible ({e})"[:300], flush=True)
-            # 08/12 (créateur) : clé saturée → le conseiller Gemini du chat écrit à la place (Doc Passerelle)
-            try:
-                from .passerelle import demander_script, noter_sature
-                if "429" in str(e) or "quota" in str(e).lower() or "épuis" in str(e).lower(): noter_sature("api")
-                demander_script(cid, compte.get("theme"), mode, matiere, creneau, messages)
-            except Exception as e2: print("  secours passerelle :", str(e2)[:200], flush=True)
-            return None
+            v, qui = secours_sans_cle(cid, matiere, creneau, "panne technique"), "secours sans clé"
+            if v is None:
+                # 08/12 (créateur) : clé saturée → le conseiller Gemini du chat écrit à la place (Doc Passerelle)
+                try:
+                    from .passerelle import demander_script, noter_sature
+                    if "429" in str(e) or "quota" in str(e).lower() or "épuis" in str(e).lower(): noter_sature("api")
+                    demander_script(cid, compte.get("theme"), mode, matiere, creneau, messages)
+                except Exception as e2: print("  secours passerelle :", str(e2)[:200], flush=True)
+                return None
+        if isinstance(v, dict) and not (v.get("script") or v.get("plans") or v.get("refus")):
+            vide, qui = secours_sans_cle(cid, matiere, creneau, f"réponse vide de {qui}"), "secours sans clé"
+            if vide is None: print("  réponse vide, nouvel essai", flush=True); continue
+            v = vide
         if refus_factice(v):                    # 18/12 : {"refus": "reason"} d'un secours = gabarit recopié, pas un refus
             print(f"  refus factice de {qui} ({str(v['refus'])[:20]}), nouvel essai", flush=True); continue
         if v.get("refus"):
@@ -1286,6 +1311,9 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
               + (f" — à corriger : {bloq}" if bloq else " — OK"), flush=True)
         if not bloq:
             v["redige_par"] = qui
+            if v.get("secours"):                     # REDACTEUR-MUET-1812@1 : créneau réservé, la réponse tardive d'une IA est écartée
+                from . import secours_redaction
+                secours_redaction.reserver(_rid_creneau(cid, creneau), matiere.get("sujet") or v.get("titre"))
             emballage.tournoi(v, compte, emballage.titres_gagnants(cid))   # écrire cinq titres, garder le meilleur
             return v
         if essai_libre and not any(b.startswith(("aucun plan", "script coupé", "script trop court")) for b in bloq) and (moins_pire is None or len(bloq) < len(moins_pire.get("defauts_script") or [0] * 99)):

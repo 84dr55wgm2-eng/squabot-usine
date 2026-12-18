@@ -1586,6 +1586,10 @@ def scripts():
         except Exception as e: print("  script Gemini illisible :", _court(e, 100), flush=True); continue
         f, _orph = demande(v.get("id", ""))
         if not f: continue
+        from . import secours_redaction                 # REDACTEUR-MUET-1812@1 : le secours sans clé a déjà écrit ce créneau
+        if secours_redaction.reserve(f.stem):
+            print(f"  réponse tardive écartée : {f.stem} déjà écrit par le secours sans clé", flush=True)
+            deja.add(empreinte(l)); nouv = True; retirer(f, "créneau écrit par le secours sans clé"); continue
         a = json.loads(f.read_text())
         if a.get("secours-api") and a["secours-api"] != l: continue
         recus.add(f.stem)

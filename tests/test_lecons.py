@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11642,6 +11642,100 @@ def test_retenue_droits_echec_ferme(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RACINE", tmp_path); auteurs._CACHE.clear()
     assert "sans auteur" in auteurs.preuve_manquante(sans)
     assert auteurs.preuve_manquante({**clip, "plans": [{"visuels": [{"x": "img.png"}]}]}) == ""      # pas de clip externe
+
+
+def _matiere_secours():
+    texte = "Mbappé a marqué 2 buts contre Lyon samedi soir au Parc, et le PSG reprend la tête. " * 3
+    return {"sujet": "Mbappé : doublé contre Lyon", "articles": [
+        {"titre": "Mbappé marque 2 buts contre Lyon au Parc - Le site", "lien": "https://www.lequipe.fr/a", "texte": texte},
+        {"titre": "Lyon battu, Mbappé auteur de 2 buts", "lien": "https://www.eurosport.fr/b",
+         "texte": "Lyon a subi la loi de Mbappé, auteur de 2 réalisations au Parc des Princes ce samedi. " * 3}],
+        "clips": [{"url": "https://x.com/lequipe/status/2", "texte": "Le doublé de Mbappé contre Lyon",
+                   "vu": {"medias": [{"type": "video", "duree": 20}]}}]}
+
+
+_RECETTE_SECOURS = {"evenements": {"but": ["doublé", "buts"]}, "patrons": {"but": [[
+    "Regarde bien ce que fait {n1} ici.", "{f1}", "Le score affiche {c} buts pour lui.",
+    "{s1} et {s2} racontent la même scène.", "C'est ce moment que tout le monde repasse.", "Tout part de cette action, regarde encore.",
+    "Franchement, ce genre de geste ne s'invente pas.", "On en reparlera longtemps, crois-moi.", "Tu retiens quel geste de {n1} ?"]]}}
+
+
+def test_secours_sans_cle_sur_faits_confirmes(tmp_path, monkeypatch):
+    """18/12 (REDACTEUR-MUET-1812@1, contrat de Chat, PR 4) : quand toutes les IA d'écriture sont en panne, le script est
+    construit sans clé à partir des faits confirmés par 2 origines distinctes, droits prouvés par clip, patrons privés
+    par événement, dans les bornes de fourchette_mots. Cinq rejets attendus : même origine, reprise d'une même dépêche,
+    clip sans auteur prouvé, nom non confirmé, hors bornes."""
+    from squabot import auteurs, config, secours_redaction as S
+    monkeypatch.setattr(config, "RACINE", tmp_path); _prive_auteurs(tmp_path); auteurs._CACHE.clear()
+    m = _matiere_secours()
+    v = S.secours("c1", m, (45, 95), _RECETTE_SECOURS)
+    assert v and v["secours"]["evenement"] == "but" and sorted(v["secours"]["origines"]) == ["eurosport.fr", "lequipe.fr"]
+    lignes = v["script"].split("\n")
+    assert 45 <= len(v["script"].split()) <= 95 and len(lignes) == len(v["plans"])
+    assert all(4 <= len(l.split()) <= 12 for l in lignes) and "Mbappé" in v["script"] and "2 buts" in v["script"]
+    assert all(p["visuels"][0]["x"] == "https://x.com/lequipe/status/2" and l.startswith(p["a"]) for l, p in zip(lignes, v["plans"]))
+    # 1. même origine deux fois
+    assert S.secours("c1", {**m, "articles": [m["articles"][0], {**m["articles"][1], "lien": "https://lequipe.fr/c"}]}, (45, 95), _RECETTE_SECOURS) is None
+    # 2. deux reprises de la même dépêche comptent pour une
+    assert S.secours("c1", {**m, "articles": [m["articles"][0], {**m["articles"][0], "lien": "https://www.autre.fr/d"}]}, (45, 95), _RECETTE_SECOURS) is None
+    # 3. clip sans auteur prouvé
+    assert S.secours("c1", {**m, "clips": [{**m["clips"][0], "url": "https://x.com/i/status/9"}]}, (45, 95), _RECETTE_SECOURS) is None
+    # 4. aucun nom confirmé par deux origines
+    seul = {**m, "sujet": "Zorglub", "articles": [{**a, "titre": "Zorglub " + a["lien"][-1], "texte": a["texte"].replace("Mbappé", "x").replace("Lyon", "y").replace("Parc", "p").replace("PSG", "q")} for a in m["articles"]]}
+    # 6. même site sous deux sous-domaines = une seule origine ; 7. fait en anglais ou suspendu : refusé
+    assert S.origines([{"lien": "https://fr.news.yahoo.com/a", "texte": "a"}, {"lien": "https://sports.yahoo.com/b", "texte": "b"}])[1:] == []
+    assert S._morceaux("Anthony Davis has found a new job") is None and S._morceaux("Alors que Robert Downey Jr") is None
+    assert S.secours("c1", seul, (45, 95), _RECETTE_SECOURS) is None
+    # 5. hors bornes réelles
+    assert S.secours("c1", m, (80, 95), _RECETTE_SECOURS) is None
+
+
+def test_secours_sans_cle_branche_sur_panne_jamais_sur_refus(tmp_path, monkeypatch):
+    """Le secours ne part que sur une panne technique ou une réponse vide, jamais sur un refus réel ; le candidat repasse
+    le contrôle (pas de retour direct), le créneau est réservé et la réponse tardive de Gemini n'est pas rangée deux fois."""
+    from squabot import redacteur, secours_redaction as S, passerelle, qualite, variete_image, preuves, emballage, config
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    appels = []
+    monkeypatch.setattr(S, "secours", lambda cid, m, b, r=None: appels.append(b) or {"titre": "T", "script": "x " * 50, "plans": [{"a": "x"}], "secours": {"evenement": "but"}})
+    monkeypatch.setattr(redacteur, "completer", lambda v, *a: v)
+    controles = []
+    monkeypatch.setattr(qualite, "controler", lambda v, *a, **k: controles.append(v["script"]) or ([], []))
+    monkeypatch.setattr(qualite, "fourchette_mots", lambda v: (45, 95))
+    monkeypatch.setattr(variete_image, "a_l_ecriture", lambda v: [])
+    monkeypatch.setattr(preuves, "a_l_ecriture", lambda v, m: []); monkeypatch.setattr(preuves, "reparer_ecran", lambda v, m: [])
+    monkeypatch.setattr(emballage, "tournoi", lambda *a, **k: None); monkeypatch.setattr(emballage, "titres_gagnants", lambda c: [])
+    from squabot import dossier, llm
+    monkeypatch.setattr(dossier, "preparer", lambda *a, **k: {})            # aucune IA ni réseau pendant le test
+    monkeypatch.setattr(redacteur, "resume_clip", lambda o, n=1: "CLIP")
+    monkeypatch.setattr(redacteur, "planche_b64", lambda o: None)
+    def hors_reseau(*a, **k): raise OSError("hors réseau (test)")
+    monkeypatch.setattr(redacteur.urllib.request, "urlopen", hors_reseau)
+    monkeypatch.setattr(llm, "demander", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("hors réseau (test)")))
+    def ecrire(rep):
+        def demander(*a, **k):
+            if isinstance(rep, Exception): raise rep
+            return rep, "ia"
+        monkeypatch.setattr(redacteur, "demander", demander)
+        return redacteur.ecrire("c1", {}, {}, "actu", _matiere_secours(), "2026-12-19 13:30", [], essais=0, passerelle_dabord=False)
+    v = ecrire(RuntimeError("503 toutes les IA"))                   # panne technique
+    assert v and v["redige_par"] == "secours sans clé" and controles and appels == [(45, 95)]
+    assert S.reserve("c1-2026-12-19-1330")
+    assert ecrire('{"script": "", "plans": []}')["redige_par"] == "secours sans clé"     # réponse vide
+    n = len(appels)
+    assert ecrire('{"refus": "sources insuffisantes pour ce sujet"}') is None and len(appels) == n     # refus réel
+    # réponse tardive de Gemini pour le créneau déjà écrit : écartée, demande retirée
+    (passerelle.ATTENTE()).mkdir(parents=True, exist_ok=True)
+    (passerelle.ATTENTE() / "c1-2026-12-19-1330.json").write_text(json.dumps({"cid": "c1", "creneau": "2026-12-19 13:30"}))
+    monkeypatch.setattr(passerelle, "lire", lambda: '[GEMINI-SCRIPT] {"id": "c1-2026-12-19-1330", "titre": "Tard", "script": "y", "plans": []}')
+    monkeypatch.setattr(passerelle, "reponses_relais", lambda: "")
+    monkeypatch.setattr(passerelle, "_secours_formulaire", lambda recus, archive: iter(()))
+    monkeypatch.setattr(redacteur, "videos", lambda: [])
+    ranges = []
+    monkeypatch.setattr(passerelle, "_ranger", lambda *a: ranges.append(a) or None)
+    assert passerelle.scripts() == [] and not ranges and not (passerelle.ATTENTE() / "c1-2026-12-19-1330.json").exists()
+    # une demande encore en vol chez Gemini pour ce créneau : pas de secours
+    (passerelle.ATTENTE() / "c1-2026-12-20-1330.json").write_text("{}")
+    assert redacteur.secours_sans_cle("c1", _matiere_secours(), "2026-12-20 13:30", "panne") is None
 
 
 def test_retenue_programmee_reversible(tmp_path, monkeypatch):
