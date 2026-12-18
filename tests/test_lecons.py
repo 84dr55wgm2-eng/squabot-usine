@@ -11513,8 +11513,11 @@ def test_auteurs_liste_privee_reelle():
     if not config.RACINE.joinpath(*auteurs.FICHIER).exists(): pytest.skip("données privées absentes")
     for a in ("lnstantFoot", "Foodienest", "Rainmaker1973", "NoContextHumans", "LaTwitchance", "IShowSpeedHQ"):
         assert auteurs.verdict(a)[0] == "refuse", a
-    for a in ("ChampionsLeague", "beinsports_FR", "NBA", "fcbarcelona", "ishowspeed"):
+    for a in ("ChampionsLeague", "fcbarcelona", "ishowspeed", "espnfc"):
         assert auteurs.verdict(a)[0] == "officiel", a
+    # 18/12 (Dot #7826839801, Chef) : NBA, LaLiga, UFC, Canal+, beIN, DAZN bloquent partout → refusés, raison « monde entier »
+    for a in ("NBA", "laliga", "ufc", "canalplus", "beinsports_FR", "dazn"):
+        assert auteurs.verdict(a)[0] == "refuse" and "monde entier" in auteurs.refus(a), a
 
 
 def test_ayant_droit_bloquant_refuse(tmp_path, monkeypatch):
@@ -11541,6 +11544,33 @@ def test_ayant_droit_bloquant_refuse(tmp_path, monkeypatch):
     assert b and verdict.grave(b[0]), qualite.controler(v)[0]
     v["titre"] = "Le but de Mbappé"
     assert not [x for x in qualite.controler(v)[0] if "monde entier" in x]
+
+
+def test_ayants_droit_bloquants_sans_retrait_du_publie(tmp_path, monkeypatch):
+    """18/12 (option B, créateur : « on va le faire pour les prochaines fois ») : un compte d'ayant droit bloquant (NBA…)
+    est refusé à la source et dans le stock pas encore sorti (programmée à venir → retirée et jetée) ; une vidéo déjà
+    en ligne n'est JAMAIS retirée pour ce motif. Un titre qui cite « NBA » sans clip du compte reste accepté."""
+    import datetime as _dt
+    from squabot import auteurs, config, publier
+    monkeypatch.setattr(config, "RACINE", tmp_path); _prive_auteurs(tmp_path)
+    with open(tmp_path / "sources" / "auteurs.yaml", "a") as f:
+        f.write("ayants_droit_bloquants:\n  - nom: NBA\n    comptes: [NBA, nbafrance]\n")
+    auteurs._CACHE.clear()
+    assert "monde entier" in auteurs.refus("https://x.com/NBA/status/1")
+    assert auteurs.verdict({"compte": "lequipe", "texte": "Wembanyama en NBA"})[0] == "officiel"
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path / "v")
+    retires = []
+    monkeypatch.setattr(publier, "supprimer_youtube", lambda c, y: retires.append(y))
+    for vid, date in (("en-ligne", "2026-12-10 19:00"), ("a-venir", "2026-12-20 19:00")):
+        (tmp_path / "v" / vid).mkdir(parents=True)
+        (tmp_path / "v" / vid / "video.json").write_text(json.dumps({
+            "id": vid, "compte": "c", "statut": "envoyee", "youtube_id": "Y" + vid, "voix_utilisee": "gemini",
+            "date_prevue": date, "titre": "Le dunk", "script": "Quel dunk.",
+            "plans": [{"visuels": [{"x": "https://x.com/NBA/status/9", "debut": 0}]}]}))
+    publier.revoir_programmees(_dt.datetime(2026, 12, 18, 8, 0, tzinfo=publier.PARIS))
+    lire = lambda vid: json.loads((tmp_path / "v" / vid / "video.json").read_text())
+    assert retires == ["Ya-venir"] and lire("a-venir")["statut"] == "rejete"
+    assert lire("en-ligne")["statut"] == "envoyee" and lire("en-ligne")["youtube_id"] == "Yen-ligne"
 
 
 def test_cartouches_de_la_da_branches(tmp_path, monkeypatch):
