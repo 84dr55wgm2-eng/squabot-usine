@@ -70,8 +70,16 @@ def _gh(chemin, *opts):
     return r.stdout if r.returncode == 0 else None
 
 
+UN_SEUL = ("redacteur.yml",)          # 18/12 : jamais deux passages du rédacteur à la fois (leçon redacteur-un-seul-passage)
+
+
 def verifier_reseau(atelier):
     pb = []
+    if atelier in UN_SEUL:
+        n = _gh(f"repos/{DEPOT}/actions/workflows/{atelier}/runs?per_page=20", "--jq",
+                '[.workflow_runs[] | select(.status != "completed")] | length')
+        if n and n.strip().isdigit() and int(n) > 0:
+            pb.append(f"{atelier} : un passage tourne déjà ou attend ({n.strip()}) ; un seul à la fois")
     noms = _gh(f"repos/{DEPOT}/actions/secrets?per_page=100", "--jq", ".secrets[].name")
     if noms is not None:
         manque = [s for s in secrets_utilises(atelier) if s not in noms.split()]

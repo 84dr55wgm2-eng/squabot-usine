@@ -42,3 +42,19 @@ def test_pas_de_relance_du_redacteur_s_il_tourne_deja(tmp_path):
 def test_relance_du_redacteur_s_il_ne_tourne_pas(tmp_path):
     r, appels = _relancer(tmp_path, 0)
     assert r.returncode == 0 and "workflow run redacteur.yml" in appels
+
+
+def test_lanceur_refuse_un_second_redacteur():
+    """18/12 13:30 UTC : outils/lancer.py a lancé un passage du rédacteur alors qu'un autre tournait (lancé par un atelier) :
+    le garde-fou ne couvrait que relancer.sh. Le lanceur refuse lui aussi un second passage du rédacteur."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("lancer_u", Path(__file__).resolve().parent.parent / "outils" / "lancer.py")
+    L = importlib.util.module_from_spec(spec); spec.loader.exec_module(L)
+    appels = []
+    def gh(chemin, *opts):
+        appels.append(chemin)
+        return "1" if "/runs?" in chemin else ""
+    L._gh, L.DONNEES, L.USINE = gh, Path("/nulle-part"), Path("/nulle-part")
+    L.tests_verts = lambda *a, **k: ""
+    assert any("tourne déjà" in p for p in L.verifier_reseau("redacteur.yml"))
+    assert not any("tourne déjà" in p for p in L.verifier_reseau("publier.yml"))

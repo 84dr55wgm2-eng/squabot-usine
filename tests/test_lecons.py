@@ -11895,6 +11895,7 @@ def test_redacteur_un_seul_passage(tmp_path):
     (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
     t.test_pas_de_relance_du_redacteur_s_il_tourne_deja(tmp_path / "a")
     t.test_relance_du_redacteur_s_il_ne_tourne_pas(tmp_path / "b")
+    t.test_lanceur_refuse_un_second_redacteur()           # 18/12 13:30 : le lanceur aussi (pas seulement relancer.sh)
 
 
 def test_panne_de_recherche_n_est_pas_un_sujet_rate(monkeypatch, tmp_path):
