@@ -21,6 +21,10 @@ _MOTS_VIDES = {"Le", "La", "Les", "Un", "Une", "Des", "Ce", "Cette", "Ces", "Il"
                "Pour", "Dans", "Sur", "Avec", "Après", "Avant", "Selon", "Quand", "Comment", "Pourquoi", "Qui", "Que",
                "En", "Au", "Aux", "Du", "De", "On", "Son", "Sa", "Ses", "Leur", "Leurs", "À", "Si", "Tout", "The", "A"}
 _COURT = (4, 12)                       # mots par ligne dite
+# Motifs d'abstention séparés (BILAN de Chat, CLIPS-GOULOT-1812@1) : le dernier est lu par le rédacteur et journalisé.
+FAIT, CLIP, PATRON, AVAL, SAUVEGARDE = ("fait non corroboré", "clip non admissible", "patron hors limites",
+                                        "refus en aval", "pas de sauvegarde")
+MOTIF = [""]
 
 
 def _origine(lien):
@@ -158,12 +162,15 @@ def _clips_prouves(matiere, auteurs):
 def secours(cid, matiere, bornes, recette=None):
     """→ premier candidat dont le titre et le début respectent la règle de sujet de la chaîne (qualite.hors_theme), en
     essayant chaque fait vérifié ; None sinon."""
-    from . import qualite
+    from . import auteurs, qualite
+    MOTIF[0] = ""
     f = faits(matiere)
-    if not f: return None
+    if not f: MOTIF[0] = FAIT; return None
+    if not _clips_prouves(matiere, auteurs): MOTIF[0] = CLIP; return None
     for morceaux in f["options"]:
         v = _secours(cid, matiere, bornes, recette, avec_fait(f, morceaux))
         if v and not qualite.hors_theme(dict(v, compte=cid)): return v
+    MOTIF[0] = PATRON
     return None
 
 
@@ -205,7 +212,9 @@ def _reservation(rid):
 
 
 def reserver(rid, sujet):
-    f = _reservation(rid); f.parent.mkdir(parents=True, exist_ok=True)
+    f = _reservation(rid)
+    try: f.parent.mkdir(parents=True, exist_ok=True)
+    except OSError: MOTIF[0] = SAUVEGARDE; raise
     f.write_text(json.dumps({"sujet": str(sujet)[:200], "le": datetime.datetime.now(datetime.timezone.utc).isoformat()},
                             ensure_ascii=False))
 

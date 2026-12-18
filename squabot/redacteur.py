@@ -125,7 +125,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
             vu, d = _vu(p["url"])
             if not vu or not any(m.get("type") == "video" for m in vu.get("medias", [])): continue
             vus_ids.add(p["id"]); out.append({"url": p["url"], "vu": vu, "dossier": d, "vues": p.get("vues") or 0,
-                                              "texte": p.get("texte") or "", "auteur": p.get("compte")})
+                                              "texte": p.get("texte") or "", "auteur": p.get("compte"), "date": p.get("date")})
     # Reddit : les posts vidéo de la veille du thème (on en regarde quelques-uns de plus à chaque passage)
     veille = veille_de_la_niche(cid)
     if veille:
@@ -933,7 +933,7 @@ def trop_vieux(date, jours):
 RATES_H = {"articles": 12, "clip": 6}
 # 13/12 (leçon recherche-tiktok-actu) : un échec « pas de clip » noté AVANT une nouvelle source de clips ne vaut plus.
 # On monte RATES_CLIP_V à chaque nouvelle source : les sujets sautés faute de clip sont réessayés tout de suite.
-RATES_CLIP_V = 2          # 2 : recherche TikTok par mots (Monid, repli web)
+RATES_CLIP_V = 3          # 2 : recherche TikTok par mots (Monid, repli web) ; 3 : sujet tiré des prises (CLIPS-GOULOT-1812@1)
 
 
 def _rates_f(cid):
@@ -1053,7 +1053,7 @@ def secours_sans_cle(cid, matiere, creneau, pourquoi):
     except Exception as e:
         print("  secours sans clé indisponible :", type(e).__name__, str(e)[:120], flush=True); return None
     print(f"  secours sans clé ({pourquoi}) : " + (f"{len(v['script'].split())} mots, {len(v['plans'])} plans" if v
-          else "faits ou droits insuffisants"), flush=True)
+          else secours_redaction.MOTIF[0] or "aucun candidat"), flush=True)
     return v
 
 
@@ -1285,6 +1285,11 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
                     noter_retour("api")
                 except Exception: pass
                 v = extraire_json(rep)
+                exclus = []                    # CLIPS-GOULOT-1812@1 : un JSON vide passe au fournisseur suivant, sans compter d'essai
+                while isinstance(v, dict) and not (v.get("script") or v.get("plans") or v.get("refus")) and len(exclus) < 4:
+                    exclus.append(qui); print(f"  réponse vide de {qui} : fournisseur suivant", flush=True)
+                    rep, qui = demander(messages, json_attendu=True, vision=vis, sans=tuple(sans_google or ()) + tuple(exclus))
+                    v = extraire_json(rep)
         except ValueError as e:                  # JSON mal formé (IA de repli) : on redemande
             print(f"  JSON illisible, nouvel essai ({e})"[:200], flush=True); continue
         except Exception as e:
@@ -1317,6 +1322,10 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
         bloq += preuves.a_l_ecriture(v, matiere)     # 13/12 : chiffre, nom ou lieu absent de tout ce qu'il a lu → réécrit
         print(f"  {qui} : « {v.get('titre')} » {len(v['script'].split())} mots, {len(v['plans'])} plans"
               + (f" — à corriger : {bloq}" if bloq else " — OK"), flush=True)
+        if bloq and v.get("secours"):
+            from . import secours_redaction
+            secours_redaction.MOTIF[0] = secours_redaction.AVAL
+            print(f"  secours sans clé : {secours_redaction.AVAL} ({len(bloq)} défaut(s))", flush=True)
         if not bloq:
             v["redige_par"] = qui
             if v.get("secours"):                     # REDACTEUR-MUET-1812@1 : créneau réservé, la réponse tardive d'une IA est écartée
@@ -2030,17 +2039,79 @@ def preparer(jours=3):
     return liste
 
 
+PRISE_FRAICHE_H = 48          # CLIPS-GOULOT-1812@1 : une prise de plus de 48 h n'est plus un moment à raconter
+PRISE_BUDGET = 6              # recherches d'articles au plus par créneau pour cette voie
+
+
+def _clip_dans_la_chaine(o, compte, theme):
+    """Les règles de sujet de la chaîne appliquées au clip lui-même (sport seul, mots du thème)."""
+    txt = " ".join([str(o.get("texte") or ""), str(o.get("auteur") or "")])
+    vu = json.dumps(o.get("vu") or {}, ensure_ascii=False)[:60000]
+    if compte.get("sport_seul") == "foot" and not parle_de_foot(txt + " " + vu): return False
+    if compte.get("sport_seul") == "hors-foot" and (FOOT.search(txt) or FOOT_SIGLES.search(txt)): return False
+    if theme.get("mots_requis") and not re.search(theme["mots_requis"], txt + " " + vu, re.I): return False
+    return True
+
+
+def _reserve(e, cid, theme, utilises):
+    if e.get("clips_repli") is None:
+        try: e["clips_repli"] = sans_compilation(clips_disponibles(cid, theme, utilises, regarder_reddit=0))
+        except Exception as ex:
+            print("  réserve de clips illisible —", str(ex)[:100], flush=True); e["clips_repli"] = []
+        print(f"  réserve : {len(e['clips_repli'])} clip(s) déjà regardé(s) pour {cid}", flush=True)
+    return e["clips_repli"]
+
+
+def prise_disponible(e, cid, compte, theme, utilises, trop=(), maintenant=None, budget=PRISE_BUDGET):
+    """18/12 (CLIPS-GOULOT-1812@1, Chat PR 4 #7839887961) : partir d'une PRISE originale déjà regardée et en tirer le sujet,
+    au lieu de chercher un clip pour un sujet (53 sujets écartés faute de clip en un passage). Admise seulement si : moins
+    de 48 h, durée mesurée, auteur admis ET droits prouvés (auteurs.preuve_manquante, échec fermé), dans la règle de sujet
+    de la chaîne, une personne nommée dedans ; puis 2 sites indépendants (deux reprises d'une dépêche comptent une fois)
+    et autant de prises en rapport que la chaîne en exige. → matière {sujet, articles, clips} ou None. Aucune IA."""
+    from . import auteurs, dossier, secours_redaction as S
+    now = maintenant or dt.datetime.now(dt.timezone.utc)
+    reserve, cherches = _reserve(e, cid, theme, utilises), 0
+    for o in list(reserve):
+        if _cle(o["url"]) in utilises: continue
+        try:                                   # la veille note ses dates sans fuseau (UTC) : sinon toute prise passait pour « sans date »
+            d = dt.datetime.fromisoformat(str(o.get("date")).replace("Z", "+00:00"))
+            age = (now - (d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc))).total_seconds() / 3600
+        except Exception: continue                                         # date inconnue : pas un moment daté
+        if age > PRISE_FRAICHE_H: continue
+        durees = [float(m.get("duree") or 0) for m in (o.get("vu") or {}).get("medias", []) if m.get("type") == "video"]
+        if not durees or not all(durees): continue                         # durée inconnue : attend une mesure
+        if trop and not _hors_repetes(" ".join([str(o.get("texte") or ""), str(o.get("auteur") or "")]), trop): continue
+        if not _clip_dans_la_chaine(o, compte, theme): continue
+        if auteurs.preuve_manquante({"plans": [{"visuels": [{"x": o["url"]}]}]}): continue
+        sj = dossier.sujet_des_clips([o])
+        if not sj or deja_rate(cid, sj) == "articles": continue
+        if _rate_cle(sj) in e.setdefault("evenements_pris", set()): continue        # l'événement est réservé une seule fois
+        if cherches >= budget: break
+        cherches += 1
+        arts = articles(sj.split(" : ")[0], 3)
+        if len(S.origines(arts)) < 2:
+            print(f"  prise {o['url']} : moins de 2 sites indépendants pour « {sj[:60]} »", flush=True); continue
+        mots = mots_distinctifs(sj, arts)
+        if mots and not rapport(mots, o): continue
+        autres = [x for x in reserve if x is not o and _cle(x["url"]) not in utilises and (not mots or rapport(mots, x))
+                  and not auteurs.preuve_manquante({"plans": [{"visuels": [{"x": x["url"]}]}]})]
+        cl = [o] + autres[:max(0, int(theme.get("clips_mini") or 1) - 1)]
+        peu = matiere_suffisante(theme, cl)
+        if peu: print(f"  prise {o['url']} : {peu}", flush=True); continue
+        for x in cl: reserve.remove(x)
+        e["evenements_pris"].add(_rate_cle(sj))
+        print(f"  sujet tiré d'une prise disponible : « {sj[:70]} » ({len(cl)} clip(s), {len(S.origines(arts))} sites)", flush=True)
+        return {"sujet": sj, "articles": arts, "clips": cl}
+    return None
+
+
 def repli_clip(e, cid, compte, theme, utilises, trop=(), rates=()):
     """12/12 (leçon repli-clip-viral-sport ; journaux WTF Club et la chaîne foot : 80 min, 0 vidéo, alors que la veille tenait
     déjà 15 clips viraux regardés par chaîne — KO de Wilder, Antonelli champion, Mbappé à 4 millions de j'aime) : quand
     aucun sujet d'actu n'a d'articles et d'images dans le temps du créneau, une chaîne `repli_clip` écrit sur le clip
     viral le plus fort de sa veille, déjà regardé (aucun téléchargement), raconté comme un moment (mode clip, vérité
     « virale-non-vérifiée », source citée). Les posts des sujets chauds restés sans articles passent en premier."""
-    if e.get("clips_repli") is None:
-        try: e["clips_repli"] = sans_compilation(clips_disponibles(cid, theme, utilises, regarder_reddit=0))
-        except Exception as ex:
-            print("  repli : réserve illisible —", str(ex)[:100], flush=True); e["clips_repli"] = []
-        print(f"  repli : {len(e['clips_repli'])} clip(s) viral(aux) déjà regardé(s) pour {cid}", flush=True)
+    _reserve(e, cid, theme, utilises)
     rates = {_cle(u) for u in rates or ()}
     clips = e["clips_repli"]
     clips.sort(key=lambda o: 0 if _cle(o["url"]) in rates else 1)          # tri stable : le plus viral d'abord sinon
@@ -2158,6 +2229,8 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                 # suivants vont DIRECTEMENT au clip viral au lieu de rejouer 15 minutes de sujets sans clip chacun.
                 if e.get("actu_vide") and e["repli"]:
                     print(f"  {creneau} : l'actu de ce passage n'a donné aucune matière, clip viral direct", flush=True)
+                try: matiere = prise_disponible(e, cid, compte, theme, utilises, trop)      # CLIPS-GOULOT-1812@1 : la prise d'abord
+                except Exception as ex: print("  prise disponible :", type(ex).__name__, str(ex)[:120], flush=True)
                 while sujets and not matiere and not (e.get("actu_vide") and e["repli"]):
                     if e["repli"] and time.time() - t_creneau > BUDGET_CRENEAU_ACTU:
                         print(f"  {time.time() - t_creneau:.0f} s d'actu sans matière pour {creneau} : repli sur un clip viral", flush=True)

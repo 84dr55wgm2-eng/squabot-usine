@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11676,10 +11676,12 @@ def test_secours_sans_cle_sur_faits_confirmes(tmp_path, monkeypatch):
     assert all(p["visuels"][0]["x"] == "https://x.com/lequipe/status/2" and l.startswith(p["a"]) for l, p in zip(lignes, v["plans"]))
     # 1. même origine deux fois
     assert S.secours("c1", {**m, "articles": [m["articles"][0], {**m["articles"][1], "lien": "https://lequipe.fr/c"}]}, (45, 95), _RECETTE_SECOURS) is None
+    assert S.MOTIF[0] == S.FAIT                                       # motifs séparés (BILAN de Chat)
     # 2. deux reprises de la même dépêche comptent pour une
     assert S.secours("c1", {**m, "articles": [m["articles"][0], {**m["articles"][0], "lien": "https://www.autre.fr/d"}]}, (45, 95), _RECETTE_SECOURS) is None
     # 3. clip sans auteur prouvé
     assert S.secours("c1", {**m, "clips": [{**m["clips"][0], "url": "https://x.com/i/status/9"}]}, (45, 95), _RECETTE_SECOURS) is None
+    assert S.MOTIF[0] == S.CLIP
     # 4. aucun nom confirmé par deux origines
     seul = {**m, "sujet": "Zorglub", "articles": [{**a, "titre": "Zorglub " + a["lien"][-1], "texte": a["texte"].replace("Mbappé", "x").replace("Lyon", "y").replace("Parc", "p").replace("PSG", "q")} for a in m["articles"]]}
     # 6. même site sous deux sous-domaines = une seule origine ; 7. fait en anglais ou suspendu : refusé
@@ -11688,6 +11690,7 @@ def test_secours_sans_cle_sur_faits_confirmes(tmp_path, monkeypatch):
     assert S.secours("c1", seul, (45, 95), _RECETTE_SECOURS) is None
     # 5. hors bornes réelles
     assert S.secours("c1", m, (80, 95), _RECETTE_SECOURS) is None
+    assert S.MOTIF[0] == S.PATRON
     # 8. règle de sujet de la chaîne : chaque fait vérifié est essayé, sinon abstention (passage 50302539098)
     from squabot import qualite
     monkeypatch.setattr(qualite, "hors_theme", lambda v: [] if "samedi soir" in v["script"] else ["hors sujet pour cette chaîne"])
@@ -11724,6 +11727,14 @@ def test_secours_sans_cle_branche_sur_panne_jamais_sur_refus(tmp_path, monkeypat
             return rep, "ia"
         monkeypatch.setattr(redacteur, "demander", demander)
         return redacteur.ecrire("c1", {}, {}, "actu", _matiere_secours(), "2026-12-19 13:30", [], essais=0, passerelle_dabord=False)
+    # JSON vide d'un fournisseur : le suivant est interrogé sans consommer d'essai (CLIPS-GOULOT-1812@1, BILAN de Chat)
+    vus_sans = []
+    def demander_vide(*a, **k):
+        vus_sans.append(tuple(k.get("sans") or ()))
+        return ('{"script": "", "plans": []}', "nvidia/vide") if len(vus_sans) == 1 else ('{"titre": "B", "script": "y y", "plans": [{"a": "y"}]}', "autre/ia")
+    monkeypatch.setattr(redacteur, "demander", demander_vide)
+    v = redacteur.ecrire("c1", {}, {}, "actu", _matiere_secours(), "2026-12-22 13:30", [], essais=0, passerelle_dabord=False)
+    assert v and v["redige_par"] == "autre/ia" and "nvidia/vide" in vus_sans[1] and len(appels) == 0
     v = ecrire(RuntimeError("503 toutes les IA"))                   # panne technique
     assert v and v["redige_par"] == "secours sans clé" and controles and appels == [(45, 95)]
     assert S.reserve("c1-2026-12-19-1330")
@@ -11753,6 +11764,51 @@ def test_secours_sans_cle_branche_sur_panne_jamais_sur_refus(tmp_path, monkeypat
     # une demande encore en vol chez Gemini pour ce créneau : pas de secours
     (passerelle.ATTENTE() / "c1-2026-12-20-1330.json").write_text("{}")
     assert redacteur.secours_sans_cle("c1", _matiere_secours(), "2026-12-20 13:30", "panne") is None
+
+
+def test_sujet_tire_d_une_prise_disponible(tmp_path, monkeypatch):
+    """18/12 (CLIPS-GOULOT-1812@1, Chat PR 4 #7839887961, décision de Chef) : 53 sujets écartés en un passage faute de clip.
+    On part des prises originales déjà regardées (moins de 48 h, auteur admis et droits prouvés, durée mesurée), on en
+    tire le sujet, puis on exige 2 sites indépendants et un clip en rapport. Une prise conforme passe UNE fois ; la copie
+    et les variantes défaillantes restent dehors. Aucun appel d'écriture pour une prise écartée."""
+    import datetime as _dt
+    from squabot import auteurs, config, dossier, redacteur as R
+    monkeypatch.setattr(config, "RACINE", tmp_path); _prive_auteurs(tmp_path); auteurs._CACHE.clear()
+    now = _dt.datetime(2026, 12, 18, 14, 0, tzinfo=_dt.timezone.utc)
+    def clip(i, compte="lequipe", age_h=3, duree=20, texte="Le doublé de Mbappé contre Lyon"):
+        return {"url": f"https://x.com/{compte}/status/{i}", "texte": texte, "auteur": compte,
+                "date": (now - _dt.timedelta(hours=age_h)).replace(tzinfo=None).isoformat(timespec="seconds"),  # format réel de la veille : sans fuseau
+                "vu": {"medias": [{"type": "video", "duree": duree}]}}
+    reserve = [clip(1, age_h=60),                       # trop vieux
+               clip(2, duree=0),                        # durée inconnue : attend une mesure
+               clip(3, compte="i"),                     # auteur non prouvé
+               clip(4, texte="Un chat saute"),          # personne nommée absente : pas de sujet
+               clip(5), clip(6)]                        # conforme, puis une copie du même moment
+    monkeypatch.setattr(R, "clips_disponibles", lambda *a, **k: [dict(o) for o in reserve])
+    monkeypatch.setattr(dossier, "sujet_des_clips", lambda cl: "Mbappé : doublé" if "Mbappé" in cl[0]["texte"] else "")
+    texte = "Mbappé a marqué 2 buts contre Lyon samedi soir au Parc des Princes. " * 3
+    deux = [{"titre": "Mbappé, doublé contre Lyon", "lien": "https://www.lequipe.fr/a", "texte": texte},
+            {"titre": "Lyon battu par Mbappé", "lien": "https://www.eurosport.fr/b", "texte": "Lyon a cédé deux fois face à Mbappé au Parc. " * 3}]
+    cherches = []
+    monkeypatch.setattr(R, "articles", lambda q, n=3: cherches.append(q) or list(deux))
+    e = {}
+    m = R.prise_disponible(e, "c1", {}, {}, set(), maintenant=now)
+    assert m and m["sujet"] == "Mbappé : doublé" and [o["url"] for o in m["clips"]] == ["https://x.com/lequipe/status/5"]
+    assert cherches == ["Mbappé"] and len(m["articles"]) == 2
+    utilises = {R._cle(o["url"]) for o in m["clips"]}
+    # la copie du même moment ne repasse pas : l'événement est réservé
+    assert R.prise_disponible(e, "c1", {}, {}, utilises, maintenant=now) is None
+    # une seule source factuelle : dehors
+    monkeypatch.setattr(R, "articles", lambda q, n=3: [deux[0], dict(deux[0], lien="https://www.lequipe.fr/c")])
+    assert R.prise_disponible({}, "c1", {}, {}, set(), maintenant=now) is None
+    # la chaîne exige deux prises différentes, une seule en rapport : dehors
+    monkeypatch.setattr(R, "articles", lambda q, n=3: list(deux))
+    monkeypatch.setattr(R, "clips_disponibles", lambda *a, **k: [clip(5)])
+    assert R.prise_disponible({}, "c1", {}, {"clips_mini": 2}, set(), maintenant=now) is None
+    # les marques « pas de clip » posées sous les anciennes règles ne bloquent plus le sujet
+    f = tmp_path / "data" / "analyse" / "sujets_rates" / "c1.json"; f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({R._rate_cle("Mbappé doublé"): {"raison": "clip", "le": now.isoformat(), "v": 2}}))
+    assert R.deja_rate("c1", "Mbappé doublé", maintenant=now) is None and R.RATES_CLIP_V >= 3
 
 
 def test_retenue_programmee_reversible(tmp_path, monkeypatch):
