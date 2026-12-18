@@ -144,6 +144,14 @@ def controler(v, autres=()):
     if v.get("refus"): return [v["refus"]], []
     if v.get("type") == "compilation": return controler_compilation(v)
     bloq, cons = [], []
+    # 18/12 (leçon auteur-du-clip-trie-a-la-source) : un plan pris à une page de reprise ou à un créateur = copie, défaut
+    # grave ; rejoué sur le stock pas encore sorti (correctif rétroactif)
+    try:
+        from . import auteurs
+        for url, raison in auteurs.clips_refuses(v)[:3]:
+            bloq.append(f"copie : clip {url} repris d'une {raison} ; il faut les images originales du moment")
+    except Exception as e:
+        cons.append(f"auteurs des clips non vérifiés ({e})")
     # 14/12 (leçon niche-et-nom-a-jour) : vidéo de l'ancienne niche programmée sur la chaîne qui en a changé = hors sujet ;
     # vidéo fabriquée avant le changement de nom de la chaîne = ancien nom à l'écran, à refaire
     try:

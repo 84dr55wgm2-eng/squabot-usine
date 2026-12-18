@@ -110,6 +110,7 @@ def _vu(url):
 def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
     """Posts vidéo déjà regardés pour cette chaîne (𝕏 puis Reddit), pas encore utilisés, du plus viral au moins viral."""
     from . import x as _x; _x.THEME_COURANT[0] = f"{cid} ({(theme or {}).get('nom', '') if isinstance(theme, dict) else theme})"
+    from . import auteurs
     out = []
     cand = sorted((config.RACINE / "data" / "x" / "candidats").glob("*.json"))
     vus_ids = set()
@@ -120,6 +121,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
             if panne and _x.clip_perdu(p["url"], panne): continue   # 12/12 : la panne 𝕏 n'écarte que les clips 𝕏 hors réserve
             if not post_de_la_niche(p, cid, theme): continue       # 13/12 : réserve des jours d'avant, rangée sous l'ancienne niche
             if p["id"] in vus_ids or _cle(p["url"]) in utilises: continue
+            if auteurs.refus(p): continue                          # 18/12 (leçon auteur-du-clip-trie-a-la-source)
             vu, d = _vu(p["url"])
             if not vu or not any(m.get("type") == "video" for m in vu.get("medias", [])): continue
             vus_ids.add(p["id"]); out.append({"url": p["url"], "vu": vu, "dossier": d, "vues": p.get("vues") or 0,
@@ -305,11 +307,14 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
     if panne: print(f"  source 𝕏 en panne depuis {panne.get('depuis')} UTC : clips de l'événement cherchés dans TikTok / Instagram", flush=True)
     # 1) la veille 𝕏 du bot (médias suivis : RMC, L'Équipe, beIN, Cerfia…) : les meilleurs clips y sont déjà
     _norm = _norm_slug
+    from . import auteurs                     # 18/12 (leçon auteur-du-clip-trie-a-la-source) : QUI a publié, pas seulement quoi
+    ecart_auteur = {}
     mots, noms = mots_du_sujet(requetes, sujet, [a["titre"] for a in arts[:3]])
     for fx in sorted((config.RACINE / "data" / "x").glob("20*.json"))[-8:]:
         for p in json.loads(fx.read_text()):
             if not any(m["type"] == "video" for m in p.get("medias", [])) or _cle(p["url"]) in utilises: continue
             if panne and x.clip_perdu(p.get("url"), panne): continue
+            if auteurs.refus(p): ecart_auteur["veille"] = ecart_auteur.get("veille", 0) + 1; continue
             try:
                 if not (limite <= dt.datetime.fromisoformat(str(p["date"])[:19]) <= quand + dt.timedelta(days=1)): continue
             except ValueError: continue
@@ -318,7 +323,8 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
             if len(communs) >= 2 and (p.get("likes") or 0) >= 20:
                 tele = 3 if re.search(r"r[ée]sum[ée]|highlights|temps forts|extended|the try|l'essai|le but|goal", p.get("texte") or "", re.I) else 1
                 trouves[p["id"]] = {**p, "likes": (p.get("likes") or 0) * len(communs) * tele}
-    print(f"  veille ({"TikTok, Instagram" if panne else "𝕏, TikTok, Instagram"}) : {len(trouves)} clip(s) du sujet (mots : {sorted(mots)[:12]})", flush=True)
+    print(f"  veille ({"TikTok, Instagram" if panne else "𝕏, TikTok, Instagram"}) : {len(trouves)} clip(s) du sujet (mots : {sorted(mots)[:12]})"
+          + (f", {ecart_auteur['veille']} écarté(s) par l'auteur (page de reprise ou créateur)" if ecart_auteur else ""), flush=True)
     if panne and x.sans_compte_prouve():      # 12/12 (créateur) : 𝕏 sans compte → la recherche gratuite de Monid repère les clips
         from . import monid
         for q in requetes[:2]:
@@ -356,11 +362,13 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
             d = max((m.get("duree") or 0) for m in p["medias"])
             if d and (d < 3 or d > 240): raisons["durée"] = raisons.get("durée", 0) + 1; continue
             if (p.get("likes") or 0) < 10: raisons["peu aimé"] = raisons.get("peu aimé", 0) + 1; continue
+            if auteurs.refus(p): raisons["auteur refusé"] = raisons.get("auteur refusé", 0) + 1; continue
             trouves[p["id"]] = p
         if raisons: print(f"    écartés : {raisons}", flush=True)
     out, essais, t0 = [], 0, time.time()
     mots_sujet = mots_distinctifs(sujet, arts)
-    for p in sorted(trouves.values(), key=lambda p: -(p.get("likes") or 0)):
+    # 18/12 : l'image originale du diffuseur, du club ou du joueur passe avant celle d'un témoin, à popularité égale ou non
+    for p in sorted(trouves.values(), key=lambda p: (auteurs.rang(p), -(p.get("likes") or 0))):
         # 12/12 (leçon trier-avant-comprendre) : on s'arrête dès qu'on a assez de clips gardés, après CLIPS_ESSAIS clips
         # regardés ou BUDGET_CLIPS_SUJET passées sur ce sujet (avec au moins un clip) — avant : 8 clips regardés en entier,
         # compris puis passés au gros œil, et 6 jetés juste après (80 min pour un seul sujet de WTF Club).

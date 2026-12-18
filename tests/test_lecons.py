@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11436,3 +11436,71 @@ def test_copie_vue_repassee_en_prive(tmp_path, monkeypatch):
     publier.jetees()
     assert vus == ["Y1"]
     assert _j.loads((d / "video.json").read_text())["retiree_youtube"] == "Y1"
+
+
+def _prive_auteurs(tmp_path):
+    (tmp_path / "sources").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "sources" / "auteurs.yaml").write_text(
+        "acceptes: [ChampionsLeague, '@iliatopuria']\n"
+        "refuses: [lnstantFoot, Foodienest, ActuFoot_]\n"
+        "motifs_refuses: ['nocontext', 'clips?(only)?_?$']\n")
+    (tmp_path / "sources" / "x.yaml").write_text("compte_bot: Robot\nstory2fou: [lequipe, ActuFoot_]\n")
+    (tmp_path / "sources" / "reseaux.yaml").write_text("wtfclub:\n  theme: sport\n  tiktok: [nba, ufc]\n  toutes: 6\n")
+
+
+def test_auteur_du_clip_trie_a_la_source(tmp_path, monkeypatch):
+    """18/12 (créateur, 17/12 : images ORIGINALES du moment) : la veille et la recherche de clips ne regardaient jamais QUI
+    avait publié ; 45 plans de nos vidéos venaient de @lnstantFoot (page de reprise), 304 de @Foodienest. Tri par auteur,
+    listes dans le dépôt privé ; un inconnu reste un témoin possible."""
+    import inspect
+    from squabot import auteurs, config, monid, redacteur, controle
+    monkeypatch.setattr(config, "RACINE", tmp_path); _prive_auteurs(tmp_path)
+    # pseudo lu sur le post, l'adresse 𝕏, TikTok ou Instagram (une adresse /reel/ ne nomme personne)
+    assert auteurs.pseudo("https://x.com/lnstantFoot/status/2131403271810195721") == "lnstantfoot"
+    assert auteurs.pseudo("https://www.tiktok.com/@NBA/video/7581") == "nba"
+    assert auteurs.pseudo("https://www.instagram.com/reel/ABC/") == ""
+    assert auteurs.pseudo({"compte": "Instant Foot", "url": "https://x.com/lnstantFoot/status/1"}) == "lnstantfoot"
+    assert auteurs.pseudo({"compte": "@Foodienest", "url": "https://www.instagram.com/reel/ABC/"}) == "foodienest"
+    # refusés nommément ou par motif ; officiels nommés ou suivis ; un média suivi mais refusé reste refusé ; inconnu = témoin
+    for a in ("lnstantFoot", "https://x.com/Foodienest/status/9", "ActuFoot_", "NoContextHumans", "crazyclips_", "GtaGameClips"):
+        assert auteurs.verdict(a)[0] == "refuse", a
+    for a in ("ChampionsLeague", "iliatopuria", "lequipe", "https://www.tiktok.com/@nba/video/1"):
+        assert auteurs.verdict(a)[0] == "officiel", a
+    assert auteurs.verdict("Robot")[0] == "temoin"                     # le compte du bot n'est pas une source
+    assert auteurs.verdict("supporter_lens62")[0] == "temoin" and auteurs.verdict({})[0] == "temoin"
+    assert auteurs.rang("lequipe") == 0 and auteurs.rang("supporter_lens62") == 1
+    ecart = {}
+    garde = auteurs.filtrer([{"compte": "lnstantFoot"}, {"compte": "lequipe"}, {"compte": "temoin1"}], ecart)
+    assert [p["compte"] for p in garde] == ["lequipe", "temoin1"] and ecart == {"auteur refusé": 1}
+    # la recherche TikTok gratuite (monid) ne rend plus les vidéos d'une page de reprise
+    monid.GRATUIT.clear(); monid.CHAMP.clear(); monkeypatch.setattr(monid, "_TIKTOK_FAITES", [0])
+    def env(action, corps):
+        if action == "inspect": return 200, {"input": {"body": {"properties": {"query": {"type": "string"}}}}}
+        return 200, {"output": {"videos": [
+            {"id": "1", "url": "https://www.tiktok.com/@ufc/video/7581", "author": {"handle": "ufc"}, "text": "KO", "likes": 9},
+            {"id": "2", "url": "https://www.tiktok.com/@crazyclips_/video/7582", "author": {"handle": "crazyclips_"}, "text": "KO"}]}}
+    assert [p["compte"] for p in monid.tiktok_chercher("KO", 10, env)] == ["ufc"]
+    # branché à chaque entrée de clip du rédacteur (veille, recherches 𝕏 et TikTok, réserve), et les officiels passent d'abord
+    src = inspect.getsource(redacteur.clips_actu)
+    assert src.count("auteurs.refus(") >= 2 and "auteurs.rang(" in src
+    assert "auteurs.refus(" in inspect.getsource(redacteur.clips_disponibles)
+    for f in (monid.x_chercher, monid.tiktok_chercher, monid._tiktok_par_web):
+        assert "auteurs.filtrer(" in inspect.getsource(f), f.__name__
+    # le stock existant repasse le contrôle : un plan pris à une page de reprise = copie, défaut grave (jeté, pas corrigé)
+    v = {"id": "t", "compte": "c", "titre": "PSG", "script": "Le PSG gagne.", "statut": "prete",
+         "plans": [{"visuels": [{"x": "https://x.com/lnstantFoot/status/2131403271810195721", "debut": 1.5}]}]}
+    bloq, _ = qualite.controler(v)
+    copie = [b for b in bloq if "lnstantfoot" in b]
+    assert copie and controle.grave_reel(copie[0]), bloq
+    v["plans"][0]["visuels"][0]["x"] = "https://x.com/ChampionsLeague/status/1"
+    assert not [b for b in qualite.controler(v)[0] if "page de reprise" in b]
+
+
+def test_auteurs_liste_privee_reelle():
+    """La liste réelle (dépôt privé) refuse les pages de reprise déjà vues dans nos vidéos et accepte les diffuseurs."""
+    from squabot import auteurs, config
+    if not config.RACINE.joinpath(*auteurs.FICHIER).exists(): pytest.skip("données privées absentes")
+    for a in ("lnstantFoot", "Foodienest", "Rainmaker1973", "NoContextHumans", "LaTwitchance", "IShowSpeedHQ"):
+        assert auteurs.verdict(a)[0] == "refuse", a
+    for a in ("ChampionsLeague", "beinsports_FR", "NBA", "fcbarcelona", "ishowspeed"):
+        assert auteurs.verdict(a)[0] == "officiel", a

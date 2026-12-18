@@ -334,6 +334,8 @@ def x_chercher(q, apres=None, n=10, envoyer=None):
                     "likes": nb("likes"), "reposts": nb("reposts"), "reponses": nb("comments"), "vues": nb("views"),
                     "medias": [{"type": "video", "url": None, "duree": None}], "par": "monid"})
     print(f"  recherche 𝕏 gratuite : code {code}, {len(trouves)} post(s), vignettes {sortes}", flush=True)
+    from . import auteurs                        # 18/12 (leçon auteur-du-clip-trie-a-la-source) : pas de page de reprise
+    out = auteurs.filtrer(out, quoi="𝕏")
     if envoyer is None and out:
         # 12/12 (Chat, demande 18, piste M) : FxEmbed dit si le post a VRAIMENT une vidéo, sa durée, ses compteurs à jour
         # et sa date exacte (Google rend souvent des compteurs vieux ou absents) ; post sans vidéo écarté
@@ -394,7 +396,8 @@ def _tiktok_par_web(q, n=10, envoyer=None):
                     "texte": f"{r['titre']} {r['texte'][:300]}", "langue": "", "likes": 0, "reposts": 0, "reponses": 0,
                     "vues": 0, "medias": [{"type": "video", "url": url, "duree": None}], "par": "web-tiktok"})
     print(f"  recherche TikTok par le web : {len(out)} vidéo(s)", flush=True)
-    return out[:n]
+    from . import auteurs                        # 18/12 (leçon auteur-du-clip-trie-a-la-source) : pas de page de reprise
+    return auteurs.filtrer(out, quoi="TikTok par le web")[:n]
 
 
 def tiktok_chercher(q, n=10, envoyer=None):
@@ -435,7 +438,8 @@ def tiktok_chercher(q, n=10, envoyer=None):
     except Exception: pass
     print(f"  recherche TikTok gratuite : code {code}, {len(out)} vidéo(s)"
           + ("" if out or code != 200 else f", forme {json.dumps(forme(rep), ensure_ascii=False)[:300]}"), flush=True)
-    return out
+    from . import auteurs                        # 18/12 (leçon auteur-du-clip-trie-a-la-source) : pas de page de reprise
+    return auteurs.filtrer(out, quoi="TikTok")
 
 
 def lire(liens, envoyer=None):

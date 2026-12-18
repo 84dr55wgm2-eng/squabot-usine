@@ -4806,5 +4806,16 @@
   "motif": "autre cr[ée]ateur|face[- ]?cam|[ée]cran partag|page (de reprise|fan)|reposteur|copie (du contenu )?d.un (autre )?cr[ée]ateur",
   "depuis": "2026-12-17 18:30",
   "statut": "reglee"
+ },
+ "auteur-du-clip-trie-a-la-source": {
+  "id": "auteur-du-clip-trie-a-la-source",
+  "date": "2026-12-18",
+  "symptome": "la veille et la recherche de clips (rédacteur, recherches 𝕏 et TikTok de Monid, réserve de candidats) ne regardaient jamais QUI avait publié un clip ; des pages de reprise passaient (lnstantFoot 45 plans, Foodienest 304, IShowSpeedHQ 113) avec leurs bandeaux, montages et sous-titres",
+  "regle": "un clip est trié par son AUTEUR avant d'être regardé ; comptes officiels, diffuseurs, clubs, joueurs et témoins acceptés (officiels d'abord) ; pages de reprise et comptes de créateurs refusés ; listes dans le dépôt privé (sources/auteurs.yaml), jamais en dur",
+  "garde": "squabot/auteurs.py (filtrer, refus, rang) branché dans redacteur.clips_actu, redacteur.clips_disponibles, monid.x_chercher, monid.tiktok_chercher, monid._tiktok_par_web ; qualite.controler jette le stock dont un plan vient d'un auteur refusé (copie, grave) ; tests test_auteur_du_clip_trie_a_la_source et test_auteurs_liste_privee_reelle",
+  "etape": "redaction",
+  "motif": "repris d.une page de reprise ou compte de cr[ée]ateur",
+  "depuis": "2026-12-18 00:50",
+  "statut": "reglee"
  }
 }
