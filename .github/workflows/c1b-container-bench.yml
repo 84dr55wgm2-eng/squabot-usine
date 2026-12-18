@@ -107,8 +107,9 @@ jobs:
             python3 outils/c1_farm.py shard objects "$VOIES" "$IDX" | tee metrics.json
           fi
       - name: Envoyer les plans
-        uses: actions/upload-artifact@v4
+        uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         with:
+          cle: ${{ secrets.SQUABOT_CLE }}
           name: c1b-scene-${{ matrix.lane }}
           path: |
             objects/
@@ -133,8 +134,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Recevoir les plans
-        uses: actions/download-artifact@v4
+        uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-ouvrir@main
         with:
+          cle: ${{ secrets.SQUABOT_CLE }}
           pattern: c1b-scene-*
           path: shards
       - name: Assembler et vérifier
@@ -147,8 +149,9 @@ jobs:
           else
             python3 outils/c1_farm.py assemble output shards/c1b-scene-*/objects | tee assemblage.json
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         with:
+          cle: ${{ secrets.SQUABOT_CLE }}
           name: c1b-master
           path: |
             output/master.mp4
@@ -165,8 +168,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-ouvrir@main
         with:
+          cle: ${{ secrets.SQUABOT_CLE }}
           name: c1b-master
           path: master
       - name: Mesurer
@@ -175,8 +179,9 @@ jobs:
           CHARGE: ${{ inputs.charge }}
           IMAGE: ${{ needs.plan.outputs.image }}
         run: python3 outils/c1b_mesure.py master
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         with:
+          cle: ${{ secrets.SQUABOT_CLE }}
           name: c1b-bilan-${{ inputs.charge }}-${{ inputs.voies }}
           path: bilan.json
           retention-days: 30

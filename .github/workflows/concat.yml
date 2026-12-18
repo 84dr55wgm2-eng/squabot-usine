@@ -65,6 +65,6 @@ jobs:
         run: |
           python3 usine/outils/concat_essai.py concat/src/target/release/concat-cli donnees/data/essais/concat sortie/essai_concat.mp4 2>&1 | tee sortie/montage.log
           ffmpeg -y -i sortie/essai_concat.mp4 -vf "fps=6,scale=180:-1,tile=12x8" -frames:v 1 sortie/planche_montage.jpg || true
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         if: always()
-        with: {name: concat, path: sortie, retention-days: 7}
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: concat, path: sortie, retention-days: 7}

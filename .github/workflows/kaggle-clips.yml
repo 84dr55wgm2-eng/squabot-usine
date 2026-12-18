@@ -28,5 +28,5 @@ jobs:
           ls -laR sortie | head -40
           grep -hoE '(FAIT|RATE|RAPPORT|chargé|encodés|torch|Tesla|NVIDIA)[^"]*' sortie/*.log 2>/dev/null | head -60
           tail -c 3000 sortie/*.log 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
-        with: {name: clips, path: sortie, retention-days: 7}
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: clips, path: sortie, retention-days: 7}

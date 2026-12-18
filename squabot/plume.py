@@ -1,4 +1,4 @@
-"""La plume d'un autre créateur, étudiée puis ADAPTÉE (11/12, créateur : « le bot peut analyser son écriture pour LE BALLON
+"""La plume d'un autre créateur, étudiée puis ADAPTÉE (11/12, créateur : « le bot peut analyser son écriture pour la chaîne foot
 et l'adapter, pas un copier-coller ; pareil pour d'autres comptes, voire d'autres réseaux ; une écriture 2027, avec de
 l'humour »). Pour chaque chaîne, `plumes:` (fiche du compte) nomme les créateurs à étudier. Le bot écoute leurs vidéos
 publiques, en tire un RELEVÉ de mécaniques (types d'accroche, procédés, rythme, sur quoi porte l'humour, chute) — jamais

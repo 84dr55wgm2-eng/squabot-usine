@@ -31,8 +31,8 @@ def verifier(reponse):
 
 
 def _nom_de_chaine(r):
-    """12/12 : les noms de chaîne viennent des fiches (nom + anciens_noms ; « LE BALLON » manquait à la liste écrite à la
-    main). Un nom qui commence par un article (« LE BALLON ») n'est reconnu qu'écrit comme lui : « le ballon » est permis."""
+    """12/12 : les noms de chaîne viennent des fiches (nom + anciens_noms ; le nom de la chaîne foot manquait à la liste écrite à la
+    main). Un nom qui commence par un article (« LE … ») n'est reconnu qu'écrit comme lui : la même expression en minuscules est permise."""
     from . import niche
     for n in niche.noms_de_chaines():
         art = bool(re.match(r"(?i)(le|la|les|l')\b", n))

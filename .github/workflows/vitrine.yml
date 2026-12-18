@@ -73,6 +73,6 @@ jobs:
           git config user.name squabot && git config user.email squabot@users.noreply.github.com
           git add data/essais/appli data/videos 2>/dev/null && git commit -qm "Essais pour l'appli [skip ci]" || exit 0
           bash "$GITHUB_WORKSPACE/outils/pousser.sh" || true
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         if: always()
-        with: {name: vitrine, path: sortie, retention-days: 3}
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: vitrine, path: sortie, retention-days: 3}

@@ -4,7 +4,9 @@ Vague 1 : topics de départ. Vague 2 : topics voisins trouvés dans les repos de
 import json, subprocess, time, sys, collections, re
 from pathlib import Path
 import os
-DOSSIER = Path(os.environ.get("FOUILLE_DOSSIER", ".")); DOSSIER.mkdir(parents=True, exist_ok=True)
+# 18/12 : le relevé (descriptions et adresses de tiers) ne va jamais dans le dépôt public : données privées.
+DOSSIER = Path(os.environ.get("FOUILLE_DOSSIER") or (Path(os.environ["SQUABOT_DONNEES"]) / "data/analyse/fouille"
+               if os.environ.get("SQUABOT_DONNEES") else Path.home() / ".cache/squabot-fouille")); DOSSIER.mkdir(parents=True, exist_ok=True)
 OUT = DOSSIER / "repos.jsonl"; FAIT = DOSSIER / "topics_faits.txt"
 if len(sys.argv) > 1: globals()["_DEPART"] = sys.argv[1:]
 faits = set(FAIT.read_text().split()) if FAIT.exists() else set()

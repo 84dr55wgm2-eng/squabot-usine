@@ -23,5 +23,5 @@ jobs:
           python -m modal run calcul/modal_job.py --script kaggle/voix-design/rendu.py --entrees /tmp/e --sortie /tmp/s > /tmp/modal.log 2>&1 || true
           tail -3 /tmp/modal.log | cut -c1-200; tail -4 /tmp/s/job.log 2>/dev/null | cut -c1-200
           ls /tmp/s/candidats 2>/dev/null | wc -l
-      - uses: actions/upload-artifact@v4
-        with: {name: candidats, path: /tmp/s/candidats, retention-days: 1, if-no-files-found: error}
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: candidats, path: /tmp/s/candidats, retention-days: 1, if-no-files-found: error}

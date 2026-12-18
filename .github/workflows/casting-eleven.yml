@@ -26,6 +26,6 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           NB: ${{ inputs.nb }}
         run: python outils/casting_eleven.py "$NB"
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         if: always()
-        with: {name: casting-eleven, path: sortie/casting, retention-days: 3}
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: casting-eleven, path: sortie/casting, retention-days: 3}

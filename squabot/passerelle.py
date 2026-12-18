@@ -972,7 +972,7 @@ def recolter():
     try: doc_reponses()
     except Exception as ex: print("  Doc privé des réponses Studio :", _court(ex, 120), flush=True)
     lu_studio = lire_studio_frais()            # 13/12 : ce qui est lu ici est retiré du Doc privé en fin de récolte
-    # 13/12 (leçon refus-avant-script : refus du relais pour LE BALLON 10 h poussé à 05:52, script de Gemini pour le même
+    # 13/12 (leçon refus-avant-script : refus du relais pour la chaîne foot 10 h poussé à 05:52, script de Gemini pour le même
     # créneau rangé à 05:55 ; les scripts étaient lus AVANT les refus, la demande était close et le refus ignoré → fan edit
     # sans fait rangé). Un refus motivé ferme la demande avant qu'un script de la même demande soit rangé.
     try: refus()

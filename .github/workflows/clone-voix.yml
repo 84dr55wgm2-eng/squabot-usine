@@ -18,5 +18,5 @@ jobs:
       - run: (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null) && pip install -q modal==1.6.4
       - run: python outils/clone_entrees.py donnees /tmp/e
       - run: python -m modal run calcul/modal_job.py --script kaggle/clone-voix/clone.py --entrees /tmp/e --sortie /tmp/s && tail -20 /tmp/s/job.log
-      - uses: actions/upload-artifact@v4
-        with: {name: clones-voix, path: /tmp/s/*.mp3, retention-days: 7}
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: clones-voix, path: /tmp/s/*.mp3, retention-days: 7}

@@ -376,7 +376,7 @@ def clips_actu(sujet, arts, utilises, n=5, quand=None):
         if len(out) >= n + 3 or essais >= CLIPS_ESSAIS: break
         if out and time.time() - t0 > BUDGET_CLIPS_SUJET:
             print(f"  {time.time() - t0:.0f} s passées sur les clips de ce sujet : on écrit avec les {len(out)} gardés", flush=True); break
-        # 12/12 (journal WTF Club / LE BALLON : 10 clips regardés puis jetés, 30 à 60 min pour un seul sujet sans image) :
+        # 12/12 (journal WTF Club / la chaîne foot : 10 clips regardés puis jetés, 30 à 60 min pour un seul sujet sans image) :
         # sans aucun clip gardé au bout de BUDGET_SANS_CLIP, le sujet n'a pas d'images : on passe au suivant.
         if not out and time.time() - t0 > BUDGET_SANS_CLIP:
             print(f"  {time.time() - t0:.0f} s sur ce sujet sans un seul clip gardé : sujet suivant", flush=True); break
@@ -776,7 +776,7 @@ AUTRE_SPORT = re.compile(r"\b(NBA|basket|Wembanyama|UFC|MMA|boxe|Gane|F1|Formule
 
 
 # 11/12 (relais : « Greatest Sports Moments » livré avec une interview de Charlie Sheen, « fermeture d'une piscine à Toulon »
-# avec des stands de nourriture, tous deux pour LE BALLON) : refuser les AUTRES sports ne suffit pas ; une chaîne
+# avec des stands de nourriture, tous deux pour la chaîne foot) : refuser les AUTRES sports ne suffit pas ; une chaîne
 # `sport_seul: foot` ne prend un sujet que s'il parle de foot, en toutes lettres, dans son titre ou ses articles.
 FOOT = re.compile(r"\b(foot|football\w*|footballeu\w+|Ligue [12]|Ligue des champions|Champions League|Ligue Europa|Coupe de France|"
                   r"Coupe du monde|Mondial|Premier League|Liga|Serie A|Bundesliga|Paris Saint-Germain|Olympique de Marseille|"
@@ -1539,7 +1539,7 @@ def _negation_texte(s):
 
 
 def negation_complete(v):
-    """14/12 (leçon negation-complete, Gemini sur LE BALLON : « il peut plus bricoler ») : sans « ne », la voix lit
+    """14/12 (leçon negation-complete, Gemini sur la chaîne foot : « il peut plus bricoler ») : sans « ne », la voix lit
     « peut plus » comme « davantage ». Le « ne » est remis dans le script et dans les mots « a » des plans (mêmes mots).
     « c'est plus simple » et « pas mal » ne sont pas des négations. → nombre de phrases corrigées."""
     lignes = str(v.get("script") or "").split("\n")
@@ -1939,7 +1939,7 @@ def preparer(jours=3):
 
 
 def repli_clip(e, cid, compte, theme, utilises, trop=(), rates=()):
-    """12/12 (leçon repli-clip-viral-sport ; journaux WTF Club et LE BALLON : 80 min, 0 vidéo, alors que la veille tenait
+    """12/12 (leçon repli-clip-viral-sport ; journaux WTF Club et la chaîne foot : 80 min, 0 vidéo, alors que la veille tenait
     déjà 15 clips viraux regardés par chaîne — KO de Wilder, Antonelli champion, Mbappé à 4 millions de j'aime) : quand
     aucun sujet d'actu n'a d'articles et d'images dans le temps du créneau, une chaîne `repli_clip` écrit sur le clip
     viral le plus fort de sa veille, déjà regardé (aucun téléchargement), raconté comme un moment (mode clip, vérité
@@ -2003,7 +2003,7 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
         theme = sujet_varie(cid, config.themes().get(compte.get("theme"), {}), vids)
         libres = creneaux_libres(cid, compte, vids, jours)
         # 13/12 (leçon creneau-demande-pas-reprepare : journal du rédacteur, « réponse du conseiller Gemini attendue » trois fois
-        # pour LE BALLON APRÈS avoir cherché l'actu et regardé les clips de chacun de ces créneaux) : un créneau déjà demandé
+        # pour la chaîne foot APRÈS avoir cherché l'actu et regardé les clips de chacun de ces créneaux) : un créneau déjà demandé
         # à Gemini, encore dans son délai, n'est pas préparé une deuxième fois.
         try:
             from . import passerelle as _p
@@ -2061,7 +2061,7 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                     i = next((k for k, t in enumerate(sujets) if AUTRE_SPORT.search(t)), None)
                     if i is not None:
                         sujets.insert(0, sujets.pop(i)); print(f"  créneau autre sport : « {sujets[0][:60]} »", flush=True)
-                # 13/12 (Frigo Drama : 85 min, 16 sujets people sans un clip, 0 vidéo écrite ; LE BALLON 70 min) : quand un
+                # 13/12 (Frigo Drama : 85 min, 16 sujets people sans un clip, 0 vidéo écrite ; la chaîne foot 70 min) : quand un
                 # créneau a déjà épuisé son temps d'actu sans matière, l'actu de ce passage n'a pas d'images ; les créneaux
                 # suivants vont DIRECTEMENT au clip viral au lieu de rejouer 15 minutes de sujets sans clip chacun.
                 if e.get("actu_vide") and e["repli"]:
@@ -2081,9 +2081,9 @@ def rediger(jours=3, max_par_chaine=3, comptes=None):
                     # une chaîne `sport_seul` ne traite aucun autre sport, à aucun créneau.
                     if compte.get("sport_seul") and AUTRE_SPORT.search(s) and compte["sport_seul"] == "foot":
                         print(f"  « {s[:60]} » écarté : autre sport que le {compte['sport_seul']}, pas pour cette chaîne", flush=True); continue
-                    # 11/12 (créateur) : WTF Club devient multisport, le foot reste à LE BALLON.
+                    # 11/12 (créateur) : WTF Club devient multisport, le foot reste à la chaîne foot.
                     if compte.get("sport_seul") == "hors-foot" and (FOOT.search(s) or FOOT_SIGLES.search(s)):
-                        print(f"  « {s[:60]} » écarté : du foot, c'est pour LE BALLON", flush=True); continue
+                        print(f"  « {s[:60]} » écarté : du foot, c'est pour la chaîne foot", flush=True); continue
                     r = deja_rate(cid, s)
                     if r: print(f"  « {s[:60]} » : déjà raté il y a peu ({'pas d’articles' if r == 'articles' else 'pas de clip'}), sauté", flush=True); continue
                     d = dementi(s)

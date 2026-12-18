@@ -1,0 +1,25 @@
+name: archive-ouvrir
+description: "Remplace actions/download-artifact : télécharge et déchiffre les archives scellées par archive-chiffree."
+inputs:
+  name: {description: "nom de l'archive (vide : toutes)", default: ""}
+  pattern: {description: "motif de noms d'archives", default: ""}
+  path: {description: "dossier de destination", default: "."}
+  merge-multiple: {description: "tout fusionner dans path", default: "false"}
+  run-id: {description: "lancement d'origine (vide : celui-ci)", default: ""}
+  github-token: {description: "jeton si run-id est donné", default: ""}
+  cle: {description: "secrets.SQUABOT_CLE", required: true}
+runs:
+  using: composite
+  steps:
+    - id: t
+      shell: bash
+      run: echo "d=$RUNNER_TEMP/ouvrir-$RANDOM$RANDOM" >> "$GITHUB_OUTPUT"
+    - if: inputs.run-id == ''
+      uses: actions/download-artifact@v4
+      with: {name: "${{ inputs.name }}", pattern: "${{ inputs.pattern }}", path: "${{ steps.t.outputs.d }}"}
+    - if: inputs.run-id != ''
+      uses: actions/download-artifact@v4
+      with: {name: "${{ inputs.name }}", pattern: "${{ inputs.pattern }}", path: "${{ steps.t.outputs.d }}", run-id: "${{ inputs.run-id }}", github-token: "${{ inputs.github-token }}"}
+    - shell: bash
+      env: {CLE: "${{ inputs.cle }}", DEST: "${{ inputs.path }}", MODE: "${{ inputs.name != '' && 'nom' || (inputs.merge-multiple == 'true' && 'fusion' || 'dossiers') }}"}
+      run: python3 "${{ github.action_path }}/../archive-chiffree/archive.py" deposer "${{ steps.t.outputs.d }}" "$DEST" "$MODE" && rm -rf "${{ steps.t.outputs.d }}"

@@ -34,6 +34,6 @@ jobs:
           mkdir -p sortie && kaggle kernels output squajv/squabot-voix-entrainement -p sortie || true
           cat sortie/sortie/bilan.json 2>/dev/null; grep -hE "^\[|Error|Traceback|loss" sortie/*.log 2>/dev/null | tail -40
           for f in sortie/sortie/*.wav; do [ -f "$f" ] && ffmpeg -loglevel error -y -i "$f" -b:a 128k "${f%.wav}.mp3" && rm "$f"; done; true
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         if: always()
-        with: {name: voix-entrainement, path: sortie, retention-days: 7}
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: voix-entrainement, path: sortie, retention-days: 7}

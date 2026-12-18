@@ -1,4 +1,4 @@
-# 15/12, mission C2 v2 : plan-signature Blender (titre 3D en verre rouge, DA LE BALLON) rendu sur 20 machines GitHub à la
+# 15/12, mission C2 v2 : plan-signature Blender (titre 3D en verre rouge, DA de la chaîne foot) rendu sur 20 machines GitHub à la
 # fois (4 cœurs, 16 Go, sans GPU), pour passer de 69 min (une machine, v1) à moins de 10 min de temps réel.
 #   plan       : choisit l'image de rendu GHCR de M2-C1b (Blender 4.5.4 + FFmpeg + Python), épinglée par digest
 #   rendu      : N machines ; la machine i rend les images i+1, i+1+N, ... (Cycles CPU + OpenImageDenoise)
@@ -115,9 +115,9 @@ jobs:
           pip install -q --break-system-packages numpy opencv-python-headless onnxruntime
           echo "installation : $(( $(date +%s) - debut )) s"
           python3 habillage/blender/agrandir_images.py sortie "$VOIE"
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         if: always()
-        with: {name: "images-${{ matrix.voie }}", path: sortie, retention-days: 1}
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: "images-${{ matrix.voie }}", path: sortie, retention-days: 1}
 
   assemblage:
     needs: [plan, rendu]
@@ -133,8 +133,8 @@ jobs:
       IMAGES: ${{ inputs.images || '90' }}
       MODE: ${{ inputs.mode || 'demi' }}
     steps:
-      - uses: actions/download-artifact@v4
-        with: {pattern: images-*, path: tout, merge-multiple: true}
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-ouvrir@main
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", pattern: images-*, path: tout, merge-multiple: true}
       - name: Montage MP4 (lueur, vignette, grain) et image clé
         run: |
           mkdir -p livrable
@@ -172,9 +172,10 @@ jobs:
         run: |
           N=$(ls tout/cycles_*.png 2>/dev/null | wc -l)
           if [ "$N" -ne "$IMAGES" ]; then echo "::error::$N images sur $IMAGES : plan incomplet"; exit 1; fi
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         if: always()
         with:
+          cle: ${{ secrets.SQUABOT_CLE }}
           name: essai-blender
           retention-days: 7
           path: |

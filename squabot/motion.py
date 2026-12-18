@@ -153,7 +153,7 @@ def presque_noir(mp4, seuil=0.9):
 
 
 def _pas_noir(mo, nom):
-    """13/12 (leçon motion-jamais-sur-noir : LE BALLON « missile de Matić » jeté pour « écran noir » — titre néon de Gemini
+    """13/12 (leçon motion-jamais-sur-noir : la chaîne foot « missile de Matić » jeté pour « écran noir » — titre néon de Gemini
     rendu seul sur fond #050505 pendant 3,5 s d'accroche) : un plan animé presque noir n'est jamais monté ; le plan retombe
     sur son clip."""
     if mo and presque_noir(mo):

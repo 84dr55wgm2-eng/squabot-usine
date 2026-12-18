@@ -145,7 +145,7 @@ def assembler(plans, ph, clips, voix, d):
 
 
 def sous_titres(mots, segs, d):
-    """ASS : mots par 3, mot actif rouge (DA LE BALLON), habillage en bandeau crème en haut."""
+    """ASS : mots par 3, mot actif rouge (DA de la chaîne foot), habillage en bandeau crème en haut."""
     def ts(s): return f"{int(s // 3600)}:{int(s % 3600 // 60):02d}:{s % 60:05.2f}"
     tete = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, "
             "PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, "

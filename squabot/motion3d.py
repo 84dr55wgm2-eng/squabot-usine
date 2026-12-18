@@ -158,7 +158,7 @@ VRAIS_SPORTS = tuple(n for n, _ in SPORTS if n != "neutre")
 
 
 def sport_video(titre="", script="", decor_sport=""):
-    """12/12 : le sport du décor se décide une fois pour toute la vidéo : celui imposé par le thème (LE BALLON = foot),
+    """12/12 : le sport du décor se décide une fois pour toute la vidéo : celui imposé par le thème (chaîne foot = foot),
     sinon celui que nomment le titre et le script, sinon « neutre ». Une phrase isolée (« comme au foot ») ne le change pas."""
     if decor_sport in VRAIS_SPORTS: return decor_sport
     return sport(f"{titre or ''} {script or ''}", decor_sport)

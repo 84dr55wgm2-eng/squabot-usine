@@ -35,6 +35,6 @@ jobs:
           COMPTE: ${{ inputs.compte }}
           N_PAR_RECHERCHE: ${{ inputs.n_par_recherche }}
         run: python outils/pilote_medias.py
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         if: always()
-        with: {name: pilote-medias, path: pilote-sortie, retention-days: 7}
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: pilote-medias, path: pilote-sortie, retention-days: 7}

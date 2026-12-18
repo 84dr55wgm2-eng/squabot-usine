@@ -1,0 +1,38 @@
+name: archive-chiffree
+description: "Remplace actions/upload-artifact : le dépôt est public, l'archive est scellée (tar + AES-256, clé SQUABOT_CLE)."
+inputs:
+  name: {description: "nom de l'archive", default: artifact}
+  path: {description: "chemins ou motifs (un par ligne, ! pour exclure)", required: true}
+  cle: {description: "secrets.SQUABOT_CLE", required: true}
+  retention-days: {description: "durée de conservation", default: ""}
+  if-no-files-found: {description: "warn, error ou ignore", default: warn}
+  overwrite: {description: "remplacer une archive du même nom", default: "false"}
+  compression-level: {description: "ignoré (données chiffrées)", default: "0"}
+outputs:
+  artifact-id: {description: "id de l'archive", value: "${{ steps.envoi.outputs.artifact-id }}"}
+runs:
+  using: composite
+  steps:
+    - id: s
+      shell: bash
+      env: {CLE: "${{ inputs.cle }}", NOM: "${{ inputs.name }}", CHEMINS: "${{ inputs.path }}", SI_VIDE: "${{ inputs.if-no-files-found }}"}
+      run: |
+        d="$RUNNER_TEMP/archive-$RANDOM$RANDOM"; echo "dossier=$d" >> "$GITHUB_OUTPUT"
+        set +e; python3 "${{ github.action_path }}/archive.py" sceller "$d/${NOM//\//_}.sqb" "$CHEMINS"; rc=$?; set -e
+        if [ $rc = 2 ]; then
+          echo "vide=1" >> "$GITHUB_OUTPUT"
+          [ "$SI_VIDE" = error ] && { echo "::error::aucun fichier pour l'archive"; exit 1; }
+          [ "$SI_VIDE" = warn ] && echo "::warning::aucun fichier pour l'archive"
+          exit 0
+        fi
+        exit $rc
+    - id: envoi
+      if: steps.s.outputs.vide != '1'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ steps.s.outputs.dossier }}
+        retention-days: ${{ inputs.retention-days }}
+        overwrite: ${{ inputs.overwrite }}
+        compression-level: 0
+        if-no-files-found: error

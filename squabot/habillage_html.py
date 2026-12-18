@@ -200,7 +200,7 @@ def couleur_mot(fond_rgb, base=0):
     if not fond_rgb: return ordre[0]
     import colorsys
     hf, _, sf = colorsys.rgb_to_hls(*[x / 255 for x in fond_rgb])
-    def meme_teinte(c):          # 14/12 (Gemini, LE BALLON : vert fluo sur pelouse) : même teinte qu'un fond coloré = illisible
+    def meme_teinte(c):          # 14/12 (Gemini, la chaîne foot : vert fluo sur pelouse) : même teinte qu'un fond coloré = illisible
         h = colorsys.rgb_to_hls(*[x / 255 for x in _rgb(c)])[0]
         return sf > 0.2 and min(abs(h - hf), 1 - abs(h - hf)) <= 0.12
     ordre = [c for c in ordre if not meme_teinte(c)] or ordre

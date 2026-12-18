@@ -15,5 +15,5 @@ jobs:
         with: {python-version: "3.13"}
       - run: pip install -q google-auth requests PyYAML
       - run: python -m squabot passerelle fichiers
-      - uses: actions/upload-artifact@v4
-        with: {name: depot-gemini, path: depot_gemini, retention-days: 3}
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
+        with: {cle: "${{ secrets.SQUABOT_CLE }}", name: depot-gemini, path: depot_gemini, retention-days: 3}

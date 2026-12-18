@@ -81,7 +81,7 @@ def theme_de(v):
 def fourchette_mots(v, fmt=None):
     """13/12 (leçon longueur-meme-source) : la fourchette de mots d'un Short, lue à la même source que la consigne
     d'écriture du rédacteur : réglage de la chaîne, puis du thème, puis de la stratégie. Avant, le contrôle ignorait le
-    réglage de la chaîne : LE BALLON écrit 55 à 95 mots (11/12) et le contrôle en exigeait 65, scripts refusés à tort."""
+    réglage de la chaîne : la chaîne foot écrit 55 à 95 mots (11/12) et le contrôle en exigeait 65, scripts refusés à tort."""
     fmt = fmt or STRATEGIE["durees"]["short"]
     c = config.comptes().get(v.get("compte"), {}) or {}
     th = config.themes().get(theme_de(v), {}) or {}
@@ -109,7 +109,7 @@ def hors_theme(v):
     return out
 
 
-# 13/12 (leçon plan-sans-type) : un script de Gemini avait 4 plans sans « type » ni « visuels » (« Irlande », LE BALLON) ;
+# 13/12 (leçon plan-sans-type) : un script de Gemini avait 4 plans sans « type » ni « visuels » (« Irlande », la chaîne foot) ;
 # le contrôle l'avait accepté et la fabrique s'arrêtait à chaque passage sur « Plan 1 : type « None » inconnu ».
 # Même lecture du type ici et dans la fabrique : ce que le contrôle accepte, la fabrique sait le montrer.
 TYPES_PLAN = ("titre", "photo", "illustration", "fiche", "compteur", "score", "video")

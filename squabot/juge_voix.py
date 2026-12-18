@@ -14,7 +14,7 @@ import numpy as np
 
 SR = 16000
 HOP = 320                     # 20 ms
-# Seuils réglés le 12/12 sur nos voix Gemini (LE BALLON, Glitch2fou, Histoire) et des voix Edge plates (voir test).
+# Seuils réglés le 12/12 sur nos voix Gemini (la chaîne foot, Glitch2fou, Histoire) et des voix Edge plates (voir test).
 SEUILS = {
     "intonation_min": 3.0,    # demi-tons (P90 - P10) en dessous desquels une phrase est plate
     "plates_max": 0.5,        # part de phrases plates tolérée

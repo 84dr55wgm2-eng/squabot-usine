@@ -20,7 +20,7 @@ Licences libres (SIL Open Font License 1.1 ou Apache 2.0) (usage commercial auto
   `Oxanium.ttf` (Oxanium, Severin Meyer) pour le jeu et la tech ; `Caprasimo.ttf` (Caprasimo, Phaedra Charles et Flavia
   Zimbardi) et `Changa.ttf` (Changa, Eduardo Tunni) pour l'insolite ; `AlfaSlabOne.ttf` (Alfa Slab One, JM Solé) et
   `DMSans.ttf` (DM Sans, Colophon Foundry) pour la cuisine.
-- 15/12 (bible graphique Gemini de LE BALLON ; toutes SIL OFL 1.1, source : dépôt google/fonts, accents français vérifiés
+- 15/12 (bible graphique Gemini de la chaîne foot ; toutes SIL OFL 1.1, source : dépôt google/fonts, accents français vérifiés
   avec fontTools) : `Anton-Regular.ttf` (Anton, Vernon Adams) pour les titres, `BarlowCondensed-ExtraBold.ttf` (Barlow
   Condensed, Jeremy Tribby) pour les sous-titres, `BebasNeue-Regular.ttf` (Bebas Neue, Dharma Type) pour les chiffres.
 - `Sora-ExtraBold.ttf` — Sora (The Sora Project Authors, https://github.com/sora-xor/sora-font), SIL Open Font License 1.1 ;

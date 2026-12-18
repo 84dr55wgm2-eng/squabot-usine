@@ -10,7 +10,7 @@ from . import config
 
 PARIS, OTTAWA = ZoneInfo("Europe/Paris"), ZoneInfo("America/Toronto")
 # Heure de Paris (celle du bot) = Ottawa 01 h, 03 h, 04 h, 06 h 30, 09 h, 11 h 30 ; la limite « pas après 13 h Ottawa » du 05/12 est levée pour le TEST du soir (14/12).
-# 12/12 : 09:00 ajoutée (créateur, 11/12 : « la première vers 9 h en France » sur LE BALLON ; elle était écrasée par 10:00).
+# 12/12 : 09:00 ajoutée (créateur, 11/12 : « la première vers 9 h en France » sur la chaîne foot ; elle était écrasée par 10:00).
 # 14/12 (créateur : « des créneaux qui maximisent nos vues ») : 19:00 et 20:30 ajoutées (13 h et 14 h 30 Ottawa). Le soir
 # est le pic connu des Shorts et n'avait jamais été mesuré chez nous ; le test d'une heure par jour le mesure, puis décide.
 CANDIDATS = ["07:00", "09:00", "10:00", "12:30", "15:00", "17:30", "19:00", "20:30"]

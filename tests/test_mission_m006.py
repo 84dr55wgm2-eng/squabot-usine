@@ -78,7 +78,7 @@ def test_publication_independante_et_diagnostic_sur_echec():
     assert "publier" not in jobs
     steps = jobs["fabriquer"]["steps"]
     i = next(i for i, s in enumerate(steps) if s.get("id") == "enregistrer")
-    diag = next(s for s in steps if s.get("uses", "").startswith("actions/upload-artifact@"))
+    diag = next(s for s in steps if "archive-chiffree@" in s.get("uses", ""))
     signal = next(s for s in steps[i + 1:] if "publier.yml" in s.get("run", ""))
     assert "steps.enregistrer.outputs.prete == 'oui'" in signal["if"]
     assert "github.event.repository.default_branch" in signal["if"]

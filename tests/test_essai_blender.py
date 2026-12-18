@@ -37,9 +37,9 @@ def test_atelier_blender_repartition_20_machines():
     fin = w["jobs"]["assemblage"]
     assert fin["needs"] == ["plan", "rendu"] and "always()" in str(fin["if"])
     assert "gblur" in texte and "noise=" in texte and "vignette" in texte  # lueur, grain, vignette au montage
-    envoi = [s for s in fin["steps"] if "upload-artifact" in str(s.get("uses", ""))]
+    envoi = [s for s in fin["steps"] if "archive-chiffree" in str(s.get("uses", ""))]
     assert envoi and all(k in str(envoi[0]["with"]["path"]) for k in ("mp4", "png", "mesures"))
-    assert "secrets." not in texte                                # dépôt public : rien de privé
+    assert "secrets." not in texte.replace("secrets.SQUABOT_CLE", "")   # dépôt public : rien de privé (sauf la clé qui scelle les archives)
     spec = importlib.util.spec_from_file_location("lancer", RACINE / "outils" / "lancer.py")
     l = importlib.util.module_from_spec(spec); spec.loader.exec_module(l)
     assert l.verifier("essai-blender.yml") == [] and l.verifier("essai-blender.yml", {"images": "12", "mode": "demi"}) == []

@@ -90,4 +90,4 @@ def test_tendances_restent_privees():
     """17/12 : la liste des sujets repérés partait en artefact public et dans le résumé public du passage."""
     from pathlib import Path
     flux = (Path(__file__).parents[1] / ".github/workflows/tendances.yml").read_text()
-    assert "upload-artifact" not in flux and "cat sortie.txt" not in flux
+    assert "upload-artifact" not in flux and "archive-chiffree" not in flux and "cat sortie.txt" not in flux

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np, soundfile as sf
 
 VOIX_RMS = 0.12              # niveau fixe de la voix au mixage
-GAIN_BRUITAGES = 0.9         # 14/12 (Gemini, LE BALLON : bruitages inaudibles) : 0,6 avant
+GAIN_BRUITAGES = 0.9         # 14/12 (Gemini, la chaîne foot : bruitages inaudibles) : 0,6 avant
 MUSIQUE_SOUS_VOIX, MUSIQUE_PAUSE = 0.011, 0.026     # 07/12 (créateur : « trop forte ») ; 14/12 : baissée UNE fois = -21 dB (avant encore x0,4 = -29 dB)     # 06/12 puis 07/12 (créateur : « la musique est trop forte » ; viraux : musique faible)
 NOTES = {"nappe-sombre": [55, 55.4, 82.4, 110.2], "pulsation-synthe": [73.4, 110, 146.8, 220],
          "tension-legere": [65.4, 98, 130.8, 196]}

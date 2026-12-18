@@ -45,9 +45,10 @@ jobs:
           ref: ${{ inputs.moteur_sha }}
           path: moteur
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-ouvrir@main
         if: ${{ inputs.media_run_id != '' }}
         with:
+          cle: ${{ secrets.SQUABOT_CLE }}
           name: m1-05b-entrees
           path: entrees
           run-id: ${{ inputs.media_run_id }}
@@ -85,8 +86,9 @@ jobs:
             --pilote ../donnees/feuille-de-route/missions/preuves/M1-05/rejeu-m1-20.json \
             --inventaire ../entrees/inventaire.json --medias ../entrees \
             --sortie ../resultats "${opts[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: 84dr55wgm2-eng/squabot-usine/.github/actions/archive-chiffree@main
         with:
+          cle: ${{ secrets.SQUABOT_CLE }}
           name: m1-05b-resultats-prives
           path: resultats/*.json
           retention-days: 3
