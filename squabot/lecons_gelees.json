@@ -4883,5 +4883,16 @@
   "motif": "pas assez d'articles lisibles",
   "depuis": "2026-12-18 10:15",
   "statut": "reglee"
+ },
+ "retenue-programmee-reversible": {
+  "id": "retenue-programmee-reversible",
+  "date": "2026-12-18",
+  "symptome": "une vidéo déjà programmée sur YouTube sans preuve de droits ni de source restait programmée (le recontrôle d'avant envoi ne voyait que le stock pas encore envoyé) ; le seul autre geste possible était la suppression, irréversible",
+  "regle": "une programmée sans preuve de droits ou de source (contrôle en panne compris) perd sa date de publication et reste privée : « retenue », réversible, jamais supprimée ; combler prend la suivante ; dès que la preuve revient elle est reprogrammée à sa date, ou dans l'heure si la date est passée",
+  "garde": "publier.retenir_programmee appelé par revoir_programmees ; publier ne renvoie jamais une retenue déjà sur YouTube ; test test_retenue_programmee_reversible ; stock vérifié le 18/12 : 0 programmée sur 17 sans preuve",
+  "etape": "publication",
+  "motif": "programmée sans preuve de droits",
+  "depuis": "2026-12-18 11:40",
+  "statut": "reglee"
  }
 }

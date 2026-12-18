@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11609,6 +11609,48 @@ def test_retenue_droits_echec_ferme(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RACINE", tmp_path); auteurs._CACHE.clear()
     assert "sans auteur" in auteurs.preuve_manquante(sans)
     assert auteurs.preuve_manquante({**clip, "plans": [{"visuels": [{"x": "img.png"}]}]}) == ""      # pas de clip externe
+
+
+def test_retenue_programmee_reversible(tmp_path, monkeypatch):
+    """18/12 (Chef, RETENUE des programmées) : une vidéo DÉJÀ programmée sur YouTube sans preuve de droits ni de source
+    passe « retenue » : on lui retire sa date de publication, elle reste privée (réversible, jamais supprimée). Dès que
+    son contrôle passe, elle est remise en programmation (à sa date, ou dans l'heure si la date est passée) ; une
+    retenue programmée n'est jamais renvoyée une seconde fois par publier."""
+    import datetime as _dt, inspect
+    from squabot import auteurs, config, publier
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setattr(publier, "VIDEOS", tmp_path / "v")
+    auteurs._CACHE.clear()
+    appels = []
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: appels.append(("retire", y)))
+    monkeypatch.setattr(publier, "supprimer_youtube", lambda c, y: appels.append(("supprime", y)))
+    monkeypatch.setattr(publier, "reprogrammer_youtube", lambda c, y, q: appels.append(("programme", y, q.strftime("%Y-%m-%d %H:%M"))))
+    (tmp_path / "v" / "p").mkdir(parents=True)
+    f = tmp_path / "v" / "p" / "video.json"
+    f.write_text(json.dumps({"id": "p", "compte": "c", "statut": "envoyee", "youtube_id": "Yp", "voix_utilisee": "gemini",
+        "date_prevue": "2026-12-20 19:00", "titre": "Le but", "script": "Quel but.",
+        "plans": [{"visuels": [{"x": "https://x.com/lequipe/status/2", "debut": 0}]}]}))
+    maintenant = _dt.datetime(2026, 12, 18, 8, 0, tzinfo=publier.PARIS)
+    # 1. liste des auteurs absente : droits non prouvés → retirée de la programmation, gardée privée, pas supprimée
+    publier.revoir_programmees(maintenant)
+    v = json.loads(f.read_text())
+    assert appels == [("retire", "Yp")], appels
+    assert v["statut"] == "retenue" and v["youtube_id"] == "Yp" and v["retenue"]["statut_avant"] == "envoyee"
+    assert "non prouv" in v["retenue"]["motif"] and "rejet" not in v
+    publier.revoir_programmees(maintenant)                     # toujours sans preuve : rien de plus
+    assert appels == [("retire", "Yp")]
+    # 2. la preuve revient : remise en programmation à sa date
+    _prive_auteurs(tmp_path); auteurs._CACHE.clear()
+    publier.revoir_programmees(maintenant)
+    v = json.loads(f.read_text())
+    assert appels[-1] == ("programme", "Yp", "2026-12-20 19:00") and v["statut"] == "envoyee" and "retenue" not in v
+    # 3. date passée pendant la retenue : reprogrammée dans l'heure
+    v.update(statut="retenue", retenue={"motif": "x", "statut_avant": "envoyee"}); f.write_text(json.dumps(v))
+    publier.revoir_programmees(_dt.datetime(2026, 12, 21, 8, 0, tzinfo=publier.PARIS))
+    v = json.loads(f.read_text())
+    assert appels[-1] == ("programme", "Yp", "2026-12-21 09:00") and v["date_prevue"] == "2026-12-21 09:00"
+    assert not [a for a in appels if a[0] == "supprime"]
+    # 4. publier ne renvoie jamais une retenue déjà sur YouTube
+    assert 'v.get("statut") == "retenue" and v.get("youtube_id")' in inspect.getsource(publier.publier)
 
 
 def test_retenue_qui_vide_le_jour_alerte(tmp_path, monkeypatch):

@@ -591,6 +591,43 @@ def garantie(maintenant=None, jours=2):
     return trous
 
 
+def _motif_retenue(v):
+    """Raison pour laquelle droits ou sources ne sont pas prouvés (échec FERMÉ), ou "" (RETENUE-DROITS-1812@1)."""
+    from . import qualite, auteurs
+    try: qualite.controler(v)
+    except Exception as e: return f"contrôle indisponible ({type(e).__name__}) : jamais un accord"
+    return auteurs.preuve_manquante(v)
+
+
+def retenir_programmee(f, v, maintenant):
+    """18/12 (Chef, RETENUE des programmées) : une vidéo déjà programmée sur YouTube sans preuve de droits ni de source
+    perd sa date de publication et reste privée (« retenue », réversible, jamais supprimée) ; combler prend la suivante.
+    Dès que la preuve revient, elle est reprogrammée à sa date (dans l'heure si la date est passée). → True si retenue."""
+    motif, yid = _motif_retenue(v), v["youtube_id"]
+    if motif:
+        if v.get("statut") == "retenue": v["retenue"]["motif"] = motif[:300]
+        else:
+            try: retirer_youtube(v["compte"], yid)
+            except Exception as e: print(f"{v['id']} : programmation non retirée ({type(e).__name__}), on réessaiera", flush=True); return True
+            v["retenue"] = {"motif": motif[:300], "depuis": maintenant.strftime("%Y-%m-%d %H:%M"), "statut_avant": "envoyee"}
+            v["statut"] = "retenue"
+            print(f"{v['id']} : programmée sans preuve → retenue, date retirée sur YouTube ({motif[:120]})", flush=True)
+        f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+        return True
+    if v.get("statut") != "retenue": return False
+    try: quand = _date(v)
+    except Exception: quand = maintenant
+    if quand <= maintenant + datetime.timedelta(minutes=15):
+        quand = (maintenant + datetime.timedelta(hours=1)).replace(second=0, microsecond=0)
+    try: reprogrammer_youtube(v["compte"], yid, quand)
+    except Exception as e: print(f"{v['id']} : reprogrammation refusée ({type(e).__name__}), on réessaiera", flush=True); return True
+    v.pop("retenue", None)
+    v.update(statut="envoyee", date_prevue=quand.strftime("%Y-%m-%d %H:%M"))
+    f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+    print(f"{v['id']} : retenue levée, reprogrammée le {v['date_prevue']}", flush=True)
+    return True
+
+
 def revoir_programmees(maintenant):
     """05/12 (leçon voix-secours-programmee) : une vidéo déjà envoyée et programmée, fabriquée avant une règle, repasse
     aussi le contrôle. Voix de secours → refabriquée avec la voix de la chaîne (v2 qui remplace l'envoi, même créneau)."""
@@ -602,10 +639,12 @@ def revoir_programmees(maintenant):
     for f in sorted(VIDEOS.glob("*/video.json")):
         v = json.loads(f.read_text())
         yid = v.get("youtube_id")
-        if v.get("statut") != "envoyee" or not yid or yid in remplacees or v.get("remplacee_par"): continue
+        retenue = v.get("statut") == "retenue" and (v.get("retenue") or {}).get("statut_avant") == "envoyee"
+        if (v.get("statut") != "envoyee" and not retenue) or not yid or yid in remplacees or v.get("remplacee_par"): continue
         try:
-            if _date(v) <= maintenant: continue
+            if _date(v) <= maintenant and not retenue: continue
         except Exception: continue
+        if retenir_programmee(f, v, maintenant): continue
         if not qualite.voix_refusee(v):
             # 06/12 (créateur : « les correctifs ne corrigent pas ce qui a déjà été fait ? ») : une vidéo programmée
             # repasse TOUT le contrôle d'aujourd'hui, pas seulement la voix. Un défaut bloquant → retirée de YouTube et
@@ -875,6 +914,7 @@ def publier():
     for f in sorted(VIDEOS.glob("*/video.json")):
         v = json.loads(f.read_text())
         if v.get("statut") not in ("prete", "a_valider", "retenue"): continue     # 18/12 : une retenue est rejugée à chaque passage
+        if v.get("statut") == "retenue" and v.get("youtube_id"): continue      # programmée retenue : revoir_programmees la rejuge
         if rejet_perime(v):                     # refabriquée après un rejet : le vieux motif ne la retient plus, le
             f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")      # recontrôle ci-dessous juge la vidéo d'aujourd'hui
         if v.get("alerte") or v.get("rejet"): continue
