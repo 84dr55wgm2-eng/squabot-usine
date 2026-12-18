@@ -284,6 +284,11 @@ def main():
         (SORTIE / "cutplan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
         planche(final, SORTIE / "planche.jpg")
         print(f"monté selon le plan de Gemini : {final.name}", flush=True)
+        if os.environ.get("TRICHE_DEPOT", "1") == "1":   # 18/12 : le candidat va au Drive pour Claude et le Jury Gemini
+            try:
+                from squabot import passerelle
+                passerelle.deposer(final, f"triche-{vid}-CANDIDAT-a-juger.mp4", {}); print("candidat déposé au Drive (lien non imprimé)", flush=True)
+            except Exception as e: print("dépôt Drive impossible", str(e)[:80], flush=True)
         return   # le jury, ce sont nos IA (Dot, Chat, Gemini) sur le MP4 : pas d'appel de clé ici
     manque = porte(plan, plan_prive.parent)
     if manque: raise SystemExit("PORTE TRICHE : refusé, ce serait le rendu de Squabot. Manque : " + ", ".join(manque))

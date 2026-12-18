@@ -40,7 +40,11 @@ def _monte(tmp_path, monkeypatch, script_par="gemini"):
 
 def test_plan_monter_execute_par_l_executeur(tmp_path, monkeypatch):
     m, sortie, vid = _monte(tmp_path, monkeypatch)
+    from squabot import passerelle
+    deposes = []
+    monkeypatch.setattr(passerelle, "deposer", lambda f, nom, e, *a: deposes.append((Path(f).name, nom)) or "lien")
     m.main()
+    assert deposes == [(f"{vid}-triche.mp4", f"triche-{vid}-CANDIDAT-a-juger.mp4")]   # 18/12 : candidat au Drive pour le Jury
     final = sortie / f"{vid}-triche.mp4"
     assert final.is_file() and final.stat().st_size > 10_000
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(final)],
