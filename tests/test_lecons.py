@@ -11656,7 +11656,7 @@ def _matiere_secours():
 
 _RECETTE_SECOURS = {"evenements": {"but": ["doublé", "buts"]}, "patrons": {"but": [[
     "Regarde bien ce que fait {n1} ici.", "{f1}", "Le score affiche {c} buts pour lui.",
-    "{s1} et {s2} racontent la même scène.", "C'est ce moment que tout le monde repasse.", "Tout part de cette action, regarde encore.",
+    "Deux médias différents racontent la même scène.", "C'est ce moment que tout le monde repasse.", "Tout part de cette action, regarde encore.",
     "Franchement, ce genre de geste ne s'invente pas.", "On en reparlera longtemps, crois-moi.", "Tu retiens quel geste de {n1} ?"]]}}
 
 
@@ -11688,6 +11688,13 @@ def test_secours_sans_cle_sur_faits_confirmes(tmp_path, monkeypatch):
     assert S.secours("c1", seul, (45, 95), _RECETTE_SECOURS) is None
     # 5. hors bornes réelles
     assert S.secours("c1", m, (80, 95), _RECETTE_SECOURS) is None
+    # 8. règle de sujet de la chaîne : chaque fait vérifié est essayé, sinon abstention (passage 50302539098)
+    from squabot import qualite
+    monkeypatch.setattr(qualite, "hors_theme", lambda v: [] if "samedi soir" in v["script"] else ["hors sujet pour cette chaîne"])
+    v2 = S.secours("c1", m, (45, 95), _RECETTE_SECOURS)
+    assert v2 and "samedi soir" in v2["script"]
+    monkeypatch.setattr(qualite, "hors_theme", lambda v: ["hors sujet pour cette chaîne"])
+    assert S.secours("c1", m, (45, 95), _RECETTE_SECOURS) is None
 
 
 def test_secours_sans_cle_branche_sur_panne_jamais_sur_refus(tmp_path, monkeypatch):

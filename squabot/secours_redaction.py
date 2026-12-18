@@ -57,7 +57,7 @@ def _confirmes(motifs, textes):
 
 _ANGLAIS = re.compile(r"\b(the|has|have|and|of|to|with|after|for|is|was|his|her|new|vs|ahead|fears)\b", re.I)
 _FRANCAIS = re.compile(r"\b(le|la|les|de|des|du|un|une|est|a|et|pour|en|au|aux|sur|son|sa|ses|avec|par|qui|ont)\b", re.I)
-_SUSPENDU = re.compile(r"^(alors|malgré|avec|pour|après|avant|dans|sur|si|quand|lorsque|selon|depuis|tandis|car|mais|et|ou)\b", re.I)
+_SUSPENDU = re.compile(r"^(alors|malgré|avec|pour|après|avant|dans|sur|si|quand|lorsque|selon|depuis|tandis)\b", re.I)
 
 
 def _source(origine):
@@ -99,14 +99,15 @@ def faits(matiere):
     # une personne d'abord (fiche, puis « Prénom Nom »), jamais un sigle ; puis la plus citée
     noms.sort(key=lambda x: (x not in personnes, len(x.split()) < 2 or x.isupper(), -tout.count(x.lower())))
     choix = [fiche.get("fait")] + [a.get("titre") for _, a in orig] + [p for _, a in orig for p in _phrases(a.get("texte"))]
-    fait = None
-    for c in choix:                    # le premier fait vérifiable : un nom confirmé dedans, disable sans coupe, en français
+    options = []
+    for c in choix:                    # les faits vérifiables : un nom confirmé dedans, disables sans coupe, en français
         c = str(c or "")
         bouts = re.split(r"\s+[-|–—]\s+", c)
         if len(bouts) > 1 and len(bouts[-1].split()) <= 4: c = " - ".join(bouts[:-1])      # « … - Nom du site »
         m = _morceaux(c)
-        if m and any(x.lower() in " ".join(m).lower() for x in noms): fait = m; break
-    if not fait: return None
+        if m and any(x.lower() in " ".join(m).lower() for x in noms) and m not in options: options.append(m)
+    if not options: return None
+    fait = options[0]
     dans = [x for x in noms if x.lower() in " ".join(fait).lower()]
     n1 = dans[0]
     n2 = next((x for x in noms if x.lower() not in n1.lower() and n1.lower() not in x.lower()), None)
@@ -115,7 +116,17 @@ def faits(matiere):
     ch = [c for c in re.findall(r"\b\d{1,3}\b", " ".join(fait)) if int(c) >= 2]
     if ch and _confirmes(ch[:1], textes): f["c"] = ch[0]
     for i, morceau in enumerate(fait): f[f"f{i + 1}"] = morceau
+    f["options"] = options
     return f
+
+
+def avec_fait(f, morceaux):
+    """Les mêmes faits confirmés, dits avec un autre fait vérifié (le premier n'entre pas dans la règle de la chaîne)."""
+    g = {k: v for k, v in f.items() if k not in ("f1", "f2", "f3")}
+    dans = [n for n in (f["n1"], f.get("n2")) if n and n.lower() in " ".join(morceaux).lower()]
+    if dans and dans[0] != f["n1"]: g["n1"], g["n2"] = dans[0], f["n1"]
+    for i, m in enumerate(morceaux): g[f"f{i + 1}"] = m
+    return g
 
 
 def evenement(f, recette):
@@ -145,12 +156,22 @@ def _clips_prouves(matiere, auteurs):
 
 
 def secours(cid, matiere, bornes, recette=None):
+    """→ premier candidat dont le titre et le début respectent la règle de sujet de la chaîne (qualite.hors_theme), en
+    essayant chaque fait vérifié ; None sinon."""
+    from . import qualite
+    f = faits(matiere)
+    if not f: return None
+    for morceaux in f["options"]:
+        v = _secours(cid, matiere, bornes, recette, avec_fait(f, morceaux))
+        if v and not qualite.hors_theme(dict(v, compte=cid)): return v
+    return None
+
+
+def _secours(cid, matiere, bornes, recette, f):
     """→ candidat {titre, script, plans, secours} ou None (faits insuffisants, droits non prouvés, aucun patron qui tient
     dans les bornes). Aucun appel réseau, aucune IA."""
     from . import auteurs, recette as _r
     recette = recette if recette is not None else (_r.yaml("secours") or {})
-    f = faits(matiere)
-    if not f: return None
     clips = _clips_prouves(matiere, auteurs)
     if not clips: return None
     ev = evenement(f, recette)
