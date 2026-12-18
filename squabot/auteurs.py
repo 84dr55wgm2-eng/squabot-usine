@@ -16,7 +16,7 @@ d'alerte > témoin.
 18/12 (vidéo bloquée dans le monde entier le 17/12 par le Content ID de la Fédération Française de Tennis) :
 `ayants_droit_bloquants` = [{nom, comptes, evenements}] : leurs comptes ET leurs événements (expressions lues dans le texte
 du post ou le titre et le script d'une vidéo de clips) sont refusés, même chez un diffuseur accepté."""
-import re
+import re, unicodedata
 
 import yaml
 
@@ -28,7 +28,9 @@ _CACHE = {}
 # 18/12 (Claude Chef) : une adresse Reddit ne nomme pas l'auteur du clip → pseudo « reddit », refusé par la liste privée
 # tant que l'auteur n'est pas lu
 _URL = re.compile(r"(?:x|twitter)\.com/@?([A-Za-z0-9_]+)/status|tiktok\.com/@([^/?#]+)|instagram\.com/(?!reel/|reels/|p/|tv/|stories/)([^/?#]+)"
-                  r"|(?:www\.|old\.|v\.)?(reddit)\.com/|(redd)\.it/")
+                  r"|(?:www\.|old\.|v\.)?(reddit)\.com/|(redd)\.it/"
+                  r"|twitch\.tv/([A-Za-z0-9_]+)/clip/|clips\.twitch\.tv/()")
+_TWITCH = re.compile(r"twitch\.tv/", re.I)
 
 
 def pseudo(x):
@@ -72,19 +74,35 @@ def listes():
     l = {"bloquants": bloquants, "evenements": evenements,
          "acceptes": {pseudo(p) for p in d.get("acceptes") or []} - {""},
          "refuses": {pseudo(p) for p in d.get("refuses") or []} - {""},
-         "motifs": motifs("motifs_refuses"), "alertes": motifs("motifs_alerte"), "indisponible": indisponible}
+         "motifs": motifs("motifs_refuses"), "alertes": motifs("motifs_alerte"), "indisponible": indisponible,
+         "twitch_officiels": {pseudo(p) for p in d.get("twitch_officiels") or []} - {""}}
     _CACHE.update(cle=cle, listes=l)
     return l
 
 
-def verdict(x):
-    """→ ("refuse" | "officiel" | "temoin" | "alerte", raison). `x` : post, adresse ou pseudo."""
+def _plat(t):
+    t = unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", t)
+
+
+def verdict(x, sujet=None):
+    """→ ("refuse" | "officiel" | "temoin" | "alerte", raison). `x` : post, adresse ou pseudo. `sujet` : de qui parle la
+    vidéo (sinon le champ `streamer` ou `sujet` du post) ; ne sert qu'aux clips Twitch."""
     p = pseudo(x)
     l = listes()
     nom = l["bloquants"].get(p) or bloquant_dans(x.get("texte") if isinstance(x, dict) else "")
     if nom: return "refuse", f"source d'un ayant droit qui bloque dans le monde entier ({nom}, Content ID) : droits d'auteur"
-    if not p: return "temoin", "auteur inconnu"
     if p in l["refuses"]: return "refuse", f"page de reprise ou compte de créateur (@{p}, liste des refusés)"
+    url = str(x.get("url") or "") if isinstance(x, dict) else str(x or "")
+    if _TWITCH.search(url):
+        # 18/12 (Chef, glitch2fou) : la chaîne du streamer concerné (son propre live, webcam comprise) ou une chaîne
+        # officielle nommée dans le privé ; la chaîne X sur un streamer Y ≠ X est une réaction ou compilation d'un tiers
+        if sujet is None and isinstance(x, dict): sujet = x.get("streamer") or x.get("sujet") or ""
+        if not p: return "refuse", "clip Twitch sans chaîne lisible : droits non prouvés"
+        if p in l["twitch_officiels"]: return "officiel", f"{p} : chaîne Twitch officielle (éditeur, ligue, jeu)"
+        if len(p) >= 3 and p in _plat(sujet): return "officiel", f"{p} : clip du live du streamer concerné"
+        return "refuse", f"clip Twitch de {p}, qui n'est pas le sujet : réaction ou compilation d'un tiers"
+    if not p: return "temoin", "auteur inconnu"
     if p in l["acceptes"]: return "officiel", f"@{p} : compte officiel, diffuseur, club ou joueur"
     m = next((r.pattern for r in l["motifs"] if r.search(p)), None)
     if m: return "refuse", f"page de reprise ou compte de créateur (@{p}, motif « {m} »)"
@@ -99,9 +117,9 @@ def bloquant_dans(texte):
     return next((nom for r, nom in listes()["evenements"] if r.search(t)), "") if t else ""
 
 
-def refus(x):
+def refus(x, sujet=None):
     """Raison de refuser le clip à cause de son auteur, ou ""."""
-    v, r = verdict(x)
+    v, r = verdict(x, sujet)
     return r if v == "refuse" else ""
 
 
@@ -138,7 +156,7 @@ def clips_refuses(v):
     for u in urls:
         if not u or u in vus or not _URL.search(u): continue
         vus.add(u)
-        r = refus(u)
+        r = refus(u, f"{v.get('titre') or ''} {v.get('script') or ''}")
         if r: out.append((u, r))
     return out
 

@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12066,3 +12066,30 @@ def test_preuve_de_travail_visible():
     spec = importlib.util.spec_from_file_location("t_coord", ICI / "tests" / "test_coord.py")
     t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
     t.test_preuve_de_travail_pris_en_cours_livre()
+
+
+def test_twitch_chaine_du_streamer_concerne(tmp_path, monkeypatch):
+    """18/12 (Chef, décision glitch2fou) : un streamer dont le geste fait l'actualité est le sujet ; le clip tiré de SON
+    propre live (sa chaîne Twitch) est un rush original, webcam comprise. Les chaînes officielles (éditeurs, ligues e-sport,
+    jeux) aussi, nommées dans le privé. Le clip d'une chaîne X sur un streamer Y ≠ X (réaction, compilation d'un tiers) est
+    refusé ; un clip Twitch sans chaîne lisible n'a pas de droits prouvés."""
+    from squabot import auteurs, config
+    monkeypatch.setattr(config, "RACINE", tmp_path); _prive_auteurs(tmp_path); auteurs._CACHE.clear()
+    with open(tmp_path / "sources" / "auteurs.yaml", "a") as f: f.write("twitch_officiels: [riotgames]\n")
+    clip = lambda c: f"https://www.twitch.tv/{c}/clip/BraveSlugAbc-123"
+    assert auteurs.pseudo(clip("Kameto")) == "kameto"
+    # le streamer concerné, sur sa propre chaîne : admis
+    assert auteurs.verdict({"url": clip("Kameto"), "streamer": "Kameto"})[0] == "officiel"
+    # une chaîne officielle nommée dans le privé : admise, quel que soit le sujet
+    assert auteurs.verdict({"url": clip("riotgames"), "streamer": "Faker"})[0] == "officiel"
+    # la chaîne X sur le streamer Y ≠ X : refusé (réaction ou compilation d'un tiers)
+    v = auteurs.verdict({"url": clip("reacteurfou"), "streamer": "Kameto"})
+    assert v[0] == "refuse" and "tiers" in v[1]
+    assert auteurs.verdict({"url": clip("reacteurfou")})[0] == "refuse"            # sujet inconnu : pas de droit présumé
+    # au montage : le clip doit être celui du streamer dont parle la vidéo
+    vid = lambda c: {"titre": "Kameto craque en direct", "script": "Kameto a explosé de rire.",
+                     "plans": [{"visuels": [{"x": clip(c)}]}]}
+    assert auteurs.clips_refuses(vid("Kameto")) == [] and auteurs.preuve_manquante(vid("Kameto")) == ""
+    assert [u for u, _ in auteurs.clips_refuses(vid("reacteurfou"))] == [clip("reacteurfou")]
+    # clip Twitch sans chaîne lisible : droits non prouvés (échec fermé)
+    assert auteurs.preuve_manquante({"plans": [{"visuels": [{"x": "https://clips.twitch.tv/BraveSlugAbc-123"}]}]})
