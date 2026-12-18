@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -929,10 +929,41 @@ def test_lecons_gelees(tmp_path, monkeypatch):
     # suppression simulée : la leçon revient d'elle-même
     (tmp_path / "data" / "analyse").mkdir(parents=True)
     (tmp_path / "data" / "analyse" / "lecons.yaml").write_text("lecons: []\n")
+    prive = config.RACINE / "data" / "analyse" / "lecons_gelees.json"     # 18/12 : texte gelé au privé (SECU-ANCIENS-NOMS)
+    if prive.exists(): (tmp_path / "data" / "analyse" / "lecons_gelees.json").write_text(prive.read_text())
+    else: pytest.skip("registre gelé privé absent")
     monkeypatch.setattr(lecons.config, "RACINE", tmp_path)
     assert {l["id"] for l in lecons.charger()} >= set(LECONS_MINIMUM)
+    assert not lecons.alterees(), "texte d'une leçon gelée modifié dans le dépôt privé"
     assert lecons.regles("montage,ecriture")                  # règles servies au contrôle IA de toutes les chaînes
     assert "LEÇONS DÉJÀ APPRISES" in (ICI / "squabot/controle.py").read_text()
+
+
+def test_registre_gele_au_prive(tmp_path, monkeypatch):
+    """18/12 (SECU-ANCIENS-NOMS, décision de Chef) : le registre gelé public citait d'anciens noms de chaînes dans ses
+    textes. Le texte des leçons gelées vit désormais dans le dépôt privé (data/analyse/lecons_gelees.json) ; l'usine
+    garde un registre où l'on ne fait qu'ajouter, sans texte : identifiant + empreinte. Une leçon gelée effacée du privé
+    revient quand même (texte minimal) et son texte altéré est signalé."""
+    pub = json.loads((ICI / "squabot" / "lecons_gelees.json").read_text())
+    assert pub and all(isinstance(e, str) and re.fullmatch(r"[0-9a-f]{16}", e) for e in pub.values()), "texte dans le registre public"
+    monkeypatch.setattr(lecons.config, "RACINE", tmp_path)
+    monkeypatch.setattr(lecons, "GELEES", tmp_path / "pub.json")
+    (tmp_path / "data" / "analyse").mkdir(parents=True)
+    (tmp_path / "data" / "analyse" / "lecons.yaml").write_text(
+        "lecons:\n- {id: a-b, date: '2026-12-18', regle: r, garde: g, etape: e, motif: m, statut: reglee}\n")
+    assert lecons.geler() == ["a-b"]
+    prive = json.loads((tmp_path / "data" / "analyse" / "lecons_gelees.json").read_text())
+    assert prive["a-b"]["regle"] == "r"
+    assert json.loads((tmp_path / "pub.json").read_text()) == {"a-b": lecons.empreinte(prive["a-b"])}
+    assert lecons.geler() == []                                         # on n'ajoute qu'une fois
+    # privé effacé : la leçon revient quand même
+    (tmp_path / "data" / "analyse" / "lecons_gelees.json").unlink()
+    (tmp_path / "data" / "analyse" / "lecons.yaml").write_text("lecons: []\n")
+    assert [l["id"] for l in lecons.charger()] == ["a-b"] and lecons.gelees()["a-b"]["statut"] == "reglee"
+    # texte privé altéré : signalé
+    prive["a-b"]["regle"] = "autre"
+    (tmp_path / "data" / "analyse" / "lecons_gelees.json").write_text(json.dumps(prive))
+    assert lecons.alterees() == ["a-b"]
 
 
 def test_deux_videos_par_jour(tmp_path, monkeypatch):

@@ -112,7 +112,6 @@ def test_aucun_nom_de_chaine_en_dur():
     fautes = []
     for n, t in _suivis():
         if not n.startswith(("squabot/", "outils/", ".github/")): continue
-        if n == "squabot/lecons_gelees.json": continue     # registre où l'on ne fait qu'ajouter (règle 9) : carte SECU-ANCIENS-NOMS
         for nom in noms:
             if re.search(r"(?<![\w])" + re.escape(nom) + r"(?![\w])", t):
                 fautes.append(f"{n} : nom de chaîne en dur (empreinte {hashlib.sha256(nom.lower().encode()).hexdigest()[:12]})")

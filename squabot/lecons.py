@@ -9,7 +9,7 @@
 
 04/12 (créateur) : une leçon apprise est une RÈGLE ABSOLUE, pour TOUTES les chaînes et toutes les plateformes (YouTube,
 TikTok et celles à venir) : rien n'est filtré par chaîne. Elle ne peut plus être supprimée : chaque leçon réglée est
-gelée dans squabot/lecons_gelees.json (registre où l'on ne fait qu'ajouter, dans le moteur). Si une leçon gelée
+gelée (registre où l'on ne fait qu'ajouter : texte dans le dépôt privé, empreinte dans squabot/lecons_gelees.json). Si une leçon gelée
 disparaît du registre des données ou repasse « a_traiter », charger() la restaure telle quelle ; le test le vérifie.
 """
 import collections, datetime, json, re
@@ -19,16 +19,42 @@ from . import config
 
 from pathlib import Path
 
-GELEES = Path(__file__).resolve().parent / "lecons_gelees.json"
+GELEES = Path(__file__).resolve().parent / "lecons_gelees.json"     # public : identifiant → empreinte, jamais de texte
+# 18/12 (SECU-ANCIENS-NOMS) : le texte des leçons gelées vit dans le dépôt privé ; l'usine n'en garde que les empreintes.
+_SANS_TEXTE = "leçon gelée : texte dans le dépôt privé (data/analyse/lecons_gelees.json)"
 
 
 def _f():
     return config.RACINE / "data" / "analyse" / "lecons.yaml"
 
 
-def gelees():
-    try: return json.loads(GELEES.read_text())
+def _prive():
+    return config.RACINE / "data" / "analyse" / "lecons_gelees.json"
+
+
+def _lire(f):
+    try: return json.loads(f.read_text())
     except FileNotFoundError: return {}
+
+
+def empreinte(l):
+    import hashlib
+    return hashlib.sha256(json.dumps(l, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def gelees():
+    """Registre complet : texte du privé, et toute leçon du registre public absente du privé revient quand même
+    (texte minimal, statut réglé) : une leçon gelée ne disparaît jamais."""
+    g = {k: v for k, v in _lire(_prive()).items() if isinstance(v, dict)}
+    for lid in _lire(GELEES):
+        g.setdefault(lid, {"id": lid, "regle": _SANS_TEXTE, "statut": "reglee"})
+    return g
+
+
+def alterees():
+    """Leçons gelées dont le texte privé ne correspond plus à l'empreinte publique."""
+    p = _lire(_prive())
+    return sorted(k for k, e in _lire(GELEES).items() if k in p and empreinte(p[k]) != e)
 
 
 def charger(*, restaurer_sur_disque=True):
@@ -54,12 +80,17 @@ def charger(*, restaurer_sur_disque=True):
 
 def geler():
     """Ajoute au registre gelé chaque leçon réglée (jamais de retrait). → ids nouvellement gelés."""
-    g = gelees(); nouv = []
+    p, pub, nouv = _lire(_prive()), _lire(GELEES), []
     for l in charger():
-        if l.get("statut") == "reglee" and l.get("regle") and l["id"] not in g:
-            g[l["id"]] = {k: str(l.get(k)) for k in ("id", "date", "symptome", "regle", "garde", "etape", "motif", "depuis") if l.get(k)}
-            g[l["id"]]["statut"] = "reglee"; nouv.append(l["id"])
-    GELEES.write_text(json.dumps(g, ensure_ascii=False, indent=1) + "\n")
+        if l.get("statut") == "reglee" and l.get("regle") and l["id"] not in pub:
+            if l["id"] not in p:
+                p[l["id"]] = {k: str(l.get(k)) for k in ("id", "date", "symptome", "regle", "garde", "etape", "motif", "depuis") if l.get(k)}
+                p[l["id"]]["statut"] = "reglee"
+            pub[l["id"]] = empreinte(p[l["id"]]); nouv.append(l["id"])
+    if nouv:                                          # on n'écrit qu'en ajoutant : jamais un registre réécrit à vide
+        _prive().parent.mkdir(parents=True, exist_ok=True)
+        _prive().write_text(json.dumps(p, ensure_ascii=False, indent=1) + "\n")
+        GELEES.write_text(json.dumps(pub, ensure_ascii=False, indent=1) + "\n")
     return nouv
 
 
