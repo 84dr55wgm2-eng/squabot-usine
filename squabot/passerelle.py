@@ -1612,7 +1612,7 @@ def scripts():
         # 10/12 : la demande était effacée AVANT d'être traitée ; l'atelier plantait ensuite (module manquant) et le script
         # du relais était perdu sans trace. Elle n'est retirée qu'une fois la vidéo rangée ou le script vraiment refusé.
         brut, refus = dict(v), []
-        try: v = _ranger(v, a, vids, du_relais, r, config, qualite, refus)
+        try: v = _ranger(v, a, vids, du_relais, r, config, qualite, refus, rid=f.stem)
         except Exception as e:
             print(f"  script reçu pour {a.get('cid')} {a.get('creneau')} non rangé (demande gardée) : {_court(e, 150)}", flush=True); continue
         deja.add(empreinte(l)); nouv = True
@@ -1678,7 +1678,22 @@ def corriger_script(rid, a, brut, bloq):
         return False
 
 
-def _ranger(v, a, vids, du_relais, r, config, qualite, refus=None):
+REFUS_F = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "passerelle_refus.jsonl"
+
+
+def _noter_refus(rid, bloq):
+    """18/12 : un refus nomme toujours sa fiche (journal public : identifiant et nombre) ; les défauts, qui citent le texte,
+    vont au journal privé des refus."""
+    print(f"  script Gemini refusé par le contrôle pour {rid or 'fiche inconnue'} ({len(bloq)} défauts)", flush=True)
+    try:
+        REFUS_F().parent.mkdir(parents=True, exist_ok=True)
+        with REFUS_F().open("a") as fh:
+            fh.write(json.dumps({"utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                                 "rid": rid, "defauts": [str(b)[:300] for b in bloq]}, ensure_ascii=False) + "\n")
+    except OSError: pass
+
+
+def _ranger(v, a, vids, du_relais, r, config, qualite, refus=None, rid=None):
     """Complète, contrôle et range un script reçu. → la vidéo, ou None s'il est refusé (créneau déjà pris, reproche bloquant).
     `refus` reçoit les reproches bloquants (la passerelle renvoie alors le script à corriger)."""
     if True:
@@ -1703,7 +1718,7 @@ def _ranger(v, a, vids, du_relais, r, config, qualite, refus=None):
         bloq, _ = qualite.controler(v, vids)
         bloq = list(bloq) + variete_image.a_l_ecriture(v) + preuves.a_l_ecriture(v, a["matiere"])
         if bloq:
-            print(f"  script Gemini refusé par le contrôle ({len(bloq)} défauts)", flush=True)
+            _noter_refus(rid, bloq)
             if refus is not None: refus.extend(bloq)
             return None
         v["redige_par"] = "claude (relais)" if du_relais and auteur != "gemini" else "gemini-chat (passerelle)"
@@ -1863,6 +1878,9 @@ def scripts_suite():
     for i in dict.fromkeys(x for x in (doc_demandes(creer=False), _reglage().get("suite_id")) if x):
         try: txt += "\n" + _lire_studio(i).get("txt", "")
         except (Exception, SystemExit) as ex: print("  Doc des livraisons Gemini illisible :", _court(ex, 120), flush=True)
+    # 18/12 (passage 50367553913) : nos lignes de demande citent le gabarit [GEMINI-SCRIPT id] … [/GEMINI-SCRIPT] ; relues
+    # dans le même Doc, elles passaient pour des livraisons. Elles sont retirées avant la lecture des blocs.
+    txt = "\n".join(x for x in (txt or "").splitlines() if not re.match(r"\s*🔔\s*Gemini\s*[—-]\s*SCRIPT-", x))
     out = []
     for m in BLOC_SUITE.finditer(txt or ""):
         rid = re.sub(r"@\d+$", "", re.sub(r"^SCRIPT-", "", m.group(1).strip(), flags=re.I))

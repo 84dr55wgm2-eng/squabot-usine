@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -7850,7 +7850,7 @@ def test_passerelle_installe_le_controle(monkeypatch, tmp_path):
     from squabot import redacteur
     monkeypatch.setattr(redacteur, "videos", lambda: [{"titre": "Déjà en stock", "statut": "prete"}])
     ranges = []
-    def ranger(v, a, vids, du_relais, r, cfg, q, refus=None):
+    def ranger(v, a, vids, du_relais, r, cfg, q, refus=None, **_k):
         ranges.append(v["titre"]); v = dict(v, id="video-" + v["titre"]); return v
     monkeypatch.setattr(passerelle, "_ranger", ranger)
     assert passerelle.scripts() == ["video-Nouveau"] and ranges == ["Nouveau"]
@@ -11759,7 +11759,7 @@ def test_secours_sans_cle_branche_sur_panne_jamais_sur_refus(tmp_path, monkeypat
     monkeypatch.setattr(passerelle, "_secours_formulaire", lambda recus, archive: iter(()))
     monkeypatch.setattr(redacteur, "videos", lambda: [])
     ranges = []
-    monkeypatch.setattr(passerelle, "_ranger", lambda *a: ranges.append(a) or None)
+    monkeypatch.setattr(passerelle, "_ranger", lambda *a, **k: ranges.append(a) or None)
     assert passerelle.scripts() == [] and not ranges and not (passerelle.ATTENTE() / "c1-2026-12-19-1330.json").exists()
     # clip viral sans articles : 2 sites cherchés sur les noms reconnus dans le clip, sans IA
     from squabot import dossier
@@ -12220,3 +12220,41 @@ def test_doc_demandes_scripts_du_bot(tmp_path, monkeypatch):
     (tmp_path / "data" / "analyse" / "atelier_doc.json").unlink()
     monkeypatch.setattr(P, "_chercher_doc", lambda nom: "DOC-BOT")
     assert P.doc_demandes() == "DOC-BOT" and crees == ["Demandes scripts Squabot"]
+
+
+def test_livraison_gemini_jamais_confondue_avec_la_demande(tmp_path, monkeypatch):
+    """18/12 (passage 50367553913, NUIT-AIDE-1812-SCRIPTS-CLAUDE@1) : la ligne de demande « 🔔 Gemini — SCRIPT-… » cite le
+    gabarit « [GEMINI-SCRIPT id] puis un JSON … puis [/GEMINI-SCRIPT] » ; relue dans le même Doc, elle passait pour une
+    livraison (script « puis un JSON … ») et partait au contrôle. Seuls les vrais blocs de Gemini sont lus."""
+    from squabot import config, passerelle as P
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setenv("GOOGLE_CLIENT_ID", "essai")
+    monkeypatch.setattr(P, "doc_demandes", lambda creer=True: "DOC-BOT")
+    mat = {"sujet": "S", "articles": [{"titre": "a", "lien": "https://a.fr/1"}], "clips": []}
+    demande = P.ligne_atelier("c1-2026-12-19-1700", "c1", mat, (45, 95))
+    vrai = '[GEMINI-SCRIPT c1-2026-12-19-1300]\n{"titre": "T", "script": "Un vrai script."}\n[/GEMINI-SCRIPT]'
+    monkeypatch.setattr(P, "_lire_studio", lambda i: {"txt": demande + "\n" + demande + "\n" + vrai})
+    lignes = P.scripts_suite()
+    assert len(lignes) == 1 and "c1-2026-12-19-1300" in lignes[0] and "puis un JSON" not in lignes[0]
+
+
+def test_refus_de_script_nomme_sa_fiche(tmp_path, monkeypatch, capsys):
+    """18/12 (passage 50367553913) : « script Gemini refusé par le contrôle (2 défauts) » ×2, sans identifiant : impossible de
+    rattacher un refus à sa demande. Le journal nomme toujours la fiche ; les défauts vont au journal privé des refus."""
+    from squabot import config, passerelle as P, preuves, variete_image
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    monkeypatch.setattr(preuves, "reparer_ecran", lambda v, m: [])
+    monkeypatch.setattr(preuves, "a_l_ecriture", lambda v, m: ["détail absent des sources"])
+    monkeypatch.setattr(variete_image, "a_l_ecriture", lambda v: [])
+    class R:
+        completer = staticmethod(lambda v, *a: dict(v, id="2026-12-19-x"))
+        creneau_pris = staticmethod(lambda *a: False)
+    class Q:
+        controler = staticmethod(lambda v, vids: (["hors sujet"], []))
+    a = {"cid": "c1", "theme": "t", "mode": "actu", "matiere": {}, "creneau": "2099-01-01 13:00"}
+    monkeypatch.setattr(config, "themes", lambda: {"t": {}}, raising=False)
+    refus = []
+    assert P._ranger({"script": "x"}, a, [], False, R, config, Q, refus, rid="c1-2099-01-01-1300") is None
+    sortie = capsys.readouterr().out
+    assert "c1-2099-01-01-1300" in sortie and "2 défauts" in sortie
+    j = [json.loads(l) for l in (tmp_path / "data" / "analyse" / "passerelle_refus.jsonl").read_text().splitlines()]
+    assert j[-1]["rid"] == "c1-2099-01-01-1300" and j[-1]["defauts"] == ["hors sujet", "détail absent des sources"]
