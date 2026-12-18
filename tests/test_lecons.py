@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11766,3 +11766,19 @@ def test_gdelt_reessaie_apres_429_et_refus_factice_reecrit(monkeypatch, tmp_path
     assert len(appels) >= 2 and not redacteur.recherche_incomplete()
     assert redacteur.refus_factice({"refus": "reason"}) and redacteur.refus_factice({"refus": "raison"})
     assert not redacteur.refus_factice({"refus": "clip sans rapport avec le sujet"}) and not redacteur.refus_factice({})
+
+
+def test_troisieme_source_d_articles_par_la_recherche_web(monkeypatch):
+    """18/12 : GDELT mort depuis GitHub (429 même au 2e essai) et Bing seul sous 2 articles → « pas assez d'articles » sur
+    presque chaque sujet, aucune vidéo écrite. La recherche web gratuite (déjà utilisée par le dossier de contexte) complète."""
+    from squabot import redacteur, monid
+    texte = "Kai Cenat offre une Mercedes à sa soeur Kaiya en plein live Twitch. " * 20
+    monkeypatch.setattr(redacteur, "_articles_bing", lambda q, n, tous=False: [{"lien": "https://a.fr/1", "titre": "A", "texte": texte}])
+    def gdelt(*a, **k): redacteur._INCOMPLETE[0] = True; return []
+    monkeypatch.setattr(redacteur, "_articles_gdelt", gdelt)
+    monkeypatch.setattr(monid, "recherche", lambda q, n=5, envoyer=None: [{"titre": "B", "lien": "https://b.fr/2", "texte": ""},
+                                                                         {"titre": "A", "lien": "https://a.fr/1", "texte": ""}])
+    monkeypatch.setattr(monid, "lire", lambda liens, envoyer=None: {l: texte for l in liens})
+    arts = redacteur.articles("Kai Cenat Mercedes Kaiya", 2)
+    assert [a["lien"] for a in arts] == ["https://a.fr/1", "https://b.fr/2"]
+    assert not redacteur.recherche_incomplete()          # le compte est atteint : la panne de GDELT n'a pas coûté le sujet

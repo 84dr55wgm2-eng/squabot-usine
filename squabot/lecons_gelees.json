@@ -4872,5 +4872,16 @@
   "motif": "refus factice de",
   "depuis": "2026-12-18 09:45",
   "statut": "reglee"
+ },
+ "troisieme-source-d-articles-par-la-recherche-web": {
+  "id": "troisieme-source-d-articles-par-la-recherche-web",
+  "date": "2026-12-18",
+  "symptome": "GDELT ne répond plus depuis GitHub (429 même au 2e essai, délais SSL) et Bing seul donne moins de 2 articles : presque chaque sujet finit en pas assez d'articles, aucune vidéo écrite sur les 4 chaînes",
+  "regle": "quand Bing et GDELT ne donnent pas 2 articles, la recherche web gratuite (TinyFish par Monid, déjà utilisée par le dossier de contexte) complète, pages lues et gardées seulement si elles parlent du sujet",
+  "garde": "redacteur._articles_web appelé par redacteur.articles ; test test_troisieme_source_d_articles_par_la_recherche_web",
+  "etape": "redaction",
+  "motif": "pas assez d'articles lisibles",
+  "depuis": "2026-12-18 10:15",
+  "statut": "reglee"
  }
 }

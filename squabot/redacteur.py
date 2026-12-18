@@ -682,6 +682,27 @@ def articles(sujet, n=3):
     out = _articles_bing(q, n, tous)
     if len(out) < n:
         out += _articles_gdelt(q, n - len(out), {a["lien"] for a in out}, tous=tous)
+    if len(out) < min(n, 2):                   # 18/12 (leçon troisieme-source-d-articles) : GDELT mort depuis GitHub
+        out += _articles_web(q, min(n, 2) - len(out), {a["lien"] for a in out}, tous)
+    if len(out) >= min(n, 2): _INCOMPLETE[0] = False      # le compte est atteint : une source en panne n'a rien coûté
+    return out
+
+
+def _articles_web(q, n, deja, tous=False):
+    """3e source : la recherche web gratuite (TinyFish par Monid, déjà celle du dossier de contexte), pages lues et
+    gardées seulement si elles parlent du sujet (même règle que Bing et GDELT)."""
+    try:
+        from . import monid
+        r = [x for x in monid.recherche(str(q), 5) if x.get("lien") and x["lien"] not in deja][:4]
+        pages = monid.lire([x["lien"] for x in r]) if r else {}
+    except Exception as e:
+        _INCOMPLETE[0] = True; print("  recherche web :", str(e)[:100], flush=True); return []
+    out = []
+    for x in r:
+        t = pages.get(x["lien"]) or ""
+        if len(t) > 600 and pertinent((x.get("titre") or "") + " " + t, q, tous):
+            out.append({"lien": x["lien"], "titre": x.get("titre"), "texte": t, "origine_preuve": "page_lue"})
+        if len(out) >= n: break
     return out
 
 
