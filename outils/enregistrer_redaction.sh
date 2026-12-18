@@ -9,6 +9,7 @@ git add -A data/avatars 2>/dev/null || true
 git add -A data/analyse/conso 2>/dev/null || true
 git add -A data/analyse/gpu.json data/analyse/perception_exemples.jsonl 2>/dev/null || true
 git add -A data/analyse/passerelle_attente data/analyse/matiere_refusee.json 2>/dev/null || true
+git add -A data/analyse/atelier_doc.json data/analyse/atelier_envoyes.json 2>/dev/null || true   # 18/12 : Doc des demandes Gemini du bot
 git add -A data/analyse/passerelle_boite data/analyse/monid 2>/dev/null || true
 git add -A data/analyse/empreintes_clips.json 2>/dev/null || true
 git add -A data/analyse/sujets_rates 2>/dev/null || true

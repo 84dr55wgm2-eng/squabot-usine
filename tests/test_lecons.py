@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12178,7 +12178,7 @@ def test_passerelle_gemini_par_atelier_v2(tmp_path, monkeypatch):
     lus = []
     monkeypatch.setattr(P, "_lire_studio", lambda i: lus.append(i) or {"txt": suite})
     lignes = P.scripts_suite()
-    assert lus == ["DOC-SUITE"] and len(lignes) == 1
+    assert lus == ["DOC-ATELIER", "DOC-SUITE"] and len(lignes) == 2      # même livraison lue dans les deux (stub)
     assert lignes[0].startswith("[GEMINI-SCRIPT] ") and json.loads(lignes[0].split("] ", 1)[1])["id"] == "c1-2026-12-19-1300"
     # un script en texte libre (sans JSON) est rendu tel quel, avec son identifiant
     monkeypatch.setattr(P, "_lire_studio", lambda i: {"txt": "[GEMINI-SCRIPT c1-2026-12-19-1300]\nAntonelli prend le relais.\n[/GEMINI-SCRIPT]"})
@@ -12194,3 +12194,29 @@ def test_continuite_par_fil(tmp_path):
     spec = importlib.util.spec_from_file_location("t_coord", ICI / "tests" / "test_coord.py")
     t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
     t.test_continuite_par_fil_et_etat_non_certifie(tmp_path)
+
+
+def test_doc_demandes_scripts_du_bot(tmp_path, monkeypatch):
+    """18/12 (Chef, option B ; passage 50360394737 : « Atelier Gemini v2 injoignable » ×8) : l'Atelier v2 et le Doc Suite
+    n'appartiennent qu'au créateur ; la connexion du bot (drive.file) ne voit que ses propres fichiers. Le bot crée donc son
+    Doc « Demandes scripts Squabot » (une seule fois, identifiant dans un fichier privé à lui seul), y pose les lignes
+    « 🔔 Gemini — SCRIPT-… » en tête, et Gemini y livre à la fin [GEMINI-SCRIPT id]…[/GEMINI-SCRIPT], lu par le bot."""
+    from squabot import config, passerelle as P
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setenv("GOOGLE_CLIENT_ID", "essai")
+    crees, envois = [], []
+    monkeypatch.setattr(P, "_creer_doc", lambda nom: crees.append(nom) or "DOC-BOT")
+    monkeypatch.setattr(P, "_chercher_doc", lambda nom: None)
+    monkeypatch.setattr(P, "_inserer_en_tete", lambda doc, texte: envois.append((doc, texte)))
+    mat = {"sujet": "S", "articles": [{"titre": "a", "lien": "https://a.fr/1"}], "clips": []}
+    assert P.demander_atelier("c1-2026-12-19-1300", "c1", mat, (45, 95))
+    assert P.demander_atelier("c1-2026-12-19-1630", "c1", mat, (45, 95))
+    assert crees == ["Demandes scripts Squabot"] and [d for d, _ in envois] == ["DOC-BOT", "DOC-BOT"]
+    assert json.loads((tmp_path / "data" / "analyse" / "atelier_doc.json").read_text())["id"] == "DOC-BOT"
+    assert "Livre à la fin de CE Doc" in envois[0][1]
+    lus = []
+    monkeypatch.setattr(P, "_lire_studio", lambda i: lus.append(i) or {"txt": "[GEMINI-SCRIPT c1-2026-12-19-1300]\n{\"script\": \"x\"}\n[/GEMINI-SCRIPT]"})
+    assert len(P.scripts_suite()) == 1 and lus == ["DOC-BOT"]
+    # fichier d'identifiant perdu (atelier non enregistré) : le Doc existant est retrouvé, jamais recréé
+    (tmp_path / "data" / "analyse" / "atelier_doc.json").unlink()
+    monkeypatch.setattr(P, "_chercher_doc", lambda nom: "DOC-BOT")
+    assert P.doc_demandes() == "DOC-BOT" and crees == ["Demandes scripts Squabot"]

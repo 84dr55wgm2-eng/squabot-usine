@@ -1383,7 +1383,7 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
         try:                                 # 18/12 (règle 9) : une demande partie avant la voie Atelier v2 la reçoit, une fois
             from . import qualite
             dem = json.loads((d / f"{rid}.json").read_text())
-            demander_atelier(rid, cid, dem.get("matiere") or matiere, qualite.fourchette_mots({"compte": cid}))
+            demander_atelier(rid, cid, dem.get("matiere") or matiere, qualite.fourchette_mots({"compte": cid}), creer=False)
         except Exception as ex: print("  Atelier Gemini v2 :", _court(ex, 120), flush=True)
         return
     # 10/12 : Gemini ne lit que les ~24 000 derniers caractères du Doc ; 13 demandes de 10 000 car. empilées => ses
@@ -1409,7 +1409,7 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     entier = "SUJET ET MATIÈRE DU CRÉNEAU :\n" + (parts[-1] if parts else "") + "\n\nCONSIGNE GÉNÉRALE :\n" + "\n\n".join(parts[:-1])
     try:                                     # 18/12 : la voie qui répond (Atelier v2 → Boucle → SCENARISTE)
         from . import qualite
-        demander_atelier(rid, cid, matiere, qualite.fourchette_mots({"compte": cid}))
+        demander_atelier(rid, cid, matiere, qualite.fourchette_mots({"compte": cid}), creer=False)
     except Exception as ex: print("  Atelier Gemini v2 :", _court(ex, 120), flush=True)
     if relais_actif(): planches_boite(rid, matiere)                     # avant la demande : poussées avec elle
     ecrire(tete + consigne, complet=tete + entier, doc=vers_doc)
@@ -1750,6 +1750,48 @@ def _envoyes():
     except Exception: return {}
 
 
+DOC_DEMANDES = "Demandes scripts Squabot"
+DOC_DEMANDES_F = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "atelier_doc.json"
+
+
+def _chercher_doc(nom):
+    """Un Doc du bot portant ce nom (drive.file : le bot ne voit que les siens), ou None : jamais deux Docs de demandes."""
+    import requests
+    r = requests.get("https://www.googleapis.com/drive/v3/files", headers={"Authorization": f"Bearer {_jeton_createur()}"},
+                     params={"q": f"name = '{nom}' and mimeType = 'application/vnd.google-apps.document' and trashed = false",
+                             "fields": "files(id)", "orderBy": "createdTime"}, timeout=30)
+    r.raise_for_status()
+    f = r.json().get("files") or []
+    return f[0]["id"] if f else None
+
+
+def _creer_doc(nom):
+    import requests
+    r = requests.post("https://www.googleapis.com/drive/v3/files?fields=id",
+                      headers={"Authorization": f"Bearer {_jeton_createur()}"}, timeout=30,
+                      json={"name": nom, "mimeType": "application/vnd.google-apps.document"})
+    r.raise_for_status()
+    return r.json()["id"]
+
+
+def doc_demandes(creer=True):
+    """18/12 (Chef, option B) : l'Atelier v2 n'appartient qu'au créateur et la connexion du bot (drive.file) ne voit que
+    ses propres fichiers. Le bot écrit donc dans SON Doc « Demandes scripts Squabot » (Drive du créateur, lisible par
+    Gemini), créé une seule fois ; identifiant dans un fichier privé à lui seul (jamais réécrit par un autre passage).
+    Un `atelier_id` du réglage privé passe avant (Doc partagé plus tard, par exemple)."""
+    i = _reglage().get("atelier_id")
+    if i: return i
+    try: i = json.loads(DOC_DEMANDES_F().read_text()).get("id")
+    except Exception: i = None
+    if i or not creer: return i
+    i = _chercher_doc(DOC_DEMANDES) or _creer_doc(DOC_DEMANDES)
+    DOC_DEMANDES_F().parent.mkdir(parents=True, exist_ok=True)
+    DOC_DEMANDES_F().write_text(json.dumps({"id": i, "nom": DOC_DEMANDES, "cree_le":
+                                            datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}) + "\n")
+    print(f"Doc « {DOC_DEMANDES} » créé dans le Drive du créateur", flush=True)
+    return i
+
+
 def _inserer_en_tete(doc, texte):
     import requests
     r = requests.post(f"https://docs.googleapis.com/v1/documents/{doc}:batchUpdate",
@@ -1770,20 +1812,25 @@ def ligne_atelier(rid, cid, matiere, bornes):
     lo, hi = bornes or (45, 95)
     corps = (f"SCENARISTE · chaîne {cid} · Short en français oral, {lo} à {hi} mots, UNIQUEMENT ces faits (rien d'inventé). "
              f"SUJET : {un(m.get('sujet'), 200)}. FAITS : {faits or 'aucun'}. CLIPS (images à monter, lien exact) : {clips or 'aucun'}. "
-             f"Livre à la fin de « Réponses Gemini — Suite 16-12 » : [GEMINI-SCRIPT {rid}] puis un JSON "
+             f"Livre à la fin de CE Doc (« {DOC_DEMANDES} ») : [GEMINI-SCRIPT {rid}] puis un JSON "
              '{"titre": …, "script": …, "plans": [{"texte": …, "visuels": [{"x": "<lien du clip>"}]}], "sources": [liens]} '
              f"puis [/GEMINI-SCRIPT], et une ligne au JOURNAL. Un seul script pour cet id.")
     corps = un(corps, ATELIER_LIGNE_MAX - 60)
     return f"🔔 Gemini — SCRIPT-{rid}@1 | {corps}\n"
 
 
-def demander_atelier(rid, cid, matiere, bornes=None):
-    """Au plus une ligne par créneau. Jamais bloquant : une panne laisse la demande aux autres voies."""
-    doc = _reglage().get("atelier_id")
-    if not doc or rid in _envoyes() or not os.environ.get("GOOGLE_CLIENT_ID"): return False
-    try: _inserer_en_tete(doc, ligne_atelier(rid, cid, matiere, bornes))
+def demander_atelier(rid, cid, matiere, bornes=None, creer=True):
+    """Au plus une ligne par créneau. Jamais bloquant : une panne laisse la demande aux autres voies. `creer=False` (les
+    tâches parallèles du rédacteur) : n'écrit que si le Doc existe déjà ; sinon le balayage de la récolte (un seul passage
+    à la fois) le crée et pose la ligne dans les 5 min — jamais deux Docs créés en même temps."""
+    if rid in _envoyes() or not os.environ.get("GOOGLE_CLIENT_ID"): return False
+    try:
+        doc = doc_demandes(creer=creer)
+        if not doc: return False
+        _inserer_en_tete(doc, ligne_atelier(rid, cid, matiere, bornes))
     except (Exception, SystemExit) as ex:
-        print("  Atelier Gemini v2 injoignable :", _court(ex, 120), flush=True); return False
+        print("  Doc des demandes Gemini injoignable :", _court(ex, 120), getattr(getattr(ex, "response", None), "status_code", ""), flush=True)
+        return False
     env = _envoyes(); env[rid] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     ENVOYES().parent.mkdir(parents=True, exist_ok=True)
     ENVOYES().write_text(json.dumps(dict(list(env.items())[-300:]), ensure_ascii=False, indent=1))
@@ -1793,7 +1840,7 @@ def demander_atelier(rid, cid, matiere, bornes=None):
 
 def atelier_en_retard():
     """Balayage (à chaque récolte) : une demande en attente à créneau futur, partie sans ligne Atelier v2, la reçoit."""
-    if not _reglage().get("atelier_id") or not ATTENTE().is_dir(): return 0
+    if not os.environ.get("GOOGLE_CLIENT_ID") or not ATTENTE().is_dir(): return 0
     from . import qualite
     n, maint = 0, datetime.datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None)   # créneaux en heure de Paris
     for f in sorted(ATTENTE().glob("*.json")):
@@ -1811,11 +1858,11 @@ def scripts_suite():
     """Les livraisons [GEMINI-SCRIPT id] … [/GEMINI-SCRIPT] du Doc « Suite » → lignes « [GEMINI-SCRIPT] {json avec id} ».
     Lecture seule. Un script en texte libre devient {"id", "script"} (le rédacteur le complète et le contrôle)."""
     from .llm import extraire_json
-    i = _reglage().get("suite_id")
-    if not i or not os.environ.get("GOOGLE_CLIENT_ID"): return []
-    try: txt = _lire_studio(i).get("txt", "")
-    except (Exception, SystemExit) as ex:
-        print("  Doc Suite illisible :", _court(ex, 120), flush=True); return []
+    if not os.environ.get("GOOGLE_CLIENT_ID"): return []
+    txt = ""
+    for i in dict.fromkeys(x for x in (doc_demandes(creer=False), _reglage().get("suite_id")) if x):
+        try: txt += "\n" + _lire_studio(i).get("txt", "")
+        except (Exception, SystemExit) as ex: print("  Doc des livraisons Gemini illisible :", _court(ex, 120), flush=True)
     out = []
     for m in BLOC_SUITE.finditer(txt or ""):
         rid = re.sub(r"@\d+$", "", re.sub(r"^SCRIPT-", "", m.group(1).strip(), flags=re.I))
