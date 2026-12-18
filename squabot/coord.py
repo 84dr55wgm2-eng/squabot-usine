@@ -64,9 +64,10 @@ def annuaire(cs, canaux=None):
 def markdown(membres, genere):
     l = [f"# Annuaire (OMBRE, généré le {genere} par le coordinateur ; ne pas éditer, le registre fait foi)", "",
          "| Membre | Rôle | Canal | État | En cours | Prêtes | Dernière livraison |", "|---|---|---|---|---|---|---|"]
+    c = lambda x: str(x).replace("|", "\\|")
     for m in membres:
-        l.append(f"| {m['membre']} | {m['role']} | {m['canal']} | {m['etat']} | {', '.join(m['en_cours']) or '—'} | "
-                 f"{', '.join(m['pretes']) or '—'} | {m['derniere_livraison'] or '—'} |")
+        l.append(f"| {c(m['membre'])} | {c(m['role'])} | {c(m['canal'])} | {m['etat']} | {c(', '.join(m['en_cours']) or '—')} | "
+                 f"{c(', '.join(m['pretes']) or '—')} | {c(m['derniere_livraison'] or '—')} |")
     alertes = [m["membre"] for m in membres if m["etat"] == "inactif"]
     if alertes: l += ["", "Inactifs anormaux (cartes prêtes, aucune prise) : " + ", ".join(alertes)]
     return "\n".join(l) + "\n"

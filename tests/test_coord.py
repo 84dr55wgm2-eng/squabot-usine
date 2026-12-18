@@ -53,3 +53,11 @@ def test_pas_de_reecriture_sans_changement(tmp_path):
     coord.rendre(tmp_path, maintenant="T3")
     js = json.loads((org / "annuaire.json").read_text())
     assert js["genere"] == "T3" and {m["membre"]: m["etat"] for m in js["membres"]}["Chat"] == "travail"
+
+
+def test_barre_dans_une_cellule_ne_casse_pas_le_tableau():
+    from squabot import coord
+    m = [{"membre": "G", "role": "r", "canal": "ligne « A | B »", "etat": "repos", "en_cours": [], "pretes": [],
+          "derniere_livraison": None}]
+    ligne = [x for x in coord.markdown(m, "t").splitlines() if x.startswith("| G")][0]
+    assert ligne.replace("\\|", "").count("|") == 8
