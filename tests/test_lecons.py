@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12258,3 +12258,48 @@ def test_refus_de_script_nomme_sa_fiche(tmp_path, monkeypatch, capsys):
     assert "c1-2099-01-01-1300" in sortie and "2 défauts" in sortie
     j = [json.loads(l) for l in (tmp_path / "data" / "analyse" / "passerelle_refus.jsonl").read_text().splitlines()]
     assert j[-1]["rid"] == "c1-2099-01-01-1300" and j[-1]["defauts"] == ["hors sujet", "détail absent des sources"]
+
+
+def test_plans_sans_ancre_gardes(tmp_path, monkeypatch):
+    """18/12 (SCRIPT-ANCRES-1812@1, fiche 73a41ff96b) : Gemini livre 3 plans avec « texte » mais sans ancre « a » ; completer
+    n'en gardait qu'un (40 mots sur 54 perdus) et la fiche était acceptée. Un plan sans ancre est placé par son texte ; et
+    une fiche qui garde moins de 90 % des mots livrés dans ses plans est refusée."""
+    from squabot import redacteur as r, config, passerelle as P, preuves, variete_image
+    script = ("Voici la nouvelle vie de Shana Mendes après son couronnement de Miss France 2027. Au programme : un salaire "
+              "de cadre supérieur et un appartement parisien proche de l'Arc de Triomphe. Elle profite aussi d'une voiture "
+              "flambant neuve, d'une montre et d'un séjour dans les Caraïbes. Quel avantage te fait le plus rêver ?")
+    clip = "https://www.instagram.com/reel/Dg8QwS3x9l2/"
+    textes = ["Voici la nouvelle vie de Shana Mendes après son couronnement de Miss France 2027.",
+              "Au programme : un salaire de cadre supérieur et un appartement parisien proche de l'Arc de Triomphe.",
+              "Elle profite aussi d'une voiture flambant neuve, d'une montre et d'un séjour dans les Caraïbes. Quel avantage te fait le plus rêver ?"]
+    v = {"titre": "T", "script": script, "plans": [{"texte": t, "visuels": [{"x": clip}]} for t in textes]}
+    w = r.completer(json.loads(json.dumps(v)), "c1", {}, "actu", {"clips": [{"url": clip}], "articles": []}, "2099-01-01 19:30")
+    assert len(w["plans"]) == 3
+    assert sum(len(p["texte"].split()) for p in w["plans"]) == sum(len(t.split()) for t in textes)
+    assert r.mots_perdus(v, w) == []
+    # garde-fou : un lecteur qui perd des plans fait refuser la fiche
+    un = dict(w, plans=w["plans"][:1])
+    assert r.mots_perdus(v, un) and "mots livrés" in r.mots_perdus(v, un)[0]
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    monkeypatch.setattr(preuves, "reparer_ecran", lambda v, m: [])
+    monkeypatch.setattr(preuves, "a_l_ecriture", lambda v, m: [])
+    monkeypatch.setattr(variete_image, "a_l_ecriture", lambda v: [])
+    class R:
+        completer = staticmethod(lambda x, *a: dict(x, id="2026-12-19-x", plans=x["plans"][:1]))
+        creneau_pris = staticmethod(lambda *a: False)
+        mots_perdus = staticmethod(r.mots_perdus)
+    class Q:
+        controler = staticmethod(lambda x, vids: ([], []))
+    a = {"cid": "c1", "theme": "t", "mode": "actu", "matiere": {}, "creneau": "2099-01-01 19:30"}
+    refus = []
+    assert P._ranger(json.loads(json.dumps(v)), a, [], False, R, config, Q, refus, rid="c1-2099-01-01-1930") is None
+    assert refus and "mots livrés" in refus[0]
+
+
+def test_plans_ancres_texte_ecran_pas_une_perte():
+    """Contre-cas (stock du 18/12) : plans ancrés dont « texte » est un mot à l'écran ; un plan « ABONNE-TOI » hors script
+    retiré par completer n'est pas une perte de narration."""
+    from squabot import redacteur as r
+    livre = {"plans": [{"texte": "VIOLENCE", "a": "Personne n'osait"}, {"texte": "ABONNE-TOI", "a": "Abonne-toi pour"}]}
+    garde = {"plans": [{"texte": "VIOLENCE", "a": "Personne n'osait"}]}
+    assert r.mots_perdus(livre, garde) == []

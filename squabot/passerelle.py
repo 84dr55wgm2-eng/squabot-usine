@@ -1712,11 +1712,13 @@ def _ranger(v, a, vids, du_relais, r, config, qualite, refus=None, rid=None):
             a["creneau"] = libres[0]
         theme = config.themes().get(a["theme"], {})
         v.pop("id", None); auteur = v.pop("auteur", None)
+        livre = json.loads(json.dumps(v, ensure_ascii=False))
         v = r.completer(v, a["cid"], theme, a["mode"], a["matiere"], a["creneau"])
         from . import preuves, variete_image
         for f_ in preuves.reparer_ecran(v, a["matiere"]): print("  écran réparé", flush=True)
         bloq, _ = qualite.controler(v, vids)
-        bloq = list(bloq) + variete_image.a_l_ecriture(v) + preuves.a_l_ecriture(v, a["matiere"])
+        from .redacteur import mots_perdus
+        bloq = mots_perdus(livre, v) + list(bloq) + variete_image.a_l_ecriture(v) + preuves.a_l_ecriture(v, a["matiere"])
         if bloq:
             _noter_refus(rid, bloq)
             if refus is not None: refus.extend(bloq)

@@ -1670,6 +1670,20 @@ def negation_complete(v):
     return n
 
 
+def mots_perdus(livre, garde, seuil=0.9):
+    """18/12 (SCRIPT-ANCRES-1812) : → [défaut] si les plans gardés portent moins de `seuil` des mots de texte livrés dans les
+    plans (un lecteur qui jette des plans en silence ne fait plus passer une fiche tronquée)."""
+    # seuls les plans livrés SANS ancre portent la narration dans « texte » ; avec une ancre, « texte » est un mot à l'écran
+    # (un plan « ABONNE-TOI » hors script retiré n'est pas une perte : fiche 2026-12-16 Pereira)
+    narr = [str(p.get("texte") or "") for p in (livre.get("plans") or []) if isinstance(p, dict) and not p.get("a")]
+    tot = sum(len(t.split()) for t in narr)
+    restes = [str(p.get("texte") or "") for p in (garde.get("plans") or []) if isinstance(p, dict)]
+    kept = sum(len(t.split()) for t in narr if t in restes)
+    if tot and kept < seuil * tot:
+        return [f"plans perdus à la lecture : {kept} mots gardés sur {tot} mots livrés (moins de {int(seuil * 100)} %)"]
+    return []
+
+
 def completer(v, cid, theme, mode, matiere, creneau):
     """Champs fixes, nettoyage des plans (mots « a » retrouvés dans le script, débuts des clips dans la durée)."""
     from .voix import _norm
@@ -1685,6 +1699,9 @@ def completer(v, cid, theme, mode, matiere, creneau):
     for k, p in enumerate(v.get("plans") or []):
         if not isinstance(p, dict): continue
         cible = [_norm(x) for x in str(p.get("a", "")).split() if _norm(x)][:4]
+        if not cible and p.get("texte"):            # 18/12 (SCRIPT-ANCRES-1812) : plan livré sans ancre → placé par son texte
+            cible = [_norm(x) for x in str(p["texte"]).split() if _norm(x)][:4]
+            if cible: p["a"] = " ".join(str(p["texte"]).split()[:len(cible)])
         j = next((i for i in range(pos, len(mots)) if cible and mots[i:i + len(cible)] == cible), None)
         if k == 0 and j is None: j = 0; p["a"] = " ".join(script.split()[:3])
         if j is None: continue
