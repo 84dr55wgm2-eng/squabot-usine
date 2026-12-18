@@ -11489,7 +11489,7 @@ def test_auteur_du_clip_trie_a_la_source(tmp_path, monkeypatch):
     # branché à chaque entrée de clip du rédacteur (veille, recherches 𝕏 et TikTok, réserve), et les officiels passent d'abord
     src = inspect.getsource(redacteur.clips_actu)
     assert src.count("auteurs.refus(") >= 2 and "auteurs.rang(" in src
-    assert "auteurs.refus(" in inspect.getsource(redacteur.clips_disponibles)
+    assert inspect.getsource(redacteur.clips_disponibles).count("auteurs.refus(") >= 2       # réserve 𝕏 et Reddit
     for f in (monid.x_chercher, monid.tiktok_chercher, monid._tiktok_par_web):
         assert "auteurs.filtrer(" in inspect.getsource(f), f.__name__
     # le stock existant repasse le contrôle : un plan pris à une page de reprise = copie, défaut grave (jeté, pas corrigé)
@@ -11500,6 +11500,11 @@ def test_auteur_du_clip_trie_a_la_source(tmp_path, monkeypatch):
     assert copie and controle.grave_reel(copie[0]), bloq
     v["plans"][0]["visuels"][0]["x"] = "https://x.com/ChampionsLeague/status/1"
     assert not [b for b in qualite.controler(v)[0] if "page de reprise" in b]
+    # 18/12 : un post refusé cité seulement en source d'information (aucune image prise) n'est pas une copie
+    v["sources"] = ["https://x.com/lnstantFoot/status/9"]
+    assert not [b for b in qualite.controler(v)[0] if "page de reprise" in b]
+    # Reddit : l'adresse ne nomme pas l'auteur du clip → « reddit », refusé quand la liste privée le refuse
+    assert auteurs.pseudo("https://www.reddit.com/r/sports/comments/abc/x/") == "reddit" == auteurs.pseudo("https://v.redd.it/xyz")
 
 
 def test_auteurs_liste_privee_reelle():

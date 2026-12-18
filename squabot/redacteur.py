@@ -134,6 +134,7 @@ def clips_disponibles(cid, theme, utilises, regarder_reddit=4):
         for c in json.loads(veille[-1].read_text()).get("candidats", []):
             lien = c.get("lien") or ""
             if "reddit.com" not in lien or _cle(lien) in utilises: continue
+            if auteurs.refus({"url": lien, "texte": c.get("titre")}): continue    # 18/12 : auteur Reddit non lu = refusé
             vu, d = _vu(lien)
             if (vu is None or (not vu.get("medias") and vu.get("v", 1) < 2)) and n < regarder_reddit:   # 07/12 : 0 média → réessai yt-dlp
                 n += 1

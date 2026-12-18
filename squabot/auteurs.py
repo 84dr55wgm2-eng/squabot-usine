@@ -25,7 +25,10 @@ from . import config
 FICHIER = ("sources", "auteurs.yaml")
 _CACHE = {}
 
-_URL = re.compile(r"(?:x|twitter)\.com/@?([A-Za-z0-9_]+)/status|tiktok\.com/@([^/?#]+)|instagram\.com/(?!reel/|reels/|p/|tv/|stories/)([^/?#]+)")
+# 18/12 (Claude Chef) : une adresse Reddit ne nomme pas l'auteur du clip → pseudo « reddit », refusé par la liste privée
+# tant que l'auteur n'est pas lu
+_URL = re.compile(r"(?:x|twitter)\.com/@?([A-Za-z0-9_]+)/status|tiktok\.com/@([^/?#]+)|instagram\.com/(?!reel/|reels/|p/|tv/|stories/)([^/?#]+)"
+                  r"|(?:www\.|old\.|v\.)?(reddit)\.com/|(redd)\.it/")
 
 
 def pseudo(x):
@@ -37,6 +40,7 @@ def pseudo(x):
     if "/" in s:
         m = _URL.search(s)
         s = next((g for g in m.groups() if g), "") if m else ""
+        s = "reddit" if s == "redd" else s
     return s.lstrip("@").strip().lower()
 
 
@@ -121,9 +125,9 @@ def filtrer(posts, ecart=None, quoi="clips"):
 
 
 def clips_refuses(v):
-    """Adresses de clips d'une vidéo (plans, puis sources) dont l'auteur est refusé → [(adresse, raison)]."""
+    """Adresses des clips MONTÉS dans une vidéo (plans) dont l'auteur est refusé → [(adresse, raison)]. Un post cité
+    seulement en source d'information (`sources`, aucune image prise) n'est pas une copie."""
     urls = [str((w or {}).get("x") or "") for p in v.get("plans") or [] for w in (p.get("visuels") or [])]
-    urls += [str(s) for s in v.get("sources") or [] if isinstance(s, str)]
     out, vus = [], set()
     nom = bloquant_dans(f"{v.get('titre') or ''}\n{v.get('script') or ''}")
     clips = [u for u in urls if _URL.search(u)]
