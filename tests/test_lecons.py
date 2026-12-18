@@ -12155,6 +12155,18 @@ def test_passerelle_gemini_par_atelier_v2(tmp_path, monkeypatch):
     assert l.startswith("🔔 Gemini — SCRIPT-c1-2026-12-19-1300@1 | ") and l.endswith("\n") and l.count("\n") == 1
     assert "https://www.lequipe.fr/a" in l and "https://x.com/F1/status/9" in l and "[GEMINI-SCRIPT c1-2026-12-19-1300]" in l
     assert len(l) <= 2600
+    # l'existant : une demande déjà en attente (partie avant cette voie) reçoit sa ligne au passage suivant, une fois
+    monkeypatch.setattr(P, "ecrire", lambda *a, **k: None)
+    att = P.ATTENTE(); att.mkdir(parents=True, exist_ok=True)
+    (att / "c1-2026-12-20-0900.json").write_text(json.dumps({"cid": "c1", "matiere": mat, "creneau": "2026-12-20 09:00"}))
+    P.demander_script("c1", "t", "actu", mat, "2026-12-20 09:00", [])
+    P.demander_script("c1", "t", "actu", mat, "2026-12-20 09:00", [])
+    assert [t.split(" | ")[0] for _, t in envois] == ["🔔 Gemini — SCRIPT-c1-2026-12-19-1300@1", "🔔 Gemini — SCRIPT-c1-2026-12-20-0900@1"]
+    # balayage de la récolte : toute demande en attente à créneau futur reçoit sa ligne (une fois), jamais un créneau passé
+    (att / "c1-2099-01-01-0900.json").write_text(json.dumps({"cid": "c1", "matiere": mat, "creneau": "2099-01-01 09:00"}))
+    (att / "c1-2000-01-01-0900.json").write_text(json.dumps({"cid": "c1", "matiere": mat, "creneau": "2000-01-01 09:00"}))
+    P.atelier_en_retard(); P.atelier_en_retard()
+    assert [t.split(" | ")[0] for _, t in envois][2:] == ["🔔 Gemini — SCRIPT-c1-2099-01-01-0900@1"]
     # livraison lue dans le Doc Suite, en lecture seule
     suite = ("Note de Chef sans rapport\n[GEMINI-SCRIPT SCRIPT-c1-2026-12-19-1300@1]\n"
              '{"titre": "T", "script": "Antonelli prend le relais.", "plans": [{"visuels": [{"x": "https://x.com/F1/status/9"}]}]}\n'

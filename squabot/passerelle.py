@@ -1379,7 +1379,13 @@ def demander_script(cid, theme_id, mode, matiere, creneau, messages):
     """Clé API saturée : la demande d'écriture part dans le Doc ; une tâche Gemini du chat répond [GEMINI-SCRIPT]."""
     rid = f"{cid}-{creneau.replace(' ', '-').replace(':', '')}"
     d = ATTENTE(); d.mkdir(parents=True, exist_ok=True)
-    if (d / f"{rid}.json").exists(): return
+    if (d / f"{rid}.json").exists():
+        try:                                 # 18/12 (règle 9) : une demande partie avant la voie Atelier v2 la reçoit, une fois
+            from . import qualite
+            dem = json.loads((d / f"{rid}.json").read_text())
+            demander_atelier(rid, cid, dem.get("matiere") or matiere, qualite.fourchette_mots({"compte": cid}))
+        except Exception as ex: print("  Atelier Gemini v2 :", _court(ex, 120), flush=True)
+        return
     # 10/12 : Gemini ne lit que les ~24 000 derniers caractères du Doc ; 13 demandes de 10 000 car. empilées => ses
     # réponses « prompt tronqué par le bot » (refus). Au plus 3 demandes en attente à la fois, 6 000 car. chacune.
     en_attente = [f for f in d.glob("*.json") if not f.name.startswith("_")]
@@ -1570,6 +1576,8 @@ def _secours_formulaire(recus, archive):
 
 def scripts():
     """Récupère les [GEMINI-SCRIPT] du Doc, les complète et contrôle comme une écriture normale, et les range."""
+    try: atelier_en_retard()                  # 18/12 : demandes en attente sans ligne Atelier v2
+    except Exception as ex: print("  Atelier Gemini v2 (balayage) :", _court(ex, 120), flush=True)
     from . import config, qualite, redacteur as r
     vids = r.videos(); faits = []
     try: doc = lire()
@@ -1764,6 +1772,22 @@ def demander_atelier(rid, cid, matiere, bornes=None):
     e["atelier_le"] = dict(list(e["atelier_le"].items())[-300:]); _sauver_etat(e)
     print(f"  demande d'écriture posée en tête de l'Atelier Gemini v2 ({rid})", flush=True)
     return True
+
+
+def atelier_en_retard():
+    """Balayage (à chaque récolte) : une demande en attente à créneau futur, partie sans ligne Atelier v2, la reçoit."""
+    if not _etat().get("atelier_id") or not ATTENTE().is_dir(): return 0
+    from . import qualite
+    n, maint = 0, datetime.datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None)   # créneaux en heure de Paris
+    for f in sorted(ATTENTE().glob("*.json")):
+        if f.name.startswith("_") or f.stem in (_etat().get("atelier_envoyes") or []): continue
+        try:
+            dem = json.loads(f.read_text())
+            if datetime.datetime.strptime(str(dem.get("creneau")), "%Y-%m-%d %H:%M") <= maint: continue
+            n += demander_atelier(f.stem, dem.get("cid") or f.stem.split("-")[0], dem.get("matiere") or {},
+                                  qualite.fourchette_mots({"compte": dem.get("cid") or f.stem.split("-")[0]}))
+        except Exception as ex: print("  Atelier Gemini v2 (balayage) :", _court(ex, 120), flush=True)
+    return n
 
 
 def scripts_suite():
