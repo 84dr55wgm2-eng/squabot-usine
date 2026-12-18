@@ -711,7 +711,9 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             "html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}"
             "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}"
             ".petit{font:34px Mono,monospace;color:#39f5ff;letter-spacing:.2em;margin-bottom:14px}" + OUTILS_CSS + _css_portraits() + st["css"] + "</style></head><body>"
-            '<div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="30">'
+            # 18/12 (VIDEO-1S-1812@1) : sans data-duration, Kinetograph rend la durée des animations détectées, 1 s sans
+            # aucune : 6 vidéos sorties à 30 images. La racine porte la durée du fond.
+            f'<div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-fps="30" data-duration="{duree:.2f}">'
             f'<video id="fond" class="clip" src="fond.mp4" data-start="0" data-duration="{duree:.2f}" data-has-audio="true"></video>'
             + st["fixe"].format(marque=_e(marque.upper()), etiquette=_e(etiquette)) + "".join(corps)
             + '</div><script src="gsap.min.js"></script>' + ('<script src="SplitText.min.js"></script>' if st.get("split") else "") + '<script>' + "\n".join(js) + "</script></body></html>")

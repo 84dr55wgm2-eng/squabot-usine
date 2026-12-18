@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12352,3 +12352,26 @@ def test_demande_gemini_jamais_vide(tmp_path, monkeypatch):
     assert envois == []
     assert P.demander_atelier("c1-2026-12-19-2100", "c1", {"sujet": "S", "articles": [{"titre": "a", "lien": "https://a.fr/1"}]})
     assert len(envois) == 1
+
+
+def test_habillage_declare_sa_duree():
+    """18/12 (VIDEO-1S-1812@1, cause) : la racine de la composition n'avait pas data-duration ; Kinetograph prend alors la
+    durée des animations GSAP qu'il détecte, et 1 s s'il n'en voit aucune (« 1 second with none », kinetograph
+    dist/hyperframes/plan.js). 6 vidéos sont sorties à 30 images. La racine porte la durée du fond ; vérifié avec
+    `kinetograph compositions` quand l'outil est installé."""
+    import re, shutil, subprocess, json as _j
+    from pathlib import Path
+    from squabot import habillage_html as h
+    html = h.composition({"id": "t"}, [], [{"_debut": 0, "_fin": 22.02}], 22.02, "viral")
+    racine = re.search(r'<div id="root"[^>]*>', html).group(0)
+    assert 'data-duration="22.02"' in racine
+    k = Path(h.__file__).resolve().parent.parent / "habillage/node_modules/kinetograph/dist/cli.js"
+    if k.exists() and shutil.which("node"):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "index.html").write_text(html)
+            for f in ("gsap.min.js", "SplitText.min.js"):
+                shutil.copy(k.parents[2] / "gsap/dist" / f, Path(d) / f)
+            r = subprocess.run(["node", str(k), "compositions", str(Path(d) / "index.html"), "--json"], capture_output=True, text=True, timeout=120)
+            c = _j.loads(r.stdout)["compositions"][0]
+            assert c["durationInFrames"] == round(22.02 * 30)
