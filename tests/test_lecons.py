@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11571,6 +11571,65 @@ def test_ayants_droit_bloquants_sans_retrait_du_publie(tmp_path, monkeypatch):
     lire = lambda vid: json.loads((tmp_path / "v" / vid / "video.json").read_text())
     assert retires == ["Ya-venir"] and lire("a-venir")["statut"] == "rejete"
     assert lire("en-ligne")["statut"] == "envoyee" and lire("en-ligne")["youtube_id"] == "Yen-ligne"
+
+
+def test_retenue_droits_echec_ferme(tmp_path, monkeypatch):
+    """18/12 (RETENUE-DROITS-1812@1, demande de Chat vérifiée par Vigie, PR 1 #7831220505) : un recontrôle qui plantait
+    donnait « aucun défaut » et la vidéo sortait ; une liste d'auteurs absente laissait tout passer. Pour les DROITS et
+    les SOURCES, l'échec est FERMÉ : la vidéo passe « retenue » (motif, réversible : ni jetée ni retirée), combler prend la
+    suivante, et elle redevient publiable dès que son contrôle passe."""
+    import datetime as _dt
+    from squabot import auteurs, config, publier, qualite
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setattr(publier, "VIDEOS", tmp_path / "v")
+    auteurs._CACHE.clear()
+    clip = {"id": "c", "compte": "c1", "statut": "prete", "date_prevue": "2026-12-18 19:00", "titre": "But", "script": "Quel but.",
+            "plans": [{"visuels": [{"x": "https://x.com/lequipe/status/2", "debut": 0}]}]}
+    def ecrire(v):
+        (tmp_path / "v" / v["id"]).mkdir(parents=True, exist_ok=True)
+        f = tmp_path / "v" / v["id"] / "video.json"; f.write_text(json.dumps(v)); return f
+    # 1. liste des auteurs absente : droits non prouvés → retenue (et non « aucun défaut »)
+    f = ecrire(clip)
+    assert "non prouv" in auteurs.preuve_manquante(clip)
+    ok, _ = publier.verifier_droits(f, json.loads(f.read_text()))
+    v = json.loads(f.read_text())
+    assert not ok and v["statut"] == "retenue" and v["retenue"]["statut_avant"] == "prete" and "rejet" not in v
+    # 2. la liste revient : la retenue se libère au passage suivant
+    _prive_auteurs(tmp_path); auteurs._CACHE.clear()
+    ok, bloq = publier.verifier_droits(f, v)
+    v = json.loads(f.read_text())
+    assert ok and v["statut"] == "prete" and "retenue" not in v
+    # 3. un recontrôle qui plante ne vaut jamais accord
+    monkeypatch.setattr(qualite, "controler", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("panne")))
+    ok, _ = publier.verifier_droits(f, v)
+    v = json.loads(f.read_text())
+    assert not ok and v["statut"] == "retenue" and "indisponible" in v["retenue"]["motif"]
+    monkeypatch.undo()
+    # 4. un clip externe sans auteur lisible
+    sans = {**clip, "id": "s", "plans": [{"visuels": [{"x": "https://x.com/i/status/9", "debut": 0}]}]}
+    monkeypatch.setattr(config, "RACINE", tmp_path); auteurs._CACHE.clear()
+    assert "sans auteur" in auteurs.preuve_manquante(sans)
+    assert auteurs.preuve_manquante({**clip, "plans": [{"visuels": [{"x": "img.png"}]}]}) == ""      # pas de clip externe
+
+
+def test_retenue_qui_vide_le_jour_alerte(tmp_path, monkeypatch):
+    """Garde-fou contre le jour vide : si les retenues laissent une chaîne sans aucune vidéo aujourd'hui, une alerte part
+    (une ligne sur la PR 1, une fois par chaîne et par jour) au lieu de publier sans preuve."""
+    import datetime as _dt
+    from squabot import config, publier
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setattr(publier, "VIDEOS", tmp_path / "v")
+    (tmp_path / "v" / "r").mkdir(parents=True)
+    (tmp_path / "v" / "r" / "video.json").write_text(json.dumps({"id": "r", "compte": "c1", "statut": "retenue",
+        "date_prevue": "2026-12-18 19:00", "retenue": {"motif": "droits non prouvés", "statut_avant": "prete"}}))
+    postes = []
+    monkeypatch.setattr(publier, "_poster_alerte", lambda texte: postes.append(texte) or True)
+    maintenant = _dt.datetime(2026, 12, 18, 10, 0, tzinfo=publier.PARIS)
+    assert publier.alerter_retenues(maintenant, []) == ["c1"]
+    assert len(postes) == 1 and "c1" in postes[0] and "retenue" in postes[0].lower()
+    assert publier.alerter_retenues(maintenant, []) == [] and len(postes) == 1          # une fois par jour
+    # une vidéo prête couvre le jour : pas d'alerte
+    (tmp_path / "data" / "analyse" / "retenues_alertes.json").unlink()
+    pretes = [(tmp_path / "v" / "p", {"id": "p", "compte": "c1", "statut": "prete", "date_prevue": "2026-12-18 21:00"})]
+    assert publier.alerter_retenues(maintenant, pretes) == []
 
 
 def test_cartouches_de_la_da_branches(tmp_path, monkeypatch):

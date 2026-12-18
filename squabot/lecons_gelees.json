@@ -4828,5 +4828,16 @@
   "motif": "ayant droit qui bloque dans le monde entier",
   "depuis": "2026-12-18 01:10",
   "statut": "reglee"
+ },
+ "retenue-droits-echec-ferme": {
+  "id": "retenue-droits-echec-ferme",
+  "date": "2026-12-18",
+  "symptome": "dans publier, un recontrôle qui plantait donnait « aucun défaut » et la vidéo sortait ; une liste d'auteurs absente ou illisible laissait passer tous les clips (demande de Chat vérifiée par Vigie, PR 1",
+  "regle": "pour les droits et les sources, l'échec est FERMÉ ; contrôle indisponible n'est jamais un accord ; la vidéo passe « retenue » avec son motif (ni jetée ni retirée), combler prend la suivante, elle redevient publiable quand son contrôle passe ; si les retenues vident le jour d'une chaîne, une alerte part sur la PR 1 au lieu de publier sans preuve",
+  "garde": "publier.verifier_droits (statut retenue réversible), auteurs.preuve_manquante (liste absente, clip sans auteur, panne), publier.alerter_retenues ; tests test_retenue_droits_echec_ferme et test_retenue_qui_vide_le_jour_alerte",
+  "etape": "publication",
+  "motif": "contr[ôo]le indisponible|droits (des clips )?non prouv",
+  "depuis": "2026-12-18 02:10",
+  "statut": "reglee"
  }
 }

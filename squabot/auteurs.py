@@ -50,9 +50,10 @@ def listes():
     f = racine.joinpath(*FICHIER)
     cle = (str(racine), f.stat().st_mtime if f.exists() else None)
     if _CACHE.get("cle") == cle: return _CACHE["listes"]
+    indisponible = not f.exists()
     try: d = (yaml.safe_load(f.read_text()) or {}) if f.exists() else {}
     except Exception as e:
-        print(f"  {'/'.join(FICHIER)} illisible ({str(e)[:80]}) : tri par auteur sans liste", flush=True); d = {}
+        print(f"  {'/'.join(FICHIER)} illisible ({str(e)[:80]}) : tri par auteur sans liste", flush=True); d = {}; indisponible = True
     def motifs(cle):
         out = []
         for m in d.get(cle) or []:
@@ -71,7 +72,7 @@ def listes():
     l = {"bloquants": bloquants, "evenements": evenements,
          "acceptes": {pseudo(p) for p in d.get("acceptes") or []} - {""},
          "refuses": {pseudo(p) for p in d.get("refuses") or []} - {""},
-         "motifs": motifs("motifs_refuses"), "alertes": motifs("motifs_alerte")}
+         "motifs": motifs("motifs_refuses"), "alertes": motifs("motifs_alerte"), "indisponible": indisponible}
     _CACHE.update(cle=cle, listes=l)
     return l
 
@@ -140,3 +141,22 @@ def clips_refuses(v):
         r = refus(u)
         if r: out.append((u, r))
     return out
+
+
+_SANS_AUTEUR = {"", "i", "status", "web", "intent", "home", "search"}
+
+
+def preuve_manquante(v):
+    """18/12 (RETENUE-DROITS-1812@1, échec FERMÉ) : raison pour laquelle les droits des clips MONTÉS dans `v` ne sont pas
+    prouvés, ou "". Liste des auteurs absente ou illisible, clip externe sans auteur lisible, ou contrôle en panne :
+    la vidéo ne sort pas (publier la met « retenue »). Une vidéo sans clip externe n'a rien à prouver ici."""
+    try:
+        urls = [str((w or {}).get("x") or "") for p in v.get("plans") or [] for w in (p.get("visuels") or [])]
+        clips = [u for u in urls if _URL.search(u)]
+        if not clips: return ""
+        if listes().get("indisponible"): return "liste des auteurs absente ou illisible : droits des clips non prouvés"
+        for u in clips:
+            if pseudo(u) in _SANS_AUTEUR: return f"clip {u} sans auteur prouvé : droits non prouvés"
+        return ""
+    except Exception as e:
+        return f"contrôle des auteurs indisponible ({type(e).__name__}) : droits non prouvés"
