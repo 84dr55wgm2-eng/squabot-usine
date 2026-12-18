@@ -11805,6 +11805,15 @@ def test_sujet_tire_d_une_prise_disponible(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "articles", lambda q, n=3: list(deux))
     monkeypatch.setattr(R, "clips_disponibles", lambda *a, **k: [clip(5)])
     assert R.prise_disponible({}, "c1", {}, {"clips_mini": 2}, set(), maintenant=now) is None
+    # passage réel 50320889588 : un pseudo (« Ruthee ») ou un rôle (« Equipe Blanc ») pris pour une personne. Un nom
+    # n'est gardé que si 2 sites indépendants le citent ; un sujet sans nom confirmé est écarté.
+    monkeypatch.setattr(R, "clips_disponibles", lambda *a, **k: [clip(5)])
+    monkeypatch.setattr(dossier, "sujet_des_clips", lambda cl: "Ruthee, Mbappé : doublé")
+    m = R.prise_disponible({}, "c1", {}, {}, set(), maintenant=now)
+    assert m and m["sujet"] == "Mbappé : doublé"
+    monkeypatch.setattr(dossier, "sujet_des_clips", lambda cl: "Ruthee : on va zoblazoter")
+    assert R.prise_disponible({}, "c1", {}, {}, set(), maintenant=now) is None
+    assert "equipe" in dossier.ROLES and "défenseur" in dossier.ROLES and "membre" in dossier.ROLES
     # les marques « pas de clip » posées sous les anciennes règles ne bloquent plus le sujet
     f = tmp_path / "data" / "analyse" / "sujets_rates" / "c1.json"; f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({R._rate_cle("Mbappé doublé"): {"raison": "clip", "le": now.isoformat(), "v": 2}}))

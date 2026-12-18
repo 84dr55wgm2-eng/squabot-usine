@@ -2091,6 +2091,14 @@ def prise_disponible(e, cid, compte, theme, utilises, trop=(), maintenant=None, 
         arts = articles(sj.split(" : ")[0], 3)
         if len(S.origines(arts)) < 2:
             print(f"  prise {o['url']} : moins de 2 sites indépendants pour « {sj[:60]} »", flush=True); continue
+        # un pseudo ou un rôle pris pour une personne (passage 50320889588 : « Ruthee », « Equipe Blanc ») : un nom n'est
+        # gardé que si deux sites indépendants le citent ; sans nom confirmé, pas de sujet
+        noms, _, reste = sj.partition(" : ")
+        textes = [" ".join([str(a.get("titre") or ""), str(a.get("texte") or "")]) for _, a in S.origines(arts)]
+        bons = S._confirmes([n.strip() for n in noms.split(",") if n.strip()], textes)
+        if not bons:
+            print(f"  prise {o['url']} : aucun nom confirmé par 2 sites", flush=True); continue
+        sj = ", ".join(bons) + (" : " + reste if reste else "")
         mots = mots_distinctifs(sj, arts)
         if mots and not rapport(mots, o): continue
         autres = [x for x in reserve if x is not o and _cle(x["url"]) not in utilises and (not mots or rapport(mots, x))

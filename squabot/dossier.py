@@ -26,7 +26,8 @@ def _reactions(clips, n=8):
 
 
 ROLES = {"journaliste", "traducteur", "staff", "animateur", "animatrice", "arbitre", "intervieweur", "cameraman", "caméraman", "commentateur",
-         "survivants", "supporter", "supporters", "joueur", "joueurs", "public", "narrateur", "présentateur", "presentateur", "homme", "femme"}
+         "survivants", "supporter", "supporters", "joueur", "joueurs", "public", "narrateur", "présentateur", "presentateur", "homme", "femme",
+         "equipe", "équipe", "team", "défenseur", "defenseur", "attaquant", "gardien", "membre", "entourage", "camp"}
 GENERIQUE = ("le ", "la ", "l'", "l’", "les ", "un ", "une ", "des ", "the ", "a ", "an ")
 
 
