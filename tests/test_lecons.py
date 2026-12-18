@@ -12140,7 +12140,11 @@ def test_passerelle_gemini_par_atelier_v2(tmp_path, monkeypatch):
     from squabot import config, passerelle as P
     monkeypatch.setattr(config, "RACINE", tmp_path)
     P.ETAT().parent.mkdir(parents=True, exist_ok=True)
-    P._sauver_etat({"atelier_id": "DOC-ATELIER", "suite_id": "DOC-SUITE"})
+    # 18/12 (passage 50349472039) : les identifiants mis dans l'état de la passerelle étaient effacés par ses propres
+    # passages (fichier réécrit en entier) : ils vivent dans un réglage privé stable
+    (tmp_path / "sources").mkdir(exist_ok=True)
+    (tmp_path / "sources" / "passerelle.yaml").write_text("atelier_id: DOC-ATELIER\nsuite_id: DOC-SUITE\n")
+    P._sauver_etat({"autre": 1})                               # un passage qui réécrit l'état ne change rien
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "essai")
     envois = []
     monkeypatch.setattr(P, "_inserer_en_tete", lambda doc, texte: envois.append((doc, texte)))

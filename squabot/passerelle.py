@@ -1727,10 +1727,27 @@ ORDRE = ("sujets", "script", "effets", "question_chaine")
 # --- 18/12 (Chef) : chat Gemini muet depuis le 16/12, l'ancien Doc des réponses est plein. Nouvelle voie : une ligne
 # « 🔔 Gemini — SCRIPT-<id>@1 | … » en tête du Doc « Atelier Gemini v2 » (Gemini Boucle la route vers SCENARISTE, le
 # script e-mail le réveille en ~1 min), livraison [GEMINI-SCRIPT <id>] … [/GEMINI-SCRIPT] dans le Doc « Suite », lu en
-# LECTURE SEULE (ce Doc sert à d'autres échanges : jamais d'effacement). Identifiants des deux Docs : état privé
+# LECTURE SEULE (ce Doc sert à d'autres échanges : jamais d'effacement). Identifiants des deux Docs : réglage privé
 # (atelier_id, suite_id), jamais ici ni dans un journal.
 ATELIER_LIGNE_MAX = 2500
 BLOC_SUITE = re.compile(r"\[GEMINI-SCRIPT\s+([^\]\s]+)\s*\](.*?)\[/GEMINI-SCRIPT\]", re.S)
+
+
+def _reglage():
+    """sources/passerelle.yaml (privé, stable) : atelier_id, suite_id. Pas l'état de la passerelle, réécrit en entier à
+    chaque passage (les deux clés y ont été effacées une heure après avoir été posées)."""
+    import yaml
+    f = __import__("squabot.config", fromlist=["RACINE"]).RACINE / "sources" / "passerelle.yaml"
+    try: return yaml.safe_load(f.read_text()) or {} if f.exists() else {}
+    except Exception: return {}
+
+
+ENVOYES = lambda: __import__("squabot.config", fromlist=["RACINE"]).RACINE / "data" / "analyse" / "atelier_envoyes.json"
+
+
+def _envoyes():
+    try: return json.loads(ENVOYES().read_text())
+    except Exception: return {}
 
 
 def _inserer_en_tete(doc, texte):
@@ -1762,25 +1779,25 @@ def ligne_atelier(rid, cid, matiere, bornes):
 
 def demander_atelier(rid, cid, matiere, bornes=None):
     """Au plus une ligne par créneau. Jamais bloquant : une panne laisse la demande aux autres voies."""
-    e = _etat(); faits = e.get("atelier_envoyes") or []
-    if not e.get("atelier_id") or rid in faits or not os.environ.get("GOOGLE_CLIENT_ID"): return False
-    try: _inserer_en_tete(e["atelier_id"], ligne_atelier(rid, cid, matiere, bornes))
+    doc = _reglage().get("atelier_id")
+    if not doc or rid in _envoyes() or not os.environ.get("GOOGLE_CLIENT_ID"): return False
+    try: _inserer_en_tete(doc, ligne_atelier(rid, cid, matiere, bornes))
     except (Exception, SystemExit) as ex:
         print("  Atelier Gemini v2 injoignable :", _court(ex, 120), flush=True); return False
-    e = _etat(); e["atelier_envoyes"] = ((e.get("atelier_envoyes") or []) + [rid])[-300:]
-    e.setdefault("atelier_le", {})[rid] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    e["atelier_le"] = dict(list(e["atelier_le"].items())[-300:]); _sauver_etat(e)
+    env = _envoyes(); env[rid] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    ENVOYES().parent.mkdir(parents=True, exist_ok=True)
+    ENVOYES().write_text(json.dumps(dict(list(env.items())[-300:]), ensure_ascii=False, indent=1))
     print(f"  demande d'écriture posée en tête de l'Atelier Gemini v2 ({rid})", flush=True)
     return True
 
 
 def atelier_en_retard():
     """Balayage (à chaque récolte) : une demande en attente à créneau futur, partie sans ligne Atelier v2, la reçoit."""
-    if not _etat().get("atelier_id") or not ATTENTE().is_dir(): return 0
+    if not _reglage().get("atelier_id") or not ATTENTE().is_dir(): return 0
     from . import qualite
     n, maint = 0, datetime.datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None)   # créneaux en heure de Paris
     for f in sorted(ATTENTE().glob("*.json")):
-        if f.name.startswith("_") or f.stem in (_etat().get("atelier_envoyes") or []): continue
+        if f.name.startswith("_") or f.stem in _envoyes(): continue
         try:
             dem = json.loads(f.read_text())
             if datetime.datetime.strptime(str(dem.get("creneau")), "%Y-%m-%d %H:%M") <= maint: continue
@@ -1794,7 +1811,7 @@ def scripts_suite():
     """Les livraisons [GEMINI-SCRIPT id] … [/GEMINI-SCRIPT] du Doc « Suite » → lignes « [GEMINI-SCRIPT] {json avec id} ».
     Lecture seule. Un script en texte libre devient {"id", "script"} (le rédacteur le complète et le contrôle)."""
     from .llm import extraire_json
-    i = _etat().get("suite_id")
+    i = _reglage().get("suite_id")
     if not i or not os.environ.get("GOOGLE_CLIENT_ID"): return []
     try: txt = _lire_studio(i).get("txt", "")
     except (Exception, SystemExit) as ex:
