@@ -4861,5 +4861,16 @@
   "motif": "recherche d'articles incomplète",
   "depuis": "2026-12-18 08:45",
   "statut": "reglee"
+ },
+ "gdelt-reessaie-apres-429-et-refus-factice-reecrit": {
+  "id": "gdelt-reessaie-apres-429-et-refus-factice-reecrit",
+  "date": "2026-12-18",
+  "symptome": "GDELT répondait 429 à chaque appel depuis GitHub, le rédacteur perdait sa 2e source d'articles ; un secours IA rendait un refus de gabarit (le mot reason) et le créneau était abandonné ; aucune vidéo écrite",
+  "regle": "un 429 de GDELT est réessayé une fois après 8 s ; un refus d'IA d'un seul mot de gabarit est une réponse illisible, on redemande au lieu d'abandonner le créneau",
+  "garde": "redacteur._articles_gdelt (nouvel essai), redacteur.refus_factice ; test test_gdelt_reessaie_apres_429_et_refus_factice_reecrit",
+  "etape": "redaction",
+  "motif": "refus factice de",
+  "depuis": "2026-12-18 09:45",
+  "statut": "reglee"
  }
 }

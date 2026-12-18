@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11742,3 +11742,27 @@ def test_panne_de_recherche_n_est_pas_un_sujet_rate(monkeypatch, tmp_path):
     assert redacteur.articles("Kai Cenat Mercedes") == [] and not redacteur.recherche_incomplete()
     assert redacteur.sujet_sans_articles("c1", "Kai Cenat Mercedes") is True
     assert redacteur.deja_rate("c1", "Kai Cenat Mercedes") == "articles"
+
+
+def test_gdelt_reessaie_apres_429_et_refus_factice_reecrit(monkeypatch, tmp_path):
+    """18/12 : GDELT répondait 429 à chaque appel depuis GitHub (une requête par 5 s et par adresse) et le rédacteur
+    perdait sa 2e source d'articles ; un secours IA rendait {"refus": "reason"} et le créneau était abandonné.
+    GDELT est réessayé une fois après un 429 ; un refus factice (un mot de gabarit) est traité comme une réponse illisible."""
+    from squabot import redacteur
+    import urllib.error
+    appels = []
+    class R:
+        def read(self): return b'{"articles": []}'
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    def urlopen(req, timeout=0):
+        appels.append(1)
+        if len(appels) == 1: raise urllib.error.HTTPError("u", 429, "Too Many Requests", {}, None)
+        return R()
+    monkeypatch.setattr(redacteur.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(redacteur.time, "sleep", lambda s: None)
+    redacteur._GDELT_T[0] = 0.0; redacteur._INCOMPLETE[0] = False
+    redacteur._articles_gdelt("Kai Cenat Mercedes", 2)
+    assert len(appels) >= 2 and not redacteur.recherche_incomplete()
+    assert redacteur.refus_factice({"refus": "reason"}) and redacteur.refus_factice({"refus": "raison"})
+    assert not redacteur.refus_factice({"refus": "clip sans rapport avec le sujet"}) and not redacteur.refus_factice({})

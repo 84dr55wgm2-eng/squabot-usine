@@ -690,6 +690,12 @@ def articles(sujet, n=3):
 _INCOMPLETE = [False]
 
 
+def refus_factice(v):
+    """Un « refus » d'IA qui n'est qu'un mot de gabarit (reason, raison, motif…) : réponse illisible, pas un vrai refus."""
+    r = str((v or {}).get("refus") or "").strip().strip(".…").lower()
+    return bool(r) and (len(r.split()) <= 1 and len(r) < 16)
+
+
 def recherche_incomplete():
     """Vrai si la dernière recherche d'articles n'a pas pu interroger toutes ses sources."""
     return _INCOMPLETE[0]
@@ -731,12 +737,17 @@ def _gdelt_lire(mots, sujet, n, deja, lectures, tous, out, lus):
     for langue in (" sourcelang:french", ""):
         url = GDELT + urllib.parse.urlencode({"query": " ".join(mots) + langue, "mode": "ArtList", "maxrecords": 15,
                                               "format": "json", "timespan": "7d", "sort": "HybridRel"})
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
-                d = json.loads(r.read().decode("utf-8", "replace") or "{}")
-        except Exception as e:
-            _INCOMPLETE[0] = True
-            print("  gdelt :", str(e)[:100], flush=True); return out
+        d = None
+        for essai in (1, 2):                   # 18/12 : 429 fréquent depuis GitHub (1 requête / 5 s / adresse) → 1 nouvel essai
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
+                    d = json.loads(r.read().decode("utf-8", "replace") or "{}")
+                break
+            except Exception as e:
+                if essai == 1 and "429" in str(e):
+                    time.sleep(8); continue
+                _INCOMPLETE[0] = True
+                print("  gdelt :", str(e)[:100], flush=True); return out
         for a in d.get("articles") or []:
             lien = a.get("url") or ""
             if not lien or lien in deja or any(o["lien"] == lien for o in out): continue
@@ -1237,6 +1248,8 @@ def ecrire(cid, compte, theme, mode, matiere, creneau, vids, essais=2, passerell
                 demander_script(cid, compte.get("theme"), mode, matiere, creneau, messages)
             except Exception as e2: print("  secours passerelle :", str(e2)[:200], flush=True)
             return None
+        if refus_factice(v):                    # 18/12 : {"refus": "reason"} d'un secours = gabarit recopié, pas un refus
+            print(f"  refus factice de {qui} ({str(v['refus'])[:20]}), nouvel essai", flush=True); continue
         if v.get("refus"):
             print(f"  refusé par {qui} : {str(v['refus'])[:150]}", flush=True); return None
         v = completer(v, cid, theme, mode, matiere, creneau)
