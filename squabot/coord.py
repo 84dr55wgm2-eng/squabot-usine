@@ -1,19 +1,38 @@
 """Coordinateur en OMBRE (COORD-OMBRE-1812@1, Chef 18/12 ; créateur : « que chacun connaisse son rôle… une planète qui
-s'auto-régule »). LECTURE SEULE du registre canonique (organisation/FILE-TRAVAIL.md, tenu par Dot) : il calcule, pour
-chaque membre, ses cartes prêtes, prises, bloquées, sa dernière livraison et son état, et écrit l'ANNUAIRE à côté
-(organisation/ANNUAIRE.md + annuaire.json). Il n'écrit jamais dans le registre. Les canaux d'entrée viennent du fichier
-privé organisation/annuaire-canaux.json (membre → canal) ; les formules de priorité (Chat, ALGO-PILOTE-1812@1) se
-branchent dans `etat_membre`.
+s'auto-régule »). LECTURE SEULE du registre canonique (organisation/FILE-TRAVAIL.md, tenu par Dot) et des guichets
+(commentaires des PR 1, 2 et 4) : il calcule les six décisions de Chat (ALGO-PILOTE-1812@1, PR 4 #7830276122 : priorité,
+attribution, relance, alimentation, métronome, retour au cap) et écrit à côté l'ANNUAIRE vivant (organisation/ANNUAIRE.md
++ annuaire.json) et ses PROPOSITIONS, chacune avec une clé unique. Il n'écrit jamais dans le registre et n'envoie rien :
+un seul écrivain appliquera les transitions après validation (Chat). Une donnée absente reste inconnue.
 
-    python -m squabot coord        # rend l'annuaire dans les données privées
+    python -m squabot coord                 # un passage (registre + guichets si un jeton est là)
+    python -m squabot coord --veiller 21000 # veille : un passage dès qu'un guichet ou le registre change
 """
-import datetime as dt, json, re
+import datetime as dt, hashlib, json, math, os, re, subprocess, time
 from collections import Counter
+from pathlib import Path
 
+SCHEMA = "annuaire/2"
 REGISTRE = ("organisation", "FILE-TRAVAIL.md")
 CANAUX = ("organisation", "annuaire-canaux.json")
-ETATS = ("PRÊT", "PRIS", "FAIT", "BLOQUÉ", "INTERROMPU", "RÉSERVE", "EN FILE")
+ETAT = ("organisation", "coord-etat.json")
+GARANTIE = ("data", "analyse", "garantie.json")
+GUICHETS = (1, 2, 4)
+CIBLES_CHAT = {"rapide": 3, "profond": 2}               # Chat : 3 rapides + 2 profondes prenables
+SANS_HISTOIRE = dt.timedelta(minutes=5)
 _ETAT = re.compile(r"^\s*(PRÊT|PRIS|FAIT|BLOQUÉ|INTERROMPU|RÉSERVE|EN FILE)\b", re.I)
+_CLASSE = re.compile(r"\bP([012])\b")
+PARIS = dt.timezone(dt.timedelta(hours=1))
+# préfixes des guichets → (membre, sorte) ; sorte = signal | prise | livre | bloque | progres
+_MOTIFS = [
+    (re.compile(r"^🔔 Dot — ([^\s|]+)"), "Dot", "signal"),
+    (re.compile(r"^\**\s*Dot \| ([^\s|*]+) \| ([^|*\n]+)"), "Dot", None),
+    (re.compile(r"^⚠️ Dot → ([^\s|:]+)"), "Dot", "progres"),
+    (re.compile(r"^CLAUDE \| ([^\s|]+)"), "Chat", "signal"),
+    (re.compile(r"^ACK-CLAUDE \| ([^\s|]+) \| pris"), "Chat", "prise"),
+    (re.compile(r"^CHAT \| ([^\s|]+) \| ([^|\n]+)"), "Chat", None),
+    (re.compile(r"^RELAIS-GEMINI \| ([^\s|]+) \| ([^\s|]+)"), "Gemini", "progres"),
+]
 
 
 def _cellules(ligne):
@@ -37,57 +56,373 @@ def cartes(texte):
     return out
 
 
-def etat_membre(m):
-    """travail (une carte prise) > bloqué > inactif (des cartes prêtes, aucune prise : le signal n'a pas sonné) > repos."""
-    if m["en_cours"]: return "travail"
-    if m["bloquees"]: return "bloqué"
-    if m["pretes"]: return "inactif"
-    return "repos"
+def _t(x):
+    if isinstance(x, dt.datetime): return x
+    return dt.datetime.fromisoformat(str(x).replace("Z", "+00:00"))
 
 
-def annuaire(cs, canaux=None):
+def _iso(t):
+    return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ") if t else None
+
+
+def evenements(lignes):
+    """[(pr, créé_le, texte)] des guichets → [{t, pr, membre, id, sorte}] (texte libre ignoré), triés par heure."""
+    out = []
+    for pr, quand, texte in lignes:
+        corps = str(texte or "").lstrip()
+        for rx, membre, sorte in _MOTIFS:
+            g = rx.match(corps)
+            if not g: continue
+            s = sorte
+            if s is None:
+                e = g.group(2).strip().upper()
+                s = ("livre" if e.startswith("LIVR") else "bloque" if e.startswith("BLOQU")
+                     else "prise" if e.startswith(("PRIS", "ACK")) else "progres")
+            qui = f"Gemini {g.group(2)}" if membre == "Gemini" else membre
+            out.append({"t": _t(quand), "pr": pr, "membre": qui, "id": g.group(1), "sorte": s})
+            break
+    return sorted(out, key=lambda e: e["t"])
+
+
+def score(echeance_h, valeur, attente_h, cout_min):
+    """Score de Chat = (3U + 2V + A) / C. U : échéance dépassée mais utile 5, ≤ 2 h 4, ≤ 6 h 3, ≤ 24 h 2, sinon 0 ;
+    A = min(4, attente // 6 h) ; C = max(1, ⌈coût / 15 min⌉), 30 min par défaut."""
+    if echeance_h is None: u = 0
+    elif echeance_h < 0: u = 5
+    elif echeance_h <= 2: u = 4
+    elif echeance_h <= 6: u = 3
+    elif echeance_h <= 24: u = 2
+    else: u = 0
+    a = min(4, int((attente_h or 0) // 6))
+    c = max(1, math.ceil((cout_min or 30) / 15))
+    return (3 * u + 2 * valeur + a) / c
+
+
+def _reponses(ev, membre):
+    """Délais signal → première réponse (prise, livraison, blocage, progrès) de ce membre, par carte."""
+    sig, d = {}, []
+    for e in ev:
+        if e["membre"] != membre: continue
+        if e["sorte"] == "signal": sig[e["id"]] = e["t"]
+        elif e["id"] in sig: d.append(e["t"] - sig.pop(e["id"]))
+    return d
+
+
+def seuil_relance(ev, membre):
+    """max(2 min, 2 × p95 des délais signal → prise de la voie) ; sans historique : 5 min."""
+    d = sorted(_reponses(ev, membre))
+    if not d: return SANS_HISTOIRE
+    p95 = d[max(0, math.ceil(0.95 * len(d)) - 1)]
+    return max(dt.timedelta(minutes=2), 2 * p95)
+
+
+def _cite(cid, texte):
+    return re.search(r"(?<![\w-])" + re.escape(cid) + r"(?![\w@])", texte or "") is not None
+
+
+def _classe(c):
+    m = _CLASSE.search(f"{c['role']} {c['detail']}")
+    return int(m.group(1)) if m else None
+
+
+def calculer(cs, ev, maintenant, etat, canaux=None, garantie=None):
+    """Les six décisions sur l'état courant. `etat` (mémoire entre passages) est mis à jour en place."""
     canaux = canaux or {}
+    maintenant = _t(maintenant)
+    vu = etat.setdefault("vu", {}); prises = etat.setdefault("prises", []); durees = etat.setdefault("durees", {})
+    for c in cs:
+        a = vu.get(c["id"])
+        if a and a["etat"] == c["etat"]: continue
+        if a and c["etat"] == "PRIS":                    # une prise observée (pas une carte vue pour la 1re fois)
+            prises.append({"id": c["id"], "p0": _classe(c) == 0, "t": maintenant.isoformat()})
+        if a and a["etat"] == "PRIS" and c["etat"] == "FAIT":
+            k = c["role"] or "?"
+            durees[k] = (durees.get(k, []) + [round((maintenant - _t(a["depuis"])).total_seconds() / 60)])[-30:]
+        vu[c["id"]] = {"etat": c["etat"], "depuis": maintenant.isoformat()}
+    del prises[:-20]
+    ids = {c["id"] for c in cs}
+    for k in [k for k in vu if k not in ids]: vu.pop(k)
+
+    # lecture des guichets par carte : dernier signal, puis ce qui a suivi
     par = {}
-    for c in cs: par.setdefault(c["membre"], []).append(c)
-    res = []
-    for nom, l in par.items():
-        f = lambda e: [c["id"] for c in l if c["etat"] == e]
+    for e in ev: par.setdefault(e["id"], []).append(e)
+
+    def suite(cid):
+        l = par.get(cid, []); sig = [e for e in l if e["sorte"] == "signal"]
+        dernier_sig = sig[-1]["t"] if sig else None
+        apres = [e for e in l if e["sorte"] != "signal" and (dernier_sig is None or e["t"] >= dernier_sig)]
+        return dernier_sig, (apres[-1]["sorte"] if apres else None)
+
+    eff = {}
+    for c in cs:
+        s, der = suite(c["id"])
+        e = c["etat"]
+        if e == "PRÊT" and der in ("prise", "progres"): e = "PRIS"
+        elif e == "PRÊT" and der == "bloque": e = "BLOQUÉ"
+        elif e == "PRÊT" and der == "livre": e = "LIVRÉ"
+        eff[c["id"]] = (e, s)
+
+    # priorité (Chat) : classe P0/P1/P2, puis score décroissant, puis ID
+    vivantes = [c for c in cs if c["etat"] != "FAIT"]
+
+    def valeur(c):
+        cit = [o for o in vivantes if o["id"] != c["id"] and _cite(c["id"], o["detail"])]
+        return 5 if any(_classe(o) == 0 for o in cit) else 3 if cit else 1
+
+    def mediane(role):
+        l = sorted(durees.get(role or "?") or []); return l[len(l) // 2] if l else 30
+
+    prio = {}
+    for c in cs:
+        if eff[c["id"]][0] != "PRÊT": continue
+        att = (maintenant - _t(vu[c["id"]]["depuis"])).total_seconds() / 3600
+        prio[c["id"]] = score(None, valeur(c), att, mediane(c["role"]))
+    rang = lambda c: (_classe(c) if _classe(c) is not None else 3, -prio[c["id"]], c["id"])
+
+    props, actives = [], set()
+
+    def proposer(cle, sorte, **k):
+        nouvelle = cle not in etat.setdefault("propositions", {})
+        etat["propositions"].setdefault(cle, maintenant.isoformat()); actives.add(cle)
+        props.append({"cle": cle, "sorte": sorte, "nouvelle": nouvelle, "depuis": etat["propositions"][cle][:16], **k})
+
+    par_membre = {}
+    for c in cs: par_membre.setdefault(c["membre"], []).append(c)
+    membres = []
+    for nom, l in par_membre.items():
+        seuil = seuil_relance(ev, nom)
+        encours = [c for c in l if eff[c["id"]][0] == "PRIS"]
+        pretes = sorted([c for c in l if eff[c["id"]][0] == "PRÊT"], key=rang)
+        bloq = [c for c in l if eff[c["id"]][0] == "BLOQUÉ"]
+        en_retard = []
+        if not encours:                                  # une carte active par IA : pas de relance pendant une prise
+            for c in pretes:
+                ref = eff[c["id"]][1] or _t(vu[c["id"]]["depuis"])
+                if maintenant - ref >= seuil:
+                    en_retard.append(c)
+                    proposer(f"relance|{c['id']}|{_iso(ref)}", "relance", carte=c["id"], membre=nom,
+                             motif=f"prête depuis {_iso(ref)}, aucune prise après {int(seuil.total_seconds() // 60)} min")
+                    break                                   # un seul signal à la fois par membre
+        if encours: e, motif = "TRAVAIL", ""
+        elif en_retard: e, motif = "INACTIF_ANORMAL", f"{en_retard[0]['id']} prête, aucune prise"
+        elif pretes: e, motif = "INCONNU", f"prise attendue sous {int(seuil.total_seconds() // 60)} min"
+        elif bloq: e, motif = "BLOQUE", bloq[0]["detail"][:80]
+        else: e, motif = "REPOS_SAIN", ""
         roles = Counter(c["role"] for c in l if c["role"])
-        m = {"membre": nom, "role": roles.most_common(1)[0][0] if roles else "", "canal": canaux.get(nom, "?"),
-             "en_cours": f("PRIS"), "pretes": f("PRÊT"), "bloquees": f("BLOQUÉ"), "reserve": f("RÉSERVE"),
-             "derniere_livraison": (f("FAIT") or [None])[-1]}
-        m["etat"] = etat_membre(m)
-        res.append(m)
-    return res
+        livres = [x for x in ev if x["membre"] == nom and x["sorte"] == "livre"]
+        faits = [c["id"] for c in l if c["etat"] == "FAIT"]
+        der = ({"id": livres[-1]["id"], "lien": f"PR {livres[-1]['pr']}", "date": _iso(livres[-1]["t"])} if livres
+               else {"id": faits[-1], "lien": None, "date": None} if faits else None)
+        prog = [x["t"] for x in ev if x["membre"] == nom and x["sorte"] != "signal"]
+        canal = canaux.get(nom)
+        membres.append({
+            "id": nom, "role": roles.most_common(1)[0][0] if roles else "",
+            "entree": dict(canal) if isinstance(canal, dict) else {"canal": canal or "inconnu", "destination": None, "filtre": None},
+            "capacites": [], "carte": ({"id": encours[0]["id"], "prise": vu[encours[0]["id"]]["depuis"][:16]} if encours else None),
+            "derniere_livraison": der, "dernier_progres_utc": _iso(max(prog)) if prog else None,
+            "etat": e, "motif": motif, "prochaine_carte": pretes[0]["id"] if pretes else None,
+            "pretes": [c["id"] for c in pretes]})
+
+    # alimentation (Chat : 3 rapides + 2 profondes prenables) : la réserve d'abord, sinon le manque reste affiché
+    chat = par_membre.get("Chat", [])
+    for role, cible in CIBLES_CHAT.items():
+        n = cible - sum(1 for c in chat if c["role"] == role and eff[c["id"]][0] == "PRÊT")
+        for c in [c for c in chat if c["role"] == role and c["etat"] == "RÉSERVE"]:
+            if n <= 0: break
+            proposer(f"promouvoir|{c['id']}", "promouvoir", carte=c["id"], membre="Chat", motif=f"manque de cartes {role}s")
+            n -= 1
+        if n > 0: proposer(f"manque|Chat|{role}", "manque", membre="Chat", nombre=n, motif=f"{n} carte(s) {role}(s) à créer")
+
+    # métronome : créneaux découverts (data/analyse/garantie.json, écrit par Publier) et masters en attente du jury
+    jour = maintenant.astimezone(PARIS).strftime("%Y-%m-%d")
+    jury = sum(1 for c in cs if (c["id"].upper().startswith("JURY") or "jury" in c["role"].lower())
+               and c["etat"] in ("PRÊT", "EN FILE", "PRIS"))
+    trous, frais = [], False
+    if garantie:
+        try:
+            quand = dt.datetime.strptime(garantie["date"], "%Y-%m-%d %H:%M").replace(tzinfo=PARIS)
+            frais = maintenant - quand <= dt.timedelta(hours=6)
+        except (KeyError, ValueError): frais = False
+        trous = sorted(f"{a} {b}" for a, b in garantie.get("trous") or [])
+        for a, b in garantie.get("trous") or []:
+            proposer(f"creer|creneau|{a}|{b}", "creer", motif=f"créneau découvert : {a} le {b}")
+    aujourdhui = any(t.endswith(jour) for t in trous)
+    if not frais: gel, motif = True, "stock inconnu ou périmé : cadence prudente"
+    elif aujourdhui or jury >= 2:
+        gel, motif = True, ("créneau découvert aujourd'hui" if aujourdhui else f"{jury} masters attendent le jury")
+    else:
+        ok = etat.get("metro_ok", 0) + 1
+        gel = bool(etat.get("metro_gel")) and ok < 2           # reprise après 2 relevés sains consécutifs
+        motif = "reprise après 2 relevés sains" if gel else ""
+    etat["metro_ok"] = 0 if (not frais or aujourdhui or jury >= 2) else etat.get("metro_ok", 0) + 1
+    etat["metro_gel"] = gel
+
+    # retour au cap : P0 actifs ; rappel si un P0 prêt attend ≥ 10 min pendant 2 prises facultatives consécutives
+    p0 = [c for c in cs if _classe(c) == 0 and c["etat"] != "FAIT"]
+    cap_motif = ""
+    if p0 and all(eff[c["id"]][0] == "BLOQUÉ" for c in p0):
+        cap_motif = "tous les P0 bloqués : " + " ; ".join(f"{c['id']} : {c['detail'][:80]}" for c in p0)
+    for c in p0:
+        if eff[c["id"]][0] != "PRÊT": continue
+        depuis = _t(vu[c["id"]]["depuis"])
+        if maintenant - depuis < dt.timedelta(minutes=10): continue
+        recentes = [p for p in prises if _t(p["t"]) >= depuis][-2:]
+        if len(recentes) == 2 and not any(p["p0"] for p in recentes):
+            proposer(f"cap|{c['id']}|{_iso(depuis)}", "cap", carte=c["id"], membre=c["membre"],
+                     motif="P0 en attente pendant 2 prises facultatives : orienter la prochaine prise compatible")
+
+    for k in [k for k in etat.get("propositions", {}) if k not in actives]: etat["propositions"].pop(k)
+    return {"calcule_a_utc": _iso(maintenant), "membres": membres, "propositions": props,
+            "metronome": {"gel": gel, "motif": motif, "masters_jury": jury},
+            "prochain_creneau_a_risque": trous[0] if trous else None,
+            "cap_p0": [c["id"] for c in p0], "cap_motif": cap_motif}
 
 
-def markdown(membres, genere):
-    l = [f"# Annuaire (OMBRE, généré le {genere} par le coordinateur ; ne pas éditer, le registre fait foi)", "",
-         "| Membre | Rôle | Canal | État | En cours | Prêtes | Dernière livraison |", "|---|---|---|---|---|---|---|"]
+def markdown(r):
     c = lambda x: str(x).replace("|", "\\|")
-    for m in membres:
-        l.append(f"| {c(m['membre'])} | {c(m['role'])} | {c(m['canal'])} | {m['etat']} | {c(', '.join(m['en_cours']) or '—')} | "
-                 f"{c(', '.join(m['pretes']) or '—')} | {c(m['derniere_livraison'] or '—')} |")
-    alertes = [m["membre"] for m in membres if m["etat"] == "inactif"]
-    if alertes: l += ["", "Inactifs anormaux (cartes prêtes, aucune prise) : " + ", ".join(alertes)]
+    mt = r["metronome"]
+    l = [f"# Annuaire (OMBRE, calculé le {r['calcule_a_utc']} par le coordinateur ; ne pas éditer, le registre fait foi)", "",
+         f"Cap P0 : {', '.join(r['cap_p0']) or '—'}" + (f" — {r['cap_motif']}" if r.get("cap_motif") else ""), "",
+         f"Métronome : {'GEL' if mt['gel'] else 'normal'}" + (f" ({mt['motif']})" if mt["motif"] else "")
+         + f" ; prochain créneau à risque : {r.get('prochain_creneau_a_risque') or '—'}", "",
+         "| Membre | Rôle | Canal | État | En cours | Prochaine | Dernière livraison |", "|---|---|---|---|---|---|---|"]
+    for m in r["membres"]:
+        e = m["etat"] + (f" — {m['motif']}" if m.get("motif") else "")
+        der = (m["derniere_livraison"] or {}).get("id") or "—"
+        l.append(f"| {c(m['id'])} | {c(m['role'])} | {c(m['entree'].get('canal'))} | {c(e)} | "
+                 f"{c((m['carte'] or {}).get('id') or '—')} | {c(m['prochaine_carte'] or '—')} | {c(der)} |")
+    if r["propositions"]:
+        l += ["", "## Propositions (ombre : rien n'est envoyé ni appliqué)", ""]
+        l += [f"- `{p['cle']}` — {p.get('motif') or p['sorte']}" for p in r["propositions"]]
     return "\n".join(l) + "\n"
 
 
-def rendre(racine=None, maintenant=None):
-    from pathlib import Path
+def _lire_json(p, defaut):
+    try: return json.loads(Path(p).read_text())
+    except (OSError, ValueError): return defaut
+
+
+def rendre(racine=None, maintenant=None, evenements=None):
+    """Un passage : calcule et écrit l'annuaire seulement si son contenu utile change. → {ecrit, resultat}."""
     if racine is None:
         from . import config; racine = config.RACINE
     racine = Path(racine)
     reg = racine.joinpath(*REGISTRE)
     if not reg.exists(): return None
-    try: canaux = json.loads(racine.joinpath(*CANAUX).read_text())
-    except (OSError, ValueError): canaux = {}
-    genere = maintenant or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-    membres = annuaire(cartes(reg.read_text()), canaux)
+    maintenant = _t(maintenant) if maintenant else dt.datetime.now(dt.timezone.utc)
+    etat = _lire_json(racine.joinpath(*ETAT), {})
+    avant_etat = json.dumps(etat, sort_keys=True)
+    brut = reg.read_bytes()
+    r = calculer(cartes(brut.decode()), evenements or [], maintenant, etat, _lire_json(racine.joinpath(*CANAUX), {}),
+                 _lire_json(racine.joinpath(*GARANTIE), None))
+    doc = {"schema": SCHEMA, "revision_registre": hashlib.sha1(brut).hexdigest()[:12], **r}
+
+    def utile(d):
+        d = {k: v for k, v in d.items() if k != "calcule_a_utc"}
+        d["propositions"] = [{k: v for k, v in p.items() if k != "nouvelle"} for p in d.get("propositions") or []]
+        return json.dumps(d, sort_keys=True, ensure_ascii=False)
+
     org = reg.parent
-    try: avant = json.loads((org / "annuaire.json").read_text()).get("membres")
-    except (OSError, ValueError): avant = None
-    if avant == membres: return membres        # rien de neuf : pas de réécriture (l'atelier tourne toutes les 10 min)
-    (org / "ANNUAIRE.md").write_text(markdown(membres, genere))
-    (org / "annuaire.json").write_text(json.dumps({"genere": genere, "membres": membres}, ensure_ascii=False, indent=1) + "\n")
-    return membres
+    ecrit = utile(_lire_json(org / "annuaire.json", {})) != utile(doc)
+    if ecrit:
+        (org / "ANNUAIRE.md").write_text(markdown(r))
+        (org / "annuaire.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
+    if ecrit or json.dumps(etat, sort_keys=True) != avant_etat:
+        racine.joinpath(*ETAT).write_text(json.dumps(etat, ensure_ascii=False, indent=1) + "\n")
+    return {"ecrit": ecrit, "resultat": doc}
+
+
+# --- veille (atelier coord.yml) : un passage dès qu'un guichet ou le registre change -------------------------------
+
+def veiller(lire, passage, duree, pas=15, horloge=time.monotonic, dormir=time.sleep, secours=300):
+    """Boucle unique (donc un seul passage à la fois) : passage au départ, puis dès que la signature des guichets change
+    (vue au tick suivant, `pas` secondes), et de secours toutes les `secours` secondes. `lire()` → (signature, heure de
+    l'événement le plus récent ou None) ; `passage(heure)` reçoit cette heure pour mesurer le délai."""
+    debut = horloge()
+    sig, _ = lire(); passage(None); dernier = horloge()
+    while horloge() + pas - debut <= duree:
+        dormir(pas)
+        try: s, t_ev = lire()
+        except Exception as e:
+            print(f"guichets illisibles ({type(e).__name__})", flush=True); continue
+        if s != sig:
+            sig = s; passage(t_ev); dernier = horloge()
+        elif horloge() - dernier >= secours:
+            passage(None); dernier = horloge()
+
+
+class Github:
+    """Lecture des guichets avec ETag (une réponse 304 ne compte pas dans le quota)."""
+
+    def __init__(self, depot, jeton):
+        self.depot, self.jeton, self.etags, self.cache = depot, jeton, {}, {}
+
+    def get(self, chemin):
+        import urllib.request, urllib.error
+        url = f"https://api.github.com/repos/{self.depot}/{chemin}"
+        h = {"Authorization": f"Bearer {self.jeton}", "Accept": "application/vnd.github+json"}
+        if url in self.etags: h["If-None-Match"] = self.etags[url]
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=20) as r:
+                self.etags[url] = r.headers.get("ETag") or ""; self.cache[url] = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code != 304: raise
+        return self.cache[url]
+
+    def signature(self):
+        """({prN: nb de commentaires, registre: dernier commit}, heure epoch de l'événement le plus récent)."""
+        sig, heures = {}, []
+        for n in GUICHETS:
+            i = self.get(f"issues/{n}"); sig[f"pr{n}"] = i.get("comments")
+            heures.append(_t(i["updated_at"]).timestamp())
+        c = self.get("commits?path=" + "/".join(REGISTRE) + "&per_page=1")
+        if c:
+            sig["registre"] = c[0]["sha"]; heures.append(_t(c[0]["commit"]["committer"]["date"]).timestamp())
+        return sig, max(heures) if heures else None
+
+    def lignes(self, heures=48):
+        depuis = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=heures)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        out = []
+        for n in GUICHETS:
+            for p in range(1, 20):
+                l = self.get(f"issues/{n}/comments?since={depuis}&per_page=100&page={p}")
+                out += [(n, x["created_at"], x["body"]) for x in l]
+                if len(l) < 100: break
+        return out
+
+
+def _git(racine, *a):
+    return subprocess.run(["git", "-C", str(racine), *a], capture_output=True, text=True)
+
+
+def un_passage(racine, gh=None, t_ev=None, pousser=None):
+    """Relit le registre (origin/main), les guichets, calcule, enregistre l'annuaire (jamais le registre). La remise
+    à niveau (reset sur origin/main) et la poussée ne se font que dans l'atelier GitHub, jamais sur une copie de travail."""
+    if pousser is None: pousser = os.environ.get("GITHUB_ACTIONS") == "true"
+    if pousser:
+        _git(racine, "fetch", "-q", "origin", "main"); _git(racine, "reset", "-q", "--hard", "origin/main")
+    ev = []
+    if gh:
+        try: ev = evenements(gh.lignes())
+        except Exception as e: print(f"guichets non lus ({type(e).__name__})", flush=True)
+    r = rendre(racine, evenements=ev)
+    if t_ev is not None: print(f"passage {time.time() - t_ev:.0f} s après l'événement", flush=True)
+    if not pousser or r is None: return r
+    if _git(racine, "diff", "--quiet", "--", "/".join(REGISTRE)).returncode:
+        print("le registre a changé localement : refus", flush=True); return r
+    _git(racine, "add", "organisation/ANNUAIRE.md", "organisation/annuaire.json", "/".join(ETAT))
+    if _git(racine, "diff", "--cached", "--quiet").returncode == 0: return r
+    _git(racine, "-c", "user.name=squabot", "-c", "user.email=squabot@users.noreply.github.com", "commit", "-qm",
+         "Annuaire (ombre) [skip ci]")
+    s = subprocess.run(["bash", str(Path(__file__).resolve().parents[1] / "outils" / "pousser.sh")], cwd=racine,
+                       capture_output=True, text=True)
+    print("annuaire enregistré" if s.returncode == 0 else f"poussée ratée ({s.returncode})", flush=True)
+    return r
+
+
+def veille_github(duree, pas=15):
+    from . import config
+    jeton = os.environ.get("SQUABOT_TOKEN") or os.environ.get("GH_TOKEN")
+    gh = Github(os.environ.get("SQUABOT_DEPOT", "84dr55wgm2-eng/squabot"), jeton) if jeton else None
+    if not gh or duree <= 0: return un_passage(config.RACINE, gh)
+    veiller(gh.signature, lambda t: un_passage(config.RACINE, gh, t), duree, pas)

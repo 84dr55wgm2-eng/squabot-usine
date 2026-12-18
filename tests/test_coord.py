@@ -1,6 +1,7 @@
 """COORD-OMBRE-1812@1 (Chef, 18/12) : le coordinateur lit le registre canonique et les guichets, en LECTURE SEULE,
-et écrit en ombre un ANNUAIRE (membre, rôle, canal, carte en cours, dernière livraison, état). Il ne touche jamais au registre."""
-import json
+et écrit en ombre un ANNUAIRE (membre, rôle, canal, carte en cours, dernière livraison, état) et ses PROPOSITIONS
+(formules de Chat, ALGO-PILOTE-1812@1, PR 4 #7830276122). Il ne touche jamais au registre et n'envoie rien."""
+import datetime as dt, json
 from squabot import coord
 
 REG = """# File de travail
@@ -15,6 +16,8 @@ REG = """# File de travail
 | D-1 | Gemini · direction visuelle | RÉSERVE | SVG |
 | E-1 | Machines CPU (code Atelier) | RÉSERVE | graphe |
 """
+T0 = dt.datetime(2026, 12, 18, 5, 0, tzinfo=dt.timezone.utc)
+m = lambda n: T0 + dt.timedelta(minutes=n)
 
 
 def test_cartes_lues_et_normalisees():
@@ -25,12 +28,114 @@ def test_cartes_lues_et_normalisees():
     assert c[1]["role"] == "rapide" and c[0]["role"] == "profond"
 
 
-def test_annuaire_etats():
-    a = {m["membre"]: m for m in coord.annuaire(coord.cartes(REG), canaux={"Chat": "A-FAIRE + PR 1"})}
-    assert a["Claude Atelier"]["etat"] == "travail" and a["Claude Atelier"]["en_cours"] == ["B-1"]
-    assert a["Chat"]["etat"] == "inactif" and a["Chat"]["pretes"] == ["A-2"] and a["Chat"]["derniere_livraison"] == "A-1"
-    assert a["Chat"]["canal"] == "A-FAIRE + PR 1" and a["Dot"]["canal"] == "?"
-    assert a["Dot"]["etat"] == "bloqué" and a["Gemini"]["etat"] == "repos"
+def test_score_de_priorite_mini_test_de_chat():
+    """Valeurs calculées par Chat (PR 4 #7830276122) : 11 ; 8,5 ; 6."""
+    assert coord.score(1, 5, 2, 30) == 11
+    assert coord.score(5, 3, 12, 30) == 8.5
+    assert coord.score(26, 1, 24, 15) == 6
+    assert coord.score(-1, 1, 0, 30) == (15 + 2) / 2          # échéance dépassée mais encore utile : U = 5
+
+
+def test_guichets_lus_par_prefixe():
+    ev = coord.evenements([
+        (1, "2026-12-18T04:38:32Z", "ACK-CLAUDE | DOC-ACCES-1812@2 | pris | source PR4 #1"),
+        (2, "2026-12-18T04:47:20Z", "🔔 Dot — CHAINES-RACINE-1812@1 | Message de Squa"),
+        (2, "2026-12-18T04:48:38Z", "**Dot | CHAINES-RACINE-1812@1 | LIVRÉ** — source"),
+        (4, "2026-12-18T04:47:19Z", "CLAUDE | CHAINES-RACINE-1812@1 | Message de Squa"),
+        (4, "2026-12-18T04:48:50Z", "CHAT | CHAINES-RACINE-1812@1 | LIVRÉ | Inventaire"),
+        (4, "2026-12-18T04:38:44Z", "CHAT | DOC-ACCES-1812@2 | BLOQUÉ | Lecture"),
+        (1, "2026-12-18T05:25:16Z", "RELAIS-GEMINI | TRAVAIL-SOURCES-1812@1 | TRAVAIL | fait"),
+        (1, "2026-12-18T05:27:09Z", "texte libre sans préfixe")])
+    v = [(e["membre"], e["id"], e["sorte"]) for e in ev]
+    assert ("Chat", "DOC-ACCES-1812@2", "prise") in v and ("Dot", "CHAINES-RACINE-1812@1", "signal") in v
+    assert ("Dot", "CHAINES-RACINE-1812@1", "livre") in v and ("Chat", "CHAINES-RACINE-1812@1", "signal") in v
+    assert ("Chat", "CHAINES-RACINE-1812@1", "livre") in v and ("Chat", "DOC-ACCES-1812@2", "bloque") in v
+    assert ("Gemini TRAVAIL", "TRAVAIL-SOURCES-1812@1", "progres") in v and len(v) == 7
+
+
+def _calc(reg, ev, maintenant, etat=None, garantie=None):
+    return coord.calculer(coord.cartes(reg), ev, maintenant, etat if etat is not None else {}, canaux={}, garantie=garantie)
+
+
+def test_relance_unique_et_ack_sans_reveil():
+    sig = [{"t": m(0), "membre": "Chat", "id": "A-2", "sorte": "signal"}]
+    etat = {}
+    r = _calc(REG, sig, m(3), etat)                                        # sans historique : 5 min
+    assert not [p for p in r["propositions"] if p["sorte"] == "relance"]
+    r = _calc(REG, sig, m(6), etat)
+    rel = [p for p in r["propositions"] if p["sorte"] == "relance"]
+    assert len(rel) == 1 and rel[0]["carte"] == "A-2" and rel[0]["nouvelle"]
+    assert {x["id"]: x for x in r["membres"]}["Chat"]["etat"] == "INACTIF_ANORMAL"
+    r = _calc(REG, sig, m(9), etat)                                        # même épisode : jamais un 2e signal
+    assert [p["nouvelle"] for p in r["propositions"] if p["sorte"] == "relance"] == [False]
+    # un ACK (prise) seul : zéro réveil, état TRAVAIL
+    r = _calc(REG, sig + [{"t": m(1), "membre": "Chat", "id": "A-2", "sorte": "prise"}], m(20), {})
+    assert not [p for p in r["propositions"] if p["sorte"] == "relance"]
+    assert {x["id"]: x for x in r["membres"]}["Chat"]["etat"] == "TRAVAIL"
+
+
+def test_quota_bloque_et_prise_tardive():
+    sig = [{"t": m(0), "membre": "Chat", "id": "A-2", "sorte": "signal"},
+           {"t": m(2), "membre": "Chat", "id": "A-2", "sorte": "bloque"}]
+    r = _calc(REG, sig, m(30))
+    assert not [p for p in r["propositions"] if p["sorte"] == "relance"]
+    assert {x["id"]: x for x in r["membres"]}["Chat"]["etat"] == "BLOQUE"
+    # prise tardive : après la relance, la prise arrive → plus de relance active
+    etat = {}
+    sig = [{"t": m(0), "membre": "Chat", "id": "A-2", "sorte": "signal"}]
+    _calc(REG, sig, m(6), etat)
+    r = _calc(REG, sig + [{"t": m(8), "membre": "Chat", "id": "A-2", "sorte": "prise"}], m(9), etat)
+    assert not [p for p in r["propositions"] if p["sorte"] == "relance"]
+
+
+def test_seuil_appris_sur_les_delais_de_la_voie():
+    ev = []
+    for k in range(5):                                                     # Dot répond en 1 min
+        ev += [{"t": m(10 * k), "membre": "Dot", "id": f"X-{k}", "sorte": "signal"},
+               {"t": m(10 * k + 1), "membre": "Dot", "id": f"X-{k}", "sorte": "livre"}]
+    assert coord.seuil_relance(ev, "Dot") == dt.timedelta(minutes=2)      # max(2 min, 2 × p95)
+    assert coord.seuil_relance(ev, "Chat") == dt.timedelta(minutes=5)     # sans historique
+
+
+def test_alimentation_promouvoir_la_reserve_d_abord():
+    reg = REG + "| A-3 | Chat · rapide | RÉSERVE | idée |\n"
+    r = _calc(reg, [], m(0))
+    ali = {p["cle"]: p for p in r["propositions"] if p["sorte"] in ("promouvoir", "manque")}
+    assert "promouvoir|A-3" in ali
+    assert ali["manque|Chat|rapide"]["nombre"] == 1 and ali["manque|Chat|profond"]["nombre"] == 2
+
+
+def test_metronome_et_creneau_a_risque():
+    g = {"date": "2026-12-18 06:00", "trous": [["c1", "2026-12-18"]]}
+    r = _calc(REG, [], m(0), garantie=g)
+    assert r["metronome"]["gel"] and r["prochain_creneau_a_risque"] == "c1 2026-12-18"
+    assert any(p["cle"] == "creer|creneau|c1|2026-12-18" for p in r["propositions"])
+    r = _calc(REG, [], m(0), garantie=None)                                # stock inconnu : cadence prudente
+    assert r["metronome"]["gel"] and "inconnu" in r["metronome"]["motif"]
+    jury = REG + "| JURY-A@1 | Gemini · jury | PRÊT | x |\n| JURY-B@1 | Gemini · jury | EN FILE | y |\n"
+    assert _calc(jury, [], m(0), garantie={"date": "2026-12-18 06:00", "trous": []})["metronome"]["gel"]
+    assert not _calc(REG, [], m(0), garantie={"date": "2026-12-18 06:00", "trous": []})["metronome"]["gel"]
+
+
+def test_retour_au_cap():
+    reg = REG + "| P-1 | Dot · production | PRÊT | P0 : master du pilote |\n"
+    etat = {}
+    _calc(reg, [], m(0), etat)
+    r = _calc(reg, [], m(11), etat)
+    assert r["cap_p0"] == ["P-1"] and not any(p["sorte"] == "cap" for p in r["propositions"])
+    # 2 prises facultatives consécutives pendant que le P0 attend → rappel
+    etat["prises"] = [{"id": "A-2", "p0": False, "t": m(5).isoformat()}, {"id": "B-2", "p0": False, "t": m(8).isoformat()}]
+    r = _calc(reg, [], m(12), etat)
+    assert any(p["cle"].startswith("cap|P-1") for p in r["propositions"])
+    tous = REG + "| P-1 | Dot · production | BLOQUÉ | P0 : attend la voix |\n"
+    assert "attend la voix" in _calc(tous, [], m(0))["cap_motif"]
+
+
+def test_priorite_et_prochaine_carte():
+    reg = REG + "| A-4 | Chat · rapide | PRÊT | après A-2 |\n"
+    r = _calc(reg, [], m(0))
+    ch = {x["id"]: x for x in r["membres"]}["Chat"]
+    assert ch["prochaine_carte"] == "A-2"                                  # A-2 est une dépendance citée par A-4 : V = 3
 
 
 def test_rendre_ecrit_l_ombre_sans_toucher_au_registre(tmp_path):
@@ -38,26 +143,41 @@ def test_rendre_ecrit_l_ombre_sans_toucher_au_registre(tmp_path):
     (org / "FILE-TRAVAIL.md").write_text(REG)
     (org / "annuaire-canaux.json").write_text(json.dumps({"Dot": "commentaire PR 2"}))
     avant = (org / "FILE-TRAVAIL.md").read_bytes()
-    coord.rendre(tmp_path, maintenant="2026-12-18T05:00Z")
+    coord.rendre(tmp_path, maintenant=T0, evenements=[])
     assert (org / "FILE-TRAVAIL.md").read_bytes() == avant
     md = (org / "ANNUAIRE.md").read_text(); js = json.loads((org / "annuaire.json").read_text())
-    assert "| Dot | droits | commentaire PR 2 |" in md and "OMBRE" in md and js["genere"] == "2026-12-18T05:00Z"
-    assert {m["membre"] for m in js["membres"]} == {"Chat", "Claude Atelier", "Dot", "Gemini", "Machines CPU"}
+    assert "| Dot | droits | commentaire PR 2 |" in md and "OMBRE" in md
+    assert js["calcule_a_utc"] == "2026-12-18T05:00Z" and js["schema"] == coord.SCHEMA and js["revision_registre"]
+    assert {x["id"] for x in js["membres"]} == {"Chat", "Claude Atelier", "Dot", "Gemini", "Machines CPU"}
+    l = {x["id"]: x for x in js["membres"]}["Dot"]
+    assert set(l) >= {"id", "role", "entree", "capacites", "carte", "derniere_livraison", "dernier_progres_utc", "etat",
+                      "motif", "prochaine_carte"}
 
 
 def test_pas_de_reecriture_sans_changement(tmp_path):
     org = tmp_path / "organisation"; org.mkdir(); (org / "FILE-TRAVAIL.md").write_text(REG)
-    coord.rendre(tmp_path, maintenant="T1"); coord.rendre(tmp_path, maintenant="T2")
-    assert json.loads((org / "annuaire.json").read_text())["genere"] == "T1"          # même contenu : fichier inchangé
+    assert coord.rendre(tmp_path, maintenant=T0, evenements=[])["ecrit"]
+    assert not coord.rendre(tmp_path, maintenant=m(1), evenements=[])["ecrit"]     # même contenu utile : rien d'écrit
+    assert json.loads((org / "annuaire.json").read_text())["calcule_a_utc"] == "2026-12-18T05:00Z"
     (org / "FILE-TRAVAIL.md").write_text(REG.replace("| A-2 | Chat · rapide | PRÊT |", "| A-2 | Chat · rapide | PRIS |"))
-    coord.rendre(tmp_path, maintenant="T3")
+    assert coord.rendre(tmp_path, maintenant=m(2), evenements=[])["ecrit"]
     js = json.loads((org / "annuaire.json").read_text())
-    assert js["genere"] == "T3" and {m["membre"]: m["etat"] for m in js["membres"]}["Chat"] == "travail"
+    assert {x["id"]: x["etat"] for x in js["membres"]}["Chat"] == "TRAVAIL"
 
 
 def test_barre_dans_une_cellule_ne_casse_pas_le_tableau():
-    from squabot import coord
-    m = [{"membre": "G", "role": "r", "canal": "ligne « A | B »", "etat": "repos", "en_cours": [], "pretes": [],
-          "derniere_livraison": None}]
-    ligne = [x for x in coord.markdown(m, "t").splitlines() if x.startswith("| G")][0]
+    r = _calc(REG, [], m(0))
+    r["membres"][0]["entree"]["canal"] = "ligne « A | B »"
+    ligne = [x for x in coord.markdown(r).splitlines() if x.startswith("| Chat")][0]
     assert ligne.replace("\\|", "").count("|") == 8
+
+
+def test_veilleur_un_passage_par_changement_et_delai_mesure():
+    """Veille continue : un passage dès qu'un guichet ou le registre change (au tick suivant), un seul à la fois,
+    un passage de secours toutes les 5 min ; l'heure de l'événement est transmise pour mesurer le délai."""
+    horloge = [0.0]
+    signaux = iter([({"pr1": 1}, None), ({"pr1": 1}, None), ({"pr1": 2}, 3.0)] + [({"pr1": 2}, None)] * 40)
+    passages = []
+    coord.veiller(lambda: next(signaux), lambda t: passages.append((horloge[0], t)), duree=340, pas=15,
+                  horloge=lambda: horloge[0], dormir=lambda s: horloge.__setitem__(0, horloge[0] + s))
+    assert passages == [(0.0, None), (30.0, 3.0), (330.0, None)]

@@ -1,19 +1,46 @@
-# 18/12 (COORD-OMBRE-1812@1, Claude Chef) : le coordinateur en OMBRE tourne sur nos machines, pas à la main.
-# Il lit le registre canonique du dépôt privé (organisation/FILE-TRAVAIL.md) en LECTURE SEULE et écrit l'annuaire
-# (organisation/ANNUAIRE.md + annuaire.json) seulement quand il change. Il ne touche jamais au registre.
+# 18/12 (COORD-OMBRE-1812@1, Claude Chef ; Squa : « de l'instantané, pas toutes les 10 min ») : le coordinateur en OMBRE
+# VEILLE en continu. Il relit les guichets (PR 1, 2, 4) et le dernier commit du registre toutes les 15 s (ETag : une
+# réponse inchangée ne coûte rien) et fait un passage dès que l'un change, un seul à la fois, plus un passage de
+# secours toutes les 5 min. Il écrit l'annuaire (organisation/ANNUAIRE.md, annuaire.json, coord-etat.json) seulement
+# quand il change ; jamais le registre. Le cron de 5 min ne fait que relancer la veille si elle s'est arrêtée.
 name: Coordinateur (ombre)
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
-permissions: {contents: read}
-concurrency: {group: coord, cancel-in-progress: false}
+    inputs:
+      duree:
+        description: "Durée de veille en secondes (0 = un seul passage)"
+        default: "20700"
+permissions: {contents: read, actions: write}
 jobs:
-  coord:
+  garde:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
+    outputs:
+      libre: ${{ steps.g.outputs.libre }}
+    steps:
+      - id: g
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          # une relève (lancement manuel ou par la veille qui finit) attend que l'ancien veilleur ait fini (90 s au plus)
+          essais=1; [ "${{ github.event_name }}" = workflow_dispatch ] && essais=10
+          for i in $(seq $essais); do
+            n=$(gh api "repos/${{ github.repository }}/actions/workflows/coord.yml/runs?status=in_progress&per_page=20" \
+                  --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length")
+            [ "$n" = 0 ] && break; [ $i -lt $essais ] && sleep 10
+          done
+          echo "veilleurs déjà en marche : $n"
+          echo "libre=$([ "$n" = 0 ] && echo oui || echo non)" >> "$GITHUB_OUTPUT"
+  veille:
+    needs: garde
+    if: needs.garde.outputs.libre == 'oui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    concurrency: {group: coord-veille, cancel-in-progress: false}
     env:
       SQUABOT_DONNEES: donnees
+      SQUABOT_TOKEN: ${{ secrets.SQUABOT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - name: Données privées
@@ -22,14 +49,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: pip install -q pyyaml
-      - name: Annuaire
-        run: python -m squabot coord
-      - name: Enregistrer l'annuaire (jamais le registre)
-        run: |
-          cd donnees
-          git config user.name squabot && git config user.email squabot@users.noreply.github.com
-          git diff --quiet -- organisation/FILE-TRAVAIL.md || { echo "le registre a changé : refus"; exit 1; }
-          git add organisation/ANNUAIRE.md organisation/annuaire.json 2>/dev/null || true
-          git diff --cached --quiet && exit 0
-          git commit -m "Annuaire (ombre) [skip ci]"
-          bash "$GITHUB_WORKSPACE/outils/pousser.sh"
+      - name: Veille
+        run: python -m squabot coord --veiller "${{ inputs.duree || '20700' }}"
+      - name: Relève (la veille suivante démarre tout de suite)
+        if: always() && (inputs.duree || '20700') != '0'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/coord.yml/dispatches" -f ref=main || true

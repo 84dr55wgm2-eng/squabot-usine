@@ -427,8 +427,11 @@ def main(a):
         atelier.lancer()
     elif cmd == "coord":                            # 18/12 : coordinateur en ombre (COORD-OMBRE-1812@1), annuaire des membres
         from . import coord
-        m = coord.rendre()
-        print("registre absent" if m is None else "\n".join(f"{x['membre']} : {x['etat']}" for x in m))
+        # --veiller N : veille N secondes (un passage dès qu'un guichet ou le registre change) ; sinon un passage
+        d = int(sys.argv[sys.argv.index("--veiller") + 1]) if "--veiller" in sys.argv else 0
+        r = coord.veille_github(d)
+        if r: print(f"annuaire : {len(r['resultat']['membres'])} membres, {len(r['resultat']['propositions'])} proposition(s)"
+                    + (", écrit" if r["ecrit"] else ", inchangé"))
     elif cmd == "route":                            # 12/12 : feuille de route commune Claude + Chat (dépôt privé)
         from . import route as feuille
         taches, erreurs = feuille.rendre()
