@@ -510,9 +510,14 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
         t, fin = p["_debut"], p["_fin"]
         # 18/12 (DA du 15/12 branchée) : un plan titre, score, mercato, duel, citation ou breaking prend le cartouche de la
         # maquette de sa chaîne (fiche privée recettes/cartouches.yaml) ; sans fiche, l'habillage d'avant
-        fc = cartouches.spec(v.get("compte"), p.get("type")) if isinstance(v, dict) and p.get("type") in cartouches.SORTES else None
-        if fc and (p.get("type") != "score" or p.get("score")):
-            h_, j_ = cartouches.html(i, p["type"], fc, p); corps.append(h_); js += j_(t, fin)
+        # 18/12 : un plan de clip peut porter "cartouche": {"sorte": "mercato"|"duel"|"citation"|"breaking"|…, + ses champs} :
+        # le cartouche se pose sur le clip qui bouge derrière (le rédacteur l'écrit pour un montant, un duel, une citation)
+        ca = p.get("cartouche") if isinstance(p.get("cartouche"), dict) else {}
+        sorte = ca.get("sorte") if ca.get("sorte") in cartouches.SORTES else p.get("type")
+        pd = {**p, **ca}
+        fc = cartouches.spec(v.get("compte"), sorte) if isinstance(v, dict) and sorte in cartouches.SORTES else None
+        if fc and (sorte != "score" or pd.get("score")):
+            h_, j_ = cartouches.html(i, sorte, fc, pd); corps.append(h_); js += j_(t, fin)
             if t < 0.1: js.append(f'tl.set("#ca{i},.ca{i}-logo",{{opacity:1,x:0,y:0,scale:1,scaleX:1,clipPath:"inset(0% 0% 0% 0%)"}},0);')
             continue                                  # 11/12 : la première image porte déjà l'accroche, entière
         m = re.match(r"(?:et )?num[ée]ro (\w+)", p.get("a", ""), re.I)

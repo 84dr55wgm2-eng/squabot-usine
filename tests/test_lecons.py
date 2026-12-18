@@ -11572,3 +11572,20 @@ def test_cartouches_de_la_da_branches(tmp_path, monkeypatch):
     assert "font-family:CaX" in page and "BarlowCondensed-ExtraBold.ttf" in page
     page2 = hh.composition({"compte": "autre", "titre": "t"}, [], [dict(p) for p in plans], 6.0, "net")
     assert 'id="ca0"' not in page2 and 'class="sco"' in page2      # sans fiche : l'habillage d'avant
+    # la palette de la chaîne (bible DA) prime sur celle des maquettes, et « lueur: false » ôte le halo néon (Chef, 18/12)
+    (tmp_path / "recettes" / "cartouches.yaml").write_text(
+        "c1:\n  palette: {lueur: false, ombre: '10px 10px 0 #0E0D0C', couleurs: {fond_centre: '#E8DEC9'}}\n  cartouches:\n"
+        "    score:\n      zone_px: {x: 84, y: 560, largeur: 912, hauteur: 320}\n"
+        "      couleurs: {fond_centre: '#1C1F24', neon_dom: '#FF3B30'}\n")
+    f = cartouches.spec("c1", "score"); h, _ = cartouches.html(0, "score", f, {"equipes": ["A", "B"], "score": [1, 0]})
+    assert "background:#E8DEC9" in h and "#1C1F24" not in h and "10px 10px 0 #0E0D0C" in h
+    assert "0 0 22px" not in h and "inset" not in h and "text-shadow:none" in h
+    # un plan de clip qui porte "cartouche" (écrit par le rédacteur) : le cartouche se pose sur le clip
+    (tmp_path / "recettes" / "cartouches.yaml").write_text(
+        "c1:\n  cartouches:\n    mercato:\n      zone_px: {x: 90, y: 700, largeur: 900, hauteur: 300}\n")
+    clip = [{"type": "illustration", "visuels": [{"x": "https://x.com/a/status/1"}], "texte": "OFFRE",
+             "cartouche": {"sorte": "mercato", "montant": "80 M€"}, "_debut": 0.0, "_fin": 3.0}]
+    page3 = hh.composition({"compte": "c1", "titre": "t"}, [], clip, 6.0, "net")
+    assert 'class="cart cart-mercato" id="ca0"' in page3 and "80 M€" in page3
+    clip[0]["cartouche"] = {"sorte": "inconnue"}
+    assert "cart-mercato" not in hh.composition({"compte": "c1", "titre": "t"}, [], [dict(p) for p in clip], 6.0, "net")

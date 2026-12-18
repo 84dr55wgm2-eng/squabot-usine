@@ -18,9 +18,20 @@ POLICES = {"CaX": "BarlowCondensed-ExtraBold.ttf", "CaN": "BarlowCondensed-Black
 def spec(compte, sorte):
     """La fiche du cartouche `sorte` pour la chaîne, ou None (chaîne sans maquette : l'habillage d'avant reste)."""
     from . import recette
-    try: f = ((recette.yaml("cartouches") or {}).get(compte) or {}).get("cartouches", {}).get(sorte)
+    try: ch = (recette.yaml("cartouches") or {}).get(compte) or {}
     except Exception: return None
-    return f if isinstance(f, dict) and isinstance(f.get("zone_px"), dict) else None
+    f = (ch.get("cartouches") or {}).get(sorte)
+    if not (isinstance(f, dict) and isinstance(f.get("zone_px"), dict)): return None
+    pal = ch.get("palette") or {}     # palette de la chaîne (bible DA) : prime sur les couleurs des maquettes (Chef, 18/12)
+    if pal:
+        f = {**f, "couleurs": {**(f.get("couleurs") or {}), **(pal.get("couleurs") or {})},
+             "effets": {**(f.get("effets") or {}), **{k: pal[k] for k in ("lueur", "ombre") if k in pal}}}
+    return f
+
+
+def _lueur(f, rayon, c):
+    """Halo néon d'un texte ; « lueur: false » (style presse imprimée) = aucun halo."""
+    return "none" if (f.get("effets") or {}).get("lueur") is False else f"0 0 {rayon}px {c}"
 
 
 def _e(t):
@@ -48,7 +59,7 @@ def _taille(f, cle, texte, largeur, mini=28):
 def _ombre(f, neon):
     e = f.get("effets") or {}
     o = str(e.get("ombre") or "0 8px 18px rgba(0,0,0,.65)")
-    return f"{o},0 0 22px {neon}"
+    return o if e.get("lueur") is False else f"{o},0 0 22px {neon}"
 
 
 def _logo(cls, src, x, y, l, h):
@@ -75,7 +86,7 @@ def html(i, sorte, f, p):
     incl = float(f.get("angle_inclinaison_deg") or 0)
     casse = "uppercase" if (f.get("police") or {}).get("casse", "uppercase") == "uppercase" else "none"
     boite = (f'position:absolute;left:{x}px;top:{y}px;width:{l}px;height:{h}px;box-sizing:border-box;background:{fond};'
-             f'border:4px solid {bord};border-radius:14px;box-shadow:{_ombre(f, neon)},inset 0 0 0 2px {neon2}55;'
+             f'border:4px solid {bord};border-radius:14px;box-shadow:{_ombre(f, neon)}' + ('' if (f.get("effets") or {}).get("lueur") is False else f',inset 0 0 0 2px {neon2}55') + ';'
              f'transform:skewX({incl:g}deg);font-family:{pol},sans-serif;text-transform:{casse};color:{texte};'
              f'display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;opacity:0;overflow:hidden')
     lu = (f.get("logo_club") or {})
@@ -86,9 +97,9 @@ def html(i, sorte, f, p):
         fs = _taille(f, "score", f"{sc[0]}-{sc[1]}", l * .45)
         ft = _taille(f, "trigramme", max(eq[:2], key=len), l * .3)
         inner.append(f'<div class="cart-l" style="display:flex;width:100%;justify-content:space-around;align-items:center">'
-                     f'<b style="font-size:{ft}px">{_e(eq[0])}</b><b style="font-size:{fs}px;text-shadow:0 0 22px {neon}">{_e(sc[0])}</b>'
+                     f'<b style="font-size:{ft}px">{_e(eq[0])}</b><b style="font-size:{fs}px;text-shadow:{_lueur(f, 22, neon)}">{_e(sc[0])}</b>'
                      f'<i style="font-size:{fs // 2}px;color:{_c(f, "separateur", "separateur_lime", defaut=neon2)}">–</i>'
-                     f'<b style="font-size:{fs}px;text-shadow:0 0 22px {neon2}">{_e(sc[1])}</b><b style="font-size:{ft}px">{_e(eq[1])}</b></div>')
+                     f'<b style="font-size:{fs}px;text-shadow:{_lueur(f, 22, neon2)}">{_e(sc[1])}</b><b style="font-size:{ft}px">{_e(eq[1])}</b></div>')
         if p.get("legende"): inner.append(f'<small style="font-size:34px;opacity:.85">{_e(p["legende"])}</small>')
         logos = [lu.get("dom"), lu.get("ext")]
     elif sorte == "duel":
@@ -117,7 +128,7 @@ def html(i, sorte, f, p):
         cm = "montant" if "montant" in (f.get("taille_texte_px") or {}) else "corps"
         inner.append(f'<b style="font-size:{_taille(f, cl, lab, l * .9)}px;background:{_c(f, "onglet_bg", defaut=fond)};'
                      f'color:{_c(f, "onglet_txt", "label", defaut=texte)};padding:4px 22px;border-radius:8px">{_e(lab)}</b>'
-                     f'<b style="font-size:{_taille(f, cm, mt, l * .9)}px;color:{acc};text-shadow:0 0 18px {neon}">{_e(mt)}</b>')
+                     f'<b style="font-size:{_taille(f, cm, mt, l * .9)}px;color:{acc};text-shadow:{_lueur(f, 18, neon)}">{_e(mt)}</b>')
         logos = [lu]
     else:                                        # titre, breaking
         lab = str(p.get("label") or p.get("petit") or ("INFO" if sorte == "breaking" else ""))
