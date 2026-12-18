@@ -11415,3 +11415,21 @@ def test_image_originale_pas_jetee_comme_copie():
     from squabot import controle
     for q in PAS_COPIE_CREATEUR:
         assert not controle.grave_reel(q), q
+
+
+def test_copie_vue_repassee_en_prive(tmp_path, monkeypatch):
+    """18/12 : une vidéo jetée pour copie d'un autre créateur repasse en privé même avec plus de 50 vues (Real Madrid)."""
+    import json as _j
+    from squabot import publier
+    d = tmp_path / "x"; d.mkdir()
+    v = {"id": "x", "compte": "c", "statut": "rejete", "youtube_id": "Y1",
+         "rejet": "Copie du contenu d'un autre créateur (droits d'auteur) : face cam"}
+    (d / "video.json").write_text(_j.dumps(v))
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(publier, "envois_recents", lambda cid: [("Y1", "t", 900, "public", None)])
+    vus = []
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: vus.append(y))
+    monkeypatch.setattr(publier, "supprimer_youtube", lambda c, y: vus.append("SUPPR"))
+    publier.jetees()
+    assert vus == ["Y1"]
+    assert _j.loads((d / "video.json").read_text())["retiree_youtube"] == "Y1"

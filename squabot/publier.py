@@ -166,7 +166,19 @@ def jetees():
         except Exception as e: print(f"{cid} : liste des envois impossible : {e}", flush=True); continue
         for f, v in l:
             yid = v["youtube_id"]
-            if yid in env and env[yid][0] >= 50: continue
+            # 18/12 (copie d'un autre créateur, Content ID) : une vidéo jetée pour copie ou droits repasse en privé
+            # même vue ; jamais supprimée (réversible).
+            from .controle import COPIE_CREATEUR
+            droits = bool(COPIE_CREATEUR.search(v.get("rejet") or "") or re.search(r"droits? d.auteur|content id", v.get("rejet") or "", re.I))
+            if yid in env and env[yid][0] >= 50 and not droits: continue
+            if droits and yid in env and env[yid][0] >= 50:
+                if v.get("retiree_youtube") == yid or env[yid][1] == "private": continue
+                try:
+                    retirer_youtube(cid, yid); v["retiree_youtube"] = yid
+                    f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+                    print(f"{cid} : vidéo jetée pour copie/droits {yid} ({v['id']}) repassée en privé", flush=True)
+                except Exception as e: print(f"{cid} : {yid} non repassée en privé : {e}", flush=True)
+                continue
             if yid in env and env[yid][1] != "private":
                 # 06/12 (leçon compilation-controlee : compilations ratées déjà passées publiques, 0 vue) : une vidéo
                 # jetée publique et presque pas vue repasse en privé (réversible), jamais supprimée.
