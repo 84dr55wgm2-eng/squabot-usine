@@ -14,10 +14,13 @@ Plan (JSON) :
                  split : "haut": [..], "bas": [..], "part_haut": 0.62 (le haut est cadré sans rogner, sur le fond),
                  "son": "original" (voix d'origine gardée) | "voix" (son d'origine coupé),
                  "voix": [{"fichier", "de" (secondes depuis le début du plan)}],
-                 "titres": [{"texte", "accent", "de", "a", "y"}] (temps depuis le début du plan)}
-  sous_titres[] : {"de", "a" (temps du Short), "texte", "accent": {"mots": "nom d'accent"}} — 3 mots au plus à l'écran
+                 "titres": [{"texte", "accent", "de", "a", "y"}] (temps depuis le début du plan),
+                 "lumiere": {"ev": +1.0, "gamma": 1.25, "hautes": -0.3} (exposition, gamma, hautes lumières : plan de nuit),
+                 "son_fenetres": [[de, a, gain_dB]] (son réel du rush gardé dans ces fenêtres, temps du plan, sous la voix)}
+  sous_titres[] : {"de", "a" (temps du Short), "texte", "accent": {"mots": "nom d'accent"}} — 3 mots au plus à l'écran ;
+                  da.st.actif = "nom d'accent" : le mot en cours est coloré (temps du groupe partagé entre ses mots)
   fin_seche   : secondes gardées après le dernier plan (coupe sèche, pas d'outro)
-  sonie       : LUFS visés (défaut -14)
+  sonie       : LUFS visés (défaut -14), atteints en deux passes (mesure puis correction linéaire)
 """
 import json, subprocess, sys, tempfile
 from pathlib import Path
@@ -72,12 +75,21 @@ def segment(p, k, d, da):
               f"[b]{cadre(p.get('bas'), 'bas')},{couvrir(L, H - hh)}[b2];[h2][b2]vstack")
     else:
         arret(f"plan {k} : mise inconnue {p.get('mise')}")
+    lu = p.get("lumiere") or {}
+    if lu.get("ev"): vf += f",exposure=exposure={float(lu['ev']):.3f}"
+    if lu.get("gamma"): vf += f",eq=gamma={float(lu['gamma']):.3f}"
+    if lu.get("hautes"): vf += f",curves=all='0/0 0.6/0.6 1/{max(0.6, 1 + float(lu['hautes']) * 0.5):.3f}'"
     if dur > a - de:   # plan plus long que la source : dernière image tenue
         vf += f",tpad=stop_mode=clone:stop_duration={dur - (a - de):.3f}"
     vf += f",fps={IPS},setsar=1,format=yuv420p[v]"
-    garder = p.get("son", "voix") == "original" and a_du_son(src)
-    af = (f"[0:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{dur:.3f}[s]" if garder
-          else f"anullsrc=r=48000:cl=stereo,atrim=0:{dur:.3f}[s]")
+    fen = [w for w in p.get("son_fenetres") or [] if isinstance(w, list) and len(w) >= 2]
+    garder = (p.get("son", "voix") == "original" or fen) and a_du_son(src)
+    af = f"[0:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{dur:.3f}"
+    if fen and p.get("son", "voix") != "original":   # son réel seulement dans les fenêtres dictées
+        dedans = "+".join(f"between(t,{float(w[0]):.3f},{float(w[1]):.3f})" for w in fen)
+        af += "".join(f",volume={10 ** (float(w[2] if len(w) > 2 else 0) / 20):.4f}:enable='between(t,{float(w[0]):.3f},{float(w[1]):.3f})'"
+                      for w in fen) + f",volume=0:enable='not({dedans})'"
+    af = af + "[s]" if garder else f"anullsrc=r=48000:cl=stereo,atrim=0:{dur:.3f}[s]"
     out = d / f"s{k:02d}.mp4"
     ff("-ss", f"{de:.3f}", "-t", f"{a - de:.3f}", "-i", src, "-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[s]",
        "-t", f"{dur:.3f}", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-c:a", "pcm_s16le", str(out).replace(".mp4", ".mov"))
@@ -121,10 +133,18 @@ def ass(plan, debuts, d):
         surl = {}
         for expr, nom in (s.get("accent") or {}).items():
             for m in expr.split(): surl[m.lower()] = couleur_ass(acc.get(nom, "#FFFFFF"))
+        actif = couleur_ass(acc[st["actif"]]) if st.get("actif") in acc else None
         for i in range(n):
             g = mots[i * 3:(i + 1) * 3]
-            txt = " ".join(f"{{\\1c{surl[m.lower()]}}}{m.upper()}{{\\1c{blanc}}}" if m.lower() in surl else m.upper() for m in g)
-            ev.append(f"Dialogue: 0,{ts(s['de'] + i * pas)},{ts(s['de'] + (i + 1) * pas)},ST,,0,0,0,,{{\\an5\\pos(540,{y_a(s['de'] + i * pas)})}}{txt}")
+            def ecrire(j_actif=None):
+                return " ".join(f"{{\\1c{actif if j == j_actif else surl[m.lower()]}}}{m.upper()}{{\\1c{blanc}}}"
+                                if j == j_actif or m.lower() in surl else m.upper() for j, m in enumerate(g))
+            t0g = s["de"] + i * pas; pos = f"{{\\an5\\pos(540,{y_a(t0g)})}}"
+            if not actif:
+                ev.append(f"Dialogue: 0,{ts(t0g)},{ts(t0g + pas)},ST,,0,0,0,,{pos}{ecrire()}"); continue
+            pm = pas / len(g)                                  # mot en cours coloré, temps du groupe partagé entre ses mots
+            for j in range(len(g)):
+                ev.append(f"Dialogue: 0,{ts(t0g + j * pm)},{ts(t0g + (j + 1) * pm)},ST,,0,0,0,,{pos}{ecrire(j)}")
     f = d / "habillage.ass"; f.write_text(tete + "\n".join(ev) + "\n"); return f
 
 
@@ -148,7 +168,19 @@ def main(chemin, sortie):
                 filtres.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{n}]"); n += 1
         mix = "".join(f"[v{i}]" for i in range(1, n))
         sonie = float(plan.get("sonie", -14))
-        fa = ";".join(filtres + [f"[0:a]{mix}amix=inputs={n}:normalize=0:duration=first,loudnorm=I={sonie}:TP=-1.5:LRA=11[a]"])
+        # passe 1 : mixage seul, mesuré ; passe 2 : correction linéaire sur la mesure (sonie exacte, pas d'à-peu-près)
+        ff(*entrees, "-filter_complex", ";".join(filtres + [f"[0:a]{mix}amix=inputs={n}:normalize=0:duration=first[a]"]),
+           "-map", "[a]", "-c:a", "pcm_s16le", str(d / "mix.wav"))
+        r = subprocess.run(["ffmpeg", "-nostdin", "-i", str(d / "mix.wav"), "-af", f"loudnorm=I={sonie}:TP=-1.5:LRA=11:print_format=json",
+                            "-f", "null", "-"], capture_output=True, text=True, timeout=600)
+        try:
+            me = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+            ln = (f"loudnorm=I={sonie}:TP=-1.5:LRA=11:measured_I={me['input_i']}:measured_TP={me['input_tp']}:"
+                  f"measured_LRA={me['input_lra']}:measured_thresh={me['input_thresh']}:offset={me['target_offset']}:linear=true")
+        except (ValueError, KeyError):
+            ln = f"loudnorm=I={sonie}:TP=-1.5:LRA=11"
+        entrees += ["-i", str(d / "mix.wav")]
+        fa = f"[{n}:a]{ln},aresample=48000[a]"
         sub = ass(plan, debuts, d)
         vf = f"[0:v]ass={sub}:fontsdir={POLICES}[v]"
         ff(*entrees, "-filter_complex", vf + ";" + fa, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-profile:v", "high",

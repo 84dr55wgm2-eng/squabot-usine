@@ -68,3 +68,46 @@ def test_plan_refuse_un_crop_hors_cadre(tmp_path, rush):
     p.write_text(json.dumps({"plans": [{"source": str(f), "de": 0, "a": 2, "mise": "plein", "crop": [0.6, 0, 0.4, 1]}]}))
     r = subprocess.run(["python3", str(OUTIL), str(p), str(tmp_path / "x.mp4")], capture_output=True, text=True)
     assert r.returncode != 0 and "crop" in r.stderr
+
+
+def _luma(f, t):
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", str(t), "-i", str(f), "-frames:v", "1", "-vf", "scale=1:1:flags=area",
+                        "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True)
+    return r.stdout[0]
+
+
+def _volume(f, de, a):
+    r = subprocess.run(["ffmpeg", "-nostdin", "-ss", str(de), "-t", str(a - de), "-i", str(f), "-af", "volumedetect", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    return float(r.stderr.split("mean_volume:")[1].split("dB")[0])
+
+
+def test_corrections_du_jury_lumiere_son_reel_sonie(tmp_path):
+    """18/12 (JURY-PILOTE-SA-1812@4) : le jury dicte « nuit +1 EV, gamma 1,25, hautes lumières −30 % », « 1,2 s de son réel
+    sur la révélation » et « −14 LUFS » : l'exécuteur doit savoir le faire, au plan près."""
+    f = tmp_path / "nuit.mp4"
+    _ff("-f", "lavfi", "-i", "color=0x282828:s=1280x720:d=6:r=25", "-f", "lavfi", "-i", "sine=f=660:d=6",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(f))
+    v = tmp_path / "vo.wav"; _ff("-f", "lavfi", "-i", "sine=f=220:d=1", str(v))
+    plan = {"plans": [
+        {"source": str(f), "de": 0, "a": 2, "crop": [0.2, 0, 0.8, 1], "son": "voix", "voix": [{"fichier": str(v), "de": 0}]},
+        {"source": str(f), "de": 2, "a": 4, "crop": [0.2, 0, 0.8, 1], "son": "voix",
+         "lumiere": {"ev": 1.0, "gamma": 1.25, "hautes": -0.3}, "son_fenetres": [[0.5, 1.5, 0]]}]}
+    p = tmp_path / "plan.json"; p.write_text(json.dumps(plan))
+    out = tmp_path / "o.mp4"
+    subprocess.run(["python3", str(OUTIL), str(p), str(out)], check=True, timeout=300)
+    assert _luma(out, 3.0) > _luma(out, 1.0) + 25                     # nuit relevée seulement sur le plan dicté
+    assert _volume(out, 2.6, 3.4) > _volume(out, 2.05, 2.4) + 20       # son réel dans la fenêtre, silence avant
+    r = subprocess.run(["ffmpeg", "-nostdin", "-i", str(out), "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True)
+    assert abs(float(r.stderr.rsplit("I:", 1)[1].split("LUFS")[0]) + 14) <= 0.7   # sonie exacte (deux passes)
+
+
+def test_mot_actif_colore(tmp_path):
+    """Le jury veut le mot prononcé en menthe : chaque mot du groupe a son instant, coloré quand il est dit."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("monter_plan", OUTIL); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    plan = {"da": {"st": {"actif": "menthe"}, "accents": {"menthe": "#3FE0C0"}}, "plans": [{"mise": "plein"}],
+            "sous_titres": [{"de": 1.0, "a": 2.5, "texte": "une Mercedes blanche"}]}
+    lignes = [l for l in m.ass(plan, [0.0], tmp_path).read_text().splitlines() if l.startswith("Dialogue: 0")]
+    assert len(lignes) == 3 and all("\\1c&H00C0E03F&" in l for l in lignes)
+    assert "{\\1c&H00C0E03F&}MERCEDES" in lignes[1] and "{\\1c&H00C0E03F&}UNE" not in lignes[1]
