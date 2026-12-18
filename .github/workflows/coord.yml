@@ -1,0 +1,35 @@
+# 18/12 (COORD-OMBRE-1812@1, Claude Chef) : le coordinateur en OMBRE tourne sur nos machines, pas à la main.
+# Il lit le registre canonique du dépôt privé (organisation/FILE-TRAVAIL.md) en LECTURE SEULE et écrit l'annuaire
+# (organisation/ANNUAIRE.md + annuaire.json) seulement quand il change. Il ne touche jamais au registre.
+name: Coordinateur (ombre)
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: coord, cancel-in-progress: false}
+jobs:
+  coord:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SQUABOT_DONNEES: donnees
+    steps:
+      - uses: actions/checkout@v4
+      - name: Données privées
+        uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q pyyaml
+      - name: Annuaire
+        run: python -m squabot coord
+      - name: Enregistrer l'annuaire (jamais le registre)
+        run: |
+          cd donnees
+          git config user.name squabot && git config user.email squabot@users.noreply.github.com
+          git diff --quiet -- organisation/FILE-TRAVAIL.md || { echo "le registre a changé : refus"; exit 1; }
+          git add organisation/ANNUAIRE.md organisation/annuaire.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Annuaire (ombre) [skip ci]"
+          bash "$GITHUB_WORKSPACE/outils/pousser.sh"

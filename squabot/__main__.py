@@ -425,6 +425,10 @@ def main(a):
     elif cmd == "atelier":                          # 13/12 : livraisons chat/* testées dans le dépôt privé (M1-13)
         from . import atelier
         atelier.lancer()
+    elif cmd == "coord":                            # 18/12 : coordinateur en ombre (COORD-OMBRE-1812@1), annuaire des membres
+        from . import coord
+        m = coord.rendre()
+        print("registre absent" if m is None else "\n".join(f"{x['membre']} : {x['etat']}" for x in m))
     elif cmd == "route":                            # 12/12 : feuille de route commune Claude + Chat (dépôt privé)
         from . import route as feuille
         taches, erreurs = feuille.rendre()
