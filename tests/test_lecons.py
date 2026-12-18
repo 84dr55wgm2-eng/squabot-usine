@@ -11389,6 +11389,7 @@ def test_triche_jamais_squabot():
 
 COPIES_CREATEUR = [
     "(IA) visage d'un autre créateur incrusté en bas d'écran (face cam) sur les plans 10 à 15",
+    "(IA) face cam d'un autre créateur qui commente le but",
     "(IA) écran partagé : un créateur réagit en haut, le clip en bas",
     "(IA) bandeau texte d'une page de reprise gardé sur 6 plans",
     "(IA) le présentateur d'un média incrusté qui commente le clip",
@@ -11399,6 +11400,8 @@ PAS_COPIE_CREATEUR = [
     "(IA) le texte écran est trop petit",
     "(IA) le joueur est filmé de face, cadrage serré",
     "(IA) supporter qui filme depuis les tribunes, image qui tremble",
+    "(IA) face cam du streamer en haut à droite pendant son clutch",
+    "(IA) écran partagé natif du diffuseur entre les deux joueurs",
 ]
 
 

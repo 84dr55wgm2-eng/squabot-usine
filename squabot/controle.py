@@ -355,8 +355,10 @@ VRAI_GRAVE = re.compile(r"nudit|sexuel|mineur|enfant identifiable|droits? d.aute
 # et les tournures sûres du hors-sujet sont ajoutées. Un détail décalé (un ingrédient, l'ordre de deux gestes) reste non grave.
 # 17/12 (créateur, répété trois fois) : nos images sont les images ORIGINALES du moment ; le visage, le montage, l'écran
 # partagé ou les textes d'un autre créateur = copie, défaut grave (cas Adeyemi, Real, Slavia, Bernardo, Aleksib).
-COPIE_CREATEUR = re.compile(r"autre cr[ée]ateur|cr[ée]ateur (?:incrust|film|face|qui (?:r[ée]agit|commente))|face[- ]?cam|"
-                            r"[ée]cran partag|cr[ée]ateur r[ée]agit|page (?:de reprise|fan)|reposteur|"
+# 18/12 (contre-avis de Dot) : une face cam ou un écran partagé seuls ne prouvent pas une reprise (face cam du streamer
+# sujet, split natif du diffuseur) : il faut qu'un AUTRE créateur, une page de reprise ou un reposteur soit nommé.
+COPIE_CREATEUR = re.compile(r"autre cr[ée]ateur|cr[ée]ateur (?:incrust|film|face|qui (?:r[ée]agit|commente))|"
+                            r"cr[ée]ateur r[ée]agit|page (?:de reprise|fan)|reposteur|"
                             r"montage d.un (?:autre|fan|cr[ée]ateur)|pr[ée]sentateur d.un m[ée]dia incrust|"
                             r"copie (?:du contenu )?d.un (?:autre )?cr[ée]ateur", re.I)
 NATURES_GRAVES = {"copie", "hors-sujet", "droits", "nudite", "haine", "fait-invente", "ecran-casse", "son-casse", "demonetisation"}
