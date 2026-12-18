@@ -1834,7 +1834,7 @@ def demander_atelier(rid, cid, matiere, bornes=None, creer=True):
     env = _envoyes(); env[rid] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     ENVOYES().parent.mkdir(parents=True, exist_ok=True)
     ENVOYES().write_text(json.dumps(dict(list(env.items())[-300:]), ensure_ascii=False, indent=1))
-    print(f"  demande d'écriture posée en tête de l'Atelier Gemini v2 ({rid})", flush=True)
+    print(f"  demande d'écriture posée en tête du Doc des demandes Gemini ({rid})", flush=True)
     return True
 
 
