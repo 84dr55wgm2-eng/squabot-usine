@@ -5,10 +5,13 @@ donc et leurs bandeaux, montages et sous-titres finissaient dans nos Shorts.
 
 Tri par auteur, listes dans le dépôt PRIVÉ (`sources/auteurs.yaml`, jamais en dur ici) :
 - `refuses` (pseudos) et `motifs_refuses` (expressions sur le pseudo) : pages de reprise, agrégateurs, comptes de créateurs ;
-- `acceptes` : comptes officiels, diffuseurs, ligues, clubs, joueurs ; les comptes suivis par la veille (`sources/x.yaml`,
-  `sources/reseaux.yaml`) le sont aussi, sauf s'ils sont refusés (un média suivi pour ses sujets peut être une page de reprise) ;
+- `acceptes` : comptes officiels, diffuseurs, ligues, clubs, joueurs, nommés un par un ;
+- `motifs_alerte` : expressions trop larges pour refuser (« daily » attrape TheDailyShow) : le clip passe après les témoins ;
 - tout autre auteur peut être un témoin (spectateur qui filme l'action) : gardé, mais après les officiels.
-Ordre : ayant droit bloquant (compte ou événement) > refusé nommément > accepté nommément > motif refusé > suivi > témoin.
+18/12 (contre-avis de Dot, PR n° 2 AUTEURS-1812@1) : être suivi par la veille ne prouve aucun droit, un compte suivi n'est
+plus « officiel » ; les motifs larges alertent sans refuser.
+Ordre : ayant droit bloquant (compte ou événement) > refusé nommément > accepté nommément > motif refusé > motif
+d'alerte > témoin.
 
 18/12 (vidéo bloquée dans le monde entier le 17/12 par le Content ID de la Fédération Française de Tennis) :
 `ayants_droit_bloquants` = [{nom, comptes, evenements}] : leurs comptes ET leurs événements (expressions lues dans le texte
@@ -37,28 +40,8 @@ def pseudo(x):
     return s.lstrip("@").strip().lower()
 
 
-def _suivis(racine):
-    out = set()
-    def ajouter(v):
-        if isinstance(v, str): out.add(pseudo(v))
-        elif isinstance(v, (list, tuple)):
-            for e in v: ajouter(e)
-        elif isinstance(v, dict):
-            for k, e in v.items():
-                if k in ("tiktok", "instagram", "x", "comptes") or isinstance(e, (list, dict)): ajouter(e)
-    for nom in ("x.yaml", "reseaux.yaml"):
-        f = racine / "sources" / nom
-        if not f.exists(): continue
-        try: d = yaml.safe_load(f.read_text()) or {}
-        except Exception: continue
-        for k, v in d.items():
-            if k != "compte_bot": ajouter(v)
-    out.discard("")
-    return out
-
-
 def listes():
-    """{acceptes, refuses, motifs, suivis} lus dans le dépôt privé (relus si le fichier change)."""
+    """{bloquants, evenements, acceptes, refuses, motifs, alertes} lus dans le dépôt privé (relus si le fichier change)."""
     racine = config.RACINE
     f = racine.joinpath(*FICHIER)
     cle = (str(racine), f.stat().st_mtime if f.exists() else None)
@@ -66,10 +49,12 @@ def listes():
     try: d = (yaml.safe_load(f.read_text()) or {}) if f.exists() else {}
     except Exception as e:
         print(f"  {'/'.join(FICHIER)} illisible ({str(e)[:80]}) : tri par auteur sans liste", flush=True); d = {}
-    motifs = []
-    for m in d.get("motifs_refuses") or []:
-        try: motifs.append(re.compile(str(m), re.I))
-        except re.error: print("  un motif d'auteur invalide est ignoré (sources/auteurs.yaml)", flush=True)
+    def motifs(cle):
+        out = []
+        for m in d.get(cle) or []:
+            try: out.append(re.compile(str(m), re.I))
+            except re.error: print("  un motif d'auteur invalide est ignoré (sources/auteurs.yaml)", flush=True)
+        return out
     bloquants, evenements = {}, []
     for a in d.get("ayants_droit_bloquants") or []:
         if not isinstance(a, dict): continue
@@ -82,13 +67,13 @@ def listes():
     l = {"bloquants": bloquants, "evenements": evenements,
          "acceptes": {pseudo(p) for p in d.get("acceptes") or []} - {""},
          "refuses": {pseudo(p) for p in d.get("refuses") or []} - {""},
-         "motifs": motifs, "suivis": _suivis(racine)}
+         "motifs": motifs("motifs_refuses"), "alertes": motifs("motifs_alerte")}
     _CACHE.update(cle=cle, listes=l)
     return l
 
 
 def verdict(x):
-    """→ ("refuse" | "officiel" | "temoin", raison). `x` : post, adresse ou pseudo."""
+    """→ ("refuse" | "officiel" | "temoin" | "alerte", raison). `x` : post, adresse ou pseudo."""
     p = pseudo(x)
     l = listes()
     nom = l["bloquants"].get(p) or bloquant_dans(x.get("texte") if isinstance(x, dict) else "")
@@ -98,7 +83,8 @@ def verdict(x):
     if p in l["acceptes"]: return "officiel", f"@{p} : compte officiel, diffuseur, club ou joueur"
     m = next((r.pattern for r in l["motifs"] if r.search(p)), None)
     if m: return "refuse", f"page de reprise ou compte de créateur (@{p}, motif « {m} »)"
-    if p in l["suivis"]: return "officiel", f"@{p} : compte suivi par la veille"
+    m = next((r.pattern for r in l["alertes"] if r.search(p)), None)
+    if m: return "alerte", f"@{p} : reprise possible (motif d'alerte « {m} »), rangé après les témoins"
     return "temoin", f"@{p} : auteur inconnu, témoin possible"
 
 
@@ -115,8 +101,9 @@ def refus(x):
 
 
 def rang(x):
-    """0 pour un officiel, 1 pour un témoin (tri : l'image originale du diffuseur passe avant celle d'un spectateur)."""
-    return 0 if verdict(x)[0] == "officiel" else 1
+    """0 officiel, 1 témoin, 2 alerte (tri : l'image originale du diffuseur passe avant celle d'un spectateur, et une
+    reprise possible en dernier)."""
+    return {"officiel": 0, "alerte": 2}.get(verdict(x)[0], 1)
 
 
 def filtrer(posts, ecart=None, quoi="clips"):

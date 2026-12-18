@@ -11441,9 +11441,10 @@ def test_copie_vue_repassee_en_prive(tmp_path, monkeypatch):
 def _prive_auteurs(tmp_path):
     (tmp_path / "sources").mkdir(parents=True, exist_ok=True)
     (tmp_path / "sources" / "auteurs.yaml").write_text(
-        "acceptes: [ChampionsLeague, '@iliatopuria']\n"
+        "acceptes: [ChampionsLeague, '@iliatopuria', lequipe, nba]\n"
         "refuses: [lnstantFoot, Foodienest, ActuFoot_]\n"
-        "motifs_refuses: ['nocontext', 'clips?(only)?_?$']\n")
+        "motifs_refuses: ['nocontext', 'clips?(only)?_?$']\n"
+        "motifs_alerte: ['daily']\n")
     (tmp_path / "sources" / "x.yaml").write_text("compte_bot: Robot\nstory2fou: [lequipe, ActuFoot_]\n")
     (tmp_path / "sources" / "reseaux.yaml").write_text("wtfclub:\n  theme: sport\n  tiktok: [nba, ufc]\n  toutes: 6\n")
 
@@ -11461,7 +11462,12 @@ def test_auteur_du_clip_trie_a_la_source(tmp_path, monkeypatch):
     assert auteurs.pseudo("https://www.instagram.com/reel/ABC/") == ""
     assert auteurs.pseudo({"compte": "Instant Foot", "url": "https://x.com/lnstantFoot/status/1"}) == "lnstantfoot"
     assert auteurs.pseudo({"compte": "@Foodienest", "url": "https://www.instagram.com/reel/ABC/"}) == "foodienest"
-    # refusés nommément ou par motif ; officiels nommés ou suivis ; un média suivi mais refusé reste refusé ; inconnu = témoin
+    # refusés nommément ou par motif ; officiels nommés seulement ; un média suivi mais refusé reste refusé ; inconnu = témoin
+    # 18/12 (contre-avis de Dot) : être suivi par la veille ne prouve aucun droit (pas « officiel ») ; un motif d'alerte
+    # (« daily » attrape TheDailyShow, compte officiel) ne refuse pas : il range le clip après les témoins
+    assert auteurs.verdict("ufc")[0] == "temoin"                       # suivi (reseaux.yaml) mais pas nommé officiel
+    assert auteurs.verdict("TheDailyShow")[0] == "alerte" and not auteurs.refus("TheDailyShow")
+    assert auteurs.rang("TheDailyShow") == 2
     for a in ("lnstantFoot", "https://x.com/Foodienest/status/9", "ActuFoot_", "NoContextHumans", "crazyclips_", "GtaGameClips"):
         assert auteurs.verdict(a)[0] == "refuse", a
     for a in ("ChampionsLeague", "iliatopuria", "lequipe", "https://www.tiktok.com/@nba/video/1"):
