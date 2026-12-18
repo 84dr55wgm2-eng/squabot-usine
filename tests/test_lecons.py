@@ -11741,6 +11741,16 @@ def test_secours_sans_cle_branche_sur_panne_jamais_sur_refus(tmp_path, monkeypat
     assert ecrire('{"script": "", "plans": []}')["redige_par"] == "secours sans clé"     # réponse vide
     n = len(appels)
     assert ecrire('{"refus": "sources insuffisantes pour ce sujet"}') is None and len(appels) == n     # refus réel
+    # demande en vol chez Gemini : elle retient le secours 60 min, pas plus (passage 50320889588 : chat Gemini muet depuis
+    # le 16/12, les demandes « en vol » bloquaient le secours de chaque créneau pour toujours)
+    import datetime as _dt
+    att = passerelle.ATTENTE(); att.mkdir(parents=True, exist_ok=True); fv = att / "c1-2026-12-19-1330.json"
+    ilya = lambda mn: (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(minutes=mn)).isoformat()
+    fv.write_text(json.dumps({"cid": "c1", "creneau": "2026-12-19 13:30", "le": ilya(10)}))
+    assert ecrire(RuntimeError("503 toutes les IA")) is None
+    fv.write_text(json.dumps({"cid": "c1", "creneau": "2026-12-19 13:30", "le": ilya(120)}))
+    assert ecrire(RuntimeError("503 toutes les IA"))["redige_par"] == "secours sans clé"
+    fv.unlink()
     # réponse tardive de Gemini pour le créneau déjà écrit : écartée, demande retirée
     (passerelle.ATTENTE()).mkdir(parents=True, exist_ok=True)
     (passerelle.ATTENTE() / "c1-2026-12-19-1330.json").write_text(json.dumps({"cid": "c1", "creneau": "2026-12-19 13:30"}))

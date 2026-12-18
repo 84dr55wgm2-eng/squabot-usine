@@ -1034,13 +1034,29 @@ def _rid_creneau(cid, creneau):
     return f"{cid}-{str(creneau).replace(' ', '-').replace(':', '')}"
 
 
+EN_VOL_MIN = 60   # une demande à Gemini retient le secours 60 min (délai normal : 2 à 5 min) ; la réponse tardive est écartée
+
+
+def _en_vol(f):
+    """Passage 50320889588 : chat Gemini muet depuis le 16/12, une demande jamais répondue bloquait le secours du créneau
+    pour toujours. En vol = envoyée il y a moins de EN_VOL_MIN minutes (heure illisible : en vol, par prudence)."""
+    if not f.exists(): return False
+    try:
+        le = dt.datetime.fromisoformat(str(json.loads(f.read_text()).get("le")).replace("Z", "+00:00"))
+        le = le if le.tzinfo else le.replace(tzinfo=dt.timezone.utc)
+    except Exception: return True
+    return dt.datetime.now(dt.timezone.utc) - le < dt.timedelta(minutes=EN_VOL_MIN)
+
+
 def secours_sans_cle(cid, matiere, creneau, pourquoi):
     """REDACTEUR-MUET-1812@1 (Chat, PR 4) : panne technique ou réponse vide de toutes les IA → script construit sans clé
     à partir des faits confirmés (secours_redaction). Jamais sur un refus réel, jamais quand une demande est encore en vol
     chez Gemini pour ce créneau. Le candidat repasse completer, preuves, controler et le jury comme tout script."""
     try:
         from . import passerelle, qualite, secours_redaction
-        if (passerelle.ATTENTE() / f"{_rid_creneau(cid, creneau)}.json").exists(): return None
+        if _en_vol(passerelle.ATTENTE() / f"{_rid_creneau(cid, creneau)}.json"):
+            print(f"  secours sans clé : demande en vol chez Gemini depuis moins de {EN_VOL_MIN} min, il attend", flush=True)
+            return None
         matiere = matiere or {}
         if len(secours_redaction.origines(matiere.get("articles"))) < 2 and matiere.get("clips"):
             # clip viral sans articles : 2 sites cherchés sur les noms reconnus dans le clip (sources gratuites, aucune IA)
