@@ -4839,5 +4839,16 @@
   "motif": "contr[ôo]le indisponible|droits (des clips )?non prouv",
   "depuis": "2026-12-18 02:10",
   "statut": "reglee"
+ },
+ "redacteur-un-seul-passage": {
+  "id": "redacteur-un-seul-passage",
+  "date": "2026-12-18",
+  "symptome": "12 passages du rédacteur en 2 h 30 (11 relancés par fabriquer, publier, coeur et ia-tpu), 4 rédacteurs chacun : toutes les clés IA saturées (Gemini 429, Kilo hors budget), secours qui rendent des scripts vides, aucune vidéo écrite sur toutes les chaînes et passages annulés (jobs en attente remplacés) ; stock tombé à 1 vidéo sur 3 ou 4 par jour",
+  "regle": "on ne relance pas le rédacteur tant qu'un passage tourne ou attend, le cron de l'heure prend la suite",
+  "garde": "outils/relancer.sh saute la relance si un passage est actif ; tests tests/test_redacteur_unique.py",
+  "etape": "redaction",
+  "motif": "relance redacteur.yml : un passage tourne déjà",
+  "depuis": "2026-12-18 08:20",
+  "statut": "reglee"
  }
 }

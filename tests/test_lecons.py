@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11704,3 +11704,15 @@ def test_pilote_medias_twitch(tmp_path, monkeypatch):
     assert "refus" in b[-1]                                             # clip de 130 s : trop long (90 s au plus)
     pm.telecharger("https://www.youtube.com/watch?v=4SxMPdF_Cc8", b)
     assert "refus" in b[-1] and len(appels) == 2                        # YouTube : jamais yt-dlp
+
+
+def test_redacteur_un_seul_passage(tmp_path):
+    """18/12 : 12 passages du rédacteur en 2 h 30 saturaient toutes les clés IA (aucune vidéo écrite). Pas de relance
+    tant qu'un passage tourne ; le cron de l'heure garde une file par chaîne (détail : tests/test_redacteur_unique.py)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("t_red", ICI / "tests" / "test_redacteur_unique.py")
+    t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
+    t.test_les_ateliers_relancent_le_redacteur_par_relancer()
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    t.test_pas_de_relance_du_redacteur_s_il_tourne_deja(tmp_path / "a")
+    t.test_relance_du_redacteur_s_il_ne_tourne_pas(tmp_path / "b")
