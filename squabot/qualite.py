@@ -149,7 +149,8 @@ def controler(v, autres=()):
     try:
         from . import auteurs
         for url, raison in auteurs.clips_refuses(v)[:3]:
-            bloq.append(f"copie : clip {url} repris d'une {raison} ; il faut les images originales du moment")
+            bloq.append(f"droits : clip {url} : {raison}" if "monde entier" in raison
+                        else f"copie : clip {url} repris d'une {raison} ; il faut les images originales du moment")
     except Exception as e:
         cons.append(f"auteurs des clips non vérifiés ({e})")
     # 14/12 (leçon niche-et-nom-a-jour) : vidéo de l'ancienne niche programmée sur la chaîne qui en a changé = hors sujet ;

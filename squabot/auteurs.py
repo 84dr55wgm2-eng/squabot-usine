@@ -8,7 +8,11 @@ Tri par auteur, listes dans le dépôt PRIVÉ (`sources/auteurs.yaml`, jamais en
 - `acceptes` : comptes officiels, diffuseurs, ligues, clubs, joueurs ; les comptes suivis par la veille (`sources/x.yaml`,
   `sources/reseaux.yaml`) le sont aussi, sauf s'ils sont refusés (un média suivi pour ses sujets peut être une page de reprise) ;
 - tout autre auteur peut être un témoin (spectateur qui filme l'action) : gardé, mais après les officiels.
-Ordre : refusé nommément > accepté nommément > motif refusé > suivi > témoin."""
+Ordre : ayant droit bloquant (compte ou événement) > refusé nommément > accepté nommément > motif refusé > suivi > témoin.
+
+18/12 (vidéo bloquée dans le monde entier le 17/12 par le Content ID de la Fédération Française de Tennis) :
+`ayants_droit_bloquants` = [{nom, comptes, evenements}] : leurs comptes ET leurs événements (expressions lues dans le texte
+du post ou le titre et le script d'une vidéo de clips) sont refusés, même chez un diffuseur accepté."""
 import re
 
 import yaml
@@ -66,7 +70,17 @@ def listes():
     for m in d.get("motifs_refuses") or []:
         try: motifs.append(re.compile(str(m), re.I))
         except re.error: print("  un motif d'auteur invalide est ignoré (sources/auteurs.yaml)", flush=True)
-    l = {"acceptes": {pseudo(p) for p in d.get("acceptes") or []} - {""},
+    bloquants, evenements = {}, []
+    for a in d.get("ayants_droit_bloquants") or []:
+        if not isinstance(a, dict): continue
+        nom = str(a.get("nom") or "ayant droit")
+        for c in a.get("comptes") or []:
+            if pseudo(c): bloquants[pseudo(c)] = nom
+        for m in a.get("evenements") or []:
+            try: evenements.append((re.compile(str(m), re.I), nom))
+            except re.error: print("  un événement d'ayant droit invalide est ignoré (sources/auteurs.yaml)", flush=True)
+    l = {"bloquants": bloquants, "evenements": evenements,
+         "acceptes": {pseudo(p) for p in d.get("acceptes") or []} - {""},
          "refuses": {pseudo(p) for p in d.get("refuses") or []} - {""},
          "motifs": motifs, "suivis": _suivis(racine)}
     _CACHE.update(cle=cle, listes=l)
@@ -76,14 +90,22 @@ def listes():
 def verdict(x):
     """→ ("refuse" | "officiel" | "temoin", raison). `x` : post, adresse ou pseudo."""
     p = pseudo(x)
-    if not p: return "temoin", "auteur inconnu"
     l = listes()
+    nom = l["bloquants"].get(p) or bloquant_dans(x.get("texte") if isinstance(x, dict) else "")
+    if nom: return "refuse", f"source d'un ayant droit qui bloque dans le monde entier ({nom}, Content ID) : droits d'auteur"
+    if not p: return "temoin", "auteur inconnu"
     if p in l["refuses"]: return "refuse", f"page de reprise ou compte de créateur (@{p}, liste des refusés)"
     if p in l["acceptes"]: return "officiel", f"@{p} : compte officiel, diffuseur, club ou joueur"
     m = next((r.pattern for r in l["motifs"] if r.search(p)), None)
     if m: return "refuse", f"page de reprise ou compte de créateur (@{p}, motif « {m} »)"
     if p in l["suivis"]: return "officiel", f"@{p} : compte suivi par la veille"
     return "temoin", f"@{p} : auteur inconnu, témoin possible"
+
+
+def bloquant_dans(texte):
+    """Nom de l'ayant droit bloquant dont un événement est cité dans `texte`, ou ""."""
+    t = str(texte or "")
+    return next((nom for r, nom in listes()["evenements"] if r.search(t)), "") if t else ""
 
 
 def refus(x):
@@ -116,6 +138,11 @@ def clips_refuses(v):
     urls = [str((w or {}).get("x") or "") for p in v.get("plans") or [] for w in (p.get("visuels") or [])]
     urls += [str(s) for s in v.get("sources") or [] if isinstance(s, str)]
     out, vus = [], set()
+    nom = bloquant_dans(f"{v.get('titre') or ''}\n{v.get('script') or ''}")
+    clips = [u for u in urls if _URL.search(u)]
+    if nom and clips:          # une vidéo de clips sur l'événement d'un ayant droit bloquant : ses images officielles
+        out.append((clips[0], f"source d'un ayant droit qui bloque dans le monde entier ({nom}, Content ID) : droits d'auteur"))
+        vus.add(clips[0])
     for u in urls:
         if not u or u in vus or not _URL.search(u): continue
         vus.add(u)

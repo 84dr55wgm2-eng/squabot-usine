@@ -4817,5 +4817,16 @@
   "motif": "repris d.une page de reprise ou compte de cr[ée]ateur",
   "depuis": "2026-12-18 00:50",
   "statut": "reglee"
+ },
+ "ayant-droit-bloquant-refuse": {
+  "id": "ayant-droit-bloquant-refuse",
+  "date": "2026-12-18",
+  "symptome": "une vidéo de Roland-Garros a été bloquée dans le monde entier le 17/12 par le Content ID de la Fédération Française de Tennis ; la veille et le rédacteur ne connaissaient aucun ayant droit bloquant",
+  "regle": "les ayants droit qui bloquent partout sont dans une liste noire privée (sources/auteurs.yaml, ayants_droit_bloquants) ; tout clip de leurs comptes ou de leurs événements est refusé à la source, même publié par un diffuseur accepté, et le stock pas sorti qui en montre est jeté (droits d'auteur, grave)",
+  "garde": "auteurs.verdict (comptes et événements, avant toute acceptation), auteurs.clips_refuses (titre et script d'une vidéo de clips) dans qualite.controler ; test test_ayant_droit_bloquant_refuse",
+  "etape": "redaction",
+  "motif": "ayant droit qui bloque dans le monde entier",
+  "depuis": "2026-12-18 01:10",
+  "statut": "reglee"
  }
 }

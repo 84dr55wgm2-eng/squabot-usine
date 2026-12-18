@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11504,3 +11504,29 @@ def test_auteurs_liste_privee_reelle():
         assert auteurs.verdict(a)[0] == "refuse", a
     for a in ("ChampionsLeague", "beinsports_FR", "NBA", "fcbarcelona", "ishowspeed"):
         assert auteurs.verdict(a)[0] == "officiel", a
+
+
+def test_ayant_droit_bloquant_refuse(tmp_path, monkeypatch):
+    """18/12 (vidéo bloquée dans le monde entier le 17/12 par le Content ID de la Fédération Française de Tennis) : les
+    ayants droit qui bloquent partout sont dans une liste noire privée ; leurs comptes ET leurs événements (images
+    officielles du tournoi, même reprises par un diffuseur accepté) sont refusés à la source et dans le stock."""
+    from squabot import auteurs, config, qualite, verdict
+    monkeypatch.setattr(config, "RACINE", tmp_path); _prive_auteurs(tmp_path)
+    with open(tmp_path / "sources" / "auteurs.yaml", "a") as f:
+        f.write("ayants_droit_bloquants:\n  - nom: Fédération Française de Tennis\n"
+                "    comptes: [rolandgarros, FFTennis]\n    evenements: ['roland[- ]?garros']\n")
+    auteurs._CACHE.clear()
+    assert auteurs.verdict("https://x.com/rolandgarros/status/1")[0] == "refuse"
+    assert "monde entier" in auteurs.refus("FFTennis")
+    # l'événement bloque même chez un diffuseur accepté ; le même diffuseur sur un autre sujet reste accepté
+    assert auteurs.refus({"compte": "lequipe", "texte": "Le point fou de Roland Garros"})
+    assert auteurs.verdict({"compte": "lequipe", "texte": "Le but de Mbappé"})[0] == "officiel"
+    garde = auteurs.filtrer([{"compte": "lequipe", "texte": "Roland-Garros : la balle de match"}, {"compte": "lequipe", "texte": "PSG"}])
+    assert [p["texte"] for p in garde] == ["PSG"]
+    # stock : une vidéo de clips sur l'événement = droits d'auteur, défaut grave (jetée, pas corrigée)
+    v = {"id": "t", "compte": "c", "titre": "Le smash de Roland-Garros", "script": "Quel point.", "statut": "prete",
+         "plans": [{"visuels": [{"x": "https://x.com/lequipe/status/2", "debut": 0}]}]}
+    b = [x for x in qualite.controler(v)[0] if "monde entier" in x]
+    assert b and verdict.grave(b[0]), qualite.controler(v)[0]
+    v["titre"] = "Le but de Mbappé"
+    assert not [x for x in qualite.controler(v)[0] if "monde entier" in x]
