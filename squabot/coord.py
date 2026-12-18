@@ -355,7 +355,7 @@ class Github:
     """Lecture des guichets avec ETag (une réponse 304 ne compte pas dans le quota)."""
 
     def __init__(self, depot, jeton):
-        self.depot, self.jeton, self.etags, self.cache = depot, jeton, {}, {}
+        self.depot, self.jeton, self.etags, self.cache, self.refuses = depot, jeton, {}, {}, set()
 
     def get(self, chemin):
         import urllib.request, urllib.error
@@ -373,9 +373,15 @@ class Github:
     def signature(self):
         """({prN: nb de commentaires, registre: dernier commit}, heure epoch de l'événement le plus récent)."""
         sig, heures = {}, []
+        import urllib.error
         for n in GUICHETS:
-            i = self.get(f"issues/{n}"); sig[f"pr{n}"] = i.get("comments")
-            heures.append(_t(i["updated_at"]).timestamp())
+            if n in self.refuses: continue
+            try: i = self.get(f"issues/{n}")
+            except urllib.error.HTTPError as e:
+                if e.code not in (403, 404): raise
+                self.refuses.add(n)               # le jeton ne lit pas ce guichet : la veille garde le registre
+                print(f"guichet PR {n} refusé au jeton ({e.code}) : veille sur le registre seul", flush=True); continue
+            sig[f"pr{n}"] = i.get("comments"); heures.append(_t(i["updated_at"]).timestamp())
         c = self.get("commits?path=" + "/".join(REGISTRE) + "&per_page=1")
         if c:
             sig["registre"] = c[0]["sha"]; heures.append(_t(c[0]["commit"]["committer"]["date"]).timestamp())
@@ -385,6 +391,7 @@ class Github:
         depuis = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=heures)).strftime("%Y-%m-%dT%H:%M:%SZ")
         out = []
         for n in GUICHETS:
+            if n in self.refuses: continue
             for p in range(1, 20):
                 l = self.get(f"issues/{n}/comments?since={depuis}&per_page=100&page={p}")
                 out += [(n, x["created_at"], x["body"]) for x in l]

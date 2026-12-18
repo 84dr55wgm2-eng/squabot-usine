@@ -181,3 +181,17 @@ def test_veilleur_un_passage_par_changement_et_delai_mesure():
     coord.veiller(lambda: next(signaux), lambda t: passages.append((horloge[0], t)), duree=340, pas=15,
                   horloge=lambda: horloge[0], dormir=lambda s: horloge.__setitem__(0, horloge[0] + s))
     assert passages == [(0.0, None), (30.0, 3.0), (330.0, None)]
+
+
+def test_guichets_refuses_la_veille_continue_sur_le_registre():
+    """18/12 (run 50238824088 : « guichets non lus (HTTPError 403) ») : si le jeton ne lit pas les commentaires des PR,
+    la veille garde le registre (sinon elle ne voit plus aucun changement) et le dit une fois."""
+    import urllib.error
+    g = coord.Github("o/r", "x")
+    def get(chemin):
+        if chemin.startswith("issues"): raise urllib.error.HTTPError(chemin, 403, "interdit", {}, None)
+        return [{"sha": "abc", "commit": {"committer": {"date": "2026-12-18T05:00:00Z"}}}]
+    g.get = get
+    sig, t = g.signature()
+    assert sig == {"registre": "abc"} and t == T0.timestamp() and g.refuses == {1, 2, 4}
+    assert g.lignes() == []
