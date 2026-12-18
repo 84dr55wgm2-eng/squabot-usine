@@ -1041,7 +1041,15 @@ def secours_sans_cle(cid, matiere, creneau, pourquoi):
     try:
         from . import passerelle, qualite, secours_redaction
         if (passerelle.ATTENTE() / f"{_rid_creneau(cid, creneau)}.json").exists(): return None
-        v = secours_redaction.secours(cid, matiere or {}, qualite.fourchette_mots({"compte": cid}))
+        matiere = matiere or {}
+        if len(secours_redaction.origines(matiere.get("articles"))) < 2 and matiere.get("clips"):
+            # clip viral sans articles : 2 sites cherchés sur les noms reconnus dans le clip (sources gratuites, aucune IA)
+            from . import dossier
+            sj = dossier.sujet_des_clips(matiere["clips"]).split(" : ")[0]
+            if sj:
+                matiere = dict(matiere, articles=list(matiere.get("articles") or []) + list(articles(sj, 3) or []))
+                print(f"  secours sans clé : {len(secours_redaction.origines(matiere['articles']))} site(s) trouvés pour « {sj[:60]} »", flush=True)
+        v = secours_redaction.secours(cid, matiere, qualite.fourchette_mots({"compte": cid}))
     except Exception as e:
         print("  secours sans clé indisponible :", type(e).__name__, str(e)[:120], flush=True); return None
     print(f"  secours sans clé ({pourquoi}) : " + (f"{len(v['script'].split())} mots, {len(v['plans'])} plans" if v

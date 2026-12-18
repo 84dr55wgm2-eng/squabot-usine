@@ -11733,6 +11733,16 @@ def test_secours_sans_cle_branche_sur_panne_jamais_sur_refus(tmp_path, monkeypat
     ranges = []
     monkeypatch.setattr(passerelle, "_ranger", lambda *a: ranges.append(a) or None)
     assert passerelle.scripts() == [] and not ranges and not (passerelle.ATTENTE() / "c1-2026-12-19-1330.json").exists()
+    # clip viral sans articles : 2 sites cherchés sur les noms reconnus dans le clip, sans IA
+    from squabot import dossier
+    m = _matiere_secours(); arts = m.pop("articles")
+    monkeypatch.setattr(dossier, "sujet_des_clips", lambda clips: "Mbappé : le doublé")
+    cherche = []
+    monkeypatch.setattr(redacteur, "articles", lambda q, n=3, *a, **k: cherche.append(q) or arts)
+    vus = []
+    monkeypatch.setattr(S, "secours", lambda cid, mat, b, r=None: vus.append(len(mat["articles"])) or None)
+    redacteur.secours_sans_cle("c1", m, "2026-12-21 13:30", "panne")
+    assert cherche == ["Mbappé"] and vus == [2]
     # une demande encore en vol chez Gemini pour ce créneau : pas de secours
     (passerelle.ATTENTE() / "c1-2026-12-20-1330.json").write_text("{}")
     assert redacteur.secours_sans_cle("c1", _matiere_secours(), "2026-12-20 13:30", "panne") is None
