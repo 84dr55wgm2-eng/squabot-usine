@@ -32,7 +32,13 @@ _MOTIFS = [
     (re.compile(r"^ACK-CLAUDE \| ([^\s|]+) \| pris"), "Chat", "prise"),
     (re.compile(r"^CHAT \| ([^\s|]+) \| ([^|\n]+)"), "Chat", None),
     (re.compile(r"^RELAIS-GEMINI \| ([^\s|]+) \| ([^\s|]+)"), "Gemini", "progres"),
+    (re.compile(r"^\**\s*ATELIER \| ([^\s|*]+) \| ([^|*\n]+)"), "Claude Atelier", None),
+    (re.compile(r"^\**\s*CHEF \| ([^\s|*]+) \| ([^|*\n]+)"), "Claude Chef", None),
 ]
+# PREUVE-TRAVAIL-1812@1 : un lien vérifiable (adresse, commit, numéro de lancement, ligne de JOURNAL)
+_PREUVE = re.compile(r"https?://[^\s|)>\]]+|\bJOURNAL(?:\.md)?[ :#]+(?:l\.?\s*)?\d+"
+                     r"|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b|\b\d{9,12}\b")
+PREUVE_DELAI = dt.timedelta(minutes=20)
 
 
 def _cellules(ligne):
@@ -79,7 +85,8 @@ def evenements(lignes):
                 s = ("livre" if e.startswith("LIVR") else "bloque" if e.startswith("BLOQU")
                      else "prise" if e.startswith(("PRIS", "ACK")) else "progres")
             qui = f"Gemini {g.group(2)}" if membre == "Gemini" else membre
-            out.append({"t": _t(quand), "pr": pr, "membre": qui, "id": g.group(1), "sorte": s})
+            p = _PREUVE.search(corps[g.end(1):])
+            out.append({"t": _t(quand), "pr": pr, "membre": qui, "id": g.group(1), "sorte": s, "preuve": p.group(0) if p else None})
             break
     return sorted(out, key=lambda e: e["t"])
 
@@ -271,17 +278,61 @@ def calculer(cs, ev, maintenant, etat, canaux=None, garantie=None):
             proposer(f"cap|{c['id']}|{_iso(depuis)}", "cap", carte=c["id"], membre=c["membre"],
                      motif="P0 en attente pendant 2 prises facultatives : orienter la prochaine prise compatible")
 
+    missions = preuves_de_travail(ev, maintenant, proposer)
     for k in [k for k in etat.get("propositions", {}) if k not in actives]: etat["propositions"].pop(k)
-    return {"calcule_a_utc": _iso(maintenant), "membres": membres, "propositions": props,
+    return {"calcule_a_utc": _iso(maintenant), "membres": membres, "propositions": props, "missions": missions,
             "metronome": {"gel": gel, "motif": motif, "masters_jury": jury},
             "prochain_creneau_a_risque": trous[0] if trous else None,
             "cap_p0": [c["id"] for c in p0], "cap_motif": cap_motif}
 
 
+def preuves_de_travail(ev, maintenant, proposer):
+    """PREUVE-TRAVAIL-1812@1 (Chef, 18/12) : par mission annoncée sur un guichet, PRIS (qui, quand) / EN COURS (preuve
+    vérifiable) / LIVRÉ (lien ouvrable) / BLOQUÉ. PRIS ou EN COURS sans aucune preuve depuis 20 min → une alerte
+    « SANS PREUVE » par ID@version ; « LIVRÉ » sans lien ouvrable reste EN COURS ; un acteur avec deux missions ouvertes
+    sans preuve récente → « DISPERSION ». Aucune IA ; l'ombre propose, rien n'est envoyé."""
+    par = {}
+    for e in ev:
+        if e["sorte"] != "signal": par.setdefault(e["id"], []).append(e)
+    out, ouvertes = [], {}
+    for mid in sorted(par):
+        l = par[mid]; der = l[-1]
+        pris = next((e for e in l if e["sorte"] == "prise"), l[0])["t"]
+        avec = [e for e in l if e.get("preuve")]
+        dp = avec[-1]["t"] if avec else None
+        motif = ""
+        if der["sorte"] == "bloque": em = "BLOQUÉ"
+        elif der["sorte"] == "livre" and der.get("preuve"): em = "LIVRÉ"     # adresse, commit, n° de commentaire ou de lancement
+        elif der["sorte"] == "livre": em, motif = "EN COURS", "LIVRÉ sans lien ouvrable"
+        elif avec or der["sorte"] == "progres": em = "EN COURS"
+        else: em = "PRIS"
+        alerte = ""
+        if em in ("PRIS", "EN COURS") and not avec and maintenant - pris >= PREUVE_DELAI:
+            alerte = "SANS PREUVE"
+            proposer(f"sans-preuve|{mid}", "sans-preuve", carte=mid, membre=der["membre"],
+                     motif=f"{mid} pris le {_iso(pris)}, aucune preuve après {int(PREUVE_DELAI.total_seconds() // 60)} min")
+        if em in ("PRIS", "EN COURS") and maintenant - pris >= PREUVE_DELAI and (dp is None or maintenant - dp >= PREUVE_DELAI):
+            ouvertes.setdefault(der["membre"], []).append(mid)
+        out.append({"id": mid, "membre": der["membre"], "etat": em, "motif": motif, "pris_utc": _iso(pris),
+                    "preuve": (avec[-1]["preuve"] if avec else None), "derniere_preuve_utc": _iso(dp) if dp else None,
+                    "alerte": alerte})
+    for qui, ids in sorted(ouvertes.items()):
+        if len(ids) >= 2:
+            proposer(f"dispersion|{qui}|{'+'.join(ids)}", "dispersion", membre=qui, cartes=ids,
+                     motif=f"DISPERSION : {len(ids)} missions ouvertes sans preuve récente ({', '.join(ids)})")
+    return out
+
+
 def markdown(r):
     c = lambda x: str(x).replace("|", "\\|")
     mt = r["metronome"]
-    l = [f"# Annuaire (OMBRE, calculé le {r['calcule_a_utc']} par le coordinateur ; ne pas éditer, le registre fait foi)", "",
+    g = r.get("guichets") or {}
+    nl = [f"{k} {v}" for k, v in g.items() if v != "lu"]
+    l = [f"# Annuaire (OMBRE, calculé le {r['calcule_a_utc']} par le coordinateur ; ne pas éditer, le registre fait foi)", ""]
+    if g: l += ["Guichets : " + " ; ".join(f"{k} {v}" for k, v in g.items()), ""]
+    if nl: l += [f"⚠ {', '.join(nl)} : dernier état fiable du {r.get('fiable_a_utc') or '— (aucun)'} gardé, "
+                 "aucune proposition tirée d'une file non lue.", ""]
+    l += [
          f"Cap P0 : {', '.join(r['cap_p0']) or '—'}" + (f" — {r['cap_motif']}" if r.get("cap_motif") else ""), "",
          f"Métronome : {'GEL' if mt['gel'] else 'normal'}" + (f" ({mt['motif']})" if mt["motif"] else "")
          + f" ; prochain créneau à risque : {r.get('prochain_creneau_a_risque') or '—'}", "",
@@ -291,6 +342,13 @@ def markdown(r):
         der = (m["derniere_livraison"] or {}).get("id") or "—"
         l.append(f"| {c(m['id'])} | {c(m['role'])} | {c(m['entree'].get('canal'))} | {c(e)} | "
                  f"{c((m['carte'] or {}).get('id') or '—')} | {c(m['prochaine_carte'] or '—')} | {c(der)} |")
+    if r.get("missions"):
+        l += ["", "## Preuves de travail (PRIS / EN COURS / LIVRÉ)", "",
+              "| Mission | Acteur | État | Pris | Preuve | Alerte |", "|---|---|---|---|---|---|"]
+        for x in r["missions"]:
+            e = x["etat"] + (f" — {x['motif']}" if x.get("motif") else "")
+            l.append(f"| {c(x['id'])} | {c(x['membre'])} | {c(e)} | {c(x['pris_utc'])} | {c(x['preuve'] or '—')} | "
+                     f"{c(x['alerte'] or '—')} |")
     if r["propositions"]:
         l += ["", "## Propositions (ombre : rien n'est envoyé ni appliqué)", ""]
         l += [f"- `{p['cle']}` — {p.get('motif') or p['sorte']}" for p in r["propositions"]]
@@ -302,8 +360,11 @@ def _lire_json(p, defaut):
     except (OSError, ValueError): return defaut
 
 
-def rendre(racine=None, maintenant=None, evenements=None):
-    """Un passage : calcule et écrit l'annuaire seulement si son contenu utile change. → {ecrit, resultat}."""
+def rendre(racine=None, maintenant=None, evenements=None, guichets=None):
+    """Un passage : calcule et écrit l'annuaire seulement si son contenu utile change. → {ecrit, resultat}.
+    `guichets` : {« PR n » : « lu » | « NON LU (code) »}. COORD-NONLU-1812@1 : un guichet non lu n'est jamais pris pour
+    une file vide ; l'annuaire garde alors le dernier état fiable (membres, propositions), seul l'état des guichets change,
+    et la mémoire entre passages (repères, épisodes de relance) n'avance pas."""
     if racine is None:
         from . import config; racine = config.RACINE
     racine = Path(racine)
@@ -316,18 +377,29 @@ def rendre(racine=None, maintenant=None, evenements=None):
     r = calculer(cartes(brut.decode()), evenements or [], maintenant, etat, _lire_json(racine.joinpath(*CANAUX), {}),
                  _lire_json(racine.joinpath(*GARANTIE), None))
     doc = {"schema": SCHEMA, "revision_registre": hashlib.sha1(brut).hexdigest()[:12], **r}
+    org = reg.parent
+    non_lus = {k: v for k, v in (guichets or {}).items() if v != "lu"}
+    if non_lus:
+        prec = _lire_json(org / "annuaire.json", {})
+        if prec.get("membres") is not None:
+            doc = {**prec, "calcule_a_utc": r["calcule_a_utc"]}
+        else:                                                          # aucun état fiable : rien à proposer
+            doc = {**doc, "membres": [], "propositions": [], "fiable_a_utc": None}
+        doc["fiable_a_utc"] = prec.get("fiable_a_utc") if prec.get("membres") is not None else None
+    else:
+        doc["fiable_a_utc"] = r["calcule_a_utc"]
+    if guichets is not None: doc["guichets"] = dict(guichets)
 
     def utile(d):
-        d = {k: v for k, v in d.items() if k != "calcule_a_utc"}
+        d = {k: v for k, v in d.items() if k not in ("calcule_a_utc", "fiable_a_utc")}
         d["propositions"] = [{k: v for k, v in p.items() if k != "nouvelle"} for p in d.get("propositions") or []]
         return json.dumps(d, sort_keys=True, ensure_ascii=False)
 
-    org = reg.parent
     ecrit = utile(_lire_json(org / "annuaire.json", {})) != utile(doc)
     if ecrit:
-        (org / "ANNUAIRE.md").write_text(markdown(r))
+        (org / "ANNUAIRE.md").write_text(markdown(doc))
         (org / "annuaire.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
-    if ecrit or json.dumps(etat, sort_keys=True) != avant_etat:
+    if not non_lus and (ecrit or json.dumps(etat, sort_keys=True) != avant_etat):
         racine.joinpath(*ETAT).write_text(json.dumps(etat, ensure_ascii=False, indent=1) + "\n")
     return {"ecrit": ecrit, "resultat": doc}
 
@@ -389,13 +461,19 @@ class Github:
 
     def lignes(self, heures=48):
         depuis = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=heures)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        out = []
-        for n in GUICHETS:
-            if n in self.refuses: continue
-            for p in range(1, 20):
-                l = self.get(f"issues/{n}/comments?since={depuis}&per_page=100&page={p}")
-                out += [(n, x["created_at"], x["body"]) for x in l]
-                if len(l) < 100: break
+        import urllib.error
+        out, self.lus = [], {}
+        for n in GUICHETS:                     # retenté à chaque passage : un accès rendu est vu tout de suite
+            lu = []
+            try:
+                for p in range(1, 20):
+                    l = self.get(f"issues/{n}/comments?since={depuis}&per_page=100&page={p}")
+                    lu += [(n, x["created_at"], x["body"]) for x in l]
+                    if len(l) < 100: break
+            except urllib.error.HTTPError as e:
+                if e.code not in (401, 403, 404): raise
+                self.lus[f"PR {n}"] = f"NON LU ({e.code})"; continue      # jamais « vide » (COORD-NONLU-1812@1)
+            out += lu; self.lus[f"PR {n}"] = "lu"
         return out
 
 
@@ -409,11 +487,15 @@ def un_passage(racine, gh=None, t_ev=None, pousser=None):
     if pousser is None: pousser = os.environ.get("GITHUB_ACTIONS") == "true"
     if pousser:
         _git(racine, "fetch", "-q", "origin", "main"); _git(racine, "reset", "-q", "--hard", "origin/main")
-    ev = []
+    ev, guichets = [], None
     if gh:
-        try: ev = evenements(gh.lignes())
-        except Exception as e: print(f"guichets non lus ({type(e).__name__} {getattr(e, 'code', '')})", flush=True)
-    r = rendre(racine, evenements=ev)
+        try:
+            ev = evenements(gh.lignes()); guichets = dict(getattr(gh, "lus", None) or {}) or None
+        except Exception as e:
+            code = getattr(e, "code", "") or type(e).__name__
+            print(f"guichets non lus ({type(e).__name__} {getattr(e, 'code', '')})", flush=True)
+            guichets = {f"PR {n}": f"NON LU ({code})" for n in GUICHETS}
+    r = rendre(racine, evenements=ev, guichets=guichets)
     if t_ev is not None: print(f"passage {time.time() - t_ev:.0f} s après l'événement", flush=True)
     if not pousser or r is None: return r
     if _git(racine, "diff", "--quiet", "--", "/".join(REGISTRE)).returncode:

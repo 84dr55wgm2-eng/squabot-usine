@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12025,3 +12025,25 @@ def test_troisieme_source_d_articles_par_la_recherche_web(monkeypatch):
     arts = redacteur.articles("Kai Cenat Mercedes Kaiya", 2)
     assert [a["lien"] for a in arts] == ["https://a.fr/1", "https://b.fr/2"]
     assert not redacteur.recherche_incomplete()          # le compte est atteint : la panne de GDELT n'a pas coûté le sujet
+
+
+def test_guichet_non_lu_jamais_vide(tmp_path, monkeypatch):
+    """18/12 (COORD-NONLU-1812@1) : un guichet refusé au jeton (403) était lu comme une file vide ; le coordinateur en
+    tirait des relances et des « inactif ». Désormais « NON LU (403) », dernier état fiable gardé, rien n'avance
+    (détail : tests/test_coord.py)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("t_coord", ICI / "tests" / "test_coord.py")
+    t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    t.test_guichet_non_lu_jamais_vide_et_dernier_etat_fiable(tmp_path / "a")
+    t.test_guichet_refuse_au_passage_note_non_lu(tmp_path / "b", monkeypatch)
+
+
+def test_preuve_de_travail_visible():
+    """18/12 (PREUVE-TRAVAIL-1812@1, Squa : « chaque travail laisse des preuves visibles ») : le coordinateur suit chaque
+    mission PRIS / EN COURS / LIVRÉ, alerte « SANS PREUVE » une fois après 20 min, « DISPERSION » sur deux missions sans
+    preuve récente (détail : tests/test_coord.py)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("t_coord", ICI / "tests" / "test_coord.py")
+    t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
+    t.test_preuve_de_travail_pris_en_cours_livre()

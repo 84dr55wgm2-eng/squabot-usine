@@ -195,3 +195,84 @@ def test_guichets_refuses_la_veille_continue_sur_le_registre():
     sig, t = g.signature()
     assert sig == {"registre": "abc"} and t == T0.timestamp() and g.refuses == {1, 2, 4}
     assert g.lignes() == []
+
+
+def test_guichet_non_lu_jamais_vide_et_dernier_etat_fiable(tmp_path):
+    """COORD-NONLU-1812@1 et NUIT-AIDE-1812-LIAISON-CLAUDE@1 (Chef, 18/12) : un guichet refusé (403) s'écrit « NON LU (403) »,
+    jamais « vide » ; aucune proposition (réveil) n'est tirée d'une file non lue, aucun repère n'avance, la carte n'est
+    jamais « inactif » ; l'annuaire garde le dernier état fiable ; l'accès rendu, le résultat tardif entre une seule fois."""
+    org = tmp_path / "organisation"; org.mkdir(); (org / "FILE-TRAVAIL.md").write_text(REG)
+    sig = {"t": m(0), "pr": 4, "membre": "Chat", "id": "A-2", "sorte": "signal"}
+    tous = {"PR 1": "lu", "PR 2": "lu", "PR 4": "lu"}
+    r = coord.rendre(tmp_path, maintenant=m(1), evenements=[sig], guichets=tous)
+    fiable = json.loads((org / "annuaire.json").read_text())
+    assert fiable["guichets"] == tous and r["resultat"]["fiable_a_utc"] == "2026-12-18T05:01Z"
+    etat_avant = (org / "coord-etat.json").read_text()
+    # 1 guichet refusé, 2 lisibles, 30 min plus tard (au-delà du seuil de relance) : le signal de PR 4 n'est plus lu
+    non_lu = {"PR 1": "lu", "PR 2": "lu", "PR 4": "NON LU (403)"}
+    r = coord.rendre(tmp_path, maintenant=m(30), evenements=[], guichets=non_lu)
+    js = json.loads((org / "annuaire.json").read_text()); md = (org / "ANNUAIRE.md").read_text()
+    assert js["guichets"] == non_lu and "NON LU (403)" in md and "vide" not in md.lower()
+    assert not [p for p in js["propositions"] if p["sorte"] == "relance"]                 # aucun réveil
+    assert "INACTIF" not in json.dumps(js["membres"]) and "INACTIF" not in md            # jamais « inactif »
+    assert js["membres"] == fiable["membres"] and js["fiable_a_utc"] == "2026-12-18T05:01Z"   # dernier état fiable
+    assert (org / "coord-etat.json").read_text() == etat_avant                           # aucun repère avancé
+    # accès rendu + résultat tardif (LIVRÉ posté pendant la coupure) : intégré, et une seule fois
+    livre = {"t": m(20), "pr": 4, "membre": "Chat", "id": "A-2", "sorte": "livre"}
+    r = coord.rendre(tmp_path, maintenant=m(31), evenements=[sig, livre], guichets=tous)
+    chat = {x["id"]: x for x in r["resultat"]["membres"]}["Chat"]
+    assert chat["derniere_livraison"]["id"] == "A-2" and chat["etat"] != "INACTIF_ANORMAL"
+    assert not [p for p in r["resultat"]["propositions"] if p["sorte"] == "relance"]
+    assert not coord.rendre(tmp_path, maintenant=m(32), evenements=[sig, livre], guichets=tous)["ecrit"]
+
+
+def test_guichet_refuse_au_passage_note_non_lu(tmp_path, monkeypatch):
+    """Par l'entrée publique : PR 4 refusée au jeton → « NON LU (403) » pour elle seule ; panne totale de lecture → tous
+    NON LU, et l'annuaire n'est jamais recalculé comme si les files étaient vides."""
+    import urllib.error
+    org = tmp_path / "organisation"; org.mkdir(); (org / "FILE-TRAVAIL.md").write_text(REG)
+    monkeypatch.setenv("GITHUB_ACTIONS", "false")
+    g = coord.Github("o/r", "x")
+    def get(chemin):
+        if chemin.startswith("issues/4/"): raise urllib.error.HTTPError(chemin, 403, "interdit", {}, None)
+        return []
+    g.get = get
+    r = coord.un_passage(tmp_path, g, pousser=False)
+    assert r["resultat"]["guichets"] == {"PR 1": "lu", "PR 2": "lu", "PR 4": "NON LU (403)"}
+    class Panne:
+        def lignes(self): raise OSError("réseau")
+    r = coord.un_passage(tmp_path, Panne(), pousser=False)
+    assert set(r["resultat"]["guichets"].values()) == {"NON LU (OSError)"}
+
+
+def test_preuve_de_travail_pris_en_cours_livre():
+    """PREUVE-TRAVAIL-1812@1 (Chef, 18/12 ; Squa : « chaque travail laisse des preuves visibles ») : chaque mission annoncée
+    sur un guichet a un état PRIS (qui, quand) / EN COURS (lien vérifiable : lancement, commit, Drive, ligne de JOURNAL) /
+    LIVRÉ (lien ouvrable vers le résultat). PRIS sans preuve depuis 20 min → UNE alerte « SANS PREUVE » par ID@version ;
+    « LIVRÉ » sans lien reste EN COURS ; deux cartes ouvertes sans preuve récente chez un acteur → « DISPERSION »."""
+    iso = lambda n: m(n).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ev = coord.evenements([
+        (4, iso(0), "ATELIER | X-1@1 | PRIS"),
+        (4, iso(0), "ATELIER | X-2@1 | PRIS"),
+        (4, iso(5), "ATELIER | X-2@1 | EN COURS | commit f475121"),
+        (4, iso(10), "CHAT | Y-1@1 | LIVRÉ | voir plus haut"),
+        (4, iso(12), "CHAT | Y-2@1 | LIVRÉ | https://github.com/o/r/pull/4#issuecomment-1"),
+        (4, iso(12), "CHAT | Y-3@2 | EN COURS | lancement 50316099188")])
+    etat = {}
+    r = _calc(REG, ev, m(15), etat)
+    mi = {x["id"]: x for x in r["missions"]}
+    assert (mi["X-1@1"]["etat"], mi["X-1@1"]["membre"], mi["X-1@1"]["pris_utc"]) == ("PRIS", "Claude Atelier", "2026-12-18T05:00Z")
+    assert mi["X-2@1"]["etat"] == "EN COURS" and mi["X-2@1"]["preuve"] == "f475121"
+    assert mi["Y-1@1"]["etat"] == "EN COURS" and "sans lien" in mi["Y-1@1"]["motif"]          # LIVRÉ sans lien
+    assert mi["Y-2@1"]["etat"] == "LIVRÉ" and mi["Y-2@1"]["preuve"].startswith("https://github.com/")
+    assert mi["Y-3@2"]["etat"] == "EN COURS" and mi["Y-3@2"]["preuve"] == "50316099188"
+    assert not [p for p in r["propositions"] if p["sorte"] in ("sans-preuve", "dispersion")]   # avant 20 min : rien
+    r = _calc(REG, ev, m(21), etat)
+    sp = [p for p in r["propositions"] if p["sorte"] == "sans-preuve"]
+    assert [(p["carte"], p["membre"], p["nouvelle"]) for p in sp] == [("X-1@1", "Claude Atelier", True)]
+    r = _calc(REG, ev, m(31), etat)                                 # même ID@version : jamais une 2e alerte
+    sp = {p["carte"]: p["nouvelle"] for p in r["propositions"] if p["sorte"] == "sans-preuve"}
+    assert sp == {"X-1@1": False, "Y-1@1": True}
+    disp = [p for p in r["propositions"] if p["sorte"] == "dispersion"]   # X-1 et X-2 sans preuve depuis 20 min
+    assert [(p["membre"], p["cartes"]) for p in disp] == [("Claude Atelier", ["X-1@1", "X-2@1"])]
+    assert "Preuves de travail" in coord.markdown(r) and "SANS PREUVE" in coord.markdown(r)
