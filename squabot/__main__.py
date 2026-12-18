@@ -311,7 +311,11 @@ def main(a):
         elif a[1:2] == ["essai-x"]:                  # 12/12 : clips 𝕏 téléchargés sans compte (adresse publique, intégration)
             from . import x
             x.essai_sans_compte()
-        else: reseaux.suivre()
+        else:
+            reseaux.suivre()
+            try:                                    # 18/12 : clips Twitch des chaînes listées, à chaque passage
+                from . import twitch; twitch.suivre()
+            except Exception as e: print(f"veille Twitch indisponible ({type(e).__name__})", flush=True)
     elif cmd == "relais-vu":                        # 13/12 : un relais vivant signale son passage (leçon relais-fantome)
         from . import passerelle
         print(passerelle.relais_vu())

@@ -75,7 +75,9 @@ def listes():
          "acceptes": {pseudo(p) for p in d.get("acceptes") or []} - {""},
          "refuses": {pseudo(p) for p in d.get("refuses") or []} - {""},
          "motifs": motifs("motifs_refuses"), "alertes": motifs("motifs_alerte"), "indisponible": indisponible,
-         "twitch_officiels": {pseudo(p) for p in d.get("twitch_officiels") or []} - {""}}
+         "twitch_officiels": {pseudo(p) for p in d.get("twitch_officiels") or []} - {""},
+         "twitch_noms": {pseudo(k): [str(n) for n in (v if isinstance(v, list) else [v])]
+                         for k, v in (d.get("twitch_noms") or {}).items() if pseudo(k)}}
     _CACHE.update(cle=cle, listes=l)
     return l
 
@@ -100,7 +102,9 @@ def verdict(x, sujet=None):
         if sujet is None and isinstance(x, dict): sujet = x.get("streamer") or x.get("sujet") or ""
         if not p: return "refuse", "clip Twitch sans chaîne lisible : droits non prouvés"
         if p in l["twitch_officiels"]: return "officiel", f"{p} : chaîne Twitch officielle (éditeur, ligue, jeu)"
-        if len(p) >= 3 and p in _plat(sujet): return "officiel", f"{p} : clip du live du streamer concerné"
+        noms = [p] + l["twitch_noms"].get(p, [])          # pseudo Twitch ≠ nom public (table privée twitch_noms)
+        if any(len(_plat(n)) >= 3 and _plat(n) in _plat(sujet) for n in noms):
+            return "officiel", f"{p} : clip du live du streamer concerné"
         return "refuse", f"clip Twitch de {p}, qui n'est pas le sujet : réaction ou compilation d'un tiers"
     if not p: return "temoin", "auteur inconnu"
     if p in l["acceptes"]: return "officiel", f"@{p} : compte officiel, diffuseur, club ou joueur"

@@ -868,6 +868,11 @@ def fils(enrichir_max=FIL_ENRICHIR, envoyer=None, pause=FIL_PAUSE, classer_libre
     return faits
 
 
+def est_clip_reseau(url):
+    """Un clip Twitch (18/12) : téléchargé par yt-dlp comme TikTok et Instagram (sans compte, une seule vidéo)."""
+    return bool(re.search(r"//(www\.|m\.)?twitch\.tv/[A-Za-z0-9_]+/clip/[A-Za-z0-9_-]+|//clips\.twitch\.tv/[A-Za-z0-9_-]+", str(url or "")))
+
+
 def telecharger(url, dossier):
     """Médias d'un post (voir _telecharger_brut). 12/12 : une vidéo regardée par fenêtre (voir _survol) est ramenée ici à
     cette fenêtre, pour tous ceux qui la retéléchargent (fabrique, relecture du gros œil, restauration, paysage) : les
@@ -940,7 +945,7 @@ def _telecharger_brut(url, dossier):
     elif est_x(url): conf = _conf()
     else:
         _f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); json.dump({}, _f); _f.close(); conf = _f.name
-    reseau = bool(re.search(r"//(www\.|m\.|vm\.)?(tiktok|instagram)\.com/", url))
+    reseau = bool(re.search(r"//(www\.|m\.|vm\.)?(tiktok|instagram)\.com/", url)) or est_clip_reseau(url)
     bloque = False
     try:    # 05/12 : un gallery-dl bloqué (TimeoutExpired) faisait planter toute la fabrication ; yt-dlp prend le relais
         # TikTok / Instagram : yt-dlp seul (gallery-dl y ajoute couvertures et avatars, que le bot prendrait pour des photos du post)
@@ -1372,7 +1377,7 @@ def candidats(par_chaine=15, heures=96, regarder_aussi=True, enregistrer=True, r
     for f in (config.RACINE / "data" / "videos").glob("*/video.json"):
         v = json.loads(f.read_text())
         deja |= {s.split("?")[0].rstrip("/").split("/")[-1] for s in (v.get("sources") or [])
-                 if re.search(r"(x|tiktok|instagram)\.com/", str(s))}
+                 if re.search(r"(x|tiktok|instagram)\.com/|twitch\.tv/", str(s))}
     limite = datetime.datetime.utcnow() - datetime.timedelta(hours=heures)
     choix, themes = {}, config.themes()             # 12/12 : lus une fois (relus pour chaque post : 2 min de perdues)
     from . import droits                            # 12/12 (monétisation) : un compte qui fait réclamer nos vidéos est écarté

@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12091,5 +12091,41 @@ def test_twitch_chaine_du_streamer_concerne(tmp_path, monkeypatch):
                      "plans": [{"visuels": [{"x": clip(c)}]}]}
     assert auteurs.clips_refuses(vid("Kameto")) == [] and auteurs.preuve_manquante(vid("Kameto")) == ""
     assert [u for u, _ in auteurs.clips_refuses(vid("reacteurfou"))] == [clip("reacteurfou")]
+    # pseudo Twitch ≠ nom public (kamet0 = Kameto) : la table privée twitch_noms fait le lien
+    with open(tmp_path / "sources" / "auteurs.yaml", "a") as f: f.write("twitch_noms: {kamet0: [Kameto]}\n")
+    auteurs._CACHE.clear()
+    assert auteurs.clips_refuses(vid("kamet0")) == []
+    assert auteurs.verdict({"url": clip("kamet0"), "streamer": "Kameto"})[0] == "officiel"
     # clip Twitch sans chaîne lisible : droits non prouvés (échec fermé)
     assert auteurs.preuve_manquante({"plans": [{"visuels": [{"x": "https://clips.twitch.tv/BraveSlugAbc-123"}]}]})
+
+
+def test_twitch_clips_du_streamer_collectes(tmp_path, monkeypatch):
+    """18/12 (Chef : « brancher la collecte Twitch pour glitch2fou à chaque passage ») : la réserve de glitch2fou était vide
+    (0 prise). Les clips des dernières 24 h des chaînes Twitch listées dans le privé (sources/reseaux.yaml, clé « twitch »)
+    entrent dans l'index de la veille, au format des autres posts, avec leur streamer (sa propre chaîne) ; le téléchargeur
+    les reconnaît ; le tri par auteur les admet ; aucune adresse ni pseudo dans le journal public."""
+    import datetime as _dt
+    from squabot import auteurs, config, twitch, x
+    monkeypatch.setattr(config, "RACINE", tmp_path); _prive_auteurs(tmp_path); auteurs._CACHE.clear()
+    (tmp_path / "sources" / "reseaux.yaml").write_text("c1:\n  theme: streamers\n  twitch: [Kameto]\n")
+    monkeypatch.setattr(config, "comptes", lambda: {"c1": {"theme": "streamers"}})
+    hier = (_dt.datetime.utcnow() - _dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    reps = []
+    def envoyer(q):
+        reps.append(q)
+        return {"data": {"user": {"clips": {"edges": [{"node": {
+            "slug": "BraveSlugAbc-123", "title": "Kameto explose de rire", "viewCount": 52000, "createdAt": hier,
+            "durationSeconds": 28.5, "broadcaster": {"login": "kameto"}, "game": {"name": "Just Chatting"}}},
+            {"node": {"slug": "Long-1", "title": "trop long", "viewCount": 9, "createdAt": hier, "durationSeconds": 900,
+                      "broadcaster": {"login": "kameto"}, "game": None}}]}}}}
+    posts = twitch.suivre(envoyer=envoyer)
+    assert reps and "kameto" in json.dumps(reps[0]).lower()
+    assert [p["url"] for p in posts] == ["https://www.twitch.tv/kameto/clip/BraveSlugAbc-123"]
+    p = posts[0]
+    assert (p["reseau"], p["streamer"], p["chaine"], p["id"], p["vues"]) == ("twitch", "kameto", "c1", "BraveSlugAbc-123", 52000)
+    assert p["medias"] == [{"type": "video", "url": p["url"], "duree": 28.5}] and p["date"][:4] == hier[:4]
+    idx = json.loads((tmp_path / "data" / "x" / f"{_dt.date.today()}.json").read_text())
+    assert [q["id"] for q in idx] == ["BraveSlugAbc-123"]
+    assert auteurs.verdict(p)[0] == "officiel"
+    assert x.est_clip_reseau(p["url"]) and not x.est_clip_reseau("https://www.twitch.tv/kameto")
