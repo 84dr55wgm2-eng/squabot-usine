@@ -7927,6 +7927,7 @@ def test_articles_deux_sources(monkeypatch):
     import io, json, urllib.parse, urllib.request
     from squabot import redacteur as R
     vus = []
+    monkeypatch.setattr(R, "_articles_web", lambda *a, **k: [])      # 18/12 : 3e source hors réseau, rien d'écrit au privé
     class Rep(io.BytesIO):
         def __enter__(self): return self
         def __exit__(self, *a): return False
@@ -8015,6 +8016,7 @@ def test_sujet_chaud_cherche_par_noms(monkeypatch):
     majorité ; un seul nom (« Panna ») garde la recherche entière. GDELT a un plafond de temps par passage."""
     from squabot import redacteur as R
     vus = []
+    monkeypatch.setattr(R, "_articles_web", lambda *a, **k: [])      # 18/12 : 3e source hors réseau, rien d'écrit au privé
     monkeypatch.setattr(R, "_articles_bing", lambda q, n=3, tous=False: vus.append(("bing", str(q), tous)) or [])
     monkeypatch.setattr(R, "_articles_gdelt", lambda q, n, deja=(), lectures=8, tous=False: vus.append(("gdelt", str(q), tous)) or [])
     s = R.SujetX("Wilder Bakole Deontay : WHAT A KNOCKOUT Martin_Bakole_ just KO'd Deontay Wilder!")
