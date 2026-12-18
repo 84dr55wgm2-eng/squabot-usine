@@ -11541,3 +11541,34 @@ def test_ayant_droit_bloquant_refuse(tmp_path, monkeypatch):
     assert b and verdict.grave(b[0]), qualite.controler(v)[0]
     v["titre"] = "Le but de Mbappé"
     assert not [x for x in qualite.controler(v)[0] if "monde entier" in x]
+
+
+def test_cartouches_de_la_da_branches(tmp_path, monkeypatch):
+    """18/12 (DA du 15/12 jamais branchée) : les cartouches des maquettes Gemini (titre, score, mercato, duel, citation,
+    breaking) sont lus dans la fiche privée de la chaîne et posés par l'habillage, aux zones de la maquette ; une chaîne
+    sans fiche garde l'habillage d'avant."""
+    from squabot import config, cartouches, habillage_html as hh
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    from squabot import recette
+    monkeypatch.setattr(recette, "DOSSIER", tmp_path / "recettes"); (tmp_path / "recettes").mkdir()
+    (tmp_path / "recettes" / "cartouches.yaml").write_text(
+        "c1:\n  cartouches:\n"
+        "    score:\n      zone_px: {x: 84, y: 560, largeur: 912, hauteur: 320}\n"
+        "      couleurs: {fond_centre: '#1C1F24', neon_dom: '#FF3B30', neon_ext: '#00B8FF'}\n"
+        "      taille_texte_px: {score: 148, trigramme: 46}\n"
+        "      logo_club: {dom: {x: 146, y: 605, largeur: 136, hauteur: 136}, ext: {x: 798, y: 605, largeur: 136, hauteur: 136}}\n"
+        "      animation: {entree: {type: split_impact_centre, duree_ms: 260}, sortie: {type: collapse_horizontal, duree_ms: 180}}\n"
+        "    citation:\n      zone_px: {x: 122, y: 530, largeur: 845, hauteur: 480}\n      taille_texte_px: {citation: 88}\n")
+    assert cartouches.spec("c1", "score") and cartouches.spec("c1", "duel") is None and cartouches.spec("autre", "score") is None
+    plans = [{"type": "score", "equipes": ["PSG", "OM"], "score": [3, 1], "logos": ["psg.png", "om.png"], "_debut": 0.0, "_fin": 3.0},
+             {"type": "citation", "citation": "On ne lâche rien", "auteur": "Luis Enrique", "_debut": 3.0, "_fin": 6.0}]
+    page = hh.composition({"compte": "c1", "titre": "t"}, [], [dict(p) for p in plans], 6.0, "net")
+    assert 'id="ca0"' in page and "left:84px;top:560px;width:912px;height:320px" in page and "#1C1F24" in page
+    assert ">PSG<" in page and ">3<" in page and 'class="sco"' not in page
+    assert 'src="psg.png" style="left:146px;top:605px' in page and 'src="om.png" style="left:798px' in page   # logos de clubs autorisés
+    assert 'id="ca1"' in page and "cart-logo ca1" not in page      # sans image de logo : rien (pas de rond qui cache le nom)
+    assert 'id="ca1"' in page and "On ne lâche rien" in page and "Luis Enrique" in page
+    assert 'tl.set("#ca0,.ca0-logo",{opacity:1' in page          # première image : le cartouche est déjà là
+    assert "font-family:CaX" in page and "BarlowCondensed-ExtraBold.ttf" in page
+    page2 = hh.composition({"compte": "autre", "titre": "t"}, [], [dict(p) for p in plans], 6.0, "net")
+    assert 'id="ca0"' not in page2 and 'class="sco"' in page2      # sans fiche : l'habillage d'avant

@@ -505,8 +505,16 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
     # cartons « numéro N », titres de plan, tampons
     total = sum(1 for p in plans if re.match(r"(?:et )?num[ée]ro \w+", p.get("a", ""), re.I))
     k = 0
+    from . import cartouches
     for i, p in enumerate(plans):
         t, fin = p["_debut"], p["_fin"]
+        # 18/12 (DA du 15/12 branchée) : un plan titre, score, mercato, duel, citation ou breaking prend le cartouche de la
+        # maquette de sa chaîne (fiche privée recettes/cartouches.yaml) ; sans fiche, l'habillage d'avant
+        fc = cartouches.spec(v.get("compte"), p.get("type")) if isinstance(v, dict) and p.get("type") in cartouches.SORTES else None
+        if fc and (p.get("type") != "score" or p.get("score")):
+            h_, j_ = cartouches.html(i, p["type"], fc, p); corps.append(h_); js += j_(t, fin)
+            if t < 0.1: js.append(f'tl.set("#ca{i},.ca{i}-logo",{{opacity:1,x:0,y:0,scale:1,scaleX:1,clipPath:"inset(0% 0% 0% 0%)"}},0);')
+            continue                                  # 11/12 : la première image porte déjà l'accroche, entière
         m = re.match(r"(?:et )?num[ée]ro (\w+)", p.get("a", ""), re.I)
         if m and total > 1:
             n = NOMBRES.get(m.group(1).lower(), m.group(1))
@@ -694,6 +702,7 @@ def composition(v, mots, plans, duree, style="jeu", marque="", etiquette="CLIPS 
             "@font-face{font-family:Noir;src:url(Noir.otf)}@font-face{font-family:Mono;src:url(Mono.ttf)}"
             + "".join(f"@font-face{{font-family:{n};src:url({f}){';' + x if x else ''}}}" for n, (f, x) in (st.get("polices") or {}).items()) +
             "@font-face{font-family:Anton;src:url(Anton.woff2)}@font-face{font-family:Mont;src:url(Mont.ttf)}@font-face{font-family:Abril;src:url(Abril.ttf)}"
+            + "".join(f"@font-face{{font-family:{n};src:url({f})}}" for n, f in cartouches.POLICES.items()) + cartouches.CSS +
             "html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}"
             "#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}"
             ".petit{font:34px Mono,monospace;color:#39f5ff;letter-spacing:.2em;margin-bottom:14px}" + OUTILS_CSS + _css_portraits() + st["css"] + "</style></head><body>"
@@ -821,6 +830,8 @@ def rendre(v, mots, plans, fond_mp4, dossier, style="jeu", marque="", sources=No
             for n in noms: shutil.copy(ICI / "polices" / p, projet / n)
     for f, _ in (STYLES[style].get("polices") or {}).values():      # polices d'identité de la chaîne
         shutil.copy(ICI / "polices" / f, projet / f)
+    from . import cartouches                    # 18/12 : polices des cartouches de la DA
+    for f in cartouches.POLICES.values(): shutil.copy(ICI / "polices" / f, projet / f)
     duree = _duree(fond_mp4)
     (projet / "index.html").write_text(composition(v, mots, plans, duree, style, marque, etiquette=str(v.get("format_nom") or "CLIPS X · LIVE").upper()[:28], sources=sources))
     v.pop("_rectangles", None)
