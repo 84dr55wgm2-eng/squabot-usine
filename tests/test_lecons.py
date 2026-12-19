@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12514,3 +12514,24 @@ def test_regle_sources_themes():
         r = " ".join(str(x) for x in (th.get("regles") or []))
         if re.search(r"(clips?|extraits?)( 𝕏| de live)? courts|clip réel|réagit au clip|on crédite la source", r, re.I):
             assert "ORIGINALES" in r, nom                  # un thème qui monte des clips porte la règle du 18/12
+
+
+def test_portes_visibles(monkeypatch):
+    """PORTES-VISIBLES-1912@1 : titre ou description en code, ancien nom de chaîne, durée 0 → refus ; bouton d'appel
+    seulement dans les 3 dernières secondes."""
+    from squabot import appel, config, qualite
+    monkeypatch.setattr(config, "comptes", lambda: {"c": {"theme": "t", "nom": "Neuf", "anciens_noms": ["Vieux Nom"]}})
+    base = dict(compte="c", titre="Un titre tout à fait normal", description="Une description propre.",
+                script="Première phrase du récit.\nDeuxième phrase du récit.\nTroisième et dernière phrase ?")
+    def bloque(**k):
+        return " | ".join(qualite.portes_visibles({**base, **k}))
+    assert bloque() == ""
+    assert "code" in bloque(description='{"formule_accroche": "question"}')
+    assert "code" in bloque(description="texte _accroche cassé")
+    assert "ancien nom" in bloque(titre="Le meilleur de Vieux Nom ce soir")
+    assert "ancien nom" in bloque(plans=[{"texte": "VIEUX NOM"}]) or "ancien nom" in bloque(plans=[{"texte": "Vieux Nom"}])
+    assert qualite.portes({}, {"duree": 0}) and qualite.portes({"duree": 0, "format": "long"}, {})
+    for t in ({"action": "abonne", "dit": False, "ou": "milieu"}, {"action": "partage", "dit": True, "ou": "fin"}):
+        mots = [{"w": "partage", "s": 10.0, "e": 10.5}] + [{"w": "x", "s": i, "e": i + .4} for i in range(30)]
+        a, b = appel._moment(t, mots, 30.0)
+        assert a >= 27.0 - 1e-6 and b <= 30.0

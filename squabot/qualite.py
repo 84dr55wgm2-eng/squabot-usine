@@ -152,10 +152,35 @@ def portes(v, m=None):
         if d is not None and v.get("duree") and abs(float(d) - float(v["duree"])) > 0.1 * float(v["duree"]):
             out.append(f"écran cassé : vidéo tronquée, {float(d):.1f} s réelles pour {float(v['duree']):.1f} s prévues")
     except (TypeError, ValueError): pass
+    # PORTES-VISIBLES-1912@1 : durée nulle (fichier vide ou cassé) = refus, Short comme format long
+    try:
+        if (d is not None and float(d) <= 0) or ("duree" in v and v["duree"] is not None and float(v["duree"]) <= 0):
+            out.append("écran cassé : durée de 0 s (fichier vide ou absent)")
+    except (TypeError, ValueError): pass
     if "lufs" in m and (m["lufs"] is None or float(m["lufs"]) <= -50):
         out.append("son cassé : son absent ou muet" + (f" ({float(m['lufs']):.0f} LUFS)" if m["lufs"] is not None else ""))
     if (m.get("silence_max_s") or 0) > 2:
         out.append(f"son cassé : silence de {float(m['silence_max_s']):.1f} s (plus de 2 s)")
+    return out
+
+
+CODE_VISIBLE = re.compile(r'["{}]|formule_|_accroche')
+
+
+def portes_visibles(v):
+    """PORTES-VISIBLES-1912@1 (Squa, 19/12) : ce que le public VOIT. Titre ou description avec un morceau de code ou de
+    JSON, ou un ancien nom d'une de nos chaînes (titre, description, voix sous-titrée, textes à l'écran) → refus."""
+    out = []
+    for k in ("titre", "description"):
+        t = str(v.get(k) or "")
+        if CODE_VISIBLE.search(t): out.append(f"{k} cassé (morceau de code ou de JSON) : « {t[:80]} »")
+    anciens = {n for c in (config.comptes() or {}).values() if isinstance(c, dict) for n in (c.get("anciens_noms") or [])}
+    vus = " ".join([str(v.get(k) or "") for k in ("titre", "description", "script")]
+                   + [str(p.get(k) or "") for p in (v.get("plans") or []) if isinstance(p, dict) for k in ("texte", "titre")])
+    for n in sorted(anciens):
+        formes = {n, n.upper()} | ({n.lower()} if any(ch.isdigit() for ch in n) else set())   # tel quel, en capitales, story2fou
+        if n and any(re.search(r"(?<!\w)" + re.escape(f) + r"(?!\w)", vus) for f in formes):
+            out.append(f"ancien nom de chaîne « {n} » visible (titre, description ou écran)")
     return out
 
 
@@ -169,6 +194,7 @@ def controler(v, autres=()):
     # AUDIT-4PORTES-1812@1 : + Short ≥ 15 s, son présent, aucun silence > 2 s (qualite.portes)
     mes = ((v.get("controle") or {}).get("mesures") or {}) if isinstance(v.get("controle"), dict) else {}
     bloq += portes(v, {k: mes[k] for k in ("duree", "lufs", "silence_max_s") if k in mes})
+    bloq += portes_visibles(v)
     # 18/12 (leçon auteur-du-clip-trie-a-la-source) : un plan pris à une page de reprise ou à un créateur = copie, défaut
     # grave ; rejoué sur le stock pas encore sorti (correctif rétroactif)
     try:

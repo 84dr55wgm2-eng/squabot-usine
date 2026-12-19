@@ -184,7 +184,12 @@ def image_anim(action, t, duree, fin_video=False, eclat=(255, 229, 0)):
 
 
 def _moment(t, mots, d):
-    """(début, fin) d'affichage du bouton."""
+    """(début, fin) d'affichage du bouton. PORTES-VISIBLES-1912@1 (Squa, 19/12) : jamais avant les 3 dernières secondes."""
+    return max(0.0, d - 3.0), d
+
+
+def _moment_ancien(t, mots, d):
+    """Avant le 19/12 : au milieu ou quand la voix le disait (gardé pour mémoire, plus appelé)."""
     mots = [m for m in (mots or []) if m.get("w")]
     if t["dit"]:                                 # au moment où la voix le dit
         motif = re.compile(ACTIONS[t["action"]][2], re.I)
