@@ -37,3 +37,25 @@ def test_retraits_recents_prouves_au_journal(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "c : retirée Yold : absente de la liste authentifiée des envois" in out
     assert "c : retirée Ypresent : encore présente (public), repassée en privé" in out and retire == ["Ypresent"]
+
+
+def test_ffmpeg_installe_avant_publier():
+    """19/12 (AUDIT-4PORTES) : les portes mesurent le fichier envoyé avec ffmpeg/ffprobe pendant `squabot publier` ;
+    l'atelier ne l'installait qu'après (aperçus) → FileNotFoundError, 18 programmées retenues à tort."""
+    from pathlib import Path
+    y = (Path(__file__).parent.parent / ".github" / "workflows" / "publier.yml").read_text()
+    assert 0 <= y.find("apt-get install -y -qq ffmpeg") < y.find("python -m squabot publier")
+
+
+def test_retenue_levee_pendant_le_gel(monkeypatch):
+    """Une programmée retenue dont les 4 portes repassent retrouve sa date même pendant le gel (restauration, pas un
+    nouvel envoi) ; toute autre reprogrammation reste gelée."""
+    appels = []
+    monkeypatch.setattr(publier, "reglages", lambda: {"mode": "auto", "envoi": "gel"})
+    monkeypatch.setattr(publier, "_jeton", lambda c: "x")
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, **k: appels.append(req.get_method()) or type(
+        "R", (), {"read": lambda s: b"{}", "__enter__": lambda s: s, "__exit__": lambda s, *a: None})())
+    publier.reprogrammer_youtube("c", "yid", publier.datetime.datetime.now(publier.PARIS), restaurer=True)
+    assert appels == ["PUT"]
+    import inspect
+    assert "restaurer=True" in inspect.getsource(publier.retenir_programmee)

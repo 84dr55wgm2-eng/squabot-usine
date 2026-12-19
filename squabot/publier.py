@@ -282,9 +282,10 @@ def separer_creneaux(maintenant=None):
     return faits
 
 
-def reprogrammer_youtube(compte, video_id, quand):
-    """Change l'heure de sortie d'une vidéo déjà envoyée (privée programmée). 05/12 (leçon combler-dans-l-ordre)."""
-    _gel(f"reprogrammation de {video_id}")
+def reprogrammer_youtube(compte, video_id, quand, restaurer=False):
+    """Change l'heure de sortie d'une vidéo déjà envoyée (privée programmée). 05/12 (leçon combler-dans-l-ordre).
+    `restaurer` : une retenue dont toutes les portes repassent retrouve sa date, même pendant le gel."""
+    if not restaurer: _gel(f"reprogrammation de {video_id}")
     jeton = _jeton(compte)
     corps = json.dumps({"id": video_id, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False,
                         "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}}).encode()
@@ -688,7 +689,7 @@ def retenir_programmee(f, v, maintenant):
     except Exception: quand = maintenant
     if quand <= maintenant + datetime.timedelta(minutes=15):
         quand = (maintenant + datetime.timedelta(hours=1)).replace(second=0, microsecond=0)
-    try: reprogrammer_youtube(v["compte"], yid, quand)
+    try: reprogrammer_youtube(v["compte"], yid, quand, restaurer=True)
     except Exception as e: print(f"{v['id']} : reprogrammation refusée ({type(e).__name__}), on réessaiera", flush=True); return True
     v.pop("retenue", None)
     v.update(statut="envoyee", date_prevue=quand.strftime("%Y-%m-%d %H:%M"))

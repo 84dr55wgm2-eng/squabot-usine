@@ -11842,7 +11842,7 @@ def test_retenue_programmee_reversible(tmp_path, monkeypatch):
     appels = []
     monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: appels.append(("retire", y)))
     monkeypatch.setattr(publier, "supprimer_youtube", lambda c, y: appels.append(("supprime", y)))
-    monkeypatch.setattr(publier, "reprogrammer_youtube", lambda c, y, q: appels.append(("programme", y, q.strftime("%Y-%m-%d %H:%M"))))
+    monkeypatch.setattr(publier, "reprogrammer_youtube", lambda c, y, q, **k: appels.append(("programme", y, q.strftime("%Y-%m-%d %H:%M"))))
     (tmp_path / "v" / "p").mkdir(parents=True)
     f = tmp_path / "v" / "p" / "video.json"
     f.write_text(json.dumps({"id": "p", "compte": "c", "statut": "envoyee", "youtube_id": "Yp", "voix_utilisee": "gemini",
@@ -12403,7 +12403,7 @@ def test_portes_programmees_retirees_jamais_supprimees(tmp_path, monkeypatch, ca
     appels = []
     monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: appels.append(("retire", y)))
     monkeypatch.setattr(publier, "supprimer_youtube", lambda c, y: appels.append(("supprime", y)))
-    monkeypatch.setattr(publier, "reprogrammer_youtube", lambda c, y, q: appels.append(("programme", y)))
+    monkeypatch.setattr(publier, "reprogrammer_youtube", lambda c, y, q, **k: appels.append(("programme", y)))
     ok = dict(duree=20.0, lufs=-14.0, silence_max_s=0.0)
     f = {"court": _fiche_portes(tmp_path, "court", "Ycourt", prevue=14.6, **{**ok, "duree": 14.6}),
          "muet": _fiche_portes(tmp_path, "muet", "Ymuet", **{**ok, "lufs": -70.0}),
