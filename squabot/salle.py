@@ -1,7 +1,7 @@
 """Salle commune sans IA (GUICHET-ALGO-1912@1, proposition de Gemini validée par Chef ; MEMOIRE-UNIQUE-1912@1).
 Appelée par le coordinateur (coord.un_passage) sur les commentaires déjà lus des guichets. Le dépôt est public : ce module
-ne recopie jamais le texte d'un commentaire ; il n'en garde que l'en-tête (auteur, destinataire, ID, statut, clé) et
-l'identifiant. Les fichiers produits vont dans le dépôt privé ; le journal de l'atelier n'imprime que des nombres."""
+ne recopie le texte d'un commentaire que dans la FILE ATELIER d'ETAT.md (dépôt privé) ; ailleurs il n'en garde que
+l'en-tête (auteur, destinataire, ID, statut, clé) et l'identifiant. Les fichiers produits vont dans le dépôt privé ; le journal de l'atelier n'imprime que des nombres."""
 import hashlib, re
 
 TETES = ("CHAT", "CLAUDE", "DOT", "GEMINI")
@@ -119,3 +119,32 @@ def dead_man(etat, lu):
                  "Le coordinateur travaille à l'aveugle : vérifier la clé SQUABOT_TOKEN.")
         e["alerte"] = True
     return e
+
+
+# 19/12 (CHEF-A-JOUR-1912@1) : FILE ATELIER. Les ordres « CLAUDE | POUR: ATELIER » de la PR 4 recopiés dans ETAT.md
+# (dépôt PRIVÉ seulement : c'est la seule sortie de ce module qui garde un extrait du texte) ; l'Atelier la relit entre
+# deux étapes d'une longue tâche.
+_DEBUT, _FIN = "<!-- FILE ATELIER -->", "<!-- /FILE ATELIER -->"
+
+
+def file_atelier(lignes, depot, n=8):
+    import datetime as dt
+    out = []
+    for g, quand, corps, cid in sorted(lignes, key=lambda x: str(x[1])):
+        e = entete(corps)
+        if g != 4 or not e["auteur"].startswith("CLAUDE") or "ATELIER" not in re.split(r"[,/+\s]+", e["pour"]): continue
+        try: h = dt.datetime.fromisoformat(str(quand).replace("Z", "+00:00")).astimezone(dt.timezone(dt.timedelta(hours=-5)))
+        except ValueError: continue
+        corps2 = " ".join(str(corps).split("\n", 1)[1].split()) if "\n" in str(corps) else ""
+        out.append(f"- {h:%d/%m %H} h {h:%M} · {e['id'] or 'sans ID'} · {e['statut'] or '?'} · "
+                   f"https://github.com/{depot}/pull/4#issuecomment-{cid} · {corps2[:240]}")
+    return "\n".join([_DEBUT, "## FILE ATELIER (ordres de Chef, PR 4, heure d'Ottawa ; recopiés par le coordinateur)"]
+                     + (out[-n:] or ["- (aucun ordre)"]) + [_FIN])
+
+
+def inserer_file(texte, bloc):
+    t = str(texte)
+    if _DEBUT in t and _FIN in t:
+        a, reste = t.split(_DEBUT, 1)
+        return a + bloc + reste.split(_FIN, 1)[1]
+    return t.rstrip("\n") + "\n\n" + bloc + "\n"

@@ -555,7 +555,9 @@ def salle_commune(racine, gh, brut, guichets=None):
     version = None
     etat_md = racine / "memoire" / "commun" / "ETAT.md"
     if etat_md.exists():
-        texte, version = salle.versionner(etat_md.read_text(), dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"))
+        # 19/12 (CHEF-A-JOUR-1912@1) : FILE ATELIER (ordres de Chef de la PR 4), avant la version qui la couvre
+        texte = salle.inserer_file(etat_md.read_text(), salle.file_atelier(lignes, depot))
+        texte, version = salle.versionner(texte, dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"))
         ecrire("memoire/commun/ETAT.md", texte)
     a = salle.alertes(lignes, totaux)
     a["boucles"] = salle.boucles(lignes); a["perimes"] = salle.perimes(lignes, version)
