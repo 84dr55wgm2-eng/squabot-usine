@@ -174,6 +174,7 @@ from collections import Counter
 ID_MISSION = re.compile(r"^[A-Z0-9][A-Z0-9._:\-]{0,78}@\d+$")
 _CITE = re.compile(r"\betat:([0-9A-Za-z]+)")
 _CLEF = re.compile(r"^(POUR|REVEIL|URGENCE)\s*:\s*(.*)$")
+_META = re.compile(r"^(ORIGINE|ROLE|CANAL)\s*:")
 CORRIGIBLES = ("REVEIL-MANQUANT", "SIGNAL-ID-DIFFERENT", "DESTINATAIRE-INCONNU", "DESTINATAIRE-AMBIGU", "MISSION-INVALIDE",
                "EMPREINTE-INVALIDE", "EMPREINTE-INCONNUE", "STALE-HASH", "VERSION-ILLISIBLE", "REVEIL-TOUS-INTERDIT")
 
@@ -195,8 +196,12 @@ def champs_entete(corps):
         if m: ajouter(m.group(1), c.split(":", 1)[1])
         else: libres.append(c)
     n = 1
-    while n < len(lignes) and _CLEF.match(norm(lignes[n].strip())) and "|" not in lignes[n]:
-        ajouter(_CLEF.match(norm(lignes[n].strip())).group(1), lignes[n].strip().split(":", 1)[1]); n += 1
+    while n < len(lignes):
+        x = lignes[n].strip()
+        if _CLEF.match(norm(x)) and "|" not in x:
+            ajouter(_CLEF.match(norm(x)).group(1), x.split(":", 1)[1]); n += 1
+        elif _META.match(norm(x)): n += 1      # « ORIGINE: … | RÔLE: … » (#7862727309) : déclaratif, ne coupe pas l'en-tête
+        else: break
     return libres, cles, n
 
 
@@ -241,9 +246,13 @@ def transport_actif(t, etats=ETATS_ACTIFS):
 def signaux(corps, reg, lignes=None):
     """{identité: [ID, …]} du BLOC de signaux : les lignes « 🔔 … » consécutives en tête (ligne 1, ou juste après
     l'en-tête). Un réveil parallèle a autant de lignes que de destinataires ; une ligne 🔔 citée plus bas dans le texte
-    n'est jamais un signal. Une ligne 1 « GEMINI | » (réponse de Gemini, ancien format) n'en porte jamais."""
+    n'est jamais un signal. Les lignes « ORIGINE: » de l'en-tête sont sautées. Une ligne 1 « GEMINI | » ne porte de
+    signal qu'avec un RÉVEIL: ou URGENCE: explicite."""
     brut = str(corps or "").lstrip("\ufeff").lstrip()
-    if brut.startswith("GEMINI |"): return {}
+    # 19/12 : l'outil de Gemini impose le préfixe « GEMINI | ». Ses réponses (ancien format, transition) ne portent
+    # jamais de signal (un écho de 🔔 ne réveille personne) ; seul un RÉVEIL:/URGENCE: explicite rend ses 🔔 valides,
+    # et l'exclusion de l'auteur dans decider garantit qu'un commentaire de Gemini ne réveille jamais Gemini.
+    if brut.startswith("GEMINI |") and not ({"REVEIL", "URGENCE"} & set(champs_entete(brut)[1])): return {}
     tout = [x.lstrip() for x in re.split(r"\r?\n", brut)]
     i = 0 if tout and tout[0].startswith("🔔") else champs_entete(brut)[2]
     bloc = []

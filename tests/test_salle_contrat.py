@@ -260,3 +260,18 @@ def test_un_nouvel_ordre_dans_la_file_ne_perime_aucune_citation():
     ordre = "\n".join([salle._DEBUT, "## FILE ATELIER (fictif)", "- 19/12 01 h 00 · X-1912@1 · GO · lien · ordre", salle._FIN])
     t2, v2 = salle.versionner(salle.inserer_file(base[0], ordre), "2026-12-19 06:10", [(v1["version"], v1["hash"])])
     assert (v2["version"], v2["hash"]) == (v1["version"], v1["hash"]) and "X-1912@1" in t2
+
+
+def test_origine_en_ligne_2_ne_coupe_pas_l_en_tete_et_gemini_reveille_par_reveil_explicite():
+    """Cas réel #7862727309 (contre-test de Chat #7862880805) : « ORIGINE: » en ligne 2 coupait l'en-tête, le RÉVEIL de la
+    ligne 3 était perdu ; et l'outil de Gemini impose « GEMINI | », donc Gemini ne pouvait réveiller personne."""
+    reg = copy.deepcopy(REG); reg["identites"]["GEMINI"] = {"famille": "GEMINI", "alias": [], "transports": [
+        {"type": "ligne", "gabarit": "🔔 Gemini — ", "etat": "reel", "adaptateur": "fictif-g"}]}
+    reg["familles"]["GEMINI"] = ["GEMINI"]
+    def g(corps): return salle.decider({"id": 1, "body": corps}, salle.etat_initial(), reg, V)
+    corps = "GEMINI | Q-1912@1 | TEST | POUR: VERT | q1\nORIGINE: GEMINI-CHAT (session) | RÔLE: AGENT\nRÉVEIL: VERT\n🔔 Vert — Q-1912@1\ntexte"
+    assert salle.champs_entete(corps)[1].get("REVEIL", "").strip() == "VERT" and g(corps)["reveils"] == ["VERT"]
+    assert g(corps.replace("🔔 Vert — Q-1912@1\n", ""))["refus"] == ["REVEIL-MANQUANT:VERT"]           # la cloche reste exigée
+    assert g("GEMINI | Q-1912@1 | RÉVEIL: GEMINI | GO | q2\n🔔 Gemini — Q-1912@1")["reveils"] == []      # jamais soi-même
+    assert g("GEMINI | Q-1912@1 | REÇU\n🔔 Vert — Q-1912@1")["reveils"] == []                         # un écho ne réveille pas
+    assert g("BLEU | Q-1912@1 | RÉVEIL: VERT | GO | q3\nORIGINE: BLEU\n🔔 Vert — Q-1912@1")["reveils"] == ["VERT"]
