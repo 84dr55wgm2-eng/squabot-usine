@@ -71,8 +71,28 @@ def test_reveil_echoue_au_transport_ne_compte_pas():
     etat = salle.etat_initial()
     r = d("BLEU | M-1912@1 | RÉVEIL: VERT | GO | k1\n🔔 Vert — M-1912@1", etat)
     salle.appliquer(etat, r, reussis=[])                                   # l'envoi a échoué
-    assert ("VERT", "M-1912@1") not in etat["reussis"] and etat["profondeur"]["M-1912@1"] == 0
-    assert d("BLEU | M-1912@1 | RÉVEIL: VERT | GO | k2\n🔔 Vert — M-1912@1", etat, i=2)["reveils"] == ["VERT"]
+    assert ("VERT", "M-1912@1") not in etat["reussis"] and etat["profondeur"]["M-1912@1"] == 0 and "k1" not in etat["cles"]
+    r2 = d("BLEU | M-1912@1 | RÉVEIL: VERT | GO | k1\n🔔 Vert — M-1912@1", etat, i=2)          # même clé k1 (Chat)
+    assert r2["reveils"] == ["VERT"] and "DOUBLON-CLE" not in r2["erreurs"]
+
+
+def test_echec_partiel_reprend_seulement_les_cibles_en_echec():
+    etat = salle.etat_initial()
+    s = "BLEU | M-1912@1 | RÉVEIL: VERT, R1 | GO | k1\n🔔 Vert — M-1912@1\n🔔 Rouge-un — M-1912@1"
+    r = d(s, etat); salle.appliquer(etat, r, reussis=["VERT"])           # R1 a échoué au transport
+    assert "k1" not in etat["cles"]
+    r2 = d(s, etat, i=2); salle.appliquer(etat, r2)
+    assert r2["reveils"] == ["ROUGE-UN"] and "DEJA-REVEILLE:VERT" in r2["refus"] and "k1" in etat["cles"]
+    assert "DOUBLON-CLE" in d(s, etat, i=3)["erreurs"]                    # après réussite complète : plus rien
+
+
+def test_reveil_sur_la_ligne_2_usage_reel():
+    r = d("ROUGE-UN | A-1912@1 | POUR: TOUS | PROPOSITION | a\nRÉVEIL: BLEU,VERT\n🔔 Vert — A-1912@1\nTexte.")
+    assert r["reveils"] == ["BLEU", "VERT"] and r["erreurs"] == []
+    r = d("ROUGE-UN | A-1912@1 | POUR: TOUS | PROPOSITION | a\nRÉVEIL: BLEU,VERT\n\nTexte.")
+    assert r["reveils"] == ["BLEU"] and r["refus"] == ["REVEIL-MANQUANT:VERT"] and not r["consomme_cle"]   # #7861812858
+    r = d("ROUGE-UN | A-1912@1 | POUR: TOUS | INFO | a\nTexte libre\nRÉVEIL: VERT\n🔔 Vert — A-1912@1")
+    assert r["reveils"] == []                                             # une clé perdue dans le texte n'est pas un en-tête
 
 
 def test_empreintes_bloquent_toute_action_dependante():

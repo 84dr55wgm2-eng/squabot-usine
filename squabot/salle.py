@@ -177,14 +177,21 @@ def norm(x):
 
 
 def champs_entete(corps):
-    """Ligne 1 → (champs libres, {POUR|REVEIL|URGENCE: valeur}). Les clés sont reconnues sans accents, à toute place."""
-    l1 = str(corps or "").lstrip("\ufeff").strip().split("\n", 1)[0]
+    """En-tête = ligne 1 « AUTEUR | … » + les lignes CLÉS qui la suivent immédiatement (« RÉVEIL: CHAT,GEMINI » seule sur la
+    ligne 2, usage réel du 19/12, #7861812858) → (champs libres de la ligne 1, {POUR|REVEIL|URGENCE: valeur}, nb de
+    lignes d'en-tête). Clés reconnues sans accents, à toute place ; une clé répétée s'ajoute (valeurs jointes)."""
+    lignes = str(corps or "").lstrip("\ufeff").strip().split("\n")
     libres, cles = [], {}
-    for k, c in enumerate(x.strip() for x in l1.split("|")):
+    def ajouter(cle, val):
+        cles[cle] = (cles[cle] + "," + val) if cle in cles else val
+    for k, c in enumerate(x.strip() for x in lignes[0].split("|")):
         m = _CLEF.match(norm(c)) if k else None
-        if m: cles[m.group(1)] = c.split(":", 1)[1]
+        if m: ajouter(m.group(1), c.split(":", 1)[1])
         else: libres.append(c)
-    return libres, cles
+    n = 1
+    while n < len(lignes) and _CLEF.match(norm(lignes[n].strip())) and "|" not in lignes[n]:
+        ajouter(_CLEF.match(norm(lignes[n].strip())).group(1), lignes[n].strip().split(":", 1)[1]); n += 1
+    return libres, cles, n
 
 
 def identite(nom, reg):
@@ -229,7 +236,7 @@ def signaux(corps, reg, lignes=None):
     brut = str(corps or "").lstrip("\ufeff").lstrip()
     if brut.startswith("GEMINI |"): return {}
     tout = [x.lstrip() for x in re.split(r"\r?\n", brut)]
-    i = 0 if tout and tout[0].startswith("🔔") else 1
+    i = 0 if tout and tout[0].startswith("🔔") else champs_entete(brut)[2]
     bloc = []
     while i < len(tout) and tout[i].startswith("🔔"): bloc.append(tout[i]); i += 1
     out = {}
@@ -276,7 +283,7 @@ def decider(commentaire, etat, reg, version=None):
     """UNE décision (pure) pour un commentaire, l'état des précédents étant donné. → dict : lecture, réveils (identités
     à réveiller maintenant), refus, erreurs, consomme_cle, profondeur. Aucun texte du commentaire n'est renvoyé."""
     corps = commentaire.get("body") if isinstance(commentaire, dict) else commentaire
-    libres, cles = champs_entete(corps)
+    libres, cles, _ = champs_entete(corps)
     sig = signaux(corps, reg)
     err, infos = [], []
     toutes = list(reg["identites"])
@@ -338,12 +345,14 @@ def decider(commentaire, etat, reg, version=None):
 
 
 def appliquer(etat, d, reussis=None):
-    """Seuls les réveils RÉUSSIS (transport confirmé) entrent dans l'état ; par défaut tous ceux décidés. Une décision
-    bloquée ou corrigible ne consomme pas sa clé ; une décision sans réveil ne change pas la profondeur."""
+    """Seuls les réveils RÉUSSIS (transport confirmé) entrent dans l'état ; par défaut tous ceux décidés. La clé n'est
+    consommée que si TOUS les réveils décidés ont réussi : après un échec de transport (total ou partiel), le même
+    message ou sa copie avec la même clé reprend les seules cibles en échec (les réussies sont DEJA-REVEILLE, contre-test
+    de Chat #7861846709). Une décision bloquée ou corrigible ne consomme pas sa clé ; sans réveil, la profondeur reste."""
     ok = list(d["reveils"] if reussis is None else [p for p in d["reveils"] if p in reussis])
     for p in ok: etat["reussis"].add((p, d["mission"]))
     if ok: etat["profondeur"][d["mission"]] += 1
-    if d["consomme_cle"]: etat["cles"].add(d["cle"])
+    if d["consomme_cle"] and len(ok) == len(d["reveils"]): etat["cles"].add(d["cle"])
     return etat
 
 
