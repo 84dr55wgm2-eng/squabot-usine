@@ -3,12 +3,12 @@
 # Sonde de Chat (dépôt privé, organisation/propositions/labo-sse-1912, avec le correctif des refus du ping), client
 # synthétique générique (outils/client_sonde_sse.mjs). Le Worker est supprimé à la fin, même en cas d'échec, et la
 # suppression est vérifiée. Journal public : ni adresse, ni secret, ni témoin. Déclenché seulement par la poussée de ce
-# fichier sur la branche de Duet (jamais sur main).
+# fichier sur la branche de Duet (jamais sur main) ; désormais lancement manuel seulement.
 name: Labo SSE (essai Cloudflare isolé)
+# Essai fait le 19/12 (run 50460389002, transport OK 14/14, Worker supprimé). Plus aucun déclencheur automatique :
+# un nouvel essai demande un nouvel accord de Squa.
 on:
-  push:
-    branches: [claude/project-thread-p1far5]
-    paths: [".github/workflows/labo-sse-essai.yml"]
+  workflow_dispatch: {}
 permissions: {contents: read}
 concurrency: {group: labo-sse-essai, cancel-in-progress: false}
 env:
