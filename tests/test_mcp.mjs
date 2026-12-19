@@ -188,5 +188,15 @@ console.log("ref ok");
     "ORIGINE: GEMINI-STUDIO", "RÉVEIL: CLAUDE-DUET", "🔔 Claude-Duet — STUDIO-1912@1"]);       // origine imposée, cloche ajoutée
   assert.match((await (await envoi(ST, t)).json()).resultat, /déjà publié/); assert.equal(publies.length, 1); // rejeu : pas de doublon
   assert.equal(texteStudio("GEMINI | X-1912@1 | INFO\nORIGINE: GEMINI-BOUCLE").split("\n").filter(l => l.startsWith("ORIGINE")).join(), "ORIGINE: GEMINI-STUDIO");
+  // un seul retour par mission, même si le texte change
+  assert.match((await (await envoi(ST, t + "\nautre phrase")).json()).resultat, /déjà publié pour STUDIO-1912@1/); assert.equal(publies.length, 1);
+  // réponse entourée par Gemini, texte brut (variable collée telle quelle dans le webhook)
+  assert.ok((await (await envoi(ST, "```\nGEMINI | AUTRE-1912@1 | REÇU | POUR: CHAT | k\nok\n```")).json()).ok); assert.equal(publies.length, 2);
+  assert.match(publies[1], /^GEMINI \| AUTRE-1912@1 \| REÇU \| POUR: CHAT \| k\nORIGINE: GEMINI-STUDIO\nok/);
+  assert.equal((await envoi(ST, "GEMINI | sans id | REÇU")).status, 422); assert.equal(publies.length, 2);
+  // expiration explicite
+  assert.equal((await envoi(ST, "GEMINI | TARD-1912@1 | REÇU", { ...e4, MCP_STUDIO_EXPIRE_A: "2020-01-01T00:00:00Z" })).status, 410);
+  assert.ok((await (await envoi(ST, "GEMINI | TOT-1912@1 | REÇU", { ...e4, MCP_STUDIO_EXPIRE_A: "2099-01-01T00:00:00Z" })).json()).ok);
+  assert.equal(publies.length, 3);
   console.log("route Studio : ok");
 }

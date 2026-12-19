@@ -1,0 +1,88 @@
+# LIAISON-1912@1 / REPRENDRE-V1 point 7 (go du créateur 19/12 10:25 UTC) : essai temporaire de la route
+# Workspace Studio (« Envoyer un webhook ») → Cloudflare → PR 4. Worker de laboratoire « squabot-studio-labo », distinct du
+# serveur de service (squabot-mcp, jamais touché) : seule la route /studio/<secret> y répond (pas de MCP_SECRET → /mcp en 404).
+# Commande = contenu de labo/studio.txt poussé sur la branche de Duet : « deployer » ou « supprimer ». Expiration : 2 h.
+# Journal public : ni adresse, ni secret ; l'adresse sort chiffrée pour la seule clé de Duet. Aucun commentaire posté ici.
+name: Labo Studio (route Studio vers la PR 4)
+on:
+  push:
+    branches: [claude/project-thread-p1far5]
+    paths: ["labo/studio.txt"]
+permissions: {contents: read}
+concurrency: {group: labo-studio, cancel-in-progress: false}
+env:
+  NOM: squabot-studio-labo
+jobs:
+  labo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - id: cmd
+        run: |
+          c=$(tr -d '[:space:]' < labo/studio.txt); [[ "$c" == deployer || "$c" == supprimer ]] || { echo "commande refusée"; exit 1; }
+          echo "c=$c" >> "$GITHUB_OUTPUT"; echo "commande : $c · code $GITHUB_SHA"
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Tests du serveur (données fictives)
+        if: steps.cmd.outputs.c == 'deployer'
+        run: node tests/test_mcp.mjs > /tmp/t.txt 2>&1; c=$?; grep -E "ok|passent" /tmp/t.txt | tail -3; exit $c
+      - name: Déployer, ou supprimer avec preuve
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GHT: ${{ secrets.MCP_GITHUB_TOKEN }}
+          CMD: ${{ steps.cmd.outputs.c }}
+          CLE_DUET: |
+            -----BEGIN PUBLIC KEY-----
+            MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAqPSfTLvJ1luGf31FBEyE
+            ucymNxnUX+cWWFiQpNI6hqbPuToQCbC5bLKlOnfWwZZBT2hGNV3QjEFwNwOsmsMA
+            FdAD+Rfv6nrLz4LU34UXljgeHP8EUl13gkuo75nrAKrMx+ZlUK6Mn61SL6w5q4Tb
+            c3DyvJSKcehAvMW2N0yWHuonZh0Hc3WqCF8hpmNUK5w0loe+4D9e+PpiUje5VJcq
+            LM+w10LgAomT8hOOqaoq3rCmlEJGl/bLx4JPDFjDLEtNMQER5C3N0DtSQK4ePSUg
+            7+keh/XviLAwaB6WVW6NI4xXA0QtQscqdjZJkGGVmXTSr8fogd6UbncGD5NjZz4D
+            HtjvgeU5gsBiisZD2uy2UovSsmvT0wX0DKET+CZVGr5ptM2ANYozMjmxpuo3l+Sa
+            bgN0TCtgtsp0vELftjbOSRS6ovDWadJmnwB7cpOX7tpJ5MNauxUx0bllWPXQoRRu
+            m2PRChRJL/t2YuKtTdfYmhe2eXstx6J4yG9ZEtanZy3nAgMBAAE=
+            -----END PUBLIC KEY-----
+        run: |
+          [ "$NOM" = "squabot-studio-labo" ] || { echo "nom refusé"; exit 1; }
+          T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
+          echo "::add-mask::$T"
+          U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/$NOM"
+          SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print(json.load(sys.stdin)['result']['subdomain'])")
+          echo "::add-mask::$SUB"; A="https://$NOM.$SUB.workers.dev"
+          bilan() { python3 -c "import json,sys
+          try: d=json.load(sys.stdin)
+          except Exception: print('réponse illisible'); sys.exit(1)
+          print('succès' if d.get('success') else 'échec', [(e.get('code'), e.get('message','')[:160]) for e in d.get('errors') or []]); sys.exit(0 if d.get('success') else 1)"; }
+          if [ "$CMD" = deployer ]; then
+            avant=$(curl -s -o /dev/null -w "%{http_code}" "$U" -H "Authorization: Bearer $T"); echo "avant : HTTP $avant (404 attendu)"
+            [ "$avant" = "404" ] || { echo "::error::un Worker $NOM existe déjà"; exit 1; }
+            FIN=$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%SZ)
+            printf '{"main_module":"mcp.js","compatibility_date":"2026-11-01","bindings":[{"type":"plain_text","name":"MCP_STUDIO_EXPIRE_A","text":"%s"}],"observability":{"enabled":false}}' "$FIN" > meta.json
+            curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" \
+              -F "mcp.js=@cloudflare/mcp.js;type=application/javascript+module" -F "liaison.js=@cloudflare/liaison.js;type=application/javascript+module" | bilan
+            C=$(python3 -c "import secrets;print(secrets.token_urlsafe(48))"); echo "::add-mask::$C"
+            for n in MCP_SECRET_STUDIO MCP_GITHUB_TOKEN; do case $n in MCP_SECRET_STUDIO) v=$C;; MCP_GITHUB_TOKEN) v=$(printf %s "$GHT" | tr -d '[:space:]');; esac
+              curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+                --data "$(N=$n V=$v python3 -c 'import json,os;print(json.dumps({"name":os.environ["N"],"text":os.environ["V"],"type":"secret_text"}))')" | bilan; done
+            curl -s -X POST "$U/subdomain" -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data '{"enabled":true,"previews_enabled":false}' | bilan
+            # défi synthétique : un texte sans « GEMINI | » doit être refusé (422) sans rien poster ; mauvaise clé = 404 ; /mcp = 404
+            for i in $(seq 1 20); do h=$(curl -s -o /tmp/r.json -w "%{http_code}" -X POST "$A/studio/$C" --data 'defi-synthetique sans prefixe'); [ "$h" = 422 ] && break; sleep 3; done
+            echo "défi synthétique (bonne clé, texte invalide) : HTTP $h (422 attendu) · $(cat /tmp/r.json)"
+            echo "mauvaise clé : HTTP $(curl -s -o /dev/null -w "%{http_code}" -X POST "$A/studio/faux$C" --data 'x') (404 attendu)"
+            echo "route MCP : HTTP $(curl -s -o /dev/null -w "%{http_code}" -X POST "$A/mcp/$C" --data '{}') (404 attendu)"
+            [ "$h" = 422 ] || { echo "::error::route Studio non prête"; exit 1; }
+            echo "ROUTE PRÊTE · expire le $FIN"
+            printf '%s\n' "$CLE_DUET" > /tmp/cle.pem
+            echo "== adresse chiffrée pour Duet (RSA-OAEP, base64) :"
+            printf '%s' "$A/studio/$C" | openssl pkeyutl -encrypt -pubin -inkey /tmp/cle.pem -pkeyopt rsa_padding_mode:oaep | base64 -w0; echo
+          else
+            curl -s -X DELETE "$U?force=true" -H "Authorization: Bearer $T" | bilan
+            sleep 5
+            api=$(curl -s -o /dev/null -w "%{http_code}" "$U" -H "Authorization: Bearer $T"); echo "API Cloudflare après suppression : HTTP $api (404 attendu)"
+            web=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$A/studio/x" --data 'x'); echo "adresse après suppression : HTTP $web (non 2xx attendu)"
+            [ "$api" = "404" ] && [ "${web:0:1}" != "2" ] || { echo "::error::suppression non prouvée"; exit 1; }
+            echo "SUPPRESSION PROUVÉE"
+          fi

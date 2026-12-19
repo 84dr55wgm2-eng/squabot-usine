@@ -212,16 +212,25 @@ export async function appeler(nom, a, env, identite) {
 export function texteStudio(brut) {
   let t = String(brut || "").replace(/\r\n/g, "\n").trim();
   try { const j = JSON.parse(t); if (j && typeof j === "object") t = String(j.texte ?? j.text ?? "").trim(); } catch { /* texte brut */ }
+  t = t.replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/, "").replace(/^[«"“\s]+/, "").trim();   // Gemini entoure parfois sa réponse
   if (!t.startsWith(PREFIXE)) throw new Error("le texte doit commencer par « GEMINI | »");
   const l = t.split("\n").filter(x => !/^ORIGINE\s*:/i.test(x.trim()));
   l.splice(1, 0, "ORIGINE: GEMINI-STUDIO");
   return l.join("\n");
 }
+// Essai temporaire : MCP_STUDIO_EXPIRE_A (date ISO) ferme la route d'elle-même ; un seul retour par ID de mission.
 async function recevoirStudio(req, env) {
+  const fin = Date.parse(env.MCP_STUDIO_EXPIRE_A || "");
+  if (env.MCP_STUDIO_EXPIRE_A && !(fin > Date.now())) return Response.json({ ok: false, raison: "route Studio expirée" }, { status: 410 });
   const brut = await req.text();
   if (brut.length > 20000) return Response.json({ ok: false, raison: "texte trop long" }, { status: 413 });
   let t; try { t = texteStudio(brut); } catch (e) { return Response.json({ ok: false, raison: e.message }, { status: 422 }); }
   try {
+    const id = (t.split("\n")[0].split("|").map(x => x.trim()).find(c => /^[A-Z0-9][A-Z0-9._:\-]{0,78}@\d+$/.test(c))) || null;
+    if (!id) return Response.json({ ok: false, raison: "ID de mission absent de la première ligne (forme NOM-1912@1)" }, { status: 422 });
+    const deja = (await derniers(env, 4, Date.now() + 4000)).find(c => String(c.body || "").split("\n")[0].split("|").map(x => x.trim()).includes(id)
+      && String(c.body || "").includes("ORIGINE: GEMINI-STUDIO"));
+    if (deja) return Response.json({ ok: true, resultat: `retour Studio déjà publié pour ${id} (un seul par mission) : ${deja.html_url}` });
     const r = await appeler("commenter", { pr: 4, texte: t }, env);
     return Response.json({ ok: !/^GitHub lent/.test(r), resultat: r });
   } catch (e) { return Response.json({ ok: false, raison: e.message }, { status: 502 }); }
