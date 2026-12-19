@@ -74,7 +74,7 @@ def listes():
     l = {"bloquants": bloquants, "evenements": evenements,
          "acceptes": {pseudo(p) for p in d.get("acceptes") or []} - {""},
          "refuses": {pseudo(p) for p in d.get("refuses") or []} - {""},
-         "medias": {pseudo(p) for p in d.get("medias") or []} - {""},
+         "medias": {pseudo(p) for p in d.get("medias") or []} - {""}, "motifs_medias": motifs("motifs_medias"),
          "motifs": motifs("motifs_refuses"), "alertes": motifs("motifs_alerte"), "indisponible": indisponible,
          "twitch_officiels": {pseudo(p) for p in d.get("twitch_officiels") or []} - {""},
          "twitch_noms": {pseudo(k): [str(n) for n in (v if isinstance(v, list) else [v])]
@@ -113,6 +113,8 @@ def verdict(x, sujet=None):
     if p in l["acceptes"]: return "officiel", f"@{p} : compte officiel, diffuseur, club ou joueur"
     m = next((r.pattern for r in l["motifs"] if r.search(p)), None)
     if m: return "refuse", f"page de reprise ou compte de créateur (@{p}, motif « {m} »)"
+    m = next((r.pattern for r in l.get("motifs_medias", ()) if r.search(p)), None)
+    if m: return "media", f"@{p} : média (motif « {m} ») : jamais une source officielle"
     m = next((r.pattern for r in l["alertes"] if r.search(p)), None)
     if m: return "alerte", f"@{p} : reprise possible (motif d'alerte « {m} »), rangé après les témoins"
     return "temoin", f"@{p} : auteur inconnu, témoin possible"
@@ -202,10 +204,13 @@ def source_non_admise(v):
         vus.add(u)
         # SOURCES-FERMEES-1912@1 : une adresse sans auteur lisible = échec fermé ; un « officiel » écrit avant la règle des
         # médias ne protège plus (verdict actuel « media » ou « refuse » prioritaire)
+        # 19/12 (Chat, PR n° 1 #7859993993) : la vérification la plus stricte gagne ; une étiquette écrite ne lève jamais
+        # une alerte actuelle, et une alerte écrite n'est jamais levée par un verdict plus doux
         if not _URL.search(u) or pseudo(u) in _SANS_AUTEUR: t = "sans_auteur"
         else:
-            n = verdict(u, sujet)[0]
-            t = n if n in ("media", "refuse") else (ecrits.get(u) or n)
+            n, e = verdict(u, sujet)[0], ecrits.get(u)
+            rang = lambda x: {"officiel": 0, "temoin": 1}.get(x, 2)
+            t = max([n] + ([e] if e else []), key=rang)
         if t not in SOURCES_ADMISES: out.append((u, t))
     return out
 

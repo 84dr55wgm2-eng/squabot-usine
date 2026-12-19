@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12476,7 +12476,9 @@ def test_source_type_de_chaque_clip(tmp_path, monkeypatch):
     assert [w.get("source_type") for w in ws] == ["officiel", "temoin", "alerte", None]
     assert auteurs.source_non_admise(v) == [("https://x.com/footdaily/status/3", "alerte")]
     ws[2]["source_type"] = "officiel"; ws[1]["source_type"] = "inconnu"
-    assert auteurs.source_non_admise(v) == [("https://x.com/unspectateur/status/2", "inconnu")]
+    # 19/12 (Chat #7859993993, Chef) : la plus stricte gagne ; « officiel » écrit ne lève plus l'alerte de footdaily
+    assert auteurs.source_non_admise(v) == [("https://x.com/unspectateur/status/2", "inconnu"),
+                                            ("https://x.com/footdaily/status/3", "alerte")]
     assert "auteurs.marquer_sources(v)" in inspect.getsource(redacteur.completer)
     assert "source_non_admise" in inspect.getsource(qualite.controler)
     from squabot import publier
@@ -12594,3 +12596,24 @@ def test_retenue_jamais_restauree_pendant_le_gel(monkeypatch, tmp_path):
     monkeypatch.setattr(publier, "_motif_retenue", lambda v: "")
     publier.retenir_programmee(f, v, maintenant)
     assert appels == [] and json.loads(f.read_text())["statut"] == "retenue"
+
+
+def test_verification_la_plus_stricte_gagne(monkeypatch):
+    """19/12 (Chat, PR n° 1 #7859993993 ; Chef) : une ancienne étiquette « officiel » ou « temoin » écrite sur une fiche ne
+    lève JAMAIS une alerte actuelle (média, auteur illisible, motif d'alerte, ayant droit) : la plus stricte gagne.
+    Cas réel HtaFRnCA1zw : @espnW (média ESPN) et @WomensHoops_USA (page de reprise) passaient."""
+    from squabot import auteurs
+    import re as _re
+    monkeypatch.setattr(auteurs, "listes", lambda: {
+        "bloquants": {"nba": "NBA"}, "evenements": [], "acceptes": {"club"}, "refuses": set(), "medias": set(),
+        "motifs_medias": [_re.compile("^espn", _re.I)], "motifs": [], "alertes": [_re.compile("hoops", _re.I)],
+        "indisponible": False, "twitch_officiels": set(), "twitch_noms": {}})
+    assert auteurs.verdict("https://x.com/espnW/status/1")[0] == "media"
+    assert auteurs.verdict("https://x.com/WomensHoops_USA/status/2")[0] == "alerte"
+    for x in ("https://x.com/espnW/status/1", "https://x.com/WomensHoops_USA/status/2", "https://x.com/NBA/status/3",
+              "https://www.instagram.com/reel/Dg4E7o0R8k1/"):
+        for ecrit in ("officiel", "temoin"):
+            v = {"titre": "t", "plans": [{"visuels": [{"x": x, "source_type": ecrit}]}]}
+            assert auteurs.source_non_admise(v), (x, ecrit)
+    v = {"titre": "t", "plans": [{"visuels": [{"x": "https://x.com/unspectateur/status/4", "source_type": "alerte"}]}]}
+    assert auteurs.source_non_admise(v), "une alerte écrite reste une alerte même si l'auteur paraît témoin aujourd'hui"
