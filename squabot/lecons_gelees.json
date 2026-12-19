@@ -514,5 +514,9 @@
  "portes-visibles": "d7060b2ba141f1a0",
  "clip-sans-auteur-ou-media-retenu": "dd1ddce588525b8c",
  "retenue-jamais-restauree-pendant-le-gel": "e15ef8536a1cc302",
- "verification-la-plus-stricte-gagne": "e7fa46d8c5e6b979"
+ "verification-la-plus-stricte-gagne": "e7fa46d8c5e6b979",
+ "meme-url-toutes-les-etiquettes-comptent": "f2c13f011bcafa40",
+ "source-non-admise-retenue-avant-envoi": "db8cbf346eda06ae",
+ "rejet-grave-du-controle-n-est-pas-une-recidive": "b3a237e9865a9886",
+ "rejetee-programmee-perd-sa-date": "207111692376286e"
 }
