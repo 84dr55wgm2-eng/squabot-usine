@@ -528,26 +528,60 @@ def _git(racine, *a):
     return subprocess.run(["git", "-C", str(racine), *a], capture_output=True, text=True)
 
 
+def salle_commune(racine, gh, brut):
+    """GUICHET-ALGO-1912@1 : GEMINI-ETAT.md, salle.json (alertes, réveils), ligne de version de memoire/commun/ETAT.md.
+    → chemins écrits (relatifs). Journal : des nombres seulement (dépôt public)."""
+    from . import salle
+    racine = Path(racine); ecrits = []
+    lignes = [(x[0], x[1], x[2], x[3] if len(x) > 3 else None) for x in brut]
+    depot = os.environ.get("SQUABOT_DEPOT", "84dr55wgm2-eng/squabot")
+    totaux = {}
+    for n in GUICHETS:
+        try: totaux[f"PR {n}"] = int((gh.get(f"issues/{n}") or {}).get("comments") or 0)
+        except Exception: pass
+    def ecrire(rel, texte):
+        f = racine / rel; f.parent.mkdir(parents=True, exist_ok=True)
+        if not f.exists() or f.read_text() != texte: f.write_text(texte); ecrits.append(rel)
+    ecrire("organisation/memoires/GEMINI-ETAT.md", salle.gemini_etat(lignes, depot))
+    version = None
+    etat_md = racine / "memoire" / "commun" / "ETAT.md"
+    if etat_md.exists():
+        texte, version = salle.versionner(etat_md.read_text(), dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"))
+        ecrire("memoire/commun/ETAT.md", texte)
+    a = salle.alertes(lignes, totaux)
+    reveils = sorted({t for x in lignes for t in salle.reveiller(salle.entete(x[2]))})
+    doc = {"alertes": a, "version": version, "totaux": totaux, "a_reveiller": reveils}
+    f = racine / "organisation" / "salle.json"
+    prec = _lire_json(f, {})
+    if {k: v for k, v in prec.items() if k != "le"} != doc:
+        ecrire("organisation/salle.json", json.dumps({**doc, "le": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")},
+                                                     ensure_ascii=False, indent=1) + "\n")
+    print(f"salle : {len(a['doublons'])} doublon(s), {len(a['secrets'])} secret(s), {len(a['rotation'])} rotation(s), "
+          f"version {version and version['version']}", flush=True)
+    return ecrits
+
+
 def un_passage(racine, gh=None, t_ev=None, pousser=None):
     """Relit le registre (origin/main), les guichets, calcule, enregistre l'annuaire (jamais le registre). La remise
     à niveau (reset sur origin/main) et la poussée ne se font que dans l'atelier GitHub, jamais sur une copie de travail."""
     if pousser is None: pousser = os.environ.get("GITHUB_ACTIONS") == "true"
     if pousser:
         _git(racine, "fetch", "-q", "origin", "main"); _git(racine, "reset", "-q", "--hard", "origin/main")
-    ev, guichets = [], None
+    ev, guichets, brut = [], None, None
     if gh:
         try:
-            ev = evenements(gh.lignes()); guichets = dict(getattr(gh, "lus", None) or {}) or None
+            brut = gh.lignes(); ev = evenements(brut); guichets = dict(getattr(gh, "lus", None) or {}) or None
         except Exception as e:
             code = getattr(e, "code", "") or type(e).__name__
             print(f"guichets non lus ({type(e).__name__} {getattr(e, 'code', '')})", flush=True)
             guichets = {f"PR {n}": f"NON LU ({code})" for n in GUICHETS}
     r = rendre(racine, evenements=ev, guichets=guichets)
+    ecrits_salle = salle_commune(racine, gh, brut) if brut is not None else []
     if t_ev is not None: print(f"passage {time.time() - t_ev:.0f} s après l'événement", flush=True)
     if not pousser or r is None: return r
     if _git(racine, "diff", "--quiet", "--", "/".join(REGISTRE)).returncode:
         print("le registre a changé localement : refus", flush=True); return r
-    _git(racine, "add", "organisation/ANNUAIRE.md", "organisation/annuaire.json", "/".join(ETAT))
+    _git(racine, "add", "organisation/ANNUAIRE.md", "organisation/annuaire.json", "/".join(ETAT), *ecrits_salle)
     if _git(racine, "diff", "--cached", "--quiet").returncode == 0: return r
     _git(racine, "-c", "user.name=squabot", "-c", "user.email=squabot@users.noreply.github.com", "commit", "-qm",
          "Annuaire (ombre) [skip ci]")
