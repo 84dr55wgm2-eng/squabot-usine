@@ -74,6 +74,7 @@ def listes():
     l = {"bloquants": bloquants, "evenements": evenements,
          "acceptes": {pseudo(p) for p in d.get("acceptes") or []} - {""},
          "refuses": {pseudo(p) for p in d.get("refuses") or []} - {""},
+         "medias": {pseudo(p) for p in d.get("medias") or []} - {""},
          "motifs": motifs("motifs_refuses"), "alertes": motifs("motifs_alerte"), "indisponible": indisponible,
          "twitch_officiels": {pseudo(p) for p in d.get("twitch_officiels") or []} - {""},
          "twitch_noms": {pseudo(k): [str(n) for n in (v if isinstance(v, list) else [v])]
@@ -95,6 +96,8 @@ def verdict(x, sujet=None):
     nom = l["bloquants"].get(p) or bloquant_dans(x.get("texte") if isinstance(x, dict) else "")
     if nom: return "refuse", f"source d'un ayant droit qui bloque dans le monde entier ({nom}, Content ID) : droits d'auteur"
     if p in l["refuses"]: return "refuse", f"page de reprise ou compte de créateur (@{p}, liste des refusés)"
+    # SOURCES-FERMEES-1912@1 (Chef, règle du créateur du 18/12) : un média (son logo, son habillage) n'est jamais officiel
+    if p in l.get("medias", ()): return "media", f"@{p} : média (logo, habillage) : jamais une source officielle"
     url = str(x.get("url") or "") if isinstance(x, dict) else str(x or "")
     if _TWITCH.search(url):
         # 18/12 (Chef, glitch2fou) : la chaîne du streamer concerné (son propre live, webcam comprise) ou une chaîne
@@ -166,6 +169,13 @@ def clips_refuses(v):
 
 
 SOURCES_ADMISES = ("officiel", "temoin")
+_EXTERNE = re.compile(r"^\s*https?://", re.I)
+
+
+def _clips(v):
+    """Adresses externes (http) des visuels montés : chacune doit avoir un auteur lisible (SOURCES-FERMEES-1912@1)."""
+    return [str(w.get("x") or "") for p in v.get("plans") or [] if isinstance(p, dict)
+            for w in p.get("visuels") or [] if isinstance(w, dict) and (_URL.search(str(w.get("x") or "")) or _EXTERNE.search(str(w.get("x") or "")))]
 
 
 def marquer_sources(v):
@@ -175,6 +185,8 @@ def marquer_sources(v):
         for w in (p.get("visuels") if isinstance(p, dict) else None) or []:
             if isinstance(w, dict) and _URL.search(str(w.get("x") or "")):
                 w["source_type"] = verdict(str(w["x"]), sujet)[0]
+            elif isinstance(w, dict) and _EXTERNE.search(str(w.get("x") or "")):
+                w["source_type"] = "sans_auteur"
     return v
 
 
@@ -182,12 +194,19 @@ def source_non_admise(v):
     """Clips montés dont le source_type (écrit au montage, sinon déduit de l'auteur pour le stock ancien) n'est ni
     « officiel » ni « temoin » → [(adresse, type)]."""
     sujet = f"{v.get('titre') or ''} {v.get('script') or ''}"
-    out = []
-    for p in v.get("plans") or []:
-        for w in (p.get("visuels") if isinstance(p, dict) else None) or []:
-            if not isinstance(w, dict) or not _URL.search(str(w.get("x") or "")): continue
-            t = w.get("source_type") or verdict(str(w["x"]), sujet)[0]
-            if t not in SOURCES_ADMISES: out.append((str(w["x"]), t))
+    out, vus = [], set()
+    ecrits = {str(w.get("x") or ""): w.get("source_type") for p in v.get("plans") or [] if isinstance(p, dict)
+              for w in p.get("visuels") or [] if isinstance(w, dict)}
+    for u in _clips(v):
+        if u in vus: continue
+        vus.add(u)
+        # SOURCES-FERMEES-1912@1 : une adresse sans auteur lisible = échec fermé ; un « officiel » écrit avant la règle des
+        # médias ne protège plus (verdict actuel « media » ou « refuse » prioritaire)
+        if not _URL.search(u) or pseudo(u) in _SANS_AUTEUR: t = "sans_auteur"
+        else:
+            n = verdict(u, sujet)[0]
+            t = n if n in ("media", "refuse") else (ecrits.get(u) or n)
+        if t not in SOURCES_ADMISES: out.append((u, t))
     return out
 
 
@@ -199,12 +218,11 @@ def preuve_manquante(v):
     prouvés, ou "". Liste des auteurs absente ou illisible, clip externe sans auteur lisible, ou contrôle en panne :
     la vidéo ne sort pas (publier la met « retenue »). Une vidéo sans clip externe n'a rien à prouver ici."""
     try:
-        urls = [str((w or {}).get("x") or "") for p in v.get("plans") or [] for w in (p.get("visuels") or [])]
-        clips = [u for u in urls if _URL.search(u)]
+        clips = _clips(v)
         if not clips: return ""
         if listes().get("indisponible"): return "liste des auteurs absente ou illisible : droits des clips non prouvés"
         for u in clips:
-            if pseudo(u) in _SANS_AUTEUR: return f"clip {u} sans auteur prouvé : droits non prouvés"
+            if not _URL.search(u) or pseudo(u) in _SANS_AUTEUR: return f"clip {u} sans auteur prouvé : droits non prouvés"
         return ""
     except Exception as e:
         return f"contrôle des auteurs indisponible ({type(e).__name__}) : droits non prouvés"

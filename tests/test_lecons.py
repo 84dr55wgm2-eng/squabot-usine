@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -11546,8 +11546,11 @@ def test_auteurs_liste_privee_reelle():
     if not config.RACINE.joinpath(*auteurs.FICHIER).exists(): pytest.skip("données privées absentes")
     for a in ("lnstantFoot", "Foodienest", "Rainmaker1973", "NoContextHumans", "LaTwitchance", "IShowSpeedHQ"):
         assert auteurs.verdict(a)[0] == "refuse", a
-    for a in ("ChampionsLeague", "fcbarcelona", "ishowspeed", "espnfc"):
+    for a in ("ChampionsLeague", "fcbarcelona", "ishowspeed"):
         assert auteurs.verdict(a)[0] == "officiel", a
+    # 19/12 (SOURCES-FERMEES-1912@1, Chef, règle du créateur du 18/12) : un média n'est jamais officiel
+    for a in ("espnfc", "lequipe", "m6officiel"):
+        assert auteurs.verdict(a)[0] == "media", a
     # 18/12 (Dot #7826839801, Chef) : NBA, LaLiga, UFC, Canal+, beIN, DAZN bloquent partout → refusés, raison « monde entier »
     for a in ("NBA", "laliga", "ufc", "canalplus", "beinsports_FR", "dazn"):
         assert auteurs.verdict(a)[0] == "refuse" and "monde entier" in auteurs.refus(a), a
@@ -12535,3 +12538,59 @@ def test_portes_visibles(monkeypatch):
         mots = [{"w": "partage", "s": 10.0, "e": 10.5}] + [{"w": "x", "s": i, "e": i + .4} for i in range(30)]
         a, b = appel._moment(t, mots, 30.0)
         assert a >= 27.0 - 1e-6 and b <= 30.0
+
+
+def test_clip_sans_auteur_ou_media_retenu(monkeypatch):
+    """SOURCES-FERMEES-1912@1 (Dot via Chef, 2J74z5BEueY : Reel Instagram sans source_type, compté « 0 clip externe ») :
+    toute adresse externe montée dont l'auteur n'est pas lisible = échec fermé ; un MÉDIA n'est jamais « officiel »
+    (règle du créateur du 18/12) : retenu, jamais accepté."""
+    from squabot import auteurs
+    monkeypatch.setattr(auteurs, "listes", lambda: {"bloquants": {}, "evenements": [], "acceptes": {"club"}, "refuses": set(),
+                                                    "medias": {"journal"}, "motifs": [], "alertes": [], "indisponible": False,
+                                                    "twitch_officiels": set(), "twitch_noms": {}})
+    reel = {"titre": "t", "plans": [{"visuels": [{"x": "https://www.instagram.com/reel/Dg4E7o0R8k1/"}]}]}
+    assert auteurs.preuve_manquante(reel) and auteurs.source_non_admise(reel)
+    assert auteurs.verdict("https://www.tiktok.com/@journal/video/1")[0] == "media"
+    assert auteurs.verdict("https://www.tiktok.com/@club/video/1")[0] == "officiel"
+    media = {"titre": "t", "plans": [{"visuels": [{"x": "https://www.tiktok.com/@journal/video/1", "source_type": "officiel"}]}]}
+    assert auteurs.marquer_sources(media) and auteurs.source_non_admise(media) == [("https://www.tiktok.com/@journal/video/1", "media")]
+
+
+def test_portes_visibles_cas_reels_du_stock():
+    """PORTES-VISIBLES-1912@1 (Chef) : les 4 cas réels doivent faire rouge : b36vghnHkNs (titre « formule_accroche":
+    "question ») et 3 compilations de 0 s au nom d'une ancienne chaîne (mxJzMKBmdjY, KTa63DcLcdE, 54BlKCukffY)."""
+    import glob, json, pytest
+    cas = {}
+    for f in glob.glob(str(config.RACINE / "data" / "videos" / "*" / "video.json")):
+        t = Path(f).read_text()
+        for y in ("b36vghnHkNs", "mxJzMKBmdjY", "KTa63DcLcdE", "54BlKCukffY"):
+            if f'"{y}"' in t: cas[y] = json.loads(t)
+    if len(cas) < 4: pytest.skip("fiches du dépôt privé absentes")
+    for y, v in cas.items():
+        v = {**v, "statut": "envoyee", "refus": None}
+        if v.get("type") == "compilation": v["portes"] = {"duree": 0}
+        bloq, _ = qualite.controler(v)
+        assert any("code" in b or "ancien nom" in b for b in bloq), (y, bloq)
+        if v.get("type") == "compilation": assert any("0 s" in b for b in bloq), (y, bloq)
+
+
+def test_retenue_jamais_restauree_pendant_le_gel(monkeypatch, tmp_path):
+    """19/12 (Chat, PR n° 4 : publier.py exemptait la RESTAURATION du gel au SHA a9314a1) : pendant le gel, aucun chemin
+    n'écrit de date sur YouTube, restauration comprise ; la retenue reste retenue jusqu'au dégel."""
+    import json, pytest, urllib.request
+    from squabot import publier
+    appels = []
+    monkeypatch.setattr(publier, "reglages", lambda: {"mode": "auto", "envoi": "gel"})
+    monkeypatch.setattr(publier, "_jeton", lambda c: "x")
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, **k: appels.append(req.get_method()) or type(
+        "R", (), {"read": lambda s: b"{}", "__enter__": lambda s: s, "__exit__": lambda s, *a: None})())
+    with pytest.raises(publier.EnvoiGele):
+        publier.reprogrammer_youtube("c", "yid", publier.datetime.datetime.now(publier.PARIS), restaurer=True)
+    assert appels == []
+    maintenant = publier.datetime.datetime.now(publier.PARIS)
+    v = {"id": "a", "compte": "c", "youtube_id": "yid", "statut": "retenue", "retenue": {"statut_avant": "envoyee"},
+         "date_prevue": (maintenant + publier.datetime.timedelta(days=1)).strftime("%Y-%m-%d %H:%M")}
+    f = tmp_path / "video.json"; f.write_text(json.dumps(v))
+    monkeypatch.setattr(publier, "_motif_retenue", lambda v: "")
+    publier.retenir_programmee(f, v, maintenant)
+    assert appels == [] and json.loads(f.read_text())["statut"] == "retenue"

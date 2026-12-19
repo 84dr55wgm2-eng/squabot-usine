@@ -187,7 +187,9 @@ def portes_visibles(v):
 def controler(v, autres=()):
     """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
     if v.get("refus"): return [v["refus"]], []
-    if v.get("type") == "compilation": return controler_compilation(v)
+    if v.get("type") == "compilation":       # PORTES-VISIBLES-1912@1 : une compilation passe aussi les portes visibles
+        b, c = controler_compilation(v)
+        return b + portes(v, v.get("portes") or None) + portes_visibles(v), c
     bloq, cons = [], []
     # 18/12 (VIDEO-1S-1812@1) : la durée réelle mesurée au contrôle doit égaler la durée prévue (± 10 %) ; rejoué sur le
     # stock programmé (revoir_programmees) : une vidéo tronquée est retirée et refabriquée

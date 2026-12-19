@@ -47,20 +47,6 @@ def test_ffmpeg_installe_avant_publier():
     assert 0 <= y.find("apt-get install -y -qq ffmpeg") < y.find("python -m squabot publier")
 
 
-def test_retenue_levee_pendant_le_gel(monkeypatch):
-    """Une programmée retenue dont les 4 portes repassent retrouve sa date même pendant le gel (restauration, pas un
-    nouvel envoi) ; toute autre reprogrammation reste gelée."""
-    appels = []
-    monkeypatch.setattr(publier, "reglages", lambda: {"mode": "auto", "envoi": "gel"})
-    monkeypatch.setattr(publier, "_jeton", lambda c: "x")
-    monkeypatch.setattr(urllib.request, "urlopen", lambda req, **k: appels.append(req.get_method()) or type(
-        "R", (), {"read": lambda s: b"{}", "__enter__": lambda s: s, "__exit__": lambda s, *a: None})())
-    publier.reprogrammer_youtube("c", "yid", publier.datetime.datetime.now(publier.PARIS), restaurer=True)
-    assert appels == ["PUT"]
-    import inspect
-    assert "restaurer=True" in inspect.getsource(publier.retenir_programmee)
-
-
 def test_reveil_cloudflare_ne_se_redeploie_pas_sur_mcp():
     """18/12 (Chef) : l'envoi de cloudflare/mcp.js a redéployé le réveil (filtre « cloudflare/** » trop large)."""
     from pathlib import Path

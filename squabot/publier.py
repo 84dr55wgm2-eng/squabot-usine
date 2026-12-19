@@ -301,8 +301,9 @@ def separer_creneaux(maintenant=None):
 
 def reprogrammer_youtube(compte, video_id, quand, restaurer=False):
     """Change l'heure de sortie d'une vidéo déjà envoyée (privée programmée). 05/12 (leçon combler-dans-l-ordre).
-    `restaurer` : une retenue dont toutes les portes repassent retrouve sa date, même pendant le gel."""
-    if not restaurer: _gel(f"reprogrammation de {video_id}")
+    `restaurer` : une retenue dont toutes les portes repassent retrouve sa date. Pendant le gel, AUCUN chemin n'écrit de
+    date, restauration comprise (Chat, PR n° 4, cause du dégel raté du 19/12) : la retenue attend le dégel."""
+    _gel(f"{'restauration' if restaurer else 'reprogrammation'} de {video_id}")
     jeton = _jeton(compte)
     corps = json.dumps({"id": video_id, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False,
                         "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}}).encode()
