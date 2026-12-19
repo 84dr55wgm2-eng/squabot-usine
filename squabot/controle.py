@@ -88,6 +88,23 @@ def revues(im, ecart=4.0, seuil=10):
     return out
 
 
+def silence_max(mp4, seuil_db=-45, mini=2.0):
+    """AUDIT-4PORTES-1812@1 : plus long silence (sous `seuil_db`, d'au moins `mini` s) de la piste son, en s ; 0 si aucun."""
+    t = _ff(["-i", str(mp4), "-af", f"silencedetect=noise={seuil_db}dB:d={mini}", "-vn"])
+    d = [float(x) for x in re.findall(r"silence_duration:\s*([\d.]+)", t)]
+    debuts = re.findall(r"silence_start:\s*(-?[\d.]+)", t)
+    if len(debuts) > len(d):                                  # silence jusqu'à la fin : durée = fin du fichier - début
+        try: d.append(float(probe_duree(mp4)) - float(debuts[-1]))
+        except Exception: d.append(mini + 0.1)
+    return round(max(d), 1) if d else 0.0
+
+
+def probe_duree(mp4):
+    import subprocess
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
+                                capture_output=True, text=True, timeout=60).stdout.strip())
+
+
 def lufs(mp4):
     m = re.findall(r"I:\s+(-?[\d.]+) LUFS", _ff(["-i", str(mp4), "-af", "ebur128", "-vn"]))
     return float(m[-1]) if m else None
@@ -167,6 +184,11 @@ def controler(v, mp4, ia=False):
                                "ou": ", ".join(f"{x['t']:g} s" for x in noirs[:5]),
                                "action": "décaler le plan de 0,5 s pour sortir du fondu"})
     l = lufs(mp4)
+    try: sil = silence_max(mp4)
+    except Exception: sil = None
+    from .qualite import portes as _portes                    # AUDIT-4PORTES-1812@1 : son absent, muet ou troué = grave
+    for q in _portes(v, {"lufs": l, "silence_max_s": sil}):
+        pb.append({"gravite": GRAVE, "quoi": q, "ou": "toute la vidéo"})
     if l is not None and not -17.5 <= l <= -10.5:
         pb.append({"gravite": MOYEN, "quoi": f"volume {l:.1f} LUFS (cible -14)", "ou": "toute la vidéo"})
     # règles de la maison
@@ -270,7 +292,7 @@ def controler(v, mp4, ia=False):
     return {"note": round(note, 1), "problemes": pb, "le": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
             **({"monteur": {k: regard[k] for k in ("note_spectateur", "accroche", "decroche_a", "montage", "modele")}} if regard else {}),
             **({"vision": v["vision"]} if v.get("vision") else {}),          # ce que le bot a vu, plan par plan
-            "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "part_motion": round(part_motion, 2), "fige_s": round(total_fige, 1), "lufs": l, "plans_clip": n_clip, **({"rythme": ryt} if ryt else {}),
+            "mesures": {"duree": round(duree, 1), "mouvement": mvt, "part_fixe": round(part_fixe, 2), "part_motion": round(part_motion, 2), "fige_s": round(total_fige, 1), "lufs": l, "silence_max_s": sil, "plans_clip": n_clip, **({"rythme": ryt} if ryt else {}),
                         "hauteur_utile": round(sum(x["utile"] for x in im) / len(im), 2) if im else None}}
 
 

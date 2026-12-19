@@ -609,12 +609,45 @@ def garantie(maintenant=None, jours=2):
     return trous
 
 
+def _ayant_droit(v):
+    """AUDIT-4PORTES-1812@1 : blocage ou refus YouTube relevé par la lecture authentifiée (data/stats, écrit par etat)."""
+    try:
+        x = json.loads((config.RACINE / "data" / "stats" / f"{v['compte']}.json").read_text())["reseaux"]["youtube"]["videos"][v["youtube_id"]]
+    except Exception: return ""
+    if x.get("bloque"): return f"ayant droit : vidéo bloquée dans {len(x['bloque'])} pays"
+    if x.get("rejet"): return f"ayant droit : refusée par YouTube ({x['rejet']})"
+    return ""
+
+
+def mesurer_portes(f, v):
+    """AUDIT-4PORTES-1812@1 : mesure le fichier RÉELLEMENT envoyé (durée ffprobe, LUFS, plus long silence), une fois,
+    dans v["portes"]. Hors atelier (pas de SQUABOT_DEPOT_DONNEES) rien n'est téléchargé."""
+    if (v.get("portes") or {}).get("silence_max_s") is not None: return
+    from . import controle
+    d = f.parent; nom = "video_h3.mp4" if v.get("video_h3_url") else "video.mp4"; fichier = d / nom
+    depot = os.environ.get("SQUABOT_DEPOT_DONNEES")
+    if not fichier.exists() and depot:
+        os.system(f"gh release download {v['id']} --repo {depot} --pattern {nom} --dir {d} --clobber")
+    if not fichier.exists():
+        if depot: v["portes"] = {"erreur": "fichier envoyé introuvable"}
+        return
+    try:
+        v["portes"] = {"duree": round(controle.probe_duree(fichier), 1), "lufs": controle.lufs(fichier),
+                       "silence_max_s": controle.silence_max(fichier), "le": datetime.datetime.now(PARIS).strftime("%Y-%m-%d %H:%M")}
+    except Exception as e: v["portes"] = {"erreur": f"mesure impossible ({type(e).__name__})"}
+    f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+
+
 def _motif_retenue(v):
-    """Raison pour laquelle droits ou sources ne sont pas prouvés (échec FERMÉ), ou "" (RETENUE-DROITS-1812@1)."""
+    """Raison pour laquelle droits, sources ou portes (AUDIT-4PORTES-1812@1) ne sont pas prouvés (échec FERMÉ), ou ""
+    (RETENUE-DROITS-1812@1)."""
     from . import qualite, auteurs
     try: qualite.controler(v)
     except Exception as e: return f"contrôle indisponible ({type(e).__name__}) : jamais un accord"
-    return auteurs.preuve_manquante(v)
+    m = [auteurs.preuve_manquante(v), _ayant_droit(v)]
+    if (v.get("portes") or {}).get("erreur"): m.append("portes non vérifiables : " + v["portes"]["erreur"])
+    m += qualite.portes(v, v.get("portes") or None)
+    return " ; ".join(x for x in m if x)
 
 
 def retenir_programmee(f, v, maintenant):
@@ -652,16 +685,26 @@ def revoir_programmees(maintenant):
     from . import qualite
     remplacees = set()
     for f in VIDEOS.glob("*/video.json"):
-        try: remplacees.add(json.loads(f.read_text()).get("remplace"))
+        try:
+            x = json.loads(f.read_text())
+            if x.get("youtube_id"): remplacees.add(x.get("remplace"))     # seul un remplacement ENVOYÉ remplace
         except Exception: pass
     for f in sorted(VIDEOS.glob("*/video.json")):
         v = json.loads(f.read_text())
         yid = v.get("youtube_id")
         retenue = v.get("statut") == "retenue" and (v.get("retenue") or {}).get("statut_avant") == "envoyee"
-        if (v.get("statut") != "envoyee" and not retenue) or not yid or yid in remplacees or v.get("remplacee_par"): continue
+        # AUDIT-4PORTES-1812@1 (U4HPzESJT4w) : un remplacement jamais envoyé (rejeté, jeté, absent) ne dispense pas
+        # l'original encore programmé du contrôle
+        rp = VIDEOS / str(v.get("remplacee_par") or "_") / "video.json"
+        try: remplace_vraiment = bool(v.get("remplacee_par")) and bool(json.loads(rp.read_text()).get("youtube_id"))
+        except Exception: remplace_vraiment = False
+        if (v.get("statut") != "envoyee" and not retenue) or not yid or yid in remplacees or remplace_vraiment: continue
         try:
             if _date(v) <= maintenant and not retenue: continue
         except Exception: continue
+        mesurer_portes(f, v)
+        _m = _motif_retenue(v)
+        print(f"portes {v['id']} {yid} {v.get('date_prevue')} : " + (_m[:160] if _m else "OK"), flush=True)
         if retenir_programmee(f, v, maintenant): continue
         if not qualite.voix_refusee(v):
             # 06/12 (créateur : « les correctifs ne corrigent pas ce qui a déjà été fait ? ») : une vidéo programmée

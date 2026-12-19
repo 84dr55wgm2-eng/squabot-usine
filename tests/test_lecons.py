@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12380,3 +12380,78 @@ def test_habillage_declare_sa_duree():
             r = subprocess.run(["node", str(k), "compositions", str(Path(d) / "index.html"), "--json"], capture_output=True, text=True, timeout=120)
             c = _j.loads(r.stdout)["compositions"][0]
             assert c["durationInFrames"] == round(22.02 * 30)
+
+
+# --- AUDIT-4PORTES-1812@1 (Squa, 18/12) : 4 portes bloquantes avant toute publication, rejouées sur les programmées :
+# durée réelle ±10 % ET ≥ 15 s pour un Short, son présent et non muet (aucun silence > 2 s), aucun blocage d'ayant
+# droit ni auteur refusé. Une programmée qui rate est retirée de la programmation (privée, sans date), jamais supprimée.
+import datetime as _dtp, subprocess as _sp
+from squabot import controle, publier  # noqa: E402
+
+
+def _fiche_portes(tmp_path, nom, yid, **mes):
+    d = tmp_path / "v" / nom; d.mkdir(parents=True)
+    v = {"id": nom, "compte": "c", "statut": "envoyee", "youtube_id": yid, "voix_utilisee": "gemini", "duree": mes.pop("prevue", 20.0),
+         "date_prevue": "2026-12-20 19:00", "titre": "t", "script": "s", "plans": [], "portes": mes}
+    (d / "video.json").write_text(json.dumps(v)); return d / "video.json"
+
+
+def test_portes_programmees_retirees_jamais_supprimees(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setattr(publier, "VIDEOS", tmp_path / "v")
+    monkeypatch.delenv("SQUABOT_DEPOT_DONNEES", raising=False)
+    monkeypatch.setattr(qualite, "controler", lambda v, *a: ([], []))    # script jugé ailleurs : ici, les seules portes
+    appels = []
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: appels.append(("retire", y)))
+    monkeypatch.setattr(publier, "supprimer_youtube", lambda c, y: appels.append(("supprime", y)))
+    monkeypatch.setattr(publier, "reprogrammer_youtube", lambda c, y, q: appels.append(("programme", y)))
+    ok = dict(duree=20.0, lufs=-14.0, silence_max_s=0.0)
+    f = {"court": _fiche_portes(tmp_path, "court", "Ycourt", prevue=14.6, **{**ok, "duree": 14.6}),
+         "muet": _fiche_portes(tmp_path, "muet", "Ymuet", **{**ok, "lufs": -70.0}),
+         "trou": _fiche_portes(tmp_path, "trou", "Ytrou", **{**ok, "silence_max_s": 3.1}),
+         "droit": _fiche_portes(tmp_path, "droit", "Ydroit", **ok),
+         "sain": _fiche_portes(tmp_path, "sain", "Ysain", **ok)}
+    st = tmp_path / "data" / "stats"; st.mkdir(parents=True)
+    st.joinpath("c.json").write_text(json.dumps({"reseaux": {"youtube": {"videos": {"Ydroit": {"bloque": ["FR", "US"]}}}}}))
+    publier.revoir_programmees(_dtp.datetime(2026, 12, 18, 8, 0, tzinfo=publier.PARIS))
+    assert sorted(appels) == [("retire", "Ycourt"), ("retire", "Ydroit"), ("retire", "Ymuet"), ("retire", "Ytrou")], appels
+    m = {k: json.loads(p.read_text()) for k, p in f.items()}
+    assert m["sain"]["statut"] == "envoyee"
+    assert all(m[k]["statut"] == "retenue" and m[k]["youtube_id"] for k in ("court", "muet", "trou", "droit"))
+    assert "15 s" in m["court"]["retenue"]["motif"] and "muet" in m["muet"]["retenue"]["motif"]
+    assert "silence" in m["trou"]["retenue"]["motif"] and "ayant droit" in m["droit"]["retenue"]["motif"]
+    out = capsys.readouterr().out
+    assert "portes sain Ysain 2026-12-20 19:00 : OK" in out and "portes court Ycourt" in out
+
+
+def test_controle_mesure_son_et_silence(tmp_path):
+    mp4 = tmp_path / "a.mp4"
+    _sp.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=440:d=2", "-f", "lavfi", "-i",
+                    "anullsrc=r=44100:cl=mono", "-filter_complex", "[1]atrim=0:3[s];[0][s]concat=n=2:v=0:a=1", "-c:a", "aac",
+                    str(mp4)], check=True)
+    assert 2.5 < controle.silence_max(mp4) < 3.5
+    assert qualite.portes({"duree": 5.0, "format": "long"}, {"duree": 5.0, "lufs": -20.0, "silence_max_s": 3.0}) == [
+        "son cassé : silence de 3.0 s (plus de 2 s)"]
+
+
+def test_auteur_refuse_retenu_meme_si_remplacante_rejetee(tmp_path, monkeypatch):
+    """U4HPzESJT4w (18/12) : clips UFC (ayant droit qui bloque) programmés ; la v2 qui devait la remplacer a été rejetée,
+    et revoir_programmees sautait l'original (« remplacee_par ») : il serait sorti. Un remplacement qui n'a jamais été
+    envoyé ne dispense pas l'original du contrôle des programmées."""
+    from squabot import auteurs
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setattr(publier, "VIDEOS", tmp_path / "v")
+    _prive_auteurs(tmp_path)
+    with (tmp_path / "sources" / "auteurs.yaml").open("a") as fa:
+        fa.write("ayants_droit_bloquants:\n  - nom: UFC\n    comptes: [ufc]\n")
+    auteurs._CACHE.clear()
+    monkeypatch.setattr(qualite, "controler", lambda v, *a: ([r for _, r in auteurs.clips_refuses(v)], []))
+    appels = []
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: appels.append(("retire", y)))
+    monkeypatch.setattr(publier, "supprimer_youtube", lambda c, y: appels.append(("supprime", y)))
+    f = _fiche_portes(tmp_path, "o", "Yo", duree=20.0, lufs=-14.0, silence_max_s=0.0)
+    v = json.loads(f.read_text())
+    v.update(remplacee_par="o-v2", plans=[{"visuels": [{"x": "https://x.com/ufc/status/1"}]}]); f.write_text(json.dumps(v))
+    (tmp_path / "v" / "o-v2").mkdir(); (tmp_path / "v" / "o-v2" / "video.json").write_text(json.dumps({"id": "o-v2", "statut": "rejete"}))
+    publier.revoir_programmees(_dtp.datetime(2026, 12, 18, 8, 0, tzinfo=publier.PARIS))
+    # leçon gelée ayants-droit-bloquants-sans-retrait-du-publie : programmée à venir avec un ayant droit bloquant →
+    # retirée et jetée par le contrôle ; ce qui manquait, c'est qu'un remplacement jamais envoyé la faisait sauter
+    assert appels == [("supprime", "Yo")] and json.loads(f.read_text())["statut"] == "rejete"

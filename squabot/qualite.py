@@ -139,6 +139,26 @@ def nom_jamais_dit(titre, script):
     return bool(noms) and not any(re.search(r"\b" + re.escape(n(w)) + r"\b", s) for w in noms)
 
 
+def portes(v, m=None):
+    """AUDIT-4PORTES-1812@1 (Squa, 18/12) : portes bloquantes sur les MESURES d'une vidéo finie (`m`, sinon v["portes"],
+    sinon controle.mesures). Une mesure absente n'est pas jugée ici (la fabrication ou publier.mesurer_portes la prend).
+    → liste de motifs (vide = passe)."""
+    if m is None: m = v.get("portes") or ((v.get("controle") or {}).get("mesures") if isinstance(v.get("controle"), dict) else None) or {}
+    out, d = [], m.get("duree")
+    longue = v.get("type") == "compilation" or v.get("format") == "long"
+    try:
+        if d is not None and not longue and float(d) < 15:
+            out.append(f"écran cassé : Short trop court, {float(d):.1f} s réelles (minimum 15 s)")
+        if d is not None and v.get("duree") and abs(float(d) - float(v["duree"])) > 0.1 * float(v["duree"]):
+            out.append(f"écran cassé : vidéo tronquée, {float(d):.1f} s réelles pour {float(v['duree']):.1f} s prévues")
+    except (TypeError, ValueError): pass
+    if "lufs" in m and (m["lufs"] is None or float(m["lufs"]) <= -50):
+        out.append("son cassé : son absent ou muet" + (f" ({float(m['lufs']):.0f} LUFS)" if m["lufs"] is not None else ""))
+    if (m.get("silence_max_s") or 0) > 2:
+        out.append(f"son cassé : silence de {float(m['silence_max_s']):.1f} s (plus de 2 s)")
+    return out
+
+
 def controler(v, autres=()):
     """Renvoie (bloquants, conseils) pour une vidéo et les autres vidéos du même compte."""
     if v.get("refus"): return [v["refus"]], []
@@ -146,11 +166,9 @@ def controler(v, autres=()):
     bloq, cons = [], []
     # 18/12 (VIDEO-1S-1812@1) : la durée réelle mesurée au contrôle doit égaler la durée prévue (± 10 %) ; rejoué sur le
     # stock programmé (revoir_programmees) : une vidéo tronquée est retirée et refabriquée
-    mes = ((v.get("controle") or {}).get("mesures") or {}).get("duree") if isinstance(v.get("controle"), dict) else None
-    try:
-        if mes is not None and v.get("duree") and abs(float(mes) - float(v["duree"])) > 0.1 * float(v["duree"]):
-            bloq.append(f"écran cassé : vidéo tronquée, {float(mes):.1f} s réelles pour {float(v['duree']):.1f} s prévues")
-    except (TypeError, ValueError): pass
+    # AUDIT-4PORTES-1812@1 : + Short ≥ 15 s, son présent, aucun silence > 2 s (qualite.portes)
+    mes = ((v.get("controle") or {}).get("mesures") or {}) if isinstance(v.get("controle"), dict) else {}
+    bloq += portes(v, {k: mes[k] for k in ("duree", "lufs", "silence_max_s") if k in mes})
     # 18/12 (leçon auteur-du-clip-trie-a-la-source) : un plan pris à une page de reprise ou à un créateur = copie, défaut
     # grave ; rejoué sur le stock pas encore sorti (correctif rétroactif)
     try:
