@@ -59,3 +59,10 @@ def test_retenue_levee_pendant_le_gel(monkeypatch):
     assert appels == ["PUT"]
     import inspect
     assert "restaurer=True" in inspect.getsource(publier.retenir_programmee)
+
+
+def test_reveil_cloudflare_ne_se_redeploie_pas_sur_mcp():
+    """18/12 (Chef) : l'envoi de cloudflare/mcp.js a redéployé le réveil (filtre « cloudflare/** » trop large)."""
+    from pathlib import Path
+    y = (Path(__file__).parent.parent / ".github" / "workflows" / "reveil-cloudflare.yml").read_text()
+    assert '"cloudflare/**"' not in y and '"cloudflare/reveil.js"' in y and "mcp.js\"" not in y.split("paths:")[1].split("\n")[0]

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:                     # 05/12 (créateur) : la page iPhone doit TOUJOURS être la dernière version
     branches: [main]
-    paths: ["cloudflare/**", ".github/workflows/reveil-cloudflare.yml"]
+    paths: ["cloudflare/reveil.js", "cloudflare/page.html", "cloudflare/icone.png", ".github/workflows/reveil-cloudflare.yml"]   # 18/12 : jamais sur mcp.js
 permissions: {contents: read}
 jobs:
   deployer:
