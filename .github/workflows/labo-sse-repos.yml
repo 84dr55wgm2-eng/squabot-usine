@@ -11,7 +11,7 @@ permissions: {contents: read}
 concurrency: {group: labo-sse-repos, cancel-in-progress: false}
 env:
   NOM: squabot-sse-repos
-  CODE_SHA: 187ccbd02c5025484cc32acbaa5e3668ccd7a34d
+  CODE_SHA: 884a24611c2d68754299ddec96ff8191d206c4f6
 jobs:
   labo:
     runs-on: ubuntu-latest
