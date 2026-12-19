@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["rejetee-programmee-perd-sa-date", "rejet-grave-du-controle-n-est-pas-une-recidive", "source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["vue-etat-sur-les-releves-fusionnes", "rejetee-programmee-perd-sa-date", "rejet-grave-du-controle-n-est-pas-une-recidive", "source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12733,3 +12733,21 @@ def test_erreur_youtube_dit_sa_raison(monkeypatch):
         try: f("https://www.googleapis.com/youtube/v3/channels?mine=true", "jeton-secret")
         except Exception as e: m = str(e)
         assert "403" in m and "quotaExceeded" in m and "jeton-secret" not in m, m
+
+
+def test_vue_etat_sur_les_releves_fusionnes():
+    """19/12 (Vigie, PR n° 1 #7866040741) : express calculait la vue d'état sur d'anciens relevés pendant que la
+    publication poussait les nouveaux ; la fusion gardait la vue la plus récente, donc fausse (Bernal 110 vues au lieu de
+    485, 850 vues manquantes sur 23 lignes). La vue porte ses relevés (« entrees »), la fusion garde les relevés les plus
+    frais et la poussée la recalcule sur les fichiers fusionnés ; le rédacteur enregistre ses relevés."""
+    import importlib.util
+    racine = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("fusion_ecriture", racine / "outils" / "fusion_ecriture.py")
+    fusion = importlib.util.module_from_spec(spec); spec.loader.exec_module(fusion)
+    vieux = '{"maj":"2026-12-19 12:10:53","entrees":{"c":"2026-12-19 11:36"},"vues":110}'
+    frais = '{"maj":"2026-12-19 12:06:00","entrees":{"c":"2026-12-19 12:05"},"vues":485}'
+    assert json.loads(fusion.fusionner("etat", "", frais, vieux))["vues"] == 485
+    pousser = (racine / "outils" / "pousser.sh").read_text(encoding="utf-8")
+    assert "recalculer_etat" in pousser and "partage=releve" in pousser
+    assert "data/stats" in (racine / "outils" / "enregistrer_redaction.sh").read_text(encoding="utf-8")
+    assert '"entrees"' in (racine / "squabot" / "etat.py").read_text(encoding="utf-8")

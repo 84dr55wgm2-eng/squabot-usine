@@ -20,6 +20,29 @@ journaux=(data/analyse/lancements.jsonl data/analyse/monteur.jsonl
           data/analyse/perception_exemples.jsonl data/analyse/gemini_idees.jsonl
           data/analyse/gemini_effets.jsonl)
 
+# 19/12 (Vigie) : data/etat.json est une VUE calculée sur les relevés (data/stats) et les fiches. Quand deux ateliers
+# l'écrivent en même temps, en choisir une ne suffit pas (Bernal : 110 vues au lieu de 485) : on la recalcule sur
+# les fichiers fusionnés avant de pousser. POUSSER_RECALCUL_ETAT remplace la commande (bancs d'essai).
+marque=$(mktemp) || exit 1
+trap 'rm -f -- "$marque"' EXIT
+recalculer_etat() {   # la copie locale est sur le commit fusionné non poussé ; le complète d'une vue recalculée
+  local racine cmd
+  racine=$(git rev-parse --show-toplevel) || return 1
+  [ -d "$racine/data/stats" ] || return 0
+  cmd=${POUSSER_RECALCUL_ETAT:-}
+  if [ -z "$cmd" ]; then
+    [ -f "$ici/../squabot/etat.py" ] || return 0
+    cmd="python3 -m squabot etat-recalcul"
+  fi
+  if ! (cd "$ici/.." && SQUABOT_DONNEES="$racine" bash -c "$cmd") >&2; then
+    git checkout -q -- data/etat.json 2>/dev/null
+    echo "::warning::vue d'état non recalculée après fusion ; la vue aux relevés les plus frais est gardée"
+    return 0
+  fi
+  git diff --quiet -- data/etat.json && return 0
+  git add data/etat.json && git commit -q --amend --no-edit
+}
+
 # un rebase ou une fusion laissés en plan par une ancienne boucle
 [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ] && git rebase --abort >/dev/null 2>&1
 git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1 && git merge --abort >/dev/null 2>&1
@@ -41,6 +64,7 @@ rejouer() (   # $1 = base commune, $2 = notre travail, $3 = dernière version de
     partage=""
     case "$f" in
       data/etat.json) partage=etat ;;
+      data/stats/*.json) partage=releve ;;
       data/videos/*.json) partage=fiche ;;
       data/videos/*) partage=binaire ;;
     esac
@@ -57,6 +81,7 @@ rejouer() (   # $1 = base commune, $2 = notre travail, $3 = dernière version de
       b_moi=$(git hash-object -w "$tmp/fusion") || return 2
       GIT_INDEX_FILE=$idx git update-index --add --cacheinfo "$mode,$b_moi,$f" || return 2
       fusions=$((fusions + 1))
+      [ "$f" != data/etat.json ] || echo etat > "$marque"
       continue
     fi
     if [ -n "$politique" ]; then
@@ -109,8 +134,10 @@ for i in $(seq 1 "$essais"); do
     if [ "$base" = "$moi" ]; then echo "rien à enregistrer : $branche contient déjà ce travail"; exit 0; fi
     if [ "$base" = "$cible" ] && git diff --quiet "$base" "$moi" -- "$lecons" "${journaux[@]}"; then
       nouveau=$moi   # pas de concurrence, ni de registre à valider
-    elif nouveau=$(rejouer "$base" "$moi" "$cible"); then
-      :
+    elif : > "$marque" && nouveau=$(rejouer "$base" "$moi" "$cible"); then
+      if [ -s "$marque" ] && [ "$nouveau" != "$cible" ]; then
+        aligner "$nouveau" && recalculer_etat && nouveau=$(git rev-parse HEAD)
+      fi
     else
       code=$?
       if [ "$code" = 2 ]; then

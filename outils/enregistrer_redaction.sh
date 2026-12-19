@@ -12,6 +12,7 @@ git add -A data/analyse/passerelle_attente data/analyse/matiere_refusee.json 2>/
 git add -A data/analyse/atelier_doc.json data/analyse/atelier_envoyes.json 2>/dev/null || true   # 18/12 : Doc des demandes Gemini du bot
 git add -A data/analyse/passerelle_boite data/analyse/monid 2>/dev/null || true
 git add -A data/analyse/empreintes_clips.json 2>/dev/null || true
+git add -A data/stats 2>/dev/null || true             # 19/12 (Vigie) : l'état lu ici relève les vues ; sans ses relevés, la vue et data/stats divergent
 git add -A data/analyse/sujets_rates 2>/dev/null || true
 git add -A data/analyse/capsules 2>/dev/null || true          # 14/12 (M1-26) : capsules de rédaction pour le banc GEPA          # 13/12 : sujets ratés, un fichier par chaîne
 git add -A data/videos data/journal data/x/vus data/x/candidats data/etat.json data/analyse/palmares.json data/analyse/palmares.md data/analyse/creneaux.json data/analyse/lecons data/analyse/lecons.yaml data/analyse/lecons_etat.json data/analyse/experiences.json data/analyse/consignes data/analyse/directives 2>/dev/null || git add -A data/videos data/journal data/x/vus data/x/candidats data/etat.json

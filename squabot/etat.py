@@ -171,6 +171,9 @@ def ecrire():
     a_traiter = [x for x in vids if x["etape"] == "a_verifier"]   # 07/12 : rien à voir ni à régler en fabrication
     etat = {
         "maj": maintenant.strftime("%Y-%m-%d %H:%M:%S"), "fuseau": "Europe/Paris",
+        # 19/12 (Vigie) : horodatage des relevés réellement lus ; la fusion des écritures concurrentes garde la vue
+        # calculée sur les relevés les plus frais (outils/fusion_ecriture.py), puis la recalcule (outils/pousser.sh).
+        "entrees": {cid: (st.get(cid) or {}).get("maj") for cid in comptes},
         "publication": ((json.loads(json.dumps(__import__("yaml").safe_load((config.RACINE / "cerveau.yaml").read_text()))) or {}).get("publication") or {}).get("mode", "manuel")
                        if (config.RACINE / "cerveau.yaml").exists() else "manuel",
         "prochaine": a_venir[0] if a_venir else None,
@@ -217,6 +220,22 @@ def ecrire():
     (config.RACINE / "data" / "etat.json").write_text(json.dumps(etat, ensure_ascii=False, indent=1) + "\n")
     print(f"data/etat.json : {len(a_venir)} à venir, {len(publiees)} publiée(s), {len(alertes)} alerte(s)", flush=True)
     return etat
+
+
+def recalculer():
+    """19/12 : refait la vue sur les fichiers présents (après fusion de deux écritures), sans appel réseau.
+    Si un relevé déjà pris en compte est plus frais que ceux présents, la vue existante est gardée (False)."""
+    f = config.RACINE / "data" / "etat.json"
+    avant = f.read_text() if f.exists() else None
+    try: anciennes = (json.loads(avant) if avant else {}).get("entrees") or {}
+    except ValueError: anciennes = {}
+    ecrire()
+    nouvelles = json.loads(f.read_text()).get("entrees") or {}
+    if avant is not None and any(str(v or "") > str(nouvelles.get(c) or "") for c, v in anciennes.items()):
+        f.write_text(avant)
+        print("vue gardée : elle repose sur des relevés plus frais que ceux enregistrés", flush=True)
+        return False
+    return True
 
 
 def main():

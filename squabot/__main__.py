@@ -445,6 +445,9 @@ def main(a):
     elif cmd == "etat":
         from .etat import main as etat_main
         etat_main()
+    elif cmd == "etat-recalcul":            # 19/12 : vue d'état refaite sur les fichiers présents, sans appel réseau
+        from .etat import recalculer
+        recalculer()
     elif cmd == "index":
         index()
     else:
