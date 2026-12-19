@@ -12617,3 +12617,20 @@ def test_verification_la_plus_stricte_gagne(monkeypatch):
             assert auteurs.source_non_admise(v), (x, ecrit)
     v = {"titre": "t", "plans": [{"visuels": [{"x": "https://x.com/unspectateur/status/4", "source_type": "alerte"}]}]}
     assert auteurs.source_non_admise(v), "une alerte écrite reste une alerte même si l'auteur paraît témoin aujourd'hui"
+
+
+def test_diagnostic_lit_reglage_enfants_de_la_chaine(monkeypatch, tmp_path):
+    """19/12 (Chef) : le diagnostic lit status.madeForKids de la CHAÎNE (pas seulement des vidéos)."""
+    from squabot import analyste, publier
+    import json
+    (tmp_path / "data" / "videos" / "a").mkdir(parents=True); (tmp_path / "data" / "analyse").mkdir(parents=True)
+    (tmp_path / "data" / "videos" / "a" / "video.json").write_text(json.dumps({"compte": "c", "youtube_id": "Y", "statut": "envoyee"}))
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    monkeypatch.setattr(config, "comptes", lambda: {"c": {}})
+    monkeypatch.setattr(publier, "_jeton", lambda c: "j")
+    def api(url, j):
+        if "channels?part=status" in url: return {"items": [{"status": {"madeForKids": True, "selfDeclaredMadeForKids": False}}]}
+        return {}
+    monkeypatch.setattr(analyste, "_api", api)
+    out = analyste.diagnostic(forcer=True)
+    assert out["chaines"]["c"]["chaine_enfants"] == {"madeForKids": True, "selfDeclaredMadeForKids": False}
