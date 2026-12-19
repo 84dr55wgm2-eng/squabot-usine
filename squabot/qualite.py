@@ -173,9 +173,14 @@ def controler(v, autres=()):
     # grave ; rejoué sur le stock pas encore sorti (correctif rétroactif)
     try:
         from . import auteurs
-        for url, raison in auteurs.clips_refuses(v)[:3]:
+        refuses = auteurs.clips_refuses(v)
+        for url, raison in refuses[:3]:
             bloq.append(f"droits : clip {url} : {raison}" if "monde entier" in raison
                         else f"copie : clip {url} repris d'une {raison} ; il faut les images originales du moment")
+        # AUDIT-4PORTES-1812@1 (porte c) : source_type officiel ou témoin obligatoire sur chaque clip monté
+        deja = {u for u, _ in refuses}
+        for url, t in [x for x in auteurs.source_non_admise(v) if x[0] not in deja][:3]:
+            bloq.append(f"droits : clip {url} de source « {t} », ni officielle ni témoin : droits non prouvés")
     except Exception as e:
         cons.append(f"auteurs des clips non vérifiés ({e})")
     # 14/12 (leçon niche-et-nom-a-jour) : vidéo de l'ancienne niche programmée sur la chaîne qui en a changé = hors sujet ;

@@ -165,6 +165,32 @@ def clips_refuses(v):
     return out
 
 
+SOURCES_ADMISES = ("officiel", "temoin")
+
+
+def marquer_sources(v):
+    """AUDIT-4PORTES-1812@1 : écrit le source_type de chaque clip monté (verdict de son auteur, sujet = titre + script)."""
+    sujet = f"{v.get('titre') or ''} {v.get('script') or ''}"
+    for p in v.get("plans") or []:
+        for w in (p.get("visuels") if isinstance(p, dict) else None) or []:
+            if isinstance(w, dict) and _URL.search(str(w.get("x") or "")):
+                w["source_type"] = verdict(str(w["x"]), sujet)[0]
+    return v
+
+
+def source_non_admise(v):
+    """Clips montés dont le source_type (écrit au montage, sinon déduit de l'auteur pour le stock ancien) n'est ni
+    « officiel » ni « temoin » → [(adresse, type)]."""
+    sujet = f"{v.get('titre') or ''} {v.get('script') or ''}"
+    out = []
+    for p in v.get("plans") or []:
+        for w in (p.get("visuels") if isinstance(p, dict) else None) or []:
+            if not isinstance(w, dict) or not _URL.search(str(w.get("x") or "")): continue
+            t = w.get("source_type") or verdict(str(w["x"]), sujet)[0]
+            if t not in SOURCES_ADMISES: out.append((str(w["x"]), t))
+    return out
+
+
 _SANS_AUTEUR = {"", "i", "status", "web", "intent", "home", "search"}
 
 

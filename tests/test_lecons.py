@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12455,3 +12455,24 @@ def test_auteur_refuse_retenu_meme_si_remplacante_rejetee(tmp_path, monkeypatch)
     # leçon gelée ayants-droit-bloquants-sans-retrait-du-publie : programmée à venir avec un ayant droit bloquant →
     # retirée et jetée par le contrôle ; ce qui manquait, c'est qu'un remplacement jamais envoyé la faisait sauter
     assert appels == [("supprime", "Yo")] and json.loads(f.read_text())["statut"] == "rejete"
+
+
+def test_source_type_de_chaque_clip(tmp_path, monkeypatch):
+    """AUDIT-4PORTES-1812@1 (Squa, porte c) : chaque clip monté porte son source_type, écrit au montage du script
+    (redacteur.completer) d'après l'auteur ; seuls « officiel » (compte officiel, diffuseur, club, joueur, chaîne du
+    sujet) et « temoin » (spectateur, règle du créateur du 17/12) sont admis ; « alerte », « refuse » ou un type inconnu
+    = défaut bloquant (droits non prouvés)."""
+    import inspect
+    from squabot import auteurs, redacteur
+    monkeypatch.setattr(config, "RACINE", tmp_path); _prive_auteurs(tmp_path); auteurs._CACHE.clear()
+    v = {"titre": "Le but", "script": "Quel but.", "plans": [{"visuels": [
+        {"x": "https://x.com/lequipe/status/1"}, {"x": "https://x.com/unspectateur/status/2"},
+        {"x": "https://x.com/footdaily/status/3"}, {"q": "photo"}]}]}
+    auteurs.marquer_sources(v)
+    ws = v["plans"][0]["visuels"]
+    assert [w.get("source_type") for w in ws] == ["officiel", "temoin", "alerte", None]
+    assert auteurs.source_non_admise(v) == [("https://x.com/footdaily/status/3", "alerte")]
+    ws[2]["source_type"] = "officiel"; ws[1]["source_type"] = "inconnu"
+    assert auteurs.source_non_admise(v) == [("https://x.com/unspectateur/status/2", "inconnu")]
+    assert "auteurs.marquer_sources(v)" in inspect.getsource(redacteur.completer)
+    assert "source_non_admise" in inspect.getsource(qualite.controler)

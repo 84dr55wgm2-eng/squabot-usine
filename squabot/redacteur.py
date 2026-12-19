@@ -1757,6 +1757,8 @@ def completer(v, cid, theme, mode, matiere, creneau):
     if fmt:
         from . import formats_rdv
         formats_rdv.marquer(v, fmt)
+    from . import auteurs                           # AUDIT-4PORTES-1812@1 : source_type de chaque clip monté
+    auteurs.marquer_sources(v)
     jour = creneau[:10]
     slug = re.sub(r"[^a-z0-9]+", "-", _norm_slug(v.get("titre") or "video"))[:40].strip("-")
     v["id"] = f"{jour}-{slug}"
