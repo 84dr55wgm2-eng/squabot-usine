@@ -2,6 +2,10 @@
 name: Déployer le serveur MCP Gemini (Cloudflare)
 on:
   workflow_dispatch:
+    inputs:
+      essai_commenter:
+        description: "oui = essai réel « GEMINI | TEST-MCP » sur la PR 1, deux fois le même texte (idempotence, durée)"
+        default: "non"
   push:
     branches: [main]
     paths: ["cloudflare/mcp.js", ".github/workflows/mcp-cloudflare.yml"]
@@ -44,3 +48,21 @@ jobs:
             | python3 -c "import json,sys;print('outils :',[t['name'] for t in json.load(sys.stdin)['result']['tools']])"
           curl -s -X POST "$A" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lire_pr","arguments":{"pr":4,"nombre":1}}}' \
             | python3 -c "import json,sys;r=json.load(sys.stdin)['result'];print('lecture PR 4 :',r['content'][0]['text'][:40] if r.get('isError') else 'OK '+str(len(r['content'][0]['text']))+' car.')"
+          if [ "${{ github.event.inputs.essai_commenter }}" = "oui" ]; then
+            echo "== essai commenter (PR 1, deux fois le même texte ; durées seulement)"
+            A="$A" python3 - <<'PY'
+          import json, os, time, urllib.request
+          A = os.environ["A"]
+          def appel(i, nom, a):
+              d = time.time()
+              req = urllib.request.Request(A, data=json.dumps({"jsonrpc": "2.0", "id": i, "method": "tools/call",
+                    "params": {"name": nom, "arguments": a}}).encode(), headers={"Content-Type": "application/json"})
+              r = json.load(urllib.request.urlopen(req, timeout=30))["result"]; t = r["content"][0]["text"]
+              etat = "erreur" if r.get("isError") else ("déjà publié" if t.startswith("déjà") else "publié" if t.startswith("publié") else "lent" if t.startswith("GitHub lent") else "autre")
+              print(f"{nom} : {etat} en {time.time() - d:.2f} s"); return etat
+          texte = "GEMINI | TEST-MCP | TEST-MCP-1912@1 | essai d'idempotence du serveur MCP (" + time.strftime("%H:%M", time.gmtime()) + " UTC)"
+          e1, e2 = appel(10, "commenter", {"pr": 1, "texte": texte}), appel(11, "commenter", {"pr": 1, "texte": texte})
+          appel(12, "lire_pr", {"pr": 4, "nombre": 3})
+          assert e1 == "publié" and e2 == "déjà publié", (e1, e2)
+          PY
+          fi

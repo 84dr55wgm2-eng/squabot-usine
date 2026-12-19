@@ -25,4 +25,32 @@ assert.ok(!(await appel("commenter", { pr: 4, texte: "GEMINI | ok" })).result.is
 assert.ok((await appel("lire_fichier", { chemin: "../x" })).result.isError);                              // chemin refusé
 assert.equal((await appel("lire_fichier", { chemin: "a.md" })).result.content[0].text, "bonjour");
 assert.match((await appel("lire_pr", { pr: 1 })).result.content[0].text, /salut/);
+
+// 19/12 (GEMINI-MCP-FIABLE-1912@1, MEMOIRE-UNIQUE-1912@1) : idempotence et réponse sous 5 s
+{
+  const publies = []; let lent = false;
+  globalThis.fetch = async (u, i = {}) => {
+    if (i.method === "POST") {
+      const b = JSON.parse(i.body).body; publies.push(b);
+      if (lent) await new Promise((ok, ko) => { const t = setTimeout(ok, 8000); i.signal && i.signal.addEventListener("abort", () => { clearTimeout(t); ko(new Error("délai")); }); });
+      return new Response(JSON.stringify({ id: publies.length, html_url: "https://exemple/" + publies.length }));
+    }
+    if (/\/issues\/\d+$/.test(u)) return new Response(JSON.stringify({ comments: publies.length }));
+    return new Response(JSON.stringify(publies.map((b, k) => ({ id: k + 1, html_url: "https://exemple/" + (k + 1), body: b, created_at: "t", user: { login: "g" } }))));
+  };
+  const e2 = { ...env, MCP_DELAI_MS: "1500" };
+  const ap = (a) => repondre({ id: 9, method: "tools/call", params: { name: "commenter", arguments: a } }, e2);
+  const t = "GEMINI | JURY | TEST-MCP-1912@1 | essai";
+  const r1 = await ap({ pr: 1, texte: t }), r2 = await ap({ pr: 1, texte: t });
+  assert.equal(publies.length, 1, "même texte deux fois = un seul commentaire");
+  assert.match(publies[0], /<!-- idem:TEST-MCP-1912@1:[0-9a-f]{16} -->/);
+  assert.match(r2.result.content[0].text, /déjà publié/);
+  lent = true; const d = Date.now();
+  const r3 = await ap({ pr: 1, texte: "GEMINI | JURY | TEST-MCP-1912@1 | autre" });
+  assert.ok(Date.now() - d < 5000, "réponse sous 5 s même si GitHub traîne");
+  lent = false;
+  const r4 = await ap({ pr: 1, texte: "GEMINI | JURY | TEST-MCP-1912@1 | autre" });
+  assert.equal(publies.length, 2, "après un délai dépassé, le nouvel appel relit et ne republie pas");
+  assert.match(r4.result.content[0].text, /déjà publié/);
+}
 console.log("MCP : tous les tests passent");

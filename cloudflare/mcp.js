@@ -15,27 +15,55 @@ const OUTILS = [
 ];
 function egal(a, b) { a = String(a || ""); b = String(b || ""); let d = a.length ^ b.length;
   for (let i = 0; i < Math.min(a.length, b.length); i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return !d && b.length >= 32; }
-async function gh(env, chemin, init = {}) {
-  const r = await fetch("https://api.github.com/repos/" + DEPOT + chemin, { ...init, headers: { "Authorization": "Bearer " + String(env.MCP_GITHUB_TOKEN || "").trim(),
+// 19/12 (GEMINI-MCP-FIABLE-1912@1) : chaque appel GitHub a une échéance ; la réponse part toujours sous 5 s
+async function gh(env, chemin, init = {}, echeance = Date.now() + (Number(env.MCP_DELAI_MS) || 4500)) {
+  const reste = Math.max(300, echeance - Date.now());
+  const r = await fetch("https://api.github.com/repos/" + DEPOT + chemin, { ...init, signal: AbortSignal.timeout(reste), headers: { "Authorization": "Bearer " + String(env.MCP_GITHUB_TOKEN || "").trim(),
     "Accept": "application/vnd.github+json", "User-Agent": "squabot-mcp", "X-GitHub-Api-Version": "2022-11-28", ...(init.headers || {}) } });
   const t = await r.text(); if (!r.ok) throw new Error("GitHub " + r.status); return JSON.parse(t);
+}
+// MEMOIRE-UNIQUE-1912@1 (proposition de Gemini, validée par Chef) : clé d'idempotence = ID de mission + empreinte du texte
+async function cleIdem(t) {
+  const id = (t.match(/[A-Z][A-Z0-9-]*-\d{4}@\d+/) || ["SANS-ID"])[0];
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
+  return id + ":" + Array.from(h.slice(0, 8), b => b.toString(16).padStart(2, "0")).join("");
+}
+async function derniers(env, pr, echeance) {   // les ~100 derniers commentaires (dernière page, et l'avant-dernière si courte)
+  const n = Number((await gh(env, `/issues/${pr}`, {}, echeance)).comments) || 0, page = Math.max(1, Math.ceil(n / 100));
+  let l = await gh(env, `/issues/${pr}/comments?per_page=100&page=${page}`, {}, echeance);
+  if (page > 1 && l.length < 30) l = (await gh(env, `/issues/${pr}/comments?per_page=100&page=${page - 1}`, {}, echeance)).concat(l);
+  return Array.isArray(l) ? l : [];
 }
 export async function appeler(nom, a, env) {
   if (nom === "lire_pr") {
     const pr = Number(a.pr); if (!PR_LECTURE.includes(pr)) throw new Error("PR non autorisée");
     const n = Math.min(Math.max(Number(a.nombre) || 10, 1), 30);
     const q = a.depuis ? "&since=" + encodeURIComponent(a.depuis) : "";
-    // dernière page : on lit le total puis les n derniers
-    const liste = await gh(env, `/issues/${pr}/comments?per_page=100${q}`);
-    let tout = liste, page = 2; while (liste.length === 100 && page < 30) { const s = await gh(env, `/issues/${pr}/comments?per_page=100&page=${page}${q}`); tout = tout.concat(s); if (s.length < 100) break; page++; }
+    // 19/12 (GEMINI-MCP-FIABLE-1912@1) : la dernière page directement (total lu sur l'issue), sous une seule échéance
+    const echeance = Date.now() + (Number(env.MCP_DELAI_MS) || 4500);
+    let tout;
+    if (q) { tout = await gh(env, `/issues/${pr}/comments?per_page=100${q}`, {}, echeance); }
+    else tout = await derniers(env, pr, echeance);
     return tout.slice(-n).map(c => `#${c.id} · ${c.created_at} · ${c.user && c.user.login}\n${c.body}`).join("\n\n---\n\n") || "(aucun commentaire)";
   }
   if (nom === "commenter") {
     const pr = Number(a.pr); if (!PR_ECRITURE.includes(pr)) throw new Error("PR non autorisée en écriture");
     const t = String(a.texte || ""); if (!t.startsWith(PREFIXE)) throw new Error("le texte doit commencer par « GEMINI | »");
     if (t.length > 20000) throw new Error("texte trop long");
-    const c = await gh(env, `/issues/${pr}/comments`, { method: "POST", body: JSON.stringify({ body: t }), headers: { "Content-Type": "application/json" } });
-    return "publié : " + c.html_url;
+    const echeance = Date.now() + (Number(env.MCP_DELAI_MS) || 4500), cle = await cleIdem(t), marque = `<!-- idem:${cle} -->`;
+    const deja = l => l.find(c => String(c.body || "").includes(marque));
+    // relire avant d'écrire : un rappel de Gemini après un délai ne crée jamais de doublon
+    const avant = deja(await derniers(env, pr, echeance));
+    if (avant) return `déjà publié (aucun doublon, clé ${cle}) : ${avant.html_url}`;
+    try {
+      const c = await gh(env, `/issues/${pr}/comments`, { method: "POST", body: JSON.stringify({ body: t + "\n\n" + marque }),
+        headers: { "Content-Type": "application/json" } }, echeance);
+      return `publié (clé ${cle}) : ${c.html_url}`;
+    } catch (e) {
+      if (!/délai|abort|timeout/i.test(String(e && (e.name + " " + e.message)))) throw e;
+      return `GitHub lent : écriture non confirmée sous 5 s (clé ${cle}). Rappelle « commenter » avec le MÊME texte : `
+        + "s'il a été publié, tu recevras son lien, sans doublon.";
+    }
   }
   if (nom === "lire_fichier") {
     const ch = String(a.chemin || ""); if (!ch || ch.includes("..") || ch.startsWith("/")) throw new Error("chemin refusé");
