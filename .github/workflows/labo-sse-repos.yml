@@ -11,7 +11,7 @@ permissions: {contents: read}
 concurrency: {group: labo-sse-repos, cancel-in-progress: false}
 env:
   NOM: squabot-sse-repos
-  CODE_SHA: 884a24611c2d68754299ddec96ff8191d206c4f6
+  CODE_SHA: 0d451209d042bdd63619ea7276c580e16b16640e
 jobs:
   labo:
     runs-on: ubuntu-latest
@@ -20,16 +20,16 @@ jobs:
       - uses: actions/checkout@v4
       - id: cmd
         run: |
-          c=$(tr -d '[:space:]' < labo/sse-repos.txt); [[ "$c" == deployer || "$c" == supprimer ]] || { echo "commande refusée"; exit 1; }
+          c=$(tr -d '[:space:]' < labo/sse-repos.txt); [[ "$c" == deployer || "$c" == supprimer || "$c" == mettre-a-jour || "$c" == lire ]] || { echo "commande refusée"; exit 1; }
           echo "c=$c" >> "$GITHUB_OUTPUT"; echo "commande : $c"
       - uses: actions/checkout@v4
-        if: steps.cmd.outputs.c == 'deployer'
+        if: steps.cmd.outputs.c == 'deployer' || steps.cmd.outputs.c == 'mettre-a-jour'
         with: {repository: 84dr55wgm2-eng/squabot, ref: "${{ env.CODE_SHA }}", token: "${{ secrets.SQUABOT_TOKEN }}",
                path: donnees, sparse-checkout: organisation/propositions/labo-sse-1912, persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
       - name: Test simulé du Worker
-        if: steps.cmd.outputs.c == 'deployer'
+        if: steps.cmd.outputs.c == 'deployer' || steps.cmd.outputs.c == 'mettre-a-jour'
         working-directory: donnees/organisation/propositions/labo-sse-1912
         run: timeout 60 node verifier-repos.mjs > /tmp/v.txt 2>&1; c=$?; tail -1 /tmp/v.txt; exit $c
       - name: Déployer, ou supprimer avec preuve
@@ -62,6 +62,24 @@ jobs:
           try: d=json.load(sys.stdin)
           except Exception: print('réponse illisible'); sys.exit(1)
           print('succès' if d.get('success') else 'échec', [(e.get('code'), e.get('message','')[:120]) for e in d.get('errors') or []]); sys.exit(0 if d.get('success') else 1)"; }
+          lire() {
+            curl -s "$A/etat" -H "Authorization: Bearer $P" | python3 -c "import json,sys
+          try: d=json.load(sys.stdin)
+          except Exception: print('trace illisible'); sys.exit()
+          print('flux ouverts', d.get('flux_ouverts'), '| abonné', d.get('abonne'), '| signal', d.get('signal'))
+          for x in d.get('trace') or []: print(json.dumps(x, ensure_ascii=False))"
+          }
+          if [ "$CMD" = lire ]; then echo "== trace (lecture seule)"; lire; exit 0; fi
+          if [ "$CMD" = mettre-a-jour ]; then
+            # même adresse : on garde les secrets (keep_bindings), pas de nouvelle migration ; les flux ouverts sont coupés
+            echo "== trace avant mise à jour"; lire
+            cd donnees/organisation/propositions/labo-sse-1912
+            echo '{"main_module":"repos.mjs","compatibility_date":"2026-01-01","bindings":[{"type":"durable_object_namespace","name":"SONDE","class_name":"Sonde"}],"keep_bindings":["secret_text"],"observability":{"enabled":false}}' > meta.json
+            curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" -F "repos.mjs=@repos.mjs;type=application/javascript+module" | bilan
+            sleep 8; echo "== après mise à jour (cet appel démarre la veille de la PR 4)"; lire
+            h=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$A/mcp/faux" -d '{}'); echo "mauvaise adresse : HTTP $h (non 200 attendu)"
+            exit 0
+          fi
           if [ "$CMD" = deployer ]; then
             avant=$(curl -s -o /dev/null -w "%{http_code}" "$U" -H "Authorization: Bearer $T"); echo "avant : HTTP $avant (404 attendu)"
             [ "$avant" = "404" ] || { echo "::error::un Worker $NOM existe déjà"; exit 1; }
