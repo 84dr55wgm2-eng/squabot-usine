@@ -133,3 +133,20 @@ def test_salle_commune_ecrit_la_file_dans_etat(tmp_path):
     assert t.startswith("VERSION 1 · hash ") and "TORRES-1912@1" in t and "Retire la date." in t
     coord.salle_commune(tmp_path, G(), brut, {"PR 4": "lu"})
     assert (tmp_path / "memoire" / "commun" / "ETAT.md").read_text() == t
+
+
+def test_file_atelier_garde_les_lignes_de_relais():
+    """19/12 (Chat, PR 4 #7862407726, conflit reproduit) : la branche de Duet ajoute au même bloc des lignes de relais
+    « - MISSION@n · relais #ID » (salle.inserer_bloc) ; la régénération de la FILE ATELIER les effaçait. Elles sont
+    gardées, sans doublon, d'une régénération à l'autre."""
+    from squabot import salle
+    vide = salle.file_atelier([], "o/d")
+    t = salle.inserer_file("# ÉTAT\n", vide)
+    relais = "- TORRES-1912@1 · relais #7862311234"
+    t = t.replace("<!-- /FILE ATELIER -->", relais + "\n<!-- /FILE ATELIER -->")         # écrit par inserer_bloc
+    lignes = [(4, "2026-12-19T05:40:00Z", "CLAUDE | POUR: ATELIER | X-1912@1 | PROPOSÉ\nordre", 11)]
+    for _ in range(2):
+        t = salle.inserer_file(t, salle.file_atelier(lignes, "o/d"))
+        assert t.count(relais) == 1 and "X-1912@1" in t and "(aucun ordre)" not in t
+    t2 = salle.inserer_file(salle.inserer_file("# ÉTAT\n", vide).replace("<!-- /FILE ATELIER -->", relais + "\n<!-- /FILE ATELIER -->"), vide)
+    assert relais in t2 and "(aucun ordre)" not in t2

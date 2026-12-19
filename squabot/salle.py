@@ -142,9 +142,18 @@ def file_atelier(lignes, depot, n=8):
                      + (out[-n:] or ["- (aucun ordre)"]) + [_FIN])
 
 
+_RELAIS = re.compile(r"- [A-Z0-9][A-Z0-9._:\-]{0,78}@\d+ · relais #[0-9]+")
+
+
 def inserer_file(texte, bloc):
+    """Remplace la FILE ATELIER ; les lignes de relais écrites dans le même bloc (salle.inserer_bloc, branche de Duet)
+    sont gardées, sans doublon (Chat, PR 4 #7862407726)."""
     t = str(texte)
     if _DEBUT in t and _FIN in t:
         a, reste = t.split(_DEBUT, 1)
-        return a + bloc + reste.split(_FIN, 1)[1]
+        ancien, fin = reste.split(_FIN, 1)
+        for ligne in dict.fromkeys(ancien.splitlines()):
+            if _RELAIS.fullmatch(ligne) and ligne not in bloc.splitlines():
+                bloc = bloc.replace("- (aucun ordre)\n", "").replace(_FIN, ligne + "\n" + _FIN)
+        return a + bloc + fin
     return t.rstrip("\n") + "\n\n" + bloc + "\n"
