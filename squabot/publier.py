@@ -944,6 +944,13 @@ def verifier_droits(f, v):
     try: bloq, _ = qualite.controler(v)
     except Exception as e: motif = f"contrôle indisponible ({type(e).__name__}) : jamais un accord"
     motif = motif or auteurs.preuve_manquante(v)
+    # 19/12 (DEGEL-1912@1) : une source ni officielle ni témoin (média, reprise, alerte) n'est pas un motif « grave » pour
+    # le décideur : elle aurait été gardée, donc publiée. Avant tout nouvel envoi, elle retient la vidéo.
+    if not motif:
+        try:
+            n = [f"source « {t} » ni officielle ni témoin : {u}" for u, t in auteurs.source_non_admise(v)]
+            if n: motif = " ; ".join(n[:2])
+        except Exception as e: motif = f"sources des clips non vérifiées ({type(e).__name__}) : droits non prouvés"
     if motif:
         if v.get("statut") != "retenue":
             v["retenue"] = {"motif": motif[:300], "depuis": datetime.datetime.now(PARIS).strftime("%Y-%m-%d %H:%M"),

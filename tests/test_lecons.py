@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12651,3 +12651,22 @@ def test_meme_url_toutes_les_etiquettes_comptent(monkeypatch):
         assert auteurs.source_non_admise(v), ordre
     v = {"titre": "t", "plans": [{"visuels": [{"x": u, "source_type": "officiel"}]}, {"visuels": [{"x": u, "source_type": "temoin"}]}]}
     assert auteurs.source_non_admise(v) == []
+
+
+def test_source_non_admise_retenue_avant_envoi(tmp_path, monkeypatch):
+    """19/12 (DEGEL-1912@1, rejeu avant dégel) : deux vidéos prêtes du 20 (clips RMC Sport, Konbini : « media »)
+    auraient été GARDÉES par le décideur, donc publiées, car « droits : … droits non prouvés » n'est pas un motif grave.
+    Avant tout nouvel envoi, une source ni officielle ni témoin met la vidéo « retenue » (réversible), jamais publiée."""
+    from squabot import auteurs, config, publier, qualite
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setattr(publier, "VIDEOS", tmp_path / "v")
+    monkeypatch.setattr(auteurs, "listes", lambda: {
+        "bloquants": {}, "evenements": [], "acceptes": {"club"}, "refuses": set(), "medias": {"rmcsport"}, "motifs_medias": [],
+        "motifs": [], "alertes": [], "indisponible": False, "twitch_officiels": set(), "twitch_noms": {}})
+    monkeypatch.setattr(qualite, "controler", lambda v, *a, **k: ([], []))
+    for i, (u, attendu) in enumerate((("https://x.com/RMCsport/status/1", "retenue"), ("https://x.com/club/status/2", "prete"))):
+        v = {"id": f"v{i}", "compte": "c1", "statut": "prete", "titre": "But", "script": "Quel but.",
+             "plans": [{"visuels": [{"x": u, "debut": 0}]}]}
+        (tmp_path / "v" / v["id"]).mkdir(parents=True)
+        f = tmp_path / "v" / v["id"] / "video.json"; f.write_text(json.dumps(v))
+        ok, _ = publier.verifier_droits(f, v)
+        assert json.loads(f.read_text())["statut"] == attendu and ok == (attendu == "prete"), u
