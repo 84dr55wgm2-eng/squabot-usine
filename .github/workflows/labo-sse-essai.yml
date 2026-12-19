@@ -1,0 +1,82 @@
+# ESSAI-CLOUDFLARE-1912@1 (accord de Squa, 19/12 07:30 UTC) : UN contrôle de transport SSE sur un Worker de laboratoire
+# temporaire et gratuit, « squabot-sse-essai », distinct du Worker de service de Gemini (squabot-mcp, jamais touché).
+# Sonde de Chat (dépôt privé, organisation/propositions/labo-sse-1912, avec le correctif des refus du ping), client
+# synthétique générique (outils/client_sonde_sse.mjs). Le Worker est supprimé à la fin, même en cas d'échec, et la
+# suppression est vérifiée. Journal public : ni adresse, ni secret, ni témoin. Déclenché seulement par la poussée de ce
+# fichier sur la branche de Duet (jamais sur main).
+name: Labo SSE (essai Cloudflare isolé)
+on:
+  push:
+    branches: [claude/project-thread-p1far5]
+    paths: [".github/workflows/labo-sse-essai.yml"]
+permissions: {contents: read}
+concurrency: {group: labo-sse-essai, cancel-in-progress: false}
+env:
+  NOM: squabot-sse-essai
+  SONDE_SHA: 16b1416757b2f14b9ba32ff628e6536bc9bc9425
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: 84dr55wgm2-eng/squabot, ref: "${{ env.SONDE_SHA }}", token: "${{ secrets.SQUABOT_TOKEN }}",
+               path: donnees, sparse-checkout: organisation/propositions/labo-sse-1912, persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Tests locaux de la sonde
+        working-directory: donnees/organisation/propositions/labo-sse-1912
+        run: timeout 60 node verifier-sonde.mjs > /tmp/verif.txt 2>&1; c=$?; tail -2 /tmp/verif.txt; exit $c
+      - name: Déployer le Worker de laboratoire (jamais le Worker de service)
+        id: dep
+        working-directory: donnees/organisation/propositions/labo-sse-1912
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ "$NOM" = "squabot-sse-essai" ] || { echo "nom refusé"; exit 1; }
+          T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
+          echo "::add-mask::$T"
+          U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/$NOM"
+          avant=$(curl -s -o /dev/null -w "%{http_code}" "$U" -H "Authorization: Bearer $T")
+          echo "Worker $NOM avant l'essai : HTTP $avant (404 attendu)"
+          [ "$avant" = "404" ] || { echo "::error::un Worker $NOM existe déjà : essai arrêté sans rien toucher"; exit 1; }
+          bilan() { python3 -c "import json,sys
+          try: d=json.load(sys.stdin)
+          except Exception: print('réponse illisible'); sys.exit(1)
+          print('succès' if d.get('success') else 'échec', [(e.get('code'), e.get('message','')[:120]) for e in d.get('errors') or []]); sys.exit(0 if d.get('success') else 1)"; }
+          echo '{"main_module":"sonde.mjs","compatibility_date":"2026-01-01","bindings":[{"type":"durable_object_namespace","name":"SONDE","class_name":"Sonde"}],"migrations":{"new_tag":"v1","new_sqlite_classes":["Sonde"]},"observability":{"enabled":false}}' > meta.json
+          echo "cree=1" >> "$GITHUB_OUTPUT"
+          echo "== déploiement"; curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" -F "sonde.mjs=@sonde.mjs;type=application/javascript+module" | bilan
+          C=$(python3 -c "import secrets;print(secrets.token_urlsafe(48))"); P=$(python3 -c "import secrets;print(secrets.token_urlsafe(48))")
+          echo "::add-mask::$C"; echo "::add-mask::$P"
+          for n in LAB_CLIENT LAB_PING; do v=$C; [ $n = LAB_PING ] && v=$P
+            curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+              --data "$(N=$n V=$v python3 -c 'import json,os;print(json.dumps({"name":os.environ["N"],"text":os.environ["V"],"type":"secret_text"}))')" | bilan; done
+          echo "== adresse workers.dev du seul Worker d'essai"; curl -s -X POST "$U/subdomain" -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data '{"enabled":true,"previews_enabled":false}' | bilan
+          SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print(json.load(sys.stdin)['result']['subdomain'])")
+          echo "::add-mask::$SUB"
+          { echo "A=https://$NOM.$SUB.workers.dev"; echo "C=$C"; echo "P=$P"; } > /tmp/labo.env
+      - name: Contrôle de transport (client synthétique)
+        if: steps.dep.outputs.cree == '1'
+        run: set -a; . /tmp/labo.env; set +a; timeout 180 node outils/client_sonde_sse.mjs
+      - name: Supprimer le Worker d'essai et prouver la suppression
+        if: always() && steps.dep.outputs.cree == '1'
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
+          echo "::add-mask::$T"
+          U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/$NOM"
+          curl -s -X DELETE "$U?force=true" -H "Authorization: Bearer $T" | python3 -c "import json,sys;d=json.load(sys.stdin);print('suppression :', 'succès' if d.get('success') else 'échec', [e.get('code') for e in d.get('errors') or []])"
+          sleep 5
+          api=$(curl -s -o /dev/null -w "%{http_code}" "$U" -H "Authorization: Bearer $T")
+          echo "API Cloudflare, Worker $NOM après suppression : HTTP $api (404 attendu)"
+          set -a; . /tmp/labo.env; set +a
+          web=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$A/mcp/$C" -H "Content-Type: application/json" --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}')
+          echo "adresse d'essai après suppression : HTTP $web (non 200 attendu)"
+          rm -f /tmp/labo.env
+          [ "$api" = "404" ] && [ "$web" != "200" ] || { echo "::error::suppression non prouvée"; exit 1; }
+          echo "SUPPRESSION PROUVÉE"
