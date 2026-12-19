@@ -12706,10 +12706,12 @@ def test_rejetee_programmee_perd_sa_date(tmp_path, monkeypatch):
     retires = []
     monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: retires.append(y))
     monkeypatch.setattr(publier, "supprimer_youtube", lambda *a: (_ for _ in ()).throw(AssertionError("jamais supprimer")))
-    for i, yid, date in (("futur", "Yfutur", "2026-12-19 16:30"), ("sortie", "Ysortie", "2026-12-18 16:30")):
+    # 19/12 (Schumacher 3VgEurTLsc4) : « supprimee_youtube » d'une ANCIENNE version ne dispense pas la version actuelle
+    for i, yid, date, ancien in (("futur", "Yfutur", "2026-12-19 16:30", "Yancien"), ("sortie", "Ysortie", "2026-12-18 16:30", None)):
         (tmp_path / i).mkdir()
         (tmp_path / i / "video.json").write_text(json.dumps({"id": i, "compte": "c1", "statut": "rejete", "youtube_id": yid,
-                                                             "date_prevue": date, "rejet": "fait inventé"}))
+                                                             "date_prevue": date, "rejet": "fait inventé",
+                                                             **({"supprimee_youtube": ancien} if ancien else {})}))
     maintenant = _dt.datetime(2026, 12, 19, 7, 0, tzinfo=publier.PARIS)
     publier.revoir_programmees(maintenant)
     v = json.loads((tmp_path / "futur" / "video.json").read_text())

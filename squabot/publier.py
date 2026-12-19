@@ -766,7 +766,7 @@ def revoir_programmees(maintenant):
         except Exception: remplace_vraiment = False
         # 19/12 (Vigie, Torres jX2DUCw_5-E) : une fiche rejetée qui garde une date à venir sur YouTube la perd, gel ou pas
         # (privée, sans date, jamais supprimée) ; une vidéo déjà sortie n'est jamais touchée
-        if v.get("statut") == "rejete" and yid and not v.get("date_retiree") and not v.get("supprimee_youtube"):
+        if v.get("statut") == "rejete" and yid and not v.get("date_retiree") and v.get("supprimee_youtube") != yid:
             try: futur = _date(v) > maintenant
             except Exception: futur = False
             if futur:
