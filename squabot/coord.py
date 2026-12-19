@@ -552,7 +552,7 @@ def versions_connues(racine):
 
 
 def salle_commune(racine, gh, brut, guichets=None):
-    """GUICHET-ALGO-1912@1 : GEMINI-ETAT.md, salle.json (alertes, réveils), ligne de version de memoire/commun/ETAT.md.
+    """GUICHET-ALGO-1912@1 : GEMINI-REPONSES.md, salle.json (alertes, réveils), ligne de version de memoire/commun/ETAT.md.
     → chemins écrits (relatifs). Journal : des nombres seulement (dépôt public)."""
     from . import salle
     racine = Path(racine); ecrits = []
