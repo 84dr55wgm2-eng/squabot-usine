@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["rejet-grave-du-controle-n-est-pas-une-recidive", "source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["rejetee-programmee-perd-sa-date", "rejet-grave-du-controle-n-est-pas-une-recidive", "source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12692,3 +12692,27 @@ def test_rejet_grave_du_controle_n_est_pas_une_recidive(tmp_path, monkeypatch):
         (d / "video.json").write_text(json.dumps({"id": f"{jour}-{nom}", "statut": "rejete", "rejet": rejet,
                                                   "rejet_auto": f"{jour} 12:00"}))
     assert lecons.apprendre()["regressions"] == {"vision": [f"{jour}-benin"]}
+
+
+def test_rejetee_programmee_perd_sa_date(tmp_path, monkeypatch):
+    """19/12 (Vigie, PR n° 1 #7861528003 ; Chef) : jX2DUCw_5-E (Torres) passée « rejete » à la relecture du script gardait
+    sa date de sortie sur YouTube (revoir_programmees ne regardait que « envoyee » et « retenue »). Toute fiche rejetée qui
+    garde un publishAt à venir perd sa date à chaque Publier, gel ou pas (privée, sans date, jamais supprimée). Une vidéo
+    déjà sortie (date passée) n'est jamais touchée (créateur, 19/12)."""
+    import datetime as _dt
+    from squabot import publier
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(publier, "reglages", lambda: {"envoi": "gel"})
+    retires = []
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: retires.append(y))
+    monkeypatch.setattr(publier, "supprimer_youtube", lambda *a: (_ for _ in ()).throw(AssertionError("jamais supprimer")))
+    for i, yid, date in (("futur", "Yfutur", "2026-12-19 16:30"), ("sortie", "Ysortie", "2026-12-18 16:30")):
+        (tmp_path / i).mkdir()
+        (tmp_path / i / "video.json").write_text(json.dumps({"id": i, "compte": "c1", "statut": "rejete", "youtube_id": yid,
+                                                             "date_prevue": date, "rejet": "fait inventé"}))
+    maintenant = _dt.datetime(2026, 12, 19, 7, 0, tzinfo=publier.PARIS)
+    publier.revoir_programmees(maintenant)
+    v = json.loads((tmp_path / "futur" / "video.json").read_text())
+    assert retires == ["Yfutur"] and v["statut"] == "rejete" and v.get("date_retiree")
+    publier.revoir_programmees(maintenant)
+    assert retires == ["Yfutur"]                                   # une seule fois
