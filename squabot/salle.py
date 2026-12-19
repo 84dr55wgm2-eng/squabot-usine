@@ -38,9 +38,15 @@ def reveiller(e, reg=None):
     return decider(e, etat_initial(), reg)["reveils"]
 
 
+_BLOC_FILE = re.compile(r"\n*<!-- FILE ([A-Z0-9-]+) -->.*?<!-- /FILE \1 -->\n?", re.S)
+
+
 def empreinte(corps):
-    """Empreinte canonique d'ETAT.md : 16 caractères hexadécimaux du sha256 du corps (sans la ligne VERSION)."""
-    return hashlib.sha256(str(corps).encode()).hexdigest()[:16]
+    """Empreinte canonique d'ETAT.md : 16 caractères hexadécimaux du sha256 du corps (sans la ligne VERSION), blocs
+    <!-- FILE X --> exclus : une boîte aux lettres n'est pas l'état, une ligne déposée ne périme donc aucune citation
+    (TRANSPORT-REEL-1912@1). Sans bloc, l'empreinte est inchangée."""
+    return hashlib.sha256(_BLOC_FILE.sub("\n", str(corps)).encode() if _BLOC_FILE.search(str(corps))
+                          else str(corps).encode()).hexdigest()[:16]
 
 
 def versionner(texte, heure, connues=()):
@@ -225,8 +231,11 @@ def destinataires(valeur, reg, pour_lecture=False):
     return out, tous, err
 
 
-def transport_actif(t):
-    return bool(t) and t.get("etat") == "reel" and bool(t.get("adaptateur"))
+ETATS_ACTIFS = ("reel",)          # « cable » = branché et testé, pas encore activé (seul Squa passe un transport à « reel »)
+
+
+def transport_actif(t, etats=ETATS_ACTIFS):
+    return bool(t) and t.get("etat") in etats and bool(t.get("adaptateur"))
 
 
 def signaux(corps, reg, lignes=None):
@@ -279,7 +288,7 @@ def etat_initial():
     return {"reussis": set(), "cles": set(), "profondeur": Counter()}
 
 
-def decider(commentaire, etat, reg, version=None):
+def decider(commentaire, etat, reg, version=None, etats=ETATS_ACTIFS):
     """UNE décision (pure) pour un commentaire, l'état des précédents étant donné. → dict : lecture, réveils (identités
     à réveiller maintenant), refus, erreurs, consomme_cle, profondeur. Aucun texte du commentaire n'est renvoyé."""
     corps = commentaire.get("body") if isinstance(commentaire, dict) else commentaire
@@ -326,7 +335,7 @@ def decider(commentaire, etat, reg, version=None):
     reveils, refus = [], []
     for p in voulus:
         ts = reg["identites"][p].get("transports", [])
-        t = next((x for x in ts if transport_actif(x)), None)
+        t = next((x for x in ts if transport_actif(x, etats)), None)
         if (p, mission) in etat["reussis"]: refus.append(f"DEJA-REVEILLE:{p}"); continue
         if not t:
             refus.append(f"SANS-TRANSPORT-ACTIF:{p}"); continue
@@ -356,9 +365,50 @@ def appliquer(etat, d, reussis=None):
     return etat
 
 
-def rejouer(commentaires, reg, version=None):
+def rejouer(commentaires, reg, version=None, etats=ETATS_ACTIFS):
     """Rejoue un guichet hors production, dans l'ordre de création (même si les événements arrivent en désordre)."""
     etat, out = etat_initial(), []
     for c in sorted(commentaires, key=lambda c: (c.get("id") or 0)):
-        d = decider(c, etat, reg, version); appliquer(etat, d); out.append(d)
+        d = decider(c, etat, reg, version, etats); appliquer(etat, d); out.append(d)
     return out
+
+
+# ── TRANSPORTS (TRANSPORT-REEL-1912@1) ─ une décision devient des envois concrets, un par transport actif de chaque
+# identité réveillée. Pur : aucun réseau ici. L'exécutant (dépôt privé) poste, écrit le bloc ou laisse la file à
+# l'abonné de la salle ; le texte envoyé ne contient que le gabarit, l'ID de la mission et le numéro du commentaire.
+ADAPTATEURS = {"commentaire-pr": "commentaire", "bloc-etat": "bloc", "session": "session",
+               "relais-apps-script-pr4": "externe", "lecture-native-pr4": "externe", "abonnement-pr4": "externe"}
+
+
+def envois(d, reg, etats=ETATS_ACTIFS):
+    """→ [{identite, mission, sorte, pr?, texte?, bloc?, ligne?, cible?, marque}] pour les réveils de la décision."""
+    out = []
+    for p in d["reveils"]:
+        for t in reg["identites"][p].get("transports", []):
+            if not transport_actif(t, etats): continue
+            sorte = ADAPTATEURS.get(t["adaptateur"], "inconnu")
+            e = {"identite": p, "mission": d["mission"], "sorte": sorte, "adaptateur": t["adaptateur"],
+                 "marque": f"relais #{d['id']}"}
+            if sorte == "commentaire":
+                e.update(pr=t["pr"], texte=f"{t['gabarit']}{d['mission']}\n({e['marque']})")
+            elif sorte == "bloc":
+                e.update(bloc=t["bloc"], ligne=f"- {d['mission']} · {e['marque']}")
+            elif sorte == "session":
+                e.update(cible=t.get("cible"))
+            out.append(e)
+    return out
+
+
+def inserer_bloc(texte, nom, ligne, garder=20):
+    """Ajoute « ligne » au bloc <!-- FILE nom --> … <!-- /FILE nom --> (créé en fin de texte s'il manque). Une ligne
+    déjà présente n'est pas redoublée ; seules les « garder » dernières restent. Le reste du texte ne bouge pas."""
+    a, b = f"<!-- FILE {nom} -->", f"<!-- /FILE {nom} -->"
+    if a in texte and b in texte and texte.index(a) < texte.index(b):
+        i, j = texte.index(a) + len(a), texte.index(b)
+        lignes = [x for x in texte[i:j].split("\n") if x.strip()]
+    else:
+        i = j = None; lignes = []
+    if ligne in lignes: return texte
+    bloc = a + "\n" + "\n".join((lignes + [ligne])[-garder:]) + "\n" + b
+    if i is None: return texte.rstrip("\n") + "\n\n" + bloc + "\n"
+    return texte[:i - len(a)] + bloc + texte[j + len(b):]

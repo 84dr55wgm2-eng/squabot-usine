@@ -183,3 +183,58 @@ def test_versionner_en_tete_efface_corps_identique_garde_la_version():
     assert v1["version"] == 8 and v2["version"] == 8                       # régénéré sans en-tête, même corps : pas de saut
     _, v3 = salle.versionner("# É\nB\n", "2026-12-19 06:00", [(8, v1["hash"])])
     assert v3["version"] == 9
+
+
+# ── TRANSPORT-REEL-1912@1 : envois concrets, état « cable » (branché, pas activé), bloc de file ─────────────────────
+REG_T = copy.deepcopy(REG)
+REG_T["identites"]["ORANGE"] = {"famille": "ORANGE", "alias": [], "transports": [
+    {"type": "ligne", "gabarit": "🔔 Orange — ", "pr": 9, "etat": "cable", "adaptateur": "commentaire-pr"}]}
+REG_T["identites"]["MAUVE"] = {"famille": "MAUVE", "alias": [], "transports": [
+    {"type": "ligne", "gabarit": "🔔 Mauve — ", "etat": "cable", "adaptateur": "bloc-etat", "bloc": "MAUVE"},
+    {"type": "ligne", "gabarit": "🔔 Mauve — ", "etat": "cable", "adaptateur": "session", "cible": "fictive"}]}
+REG_T["familles"].update({"ORANGE": ["ORANGE"], "MAUVE": ["MAUVE"]})
+CORPS_T = "BLEU | M-1912@1 | RÉVEIL: ORANGE, MAUVE | GO | k1\n🔔 Orange — M-1912@1\n🔔 Mauve — M-1912@1"
+
+
+def test_cable_ne_reveille_rien_tant_que_squa_ne_l_active_pas():
+    r = salle.decider({"id": 7, "body": CORPS_T}, salle.etat_initial(), REG_T, V)
+    assert r["reveils"] == [] and "SANS-TRANSPORT-ACTIF:ORANGE" in r["refus"] and salle.envois(r, REG_T) == []
+
+
+def test_essai_cable_donne_les_envois_concrets_sans_texte_du_commentaire():
+    etats = ("reel", "cable")
+    r = salle.decider({"id": 7, "body": CORPS_T}, salle.etat_initial(), REG_T, V, etats)
+    assert r["reveils"] == ["ORANGE", "MAUVE"]
+    e = salle.envois(r, REG_T, etats)
+    assert [x["sorte"] for x in e] == ["commentaire", "bloc", "session"]
+    assert e[0]["pr"] == 9 and e[0]["texte"] == "🔔 Orange — M-1912@1\n(relais #7)"
+    assert e[1]["bloc"] == "MAUVE" and e[1]["ligne"] == "- M-1912@1 · relais #7" and e[2]["cible"] == "fictive"
+    assert all("GO" not in str(x) and "k1" not in str(x) for x in e)            # rien du commentaire n'est recopié
+
+
+def test_rejeu_avec_cable_ne_reveille_qu_une_fois_par_mission():
+    etats = ("reel", "cable")
+    out = salle.rejouer([{"id": 7, "body": CORPS_T}, {"id": 8, "body": CORPS_T.replace("k1", "k2")}], REG_T, V, etats)
+    assert out[0]["reveils"] == ["ORANGE", "MAUVE"] and out[1]["reveils"] == []
+    assert "DEJA-REVEILLE:ORANGE" in out[1]["refus"]
+
+
+def test_bloc_de_file_cree_idempotent_borne_et_texte_preserve():
+    t = "# État\n\nligne gardée\n"
+    t1 = salle.inserer_bloc(t, "MAUVE", "- A@1 · relais #1")
+    assert t1.startswith(t.rstrip("\n")) and "<!-- FILE MAUVE -->\n- A@1 · relais #1\n<!-- /FILE MAUVE -->" in t1
+    assert salle.inserer_bloc(t1, "MAUVE", "- A@1 · relais #1") == t1
+    t2 = t1 + "après\n"
+    for i in range(2, 30): t2 = salle.inserer_bloc(t2, "MAUVE", f"- A@{i} · relais #{i}", garder=5)
+    assert t2.count("relais #") == 5 and "- A@29 · relais #29" in t2 and t2.endswith("après\n")
+    assert salle.inserer_bloc(t2, "AUTRE", "- X@1 · relais #9").count("<!-- FILE ") == 2
+
+
+def test_une_ligne_deposee_dans_un_bloc_de_file_ne_perime_aucune_citation():
+    corps = "# État\n\nplan A\n"
+    v1 = salle.versionner(corps, "2026-12-19 06:00")[1]
+    t = salle.inserer_bloc(salle.versionner(corps, "2026-12-19 06:00")[0], "MAUVE", "- A@1 · relais #1")
+    v2 = salle.versionner(t, "2026-12-19 06:10", [(v1["version"], v1["hash"])])[1]
+    assert v2["version"] == v1["version"] and v2["hash"] == v1["hash"] and salle.empreinte(corps) == v1["hash"]
+    v3 = salle.versionner(t.replace("plan A", "plan B"), "2026-12-19 06:20", [(v1["version"], v1["hash"])])[1]
+    assert v3["version"] == v1["version"] + 1                       # un vrai changement d'état avance toujours
