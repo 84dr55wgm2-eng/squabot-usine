@@ -178,7 +178,7 @@ def diagnostic(forcer=False, toutes_les_h=6):
         try: j = publier._jeton(cid)
         except Exception as e: out["chaines"][cid] = {"erreur": str(e)[:200]}; continue
         c = out["chaines"][cid] = {"videos": {}}
-        # 19/12 (Chef, Sport Express à 5 vues) : réglage « conçue pour les enfants » de la CHAÎNE (coupe le fil Shorts)
+        # 19/12 (Chef, une chaîne à 5 vues) : réglage « conçue pour les enfants » de la CHAÎNE (coupe le fil Shorts)
         try:
             ch = (_api("https://www.googleapis.com/youtube/v3/channels?part=status&mine=true", j).get("items") or [{}])[0]
             st = ch.get("status") or {}
