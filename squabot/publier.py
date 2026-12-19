@@ -7,7 +7,7 @@ Réglage : `publication.mode` dans cerveau.yaml.
 
     python -m squabot publier
 """
-import datetime, json, os, re, urllib.request, urllib.parse
+import datetime, json, os, re, urllib.error, urllib.request, urllib.parse
 from zoneinfo import ZoneInfo
 import yaml
 from . import config, coffre, vitrine
@@ -105,9 +105,18 @@ def envoyer_youtube(v, fichier, quand):
     return vid
 
 
+def raison_http(e):
+    """19/12 : « HTTP 403 quotaExceeded » plutôt que « Forbidden » seul (raison de l'API Google, jamais le jeton)."""
+    try: r = ",".join(x.get("reason", "") for x in json.loads(e.read().decode())["error"].get("errors") or [])
+    except Exception: r = ""
+    return RuntimeError(f"HTTP {e.code} {r or e.reason}".strip())
+
+
 def _get(url, jeton):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e: raise raison_http(e) from None
 
 
 def etat_videos(compte, ids):

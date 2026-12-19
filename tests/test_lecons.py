@@ -12716,3 +12716,18 @@ def test_rejetee_programmee_perd_sa_date(tmp_path, monkeypatch):
     assert retires == ["Yfutur"] and v["statut"] == "rejete" and v.get("date_retiree")
     publier.revoir_programmees(maintenant)
     assert retires == ["Yfutur"]                                   # une seule fois
+
+
+def test_erreur_youtube_dit_sa_raison(monkeypatch):
+    """19/12 : depuis 05:39 UTC, les lectures YouTube (stats, liste des envois) répondaient « HTTP Error 403: Forbidden »
+    sans la raison de Google (quota, droits, chaîne) ; le relevé authentifié n'avançait plus sans qu'on sache pourquoi.
+    Une erreur de lecture porte maintenant la raison donnée par l'API (jamais le jeton ni l'adresse complète)."""
+    import io, urllib.error
+    from squabot import publier, etat
+    corps = json.dumps({"error": {"code": 403, "errors": [{"reason": "quotaExceeded", "domain": "youtube.quota"}]}}).encode()
+    def faux(*a, **k): raise urllib.error.HTTPError("https://x", 403, "Forbidden", {}, io.BytesIO(corps))
+    monkeypatch.setattr(urllib.request, "urlopen", faux)
+    for f in (publier._get, etat._api):
+        try: f("https://www.googleapis.com/youtube/v3/channels?mine=true", "jeton-secret")
+        except Exception as e: m = str(e)
+        assert "403" in m and "quotaExceeded" in m and "jeton-secret" not in m, m
