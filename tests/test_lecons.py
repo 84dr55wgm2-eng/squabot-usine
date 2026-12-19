@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["rejet-grave-du-controle-n-est-pas-une-recidive", "source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12670,3 +12670,25 @@ def test_source_non_admise_retenue_avant_envoi(tmp_path, monkeypatch):
         f = tmp_path / "v" / v["id"] / "video.json"; f.write_text(json.dumps(v))
         ok, _ = publier.verifier_droits(f, v)
         assert json.loads(f.read_text())["statut"] == attendu and ok == (attendu == "prete"), u
+
+
+def test_rejet_grave_du_controle_n_est_pas_une_recidive(tmp_path, monkeypatch):
+    """19/12 (demandes 48 vision-plan-par-plan et 50 noir-bref-et-liste-grave, rejouées sur les vrais rejets) : le motif de
+    ces leçons de CONTRÔLE (« l'image montre », « contrôle IA ») est celui que leur garde-fou écrit quand il attrape
+    l'erreur ; 6 « récidives » sur 7 étaient des défauts graves attrapés (hors sujet, fait inventé), donc le garde-fou qui
+    MARCHE. Pour une leçon de contrôle, un rejet grave n'est pas une récidive ; un rejet NON grave l'est (règle 2 : un
+    défaut non grave est corrigé, jamais jeté)."""
+    import datetime as _dt
+    from squabot import config, lecons
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    (tmp_path / "data" / "analyse").mkdir(parents=True)
+    monkeypatch.setattr(lecons, "charger", lambda: [{"id": "vision", "etape": "controle", "statut": "reglee",
+                                                     "motif": "l'image montre", "depuis": "2026-01-01 00:00", "garde": "g"}])
+    jour = _dt.date.today().isoformat()
+    for nom, rejet in (("grave", "contrôle auto : contrôle IA : (IA) la voix nomme Mbappé mais l'image montre "
+                                 "uniquement Declan Rice ; les images ne correspondent pas au sujet"),
+                       ("benin", "contrôle auto : contrôle IA : (IA) le sous-titre n'est pas mot à mot, l'image montre le bon plan")):
+        d = tmp_path / "data" / "videos" / f"{jour}-{nom}"; d.mkdir(parents=True)
+        (d / "video.json").write_text(json.dumps({"id": f"{jour}-{nom}", "statut": "rejete", "rejet": rejet,
+                                                  "rejet_auto": f"{jour} 12:00"}))
+    assert lecons.apprendre()["regressions"] == {"vision": [f"{jour}-benin"]}
