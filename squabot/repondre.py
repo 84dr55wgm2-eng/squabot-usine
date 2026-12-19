@@ -130,6 +130,9 @@ def repondre(essai=False):
     jetons, faits = {}, 0
     for fil, c in coms.items():
         if faits >= MAX_PAR_TOUR: break
+        from . import conso                            # 19/12 : une réponse = 50 unités ; la réserve du quota va aux retraits
+        if not essai and not conso.lecture_youtube_permise(config.RACINE):
+            print("réponses suspendues : la moitié du quota YouTube du jour est dépensée", flush=True); break
         # une « reponse » en simple texte = brouillon de la tournée de nuit, jamais envoyé (avant le 07/12) : on la réécrit
         if isinstance(c.get("reponse"), dict) or c.get("sans_reponse") or c.get("de_la_chaine"): continue
         compte = c.get("compte")

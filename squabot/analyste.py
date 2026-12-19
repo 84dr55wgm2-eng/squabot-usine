@@ -6,7 +6,7 @@ Tourne à chaque publication (toutes les 30 min). Le cerveau (Opus) lit data/ana
 - commentaire qui parle du son (« on entend pas », « musique trop forte »…) → marqué « son » pour le cerveau."""
 import datetime, json, re, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
-from . import config, preuves_performance
+from . import config, conso, preuves_performance
 
 OTTAWA = ZoneInfo("America/Toronto")
 SON = re.compile(r"entend|voix|son\b|musique trop|trop fort|volume|audio|can.?t hear|hear the voice", re.I)
@@ -15,6 +15,12 @@ SON = re.compile(r"entend|voix|son\b|musique trop|trop fort|volume|audio|can.?t 
 def _api(url, jeton):
     with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
         return json.load(r)
+
+
+def commentaires_a_relire(suivi_video, ncom):
+    """19/12 (quota YouTube épuisé : 24 vidéos commentées relues à chaque passage, 48 fois par jour) : les commentaires
+    d'une vidéo ne sont relus que si leur nombre a augmenté depuis la dernière lecture."""
+    return ncom > int((suivi_video or {}).get("commentaires") or 0)
 
 
 def analyser():
@@ -39,6 +45,8 @@ def analyser():
                 v = par_id[vid]
                 vues, ncom = int(st.get("viewCount", 0)), int(st.get("commentCount", 0))
                 s = suivi.setdefault(vid, {"titre": v.get("titre"), "compte": cid})
+                relire = commentaires_a_relire(s, ncom)        # 19/12 (quota) : avant que le suivi prenne le nouveau compte
+                avant_com = s.get("commentaires")
                 s.update(vues=vues, likes=int(st.get("likeCount", 0)), commentaires=ncom,
                          visibilite=it.get("status", {}).get("privacyStatus"), publiee_le=sn.get("publishedAt"))
                 s.setdefault("historique", []).append([maintenant.strftime("%Y-%m-%dT%H:%M"), vues])
@@ -85,7 +93,9 @@ def analyser():
                                 f"« {v.get('titre')} » : {vues} vues après {age:.0f} h.", 3, "chart_with_downwards_trend",
                                 f"https://youtu.be/{vid}")
                 # commentaires
-                if ncom:
+                if relire and not conso.lecture_youtube_permise(config.RACINE):
+                    s["commentaires"] = avant_com                # réserve du quota : relus au prochain passage, jamais perdus
+                elif relire:
                     try:
                         import os
                         cle_api = (os.environ.get("YOUTUBE_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
@@ -94,6 +104,7 @@ def analyser():
                         r = json.load(urllib.request.urlopen(url + f"&key={cle_api}", timeout=30)) if cle_api else _api(url, j)
                     except Exception as e:
                         corps = e.read().decode(errors="replace")[:300] if hasattr(e, "read") else ""
+                        s["commentaires"] = avant_com
                         print(f"  commentaires {vid} : {e} {corps}", flush=True); continue
                     for th in r.get("items", []):
                         c = th["snippet"]["topLevelComment"]["snippet"]

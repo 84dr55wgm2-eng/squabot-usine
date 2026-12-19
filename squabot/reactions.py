@@ -25,7 +25,8 @@ def _quota():
 
 def youtube(sujet, n=8, jours=4, langue="fr", videos=3):
     """→ [{"texte", "likes"}] : les commentaires les plus aimés sous les vidéos récentes sur ce sujet (vide sans clé ou sans quota)."""
-    if not os.environ.get("YOUTUBE_API_KEY") or not sujet.strip() or not _quota(): return []
+    from . import conso                                # 19/12 : une recherche = 100 unités, jamais au-delà de 50 % du quota
+    if not os.environ.get("YOUTUBE_API_KEY") or not sujet.strip() or not conso.lecture_youtube_permise(config.RACINE) or not _quota(): return []
     apres = (datetime.datetime.utcnow() - datetime.timedelta(days=jours)).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         ids = [i["id"]["videoId"] for i in _get("search", part="id", q=sujet[:90], type="video", order="relevance", maxResults=videos,

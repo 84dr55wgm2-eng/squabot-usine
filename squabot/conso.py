@@ -9,6 +9,7 @@ import datetime
 import json
 import os
 import time
+import urllib.request
 from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -47,7 +48,67 @@ def _ecrire():
         pass
 
 
+
 atexit.register(_ecrire)
+
+
+# 19/12 (Chef, « quotaExceeded » des lectures YouTube à 05:39 UTC sans aucun compteur) : CHAQUE appel à l'API YouTube Data
+# est compté en unités, à un seul endroit (urllib.request.urlopen), donc sans oubli possible dans un module. Coûts officiels :
+# lecture 1, écriture 50, recherche 100, envoi de vidéo 1600. Le quota du projet se remet à zéro à minuit, heure du Pacifique.
+QUOTA_YOUTUBE = 10000
+PACIFIQUE = ZoneInfo("America/Los_Angeles")
+_ORIG = urllib.request.urlopen
+
+
+def unites_youtube(url, methode="GET"):
+    u, m = str(url), str(methode or "GET").upper()
+    if "/upload/youtube/" in u and "/videos" in u: return 1600
+    if "/youtube/v3/search" in u: return 100
+    return 1 if m == "GET" else 50
+
+
+def _urlopen(req, *a, **k):
+    try:
+        u = req.full_url if hasattr(req, "full_url") else str(req)
+        if "googleapis.com/youtube/" in u or "googleapis.com/upload/youtube/" in u:
+            m = req.get_method() if hasattr(req, "get_method") else "GET"
+            n = unites_youtube(u, m)
+            import re
+            r = (re.search(r"youtube/v3/([A-Za-z]+)", u) or [None, "?"])[1]
+            noter(f"quota-youtube:{m} {r}", n=n); evenement("quota-youtube:unites", n)
+    except Exception:
+        pass
+    return _ORIG(req, *a, **k)
+
+
+urllib.request.urlopen = _urlopen
+
+
+def remise_youtube(maintenant=None):
+    """Dernière remise à zéro du quota YouTube (minuit, heure du Pacifique)."""
+    m = (maintenant or datetime.datetime.now(datetime.timezone.utc)).astimezone(PACIFIQUE)
+    return m.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def depense_youtube(racine=None, maintenant=None):
+    """Unités YouTube dépensées depuis la remise à zéro : ce passage + les fichiers de conso des autres (2 jours de Paris)."""
+    try:
+        depuis = remise_youtube(maintenant).timestamp()
+        ev = list((_C.get("quota-youtube:unites") or {}).get("ev") or [])
+        if racine is not None:
+            for f in (racine / "data" / "analyse" / "conso").glob("*/*.json"):
+                if f.stat().st_mtime < depuis - 3600: continue
+                try: ev += (json.loads(f.read_text()).get("quota-youtube:unites") or {}).get("ev") or []
+                except Exception: continue
+        return sum(n for t, n in ev if t >= depuis)
+    except Exception:
+        return 0
+
+
+def lecture_youtube_permise(racine=None, part=0.5):
+    """Lectures NON essentielles (commentaires, recherches) : seulement sous `part` du quota du jour. Les écritures (retrait
+    de dates) n'appellent jamais ceci : elles gardent la réserve."""
+    return depense_youtube(racine) < QUOTA_YOUTUBE * part
 
 
 def bilan(racine, jours=7, maintenant=None):

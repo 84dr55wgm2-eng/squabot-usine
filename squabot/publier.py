@@ -59,6 +59,7 @@ def _gel(quoi):
 def envoyer_youtube(v, fichier, quand):
     """Envoi « resumable » de l'API YouTube Data v3. Renvoie l'identifiant de la vidéo."""
     _gel(f"envoi de {v.get('id')}")
+    _oublier(v.get("compte"))
     from . import actu_sortie
     maintenant = datetime.datetime.now(PARIS)
     # Toujours « privée + passage en public programmé » : un envoi direct en public depuis un projet non audité
@@ -130,8 +131,21 @@ def etat_videos(compte, ids):
     return out
 
 
+_ENVOIS = {}     # 19/12 (quota) : (chaîne, n) → liste lue à ce passage ; vidée pour la chaîne à chaque écriture YouTube
+
+
+def _oublier(compte):
+    for k in [k for k in _ENVOIS if k[0] == compte]: _ENVOIS.pop(k, None)
+
+
 def envois_recents(compte, n=50):
-    """[(id, titre, vues)] des derniers envois de la chaîne (liste « uploads », privés et programmés compris)."""
+    """[(id, titre, vues)] des derniers envois de la chaîne (liste « uploads », privés et programmés compris).
+    19/12 (quota YouTube épuisé) : lue UNE fois par passage (3 unités), relue seulement après une écriture sur la chaîne."""
+    if (compte, n) not in _ENVOIS: _ENVOIS[(compte, n)] = _envois_recents(compte, n)
+    return list(_ENVOIS[(compte, n)])
+
+
+def _envois_recents(compte, n=50):
     jeton = _jeton(compte)
     pl = _get("https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true", jeton)["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
     it = _get(f"https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults={n}&playlistId={pl}", jeton).get("items", [])
@@ -259,6 +273,7 @@ def jetees():
 
 def supprimer_youtube(compte, video_id):
     """Supprime définitivement une vidéo (ancienne version remplacée)."""
+    _oublier(compte)
     req = urllib.request.Request(f"https://www.googleapis.com/youtube/v3/videos?id={video_id}", method="DELETE",
                                  headers={"Authorization": f"Bearer {_jeton(compte)}"})
     urllib.request.urlopen(req, timeout=30).read()
@@ -313,6 +328,7 @@ def reprogrammer_youtube(compte, video_id, quand, restaurer=False):
     `restaurer` : une retenue dont toutes les portes repassent retrouve sa date. Pendant le gel, AUCUN chemin n'écrit de
     date, restauration comprise (Chat, PR n° 4, cause du dégel raté du 19/12) : la retenue attend le dégel."""
     _gel(f"{'restauration' if restaurer else 'reprogrammation'} de {video_id}")
+    _oublier(compte)
     jeton = _jeton(compte)
     corps = json.dumps({"id": video_id, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False,
                         "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}}).encode()
@@ -323,6 +339,7 @@ def reprogrammer_youtube(compte, video_id, quand, restaurer=False):
 
 def retirer_youtube(compte, video_id):
     """Repasse une vidéo en privé (sans programmation)."""
+    _oublier(compte)
     jeton = _jeton(compte)
     corps = json.dumps({"id": video_id, "status": {"privacyStatus": "private", "publishAt": None,
                                                    "selfDeclaredMadeForKids": False}}).encode()
