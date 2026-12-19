@@ -1,0 +1,94 @@
+# ESSAI-REPOS-1912@1 (accord de Squa, 19/12 07:38 UTC) : l'appli Gemini se réveille-t-elle seule, au repos, sur un signal
+# de la PR 4 ? Worker de laboratoire temporaire « squabot-sse-repos », distinct du serveur de service (squabot-mcp, jamais
+# touché). Commande = contenu de labo/sse-repos.txt poussé sur la branche de Duet : « deployer » ou « supprimer ».
+# Journal public : ni adresse, ni secret. L'adresse à coller dans l'appli Gemini sort chiffrée pour la seule clé de Duet.
+name: Labo SSE (réveil de Gemini au repos)
+on:
+  push:
+    branches: [claude/project-thread-p1far5]
+    paths: ["labo/sse-repos.txt"]
+permissions: {contents: read}
+concurrency: {group: labo-sse-repos, cancel-in-progress: false}
+env:
+  NOM: squabot-sse-repos
+  CODE_SHA: 187ccbd02c5025484cc32acbaa5e3668ccd7a34d
+jobs:
+  labo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - id: cmd
+        run: |
+          c=$(tr -d '[:space:]' < labo/sse-repos.txt); [[ "$c" == deployer || "$c" == supprimer ]] || { echo "commande refusée"; exit 1; }
+          echo "c=$c" >> "$GITHUB_OUTPUT"; echo "commande : $c"
+      - uses: actions/checkout@v4
+        if: steps.cmd.outputs.c == 'deployer'
+        with: {repository: 84dr55wgm2-eng/squabot, ref: "${{ env.CODE_SHA }}", token: "${{ secrets.SQUABOT_TOKEN }}",
+               path: donnees, sparse-checkout: organisation/propositions/labo-sse-1912, persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Test simulé du Worker
+        if: steps.cmd.outputs.c == 'deployer'
+        working-directory: donnees/organisation/propositions/labo-sse-1912
+        run: timeout 60 node verifier-repos.mjs > /tmp/v.txt 2>&1; c=$?; tail -1 /tmp/v.txt; exit $c
+      - name: Déployer, ou supprimer avec preuve
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GHT: ${{ secrets.MCP_GITHUB_TOKEN }}
+          CMD: ${{ steps.cmd.outputs.c }}
+          CLE_DUET: |
+            -----BEGIN PUBLIC KEY-----
+            MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAqPSfTLvJ1luGf31FBEyE
+            ucymNxnUX+cWWFiQpNI6hqbPuToQCbC5bLKlOnfWwZZBT2hGNV3QjEFwNwOsmsMA
+            FdAD+Rfv6nrLz4LU34UXljgeHP8EUl13gkuo75nrAKrMx+ZlUK6Mn61SL6w5q4Tb
+            c3DyvJSKcehAvMW2N0yWHuonZh0Hc3WqCF8hpmNUK5w0loe+4D9e+PpiUje5VJcq
+            LM+w10LgAomT8hOOqaoq3rCmlEJGl/bLx4JPDFjDLEtNMQER5C3N0DtSQK4ePSUg
+            7+keh/XviLAwaB6WVW6NI4xXA0QtQscqdjZJkGGVmXTSr8fogd6UbncGD5NjZz4D
+            HtjvgeU5gsBiisZD2uy2UovSsmvT0wX0DKET+CZVGr5ptM2ANYozMjmxpuo3l+Sa
+            bgN0TCtgtsp0vELftjbOSRS6ovDWadJmnwB7cpOX7tpJ5MNauxUx0bllWPXQoRRu
+            m2PRChRJL/t2YuKtTdfYmhe2eXstx6J4yG9ZEtanZy3nAgMBAAE=
+            -----END PUBLIC KEY-----
+        run: |
+          [ "$NOM" = "squabot-sse-repos" ] || { echo "nom refusé"; exit 1; }
+          T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
+          echo "::add-mask::$T"
+          U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/$NOM"
+          P=$(printf 'labo-repos-etat:%s' "$T" | sha256sum | cut -c1-64); echo "::add-mask::$P"
+          SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print(json.load(sys.stdin)['result']['subdomain'])")
+          echo "::add-mask::$SUB"; A="https://$NOM.$SUB.workers.dev"
+          bilan() { python3 -c "import json,sys
+          try: d=json.load(sys.stdin)
+          except Exception: print('réponse illisible'); sys.exit(1)
+          print('succès' if d.get('success') else 'échec', [(e.get('code'), e.get('message','')[:120]) for e in d.get('errors') or []]); sys.exit(0 if d.get('success') else 1)"; }
+          if [ "$CMD" = deployer ]; then
+            avant=$(curl -s -o /dev/null -w "%{http_code}" "$U" -H "Authorization: Bearer $T"); echo "avant : HTTP $avant (404 attendu)"
+            [ "$avant" = "404" ] || { echo "::error::un Worker $NOM existe déjà"; exit 1; }
+            cd donnees/organisation/propositions/labo-sse-1912
+            echo '{"main_module":"repos.mjs","compatibility_date":"2026-01-01","bindings":[{"type":"durable_object_namespace","name":"SONDE","class_name":"Sonde"}],"migrations":{"new_tag":"v1","new_sqlite_classes":["Sonde"]},"observability":{"enabled":false}}' > meta.json
+            curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" -F "repos.mjs=@repos.mjs;type=application/javascript+module" | bilan
+            C=$(python3 -c "import secrets;print(secrets.token_urlsafe(48))"); echo "::add-mask::$C"
+            for n in LAB_CLIENT LAB_PING GH; do case $n in LAB_CLIENT) v=$C;; LAB_PING) v=$P;; GH) v=$(printf %s "$GHT" | tr -d '[:space:]');; esac
+              curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+                --data "$(N=$n V=$v python3 -c 'import json,os;print(json.dumps({"name":os.environ["N"],"text":os.environ["V"],"type":"secret_text"}))')" | bilan; done
+            curl -s -X POST "$U/subdomain" -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data '{"enabled":true,"previews_enabled":false}' | bilan
+            for i in $(seq 1 20); do h=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$A/mcp/$C" -H "Content-Type: application/json" --data '{"jsonrpc":"2.0","id":1,"method":"ping"}'); [ "$h" = 200 ] && break; sleep 3; done
+            echo "Worker joignable : HTTP $h"
+            printf '%s\n' "$CLE_DUET" > /tmp/cle.pem
+            echo "== adresse chiffrée pour Duet (RSA-OAEP, base64) :"
+            printf '%s' "$A/mcp/$C" | openssl pkeyutl -encrypt -pubin -inkey /tmp/cle.pem -pkeyopt rsa_padding_mode:oaep | base64 -w0; echo
+          else
+            echo "== trace de l'essai (avant suppression)"
+            curl -s "$A/etat" -H "Authorization: Bearer $P" | python3 -c "import json,sys
+          try: d=json.load(sys.stdin)
+          except Exception: print('trace illisible'); sys.exit()
+          print('flux ouverts', d.get('flux_ouverts'), '| abonné', d.get('abonne'), '| signal', d.get('signal'))
+          for x in d.get('trace') or []: print(json.dumps(x, ensure_ascii=False))"
+            curl -s -X DELETE "$U?force=true" -H "Authorization: Bearer $T" | bilan
+            sleep 5
+            api=$(curl -s -o /dev/null -w "%{http_code}" "$U" -H "Authorization: Bearer $T"); echo "API Cloudflare après suppression : HTTP $api (404 attendu)"
+            web=$(curl -s -o /dev/null -w "%{http_code}" "$A/etat" -H "Authorization: Bearer $P"); echo "adresse après suppression : HTTP $web (non 200 attendu)"
+            [ "$api" = "404" ] && [ "$web" != "200" ] || { echo "::error::suppression non prouvée"; exit 1; }
+            echo "SUPPRESSION PROUVÉE"
+          fi
