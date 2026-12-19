@@ -20,12 +20,12 @@ jobs:
       - uses: actions/checkout@v4
       - id: cmd
         run: |
-          c=$(tr -d '[:space:]' < labo/studio.txt); [[ "$c" == deployer || "$c" == supprimer ]] || { echo "commande refusée"; exit 1; }
+          c=$(tr -d '[:space:]' < labo/studio.txt); [[ "$c" == deployer || "$c" == supprimer || "$c" == mettre-a-jour ]] || { echo "commande refusée"; exit 1; }
           echo "c=$c" >> "$GITHUB_OUTPUT"; echo "commande : $c · code $GITHUB_SHA"
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
       - name: Tests du serveur (données fictives)
-        if: steps.cmd.outputs.c == 'deployer'
+        if: steps.cmd.outputs.c != 'supprimer'
         run: node tests/test_mcp.mjs > /tmp/t.txt 2>&1; c=$?; grep -E "ok|passent" /tmp/t.txt | tail -3; exit $c
       - name: Déployer, ou supprimer avec preuve
         env:
@@ -56,6 +56,20 @@ jobs:
           try: d=json.load(sys.stdin)
           except Exception: print('réponse illisible'); sys.exit(1)
           print('succès' if d.get('success') else 'échec', [(e.get('code'), e.get('message','')[:160]) for e in d.get('errors') or []]); sys.exit(0 if d.get('success') else 1)"; }
+          if [ "$CMD" = mettre-a-jour ]; then
+            # même adresse et même expiration : on garde la clé et la date (keep_bindings), seul le code change
+            echo '{"main_module":"mcp.js","compatibility_date":"2026-11-01","keep_bindings":["secret_text","plain_text"],"observability":{"enabled":false}}' > meta.json
+            curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" \
+              -F "mcp.js=@cloudflare/mcp.js;type=application/javascript+module" -F "liaison.js=@cloudflare/liaison.js;type=application/javascript+module" | bilan
+            sleep 8
+            curl -s "$U/settings" -H "Authorization: Bearer $T" | python3 -c "import json,sys
+          b=json.load(sys.stdin)['result']['bindings']; print('liaisons conservées :', sorted((x['type'], x['name']) for x in b))
+          print('expiration :', [x.get('text') for x in b if x['name']=='MCP_STUDIO_EXPIRE_A'])"
+            curl -s "$U/content/v2?entry=mcp.js" -H "Authorization: Bearer $T" -o /tmp/en-ligne.js; echo "code en ligne = code de ce commit : $(cmp -s /tmp/en-ligne.js cloudflare/mcp.js && echo oui || echo "non (taille $(wc -c < /tmp/en-ligne.js))")"
+            echo "mauvaise clé : HTTP $(curl -s -o /dev/null -w "%{http_code}" -X POST "$A/studio/faux" --data 'x') (404 attendu)"
+            echo "route MCP : HTTP $(curl -s -o /dev/null -w "%{http_code}" -X POST "$A/mcp/faux" --data '{}') (404 attendu)"
+            exit 0
+          fi
           if [ "$CMD" = deployer ]; then
             avant=$(curl -s -o /dev/null -w "%{http_code}" "$U" -H "Authorization: Bearer $T"); echo "avant : HTTP $avant (404 attendu)"
             [ "$avant" = "404" ] || { echo "::error::un Worker $NOM existe déjà"; exit 1; }

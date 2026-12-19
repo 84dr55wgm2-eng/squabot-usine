@@ -166,37 +166,35 @@ console.log("ref ok");
   console.log("reprendre et accuser : ok");
 }
 
-// 19/12 (REPRENDRE-V1-1912@1, point 7) : route Studio → PR 4, origine imposée par l'adresse, inerte sans son secret
+// 19/12 (LIAISON-1912@1, contrôle de Chat #7865430327) : route Studio → PR 4. On vérifie le corps FINAL envoyé à GitHub.
 {
-  const { texteStudio } = await import("../cloudflare/mcp.js");
+  const { texteStudio, corpsStudio } = await import("../cloudflare/mcp.js");
   const publies = [];
   globalThis.fetch = async (u, i = {}) => {
     if (i.method === "POST") { publies.push(JSON.parse(i.body).body); return new Response(JSON.stringify({ html_url: "https://exemple/" + publies.length })); }
     if (/\/issues\/4$/.test(u)) return new Response(JSON.stringify({ comments: publies.length }));
     return new Response(JSON.stringify(publies.map((b, k) => ({ id: k + 1, body: b, html_url: "https://exemple/" + (k + 1) }))));
   };
-  const ST = "t".repeat(40), e4 = { ...env, MCP_SECRET_STUDIO: ST };
+  const ST = "t".repeat(40), e4 = { ...env, MCP_SECRET_STUDIO: ST }, ID = "STUDIO-1912-0123456789ABCDEF@1";
   const envoi = (sec, corps, e = e4) => w.fetch(new Request("https://x/studio/" + sec, { method: "POST", body: corps }), e);
-  assert.equal((await envoi(ST, "GEMINI | A-1912@1 | INFO | POUR: TOUS | k", env)).status, 404);       // sans secret posé : inerte
-  assert.equal((await envoi("faux".repeat(10), "GEMINI | A-1912@1 | INFO | POUR: TOUS | k")).status, 404);
-  assert.equal((await w.fetch(new Request("https://x/studio/" + ST), e4)).status, 404);               // GET : rien
-  assert.equal((await envoi(ST, "bonjour")).status, 422); assert.equal(publies.length, 0);           // sans préfixe : refus dit
-  const t = "GEMINI | STUDIO-1912@1 | INFO | POUR: CLAUDE-DUET | k\nORIGINE: GEMINI-CHAT\nRÉVEIL: CLAUDE-DUET\n\nRéponse";
-  const r1 = await (await envoi(ST, JSON.stringify({ texte: t }))).json();
+  const bon = `GEMINI | ${ID} | RETOUR STUDIO\nACK 7865422766`;
+  assert.equal((await envoi(ST, bon, env)).status, 404);                                       // sans secret posé : inerte
+  assert.equal((await envoi("faux".repeat(10), bon)).status, 404);
+  assert.equal((await w.fetch(new Request("https://x/studio/" + ST), e4)).status, 404);        // GET : rien
+  for (const mauvais of ["bonjour", `GEMINI | ${ID} | REÇU\nACK 1`, `GEMINI | STUDIO-1912-0123456789abcdef@1 | RETOUR STUDIO\nACK 1`,
+    `GEMINI | ${ID} | RETOUR STUDIO`, `GEMINI | ${ID} | RETOUR STUDIO\nACK 1\nune ligne de plus`, `GEMINI | ${ID} | RETOUR STUDIO\nACK x`,
+    `GEMINI | AUTRE-1912@1 | RETOUR STUDIO\nACK 1`])
+    assert.equal((await envoi(ST, mauvais)).status, 422, mauvais);
+  assert.equal(publies.length, 0, "rien n'est publié hors du défi attendu");
+  const r1 = await (await envoi(ST, "```\n" + bon + "\n```")).json();                       // réponse entourée par Gemini : tolérée
   assert.ok(r1.ok, JSON.stringify(r1)); assert.equal(publies.length, 1);
-  assert.deepEqual(publies[0].split("\n").slice(0, 4), ["GEMINI | STUDIO-1912@1 | INFO | POUR: CLAUDE-DUET | k",
-    "ORIGINE: GEMINI-STUDIO", "RÉVEIL: CLAUDE-DUET", "🔔 Claude-Duet — STUDIO-1912@1"]);       // origine imposée, cloche ajoutée
-  assert.match((await (await envoi(ST, t)).json()).resultat, /déjà publié/); assert.equal(publies.length, 1); // rejeu : pas de doublon
-  assert.equal(texteStudio("GEMINI | X-1912@1 | INFO\nORIGINE: GEMINI-BOUCLE").split("\n").filter(l => l.startsWith("ORIGINE")).join(), "ORIGINE: GEMINI-STUDIO");
-  // un seul retour par mission, même si le texte change
-  assert.match((await (await envoi(ST, t + "\nautre phrase")).json()).resultat, /déjà publié pour STUDIO-1912@1/); assert.equal(publies.length, 1);
-  // réponse entourée par Gemini, texte brut (variable collée telle quelle dans le webhook)
-  assert.ok((await (await envoi(ST, "```\nGEMINI | AUTRE-1912@1 | REÇU | POUR: CHAT | k\nok\n```")).json()).ok); assert.equal(publies.length, 2);
-  assert.match(publies[1], /^GEMINI \| AUTRE-1912@1 \| REÇU \| POUR: CHAT \| k\nORIGINE: GEMINI-STUDIO\nok/);
-  assert.equal((await envoi(ST, "GEMINI | sans id | REÇU")).status, 422); assert.equal(publies.length, 2);
-  // expiration explicite
-  assert.equal((await envoi(ST, "GEMINI | TARD-1912@1 | REÇU", { ...e4, MCP_STUDIO_EXPIRE_A: "2020-01-01T00:00:00Z" })).status, 410);
-  assert.ok((await (await envoi(ST, "GEMINI | TOT-1912@1 | REÇU", { ...e4, MCP_STUDIO_EXPIRE_A: "2099-01-01T00:00:00Z" })).json()).ok);
-  assert.equal(publies.length, 3);
+  assert.equal(publies[0], `GEMINI | ${ID} | RETOUR STUDIO\nORIGINE: GEMINI-STUDIO\nACK 7865422766`);   // exactement 3 lignes
+  assert.equal(publies[0].split("\n").length, 3); assert.ok(!publies[0].includes("<!--") && !publies[0].includes("🔔"));
+  assert.match((await (await envoi(ST, `GEMINI | ${ID} | RETOUR STUDIO\nORIGINE: GEMINI-BOUCLE\nACK 99`)).json()).resultat, /déjà publié/);
+  assert.equal(publies.length, 1, "un seul retour par ID, origine déclarée ignorée");
+  assert.equal(corpsStudio(texteStudio(JSON.stringify({ texte: bon }))).corps.split("\n")[1], "ORIGINE: GEMINI-STUDIO");
+  assert.equal((await envoi(ST, bon.replace("0123", "9999"), { ...e4, MCP_STUDIO_EXPIRE_A: "2020-01-01T00:00:00Z" })).status, 410);
+  assert.ok((await (await envoi(ST, bon.replace("0123", "9999"), { ...e4, MCP_STUDIO_EXPIRE_A: "2099-01-01T00:00:00Z" })).json()).ok);
+  assert.equal(publies.length, 2);
   console.log("route Studio : ok");
 }

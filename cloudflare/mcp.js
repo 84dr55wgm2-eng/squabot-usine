@@ -218,22 +218,39 @@ export function texteStudio(brut) {
   l.splice(1, 0, "ORIGINE: GEMINI-STUDIO");
   return l.join("\n");
 }
-// Essai temporaire : MCP_STUDIO_EXPIRE_A (date ISO) ferme la route d'elle-même ; un seul retour par ID de mission.
+// Essai temporaire (LIAISON-1912@1, contrôle de Chat #7865430327) : MCP_STUDIO_EXPIRE_A (date ISO) ferme la route d'elle-même.
+// Seul le défi attendu passe, et le corps publié est EXACTEMENT de trois lignes (pas de cloche, pas de marque d'idempotence) :
+//   GEMINI | STUDIO-1912-<16 hex majuscules>@1 | RETOUR STUDIO
+//   ORIGINE: GEMINI-STUDIO
+//   ACK <numéro du commentaire source>
+// Un seul retour par ID : relecture de la PR 4 avant écriture + ID réservé en mémoire pendant l'envoi (même instance).
+// La réservation n'est pas atomique entre instances : essai séquentiel unique, aucune relance aveugle.
+const DEFI_STUDIO = /^GEMINI \| (STUDIO-1912-[0-9A-F]{16}@1) \| RETOUR STUDIO$/, ACK_STUDIO = /^ACK (\d{1,20})$/;
+export function corpsStudio(texte) {
+  const l = String(texte).split("\n").map(x => x.trim()).filter(x => x && !/^ORIGINE\s*:/i.test(x));
+  if (l.length !== 2) throw new Error("deux lignes attendues : « GEMINI | <ID> | RETOUR STUDIO » puis « ACK <numéro> »");
+  const m = l[0].match(DEFI_STUDIO), a = l[1].match(ACK_STUDIO);
+  if (!m) throw new Error("première ligne refusée : « GEMINI | STUDIO-1912-<16 hex>@1 | RETOUR STUDIO » attendue");
+  if (!a) throw new Error("deuxième ligne refusée : « ACK <numéro> » attendue");
+  return { id: m[1], corps: `${l[0]}\nORIGINE: GEMINI-STUDIO\nACK ${a[1]}` };
+}
+const enCours = new Set();
 async function recevoirStudio(req, env) {
   const fin = Date.parse(env.MCP_STUDIO_EXPIRE_A || "");
   if (env.MCP_STUDIO_EXPIRE_A && !(fin > Date.now())) return Response.json({ ok: false, raison: "route Studio expirée" }, { status: 410 });
   const brut = await req.text();
-  if (brut.length > 20000) return Response.json({ ok: false, raison: "texte trop long" }, { status: 413 });
-  let t; try { t = texteStudio(brut); } catch (e) { return Response.json({ ok: false, raison: e.message }, { status: 422 }); }
+  if (brut.length > 2000) return Response.json({ ok: false, raison: "texte trop long" }, { status: 413 });
+  let t, c; try { t = texteStudio(brut); c = corpsStudio(t); } catch (e) { return Response.json({ ok: false, raison: e.message }, { status: 422 }); }
+  if (enCours.has(c.id)) return Response.json({ ok: false, raison: `retour ${c.id} déjà en cours d'envoi` }, { status: 409 });
+  enCours.add(c.id);
   try {
-    const id = (t.split("\n")[0].split("|").map(x => x.trim()).find(c => /^[A-Z0-9][A-Z0-9._:\-]{0,78}@\d+$/.test(c))) || null;
-    if (!id) return Response.json({ ok: false, raison: "ID de mission absent de la première ligne (forme NOM-1912@1)" }, { status: 422 });
-    const deja = (await derniers(env, 4, Date.now() + 4000)).find(c => String(c.body || "").split("\n")[0].split("|").map(x => x.trim()).includes(id)
-      && String(c.body || "").includes("ORIGINE: GEMINI-STUDIO"));
-    if (deja) return Response.json({ ok: true, resultat: `retour Studio déjà publié pour ${id} (un seul par mission) : ${deja.html_url}` });
-    const r = await appeler("commenter", { pr: 4, texte: t }, env);
-    return Response.json({ ok: !/^GitHub lent/.test(r), resultat: r });
+    const echeance = Date.now() + 4500;
+    const deja = (await derniers(env, 4, echeance)).find(x => String(x.body || "").split("\n")[0].includes(c.id));
+    if (deja) return Response.json({ ok: true, resultat: `retour Studio déjà publié pour ${c.id} (un seul par mission) : ${deja.html_url}` });
+    const r = await gh(env, "/issues/4/comments", { method: "POST", body: JSON.stringify({ body: c.corps }), headers: { "Content-Type": "application/json" } }, echeance);
+    return Response.json({ ok: true, resultat: `publié : ${r.html_url}` });
   } catch (e) { return Response.json({ ok: false, raison: e.message }, { status: 502 }); }
+  finally { enCours.delete(c.id); }
 }
 const vus = new Map();  // limite de débit simple, par instance : 60 requêtes / minute
 function tropVite() { const m = Math.floor(Date.now() / 60000); const n = (vus.get(m) || 0) + 1; vus.clear(); vus.set(m, n); return n > 60; }
