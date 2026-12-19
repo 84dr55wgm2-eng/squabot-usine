@@ -16,7 +16,8 @@ import datetime, re
 # peut pas fabriquer, et des formes de la liste grave que est_grave ne lit pas (écran cassé, fait faux, hors niche).
 IMPOSSIBLE = re.compile(r"brouillon cass|int[ée]l[ée]chargeable|vid[ée]o introuvable|aucun plan\b|script coup[ée]", re.I)
 EXTRAS = [
-    ("fait-invente", re.compile(r"nombre non dit|pr[ée]misse fausse|fait faux", re.I)),
+    # 19/12 (Chef, cas Zidane) : une actu sans source datée qui confirme le fait (qui, quoi, quand) est réécrite
+    ("fait-invente", re.compile(r"nombre non dit|pr[ée]misse fausse|fait faux|fait non prouv[ée]", re.I)),
     ("hors-niche", re.compile(r"hors sujet pour cette cha[iî]ne|interdit sur|sujet_interdit|politique", re.I)),
     ("ecran-casse", re.compile(r"grandes bandes noires|[ée]cran noir|passages? (?:noir|blanc|uni)s?|noir uni|fond noir|"
                                r"image fig[ée]e|images? fig[ée]es? \d|son coup[ée]|son absent|vid[ée]o tronqu[ée]e", re.I)),

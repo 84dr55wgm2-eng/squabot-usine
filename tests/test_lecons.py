@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["vue-etat-sur-les-releves-fusionnes", "rejetee-programmee-perd-sa-date", "rejet-grave-du-controle-n-est-pas-une-recidive", "source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["fait-prouve-par-source-datee", "vue-etat-sur-les-releves-fusionnes", "rejetee-programmee-perd-sa-date", "rejet-grave-du-controle-n-est-pas-une-recidive", "source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12751,3 +12751,59 @@ def test_vue_etat_sur_les_releves_fusionnes():
     assert "recalculer_etat" in pousser and "partage=releve" in pousser
     assert "data/stats" in (racine / "outils" / "enregistrer_redaction.sh").read_text(encoding="utf-8")
     assert '"entrees"' in (racine / "squabot" / "etat.py").read_text(encoding="utf-8")
+
+
+def test_fait_prouve_par_source_datee(tmp_path, monkeypatch):
+    """19/12 (Vigie, PR n° 1 #7868706091 ; Dot PR n° 2 #7867845707 ; Chef) : Zidane (7uUBaN-SIvI) racontait comme une
+    nouvelle du 18/12 des propos de Laurent Blanc rapportés le 27/07 ; et un vieil article pouvait hériter du signal d'un
+    match récent des mêmes équipes. Une actualité n'est vraie que si une source DATÉE confirme le fait lui-même (qui,
+    quoi, quand : moins de 48 h avant l'écriture, et le jour de l'événement rattaché) ; sinon jetée et réécrite."""
+    from squabot import config, qualite, verdict, actu_sortie
+    monkeypatch.setattr(actu_sortie, "CACHE_DATES", tmp_path / "dates.json")
+    registre = {"version": 1, "evenements": []}
+    monkeypatch.setattr(actu_sortie, "catalogue", lambda racine: registre)
+    themes = dict(config.themes(), actu={"actualite": True}, histoire={})
+    monkeypatch.setattr(config, "themes", lambda: themes)
+    monkeypatch.setattr(actu_sortie, "mode_fait", lambda: "strict")
+    pages = {}
+    lire = lambda u: pages[u]
+    monkeypatch.setattr(actu_sortie, "_lire_page", lambda u: lire(u))
+    zidane = {"id": "2026-12-19-zidane", "theme": "actu", "compte": "c", "titre": "« De quoi a-t-il peur ? » : Blanc défend Zidane",
+              "ecrite_le": "2026-12-18T16:08+01:00", "date_prevue": "2026-12-19 13:30", "verite": "verifiee",
+              "personnes": [{"nom": "Laurent Blanc"}, {"nom": "Zinédine Zidane"}],
+              "sources": ["https://www.ladepeche.fr/2026/07/27/equipe-de-france-de-quoi-voulez-vous-quil-ait-peur-laurent-blanc-"
+                          "defend-zinedine-zidane-avant-son-arrivee-chez-les-bleus-13485696.php",
+                          "https://le10sport.com/football/equipe-de-france/zidane-blanc"]}
+    pages["https://le10sport.com/football/equipe-de-france/zidane-blanc"] = (
+        '<html><head><meta property="article:published_time" content="2026-07-28T09:00:00+02:00"></head><body></body></html>')
+    m = actu_sortie.verifier_fait(zidane)
+    assert m.startswith("fait non prouvé") and "27/07/2026" in m, m
+    assert any(b.startswith("fait non prouvé") for b in qualite.controler(zidane)[0])
+    assert verdict.decider(zidane, "recontrôle avant publication : " + m, "recontrole") == "rejete"
+    assert verdict.decider(zidane, "règles d'aujourd'hui (vidéo programmée) : " + m, "programmee") == "rejete"
+    # la même actu avec une source du jour qui nomme Blanc et reprend le fait : prouvée
+    frais = dict(zidane, sources_datees=[{"lien": "https://www.ouest-france.fr/sport/blanc-defend-zidane",
+                                          "titre": "Laurent Blanc défend Zidane : « de quoi a-t-il peur ? »",
+                                          "date": "Fri, 18 Dec 2026 08:00:00 GMT"}])
+    assert actu_sortie.verifier_fait(frais) == ""
+    # source du jour mais qui parle d'autre chose (actualité municipale) : pas une preuve
+    autre = dict(zidane, sources_datees=[{"lien": "https://www.ville.fr/2026/12/18/conseil-municipal", "titre": "Conseil municipal"}])
+    assert actu_sortie.verifier_fait(autre).startswith("fait non prouvé")
+    # vieil article rattaché à un match récent des mêmes équipes : la source doit dater du match
+    evt = {"evenement_id": "match:fra-esp", "date_evenement": "2026-12-10T20:00:00+00:00"}
+    registre["evenements"].append(evt)
+    match = dict(frais, evenement_id="match:fra-esp")
+    assert "événement du 10/12/2026" in actu_sortie.verifier_fait(match)
+    # page injoignable : jamais un rejet sur une panne, rejugée au passage suivant
+    pages.clear()
+    panne = dict(zidane, sources=["https://www.lequipe.fr/football/blanc-zidane"])
+    assert actu_sortie.verifier_fait(panne) == ""
+    # un clip de réseau social n'est pas une preuve écrite (et ne bloque pas le jugement)
+    assert actu_sortie.verifier_fait(dict(zidane, sources=zidane["sources"][:1] + ["https://www.tiktok.com/@x/video/1"])).startswith(
+        "fait non prouvé")
+    # mode observer : noté en conseil, jamais bloquant
+    monkeypatch.setattr(actu_sortie, "mode_fait", lambda: "observer")
+    b, c = qualite.controler(zidane)
+    assert not any(x.startswith("fait non prouvé") for x in b) and any("fait non prouvé" in x for x in c)
+    # histoire vraie ancienne (thème sans « actualite ») : la règle des 48 h ne s'applique pas
+    assert actu_sortie.verifier_fait(dict(zidane, theme="histoire")) == ""

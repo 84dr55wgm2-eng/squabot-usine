@@ -211,6 +211,17 @@ def controler(v, autres=()):
             bloq.append(f"droits : clip {url} de source « {t} », ni officielle ni témoin : droits non prouvés")
     except Exception as e:
         cons.append(f"auteurs des clips non vérifiés ({e})")
+    # 19/12 (Vigie PR n° 1 #7868706091, Chef ; leçon fait-prouve-par-source-datee) : une actualité n'est vraie que si une
+    # source DATÉE confirme le fait lui-même (qui, quoi, quand) ; sinon la vidéo est jetée et le créneau réécrit (Zidane :
+    # propos de juillet racontés comme une nouvelle en décembre). Rejoué sur le stock pas encore sorti.
+    try:
+        from . import actu_sortie
+        m = actu_sortie.verifier_fait(v)
+        if m and actu_sortie.mode_fait() == "observer":
+            cons.append("observé, non appliqué : " + m); print(f"fait-prouve observer {v.get('id')} : {m[:160]}", flush=True)
+        elif m: bloq.append(m)
+    except Exception as e:
+        cons.append(f"preuve du fait non vérifiée ({type(e).__name__})")
     # 14/12 (leçon niche-et-nom-a-jour) : vidéo de l'ancienne niche programmée sur la chaîne qui en a changé = hors sujet ;
     # vidéo fabriquée avant le changement de nom de la chaîne = ancien nom à l'écran, à refaire
     try:

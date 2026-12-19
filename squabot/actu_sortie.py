@@ -243,3 +243,178 @@ def trier_sorties(pretes, data, maintenant, ajuster, est_longue):
                for i, q in propositions):
             for i, q in propositions: slots[i] = q
     return slots
+
+
+# 19/12 (Vigie, PR n° 1 #7868706091 ; Chef) : une actu n'est tenue pour vérifiée que si une source DATÉE confirme le fait
+# lui-même : qui (une personne ou équipe du sujet), quoi (le fait du titre), quand (publiée peu avant l'écriture). Cas
+# Zidane : propos de Blanc rapportés le 27/07, racontés comme une nouvelle le 18/12 (145 jours plus tard).
+PREUVE_AGE_MAX = dt.timedelta(days=2)
+_DATE_URL = re.compile(r"(?<!\d)(20\d\d)[/_-]?(0[1-9]|1[0-2])[/_-]?(0[1-9]|[12]\d|3[01])(?!\d)")
+_VIDE = set("avant apres alors comme cette celui celle leurs notre votre selon depuis entre encore toujours contre "
+            "pendant pourquoi quand quoi faire avoir etre sans sous pour dans avec plus moins tout tous toute".split())
+
+
+def date_source(src):
+    """Date de publication d'une source : celle fournie par le collecteur, sinon celle écrite dans son adresse."""
+    s = src if isinstance(src, dict) else {"lien": src}
+    brut = str(s.get("date") or "").strip()
+    if brut:
+        for lire in (lambda b: instant(b), lambda b: dt.datetime.strptime(b, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC),
+                     lambda b: __import__("email.utils").utils.parsedate_to_datetime(b)):
+            try:
+                d = lire(brut)
+                if d and d.utcoffset() is not None: return d.astimezone(UTC).date()
+            except (TypeError, ValueError, IndexError, OverflowError):
+                pass
+    try: chemin = urlsplit(str(s.get("lien") or "")).path
+    except ValueError: return None
+    m = _DATE_URL.search(chemin)
+    if not m: return None
+    try: return dt.date(*map(int, m.groups()))
+    except ValueError: return None
+
+
+def _mots(texte):
+    return {m for m in normaliser(texte).split() if len(m) >= 4 and m not in _VIDE}
+
+
+def _noms(v, e=None):
+    noms = []
+    for p in v.get("personnes") or []:
+        n = p.get("nom") if isinstance(p, dict) else p
+        if n: noms.append(normaliser(n).split())
+    for eq in (e or {}).get("equipes") or []:
+        noms += [normaliser(n).split() for n in eq]
+    return [n for n in noms if n]
+
+
+def preuve_fait(v, e=None, sources=None):
+    """→ (preuve, motif) : la première source datée qui confirme qui, quoi et quand ; sinon (None, raison).
+    `sources` : articles lus (lien, titre, date) ; à défaut, la fiche (`sources_datees`, puis les adresses de `sources`)."""
+    ecrite = instant(v.get("ecrite_le")) or date_prevue(v)
+    if not ecrite: return None, "fait non prouvé : date d'écriture inconnue"
+    if sources is None:
+        sources = list(v.get("sources_datees") or []) + [{"lien": u} for u in v.get("sources") or [] if isinstance(u, str)]
+    noms, quoi = _noms(v, e), _mots(v.get("titre")) - {m for n in _noms(v, e) for m in n}
+    d_evt = instant((e or {}).get("date_evenement"))
+    raisons = []
+    for s in sources:
+        if not isinstance(s, dict) or not lien_web(s.get("lien")): continue
+        jour_src = date_source(s)
+        if not jour_src: continue
+        age = ecrite.astimezone(UTC).date() - jour_src
+        if not dt.timedelta() <= age <= PREUVE_AGE_MAX:
+            raisons.append(f"source du {jour_src:%d/%m/%Y} pour une vidéo écrite le {ecrite.astimezone(PARIS):%d/%m/%Y}"); continue
+        if d_evt and not -1 <= (jour_src - d_evt.date()).days <= 2:
+            raisons.append(f"source du {jour_src:%d/%m/%Y}, événement du {d_evt:%d/%m/%Y}"); continue
+        texte = f" {normaliser(str(s.get('titre') or '') + ' ' + urlsplit(s['lien']).path.replace('-', ' ').replace('_', ' '))} "
+        if noms and not any(f" {n[-1]} " in texte for n in noms):
+            raisons.append("source datée qui ne nomme personne du sujet"); continue
+        if quoi and len(quoi & set(texte.split())) < min(2, len(quoi)):
+            raisons.append("source datée qui ne reprend pas le fait du titre"); continue
+        return {"lien": s["lien"], "date": jour_src.isoformat(), "titre": str(s.get("titre") or "")[:200]}, ""
+    return None, "fait non prouvé : " + (raisons[0] if raisons else "aucune source datée")
+
+
+def est_actu(v):
+    """Une vidéo qui raconte un fait d'actualité comme vrai (mode actu du rédacteur) ou rattachée à un événement."""
+    return v.get("verite") == "verifiee" or bool(cle(v))
+
+
+DATES_RELIRE = dt.timedelta(hours=6)
+CACHE_DATES = None          # bancs d'essai : autre fichier de cache des dates
+
+
+_HOTES_CLIPS = ("tiktok.com", "instagram.com", "x.com", "twitter.com", "youtube.com", "youtu.be", "twitch.tv",
+                "reddit.com", "redd.it", "facebook.com", "threads.net", "bsky.app", "kick.com", "streamable.com")
+
+
+def _article(lien):
+    """Une adresse d'article (preuve écrite), pas celle d'un clip de réseau social."""
+    try: h = (urlsplit(str(lien)).hostname or "").lower()
+    except ValueError: return False
+    return bool(h) and not any(h == x or h.endswith("." + x) for x in _HOTES_CLIPS)
+
+
+def mode_fait():
+    """« observer » : le défaut est noté sans jeter (rejeu montré avant application) ; « strict » (défaut) : il jette."""
+    from . import config
+    try:
+        import yaml
+        c = yaml.safe_load((config.RACINE / "cerveau.yaml").read_text()) or {}
+        return str((c.get("publication") or {}).get("fait_prouve") or "strict").lower()
+    except Exception:
+        return "strict"
+
+
+def est_actualite(v):
+    """La règle des 48 h ne vaut que pour l'actualité (Chef, 19/12) : thème marqué « actualite », événement rattaché ou
+    moment fort. Une histoire vraie ancienne reste permise ailleurs."""
+    from . import config
+    th = (config.themes().get(v.get("theme")) or {}) if v.get("theme") else {}
+    return bool(th.get("actualite") or cle(v) or v.get("express"))
+
+
+def date_page(html):
+    """Date de publication déclarée par la page (métadonnées lues par trafilatura/htmldate, Apache-2.0)."""
+    try:
+        import trafilatura
+        d = getattr(trafilatura.extract_metadata(html), "date", None)
+        return dt.date.fromisoformat(str(d)[:10]) if d else None
+    except Exception:
+        return None
+
+
+def _lire_page(lien):
+    import urllib.request
+    req = urllib.request.Request(lien, headers={"User-Agent": "Mozilla/5.0 (compatible)"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read(800_000).decode("utf-8", "replace")
+
+
+def dater(sources, racine=None, lire=None, maintenant=None):
+    """Complète la date des sources qui n'en ont ni du collecteur ni dans l'adresse, en lisant la page (cache
+    data/analyse/dates_sources.json). → (sources datées, illisibles) : une page injoignable n'est jamais une preuve
+    d'ancienneté, on la relit plus tard."""
+    from . import config
+    lire = lire or _lire_page
+    maintenant = maintenant or dt.datetime.now(UTC)
+    f = Path(racine or config.RACINE) / "data" / "analyse" / "dates_sources.json" if racine or not CACHE_DATES else CACHE_DATES
+    try: cache = json.loads(f.read_text())
+    except (OSError, ValueError): cache = {}
+    sorties, illisibles, change = [], [], False
+    for s in sources:
+        s = dict(s)
+        if not date_source(s) and lien_web(s.get("lien")):
+            c = cache.get(s["lien"]) or {}
+            if c.get("date"): s["date"] = c["date"]
+            elif not c or maintenant - (instant(c.get("lu")) or maintenant) > DATES_RELIRE:
+                try:
+                    d = date_page(lire(s["lien"]))
+                    cache[s["lien"]] = {"date": d.isoformat() if d else None, "lu": maintenant.isoformat(timespec="minutes")}
+                    change = True
+                    if d: s["date"] = d.isoformat()
+                except Exception:
+                    illisibles.append(s["lien"])
+        sorties.append(s)
+    if change:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(cache, ensure_ascii=False, indent=1) + "\n")
+    return sorties, illisibles
+
+
+def verifier_fait(v, racine=None, lire=None):
+    """Motif « fait non prouvé : … » si une actualité n'a aucune source datée qui confirme qui, quoi et quand ; "" sinon
+    (ou si une page n'a pas pu être lue : on rejuge au passage suivant, jamais un rejet sur une panne)."""
+    if not est_actualite(v): return ""
+    from . import config
+    e = next((x for x in catalogue(racine or config.RACINE).get("evenements") or []
+              if isinstance(x, dict) and cle(v) and cle(x) == cle(v)), None)
+    vus, brutes = set(), []
+    for s in list(v.get("sources_datees") or []) + [{"lien": u} for u in v.get("sources") or [] if isinstance(u, str)]:
+        if isinstance(s, dict) and s.get("lien") not in vus and _article(s.get("lien")):
+            vus.add(s.get("lien")); brutes.append(s)
+    sources, illisibles = dater(brutes, racine, lire)
+    preuve, motif = preuve_fait(v, e, sources)
+    if preuve: return ""
+    return "" if illisibles else motif

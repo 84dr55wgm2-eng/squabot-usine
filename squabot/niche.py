@@ -264,6 +264,7 @@ CLES_THEME = {   # clé d'un thème → (obligatoire pour un thème en service ?
     "resume": (True, "une ligne : ce que la chaîne raconte (consignes privées ⟦chaines⟧)"),
     "groupe": (True, "rangement"), "icone": (True, "icône"), "couleur": (True, "couleur de la niche"),
     "niveau": (True, "tout-public, mature ou adulte"), "verite": (True, "vérifiée ou virale"),
+    "actualite": (False, "actualité : une source datée de moins de 48 h confirme le fait (absent = pas d'actualité)"),
     "ton": (True, "ton d'écriture"), "densite": (True, "densité de plans"), "mots_cles": (True, "veille"),
     "radar": (True, "requêtes du radar des tendances et de la bible de montage"),
     "sources": (True, "sources de la veille"), "categories_x": (True, "catégories de veille 𝕏 acceptées"),
