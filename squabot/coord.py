@@ -17,6 +17,8 @@ REGISTRE = ("organisation", "FILE-TRAVAIL.md")
 CANAUX = ("organisation", "annuaire-canaux.json")
 ETAT = ("organisation", "coord-etat.json")
 GARANTIE = ("data", "analyse", "garantie.json")
+FILS = ("organisation", "fils-cible.json")     # FILS-CIBLE-1812@1 : fils permanents et « à la demande »
+SILENCE = dt.timedelta(hours=24)
 GUICHETS = (1, 2, 4)
 CIBLES_CHAT = {"rapide": 3, "profond": 2}               # Chat : 3 rapides + 2 profondes prenables
 SANS_HISTOIRE = dt.timedelta(minutes=5)
@@ -135,9 +137,10 @@ def _classe(c):
     return int(m.group(1)) if m else None
 
 
-def calculer(cs, ev, maintenant, etat, canaux=None, garantie=None):
+def calculer(cs, ev, maintenant, etat, canaux=None, garantie=None, fils_cible=None):
     """Les six décisions sur l'état courant. `etat` (mémoire entre passages) est mis à jour en place."""
-    canaux = canaux or {}
+    canaux = canaux or {}; fils_cible = fils_cible or {}
+    demande = {f.get("membre") or f.get("fil") for f in fils_cible.get("a_la_demande") or []}
     maintenant = _t(maintenant)
     vu = etat.setdefault("vu", {}); prises = etat.setdefault("prises", []); durees = etat.setdefault("durees", {})
     for c in cs:
@@ -205,7 +208,7 @@ def calculer(cs, ev, maintenant, etat, canaux=None, garantie=None):
         pretes = sorted([c for c in l if eff[c["id"]][0] == "PRÊT"], key=rang)
         bloq = [c for c in l if eff[c["id"]][0] == "BLOQUÉ"]
         en_retard = []
-        if not encours:                                  # une carte active par IA : pas de relance pendant une prise
+        if not encours and nom not in demande:           # une carte active par IA ; un fil à la demande n'est jamais relancé
             for c in pretes:
                 ref = eff[c["id"]][1] or _t(vu[c["id"]]["depuis"])
                 if maintenant - ref >= seuil:
@@ -215,6 +218,7 @@ def calculer(cs, ev, maintenant, etat, canaux=None, garantie=None):
                     break                                   # un seul signal à la fois par membre
         if encours: e, motif = "TRAVAIL", ""
         elif en_retard: e, motif = "INACTIF_ANORMAL", f"{en_retard[0]['id']} prête, aucune prise"
+        elif nom in demande: e, motif = "À LA DEMANDE", ""
         elif pretes: e, motif = "INCONNU", f"prise attendue sous {int(seuil.total_seconds() // 60)} min"
         elif bloq: e, motif = "BLOQUE", bloq[0]["detail"][:80]
         else: e, motif = "REPOS_SAIN", ""
@@ -295,7 +299,18 @@ def calculer(cs, ev, maintenant, etat, canaux=None, garantie=None):
                                              for e in reversed(l) if e["sorte"] == "livre"), None)}
             for k, l in sorted(fils.items())]
     for k in [k for k in etat.get("propositions", {}) if k not in actives]: etat["propositions"].pop(k)
-    return {"calcule_a_utc": _iso(maintenant), "membres": membres, "propositions": props, "missions": missions, "fils": fils,
+    equipe = []
+    for mode, cle in (("permanent", "permanents"), ("à la demande", "a_la_demande")):
+        for f in fils_cible.get(cle) or []:
+            qui = f.get("membre") or f.get("fil")
+            t = [e["t"] for e in ev if e["membre"] == qui]
+            der = max(t) if t else None
+            et = ("À LA DEMANDE" if mode != "permanent" else
+                  "ACTIF" if der and maintenant - der <= SILENCE else "SANS NOUVELLES")
+            equipe.append({"fil": f.get("fil") or qui, "ia": f.get("ia", ""), "role": f.get("role", ""), "mode": mode,
+                           "reveil": f.get("reveil", ""), "livraison": f.get("livraison", ""), "etat": et,
+                           "dernier_evenement_utc": _iso(der) if der else None})
+    return {"calcule_a_utc": _iso(maintenant), "membres": membres, "propositions": props, "missions": missions, "fils": fils, "equipe": equipe,
             "metronome": {"gel": gel, "motif": motif, "masters_jury": jury},
             "prochain_creneau_a_risque": trous[0] if trous else None,
             "cap_p0": [c["id"] for c in p0], "cap_motif": cap_motif}
@@ -357,6 +372,12 @@ def markdown(r):
         der = (m["derniere_livraison"] or {}).get("id") or "—"
         l.append(f"| {c(m['id'])} | {c(m['role'])} | {c(m['entree'].get('canal'))} | {c(e)} | "
                  f"{c((m['carte'] or {}).get('id') or '—')} | {c(m['prochaine_carte'] or '—')} | {c(der)} |")
+    if r.get("equipe"):
+        l += ["", "## Équipe cible (fils permanents et à la demande)", "",
+              "| Fil | IA | Rôle | Mode | Réveil | Livraison | État |", "|---|---|---|---|---|---|---|"]
+        for x in r["equipe"]:
+            l.append(f"| {c(x['fil'])} | {c(x['ia'])} | {c(x['role'])} | {c(x['mode'])} | {c(x['reveil'])} | "
+                     f"{c(x['livraison'])} | {c(x['etat'])} |")
     if r.get("fils"):
         l += ["", "## Continuité par fil", "",
               "| Fil | Dernière lecture réussie (heure · ID · commentaire) | Destinataire réel de la dernière livraison (fil · commentaire · ID) |",
@@ -398,7 +419,7 @@ def rendre(racine=None, maintenant=None, evenements=None, guichets=None):
     avant_etat = json.dumps(etat, sort_keys=True)
     brut = reg.read_bytes()
     r = calculer(cartes(brut.decode()), evenements or [], maintenant, etat, _lire_json(racine.joinpath(*CANAUX), {}),
-                 _lire_json(racine.joinpath(*GARANTIE), None))
+                 _lire_json(racine.joinpath(*GARANTIE), None), _lire_json(racine.joinpath(*FILS), None))
     doc = {"schema": SCHEMA, "revision_registre": hashlib.sha1(brut).hexdigest()[:12], **r}
     org = reg.parent
     non_lus = {k: v for k, v in (guichets or {}).items() if v != "lu"}

@@ -306,3 +306,29 @@ def test_continuite_par_fil_et_etat_non_certifie(tmp_path):
     js = json.loads((org / "annuaire.json").read_text())
     assert js["membres"] == [] and js["propositions"] == [] and js["fiable_a_utc"] is None
     assert "INACTIF" not in (org / "ANNUAIRE.md").read_text()
+
+
+def test_fils_cible_a_la_demande_jamais_inactif(tmp_path):
+    """FILS-CIBLE-1812@1 (Chat, PR 4 #7855246159) : le registre des fils (rôle, réveil, livraison, permanent ou à la
+    demande) est lu par le coordinateur ; un fil « à la demande » n'est jamais signalé inactif ni relancé."""
+    org = tmp_path / "organisation"; org.mkdir()
+    (org / "FILE-TRAVAIL.md").write_text(REG + "| DA-1 | Chat DA · direction artistique | PRÊT | avis |\n")
+    fils = {"permanents": [{"ia": "Chat", "fil": "Chat RELAIS", "membre": "Chat", "role": "relais",
+                            "reveil": "PR 4", "livraison": "PR 1"},
+                           {"ia": "Dot", "fil": "Dot", "membre": "Dot", "role": "coordination",
+                            "reveil": "PR 2", "livraison": "PR 2"}],
+            "a_la_demande": [{"ia": "Chat", "fil": "Chat DA", "membre": "Chat DA", "role": "direction artistique",
+                              "reveil": "message de Squa", "livraison": "PR 1"}]}
+    (org / "fils-cible.json").write_text(json.dumps(fils))
+    ev = [{"t": m(0), "membre": "Chat DA", "id": "DA-1", "sorte": "signal"},
+          {"t": m(10), "membre": "Dot", "id": "C-1", "sorte": "progres"}]
+    js = coord.rendre(tmp_path, maintenant=m(120), evenements=ev)["resultat"]
+    da = {x["id"]: x for x in js["membres"]}["Chat DA"]
+    assert da["etat"] == "À LA DEMANDE"
+    assert not [p for p in js["propositions"] if p.get("membre") == "Chat DA"]
+    eq = {f["fil"]: f for f in js["equipe"]}
+    assert eq["Chat DA"]["mode"] == "à la demande" and eq["Chat DA"]["etat"] == "À LA DEMANDE"
+    assert eq["Dot"]["etat"] == "ACTIF" and eq["Dot"]["dernier_evenement_utc"] == "2026-12-18T05:10Z"
+    assert eq["Chat RELAIS"]["etat"] == "SANS NOUVELLES" and eq["Chat RELAIS"]["reveil"] == "PR 4"
+    md = (org / "ANNUAIRE.md").read_text()
+    assert "## Équipe cible" in md and "| Chat DA | Chat | direction artistique | à la demande |" in md
