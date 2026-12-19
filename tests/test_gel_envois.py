@@ -18,3 +18,22 @@ def test_envoi_gele_bloque_envoi_et_reprogrammation(monkeypatch, capsys):
     publier.retirer_youtube("c", "yid")                      # le retrait reste permis pendant le gel
     assert appels == ["PUT"]
     assert "envoi gelé" in capsys.readouterr().out
+
+
+def test_retraits_recents_prouves_au_journal(tmp_path, monkeypatch, capsys):
+    """18/12 (Chef, preuve pour Dot) : une vidéo supprimée ou retirée de YouTube dans les 2 derniers jours est cherchée
+    dans la liste authentifiée des envois : « absente » au journal, sinon repassée en privé."""
+    import datetime as dt, json
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    le = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M")
+    for nom, extra in (("a", {"statut": "envoyee", "youtube_id": "Ynew", "supprimee_youtube": "Yold"}),
+                       ("b", {"statut": "rejete", "supprimee_youtube": "Ypresent"})):
+        (tmp_path / nom).mkdir()
+        (tmp_path / nom / "video.json").write_text(json.dumps({"id": nom, "compte": "c", "decisions": [{"le": le}], **extra}))
+    monkeypatch.setattr(publier, "envois_recents", lambda c: [("Ypresent", "t", 3, "public", None)])
+    retire = []
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: retire.append(y))
+    publier.jetees()
+    out = capsys.readouterr().out
+    assert "c : retirée Yold : absente de la liste authentifiée des envois" in out
+    assert "c : retirée Ypresent : encore présente (public), repassée en privé" in out and retire == ["Ypresent"]

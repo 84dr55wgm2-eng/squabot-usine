@@ -172,6 +172,24 @@ def jetees():
         except Exception: continue
         if v.get("statut") == "rejete" and v.get("youtube_id") and not v.get("supprimee_youtube") and v.get("retiree_par") != "createur":
             par_compte.setdefault(v["compte"], []).append((f, v))
+    # 18/12 (Chef, preuve pour Dot) : toute vidéo supprimée ou retirée de YouTube depuis moins de 2 jours est cherchée dans
+    # la liste authentifiée des envois ; encore présente et non privée → repassée en privé
+    seuil = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=2)).isoformat()[:16]
+    retraits = {}
+    for f in VIDEOS.glob("*/video.json"):
+        try: v = json.loads(f.read_text())
+        except Exception: continue
+        if str(((v.get("decisions") or [{}])[-1]).get("le") or "") < seuil: continue
+        for y in {v.get("supprimee_youtube"), v.get("retiree_youtube")} - {None, v.get("youtube_id") if v.get("statut") != "rejete" else None}:
+            retraits.setdefault(v["compte"], set()).add(y)
+    for cid, ys in retraits.items():
+        try: env = {i: (vues, priv) for i, _t, vues, priv, _q in envois_recents(cid)}
+        except Exception as e: print(f"{cid} : liste des envois impossible : {e}", flush=True); continue
+        for y in sorted(ys):
+            if y not in env: print(f"{cid} : retirée {y} : absente de la liste authentifiée des envois", flush=True); continue
+            if env[y][1] == "private": print(f"{cid} : retirée {y} : présente, privée", flush=True); continue
+            try: retirer_youtube(cid, y); print(f"{cid} : retirée {y} : encore présente ({env[y][1]}), repassée en privé", flush=True)
+            except Exception as e: print(f"{cid} : retirée {y} : encore présente, retrait refusé ({e})", flush=True)
     for cid, l in par_compte.items():
         try: env = {i: (vues, priv) for i, _t, vues, priv, _q in envois_recents(cid)}
         except Exception as e: print(f"{cid} : liste des envois impossible : {e}", flush=True); continue
