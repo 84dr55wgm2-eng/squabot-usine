@@ -219,6 +219,25 @@ def famille_de(nom, reg):
     return next((list(v) for f, v in reg.get("familles", {}).items() if n == norm(f)), [])
 
 
+def origine(commentaire, reg):
+    """Identité VÉRIFIÉE (mission SSE-ET-ROUTAGE-1912@1) : l'application GitHub qui a posté (performed_via_github_app,
+    fournie par GitHub, non falsifiable par le texte) croisée avec l'auteur déclaré en ligne 1. Toutes les IA postent
+    sous le même compte : seule l'application distingue les familles. → (verdict, famille_auteur, famille_application)
+    verdict : « compatible » | « contradictoire » | « indeterminee ». Indicatif : jamais une preuve d'identité précise
+    (une application sert plusieurs têtes), jamais un réveil, jamais un blocage tant que le registre ne le demande pas.
+    Registre : {"applications": {"<id>": "FAMILLE", "aucune": "FAMILLE"}}."""
+    apps = reg.get("applications") or {}
+    corps = commentaire.get("body") if isinstance(commentaire, dict) else commentaire
+    app = (commentaire.get("performed_via_github_app") or {}) if isinstance(commentaire, dict) else {}
+    libres = champs_entete(corps)[0]
+    auteur, _ = identite(libres[0] if libres else "", reg)
+    fam_auteur = reg["identites"][auteur].get("famille") if auteur else (norm(libres[0]) if libres and
+                                                                          famille_de(libres[0], reg) else None)
+    fam_app = apps.get(str(app.get("id")) if app.get("id") is not None else "aucune")
+    if not fam_auteur or not fam_app: return "indeterminee", fam_auteur, fam_app
+    return ("compatible" if fam_auteur == fam_app else "contradictoire"), fam_auteur, fam_app
+
+
 def destinataires(valeur, reg, pour_lecture=False):
     """« GEMINI, gemini-boucle / DOT » → (identités dédupliquées dans l'ordre, tous?, erreurs). En lecture, une famille
     s'étend à ses identités ; en réveil, elle est ambiguë (refusée)."""

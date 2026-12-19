@@ -275,3 +275,16 @@ def test_origine_en_ligne_2_ne_coupe_pas_l_en_tete_et_gemini_reveille_par_reveil
     assert g("GEMINI | Q-1912@1 | RÉVEIL: GEMINI | GO | q2\n🔔 Gemini — Q-1912@1")["reveils"] == []      # jamais soi-même
     assert g("GEMINI | Q-1912@1 | REÇU\n🔔 Vert — Q-1912@1")["reveils"] == []                         # un écho ne réveille pas
     assert g("BLEU | Q-1912@1 | RÉVEIL: VERT | GO | q3\nORIGINE: BLEU\n🔔 Vert — Q-1912@1")["reveils"] == ["VERT"]
+
+
+def test_origine_verifiee_par_l_application_qui_poste():
+    """SSE-ET-ROUTAGE-1912@1 : même compte pour toutes les IA ; l'application GitHub distingue les familles. Données
+    fictives : application 11 = ROUGE, sans application = VERT."""
+    reg = copy.deepcopy(REG); reg["applications"] = {"11": "ROUGE", "aucune": "VERT"}
+    o = lambda corps, app=None: salle.origine({"id": 1, "body": corps, "performed_via_github_app": app}, reg)[0]
+    assert o("R1 | M-1912@1 | GO", {"id": 11}) == "compatible"
+    assert o("ROUGE | M-1912@1 | GO", {"id": 11}) == "compatible"               # famille déclarée
+    assert o("VERT | M-1912@1 | GO", {"id": 11}) == "contradictoire"           # se dit VERT, posté par l'appli de ROUGE
+    assert o("VERT | M-1912@1 | GO") == "compatible" and o("R1 | M-1912@1 | GO") == "contradictoire"
+    assert o("INCONNU | M-1912@1 | GO", {"id": 11}) == "indeterminee" and o("R1 | x", {"id": 99}) == "indeterminee"
+    assert salle.origine({"body": "R1 | x"}, REG)[0] == "indeterminee"          # registre sans applications
