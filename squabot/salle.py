@@ -222,20 +222,30 @@ def famille_de(nom, reg):
 def origine(commentaire, reg):
     """Identité VÉRIFIÉE (mission SSE-ET-ROUTAGE-1912@1) : l'application GitHub qui a posté (performed_via_github_app,
     fournie par GitHub, non falsifiable par le texte) croisée avec l'auteur déclaré en ligne 1. Toutes les IA postent
-    sous le même compte : seule l'application distingue les familles. → (verdict, famille_auteur, famille_application)
-    verdict : « compatible » | « contradictoire » | « indeterminee ». Indicatif : jamais une preuve d'identité précise
-    (une application sert plusieurs têtes), jamais un réveil, jamais un blocage tant que le registre ne le demande pas.
-    Registre : {"applications": {"<id>": "FAMILLE", "aucune": "FAMILLE"}}."""
-    apps = reg.get("applications") or {}
+    sous le même compte : seule l'application distingue les familles, jamais le fil (une application sert plusieurs
+    têtes). → (verdict, famille_auteur, famille_application), verdict :
+      « compatible »      application connue de la famille déclarée ;
+      « relais-declare »  application d'une autre famille, mais le texte (3 premières lignes) dit « relayé par » elle ;
+      « contradictoire »  application d'une autre famille, sans relais déclaré : anomalie à signaler ;
+      « indeterminee »    application absente ou nulle (contre-test de Chat #7862951260 : nulle ne prouve ni Squa ni
+                          Gemini), inconnue, ou auteur non reconnu.
+    Indicatif : jamais un réveil, jamais un blocage. Registre : {"applications": {"<id>": "FAMILLE"}}."""
+    apps = {k: v for k, v in (reg.get("applications") or {}).items() if str(k).isdigit()}
     corps = commentaire.get("body") if isinstance(commentaire, dict) else commentaire
     app = (commentaire.get("performed_via_github_app") or {}) if isinstance(commentaire, dict) else {}
     libres = champs_entete(corps)[0]
     auteur, _ = identite(libres[0] if libres else "", reg)
     fam_auteur = reg["identites"][auteur].get("famille") if auteur else (norm(libres[0]) if libres and
                                                                           famille_de(libres[0], reg) else None)
-    fam_app = apps.get(str(app.get("id")) if app.get("id") is not None else "aucune")
+    fam_app = apps.get(str(app.get("id"))) if app.get("id") is not None else None
     if not fam_auteur or not fam_app: return "indeterminee", fam_auteur, fam_app
-    return ("compatible" if fam_auteur == fam_app else "contradictoire"), fam_auteur, fam_app
+    if fam_auteur == fam_app: return "compatible", fam_auteur, fam_app
+    tete = norm(" ".join(str(corps or "").split("\n")[:3]))
+    noms = [norm(fam_app)] + [norm(n) for k in reg.get("familles", {}).get(fam_app, [])
+                              for n in [k] + reg["identites"].get(k, {}).get("alias", [])]
+    if re.search(r"RELAY|RELAIS", tete) and any(re.search(r"\b" + re.escape(n) + r"\b", tete) for n in noms if n):
+        return "relais-declare", fam_auteur, fam_app
+    return "contradictoire", fam_auteur, fam_app
 
 
 def destinataires(valeur, reg, pour_lecture=False):

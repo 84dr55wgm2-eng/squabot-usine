@@ -103,3 +103,18 @@ console.log("ref ok");
   assert.deepEqual(sub.result, {});
   console.log("SSE : essai isolé ok");
 }
+
+// 19/12 (CONTROLE-ROUTAGE-1912@1) : la cloche exacte est ajoutée au gabarit sortant pour chaque RÉVEIL nommé
+{
+  const { cloches } = await import("../cloudflare/mcp.js");
+  const t = "GEMINI | SSE-1912@1 | ACTION | POUR: CLAUDE-DUET,CHAT | k\nORIGINE: GEMINI-CHAT\nRÉVEIL: CLAUDE-DUET, DOT, GEMINI, CHAT\n\ntexte";
+  const c = cloches(t).split("\n");
+  assert.deepEqual(c.slice(0, 5), ["GEMINI | SSE-1912@1 | ACTION | POUR: CLAUDE-DUET,CHAT | k", "ORIGINE: GEMINI-CHAT",
+    "RÉVEIL: CLAUDE-DUET, DOT, GEMINI, CHAT", "🔔 Claude-Duet — SSE-1912@1", "🔔 Dot — SSE-1912@1"]);
+  assert.equal(cloches(cloches(t)), cloches(t));                                              // idempotent
+  assert.equal(cloches("GEMINI | SSE-1912@1 | INFO | POUR: TOUS | k\ntexte"), "GEMINI | SSE-1912@1 | INFO | POUR: TOUS | k\ntexte");
+  assert.equal(cloches("GEMINI | sans id | RÉVEIL: DOT\nx"), "GEMINI | sans id | RÉVEIL: DOT\nx");   // pas d'ID : rien
+  const deja = "GEMINI | A-1912@1 | RÉVEIL: DUET | k\n🔔 Claude-Duet — A-1912@1\nx";
+  assert.equal(cloches(deja), deja);
+  console.log("cloches : gabarit sortant ok");
+}

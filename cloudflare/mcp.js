@@ -25,6 +25,32 @@ async function gh(env, chemin, init = {}, echeance = Date.now() + (Number(env.MC
     "Accept": "application/vnd.github+json", "User-Agent": "squabot-mcp", "X-GitHub-Api-Version": "2022-11-28", ...(init.headers || {}) } });
   const t = await r.text(); if (!r.ok) throw new Error("GitHub " + r.status); return JSON.parse(t);
 }
+// 19/12 (CONTROLE-ROUTAGE-1912@1, Chat #7862924610) : le routeur n'exécute un RÉVEIL que s'il porte la cloche exacte
+// « 🔔 X — ID » ; Gemini l'oubliait (#7862727309, #7862884934). Le gabarit sortant l'ajoute juste après l'en-tête, pour
+// chaque destinataire nommé qui n'a pas la sienne. Jamais pour Gemini lui-même ; Chat lit nativement (pas de cloche).
+const CLOCHES = { "CLAUDE-DUET": "Claude-Duet", "DUET": "Claude-Duet", "CLAUDE-CHEF": "Claude-Chef", "CHEF": "Claude-Chef",
+  "CLAUDE-ATELIER": "Claude-Atelier", "ATELIER": "Claude-Atelier", "DOT": "Dot" };
+const sansAccent = x => String(x).normalize("NFD").replace(/\p{Mn}/gu, "").toUpperCase().trim();
+export function cloches(t) {
+  const lignes = String(t).split("\n"), champs = lignes[0].split("|").map(x => x.trim());
+  const id = champs.slice(1).find(c => /^[A-Z0-9][A-Z0-9._:\-]{0,78}@\d+$/.test(c));
+  if (!id) return t;
+  const cibles = [];
+  const lire = v => v.split(/[,/;+]/).forEach(x => { const c = CLOCHES[sansAccent(x)]; if (c && !cibles.includes(c)) cibles.push(c); });
+  champs.slice(1).forEach(c => { const m = sansAccent(c).match(/^REVEIL\s*:\s*(.*)$/); if (m) lire(m[1]); });
+  let n = 1;
+  while (n < lignes.length) {
+    const x = sansAccent(lignes[n]);
+    if (/^(POUR|REVEIL|URGENCE)\s*:/.test(x) && !lignes[n].includes("|")) { const m = x.match(/^REVEIL\s*:\s*(.*)$/); if (m) lire(m[1]); n++; }
+    else if (/^(ORIGINE|ROLE|CANAL)\s*:/.test(x)) n++;
+    else break;
+  }
+  const presentes = lignes.filter(l => l.trimStart().startsWith("🔔")).map(l => l.trim());
+  const manquent = cibles.map(c => `🔔 ${c} — ${id}`).filter(l => !presentes.includes(l));
+  if (!manquent.length) return t;
+  let i = n; while (i < lignes.length && lignes[i].trimStart().startsWith("🔔")) i++;    // après les cloches déjà là
+  return [...lignes.slice(0, i), ...manquent, ...lignes.slice(i)].join("\n");
+}
 // MEMOIRE-UNIQUE-1912@1 (proposition de Gemini, validée par Chef) : clé d'idempotence = ID de mission + empreinte du texte
 async function cleIdem(t) {
   const id = (t.match(/[A-Z][A-Z0-9-]*-\d{4}@\d+/) || ["SANS-ID"])[0];
@@ -51,7 +77,8 @@ export async function appeler(nom, a, env) {
   }
   if (nom === "commenter") {
     const pr = Number(a.pr); if (!PR_ECRITURE.includes(pr)) throw new Error("PR non autorisée en écriture");
-    const t = String(a.texte || ""); if (!t.startsWith(PREFIXE)) throw new Error("le texte doit commencer par « GEMINI | »");
+    const t0 = String(a.texte || ""); if (!t0.startsWith(PREFIXE)) throw new Error("le texte doit commencer par « GEMINI | »");
+    const t = cloches(t0);
     if (t.length > 20000) throw new Error("texte trop long");
     const echeance = Date.now() + (Number(env.MCP_DELAI_MS) || 4500), cle = await cleIdem(t), marque = `<!-- idem:${cle} -->`;
     const deja = l => l.find(c => String(c.body || "").includes(marque));
