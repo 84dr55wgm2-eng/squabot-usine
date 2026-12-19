@@ -12,6 +12,9 @@ const OUTILS = [
     inputSchema: { type: "object", properties: { pr: { type: "integer", enum: PR_ECRITURE }, texte: { type: "string", maxLength: 20000 } }, required: ["pr", "texte"] } },
   { name: "lire_fichier", description: "Lit un fichier texte du dépôt Squabot (lecture seule) ; ref = branche ou commit, main par défaut.",
     inputSchema: { type: "object", properties: { chemin: { type: "string" }, ref: { type: "string" } }, required: ["chemin"] } },
+  // 19/12 (SSE-ET-ROUTAGE-1912@1, demande de Gemini) : un seul appel au réveil au lieu de trois
+  { name: "bilan_rapide", description: "En-tête de memoire/commun/ETAT.md (version, 40 lignes) + commentaires de la PR 4 postés après un ID donné (ligne 1 seulement).",
+    inputSchema: { type: "object", properties: { depuis_id: { type: "integer", description: "ID du dernier commentaire déjà lu, facultatif" }, nombre: { type: "integer", minimum: 1, maximum: 30 } } } },
 ];
 function egal(a, b) { a = String(a || ""); b = String(b || ""); let d = a.length ^ b.length;
   for (let i = 0; i < Math.min(a.length, b.length); i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return !d && b.length >= 32; }
@@ -75,14 +78,52 @@ export async function appeler(nom, a, env) {
     const txt = new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g, "")), c => c.charCodeAt(0)));
     return txt.length > 60000 ? txt.slice(0, 60000) + "\n…(tronqué à 60 000 caractères)" : txt;
   }
+  if (nom === "bilan_rapide") {
+    const echeance = Date.now() + (Number(env.MCP_DELAI_MS) || 4500), apres = Number(a.depuis_id) || 0;
+    const n = Math.min(Math.max(Number(a.nombre) || 15, 1), 30);
+    const [f, l] = await Promise.all([gh(env, "/contents/memoire/commun/ETAT.md?ref=main", {}, echeance), derniers(env, 4, echeance)]);
+    const etat = new TextDecoder().decode(Uint8Array.from(atob(String(f.content || "").replace(/\n/g, "")), c => c.charCodeAt(0)));
+    const neufs = l.filter(c => Number(c.id) > apres).slice(-n)
+      .map(c => `#${c.id} · ${c.created_at} · ${String(c.body || "").split("\n")[0].slice(0, 200)}`);
+    return "ETAT.md (main) :\n" + etat.split("\n").slice(0, 40).join("\n") + "\n\nPR 4 après #" + apres + " :\n"
+      + (neufs.join("\n") || "(rien de neuf)");
+  }
   throw new Error("outil inconnu");
+}
+// ── ESSAI SSE (SSE-ET-ROUTAGE-1912@1) : l'appli Gemini ouvre-t-elle et garde-t-elle un flux GET au repos, et démarre-
+// t-elle un tour seule sur notifications/resources/updated ? Route isolée /mcp/<secret>/essai ; la route de service
+// ne change pas (GET = 405, juste journalisé) sauf si MCP_SSE = "1". Le journal ne contient jamais de texte.
+const flux = new Set();   // flux SSE ouverts DANS CETTE INSTANCE (un Worker peut en avoir plusieurs : essai indicatif)
+const RESSOURCE = { uri: "squabot://pr4", name: "salle commune PR 4", mimeType: "text/plain" };
+function ouvrirFlux(duree) {
+  const enc = new TextEncoder(); let ctrl, minuteur, fin;
+  const corps = new ReadableStream({
+    start(c) {
+      ctrl = c; flux.add(c); c.enqueue(enc.encode(": flux ouvert\n\n"));
+      minuteur = setInterval(() => { try { c.enqueue(enc.encode(": ping\n\n")); } catch { clearInterval(minuteur); } }, 15000);
+      fin = setTimeout(() => { clearInterval(minuteur); flux.delete(c); try { c.close(); } catch {} }, duree);
+    },
+    cancel() { clearInterval(minuteur); clearTimeout(fin); flux.delete(ctrl); console.log(JSON.stringify({ sse: "ferme-par-le-client" })); },
+  });
+  return new Response(corps, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
+}
+export function sonner() {   // pousse notifications/resources/updated sur tous les flux ouverts de l'instance
+  const m = new TextEncoder().encode("event: message\ndata: " + JSON.stringify({ jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri: RESSOURCE.uri } }) + "\n\n");
+  let n = 0; for (const c of [...flux]) { try { c.enqueue(m); n++; } catch { flux.delete(c); } }
+  return n;
 }
 const vus = new Map();  // limite de débit simple, par instance : 60 requêtes / minute
 function tropVite() { const m = Math.floor(Date.now() / 60000); const n = (vus.get(m) || 0) + 1; vus.clear(); vus.set(m, n); return n > 60; }
 export async function repondre(msg, env) {
   const { id, method, params = {} } = msg || {};
   const ok = result => ({ jsonrpc: "2.0", id, result }), err = (code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
-  if (method === "initialize") return ok({ protocolVersion: params.protocolVersion || "2025-06-18", capabilities: { tools: {} },
+  if (env._sse) {                                     // route d'essai : ressources avec abonnement
+    if (method === "resources/list") return ok({ resources: [RESSOURCE] });
+    if (method === "resources/read") return ok({ contents: [{ uri: RESSOURCE.uri, mimeType: "text/plain", text: await appeler("bilan_rapide", {}, env).catch(e => "Refusé : " + e.message) }] });
+    if (method === "resources/subscribe" || method === "resources/unsubscribe") { console.log(JSON.stringify({ sse: method })); return ok({}); }
+  }
+  if (method === "initialize") return ok({ protocolVersion: params.protocolVersion || "2025-06-18",
+    capabilities: env._sse ? { tools: {}, resources: { subscribe: true, listChanged: false } } : { tools: {} },
     serverInfo: { name: "squabot-mcp", version: "1.0.0" }, instructions: "Outils Squabot pour Gemini : lire les PR 1, 2 et 4, répondre sur la PR 1 ou 4 avec « GEMINI | », lire un fichier (main ou ref)." });
   if (method === "tools/list") return ok({ tools: OUTILS });
   if (method === "tools/call") {
@@ -95,13 +136,24 @@ export async function repondre(msg, env) {
 }
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url), m = url.pathname.match(/^\/mcp\/([A-Za-z0-9_-]+)\/?$/);
+    const url = new URL(req.url), m = url.pathname.match(/^\/mcp\/([A-Za-z0-9_-]+)(\/essai(?:\/sonner)?)?\/?$/);
     if (!m || !egal(m[1], env.MCP_SECRET)) return new Response("introuvable", { status: 404 });
-    if (req.method === "GET") return new Response("méthode non permise", { status: 405, headers: { "Allow": "POST" } });
+    const essai = Boolean(m[2]) || env.MCP_SSE === "1";
+    if (req.method === "GET") {
+      // ce que l'appli demande au repos : la preuve décisive de l'essai (aucune donnée personnelle, aucun texte)
+      console.log(JSON.stringify({ get: m[2] || "service", sse_demande: /event-stream/.test(req.headers.get("Accept") || ""),
+        agent: String(req.headers.get("User-Agent") || "").split(/[\s/]/)[0].slice(0, 40), session: Boolean(req.headers.get("Mcp-Session-Id")) }));
+      if (!essai) return new Response("méthode non permise", { status: 405, headers: { "Allow": "POST" } });
+      return ouvrirFlux(Math.min(Number(env.MCP_SSE_MS) || 300000, 300000));
+    }
+    if (m[2] === "/essai/sonner" && req.method === "POST") {
+      const n = sonner(); console.log(JSON.stringify({ sse: "sonner", flux: n })); return Response.json({ flux_notifies: n });
+    }
     if (req.method !== "POST") return new Response(null, { status: 405 });
     if (tropVite()) return new Response("trop de requêtes", { status: 429 });
     let corps; try { corps = await req.json(); } catch { return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON invalide" } }, { status: 400 }); }
-    const lot = Array.isArray(corps), rep = (await Promise.all((lot ? corps : [corps]).map(x => repondre(x, env)))).filter(Boolean);
+    const e2 = essai ? { ...env, _sse: true } : env;
+    const lot = Array.isArray(corps), rep = (await Promise.all((lot ? corps : [corps]).map(x => repondre(x, e2)))).filter(Boolean);
     console.log(JSON.stringify({ methodes: (lot ? corps : [corps]).map(x => x && x.method), outil: !lot && corps.params && corps.params.name }));
     if (!rep.length) return new Response(null, { status: 202 });
     return Response.json(lot ? rep : rep[0], { headers: { "Cache-Control": "no-store" } });
