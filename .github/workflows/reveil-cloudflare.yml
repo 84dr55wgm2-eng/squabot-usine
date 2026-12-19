@@ -33,14 +33,15 @@ jobs:
             --data "$(python3 -c 'import json,os;print(json.dumps({"name":"TIKTOK_CLIENT_KEY","text":os.environ["TTK"],"type":"secret_text"}))')" | head -c 200; echo; fi
           echo "== empreinte du code"; curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data "{\"name\":\"APP_CODE_SHA\",\"text\":\"$SHA\",\"type\":\"secret_text\"}" | head -c 200; echo
+          SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print((json.load(sys.stdin).get('result') or {}).get('subdomain') or 'squabot-reveil-sq')")
           echo "== sous-domaine"; curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" \
-            -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data '{"subdomain":"squabot-reveil-'"${COMPTE:0:6}"'"}' | head -c 300; echo
+            -H "Authorization: Bearer $T" -H "Content-Type: application/json" --data "{\"subdomain\":\"$SUB\"}" | head -c 300; echo
           echo "== adresse"; curl -s "https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/subdomain" -H "Authorization: Bearer $T" | python3 -c "import json,sys;print('ADRESSE https://squabot-reveil.'+json.load(sys.stdin)['result']['subdomain']+'.workers.dev')"
           echo "== minuteur"; curl -s -X PUT "$U/schedules" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data '[{"cron":"*/15 * * * *"}]' | head -c 300; echo
           echo "== adresse publique du script"; curl -s -X POST "$U/subdomain" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data '{"enabled":true,"previews_enabled":false}' | head -c 300; echo
-          echo "== test"; sleep 20; sleep 5; A="https://squabot-reveil.squabot-reveil-${COMPTE:0:6}.workers.dev"
+          echo "== test"; sleep 20; sleep 5; A="https://squabot-reveil.$SUB.workers.dev"
           curl -s "$A"; echo; curl -s -X POST "$A/decision" -d '{"code":"FAUX","id":"test-x","action":"valider"}' -w " HTTP %{http_code}\n"
       - name: Vérifier la page iPhone (05/12)
         run: |
