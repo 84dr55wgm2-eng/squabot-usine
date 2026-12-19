@@ -150,3 +150,25 @@ def test_file_atelier_garde_les_lignes_de_relais():
         assert t.count(relais) == 1 and "X-1912@1" in t and "(aucun ordre)" not in t
     t2 = salle.inserer_file(salle.inserer_file("# ÉTAT\n", vide).replace("<!-- /FILE ATELIER -->", relais + "\n<!-- /FILE ATELIER -->"), vide)
     assert relais in t2 and "(aucun ordre)" not in t2
+
+
+def test_doublons_sans_faux_positifs_de_statut():
+    """19/12 (Gemini, PR 4 #7861879005 : « 14 faux positifs sur 15 paires » ; rejoué sur salle.json : 10 groupes faux sur
+    11) : un mot de statut en majuscules (DEMANDE, CONTRE-AVIS, DÉCISION, AVIS, TEST…) était pris pour une clé
+    d'idempotence, et toutes les missions qui le portaient devenaient « doublons ». Un doublon = même corps, ou même
+    marque idem, ou même clé réelle (minuscules) sur la MÊME mission."""
+    from squabot import salle
+    reels = ["CLAUDE | ETAGES-1712@1 | DEMANDE | Faire descendre", "CLAUDE | BOUCLE-V1-1712@1 | DEMANDE | Contre-avis",
+             "DOT | BOUCLE-V1-1712@1 | CONTRE-AVIS | Garder l'intérim", "DOT | REGLE-SOURCES-1712@1 | CONTRE-AVIS",
+             "RELAIS-GEMINI | TRAVAIL-SOURCES-1812@1 | TRAVAIL | fait", "RELAIS-GEMINI | DIALOGUE-CAP-1812@1 | TRAVAIL | fait",
+             "Dot | PHENIX-DOT-1812@2 | AVIS", "Dot | AUDIT-4PORTES-DOT-1812@1 | AVIS",
+             "CLAUDE-DUET | RELAIS-TEST-A-1912@1 | POUR: GEMINI | TEST | relais-a-1",
+             "CHAT | AUTONOMIE-GEMINI-1912@1 | POUR: GEMINI | RÉVEIL: GEMINI | TEST | autonomie-1",
+             "CHAT | DOUBLON-ROUTEUR-1912@1 | CONTRE-AVIS | source PR4 #7861739132 | revue-ebbc6aa4-1912",
+             "CHAT | ROUTEUR-UNIQUE-1912@1 | CONTRE-AVIS | source PR4 #7861939968 | revue-routeur-1912"]
+    lignes = [(4, f"2026-12-19T05:{k:02d}:00Z", c + f"\ncorps {k}", 100 + k) for k, c in enumerate(reels)]
+    assert salle.alertes(lignes, {})["doublons"] == []
+    vrais = lignes + [(4, "t", "🔔 Dot — TRANSPORT-DOT-1912@1", 201), (4, "t", "🔔 Dot — TRANSPORT-DOT-1912@1", 202),
+                      (4, "t", "CHAT | X-1912@1 | LIVRÉ | cle-x-1\nun", 203), (4, "t", "CHAT | X-1912@1 | LIVRÉ | cle-x-1\ndeux", 204),
+                      (4, "t", "GEMINI | Y-1912@1 | a\n<!-- idem:Y-1912@1:ab12 -->", 205), (4, "t", "GEMINI | Y-1912@1 | b\n<!-- idem:Y-1912@1:ab12 -->", 206)]
+    assert salle.alertes(vrais, {})["doublons"] == [[201, 202], [203, 204], [205, 206]]

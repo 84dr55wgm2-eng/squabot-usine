@@ -22,7 +22,9 @@ def entete(corps):
         if c.upper().startswith("POUR:"): e["pour"] = c.split(":", 1)[1].strip().upper()
         elif not e["id"] and _ID.fullmatch(c): e["id"] = c
         elif _STATUTS.match(c): e["statut"] = c.upper()
-        elif e["id"] and not e["cle"] and re.fullmatch(r"[\w:@.-]{3,80}", c) and not _ID.fullmatch(c): e["cle"] = c
+        # 19/12 (Gemini, 14 faux doublons sur 15) : une clé réelle a des minuscules (« relais-a-1 ») ; un mot de statut en
+        # majuscules (DEMANDE, CONTRE-AVIS, AVIS…) n'en est jamais une
+        elif e["id"] and not e["cle"] and re.fullmatch(r"[\w:@.-]{3,80}", c) and not _ID.fullmatch(c) and re.search(r"[a-zà-ÿ]", c): e["cle"] = c
         elif not e["id"] and not e["pour"] and not e["role"] and re.fullmatch(r"[A-ZÀ-Ü0-9 -]{2,30}", c): e["role"] = c
     if not e["id"]:
         m = _ID.search(t); e["id"] = m.group(0) if m else ""
@@ -68,7 +70,7 @@ def alertes(lignes, totaux):
     groupes = {}
     for n, quand, corps, cid in lignes:
         e = entete(corps)
-        k = (n, e["cle"]) if e["cle"] else (n, hashlib.sha256(str(corps).encode()).hexdigest())
+        k = (n, e["id"], e["cle"]) if e["cle"] else (n, hashlib.sha256(str(corps).encode()).hexdigest())
         groupes.setdefault(k, []).append(cid)
     return {"doublons": sorted(sorted(v) for v in groupes.values() if len(v) > 1),
             "secrets": sorted(cid for n, q, corps, cid in lignes if _SECRET.search(str(corps))),
