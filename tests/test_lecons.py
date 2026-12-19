@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12476,3 +12476,24 @@ def test_source_type_de_chaque_clip(tmp_path, monkeypatch):
     assert auteurs.source_non_admise(v) == [("https://x.com/unspectateur/status/2", "inconnu")]
     assert "auteurs.marquer_sources(v)" in inspect.getsource(redacteur.completer)
     assert "source_non_admise" in inspect.getsource(qualite.controler)
+    from squabot import publier
+    monkeypatch.setattr(qualite, "controler", lambda v, *a: ([], []))
+    ws[1]["source_type"] = "alerte"; v.update(compte="c", youtube_id="Y")
+    assert "ni officielle ni témoin" in publier._motif_retenue(v)       # programmée : retenue (privée, sans date)
+
+
+def test_jetee_ancienne_lue_par_son_id(tmp_path, monkeypatch, capsys):
+    """19/12 (RETRAIT-FILIGRANES) : une vidéo jetée pour droits plus ancienne que les 50 derniers envois était notée
+    « déjà absente » et restait publique. Elle est lue par son identifiant, puis repassée en privé."""
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "video.json").write_text(json.dumps({"id": "a", "compte": "c", "statut": "rejete", "youtube_id": "Yvieux",
+        "rejet": "droits d'auteur : filigrane d'un tiers"}))
+    monkeypatch.setattr(publier, "envois_recents", lambda c: [])
+    monkeypatch.setattr(publier, "etat_videos", lambda c, ids: {"Yvieux": (75000, "public", None)})
+    retire, suppr = [], []
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: retire.append(y))
+    monkeypatch.setattr(publier, "supprimer_youtube", lambda c, y: suppr.append(y))
+    publier.jetees()
+    v = json.loads((tmp_path / "a" / "video.json").read_text())
+    assert retire == ["Yvieux"] and suppr == [] and v.get("retiree_youtube") == "Yvieux" and "supprimee_youtube" not in v

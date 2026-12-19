@@ -110,6 +110,17 @@ def _get(url, jeton):
         return json.load(r)
 
 
+def etat_videos(compte, ids):
+    """{id: (vues, confidentialité, publishAt)} lus par identifiant (lecture authentifiée), pour des vidéos hors des
+    derniers envois."""
+    jeton, out = _jeton(compte), {}
+    ids = list(ids)
+    for k in range(0, len(ids), 50):
+        for x in _get("https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=" + ",".join(ids[k:k + 50]), jeton).get("items", []):
+            out[x["id"]] = (int(x["statistics"].get("viewCount", 0)), x["status"].get("privacyStatus"), x["status"].get("publishAt"))
+    return out
+
+
 def envois_recents(compte, n=50):
     """[(id, titre, vues)] des derniers envois de la chaîne (liste « uploads », privés et programmés compris)."""
     jeton = _jeton(compte)
@@ -193,6 +204,12 @@ def jetees():
     for cid, l in par_compte.items():
         try: env = {i: (vues, priv) for i, _t, vues, priv, _q in envois_recents(cid)}
         except Exception as e: print(f"{cid} : liste des envois impossible : {e}", flush=True); continue
+        # 19/12 (RETRAIT-FILIGRANES) : une jetée plus ancienne que les derniers envois est lue par son identifiant,
+        # sinon elle était notée « déjà absente » et restait publique
+        manque = [v["youtube_id"] for _f, v in l if v["youtube_id"] not in env]
+        if manque:
+            try: env.update({i: (x[0], x[1]) for i, x in etat_videos(cid, manque).items()})
+            except Exception as e: print(f"{cid} : lecture par identifiant impossible : {e}", flush=True); continue
         for f, v in l:
             yid = v["youtube_id"]
             # 18/12 (Chef/Dot, VIDEO-1S) : preuve au journal de l'état réel d'une vidéo jetée dans les 2 derniers jours,
@@ -664,6 +681,9 @@ def _motif_retenue(v):
     try: qualite.controler(v)
     except Exception as e: return f"contrôle indisponible ({type(e).__name__}) : jamais un accord"
     m = [auteurs.preuve_manquante(v), _ayant_droit(v)]
+    # AUDIT-4PORTES-1812@1 (porte c, échec fermé) : clip ni officiel ni témoin → retenue ; un auteur refusé suit la
+    # leçon gelée ayants-droit-bloquants-sans-retrait-du-publie (retiré et jeté par le contrôle)
+    m += [f"source « {t} » ni officielle ni témoin : {u}" for u, t in auteurs.source_non_admise(v) if t != "refuse"][:2]
     if (v.get("portes") or {}).get("erreur"): m.append("portes non vérifiables : " + v["portes"]["erreur"])
     m += qualite.portes(v, v.get("portes") or None)
     return " ; ".join(x for x in m if x)
