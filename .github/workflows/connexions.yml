@@ -37,10 +37,10 @@ jobs:
       - name: Outils
         run: |
           pip install PyYAML==6.0.3 cryptography==50.0.1
-      - name: Noms des secrets présents
-        env: {TOUS: "${{ toJSON(secrets) }}"}
+      # 19/12 (Chef, alerte de Dot) : plus jamais le contexte complet des secrets dans ce dépôt public (toutes les valeurs passaient
+      # dans l'environnement). La liste des secrets n'est plus lue ici.
+      - name: Index des données
         run: |
-          python -c "import json,os,datetime as d;n=sorted(k for k in json.loads(os.environ['TOUS']) if k not in ('github_token','SQUABOT_TOKEN'));json.dump({'maj':d.datetime.utcnow().isoformat(timespec='minutes')+'Z','secrets':n},open('donnees/data/connexions.json','w'),indent=1);print(n)"
           python -m squabot index
       - name: Enregistrer dans les données privées
         run: |
