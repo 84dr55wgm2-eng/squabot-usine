@@ -53,3 +53,46 @@ def test_coordinateur_ecrit_salle_sans_rien_imprimer(tmp_path, capsys, monkeypat
     assert (tmp_path / "memoire" / "commun" / "ETAT.md").read_text().startswith("VERSION 1 · hash ")
     sortie = capsys.readouterr().out
     for interdit in ("ghp_", "GUICHET-ALGO", "TEST-MCP", "texte"): assert interdit not in sortie, interdit
+
+
+def test_boucle_stale_hash_et_dead_man(monkeypatch):
+    """GUICHET-ALGO-1912@1 : max_hops ≤ 3 (plus de 3 allers-retours sur un même ID sans changement de statut = boucle),
+    STALE-HASH (une réponse postée après la version courante qui cite un autre hash est périmée, jamais appliquée),
+    dead-man (3 passages de suite sans lecture des guichets = UNE alerte à Squa, puis plus rien jusqu'au retour)."""
+    va = lambda a, n: (4, f"2026-12-19T05:0{n}:00Z", f"{a} | X-1912@1 | EN COURS", 100 + n)
+    lignes = [va("CLAUDE", 0), va("GEMINI", 1), va("CLAUDE", 2), va("GEMINI", 3), va("CLAUDE", 4)]
+    assert salle.boucles(lignes) == ["X-1912@1"]
+    assert salle.boucles(lignes[:4]) == []
+    lignes2 = lignes[:3] + [(4, "2026-12-19T05:03:00Z", "GEMINI | X-1912@1 | LIVRÉ", 103), va("CLAUDE", 4)]
+    assert salle.boucles(lignes2) == []
+    v = {"version": 3, "hash": "aaaaaaaaaaaa", "le": "2026-12-19 05:00"}
+    rep = [(4, "2026-12-19T05:05:00Z", "GEMINI | Y-1912@1 | FAIT | hash bbbbbbbbbbbb", 201),
+           (4, "2026-12-19T05:06:00Z", "GEMINI | Y-1912@1 | FAIT | hash aaaaaaaaaaaa", 202),
+           (4, "2026-12-19T04:50:00Z", "GEMINI | Y-1912@1 | FAIT | hash cccccccccccc", 203)]
+    assert salle.perimes(rep, v) == [201]
+    envois = []
+    monkeypatch.setattr(salle, "_alerter", lambda t, m: envois.append(t))
+    e = {}
+    for ok in (False, False): e = salle.dead_man(e, ok)
+    assert envois == []
+    e = salle.dead_man(e, False); e = salle.dead_man(e, False)
+    assert len(envois) == 1 and e["echecs"] == 4
+    e = salle.dead_man(e, True); assert e["echecs"] == 0
+    for ok in (False, False, False): e = salle.dead_man(e, ok)
+    assert len(envois) == 2
+
+
+def test_dead_man_par_le_coordinateur(tmp_path, monkeypatch):
+    """Par coord.un_passage : 3 passages sans lecture des guichets → une seule alerte ; le compteur vit dans salle.json."""
+    from squabot import coord
+    org = tmp_path / "organisation"; org.mkdir()
+    (org / "FILE-TRAVAIL.md").write_text("# F\n| ID | Catégorie | État | Résultat |\n|---|---|---|---|\n")
+    envois = []
+    monkeypatch.setattr(salle, "_alerter", lambda t, m: envois.append(t))
+    monkeypatch.setenv("GITHUB_ACTIONS", "false")
+    class Panne:
+        def lignes(self): raise OSError("délai")
+    for _ in range(4): coord.un_passage(tmp_path, Panne(), pousser=False)
+    assert len(envois) == 1
+    import json
+    assert json.loads((org / "salle.json").read_text())["dead_man"]["echecs"] == 4

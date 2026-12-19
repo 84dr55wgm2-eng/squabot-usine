@@ -43,9 +43,11 @@ def versionner(texte, heure):
     prec = re.match(r"VERSION (\d+) · hash ([0-9a-f]+) · ", lignes[0]) if lignes else None
     corps = "\n".join(lignes[2:] if prec else lignes)
     h = hashlib.sha256(corps.encode()).hexdigest()[:12]
-    if prec and prec.group(2) == h: return texte, {"version": int(prec.group(1)), "hash": h}
+    if prec and prec.group(2) == h:
+        le = re.search(r"· hash [0-9a-f]+ · (.+?) UTC", lignes[0])
+        return texte, {"version": int(prec.group(1)), "hash": h, "le": le.group(1) if le else None}
     n = int(prec.group(1)) + 1 if prec else 1
-    return f"VERSION {n} · hash {h} · {heure} UTC\n\n" + corps, {"version": n, "hash": h}
+    return f"VERSION {n} · hash {h} · {heure} UTC\n\n" + corps, {"version": n, "hash": h, "le": heure}
 
 
 def gemini_etat(lignes, depot):
@@ -71,3 +73,49 @@ def alertes(lignes, totaux):
     return {"doublons": sorted(sorted(v) for v in groupes.values() if len(v) > 1),
             "secrets": sorted(cid for n, q, corps, cid in lignes if _SECRET.search(str(corps))),
             "rotation": [f"{k} : {v} commentaires (> {ROTATION})" for k, v in sorted(totaux.items()) if (v or 0) > ROTATION]}
+
+
+MAX_HOPS = 3
+_HASH = re.compile(r"\bhash[ :]+([0-9a-f]{8,16})\b", re.I)
+
+
+def boucles(lignes):
+    """ID dont les commentaires alternent entre auteurs plus de MAX_HOPS fois sans que le STATUT change (anti-boucle)."""
+    par_id = {}
+    for n, quand, corps, cid in sorted(lignes, key=lambda x: x[1]):
+        e = entete(corps)
+        if e["id"]: par_id.setdefault((n, e["id"]), []).append(e)
+    out = set()
+    for (n, i), es in par_id.items():
+        hops, prec = 0, None
+        for e in es:
+            if prec and e["statut"] != prec["statut"]: hops = 0
+            elif prec and e["auteur"] != prec["auteur"]: hops += 1
+            prec = e
+            if hops > MAX_HOPS: out.add(i)
+    return sorted(out)
+
+
+def perimes(lignes, version):
+    """STALE-HASH : commentaires postés après la version courante qui citent un autre hash (à ne jamais appliquer)."""
+    if not version or not version.get("hash") or not version.get("le"): return []
+    depuis = str(version["le"]).replace(" ", "T")
+    return sorted(cid for n, quand, corps, cid in lignes
+                  if str(quand)[:16] >= depuis[:16] and (m := _HASH.search(str(corps))) and m.group(1).lower() != version["hash"])
+
+
+def _alerter(titre, message):
+    from . import notif
+    return notif.envoyer(titre, message, priorite=4, tags="warning")
+
+
+def dead_man(etat, lu):
+    """3 passages de suite sans lecture des guichets (403, délai) = UNE alerte au créateur ; remis à zéro au retour."""
+    e = dict(etat or {})
+    if lu: return {"echecs": 0, "alerte": False}
+    e["echecs"] = int(e.get("echecs") or 0) + 1
+    if e["echecs"] >= 3 and not e.get("alerte"):
+        _alerter("Squabot : guichets illisibles", f"{e['echecs']} passages de suite sans lecture des PR (403 ou délai). "
+                 "Le coordinateur travaille à l'aveugle : vérifier la clé SQUABOT_TOKEN.")
+        e["alerte"] = True
+    return e
