@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12634,3 +12634,20 @@ def test_diagnostic_lit_reglage_enfants_de_la_chaine(monkeypatch, tmp_path):
     monkeypatch.setattr(analyste, "_api", api)
     out = analyste.diagnostic(forcer=True)
     assert out["chaines"]["c"]["chaine_enfants"] == {"madeForKids": True, "selfDeclaredMadeForKids": False}
+
+
+def test_meme_url_toutes_les_etiquettes_comptent(monkeypatch):
+    """19/12 (Chat, PR n° 1 #7860731507) : une même adresse montée dans deux plans avec « alerte » puis « officiel » passait,
+    car seule la dernière étiquette comptait. Toutes les étiquettes d'une adresse comptent, la plus stricte gagne,
+    quel que soit l'ordre."""
+    from squabot import auteurs
+    monkeypatch.setattr(auteurs, "listes", lambda: {
+        "bloquants": {}, "evenements": [], "acceptes": {"club"}, "refuses": set(), "medias": set(), "motifs_medias": [],
+        "motifs": [], "alertes": [], "indisponible": False, "twitch_officiels": set(), "twitch_noms": {}})
+    u = "https://x.com/club/status/1"
+    assert auteurs.verdict(u)[0] == "officiel"
+    for ordre in (("alerte", "officiel"), ("officiel", "alerte"), ("temoin", "refuse", "officiel")):
+        v = {"titre": "t", "plans": [{"visuels": [{"x": u, "source_type": e}]} for e in ordre]}
+        assert auteurs.source_non_admise(v), ordre
+    v = {"titre": "t", "plans": [{"visuels": [{"x": u, "source_type": "officiel"}]}, {"visuels": [{"x": u, "source_type": "temoin"}]}]}
+    assert auteurs.source_non_admise(v) == []

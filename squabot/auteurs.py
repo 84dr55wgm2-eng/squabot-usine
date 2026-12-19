@@ -197,8 +197,11 @@ def source_non_admise(v):
     « officiel » ni « temoin » → [(adresse, type)]."""
     sujet = f"{v.get('titre') or ''} {v.get('script') or ''}"
     out, vus = [], set()
-    ecrits = {str(w.get("x") or ""): w.get("source_type") for p in v.get("plans") or [] if isinstance(p, dict)
-              for w in p.get("visuels") or [] if isinstance(w, dict)}
+    # 19/12 (Chat, PR n° 1 #7860731507) : TOUTES les étiquettes d'une même adresse comptent, pas seulement la dernière
+    ecrits = {}
+    for p in v.get("plans") or []:
+        for w in (p.get("visuels") if isinstance(p, dict) else None) or []:
+            if isinstance(w, dict) and w.get("source_type"): ecrits.setdefault(str(w.get("x") or ""), []).append(w["source_type"])
     for u in _clips(v):
         if u in vus: continue
         vus.add(u)
@@ -208,9 +211,9 @@ def source_non_admise(v):
         # une alerte actuelle, et une alerte écrite n'est jamais levée par un verdict plus doux
         if not _URL.search(u) or pseudo(u) in _SANS_AUTEUR: t = "sans_auteur"
         else:
-            n, e = verdict(u, sujet)[0], ecrits.get(u)
+            n = verdict(u, sujet)[0]
             rang = lambda x: {"officiel": 0, "temoin": 1}.get(x, 2)
-            t = max([n] + ([e] if e else []), key=rang)
+            t = max([n] + ecrits.get(u, []), key=rang)
         if t not in SOURCES_ADMISES: out.append((u, t))
     return out
 
