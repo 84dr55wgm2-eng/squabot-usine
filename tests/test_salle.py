@@ -13,7 +13,8 @@ def test_entete_nouveau_et_ancien_format():
     assert (e["auteur"], e["pour"], e["id"], e["statut"], e["cle"]) == ("GEMINI", "CLAUDE", "GUICHET-ALGO-1912@1", "PROPOSÉ", "G:abc")
     e = salle.entete(L[1][2])
     assert (e["auteur"], e["role"], e["id"], e["cle"]) == ("GEMINI", "JURY", "TEST-MCP-1912@1", "TEST-MCP-1912@1:0123456789abcdef")
-    assert salle.reveiller({"pour": "TOUS"}) == ["CHAT", "CLAUDE", "DOT", "GEMINI"] and salle.reveiller({"pour": "dot"}) == ["DOT"]
+    # ROUTEUR-UNIQUE-1912@1 (Squa, 19/12) : POUR: = information, jamais de réveil ; sans registre, personne
+    assert salle.reveiller({"pour": "TOUS"}) == [] and salle.reveiller({"pour": "dot"}) == []
 
 
 def test_ligne_de_version_change_seulement_avec_le_corps():
@@ -47,10 +48,13 @@ def test_coordinateur_ecrit_salle_sans_rien_imprimer(tmp_path, capsys, monkeypat
         def get(self, chemin): return {"comments": 151 if chemin == "issues/4" else 3}
     monkeypatch.setenv("GITHUB_ACTIONS", "false")
     coord.un_passage(tmp_path, G(), pousser=False)
-    assert "TEST-MCP-1912@1" in (org / "memoires" / "GEMINI-ETAT.md").read_text()
+    assert "TEST-MCP-1912@1" in (org / "memoires" / "GEMINI-REPONSES.md").read_text()      # historique (renommé, 19/12)
+    assert not (org / "memoires" / "GEMINI-ETAT.md").exists()                               # mémoire opérationnelle : pas ici
+    assert json.loads((tmp_path / "memoire" / "commun" / "VERSION.json").read_text())["version"] == 1
     s = json.loads((org / "salle.json").read_text())
     assert s["alertes"]["doublons"] == [[12, 13]] and s["alertes"]["secrets"] == [15] and s["version"]["version"] == 1
     assert (tmp_path / "memoire" / "commun" / "ETAT.md").read_text().startswith("VERSION 1 · hash ")
+    assert s["a_reveiller"] == [] and s["alertes"]["refus"] == ["REGISTRE-ABSENT"]           # aucun registre : aucun réveil
     sortie = capsys.readouterr().out
     for interdit in ("ghp_", "GUICHET-ALGO", "TEST-MCP", "texte"): assert interdit not in sortie, interdit
 
@@ -65,11 +69,13 @@ def test_boucle_stale_hash_et_dead_man(monkeypatch):
     assert salle.boucles(lignes[:4]) == []
     lignes2 = lignes[:3] + [(4, "2026-12-19T05:03:00Z", "GEMINI | X-1912@1 | LIVRÉ", 103), va("CLAUDE", 4)]
     assert salle.boucles(lignes2) == []
-    v = {"version": 3, "hash": "aaaaaaaaaaaa", "le": "2026-12-19 05:00"}
+    v = {"version": 3, "hash": "aaaaaaaaaaaa1111", "le": "2026-12-19 05:00", "connues": ["bbbbbbbbbbbb2222", "aaaaaaaaaaaa1111"]}
     rep = [(4, "2026-12-19T05:05:00Z", "GEMINI | Y-1912@1 | FAIT | hash bbbbbbbbbbbb", 201),
            (4, "2026-12-19T05:06:00Z", "GEMINI | Y-1912@1 | FAIT | hash aaaaaaaaaaaa", 202),
            (4, "2026-12-19T04:50:00Z", "GEMINI | Y-1912@1 | FAIT | hash cccccccccccc", 203)]
-    assert salle.perimes(rep, v) == [201]
+    assert salle.perimes(rep, v) == [201]          # 202 cite l'ancien format 12 = préfixe de la courante : accepté
+    # contre-exemple : un SHA de commit dans le texte libre n'est pas une version d'ETAT.md
+    assert salle.perimes([(4, "2026-12-19T05:07:00Z", "GEMINI | Y-1912@1 | FAIT\ncommit hash 1234abcd poussé", 204)], v) == []
     envois = []
     monkeypatch.setattr(salle, "_alerter", lambda t, m: envois.append(t))
     e = {}

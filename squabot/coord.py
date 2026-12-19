@@ -528,6 +528,21 @@ def _git(racine, *a):
     return subprocess.run(["git", "-C", str(racine), *a], capture_output=True, text=True)
 
 
+def versions_connues(racine):
+    """[(version, hash)] : VERSION.json + ses états passés dans l'historique git du dépôt privé (au plus 50). La version
+    ne recule donc jamais, même si ETAT.md ou VERSION.json sont effacés ou régénérés (point 3 de Chat)."""
+    out, rel = [], "memoire/commun/VERSION.json"
+    textes = [(Path(racine) / rel).read_text()] if (Path(racine) / rel).exists() else []
+    r = _git(racine, "log", "-n", "50", "--format=%H", "--", rel)
+    for sha in (r.stdout.split() if r.returncode == 0 else []):
+        x = _git(racine, "show", f"{sha}:{rel}")
+        if x.returncode == 0: textes.append(x.stdout)
+    for t in textes:
+        try: d = json.loads(t); out.append((int(d["version"]), str(d["hash"])))
+        except Exception: pass
+    return out
+
+
 def salle_commune(racine, gh, brut, guichets=None):
     """GUICHET-ALGO-1912@1 : GEMINI-ETAT.md, salle.json (alertes, réveils), ligne de version de memoire/commun/ETAT.md.
     → chemins écrits (relatifs). Journal : des nombres seulement (dépôt public)."""
@@ -551,15 +566,24 @@ def salle_commune(racine, gh, brut, guichets=None):
     def ecrire(rel, texte):
         f = racine / rel; f.parent.mkdir(parents=True, exist_ok=True)
         if not f.exists() or f.read_text() != texte: f.write_text(texte); ecrits.append(rel)
-    ecrire("organisation/memoires/GEMINI-ETAT.md", salle.gemini_etat(lignes, depot))
+    # ROUTEUR-UNIQUE-1912@1 : GEMINI-REPONSES.md = historique ; GEMINI-ETAT.md (mémoire opérationnelle) n'est plus écrit ici
+    ecrire("organisation/memoires/GEMINI-REPONSES.md", salle.gemini_reponses(lignes, depot))
     version = None
     etat_md = racine / "memoire" / "commun" / "ETAT.md"
     if etat_md.exists():
-        texte, version = salle.versionner(etat_md.read_text(), dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"))
+        texte, version = salle.versionner(etat_md.read_text(), dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
+                                          versions_connues(racine))
         ecrire("memoire/commun/ETAT.md", texte)
+        ecrire("memoire/commun/VERSION.json", json.dumps({k: version[k] for k in ("version", "hash", "le")}, ensure_ascii=False) + "\n")
     a = salle.alertes(lignes, totaux)
     a["boucles"] = salle.boucles(lignes); a["perimes"] = salle.perimes(lignes, version)
-    reveils = sorted({t for x in lignes for t in salle.reveiller(salle.entete(x[2]))})
+    reg = _lire_json(racine / "organisation" / "guichet" / "registre.json", None)     # registre PRIVÉ, jamais dans ce dépôt
+    if reg and reg.get("identites"):
+        decisions = salle.rejouer([{"id": x[3], "body": x[2]} for x in lignes if x[0] == 4], reg, version)
+        reveils = sorted({p for d in decisions for p in d["reveils"]})
+        a["refus"] = sorted({r.split(":")[0] for d in decisions for r in d["refus"] + d["erreurs"]})
+    else:
+        reveils = []; a["refus"] = ["REGISTRE-ABSENT"]
     doc = {"alertes": a, "version": version, "totaux": totaux, "a_reveiller": reveils, "dead_man": mort}
     if {k: v for k, v in prec.items() if k != "le"} != doc:
         ecrire("organisation/salle.json", json.dumps({**doc, "le": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")},
