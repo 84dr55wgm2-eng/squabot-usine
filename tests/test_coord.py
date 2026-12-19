@@ -332,3 +332,21 @@ def test_fils_cible_a_la_demande_jamais_inactif(tmp_path):
     assert eq["Chat RELAIS"]["etat"] == "SANS NOUVELLES" and eq["Chat RELAIS"]["reveil"] == "PR 4"
     md = (org / "ANNUAIRE.md").read_text()
     assert "## Équipe cible" in md and "| Chat DA | Chat | direction artistique | à la demande |" in md
+
+
+def test_une_edition_reveille_la_veille_sans_attendre_300_s():
+    """ROUTEUR-UNIQUE-1912@1 (contre-test de Chat #7861846709 : compteur constant, passage à 0 puis 300 s) : une édition
+    de commentaire d'un guichet change la signature ; celle d'une autre PR ou une erreur de lecture ne casse rien."""
+    g = coord.Github("o/r", "x")
+    edite = {"id": 7, "updated_at": "2026-12-19T05:00:00Z", "issue_url": "https://api.github.com/repos/o/r/issues/4"}
+    def get(chemin):
+        if chemin.startswith("issues/comments"): return [dict(edite)]
+        if chemin.startswith("issues/"): return {"comments": 10, "updated_at": "2026-12-19T04:00:00Z"}
+        return [{"sha": "abc", "commit": {"committer": {"date": "2026-12-18T05:00:00Z"}}}]
+    g.get = get
+    s1, _ = g.signature()
+    edite["updated_at"] = "2026-12-19T05:00:15Z"
+    s2, t2 = g.signature()
+    assert s1 != s2 and s1["pr4"] == s2["pr4"] == 10 and t2 == coord._t("2026-12-19T05:00:15Z").timestamp()
+    edite["issue_url"] = "https://api.github.com/repos/o/r/issues/99"
+    assert "edition" not in g.signature()[0]                       # autre PR : ignorée

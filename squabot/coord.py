@@ -501,6 +501,14 @@ class Github:
                 self.refuses.add(n)               # le jeton ne lit pas ce guichet : la veille garde le registre
                 print(f"guichet PR {n} refusé au jeton ({e.code}) : veille sur le registre seul", flush=True); continue
             sig[f"pr{n}"] = i.get("comments"); heures.append(_t(i["updated_at"]).timestamp())
+        # ROUTEUR-UNIQUE-1912@1 (contre-test de Chat #7861846709) : une ÉDITION ne change pas le nombre de commentaires ;
+        # le dernier commentaire modifié du dépôt (un appel, ETag) entre dans la signature, sinon l'édition attend 300 s.
+        if self.refuses != set(GUICHETS):
+            try:
+                e = self.get("issues/comments?sort=updated&direction=desc&per_page=1") or []
+                if e and int(str(e[0].get("issue_url", "")).rsplit("/", 1)[-1] or 0) in GUICHETS:
+                    sig["edition"] = f"{e[0]['id']}@{e[0]['updated_at']}"; heures.append(_t(e[0]["updated_at"]).timestamp())
+            except (urllib.error.HTTPError, ValueError, KeyError, TypeError): pass
         c = self.get("commits?path=" + "/".join(REGISTRE) + "&per_page=1")
         if c:
             sig["registre"] = c[0]["sha"]; heures.append(_t(c[0]["commit"]["committer"]["date"]).timestamp())
