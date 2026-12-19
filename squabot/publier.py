@@ -46,8 +46,19 @@ def heure_youtube(v, quand, maintenant):
     return max(quand or maintenant, maintenant + datetime.timedelta(minutes=12))
 
 
+class EnvoiGele(Exception):
+    """AUDIT-4PORTES-1812@1 : `publication.envoi: gel` (cerveau.yaml) ; aucun envoi ni reprogrammation vers YouTube."""
+
+
+def _gel(quoi):
+    if str(reglages().get("envoi", "")).lower() == "gel":
+        print(f"envoi gelé : {quoi} non fait (publication.envoi: gel)", flush=True)
+        raise EnvoiGele(quoi)
+
+
 def envoyer_youtube(v, fichier, quand):
     """Envoi « resumable » de l'API YouTube Data v3. Renvoie l'identifiant de la vidéo."""
+    _gel(f"envoi de {v.get('id')}")
     from . import actu_sortie
     maintenant = datetime.datetime.now(PARIS)
     # Toujours « privée + passage en public programmé » : un envoi direct en public depuis un projet non audité
@@ -255,6 +266,7 @@ def separer_creneaux(maintenant=None):
 
 def reprogrammer_youtube(compte, video_id, quand):
     """Change l'heure de sortie d'une vidéo déjà envoyée (privée programmée). 05/12 (leçon combler-dans-l-ordre)."""
+    _gel(f"reprogrammation de {video_id}")
     jeton = _jeton(compte)
     corps = json.dumps({"id": video_id, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False,
                         "publishAt": quand.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}}).encode()
@@ -911,6 +923,8 @@ def publier():
     from . import actu_sortie
     mode = reglages()["mode"]
     maintenant = datetime.datetime.now(PARIS)
+    if str(reglages().get("envoi", "")).lower() == "gel":
+        print("envoi gelé : aucun nouvel envoi ni reprogrammation YouTube ce passage (retraits permis)", flush=True)
     revoir_programmees(maintenant)
     try: repecher(maintenant)
     except Exception as e: print("repêchage :", e, flush=True)
@@ -1034,6 +1048,8 @@ def publier():
                 vid = envoyer_youtube(v, fichier, quand)
                 from .conso import noter; noter("youtube:envoi")
         except actu_sortie.AttenteActu:
+            continue
+        except EnvoiGele:
             continue
         except Exception as e:
             from .conso import noter; noter("youtube:envoi", refus=True, jour="quota" in (str(e) + str(getattr(e, 'reason', ''))).lower() or getattr(e, 'code', 0) == 403)
