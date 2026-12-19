@@ -74,7 +74,6 @@ console.log("ref ok");
 
 // 19/12 (SSE-ET-ROUTAGE-1912@1) : bilan_rapide, route de service inchangée (GET = 405), route d'essai SSE isolée
 {
-  const { sonner } = await import("../cloudflare/mcp.js");
   globalThis.fetch = async (u) => {
     if (u.includes("/contents/memoire/commun/ETAT.md")) return new Response(JSON.stringify({ type: "file", content: btoa("VERSION 7 · hash ab\nligne") }));
     if (/\/issues\/4$/.test(u)) return new Response(JSON.stringify({ comments: 3 }));
@@ -86,22 +85,10 @@ console.log("ref ok");
   assert.ok(!/#10 ·/.test(b.content[0].text) && !/secrète/.test(b.content[0].text));          // après l'ID, ligne 1 seulement
   const get = chemin => w.fetch(new Request("https://x" + chemin, { headers: { Accept: "text/event-stream" } }), env);
   assert.equal((await get("/mcp/" + S)).status, 405);                                          // service : inchangé
-  assert.equal((await get("/mcp/faux/essai")).status, 404);                                    // essai : secret exigé
-  const r = await get("/mcp/" + S + "/essai");
-  assert.equal(r.headers.get("Content-Type"), "text/event-stream");
-  const lecteur = r.body.getReader(), dec = new TextDecoder();
-  assert.match(dec.decode((await lecteur.read()).value), /flux ouvert/);
-  const s = await (await w.fetch(new Request("https://x/mcp/" + S + "/essai/sonner", { method: "POST" }), env)).json();
-  assert.equal(s.flux_notifies, 1);
-  assert.match(dec.decode((await lecteur.read()).value), /notifications\/resources\/updated/);
-  await lecteur.cancel(); assert.equal(sonner(), 0);
-  const ini = await (await w.fetch(req("/mcp/" + S + "/essai", { jsonrpc: "2.0", id: 1, method: "initialize", params: {} }), env)).json();
-  assert.deepEqual(ini.result.capabilities.resources, { subscribe: true, listChanged: false });
   const ini2 = await (await w.fetch(req("/mcp/" + S, { jsonrpc: "2.0", id: 1, method: "initialize", params: {} }), env)).json();
   assert.equal(ini2.result.capabilities.resources, undefined);                                  // service : pas de ressources
-  const sub = await (await w.fetch(req("/mcp/" + S + "/essai", { jsonrpc: "2.0", id: 2, method: "resources/subscribe", params: { uri: "squabot://pr4" } }), env)).json();
-  assert.deepEqual(sub.result, {});
-  console.log("SSE : essai isolé ok");
+  assert.equal((await get("/mcp/" + S + "/essai")).status, 404);                                // route d'essai retirée
+  console.log("bilan_rapide et GET journalisé : ok");
 }
 
 // 19/12 (CONTROLE-ROUTAGE-1912@1) : la cloche exacte est ajoutée au gabarit sortant pour chaque RÉVEIL nommé
