@@ -174,7 +174,13 @@ def apprendre(jours=7):
         lid = classer(v["rejet"], lecons)
         l = next((x for x in lecons if x["id"] == lid), None)
         depuis = str(l.get("depuis") or f"{l.get('date')} 23:59") if l else ""
-        if l and l.get("statut") == "reglee" and quand > depuis: regress[lid].append(v["id"])
+        if l and l.get("statut") == "reglee" and quand > depuis:
+            # 19/12 (demandes 48 et 50) : pour une leçon de CONTRÔLE, un rejet grave est son garde-fou qui marche, pas
+            # une récidive ; seul un rejet non grave en est une (règle 2 : un défaut non grave se corrige, ne se jette pas)
+            if l.get("etape") == "controle":
+                from . import verdict
+                if verdict.grave(v["rejet"]): continue
+            regress[lid].append(v["id"])
         elif not l:
             if "(IA)" in v["rejet"] and quand:
                 a_auditer.append({"id": v["id"], "rejet_auto": quand})

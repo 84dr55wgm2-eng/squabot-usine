@@ -13,8 +13,12 @@ ETAPES = {"a_fabriquer": "fabrication", "en_fabrication": "fabrication", "a_veri
 
 
 def _api(url, jeton):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
-        return json.load(r)
+    import urllib.error
+    from .publier import raison_http
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e: raise raison_http(e) from None
 
 
 def stats_youtube():

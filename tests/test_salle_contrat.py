@@ -238,3 +238,25 @@ def test_une_ligne_deposee_dans_un_bloc_de_file_ne_perime_aucune_citation():
     assert v2["version"] == v1["version"] and v2["hash"] == v1["hash"] and salle.empreinte(corps) == v1["hash"]
     v3 = salle.versionner(t.replace("plan A", "plan B"), "2026-12-19 06:20", [(v1["version"], v1["hash"])])[1]
     assert v3["version"] == v1["version"] + 1                       # un vrai changement d'état avance toujours
+
+
+def test_regeneration_de_la_file_atelier_garde_les_lignes_de_relais():
+    """Conflit reproduit par Chat (#7862407726) : inserer_bloc (transport) puis inserer_file (coordinateur, ordres de
+    Chef) effaçait la mission relayée. Une ligne native, un relais, deux régénérations : le relais reste, une seule fois."""
+    vide = "\n".join([salle._DEBUT, "## FILE ATELIER (fictif)", "- (aucun ordre)", salle._FIN])
+    ordre = "\n".join([salle._DEBUT, "## FILE ATELIER (fictif)", "- 19/12 01 h 00 · X-1912@1 · GO · lien · ordre", salle._FIN])
+    t = salle.inserer_file("# État\n", vide)
+    t = salle.inserer_bloc(t, "ATELIER", "- M-1912@1 · relais #7")
+    for b in (vide, ordre, ordre):
+        t = salle.inserer_file(t, b)
+        assert t.count("- M-1912@1 · relais #7") == 1
+    assert "- (aucun ordre)" not in t and "X-1912@1 · GO" in t and t.startswith("# État")
+    assert salle.inserer_file(salle.inserer_file("# État\n", vide), vide).count("- (aucun ordre)") == 1
+
+
+def test_un_nouvel_ordre_dans_la_file_ne_perime_aucune_citation():
+    base = salle.versionner("# État\n\nplan A\n", "2026-12-19 06:00")
+    v1 = base[1]
+    ordre = "\n".join([salle._DEBUT, "## FILE ATELIER (fictif)", "- 19/12 01 h 00 · X-1912@1 · GO · lien · ordre", salle._FIN])
+    t2, v2 = salle.versionner(salle.inserer_file(base[0], ordre), "2026-12-19 06:10", [(v1["version"], v1["hash"])])
+    assert (v2["version"], v2["hash"]) == (v1["version"], v1["hash"]) and "X-1912@1" in t2

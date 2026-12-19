@@ -892,7 +892,7 @@ def test_dessin_nvidia_premier(monkeypatch, tmp_path):
     assert sum("nvidia" in u for u in appels) == 1          # NVIDIA plein : plus rappelé dans ce lancement
 
 
-LECONS_MINIMUM = ["meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
+LECONS_MINIMUM = ["rejetee-programmee-perd-sa-date", "rejet-grave-du-controle-n-est-pas-une-recidive", "source-non-admise-retenue-avant-envoi", "meme-url-toutes-les-etiquettes-comptent", "verification-la-plus-stricte-gagne", "retenue-jamais-restauree-pendant-le-gel", "clip-sans-auteur-ou-media-retenu", "portes-visibles", "regle-sources-themes", "jetee-ancienne-lue-par-son-id", "source-type-de-chaque-clip", "portes-programmees-retirees-jamais-supprimees", "controle-mesure-son-et-silence", "auteur-refuse-retenu-meme-si-remplacante-rejetee", "habillage-declare-sa-duree", "demande-gemini-jamais-vide", "duree-reelle-egale-duree-prevue", "plans-sans-ancre-gardes", "refus-de-script-nomme-sa-fiche", "livraison-gemini-jamais-confondue-avec-la-demande", "doc-demandes-scripts-du-bot", "continuite-par-fil", "passerelle-gemini-par-atelier-v2", "twitch-clips-du-streamer-collectes", "twitch-chaine-du-streamer-concerne", "preuve-de-travail-visible", "guichet-non-lu-jamais-vide", "sujet-tire-d-une-prise-disponible", "secours-sans-cle-sur-faits-confirmes", "registre-gele-au-prive", "retenue-programmee-reversible", "troisieme-source-d-articles-par-la-recherche-web", "gdelt-reessaie-apres-429-et-refus-factice-reecrit", "panne-de-recherche-n-est-pas-un-sujet-rate", "redacteur-un-seul-passage", "retenue-droits-echec-ferme", "ayant-droit-bloquant-refuse", "auteur-du-clip-trie-a-la-source", "jamais-contenu-createur", "triche-jamais-squabot", "gemini-envoi-mesure", "atelier-vert-qui-ne-fabrique-rien", "clip-du-sujet-verifie", "sifflantes-mesure-relative", "vues-comparees-au-meme-age", "sortie-pytest-rouge-jamais-masquee", "origine-ia-n-est-pas-une-recidive", "capsules-de-redaction-gardees", 
     'motion-en-volume',
     'nettoyer-avant-d-agrandir',
     'regard-local-installe',
@@ -12651,3 +12651,83 @@ def test_meme_url_toutes_les_etiquettes_comptent(monkeypatch):
         assert auteurs.source_non_admise(v), ordre
     v = {"titre": "t", "plans": [{"visuels": [{"x": u, "source_type": "officiel"}]}, {"visuels": [{"x": u, "source_type": "temoin"}]}]}
     assert auteurs.source_non_admise(v) == []
+
+
+def test_source_non_admise_retenue_avant_envoi(tmp_path, monkeypatch):
+    """19/12 (DEGEL-1912@1, rejeu avant dégel) : deux vidéos prêtes du 20 (clips RMC Sport, Konbini : « media »)
+    auraient été GARDÉES par le décideur, donc publiées, car « droits : … droits non prouvés » n'est pas un motif grave.
+    Avant tout nouvel envoi, une source ni officielle ni témoin met la vidéo « retenue » (réversible), jamais publiée."""
+    from squabot import auteurs, config, publier, qualite
+    monkeypatch.setattr(config, "RACINE", tmp_path); monkeypatch.setattr(publier, "VIDEOS", tmp_path / "v")
+    monkeypatch.setattr(auteurs, "listes", lambda: {
+        "bloquants": {}, "evenements": [], "acceptes": {"club"}, "refuses": set(), "medias": {"rmcsport"}, "motifs_medias": [],
+        "motifs": [], "alertes": [], "indisponible": False, "twitch_officiels": set(), "twitch_noms": {}})
+    monkeypatch.setattr(qualite, "controler", lambda v, *a, **k: ([], []))
+    for i, (u, attendu) in enumerate((("https://x.com/RMCsport/status/1", "retenue"), ("https://x.com/club/status/2", "prete"))):
+        v = {"id": f"v{i}", "compte": "c1", "statut": "prete", "titre": "But", "script": "Quel but.",
+             "plans": [{"visuels": [{"x": u, "debut": 0}]}]}
+        (tmp_path / "v" / v["id"]).mkdir(parents=True)
+        f = tmp_path / "v" / v["id"] / "video.json"; f.write_text(json.dumps(v))
+        ok, _ = publier.verifier_droits(f, v)
+        assert json.loads(f.read_text())["statut"] == attendu and ok == (attendu == "prete"), u
+
+
+def test_rejet_grave_du_controle_n_est_pas_une_recidive(tmp_path, monkeypatch):
+    """19/12 (demandes 48 vision-plan-par-plan et 50 noir-bref-et-liste-grave, rejouées sur les vrais rejets) : le motif de
+    ces leçons de CONTRÔLE (« l'image montre », « contrôle IA ») est celui que leur garde-fou écrit quand il attrape
+    l'erreur ; 6 « récidives » sur 7 étaient des défauts graves attrapés (hors sujet, fait inventé), donc le garde-fou qui
+    MARCHE. Pour une leçon de contrôle, un rejet grave n'est pas une récidive ; un rejet NON grave l'est (règle 2 : un
+    défaut non grave est corrigé, jamais jeté)."""
+    import datetime as _dt
+    from squabot import config, lecons
+    monkeypatch.setattr(config, "RACINE", tmp_path)
+    (tmp_path / "data" / "analyse").mkdir(parents=True)
+    monkeypatch.setattr(lecons, "charger", lambda: [{"id": "vision", "etape": "controle", "statut": "reglee",
+                                                     "motif": "l'image montre", "depuis": "2026-01-01 00:00", "garde": "g"}])
+    jour = _dt.date.today().isoformat()
+    for nom, rejet in (("grave", "contrôle auto : contrôle IA : (IA) la voix nomme Mbappé mais l'image montre "
+                                 "uniquement Declan Rice ; les images ne correspondent pas au sujet"),
+                       ("benin", "contrôle auto : contrôle IA : (IA) le sous-titre n'est pas mot à mot, l'image montre le bon plan")):
+        d = tmp_path / "data" / "videos" / f"{jour}-{nom}"; d.mkdir(parents=True)
+        (d / "video.json").write_text(json.dumps({"id": f"{jour}-{nom}", "statut": "rejete", "rejet": rejet,
+                                                  "rejet_auto": f"{jour} 12:00"}))
+    assert lecons.apprendre()["regressions"] == {"vision": [f"{jour}-benin"]}
+
+
+def test_rejetee_programmee_perd_sa_date(tmp_path, monkeypatch):
+    """19/12 (Vigie, PR n° 1 #7861528003 ; Chef) : jX2DUCw_5-E (Torres) passée « rejete » à la relecture du script gardait
+    sa date de sortie sur YouTube (revoir_programmees ne regardait que « envoyee » et « retenue »). Toute fiche rejetée qui
+    garde un publishAt à venir perd sa date à chaque Publier, gel ou pas (privée, sans date, jamais supprimée). Une vidéo
+    déjà sortie (date passée) n'est jamais touchée (créateur, 19/12)."""
+    import datetime as _dt
+    from squabot import publier
+    monkeypatch.setattr(publier, "VIDEOS", tmp_path)
+    monkeypatch.setattr(publier, "reglages", lambda: {"envoi": "gel"})
+    retires = []
+    monkeypatch.setattr(publier, "retirer_youtube", lambda c, y: retires.append(y))
+    monkeypatch.setattr(publier, "supprimer_youtube", lambda *a: (_ for _ in ()).throw(AssertionError("jamais supprimer")))
+    for i, yid, date in (("futur", "Yfutur", "2026-12-19 16:30"), ("sortie", "Ysortie", "2026-12-18 16:30")):
+        (tmp_path / i).mkdir()
+        (tmp_path / i / "video.json").write_text(json.dumps({"id": i, "compte": "c1", "statut": "rejete", "youtube_id": yid,
+                                                             "date_prevue": date, "rejet": "fait inventé"}))
+    maintenant = _dt.datetime(2026, 12, 19, 7, 0, tzinfo=publier.PARIS)
+    publier.revoir_programmees(maintenant)
+    v = json.loads((tmp_path / "futur" / "video.json").read_text())
+    assert retires == ["Yfutur"] and v["statut"] == "rejete" and v.get("date_retiree")
+    publier.revoir_programmees(maintenant)
+    assert retires == ["Yfutur"]                                   # une seule fois
+
+
+def test_erreur_youtube_dit_sa_raison(monkeypatch):
+    """19/12 : depuis 05:39 UTC, les lectures YouTube (stats, liste des envois) répondaient « HTTP Error 403: Forbidden »
+    sans la raison de Google (quota, droits, chaîne) ; le relevé authentifié n'avançait plus sans qu'on sache pourquoi.
+    Une erreur de lecture porte maintenant la raison donnée par l'API (jamais le jeton ni l'adresse complète)."""
+    import io, urllib.error
+    from squabot import publier, etat
+    corps = json.dumps({"error": {"code": 403, "errors": [{"reason": "quotaExceeded", "domain": "youtube.quota"}]}}).encode()
+    def faux(*a, **k): raise urllib.error.HTTPError("https://x", 403, "Forbidden", {}, io.BytesIO(corps))
+    monkeypatch.setattr(urllib.request, "urlopen", faux)
+    for f in (publier._get, etat._api):
+        try: f("https://www.googleapis.com/youtube/v3/channels?mine=true", "jeton-secret")
+        except Exception as e: m = str(e)
+        assert "403" in m and "quotaExceeded" in m and "jeton-secret" not in m, m

@@ -54,3 +54,20 @@ assert.match((await appel("lire_pr", { pr: 1 })).result.content[0].text, /salut/
   assert.match(r4.result.content[0].text, /déjà publié/);
 }
 console.log("MCP : tous les tests passent");
+
+// 19/12 (Chef) : lire_fichier accepte « ref » (branche ou commit), lecture seule, dépôt squabot uniquement ; main par défaut
+{
+  const lus = [];
+  globalThis.fetch = async (u, i = {}) => { lus.push(String(u)); return new Response(JSON.stringify({ type: "file", content: btoa("v") })); };
+  assert.equal((await appel("lire_fichier", { chemin: "a.md", ref: "claude/project-thread-p1far5" })).result.content[0].text, "v");
+  assert.ok(lus.at(-1).endsWith("/repos/84dr55wgm2-eng/squabot/contents/a.md?ref=claude%2Fproject-thread-p1far5"), lus.at(-1));
+  await appel("lire_fichier", { chemin: "a.md", ref: "ee30b1955" }); assert.ok(lus.at(-1).endsWith("?ref=ee30b1955"));
+  await appel("lire_fichier", { chemin: "a.md" }); assert.ok(lus.at(-1).endsWith("?ref=main"));
+  const n = lus.length;
+  for (const ref of ["../x", "a b", "-x", "a..b", "x?y=1", "a#b", "r".repeat(201)])
+    assert.ok((await appel("lire_fichier", { chemin: "a.md", ref })).result.isError, ref);
+  assert.equal(lus.length, n);                                                              // ref refusée : aucun appel
+  const schema = (await repondre({ id: 9, method: "tools/list" }, env)).result.tools.find(t => t.name === "lire_fichier").inputSchema;
+  assert.ok(schema.properties.ref);
+}
+console.log("ref ok");

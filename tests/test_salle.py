@@ -102,3 +102,40 @@ def test_dead_man_par_le_coordinateur(tmp_path, monkeypatch):
     assert len(envois) == 1
     import json
     assert json.loads((org / "salle.json").read_text())["dead_man"]["echecs"] == 4
+
+
+def test_file_atelier_recopie_les_ordres_de_chef():
+    """19/12 (CHEF-A-JOUR-1912@1) : pendant une longue tâche, l'Atelier ne lit pas ses messages ; le coordinateur recopie
+    dans memoire/commun/ETAT.md (dépôt privé) les ordres « CLAUDE | POUR: ATELIER » de la PR 4, les plus récents en
+    dernier, entre deux balises, sans jamais dupliquer la section."""
+    from squabot import salle
+    lignes = [(4, "2026-12-19T05:40:00Z", "CLAUDE | POUR: ATELIER | TORRES-1912@1 | PROPOSÉ\nRetire la date de Torres.", 11),
+              (4, "2026-12-19T05:41:00Z", "CLAUDE | POUR: CHAT | X-1912@1 | PROPOSÉ\nPas pour toi.", 12),
+              (4, "2026-12-19T05:42:00Z", "CHAT | POUR: ATELIER | Y-1912@1 | PROPOSÉ\nPas de Chef.", 13),
+              (1, "2026-12-19T05:43:00Z", "CLAUDE | POUR: ATELIER | Z-1912@1 | PROPOSÉ\nAutre guichet.", 14),
+              (4, "2026-12-19T05:44:00Z", "CLAUDE-CHEF | POUR: ATELIER,CHAT | CHEF-A-JOUR-1912@1 | PROPOSÉ\n3 briques.", 15)]
+    bloc = salle.file_atelier(lignes, "o/d")
+    assert "TORRES-1912@1" in bloc and "CHEF-A-JOUR-1912@1" in bloc and "Retire la date de Torres." in bloc
+    assert "X-1912@1" not in bloc and "Y-1912@1" not in bloc and "Z-1912@1" not in bloc
+    assert bloc.index("TORRES") < bloc.index("CHEF-A-JOUR") and "issuecomment-15" in bloc and "00 h 44" in bloc
+    etat = "# ÉTAT\n\n- ligne\n"
+    une = salle.inserer_file(etat, bloc)
+    deux = salle.inserer_file(une, salle.file_atelier(lignes[:1], "o/d"))
+    assert une.count("<!-- FILE ATELIER -->") == 1 and deux.count("<!-- FILE ATELIER -->") == 1 and "CHEF-A-JOUR" not in deux
+    assert deux.startswith("# ÉTAT\n\n- ligne\n")
+
+
+def test_salle_commune_ecrit_la_file_dans_etat(tmp_path):
+    """19/12 (CHEF-A-JOUR-1912@1) : de bout en bout, le passage du coordinateur écrit la FILE ATELIER dans ETAT.md, sous
+    la ligne de version qui la couvre ; un second passage identique ne change rien."""
+    from squabot import coord
+    (tmp_path / "memoire" / "commun").mkdir(parents=True)
+    (tmp_path / "memoire" / "commun" / "ETAT.md").write_text("# ÉTAT\n\n- ligne\n")
+    class G:
+        def get(self, chemin): return {"comments": 1}
+    brut = [(4, "2026-12-19T05:40:00Z", "CLAUDE | POUR: ATELIER | TORRES-1912@1 | PROPOSÉ\nRetire la date.", 11)]
+    coord.salle_commune(tmp_path, G(), brut, {"PR 4": "lu"})
+    t = (tmp_path / "memoire" / "commun" / "ETAT.md").read_text()
+    assert t.startswith("VERSION 1 · hash ") and "TORRES-1912@1" in t and "Retire la date." in t
+    coord.salle_commune(tmp_path, G(), brut, {"PR 4": "lu"})
+    assert (tmp_path / "memoire" / "commun" / "ETAT.md").read_text() == t

@@ -48,6 +48,11 @@ jobs:
             | python3 -c "import json,sys;print('outils :',[t['name'] for t in json.load(sys.stdin)['result']['tools']])"
           curl -s -X POST "$A" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lire_pr","arguments":{"pr":4,"nombre":1}}}' \
             | python3 -c "import json,sys;r=json.load(sys.stdin)['result'];print('lecture PR 4 :',r['content'][0]['text'][:40] if r.get('isError') else 'OK '+str(len(r['content'][0]['text']))+' car.')"
+          # 19/12 (Chef) : lire_fichier avec ref (branche réelle) ; journal public : longueur seulement, jamais le contenu
+          for REF in main claude/project-thread-p1far5 '../x'; do
+            curl -s -X POST "$A" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"lire_fichier","arguments":{"chemin":"CLAUDE.md","ref":"'"$REF"'"}}}' \
+              | REF="$REF" python3 -c "import json,os,sys;r=json.load(sys.stdin)['result'];t=r['content'][0]['text'];print('lire_fichier ref',os.environ['REF'],':',t[:30] if r.get('isError') else 'OK '+str(len(t))+' car.')"
+          done
           if [ "${{ github.event.inputs.essai_commenter }}" = "oui" ]; then
             echo "== essai commenter (PR 1, deux fois le même texte ; durées seulement)"
             A="$A" python3 - <<'PY'

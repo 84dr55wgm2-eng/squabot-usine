@@ -10,8 +10,8 @@ const OUTILS = [
     inputSchema: { type: "object", properties: { pr: { type: "integer", enum: PR_LECTURE }, depuis: { type: "string", description: "date ISO, facultatif" }, nombre: { type: "integer", minimum: 1, maximum: 30 } }, required: ["pr"] } },
   { name: "commenter", description: "Publie un commentaire sur la PR 1 ou 4. Le texte doit commencer par « GEMINI | ».",
     inputSchema: { type: "object", properties: { pr: { type: "integer", enum: PR_ECRITURE }, texte: { type: "string", maxLength: 20000 } }, required: ["pr", "texte"] } },
-  { name: "lire_fichier", description: "Lit un fichier texte de la branche main du dépôt Squabot (lecture seule).",
-    inputSchema: { type: "object", properties: { chemin: { type: "string" } }, required: ["chemin"] } },
+  { name: "lire_fichier", description: "Lit un fichier texte du dépôt Squabot (lecture seule) ; ref = branche ou commit, main par défaut.",
+    inputSchema: { type: "object", properties: { chemin: { type: "string" }, ref: { type: "string" } }, required: ["chemin"] } },
 ];
 function egal(a, b) { a = String(a || ""); b = String(b || ""); let d = a.length ^ b.length;
   for (let i = 0; i < Math.min(a.length, b.length); i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return !d && b.length >= 32; }
@@ -67,7 +67,10 @@ export async function appeler(nom, a, env) {
   }
   if (nom === "lire_fichier") {
     const ch = String(a.chemin || ""); if (!ch || ch.includes("..") || ch.startsWith("/")) throw new Error("chemin refusé");
-    const f = await gh(env, "/contents/" + ch.split("/").map(encodeURIComponent).join("/") + "?ref=main");
+    // 19/12 (Chef) : ref = branche ou commit du même dépôt (lecture seule) ; caractères d'un nom de branche git, sans « .. »
+    const ref = a.ref === undefined || a.ref === "" ? "main" : String(a.ref);
+    if (ref.length > 200 || !/^[A-Za-z0-9._\/-]+$/.test(ref) || ref.includes("..") || ref.startsWith("-") || ref.startsWith("/")) throw new Error("ref refusée");
+    const f = await gh(env, "/contents/" + ch.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(ref));
     if (Array.isArray(f) || f.type !== "file") throw new Error("pas un fichier");
     const txt = new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g, "")), c => c.charCodeAt(0)));
     return txt.length > 60000 ? txt.slice(0, 60000) + "\n…(tronqué à 60 000 caractères)" : txt;
@@ -80,7 +83,7 @@ export async function repondre(msg, env) {
   const { id, method, params = {} } = msg || {};
   const ok = result => ({ jsonrpc: "2.0", id, result }), err = (code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
   if (method === "initialize") return ok({ protocolVersion: params.protocolVersion || "2025-06-18", capabilities: { tools: {} },
-    serverInfo: { name: "squabot-mcp", version: "1.0.0" }, instructions: "Outils Squabot pour Gemini : lire les PR 1, 2 et 4, répondre sur la PR 1 ou 4 avec « GEMINI | », lire un fichier de main." });
+    serverInfo: { name: "squabot-mcp", version: "1.0.0" }, instructions: "Outils Squabot pour Gemini : lire les PR 1, 2 et 4, répondre sur la PR 1 ou 4 avec « GEMINI | », lire un fichier (main ou ref)." });
   if (method === "tools/list") return ok({ tools: OUTILS });
   if (method === "tools/call") {
     try { return ok({ content: [{ type: "text", text: await appeler(params.name, params.arguments || {}, env) }] }); }

@@ -7,7 +7,7 @@ Réglage : `publication.mode` dans cerveau.yaml.
 
     python -m squabot publier
 """
-import datetime, json, os, re, urllib.request, urllib.parse
+import datetime, json, os, re, urllib.error, urllib.request, urllib.parse
 from zoneinfo import ZoneInfo
 import yaml
 from . import config, coffre, vitrine
@@ -105,9 +105,18 @@ def envoyer_youtube(v, fichier, quand):
     return vid
 
 
+def raison_http(e):
+    """19/12 : « HTTP 403 quotaExceeded » plutôt que « Forbidden » seul (raison de l'API Google, jamais le jeton)."""
+    try: r = ",".join(x.get("reason", "") for x in json.loads(e.read().decode())["error"].get("errors") or [])
+    except Exception: r = ""
+    return RuntimeError(f"HTTP {e.code} {r or e.reason}".strip())
+
+
 def _get(url, jeton):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}"}), timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e: raise raison_http(e) from None
 
 
 def etat_videos(compte, ids):
@@ -738,6 +747,18 @@ def revoir_programmees(maintenant):
         rp = VIDEOS / str(v.get("remplacee_par") or "_") / "video.json"
         try: remplace_vraiment = bool(v.get("remplacee_par")) and bool(json.loads(rp.read_text()).get("youtube_id"))
         except Exception: remplace_vraiment = False
+        # 19/12 (Vigie, Torres jX2DUCw_5-E) : une fiche rejetée qui garde une date à venir sur YouTube la perd, gel ou pas
+        # (privée, sans date, jamais supprimée) ; une vidéo déjà sortie n'est jamais touchée
+        if v.get("statut") == "rejete" and yid and not v.get("date_retiree") and not v.get("supprimee_youtube"):
+            try: futur = _date(v) > maintenant
+            except Exception: futur = False
+            if futur:
+                try: retirer_youtube(v["compte"], yid)
+                except Exception as e: print(f"{v['id']} : date non retirée ({type(e).__name__}), on réessaiera", flush=True); continue
+                v["date_retiree"] = maintenant.strftime("%Y-%m-%d %H:%M")
+                f.write_text(json.dumps(v, ensure_ascii=False, indent=1) + "\n")
+                print(f"{v['id']} : rejetée mais datée sur YouTube ({yid}) → date retirée, privée", flush=True)
+            continue
         if (v.get("statut") != "envoyee" and not retenue) or not yid or yid in remplacees or remplace_vraiment: continue
         try:
             if _date(v) <= maintenant and not retenue: continue
@@ -944,6 +965,13 @@ def verifier_droits(f, v):
     try: bloq, _ = qualite.controler(v)
     except Exception as e: motif = f"contrôle indisponible ({type(e).__name__}) : jamais un accord"
     motif = motif or auteurs.preuve_manquante(v)
+    # 19/12 (DEGEL-1912@1) : une source ni officielle ni témoin (média, reprise, alerte) n'est pas un motif « grave » pour
+    # le décideur : elle aurait été gardée, donc publiée. Avant tout nouvel envoi, elle retient la vidéo.
+    if not motif:
+        try:
+            n = [f"source « {t} » ni officielle ni témoin : {u}" for u, t in auteurs.source_non_admise(v)]
+            if n: motif = " ; ".join(n[:2])
+        except Exception as e: motif = f"sources des clips non vérifiées ({type(e).__name__}) : droits non prouvés"
     if motif:
         if v.get("statut") != "retenue":
             v["retenue"] = {"motif": motif[:300], "depuis": datetime.datetime.now(PARIS).strftime("%Y-%m-%d %H:%M"),
