@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: node tests/test_mcp.mjs
+      - run: node tests/test_mcp.mjs && node tests/test_liaison.mjs
       - uses: actions/checkout@v4
         with: {repository: 84dr55wgm2-eng/squabot, token: "${{ secrets.SQUABOT_TOKEN }}", path: donnees, sparse-checkout: acces}
       - env:
@@ -28,9 +28,18 @@ jobs:
           [ ${#SECRET} -ge 32 ] || { echo "::error::secret de l'adresse absent (acces/mcp-gemini.yaml du dépôt privé) ou trop court"; exit 1; }
           T=$(echo "$CF" | grep -oE 'Bearer +[A-Za-z0-9_.-]+' | awk '{print $2}'); [ -z "$T" ] && T=$(echo "$CF" | tr -d '[:space:]')
           U="https://api.cloudflare.com/client/v4/accounts/$COMPTE/workers/scripts/squabot-mcp"
-          echo '{"main_module":"mcp.js","compatibility_date":"2026-11-01"}' > meta.json
-          echo "== script"; curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" \
-            -F "mcp.js=@cloudflare/mcp.js;type=application/javascript+module" | python3 -c "import json,sys;print('succès :',json.load(sys.stdin).get('success'))"
+          # REPRENDRE-V1-1912@1 : objet durable LIAISON (verrous, curseurs ; SQLite, offre gratuite). La migration v1 ne
+          # s'applique qu'une fois : si Cloudflare la refuse parce qu'elle est déjà faite, on renvoie sans migration.
+          MIG='"migrations":{"new_tag":"v1","new_sqlite_classes":["Liaison"]},'
+          envoyer() { echo "{\"main_module\":\"mcp.js\",\"compatibility_date\":\"2026-11-01\",$1\"bindings\":[{\"type\":\"durable_object_namespace\",\"name\":\"LIAISON\",\"class_name\":\"Liaison\"}]}" > meta.json
+            curl -s -X PUT "$U" -H "Authorization: Bearer $T" -F "metadata=@meta.json;type=application/json" \
+              -F "mcp.js=@cloudflare/mcp.js;type=application/javascript+module" -F "liaison.js=@cloudflare/liaison.js;type=application/javascript+module" > rep.json
+            python3 -c "import json;r=json.load(open('rep.json'));print('succès :',r.get('success'),[e.get('message','')[:160] for e in r.get('errors',[])])"; }
+          echo "== script"; envoyer "$MIG"
+          if ! python3 -c "import json,sys;sys.exit(0 if json.load(open('rep.json')).get('success') else 1)"; then
+            grep -qi "migration" rep.json && { echo "migration déjà appliquée : renvoi sans migration"; envoyer ""; }
+            python3 -c "import json,sys;sys.exit(0 if json.load(open('rep.json')).get('success') else 1)" || { echo "::error::envoi du script refusé"; exit 1; }
+          fi
           poser() { curl -s -X PUT "$U/secrets" -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
             --data "$(N="$1" V="$2" python3 -c 'import json,os;print(json.dumps({"name":os.environ["N"],"text":os.environ["V"],"type":"secret_text"}))')" \
             | python3 -c "import json,sys;print('secret $1 :',json.load(sys.stdin).get('success'))"; }

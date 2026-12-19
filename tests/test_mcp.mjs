@@ -15,7 +15,7 @@ const init = await (await w.fetch(req("/mcp/" + S, { jsonrpc: "2.0", id: 1, meth
 assert.equal(init.result.protocolVersion, "2025-03-26");
 assert.equal((await w.fetch(req("/mcp/" + S, { jsonrpc: "2.0", method: "notifications/initialized" }), env)).status, 202);
 const outils = (await repondre({ id: 2, method: "tools/list" }, env)).result.tools.map(t => t.name);
-assert.deepEqual(outils, ["lire_pr", "commenter", "lire_fichier", "bilan_rapide"]);
+assert.deepEqual(outils, ["lire_pr", "commenter", "lire_fichier", "bilan_rapide", "reprendre", "accuser"]);
 const appel = (name, a) => repondre({ id: 3, method: "tools/call", params: { name, arguments: a } }, env);
 assert.ok((await appel("lire_pr", { pr: 3 })).result.isError);                                           // PR hors liste
 assert.ok((await appel("commenter", { pr: 2, texte: "GEMINI | x" })).result.isError);                    // PR 2 interdite en écriture
@@ -104,4 +104,89 @@ console.log("ref ok");
   const deja = "GEMINI | A-1912@1 | RÉVEIL: DUET | k\n🔔 Claude-Duet — A-1912@1\nx";
   assert.equal(cloches(deja), deja);
   console.log("cloches : gabarit sortant ok");
+}
+
+// 19/12 (REPRENDRE-V1-1912@1) : reprendre et accuser, identité technique par l'adresse, état partagé obligatoire
+{
+  const { Liaison } = await import("../cloudflare/liaison.js");
+  const { magasin } = await import("./test_liaison.mjs");
+  let file = Promise.resolve();
+  const ctx = { storage: magasin(), blockConcurrencyWhile(f) { const r = file.then(f); file = r.catch(() => {}); return r; } };
+  const LIAISON = { idFromName: n => n, get: () => ({ fetch: (u, i) => new Liaison(ctx).fetch(new Request(u, i)) }) };
+  const C = "c".repeat(40), e3 = { ...env, LIAISON, MCP_SECRETS_ROLES: JSON.stringify({ CHAT: C, GEMINI: "g".repeat(40) }) };
+  // 150 commentaires fictifs sur la PR 4 : 2 pages, certains pour Gemini, certains de Gemini
+  const coms = Array.from({ length: 150 }, (_, k) => ({ id: 1000 + k, created_at: "t" + k,
+    body: k % 10 === 0 ? `CHAT | M${k}-1912@1 | ACTION | POUR: GEMINI | k\nligne 2\nligne 3\nligne 4 cachée`
+        : k % 10 === 1 ? `GEMINI | M${k}-1912@1 | INFO | POUR: CHAT | k` : `DOT | M${k}-1912@1 | INFO | POUR: CHAT | k\nRÉVEIL: TOUS` }));
+  let total = 150;
+  globalThis.fetch = async (u) => {
+    if (/\/issues\/4$/.test(u)) return new Response(JSON.stringify({ comments: total }));
+    const m = u.match(/\/issues\/4\/comments\?per_page=100&page=(\d+)/);
+    if (m) { const p = Number(m[1]); return new Response(JSON.stringify(coms.slice((p - 1) * 100, p * 100))); }
+    if (u.includes("/contents/memoire/commun/ERREURS.md")) return new Response("{}", { status: 404 });
+    if (u.includes("/contents/")) return new Response(JSON.stringify({ type: "file", content: btoa("VERSION 9\nétat fictif") }));
+    return new Response("[]");
+  };
+  const post = (sec, corps) => w.fetch(req("/mcp/" + sec, corps), e3).then(r => r.status === 404 ? 404 : r.json());
+  const outil = (sec, name, a) => post(sec, { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: a } }).then(r => r.result);
+  const texte = r => r.content[0].text;
+
+  // identité : vient de l'adresse ; le rôle déclaré ne peut pas la contredire
+  assert.match(texte(await outil(S, "reprendre", { role: "CHAT" })), /rôle déclaré CHAT ≠ identité technique GEMINI/);
+  assert.equal(await post("g".repeat(40), { jsonrpc: "2.0", id: 1, method: "ping" }), 404);   // MCP_SECRETS_ROLES ne peut pas créer un 2e Gemini
+  assert.match(texte(await outil(C, "reprendre", { role: "CHAT" })), /REPRENDRE — rôle CHAT/);
+  // sans adresse attribuée (appel interne) ou sans état partagé : refus clair, jamais un succès muet
+  assert.match(texte((await repondre({ id: 1, method: "tools/call", params: { name: "accuser", arguments: { id: "1", statut: "LU" } } }, e3)).result), /identité technique inconnue/);
+  assert.match(texte((await repondre({ id: 1, method: "tools/call", params: { name: "reprendre", arguments: { role: "GEMINI" } } }, env, "GEMINI")).result), /état partagé non configuré/);
+
+  // reprendre : curseur 0 → les 30 plus anciens, marqués, 3 lignes au plus, sources absentes dites
+  const r1 = texte(await outil(S, "reprendre", { role: "GEMINI" }));
+  assert.match(r1, /Curseur : #0/); assert.match(r1, /PR 4 non lus après #0 : 150 ==/); assert.match(r1, /VERSION 9/);
+  assert.match(r1, /fichier memoire\/commun\/ERREURS\.md absent sur main/);
+  assert.match(r1, /#1000 · t0 · ★ pour toi\n  CHAT \| M0-1912@1/); assert.match(r1, /#1001 · t1 · \(toi\)/);
+  assert.match(r1, /#1002 · t2 · ★ pour toi/);                                                  // RÉVEIL: TOUS
+  assert.ok(!/ligne 4 cachée/.test(r1) && !/#1030 ·/.test(r1));
+  assert.match(r1, /Encore 120 plus récents : accuser\(1029, LU\)/);
+  // accuser LU : le curseur de Gemini avance, celui de Chat non
+  assert.equal(JSON.parse(texte(await outil(S, "accuser", { id: "1029", statut: "LU" }))).curseur, 1029);
+  const r2 = texte(await outil(S, "reprendre", { role: "GEMINI" }));
+  assert.match(r2, /Curseur : #1029/); assert.match(r2, /^#1030 ·/m); assert.match(r2, /non lus après #1029 : 120 ==/);
+  assert.match(texte(await outil(C, "reprendre", {})), /Curseur : #0/);
+  // depuis_id explicite : lit d'ailleurs, ne déplace pas le curseur
+  assert.match(texte(await outil(S, "reprendre", { role: "GEMINI", depuis_id: 1140 })), /Curseur : #1029 · lecture demandée depuis #1140 \(curseur inchangé\)[\s\S]*non lus après #1140 : 9 ==/);
+  // verrou par l'outil, avec le jeton
+  const p = JSON.parse(texte(await outil(S, "accuser", { id: "REPRISE-1912@1", statut: "PRIS" })));
+  assert.match(texte(await outil(C, "accuser", { id: "REPRISE-1912@1", statut: "PRIS" })), /^Refusé : pris-par-autre : REPRISE-1912@1 pris par GEMINI/);
+  assert.match(texte(await outil(S, "reprendre", { role: "GEMINI" })), /Missions en cours \(verrous\) : REPRISE-1912@1 \(GEMINI/);
+  assert.match(texte(await outil(C, "accuser", { id: "REPRISE-1912@1", statut: "LIVRÉ", jeton: p.jeton })), /jeton-perime/);  // pas son verrou
+  assert.ok(JSON.parse(texte(await outil(S, "accuser", { id: "REPRISE-1912@1", statut: "LIVRE", jeton: p.jeton }))).ok);    // LIVRE = LIVRÉ
+  // plus de 500 commentaires après le curseur : on le dit au lieu de perdre des messages
+  total = 700; for (let k = 150; k < 700; k++) coms.push({ id: 1000 + k, created_at: "t" + k, body: `DOT | N${k}-1912@1 | INFO | POUR: CHAT | k` });
+  assert.match(texte(await outil(C, "reprendre", {})), /non lus après #0 : 500 au moins \(500 derniers lus : des plus anciens manquent\)/);
+  console.log("reprendre et accuser : ok");
+}
+
+// 19/12 (REPRENDRE-V1-1912@1, point 7) : route Studio → PR 4, origine imposée par l'adresse, inerte sans son secret
+{
+  const { texteStudio } = await import("../cloudflare/mcp.js");
+  const publies = [];
+  globalThis.fetch = async (u, i = {}) => {
+    if (i.method === "POST") { publies.push(JSON.parse(i.body).body); return new Response(JSON.stringify({ html_url: "https://exemple/" + publies.length })); }
+    if (/\/issues\/4$/.test(u)) return new Response(JSON.stringify({ comments: publies.length }));
+    return new Response(JSON.stringify(publies.map((b, k) => ({ id: k + 1, body: b, html_url: "https://exemple/" + (k + 1) }))));
+  };
+  const ST = "t".repeat(40), e4 = { ...env, MCP_SECRET_STUDIO: ST };
+  const envoi = (sec, corps, e = e4) => w.fetch(new Request("https://x/studio/" + sec, { method: "POST", body: corps }), e);
+  assert.equal((await envoi(ST, "GEMINI | A-1912@1 | INFO | POUR: TOUS | k", env)).status, 404);       // sans secret posé : inerte
+  assert.equal((await envoi("faux".repeat(10), "GEMINI | A-1912@1 | INFO | POUR: TOUS | k")).status, 404);
+  assert.equal((await w.fetch(new Request("https://x/studio/" + ST), e4)).status, 404);               // GET : rien
+  assert.equal((await envoi(ST, "bonjour")).status, 422); assert.equal(publies.length, 0);           // sans préfixe : refus dit
+  const t = "GEMINI | STUDIO-1912@1 | INFO | POUR: CLAUDE-DUET | k\nORIGINE: GEMINI-CHAT\nRÉVEIL: CLAUDE-DUET\n\nRéponse";
+  const r1 = await (await envoi(ST, JSON.stringify({ texte: t }))).json();
+  assert.ok(r1.ok, JSON.stringify(r1)); assert.equal(publies.length, 1);
+  assert.deepEqual(publies[0].split("\n").slice(0, 4), ["GEMINI | STUDIO-1912@1 | INFO | POUR: CLAUDE-DUET | k",
+    "ORIGINE: GEMINI-STUDIO", "RÉVEIL: CLAUDE-DUET", "🔔 Claude-Duet — STUDIO-1912@1"]);       // origine imposée, cloche ajoutée
+  assert.match((await (await envoi(ST, t)).json()).resultat, /déjà publié/); assert.equal(publies.length, 1); // rejeu : pas de doublon
+  assert.equal(texteStudio("GEMINI | X-1912@1 | INFO\nORIGINE: GEMINI-BOUCLE").split("\n").filter(l => l.startsWith("ORIGINE")).join(), "ORIGINE: GEMINI-STUDIO");
+  console.log("route Studio : ok");
 }

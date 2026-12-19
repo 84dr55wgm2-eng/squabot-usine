@@ -2,6 +2,8 @@
 // Gemini y lit les PR 1, 2 et 4 du dépôt privé et répond sur la PR 1 ou 4, toujours avec le préfixe « GEMINI | ».
 // Sécurité : l'adresse contient un secret (MCP_SECRET) ; le jeton GitHub (MCP_GITHUB_TOKEN) est dédié et limité.
 // Rien d'autre : pas d'écriture de fichier, pas de fusion, aucun autre dépôt. Le journal ne contient jamais de texte.
+import { ROLES, DUREE_MS, PROLONGATION_MS } from "./liaison.js";
+export { Liaison } from "./liaison.js";   // objet durable de l'état partagé (verrous, curseurs), REPRENDRE-V1-1912@1
 const DEPOT = "84dr55wgm2-eng/squabot";
 const PR_LECTURE = [1, 2, 4], PR_ECRITURE = [1, 4];
 const PREFIXE = "GEMINI | ";
@@ -15,6 +17,11 @@ const OUTILS = [
   // 19/12 (SSE-ET-ROUTAGE-1912@1, demande de Gemini) : un seul appel au réveil au lieu de trois
   { name: "bilan_rapide", description: "En-tête de memoire/commun/ETAT.md (version, 40 lignes) + commentaires de la PR 4 postés après un ID donné (ligne 1 seulement).",
     inputSchema: { type: "object", properties: { depuis_id: { type: "integer", description: "ID du dernier commentaire déjà lu, facultatif" }, nombre: { type: "integer", minimum: 1, maximum: 30 } } } },
+  // 19/12 (REPRENDRE-V1-1912@1, go du créateur) : reprise en un appel, accusés et verrou anti-doublon
+  { name: "reprendre", description: "Reprise en un seul appel : ton rôle (vérifié par l'adresse), les missions en cours (verrous), ETAT.md et GEMINI-ETAT.md, les erreurs connues, et les commentaires de la PR 4 non lus depuis TON curseur (du plus ancien, 30 au plus). Après lecture, appelle accuser(<dernier numéro>, LU).",
+    inputSchema: { type: "object", properties: { role: { type: "string", enum: ROLES, description: "doit être ton identité technique, sinon refus" }, depuis_id: { type: "integer", description: "facultatif : lire depuis ce numéro au lieu du curseur (le curseur ne bouge pas)" } }, required: ["role"] } },
+  { name: "accuser", description: `Accusé sur une mission ou un message. PRIS = verrou de ${DUREE_MS / 1000} s, renvoie un jeton ; RENOUVELER = +${PROLONGATION_MS / 1000} s avec le jeton ; LIVRÉ = accepté seulement avec le jeton en cours et avant expiration ; LU = id est le numéro du dernier commentaire lu, ton curseur avance.`,
+    inputSchema: { type: "object", properties: { id: { type: "string", description: "ID de mission (NOM-1912@1) ou, pour LU, numéro de commentaire" }, statut: { type: "string", enum: ["PRIS", "LU", "LIVRÉ", "RENOUVELER"] }, jeton: { type: "string", description: "jeton reçu avec PRIS (RENOUVELER et LIVRÉ)" } }, required: ["id", "statut"] } },
 ];
 function egal(a, b) { a = String(a || ""); b = String(b || ""); let d = a.length ^ b.length;
   for (let i = 0; i < Math.min(a.length, b.length); i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return !d && b.length >= 32; }
@@ -57,13 +64,95 @@ async function cleIdem(t) {
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
   return id + ":" + Array.from(h.slice(0, 8), b => b.toString(16).padStart(2, "0")).join("");
 }
+// Identité technique (REPRENDRE-V1-1912@1) : déduite de l'adresse secrète utilisée, jamais du texte déclaré.
+// MCP_SECRET = Gemini ; MCP_SECRETS_ROLES (facultatif, JSON {"ROLE": "secret"}) pour les autres IA plus tard.
+export function identiteDe(secret, env) {
+  if (egal(secret, env.MCP_SECRET)) return "GEMINI";
+  let autres = {}; try { autres = JSON.parse(env.MCP_SECRETS_ROLES || "{}"); } catch { autres = {}; }
+  for (const [role, s] of Object.entries(autres)) if (ROLES.includes(role) && role !== "GEMINI" && egal(secret, s)) return role;
+  return null;
+}
+function verifierRole(declare, identite) {
+  if (!identite) throw new Error("identité technique inconnue : reprendre et accuser exigent une adresse attribuée à un rôle");
+  if (declare !== undefined && declare !== "" && declare !== identite)
+    throw new Error(`rôle déclaré ${declare} ≠ identité technique ${identite} (vérifiée par l'adresse) : refusé`);
+  return identite;
+}
+async function liaison(env, op, args) {
+  if (!env.LIAISON) throw new Error("état partagé non configuré (objet durable LIAISON absent) : reprendre et accuser indisponibles");
+  const o = env.LIAISON.get(env.LIAISON.idFromName("unique"));
+  const r = await o.fetch("https://liaison/op", { method: "POST", body: JSON.stringify({ op, args }) });
+  return r.json();
+}
+const decoder = f => new TextDecoder().decode(Uint8Array.from(atob(String(f.content || "").replace(/\n/g, "")), c => c.charCodeAt(0)));
+async function fichierOuRien(env, chemin, echeance) {
+  try { return decoder(await gh(env, "/contents/" + chemin + "?ref=main", {}, echeance)); }
+  catch (e) { if (/GitHub 404/.test(String(e.message))) return null; throw e; }
+}
+// Non lus de la PR 4 après un numéro : on remonte les pages depuis la fin jusqu'à le dépasser (5 pages au plus).
+// Si on n'y arrive pas, on le DIT (complet: false) au lieu de perdre des messages en silence.
+async function nonLus(env, apres, echeance) {
+  const n = Number((await gh(env, "/issues/4", {}, echeance)).comments) || 0;
+  let page = Math.max(1, Math.ceil(n / 100)), lus = 0, tout = [], complet = false;
+  while (page >= 1 && lus < 5) {
+    const l = await gh(env, `/issues/4/comments?per_page=100&page=${page}`, {}, echeance); lus++;
+    tout = (Array.isArray(l) ? l : []).concat(tout);
+    if (!l.length || Number(l[0].id) <= apres || page === 1) { complet = true; break; }
+    page--;
+  }
+  return { liste: tout.filter(c => Number(c.id) > apres).sort((x, y) => Number(x.id) - Number(y.id)), complet };
+}
+// Le commentaire concerne-t-il ce rôle ? (POUR, RÉVEIL ou URGENCE dans l'en-tête, nommément ou TOUS)
+export function concerne(corps, role) {
+  const lignes = String(corps).split("\n"), auteur = sansAccent(lignes[0].split("|")[0]);
+  const cible = sansAccent(role), noms = new Set([cible, cible.replace(/^CLAUDE-/, "")]);
+  const listes = [];
+  lignes[0].split("|").slice(1).forEach(c => { const m = sansAccent(c).match(/^(POUR|REVEIL|URGENCE)\s*:\s*(.*)$/); if (m) listes.push(m[2]); });
+  for (const l of lignes.slice(1, 8)) { const m = sansAccent(l).match(/^(POUR|REVEIL|URGENCE)\s*:\s*(.*)$/); if (m && !l.includes("|")) listes.push(m[2]); }
+  const vise = listes.some(v => v.split(/[,/;+\s]+/).some(x => noms.has(x) || x === "TOUS"));
+  return { de_toi: noms.has(auteur), pour_toi: vise };
+}
 async function derniers(env, pr, echeance) {   // les ~100 derniers commentaires (dernière page, et l'avant-dernière si courte)
   const n = Number((await gh(env, `/issues/${pr}`, {}, echeance)).comments) || 0, page = Math.max(1, Math.ceil(n / 100));
   let l = await gh(env, `/issues/${pr}/comments?per_page=100&page=${page}`, {}, echeance);
   if (page > 1 && l.length < 30) l = (await gh(env, `/issues/${pr}/comments?per_page=100&page=${page - 1}`, {}, echeance)).concat(l);
   return Array.isArray(l) ? l : [];
 }
-export async function appeler(nom, a, env) {
+export async function appeler(nom, a, env, identite) {
+  if (nom === "accuser") {
+    const role = verifierRole(undefined, identite);
+    const statut = sansAccent(a.statut) === "LIVRE" ? "LIVRÉ" : String(a.statut || "").toUpperCase();
+    const r = await liaison(env, statut, { role, id: a.id, jeton: a.jeton });
+    if (!r.ok) throw new Error(`${r.raison} : ${r.detail}`);
+    return JSON.stringify(r);
+  }
+  if (nom === "reprendre") {
+    const role = verifierRole(a.role, identite), echeance = Date.now() + (Number(env.MCP_DELAI_MS) || 4500);
+    const etat = await liaison(env, "etat", { role });
+    if (!etat.ok) throw new Error(`${etat.raison} : ${etat.detail}`);
+    const explicite = a.depuis_id !== undefined && a.depuis_id !== null && a.depuis_id !== "";
+    const apres = explicite ? Number(a.depuis_id) || 0 : etat.curseur;
+    const [commun, gem, erreurs, nl] = await Promise.all([fichierOuRien(env, "memoire/commun/ETAT.md", echeance),
+      fichierOuRien(env, "organisation/memoires/GEMINI-ETAT.md", echeance), fichierOuRien(env, "memoire/commun/ERREURS.md", echeance),
+      nonLus(env, apres, echeance)]);
+    const tete = (t, nomf) => t === null ? `(fichier ${nomf} absent sur main)` : t.split("\n").slice(0, 80).join("\n");
+    const montres = nl.liste.slice(0, 30);
+    const lignes = montres.map(c => { const k = concerne(c.body, role);
+      return `#${c.id} · ${c.created_at}${k.pour_toi ? " · ★ pour toi" : ""}${k.de_toi ? " · (toi)" : ""}\n  `
+        + String(c.body || "").split("\n").slice(0, 3).map(x => x.slice(0, 300)).join("\n  "); });
+    const v = l => l.length ? l.map(x => `${x.id} (${x.role}, jusqu'à ${x.expire_a})`).join(" ; ") : "aucun";
+    return [`REPRENDRE — rôle ${role} (identité vérifiée par l'adresse)`,
+      `Curseur : #${etat.curseur}` + (explicite ? ` · lecture demandée depuis #${apres} (curseur inchangé)` : ""),
+      `Missions en cours (verrous) : ${v(etat.missions_en_cours)}`,
+      `Verrous expirés sans livraison : ${v(etat.verrous_expires_sans_livraison)}`,
+      "", "== ETAT.md (main) ==", tete(commun, "memoire/commun/ETAT.md"),
+      "", "== GEMINI-ETAT.md (main) ==", tete(gem, "organisation/memoires/GEMINI-ETAT.md"),
+      "", "== Erreurs connues ==", tete(erreurs, "memoire/commun/ERREURS.md"),
+      "", `== PR 4 non lus après #${apres} : ${nl.liste.length}${nl.complet ? "" : " au moins (500 derniers lus : des plus anciens manquent)"} ==`,
+      lignes.join("\n") || "(rien de neuf)",
+      nl.liste.length > montres.length ? `\nEncore ${nl.liste.length - montres.length} plus récents : accuser(${montres.at(-1).id}, LU) puis reprendre.`
+        : montres.length ? `\nAprès lecture : accuser(${montres.at(-1).id}, LU).` : ""].join("\n");
+  }
   if (nom === "lire_pr") {
     const pr = Number(a.pr); if (!PR_LECTURE.includes(pr)) throw new Error("PR non autorisée");
     const n = Math.min(Math.max(Number(a.nombre) || 10, 1), 30);
@@ -117,9 +206,29 @@ export async function appeler(nom, a, env) {
   }
   throw new Error("outil inconnu");
 }
+// REPRENDRE-V1-1912@1, point 7 (préparé, PAS en service tant que MCP_SECRET_STUDIO n'est pas posé) : réception d'un flux
+// Google Workspace Studio (« Envoyer un webhook ») vers la PR 4. L'origine est imposée par l'adresse, jamais par le texte :
+// toute ligne ORIGINE est remplacée par « ORIGINE: GEMINI-STUDIO ». Même idempotence et mêmes cloches que « commenter ».
+export function texteStudio(brut) {
+  let t = String(brut || "").replace(/\r\n/g, "\n").trim();
+  try { const j = JSON.parse(t); if (j && typeof j === "object") t = String(j.texte ?? j.text ?? "").trim(); } catch { /* texte brut */ }
+  if (!t.startsWith(PREFIXE)) throw new Error("le texte doit commencer par « GEMINI | »");
+  const l = t.split("\n").filter(x => !/^ORIGINE\s*:/i.test(x.trim()));
+  l.splice(1, 0, "ORIGINE: GEMINI-STUDIO");
+  return l.join("\n");
+}
+async function recevoirStudio(req, env) {
+  const brut = await req.text();
+  if (brut.length > 20000) return Response.json({ ok: false, raison: "texte trop long" }, { status: 413 });
+  let t; try { t = texteStudio(brut); } catch (e) { return Response.json({ ok: false, raison: e.message }, { status: 422 }); }
+  try {
+    const r = await appeler("commenter", { pr: 4, texte: t }, env);
+    return Response.json({ ok: !/^GitHub lent/.test(r), resultat: r });
+  } catch (e) { return Response.json({ ok: false, raison: e.message }, { status: 502 }); }
+}
 const vus = new Map();  // limite de débit simple, par instance : 60 requêtes / minute
 function tropVite() { const m = Math.floor(Date.now() / 60000); const n = (vus.get(m) || 0) + 1; vus.clear(); vus.set(m, n); return n > 60; }
-export async function repondre(msg, env) {
+export async function repondre(msg, env, identite) {
   const { id, method, params = {} } = msg || {};
   const ok = result => ({ jsonrpc: "2.0", id, result }), err = (code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
   if (method === "initialize") return ok({ protocolVersion: params.protocolVersion || "2025-06-18",
@@ -127,7 +236,7 @@ export async function repondre(msg, env) {
     serverInfo: { name: "squabot-mcp", version: "1.0.0" }, instructions: "Outils Squabot pour Gemini : lire les PR 1, 2 et 4, répondre sur la PR 1 ou 4 avec « GEMINI | », lire un fichier (main ou ref)." });
   if (method === "tools/list") return ok({ tools: OUTILS });
   if (method === "tools/call") {
-    try { return ok({ content: [{ type: "text", text: await appeler(params.name, params.arguments || {}, env) }] }); }
+    try { return ok({ content: [{ type: "text", text: await appeler(params.name, params.arguments || {}, env, identite) }] }); }
     catch (e) { return ok({ content: [{ type: "text", text: "Refusé : " + e.message }], isError: true }); }
   }
   if (method === "ping") return ok({});
@@ -137,7 +246,14 @@ export async function repondre(msg, env) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), m = url.pathname.match(/^\/mcp\/([A-Za-z0-9_-]+)\/?$/);
-    if (!m || !egal(m[1], env.MCP_SECRET)) return new Response("introuvable", { status: 404 });
+    const st = url.pathname.match(/^\/studio\/([A-Za-z0-9_-]+)\/?$/);
+    if (st) {
+      if (!egal(st[1], env.MCP_SECRET_STUDIO) || req.method !== "POST") return new Response("introuvable", { status: 404 });
+      if (tropVite()) return new Response("trop de requêtes", { status: 429 });
+      const r = await recevoirStudio(req, env); console.log(JSON.stringify({ studio: r.status })); return r;
+    }
+    const identite = m ? identiteDe(m[1], env) : null;
+    if (!identite) return new Response("introuvable", { status: 404 });
     if (req.method === "GET") {
       // SSE-ET-ROUTAGE-1912@1 : l'appli tente-t-elle un flux au repos ? Journal sans texte ; l'essai lui-même passe par la
       // sonde de laboratoire de Chat (Worker séparé, organisation/propositions/labo-sse-1912/ du dépôt privé)
@@ -148,7 +264,7 @@ export default {
     if (req.method !== "POST") return new Response(null, { status: 405 });
     if (tropVite()) return new Response("trop de requêtes", { status: 429 });
     let corps; try { corps = await req.json(); } catch { return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON invalide" } }, { status: 400 }); }
-    const lot = Array.isArray(corps), rep = (await Promise.all((lot ? corps : [corps]).map(x => repondre(x, env)))).filter(Boolean);
+    const lot = Array.isArray(corps), rep = (await Promise.all((lot ? corps : [corps]).map(x => repondre(x, env, identite)))).filter(Boolean);
     console.log(JSON.stringify({ methodes: (lot ? corps : [corps]).map(x => x && x.method), outil: !lot && corps.params && corps.params.name }));
     if (!rep.length) return new Response(null, { status: 202 });
     return Response.json(lot ? rep : rep[0], { headers: { "Cache-Control": "no-store" } });
