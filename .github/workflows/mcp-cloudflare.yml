@@ -56,7 +56,7 @@ jobs:
           def appel(i, nom, a):
               d = time.time()
               req = urllib.request.Request(A, data=json.dumps({"jsonrpc": "2.0", "id": i, "method": "tools/call",
-                    "params": {"name": nom, "arguments": a}}).encode(), headers={"Content-Type": "application/json"})
+                    "params": {"name": nom, "arguments": a}}).encode(), headers={"Content-Type": "application/json", "User-Agent": "squabot-essai/1.0"})
               r = json.load(urllib.request.urlopen(req, timeout=30))["result"]; t = r["content"][0]["text"]
               etat = "erreur" if r.get("isError") else ("déjà publié" if t.startswith("déjà") else "publié" if t.startswith("publié") else "lent" if t.startswith("GitHub lent") else "autre")
               print(f"{nom} : {etat} en {time.time() - d:.2f} s"); return etat
